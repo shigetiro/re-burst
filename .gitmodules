@@ -2,6 +2,3 @@
 	path = decomp
 	url = git@github.com:zeroz41/pso-decomp.git
 	branch = master
-[submodule "sonarlib"]
-	path = sonarlib
-	url = https://github.com/zeroz41/sonarlib.git

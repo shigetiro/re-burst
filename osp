@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# osp: Project OSP's short commands (README.md). It runs from any folder, on the checkout it is in; `./osp` alone
+# lists the commands.
+set -euo pipefail
+
+top=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+cd "$top"
+disc=$top/decomp/orig/GPOE8P
+build=$top/build
+
+say() { printf 'osp: %s\n' "$*" >&2; }
+die() {
+    say "$*"
+    exit 1
+}
+
+usage() {
+    cat <<'EOF'
+usage: ./osp <command> [arguments]
+
+  build                          fetches what is missing and builds
+  test                           builds and runs the tests: the gate every change passes
+  status                         the units, and the port's edits by kind
+  check                          the decompilation untouched at its pinned commit, and every edit in place
+  update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of its master),
+                                 merging every edit, and runs the gate; on any failure nothing changes
+  show <address>                 a function's symbol, unit and source
+  new <address> <kind> [<file>]  overrides a function in override/
+  shadow <header> <kind>         shadows a header in include/
+
+  <address> is the function's address in the game's DOL, 0x...; <kind> is seam, portability, interpolation,
+  enhancement or change. SONARLIB_DIR=<checkout> builds against that sonarlib instead of the pinned one.
+EOF
+}
+
+# The submodule and the disc, which every command reads.
+prepare() {
+    if [ ! -e "$top/decomp/.git" ]; then
+        say "fetching the decompilation"
+        git submodule update --init || die "fetching the decompilation failed (above)"
+    fi
+    if [ -z "$(find "$disc" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit 2>/dev/null)" ]; then
+        die "put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)"
+    fi
+}
+
+configure() {
+    prepare
+    cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" >/dev/null || die "configuring failed (above)"
+}
+
+sonarlib() {
+    if [ -n "${SONARLIB_DIR:-}" ]; then
+        printf '%s\n' "$SONARLIB_DIR"
+        return
+    fi
+    [ -f "$build/_deps/sonarlib-src/tools/port/sl_port.py" ] || configure
+    printf '%s\n' "$build/_deps/sonarlib-src"
+}
+
+sl_port() {
+    prepare
+    python3 "$(sonarlib)/tools/port/sl_port.py" --port "$top" "$@"
+}
+
+module=psov3
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command" in
+    build)
+        configure
+        cmake --build --preset default || die "the build failed (above)"
+        ;;
+    test)
+        configure
+        cmake --build --preset default || die "the build failed (above)"
+        ctest --preset default || die "the tests failed (above)"
+        ;;
+    status | check | update) sl_port "$command" "$@" ;;
+    show | new) sl_port "$command" "$module" "$@" ;;
+    shadow) sl_port shadow "$@" ;;
+    "" | -h | --help | help) usage ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

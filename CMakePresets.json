@@ -1,21 +1,22 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": {"major": 3, "minor": 25, "patch": 0},
+  "cmakeMinimumRequired": {"major": 3, "minor": 28, "patch": 0},
   "configurePresets": [
-    {"name": "gate", "displayName": "The gate", "generator": "Ninja", "binaryDir": "${sourceDir}/build/gate"}
+    {"name": "default", "displayName": "Project OSP", "generator": "Ninja", "binaryDir": "${sourceDir}/build",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}}
   ],
   "buildPresets": [
-    {"name": "gate", "configurePreset": "gate"}
+    {"name": "default", "configurePreset": "default"}
   ],
   "testPresets": [
-    {"name": "gate", "configurePreset": "gate", "output": {"outputOnFailure": true},
+    {"name": "default", "configurePreset": "default", "output": {"outputOnFailure": true},
      "execution": {"noTestsAction": "error"}}
   ],
   "workflowPresets": [
-    {"name": "gate", "steps": [
-      {"type": "configure", "name": "gate"},
-      {"type": "build", "name": "gate"},
-      {"type": "test", "name": "gate"}
+    {"name": "default", "steps": [
+      {"type": "configure", "name": "default"},
+      {"type": "build", "name": "default"},
+      {"type": "test", "name": "default"}
     ]}
   ]
 }

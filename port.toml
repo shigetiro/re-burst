@@ -1,10 +1,9 @@
-# Phantasy Star Online Episode I & II Plus's port: the decompilation in decomp/, which it never edits, built on
-# sonarlib (sonarlib's docs/steps/m7-1c.md). Started before the decompilation is matched: status lists the units
-# with no source.
+# Project OSP's manifest: Phantasy Star Online Episode I & II Plus from the decompilation in decomp/, which the port
+# never edits, built on sonarlib (sonarlib's docs/porting-model.md, Where a port lives; docs/architecture.md here).
 
 [port]
-name = "pso"
-prefix = "PSO"
+name = "osp"
+prefix = "OSP"
 
 [decomp]
 path = "decomp"
@@ -24,4 +23,4 @@ replace = []
 leave_out = []
 
 [gate]
-command = ["cmake", "--workflow", "--preset", "gate"]
+command = ["cmake", "--workflow", "--preset", "default"]
