@@ -14,6 +14,9 @@ FetchContent_Declare(sonarlib
     GIT_TAG 7a4a52553caf39fc34a68aec7c46a16891b9a3cc
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
+# Where it came from, for the osp script's commands that run sl_port.
+file(REAL_PATH "${sonarlib_SOURCE_DIR}" OSP_SONARLIB_DIR)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${OSP_SONARLIB_DIR}")
 
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}")

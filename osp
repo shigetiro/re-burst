@@ -49,13 +49,16 @@ configure() {
     cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" >/dev/null || die "configuring failed (above)"
 }
 
+# The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
+# or the pin has changed since.
 sonarlib() {
-    if [ -n "${SONARLIB_DIR:-}" ]; then
-        printf '%s\n' "$SONARLIB_DIR"
-        return
+    local want
+    want=$(realpath -m "${SONARLIB_DIR:-$build/_deps/sonarlib-src}")
+    local used=$build/sonarlib-dir
+    if [ "$(cat "$used" 2>/dev/null)" != "$want" ] || [ "$top/CMakeLists.txt" -nt "$used" ]; then
+        configure
     fi
-    [ -f "$build/_deps/sonarlib-src/tools/port/sl_port.py" ] || configure
-    printf '%s\n' "$build/_deps/sonarlib-src"
+    printf '%s\n' "$want"
 }
 
 sl_port() {
