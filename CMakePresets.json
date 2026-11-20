@@ -3,7 +3,7 @@
   "cmakeMinimumRequired": {"major": 3, "minor": 28, "patch": 0},
   "configurePresets": [
     {"name": "default", "displayName": "Project OSP", "generator": "Ninja", "binaryDir": "${sourceDir}/build",
-     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}}
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}}
   ],
   "buildPresets": [
     {"name": "default", "configurePreset": "default"}

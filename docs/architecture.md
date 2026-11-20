@@ -27,7 +27,9 @@ about this game.
   - A change that keeps the match goes upstream to pso-decomp.
   - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
 - **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
-  headers. A seam audit will enforce this from the step that first compiles the game's units.
+  headers. A seam audit will enforce this from the step that first compiles the game's units. Two of sonarlib's
+  headers reach the game's units without a call: the shadowed type headers include `sonar/legacy_types.h`, and
+  `sonar::legacy` forces `sonar/legacy_compiler.h` into each unit.
 - **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
   - the Dolphin SDK's glue;
   - kits for Ninja and Ginja, MusyX and CRI's ADX;
@@ -63,10 +65,12 @@ The game was written for a 32-bit big-endian PowerPC. The port is not a patch on
 repository's own files, in this order of preference:
 
 1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit:
-   - the decompilation's type headers are shadowed onto sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on
-     every host;
-   - the host's C and C++ libraries replace the stand-ins that MSL and the SDK provide;
-   - CodeWarrior's intrinsics come from a sonarlib header.
+   - the decompilation's type headers, `include/types.h` and the SDK's `dolphin/types.h`, are shadowed onto
+     sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on every host;
+   - the host's C and C++ libraries replace the stand-ins that the decompilation, MSL and the SDK provide. `port.toml`
+     lists them under `stand_ins`, and `osp_headers` proves that no unit reaches one;
+   - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy_compiler.h`, which the target
+     `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior.
 2. **Upstream address types.** Where the game stores a pointer in an integer, a type for addresses in pso-decomp
    keeps the match there and widens the field here.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
@@ -78,7 +82,7 @@ repository's own files, in this order of preference:
 | Path | What it is |
 |---|---|
 | `osp` | The commands. |
-| `port.toml` | The manifest. It names the decompilation's config, configure steps and include roots, the units replaced or left out, and the gate. |
+| `port.toml` | The manifest. It names the decompilation's config, configure steps, include roots and stand-ins for the host's headers, the units replaced or left out, and the gate. |
 | `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./osp`, never by hand. |
 | `decomp/` | The decompilation, a submodule. |
 | `include/`, `override/`, `seam/` | The edits, as above. |

@@ -11,16 +11,26 @@ config = "config/GPOE8P/psov3/config.yml"
 remote = "origin"
 branch = "master"
 # configure.py writes objdiff.json and compile_commands.json only once ninja has split the DOL into config.json.
+# pre-compile writes the assembly that the bodies of the functions still in assembly include, from the disassembly.
 configure = [["python3", "configure.py", "--target", "psov3"], ["ninja", "build/GPOE8P/config.json"],
-             ["python3", "configure.py", "--target", "psov3"]]
-# The game's units' -i directories in the matching build's order, but MSL's and the SDK's libc: a port compiles
-# against the host's C and C++ libraries.
-include = ["build/GPOE8P/include", "include", "src", "libs/dolphin/include", "libs/dolphin/include/dolphin"]
+             ["python3", "configure.py", "--target", "psov3"], ["ninja", "pre-compile"]]
+# The game's units' -i directories in the matching build's order, but MSL's and the SDK's libc, and the SDK's
+# dolphin/ folder, whose empty string.h would hide the host's: a port compiles against the host's C and C++ libraries.
+include = ["build/GPOE8P/include", "include", "src", "libs/dolphin/include"]
 resolve_flags = []
+# The decompilation's own C library headers, which no unit the port compiles may include: the host's stand in.
+stand_ins = ["include/clib", "libs/dolphin/include/libc/ctype.h", "libs/dolphin/include/libc/stdarg.h",
+             "libs/dolphin/include/libc/stddef.h", "libs/dolphin/include/libc/stdio.h",
+             "libs/dolphin/include/libc/string.h", "libs/PowerPC_EABI_Support/include"]
 
 [units]
 replace = []
-leave_out = []
+# Until the step that compiles them (sonarlib's docs/roadmap.md, Project OSP): the SDK until step 5; MSL and the
+# runtime, whose math units come back in step 3; and the debugger's stub, which the port never needs.
+leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "psov3/card/*", "psov3/db/*",
+             "psov3/dsp/*", "psov3/dvd/*", "psov3/exi/*", "psov3/gba/*", "psov3/gx/*", "psov3/mtx/*",
+             "psov3/odemuexi2/*", "psov3/odenotstub/*", "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*",
+             "psov3/PowerPC_EABI_Support/*", "psov3/TRK_MINNOW_DOLPHIN/*"]
 
 [gate]
 command = ["cmake", "--workflow", "--preset", "default"]

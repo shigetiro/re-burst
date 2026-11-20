@@ -11,15 +11,26 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG b89cae4fd6e73b585fdc08b437d389c4094471ed
+    GIT_TAG 7a4a52553caf39fc34a68aec7c46a16891b9a3cc
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}")
 
+# The game's units, left out of the default build until they compile (sonarlib's docs/roadmap.md, Project OSP),
+# with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
+add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
+sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_PORT_UNITS})
+target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_game PRIVATE sonar::legacy)
+
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 set(OSP_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
 add_test(NAME osp_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" check)
 add_test(NAME osp_status COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" status)
+# Each of osp_game's units preprocesses with its build command and reaches none of the decompilation's stand-ins
+# for the host's headers.
+add_test(NAME osp_headers COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" headers
+         --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")

@@ -1,9 +1,22 @@
 {
   "decomp": {
-    "commit": "49b48c32e6b47afbb55426ad7ac41c0ec6633480",
+    "commit": "c727bffe279ca5842b85a33db0ee071830eeb253",
     "path": "decomp"
   },
   "format": 1,
-  "headers": [],
+  "headers": [
+    {
+      "base": "6faeb7c5b3f3bcb87ec467d030f7b7b9bf34921d",
+      "file": "include/dolphin/types.h",
+      "kind": "portability",
+      "original": "libs/dolphin/include/dolphin/types.h"
+    },
+    {
+      "base": "2a39791cbe430571518af2162e89cd3f8abdf953",
+      "file": "include/types.h",
+      "kind": "portability",
+      "original": "include/types.h"
+    }
+  ],
   "overrides": []
 }
