@@ -1,0 +1,93 @@
+# Architecture
+
+Project OSP compiles Phantasy Star Online Episode I & II Plus's own code for PC and runs it on sonarlib. The code
+comes from the decompilation, which the port never edits. sonarlib replaces the console under it. The rules come
+from sonarlib's [porting model](https://github.com/zeroz41/sonarlib/blob/master/docs/porting-model.md). This page
+says how they apply here.
+
+## The layers
+
+```
+decomp/          the game's code, as pso-decomp has it; never edited
+  include/       headers the port shadows, each at the include path of the one it replaces
+  override/      functions the port overrides, one a file, found by their address
+  seam/          units the port replaces whole: the SDK's and the middleware's functions the game calls,
+                 written on sonarlib
+sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
+                 kits (one for each SDK module or middleware, for any game that uses it)
+```
+
+The game's code calls the SDK and its middleware by their original names, as it did on the GameCube. The seam
+files define those names on sonarlib. The game's own code never calls sonarlib, and nothing in sonarlib knows
+about this game.
+
+## The rules
+
+- **The decompilation is never edited.** `./osp check` proves this at every configure.
+  - A change that keeps the match goes upstream to pso-decomp.
+  - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
+- **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
+  headers. A seam audit will enforce this from the step that first compiles the game's units.
+- **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
+  - the Dolphin SDK's glue;
+  - kits for Ninja and Ginja, MusyX and CRI's ADX;
+  - formats;
+  - enhancements.
+
+  This repository keeps what only this game has.
+- **sonarlib's public API only.** The port uses:
+  - the headers that sonarlib's targets export;
+  - the targets themselves (`sonar::...`);
+  - `SonarPort.cmake`.
+
+  It never names a path inside sonarlib's sources. Today the build pins one sonarlib commit. From sonarlib 1.0 it
+  pins a release, whose API and C ABI stay stable across a major version (sonarlib's D50). Moving to a new release
+  then changes no code here.
+- **Simple to use.** `./osp` is the one entry point. Nothing needs more than one command.
+
+## Keeping up with the decompilation
+
+pso-decomp keeps changing after it is matched: cleaner sources, folded units, renamed functions. The port takes all
+of it with `./osp update`:
+
+- each override is found again by its function's address, so a rename or a move does not lose it;
+- each original that changed is merged into the port's copy three ways;
+- the gate runs;
+- if anything fails, nothing changes.
+
+A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update --resolved .sl_port/update`.
+
+## 64-bit and the host
+
+The game was written for a 32-bit big-endian PowerPC. The port is not a patch on the decompilation. It is this
+repository's own files, in this order of preference:
+
+1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit:
+   - the decompilation's type headers are shadowed onto sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on
+     every host;
+   - the host's C and C++ libraries replace the stand-ins that MSL and the SDK provide;
+   - CodeWarrior's intrinsics come from a sonarlib header.
+2. **Upstream address types.** Where the game stores a pointer in an integer, a type for addresses in pso-decomp
+   keeps the match there and widens the field here.
+3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
+4. **Data from the disc is converted when it is imported.** It is byte-swapped, and its 32-bit offsets are turned
+   into native pointers then, never at run time in the game's code.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `osp` | The commands. |
+| `port.toml` | The manifest. It names the decompilation's config, configure steps and include roots, the units replaced or left out, and the gate. |
+| `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./osp`, never by hand. |
+| `decomp/` | The decompilation, a submodule. |
+| `include/`, `override/`, `seam/` | The edits, as above. |
+| `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
+| `importer/` | Planned. It reads your disc and writes the native package the game loads. |
+| `tests/` | Planned. Goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+
+## Steps
+
+The port is built in steps, each specified before it starts, in sonarlib's
+[roadmap](https://github.com/zeroz41/sonarlib/blob/master/docs/roadmap.md) (Phantasy Star Online: Project OSP),
+because sonarlib is where the porting rules live.
