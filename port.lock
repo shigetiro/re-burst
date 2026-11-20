@@ -1,6 +1,6 @@
 {
   "decomp": {
-    "commit": "ce8c46474465787c5706a0fe306166e260c5be8c",
+    "commit": "e78c8994369b371a6d457c5dac81492999639b31",
     "path": "decomp"
   },
   "format": 1,
@@ -18,7 +18,7 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
-      "base": "2a39791cbe430571518af2162e89cd3f8abdf953",
+      "base": "e24920f8c87e62cfb9cd1e01fc0303c6b7720ba8",
       "file": "include/types.h",
       "kind": "portability",
       "original": "include/types.h"

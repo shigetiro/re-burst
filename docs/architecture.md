@@ -66,7 +66,8 @@ repository's own files, in this order of preference:
 
 1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit:
    - the decompilation's type headers, `include/types.h` and the SDK's `dolphin/types.h`, are shadowed onto
-     sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on every host;
+     sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on every host; `include/types.h` also defines the
+     console's layout checks (`LAYOUT_ASSERT`) and parameter alignments (`ATTRIBUTE_ALIGN_PARAM`) empty;
    - the host's C and C++ libraries replace the stand-ins that the decompilation, MSL and the SDK provide. `port.toml`
      lists them under `stand_ins`, and `osp_headers` proves that no unit reaches one;
    - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy_compiler.h`, which the target
@@ -75,8 +76,9 @@ repository's own files, in this order of preference:
      `osp_libm`, and sonarlib's `sonar/legacy_libm.h` gives them and the game's calls names of their own, so the host's
      math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host.
-2. **Upstream address types.** Where the game stores a pointer in an integer, a type for addresses in pso-decomp
-   keeps the match there and widens the field here.
+2. **Upstream address types.** Where the game stores a pointer in an integer, pso-decomp's `uaddr` or `saddr`
+   keeps the match there, `u32` or `s32` on the console, and `include/types.h` widens it here to `uintptr_t` or
+   `intptr_t`.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
 4. **Data from the disc is converted when it is imported.** It is byte-swapped, and its 32-bit offsets are turned
    into native pointers then, never at run time in the game's code.

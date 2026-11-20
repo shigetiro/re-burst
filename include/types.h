@@ -8,6 +8,10 @@
 
 #include <stddef.h>
 
+// An integer that holds an address, a pointer's width on the host.
+typedef uintptr_t uaddr;
+typedef intptr_t saddr;
+
 typedef int BOOL;
 #define TRUE 1
 #define FALSE 0
@@ -24,7 +28,12 @@ typedef int BOOL;
 // The host places data where it likes, and C++17 removed register.
 #define AT_ADDRESS(addr)
 #define ATTRIBUTE_ALIGN(num) __attribute__((aligned(num)))
+// A parameter's alignment, which the console's frame needs and C has no meaning for.
+#define ATTRIBUTE_ALIGN_PARAM(num)
 #define DECL_WEAK __declspec(weak)
 #define __REGISTER
+
+// The console's layouts, which the host's differ from (porting-model.md, Types and compiler rules).
+#define LAYOUT_ASSERT(name, cond)
 
 #endif
