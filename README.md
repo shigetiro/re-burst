@@ -4,8 +4,9 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-Nothing runs yet. The build checks the port's layout, and that each of the game's units finds its headers on the
-host. What comes next is in [docs/architecture.md](docs/architecture.md), under Steps.
+Nothing runs yet. The build compiles the game's math library and checks the port's layout, and that each of the
+game's units finds its headers on the host. What comes next is in [docs/architecture.md](docs/architecture.md), under
+Steps.
 
 ## Getting it
 
@@ -38,7 +39,9 @@ You need:
 `test` builds and runs the gate that every change passes. It checks that:
 
 - the decompilation is untouched at its pinned commit, and each edit is in place;
-- each of the game's units preprocesses on the host and reaches none of the decompilation's own C library headers.
+- each of the game's units preprocesses on the host and reaches none of the decompilation's own C library headers;
+- the game's math library, MSL's, compiles and calls none of the host's math functions;
+- the game's math functions give the results they should, through the SDK's `math.h`.
 
 `./osp` alone lists every command.
 

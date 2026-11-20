@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 2ad23f27ae6e3bd1130ccc6e3b346b45850168b0
+    GIT_TAG 845a0713e426ffb41fb06e4315d6b72f23a70740
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -21,10 +21,23 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${OSP_SONARLIB_DIR}")
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}")
 
+# The game's math library, MSL's math units, which the game's math calls instead of the host's under
+# sonar/legacy_libm.h's names (sonarlib's docs/steps/pso-3.md). MSL's own headers come after the game's.
+set(OSP_LIBM_UNITS ${OSP_PORT_UNITS})
+list(FILTER OSP_LIBM_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
+add_library(osp_libm OBJECT)
+sonar_decomp_add_units(osp_libm PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_LIBM_UNITS})
+target_compile_definitions(osp_libm PRIVATE SONAR_LEGACY_LIBM_UNIT)
+target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
+                           "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
+target_link_libraries(osp_libm PRIVATE sonar::legacy)
+
 # The game's units, left out of the default build until they compile (sonarlib's docs/roadmap.md, Project OSP),
 # with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
+set(OSP_GAME_UNITS ${OSP_PORT_UNITS})
+list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
-sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_PORT_UNITS})
+sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game PRIVATE sonar::legacy)
 
@@ -33,7 +46,15 @@ find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 set(OSP_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
 add_test(NAME osp_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" check)
 add_test(NAME osp_status COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" status)
-# Each of osp_game's units preprocesses with its build command and reaches none of the decompilation's stand-ins
+# Each unit the port compiles preprocesses with its build command and reaches none of the decompilation's stand-ins
 # for the host's headers.
 add_test(NAME osp_headers COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" headers
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
+# No object of the game's math library calls the host's.
+add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
+         "$<TARGET_OBJECTS:osp_libm>" COMMAND_EXPAND_LISTS)
+# The game's math through the SDK's <libc/math.h>, as the game's code calls it.
+add_executable(osp_math tests/math_test.cpp)
+target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_math PRIVATE osp_libm sonar::legacy)
+add_test(NAME osp_math COMMAND osp_math)

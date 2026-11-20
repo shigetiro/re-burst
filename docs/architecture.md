@@ -27,9 +27,9 @@ about this game.
   - A change that keeps the match goes upstream to pso-decomp.
   - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
 - **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
-  headers. A seam audit will enforce this from the step that first compiles the game's units. Two of sonarlib's
+  headers. A seam audit will enforce this from the step that first compiles the game's units. Three of sonarlib's
   headers reach the game's units without a call: the shadowed type headers include `sonar/legacy_types.h`, and
-  `sonar::legacy` forces `sonar/legacy_compiler.h` into each unit.
+  `sonar::legacy` forces `sonar/legacy_compiler.h` and `sonar/legacy_libm.h` into each unit.
 - **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
   - the Dolphin SDK's glue;
   - kits for Ninja and Ginja, MusyX and CRI's ADX;
@@ -70,7 +70,11 @@ repository's own files, in this order of preference:
    - the host's C and C++ libraries replace the stand-ins that the decompilation, MSL and the SDK provide. `port.toml`
      lists them under `stand_ins`, and `osp_headers` proves that no unit reaches one;
    - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy_compiler.h`, which the target
-     `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior.
+     `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior;
+   - the game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as
+     `osp_libm`, and sonarlib's `sonar/legacy_libm.h` gives them and the game's calls names of their own, so the host's
+     math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
+     `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host.
 2. **Upstream address types.** Where the game stores a pointer in an integer, a type for addresses in pso-decomp
    keeps the match there and widens the field here.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
@@ -88,7 +92,7 @@ repository's own files, in this order of preference:
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | Planned. Goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_math`'s checks of the game's math. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 
