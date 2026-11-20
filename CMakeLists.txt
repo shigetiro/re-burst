@@ -40,6 +40,9 @@ add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game PRIVATE sonar::legacy)
+# The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
+# own for the port's entry to call. Its header declares it too, so every game unit takes the name.
+target_compile_definitions(osp_game PRIVATE main=osp_game_main)
 
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
