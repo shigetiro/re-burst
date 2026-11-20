@@ -46,6 +46,8 @@ prepare() {
 
 configure() {
     prepare
+    # Written again by a configure that gets as far as sonarlib, so after one that fails the next command configures.
+    rm -f "$build/sonarlib-dir"
     cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" >/dev/null || die "configuring failed (above)"
 }
 
@@ -63,7 +65,9 @@ sonarlib() {
 
 sl_port() {
     prepare
-    python3 "$(sonarlib)/tools/port/sl_port.py" --port "$top" "$@"
+    local dir
+    dir=$(sonarlib) || exit 1
+    python3 "$dir/tools/port/sl_port.py" --port "$top" "$@"
 }
 
 module=psov3
