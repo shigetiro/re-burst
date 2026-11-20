@@ -22,8 +22,8 @@ usage: ./osp <command> [arguments]
   test                           builds and runs the tests: the gate every change passes
   status                         the units, and the port's edits by kind
   check                          the decompilation untouched at its pinned commit, and every edit in place
-  update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of its master),
-                                 merging every edit, and runs the gate; on any failure nothing changes
+  update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
+                                 names), merging every edit, and runs the gate; on any failure nothing changes
   show <address>                 a function's symbol, unit and source
   new <address> <kind> [<file>]  overrides a function in override/
   shadow <header> <kind>         shadows a header in include/
