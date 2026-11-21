@@ -1,6 +1,6 @@
 {
   "decomp": {
-    "commit": "1e62a250733a17b9a9beaa8f635f606c4ed6be53",
+    "commit": "bffae113ca69b8541fcc35f6e6fd116f6389bd9b",
     "path": "decomp"
   },
   "format": 1,
@@ -10,6 +10,12 @@
       "file": "include/dolphin/types.h",
       "kind": "portability",
       "original": "libs/dolphin/include/dolphin/types.h"
+    },
+    {
+      "base": "c8cc7ae5d13a0f9b5e206bd29e80c73a208dac48",
+      "file": "include/libc/ctype.h",
+      "kind": "portability",
+      "original": "libs/dolphin/include/libc/ctype.h"
     },
     {
       "base": "edbd0d4605cd8934f344f9d8051619236bfe5b3a",

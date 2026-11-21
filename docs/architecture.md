@@ -75,7 +75,8 @@ repository's own files, in this order of preference:
    - the game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as
      `osp_libm`, and sonarlib's `sonar/legacy_libm.h` gives them and the game's calls names of their own, so the host's
      math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
-     `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host.
+     `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
+     which adds MSL's character classes for the one unit that reads them directly.
 2. **Upstream address types.** Where the game stores a pointer in an integer, pso-decomp's `uaddr` or `saddr`
    keeps the match there, `u32` or `s32` on the console, and `include/types.h` widens it here to `uintptr_t` or
    `intptr_t`.
