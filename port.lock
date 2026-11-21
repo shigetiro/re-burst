@@ -1,10 +1,16 @@
 {
   "decomp": {
-    "commit": "e63a74323e87ca76c874da6de3db6e443c7aa00a",
+    "commit": "59ec9b76c8a7a5741bd31954506e1cfc84e9f756",
     "path": "decomp"
   },
   "format": 1,
   "headers": [
+    {
+      "base": "7f602bae4e81162ff1840f20d521ad2f8584caf1",
+      "file": "include/dolphin/hw_regs.h",
+      "kind": "portability",
+      "original": "libs/dolphin/include/dolphin/hw_regs.h"
+    },
     {
       "base": "bfe3ed9c2a74526f85401150cb53f88cb93743bf",
       "file": "include/dolphin/types.h",

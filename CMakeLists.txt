@@ -39,7 +39,8 @@ list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_game PRIVATE sonar::legacy)
+# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md).
+target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
 target_compile_definitions(osp_game PRIVATE main=osp_game_main)
@@ -61,3 +62,18 @@ add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_math PRIVATE osp_libm sonar::legacy)
 add_test(NAME osp_math COMMAND osp_math)
+# The Dolphin SDK on sonarlib's glue (sonarlib's docs/steps/pso-6.md). The decompilation's SDK headers in one C unit
+# with the glue's layout_check.h, compiled by the test, so a layout that differs fails it.
+add_library(osp_sdk_layout OBJECT EXCLUDE_FROM_ALL tests/sdk_layout.c)
+target_include_directories(osp_sdk_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_sdk_layout PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+add_test(NAME osp_sdk_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_sdk_layout)
+# The SDK's functions the game calls, through the decompilation's headers, linked against the glue and run.
+add_executable(osp_sdk_calls tests/sdk_calls.cpp)
+target_include_directories(osp_sdk_calls PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_compile_definitions(osp_sdk_calls PRIVATE OSP_SDK_CALLS_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_sdk_calls")
+target_link_libraries(osp_sdk_calls PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+add_test(NAME osp_sdk_calls COMMAND osp_sdk_calls)
+# Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
+add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" sdk
+         "$<TARGET_FILE:sonar_kit_dolphin_sdk>")

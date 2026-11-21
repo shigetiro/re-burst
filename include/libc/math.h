@@ -4,7 +4,7 @@
 // - the host's NAN, HUGE_VALF, INFINITY, FP_* constants, fpclassify, isfinite, fabs and fabsf are undefined first;
 // - in C++ the declarations without bodies have C linkage, as the game's objects call them on the console;
 // - sqrtf, sqrt and fmodf are inline in C++ and static inline in C, where CodeWarrior's extern inline would define
-//   them in each unit;
+//   them in each unit; in C the SDK's float sqrt replaces the host compiler's built-in double one without a warning;
 // - __fpclassifyf and __fpclassifyd return int, as MSL defines them, where long is wider on the host;
 // - #pragma cplusplus, which the host's compilers do not know, is gone.
 #ifndef _MATH_H_
@@ -69,6 +69,14 @@ OSP_MATH_INLINE float sqrtf(float x)
     return x;
 }
 
+#ifndef __cplusplus
+#pragma GCC diagnostic push
+#ifdef __clang__
+#pragma GCC diagnostic ignored "-Wincompatible-library-redeclaration"
+#else
+#pragma GCC diagnostic ignored "-Wbuiltin-declaration-mismatch"
+#endif
+#endif
 OSP_MATH_INLINE float sqrt(float x)
 {
     PSO_MATH_LOCAL_CONST double _half = .5;
@@ -85,6 +93,9 @@ OSP_MATH_INLINE float sqrt(float x)
     }
     return x;
 }
+#ifndef __cplusplus
+#pragma GCC diagnostic pop
+#endif
 
 #undef PSO_MATH_LOCAL_CONST
 
