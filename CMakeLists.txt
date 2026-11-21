@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 316414a0712d00178079baba5dd5841c79191d56
+    GIT_TAG d15e4c51072e701a0a02d75164ddc71fc4e8e532
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -77,3 +77,23 @@ add_test(NAME osp_sdk_calls COMMAND osp_sdk_calls)
 # Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
 add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" sdk
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
+# The C fallbacks of the game's assembly (sonarlib's docs/steps/pso-7a.md): the 13 units that held it, compiled again
+# with each function and datum in a section of its own, which osp_game cannot give without building all of it, linked
+# with the unused sections dropped, and each fallback called.
+set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
+    psov3/pso/camera/TCameraCtrl_803D749C psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
+    psov3/pso/player/TObjPlayer_803E1A58 psov3/pso/ui/frontend/TAdTrialModemChkGC_8042E9FC psov3/pso/unk/text_803D647C
+    psov3/pso/unk/text_803D853C psov3/pso/unk/text_803D9650 psov3/pso/unk/text_803D96A8 psov3/pso/unk/text_803E2F28
+    psov3/pso/unk/text_8042E8C4)
+add_library(osp_asm_units OBJECT)
+sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})
+target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+target_compile_definitions(osp_asm_units PRIVATE main=osp_game_main)
+target_compile_options(osp_asm_units PRIVATE -ffunction-sections -fdata-sections)
+add_executable(osp_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp tests/asm/matrix_node.cpp
+               tests/asm/chunk.cpp)
+target_include_directories(osp_asm PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_asm PRIVATE osp_asm_units sonar::legacy sonar::kit_dolphin_sdk)
+target_link_options(osp_asm PRIVATE -Wl,--gc-sections)
+add_test(NAME osp_asm COMMAND osp_asm)
