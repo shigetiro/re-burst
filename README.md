@@ -57,8 +57,8 @@ To build against your own sonarlib checkout, set it for one command: `SONARLIB_D
 into the new code and runs the gate. If anything fails, nothing changes. When it passes, commit `decomp` and
 `port.lock` with the files it merged.
 
-Until pso-decomp takes the changes this port needs from it, that branch is `osp` in `decomp/`: upstream's `master`
-and those changes, each keeping the match. When pso-decomp has them, `port.toml` names `origin` and `master` again.
+That branch is pso-decomp's `master`. A change the port needs from the decompilation goes to pso-decomp first,
+keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port with the next `update`.
 
 ## How it is made
 

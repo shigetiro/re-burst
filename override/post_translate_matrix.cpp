@@ -5,7 +5,7 @@
 
 void post_translate_matrix(const f32 *v) {
     const f32 *r3 = v;
-    uaddr *r4;
+    GC_Mtx **r4;
     f32 *r5;
     sl_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13;
 

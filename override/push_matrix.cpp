@@ -4,7 +4,7 @@
 #include <sonar/legacy_math.h>
 
 s32 push_matrix(void) {
-    uaddr *r4;
+    GC_Mtx **r4;
     f32 *r3, *r5;
     sl_ps f0, f1, f2, f3, f4, f5;
 
@@ -14,7 +14,7 @@ s32 push_matrix(void) {
     r5 = SL_EA(r3, 0x30);                        // addi r5, r3, 0x30
     f0 = sl_ps_load(SL_EA(r3, 0x0));             // psq_l f0, 0x0(r3), 0, qr0
     r3 = SL_EA(r3, 0x8); f1 = sl_ps_load(r3);    // psq_lu f1, 0x8(r3), 0, qr0
-    *r4 = (uaddr)r5;                             // stw r5, 0x0(r4)
+    *r4 = (GC_Mtx *)r5;                          // stw r5, 0x0(r4)
     r3 = SL_EA(r3, 0x8); f2 = sl_ps_load(r3);    // psq_lu f2, 0x8(r3), 0, qr0
     sl_ps_store(SL_EA(r5, 0x0), f0);             // psq_st f0, 0x0(r5), 0, qr0
     r3 = SL_EA(r3, 0x8); f3 = sl_ps_load(r3);    // psq_lu f3, 0x8(r3), 0, qr0
