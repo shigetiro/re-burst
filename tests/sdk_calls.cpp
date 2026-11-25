@@ -34,8 +34,8 @@
 #include <dolphin/si.h>
 #include <dolphin/vi.h>
 
-#include <sonar/kit/card/memcard.h>
-#include <sonar/kit/dolphin_sdk/sdk.h>
+#include <sonar/kit/card/card.h>
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/fs.h>
 #include <sonar/input.h>
 #include <sonar/os.h>
