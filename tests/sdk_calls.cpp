@@ -453,7 +453,8 @@ int main() {
     fs_desc.flags = SL_FS_INIT_NO_USER_MOUNT;
     CHECK(sl_fs_init(&fs_desc) == SL_OK);
     const std::string root = dir.string();
-    const sl_mount_desc mount{"osptest", root.c_str(), 0, nullptr, 0};
+    const sl_mount_desc mount{
+        .name = "osptest", .host_path = root.c_str(), .flags = 0, .importer = nullptr, .importer_version = 0};
     sl_mount mounted{};
     CHECK(sl_fs_mount(&mount, &mounted) == SL_OK);
 
