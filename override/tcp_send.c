@@ -2,7 +2,7 @@
 // The original calls tcp_start_send through a view of its own with a whole handle, where NetTcpState.h declares it
 // with a short one: a C host rejects the two types of one function. The definition keeps the handle's low half, as it
 // did from the whole word.
-s16 tcp_send(s32 a, void (*notify)(s16, s16), char bufnum, struct send_buffs *sb) {
+s16 tcp_send(s32 nh, TcpCompletion notify, char bufnum, struct send_buffs *sb) {
     TcpTcb *s;
     NetPacket *entry;
     struct send_buffs *p;
@@ -13,22 +13,22 @@ s16 tcp_send(s32 a, void (*notify)(s16, s16), char bufnum, struct send_buffs *sb
     if (bufnum > 3) {
         return -2;
     }
-    if (a & SOCKET_TAG_MASK) {
+    if (nh & SOCKET_TAG_MASK) {
         return -4;
     }
-    a = a & ~SOCKET_TAG_MASK;
+    nh = nh & ~SOCKET_TAG_MASK;
     lock_mutex(network_dispatch_state.lock_handle);
-    if (validate_tcp_handle(a) < 0) {
+    if (validate_tcp_handle(nh) < 0) {
         unlock_mutex(network_dispatch_state.lock_handle);
         return -4;
     }
-    r = tcp_get_socket_handle(a);
+    r = tcp_get_socket_handle(nh);
     if (r == -1 || r == 1) {
         unlock_mutex(network_dispatch_state.lock_handle);
         return -9;
     }
     s = tcp_protocol_state.tcbs;
-    s += (s16)a;
+    s += (s16)nh;
     if ((s->waits[2].flags & 3) || s->waits[1].count != 0) {
         unlock_mutex(network_dispatch_state.lock_handle);
         return -9;
@@ -41,7 +41,8 @@ s16 tcp_send(s32 a, void (*notify)(s16, s16), char bufnum, struct send_buffs *sb
     entry->fragment_count = (u16)bufnum;
     n = bufnum;
     p = sb + (u16)n;
-    cur = (u8 *)entry + (entry->total_bytes = 0) * 12;
+    /* Each pass advances the packet base by one fragment. */
+    cur = (u8 *)entry + (entry->total_bytes = 0) * sizeof(NetPacketFragment);
     while ((u16)n != 0) {
         p--;
         n--;
@@ -50,10 +51,10 @@ s16 tcp_send(s32 a, void (*notify)(s16, s16), char bufnum, struct send_buffs *sb
             unlock_mutex(network_dispatch_state.lock_handle);
             return -2;
         }
-        init_packet_header((NetBufferRef *)(cur + 0x10), (saddr)p->buff);
-        *(s16 *)(cur + 0xc) = p->len;
-        entry->total_bytes += *(s16 *)(cur + 0xc);
-        cur += 0xc;
+        init_packet_header(&((NetPacketFragment *)(cur + offsetof(NetPacket, fragments)))->buffer, p->buff);
+        ((NetPacketFragment *)(cur + offsetof(NetPacket, fragments)))->length = p->len;
+        entry->total_bytes += ((NetPacketFragment *)(cur + offsetof(NetPacket, fragments)))->length;
+        cur += sizeof(NetPacketFragment);
     }
     if (entry->total_bytes == 0) {
         release_entry(entry);
@@ -64,10 +65,10 @@ s16 tcp_send(s32 a, void (*notify)(s16, s16), char bufnum, struct send_buffs *sb
     s->waits[2].flags |= 1;
     if (s->flags & 0x40) {
         s->waits[2].flags |= 8;
-        ret = tcp_start_send(a, entry, notify, 0);
+        ret = tcp_start_send(nh, entry, notify, 0);
         s->waits[2].flags &= ~8;
     } else {
-        ret = tcp_start_send(a, entry, notify, 0);
+        ret = tcp_start_send(nh, entry, notify, 0);
     }
     release_entry(entry);
     if (ret < 0) {

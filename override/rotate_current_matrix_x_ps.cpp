@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x803E1CC4 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). The call
-// returns the sine and the cosine in f1 and f2 (TObjPlayer__sub_803E1CA4's static); fneg, a double instruction,
+// returns the sine and the cosine in f1 and f2 (lookup_sin_cos's static); fneg, a double instruction,
 // negates ps0 alone.
 #include <sonar/legacy_math.h>
 
@@ -10,7 +10,7 @@ void rotate_current_matrix_x_ps(s32 angle) {
     sl_ps f0, f1, f2, f3, f8, f9;
 
                                                 // mflr r4
-    TObjPlayer__sub_803E1CA4_f1_f2(r3, f1, f2); // bl TObjPlayer__sub_803E1CA4
+    lookup_sin_cos_f1_f2(r3, f1, f2); // bl lookup_sin_cos
                                                 // mtlr r4
     f9 = sl_ps_merge00(f1, f2);                 // ps_merge00 f9, f1, f2
     f1.ps0 = -f1.ps0;                           // fneg f1, f1

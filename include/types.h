@@ -25,8 +25,9 @@ typedef int BOOL;
 #endif
 #endif
 
-// The host places data where it likes, and C++17 removed register.
-#define AT_ADDRESS(addr)
+// The host places data where it likes, and C++17 removed register. The SDK headers define their fixed-address
+// globals in every unit that includes them; weak, the host keeps one copy of each.
+#define AT_ADDRESS(addr) __attribute__((weak))
 #define ATTRIBUTE_ALIGN(num) __attribute__((aligned(num)))
 // A parameter's alignment, which the console's frame needs and C has no meaning for.
 #define ATTRIBUTE_ALIGN_PARAM(num)

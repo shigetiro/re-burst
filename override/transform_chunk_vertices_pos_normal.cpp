@@ -3,9 +3,9 @@
 // Pipelined, it reads the record after the last (0x18 bytes) as the console does; it leaves each output's pad alone.
 #include <sonar/legacy_math.h>
 
-void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ReorderedMatrix_803E3390 *matrix) {
+void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ChunkPairedMatrix *matrix) {
     ChunkVertexJob *r3 = job;
-    ReorderedMatrix_803E3390 *r4 = matrix;
+    ChunkPairedMatrix *r4 = matrix;
     u8 *r5, *r6;
     int32_t r7;
     uint32_t ctr;

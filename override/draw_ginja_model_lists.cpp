@@ -2,10 +2,10 @@
 // With bit 2 of ginja_draw_flags set, the original falls off its end and returns what its last call left in r3, which
 // a host compiler rejects in a function that returns a value. It returns 0 there, as on the other path.
 s32 draw_ginja_model_lists(void *model_data) {
-  GinjaModel *model = (GinjaModel *)model_data;
+  const GinjaModel *model = static_cast<const GinjaModel *>(model_data);
   s32 secondaryCount;
-  GinjaDrawRecord *secondary;
-  GinjaDrawRecord *primary;
+  const GinjaDrawRecord *secondary;
+  const GinjaDrawRecord *primary;
   s32 primaryCount;
   invalidate_ginja_inherited_state();
   if (model->vertices) {

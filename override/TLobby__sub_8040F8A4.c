@@ -2,10 +2,10 @@
 // The original calls NetIPv4AddRoute through a view of its own with promoted parameters, where the unit declares and
 // defines it with narrow ones: a C host rejects the two types of one function. The call goes through the unit's; the
 // definition keeps only the low half of the flags, as it did from the whole word.
-s32 TLobby__sub_8040F8A4(u32 a1, u32 a2, u32 a3, u32 a4, u32 a5)
+s32 route4_redirect(u32 dst, u32 new_gateway, u32 mask, u32 flags, u32 old_gateway)
 {
   Ipv4RoutingState *tbl = &ipv4_address_routing_state;
-  u32 new_var;
+  u32 route_dst;
   u16 f;
   s16 i;
   s16 found = 0;
@@ -16,44 +16,44 @@ s32 TLobby__sub_8040F8A4(u32 a1, u32 a2, u32 a3, u32 a4, u32 a5)
     {
       continue;
     }
-    if (e->gateway != a5)
+    if (e->gateway != old_gateway)
     {
       continue;
     }
-    new_var = e->dst;
-    if (new_var == 0)
+    route_dst = e->dst;
+    if (route_dst == 0)
     {
-      a4 |= 2;
+      flags |= 2;
       found = 1;
       continue;
     }
-    f = (u16) a4;
-    if (a4 & 4)
+    f = (u16) flags;
+    if (flags & 4)
     {
-      if (((!e->flags) & 4) || (new_var != a1))
+      if (((!e->flags) & 4) || (route_dst != dst))
       {
         continue;
       }
       e->flags = f | 0x20;
-      e->gateway = a2;
+      e->gateway = new_gateway;
       return 0;
     }
     if (e->flags & 4)
     {
       continue;
     }
-    if ((a1 & e->mask) != (new_var & a3))
+    if ((dst & e->mask) != (route_dst & mask))
     {
       continue;
     }
     e->flags = f | 0x10;
-    e->gateway = a2;
+    e->gateway = new_gateway;
     return 0;
   }
 
   if (found != 0)
   {
-    if (NetIPv4AddRoute(a1, a3, a2, 1, 2, a4) != 0)
+    if (NetIPv4AddRoute(dst, mask, new_gateway, 1, 2, flags) != 0)
     {
       return -1;
     }

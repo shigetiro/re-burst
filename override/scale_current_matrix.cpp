@@ -12,7 +12,7 @@ void scale_current_matrix(const f32 *v) {
     f0 = sl_ps_load(SL_EA(r3, 0x0));   // psq_l f0, 0x0(r3), 0, qr0
                                        // lis r4, current_matrix@ha
     f1 = sl_ps_load1(SL_EA(r3, 0x8));  // psq_l f1, 0x8(r3), 1, qr0
-    r4 = &current_matrix;              // addi r4, r4, current_matrix@l
+    r4 = &current_matrix; // addi r4, r4, current_matrix@l
     r5 = (f32 *)*r4;                   // lwz r5, 0x0(r4)
     f2 = sl_ps_load(SL_EA(r5, 0x0));   // psq_l f2, 0x0(r5), 0, qr0
     f4 = sl_ps_mul(f0, f2);            // ps_mul f4, f0, f2

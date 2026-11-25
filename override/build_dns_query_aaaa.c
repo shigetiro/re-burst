@@ -1,5 +1,5 @@
 // sonar-override: psov3 .text:0x8040B6E4 portability
-// The original calls TLobby__sub_8040B838 through a view of its own with a short length, where the unit declares
+// The original calls dns_encode_name through a view of its own with a short length, where the unit declares
 // and defines it with a whole one: a C host rejects the two types of one function. The short length widens to the
 // whole parameter by its sign, as the view's extsh did.
 s32 build_dns_query_aaaa(DnsQuery *q, char *name, s16 len) {
@@ -17,7 +17,7 @@ s32 build_dns_query_aaaa(DnsQuery *q, char *name, s16 len) {
     h->an = 0;
     h->ns = 0;
     h->ar = 0;
-    n = TLobby__sub_8040B838(body, name, len);
+    n = dns_encode_name(body, name, len);
     qt.type = DNS_TYPE_AAAA;
     body += (s16)n;
     qt.cls = DNS_CLASS_IN;

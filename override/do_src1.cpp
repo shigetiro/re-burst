@@ -6,7 +6,7 @@
 #include <sonar/legacy_math.h>
 
 void do_src1(void *src) {
-    ChorusSrcInfo_803BFBF0 *r3 = (ChorusSrcInfo_803BFBF0 *)src;
+    _SND_CHORUS_SRCINFO *r3 = (_SND_CHORUS_SRCINFO *)src;
     uint32_t r4, r5, r6, r7, r8, r9, r10, r11, r27, r28, r29;
     int32_t r26;
     s32 *r9_p;

@@ -3,7 +3,7 @@
 #include "asm_test.h"
 
 #include "types.h"
-#include "pso/camera/TCameraCtrl_803D6538.h"
+#include "pso/animation/MotionContext.h"
 #include "pso/render/ChunkVertexJob.h"
 #include "pso/system/MatrixOps.h"
 #include "pso/system/NinjaTypes.h"
@@ -20,11 +20,11 @@ f32 sin_table_lookup(s32 angle);
 f32 cos_table_lookup(s32 angle);
 }
 
-// text_803E2F28.cpp's own, which no header declares.
-struct ReorderedMatrix_803E3390;
+// ChunkModelDraw.cpp's own, which no header declares.
+struct ChunkPairedMatrix;
 extern "C" {
-void transform_chunk_vertices_weighted(ChunkVertexJob *job, ReorderedMatrix_803E3390 *matrix, u32 accumulate);
-void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ReorderedMatrix_803E3390 *matrix);
+void transform_chunk_vertices_weighted(ChunkVertexJob *job, ChunkPairedMatrix *matrix, u32 accumulate);
+void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ChunkPairedMatrix *matrix);
 }
 
 namespace {
@@ -167,7 +167,7 @@ void test_pos_normal() {
     float out[3 * 8];
     fill(out, 3 * 8, 99.0f);
     ChunkVertexJob job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(in), 3};
-    transform_chunk_vertices_pos_normal(&job, (ReorderedMatrix_803E3390 *)reordered);
+    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix *)reordered);
     // 1 + 10 + 4 + 9, 4 + 20 + 10 + 18, 7 + 30 + 16 + 27; the normal is column 0.
     check_out("pos_normal 0", out + 0, 24.0f, 52.0f, 80.0f, 1.0f, 4.0f, 7.0f);
     // 0.5 + 10 - 2 + 6, 2 + 20 - 5 + 12, 3.5 + 30 - 8 + 18; the normal is column 1 less column 2.
@@ -178,7 +178,7 @@ void test_pos_normal() {
     float one[2 * 6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     fill(out, 8, 99.0f);
     job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(one), 1};
-    transform_chunk_vertices_pos_normal(&job, (ReorderedMatrix_803E3390 *)reordered);
+    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix *)reordered);
     check_out("pos_normal one", out, 10.0f, 20.0f, 30.0f, 3.0f, 6.0f, 9.0f);
 }
 
@@ -203,7 +203,7 @@ void test_weighted() {
         {},                                                   // read by the pipeline
     };
     ChunkVertexJob job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(a), 4};
-    transform_chunk_vertices_weighted(&job, (ReorderedMatrix_803E3390 *)reordered, 0);
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 0);
     // (14.5, 29, 43.5 | -1, -1, -1) times 0.5.
     check_out("weighted 0", out + 0, 7.25f, 14.5f, 21.75f, -0.5f, -0.5f, -0.5f);
     check_out("weighted 1 untouched", out + 8, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f);
@@ -223,7 +223,7 @@ void test_weighted() {
         {},
     };
     job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(b), 3};
-    transform_chunk_vertices_weighted(&job, (ReorderedMatrix_803E3390 *)reordered, 1);
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 1);
     // (7.25, 14.5, 21.75 | -0.5 x3) + (24, 52, 80 | 1, 4, 7) * 0.25 + (10, 20, 30 | 3, 6, 9).
     check_out("accumulated 0", out + 0, 23.25f, 47.5f, 71.75f, 2.75f, 6.5f, 10.25f);
     check_out("accumulated 1 untouched", out + 8, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f);
@@ -236,11 +236,11 @@ void test_weighted() {
     // One record each way: the loops not entered.
     WeightedRecord c[2] = {{{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x100, 1}, {}};
     job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(c), 1};
-    transform_chunk_vertices_weighted(&job, (ReorderedMatrix_803E3390 *)reordered, 0);
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 0);
     check_out("weighted one", out + 8, 24.0f, 52.0f, 80.0f, 1.0f, 4.0f, 7.0f);
     WeightedRecord d[2] = {{{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, 0x100, 1}, {}};
     job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(d), 1};
-    transform_chunk_vertices_weighted(&job, (ReorderedMatrix_803E3390 *)reordered, 1);
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 1);
     // (24, 52, 80 | 1, 4, 7) + (10, 20, 30 | 3, 6, 9).
     check_out("accumulated one", out + 8, 34.0f, 72.0f, 110.0f, 4.0f, 10.0f, 16.0f);
 }

@@ -8,10 +8,10 @@ void translate_current_matrix_ps(f32 x, f32 y, f32 z) {
     f32 *r5;
     sl_ps f0, f1 = sl_ps_fill(x), f2 = sl_ps_fill(y), f3 = sl_ps_fill(z), f4, f5, f6, f7, f8, f9, f10, f11, f12, f13;
 
-    f0 = sl_ps_fill(sl_fp_lfs(SL_EA(lbl_805D46E8, 0x4))); // lfs f0, lbl_805D46E8+0x4@sda21(r0)
+    f0 = sl_ps_fill(sl_fp_lfs(SL_EA(translate_matrix_ps_constants, 0x4))); // lfs f0, translate_matrix_ps_constants+0x4@sda21(r0)
                                                           // lis r4, current_matrix@ha
     f6 = sl_ps_merge00(f1, f2);                           // ps_merge00 f6, f1, f2
-    r4 = &current_matrix;                                 // addi r4, r4, current_matrix@l
+    r4 = (saddr *)&current_matrix; // addi r4, r4, current_matrix@l
     f7 = sl_ps_merge00(f3, f0);                           // ps_merge00 f7, f3, f0
     r5 = (f32 *)*r4;                                      // lwz r5, 0x0(r4)
     f0 = sl_ps_load(SL_EA(r5, 0x0));                      // psq_l f0, 0x0(r5), 0, qr0

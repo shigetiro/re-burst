@@ -1,4 +1,4 @@
-// The matrix stack's fallbacks (TObjPlayer_803E1A58) and three vector helpers (MatrixTransforms, MatrixVector).
+// The matrix stack's fallbacks (GinjaDrawUtil, SceneFog) and three vector helpers (MatrixTransforms, MatrixVector).
 // Pushes, identities, reorders and table reads are exact; the arithmetic is checked against values worked from the
 // assembly by hand, on inputs where each single rounding is exact or easy to follow.
 #include "asm_test.h"
@@ -6,7 +6,8 @@
 #include "pso/math/AngleLookup.h"
 #include "pso/math/MatrixTransforms.h"
 #include "pso/math/MatrixVector.h"
-#include "pso/player/TObjPlayer_803E1A58.h"
+#include "pso/render/GinjaDrawUtil.h"
+#include "pso/render/SceneFog.h"
 
 // data.cpp's stand-in for RenderSbssGlobals.cpp's matrix stack pointer; sin_cos_table is AngleLookup.h's.
 extern "C" uintptr_t current_matrix;
@@ -53,9 +54,9 @@ const float garbage[12] = {9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9};
 void test_identities() {
     set(stack[0], garbage);
     current_matrix = reinterpret_cast<uintptr_t>(stack[0]);
-    TObjPlayer__sub_803E1F60();
-    expect("TObjPlayer__sub_803E1F60", stack[0], identity);
-    expect_top("TObjPlayer__sub_803E1F60 top", stack[0]);
+    identity_current_matrix_ps();
+    expect("identity_current_matrix_ps", stack[0], identity);
+    expect_top("identity_current_matrix_ps top", stack[0]);
 
     set(stack[0], counting);
     set(stack[1], garbage);
@@ -112,9 +113,9 @@ void test_sin_cos() {
 
     // clrlslwi r6, r3, 16, 3: the angle's low 16 bits index the 8-byte pairs.
     table[0x1234] = {0.25f, -0.875f};
-    exact("TObjPlayer__sub_803E1CA4 0x1234", TObjPlayer__sub_803E1CA4(0x1234), 0.25f);
-    exact("TObjPlayer__sub_803E1CA4 0x51234", TObjPlayer__sub_803E1CA4(0x51234), 0.25f);
-    exact("TObjPlayer__sub_803E1CA4 -0xEDCC", TObjPlayer__sub_803E1CA4(-0xEDCC), 0.25f);
+    exact("lookup_sin_cos 0x1234", lookup_sin_cos(0x1234), 0.25f);
+    exact("lookup_sin_cos 0x51234", lookup_sin_cos(0x51234), 0.25f);
+    exact("lookup_sin_cos -0xEDCC", lookup_sin_cos(-0xEDCC), 0.25f);
 
     // With f9 = (s, c) and f8 = (c, -s), each row's (m1, m2) becomes (s * m2 + c * m1, c * m2 + -s * m1), the
     // products by f8 rounded first (ps_muls0) and the rest fused (ps_madds1). s = 0.25, c = -0.875.

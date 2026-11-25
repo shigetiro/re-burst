@@ -12,7 +12,7 @@ void transform_point_by_current_matrix(const f32 *src, Vec *dst) {
                                        // lis r5, current_matrix@ha
     f6 = sl_ps_load(SL_EA(r3, 0x0));   // psq_l f6, 0x0(r3), 0, qr0
     f7 = sl_ps_load1(SL_EA(r3, 0x8));  // psq_l f7, 0x8(r3), 1, qr0
-    r5 = &current_matrix;              // addi r5, r5, current_matrix@l
+    r5 = (saddr *)&current_matrix; // addi r5, r5, current_matrix@l
     r5 = (void *)*(uaddr *)r5;         // lwz r5, 0x0(r5)
     f0 = sl_ps_load(SL_EA(r5, 0x0));   // psq_l f0, 0x0(r5), 0, qr0
     f1 = sl_ps_load(SL_EA(r5, 0x8));   // psq_l f1, 0x8(r5), 0, qr0

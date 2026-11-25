@@ -7,7 +7,7 @@
 static void identity_matrix_ps_entry(f32 *r6) {
     sl_ps f0, f1;
 
-    f1 = sl_ps_fill(sl_fp_lfs(SL_EA(lbl_805D46F8, 0x4))); // lfs f1, lbl_805D46F8+0x4@sda21(r0)
+    f1 = sl_ps_fill(sl_fp_lfs(SL_EA(identity_matrix_ps_constants, 0x4))); // lfs f1, identity_matrix_ps_constants+0x4@sda21(r0)
     f0 = sl_ps_sub(f1, f1);                               // ps_sub f0, f1, f1
     f1 = sl_ps_merge01(f1, f0);                           // ps_merge01 f1, f1, f0
     sl_ps_store(SL_EA(r6, 0x8), f0);                      // psq_st f0, 0x8(r6), 0, qr0
@@ -19,12 +19,12 @@ static void identity_matrix_ps_entry(f32 *r6) {
     sl_ps_store(SL_EA(r6, 0x28), f1);                     // psq_st f1, 0x28(r6), 0, qr0
 }
 
-void TObjPlayer__sub_803E1F60(void) {
+void identity_current_matrix_ps(void) {
     saddr *r4;
     f32 *r6;
 
                                   // lis r4, current_matrix@ha
-    r4 = &current_matrix;         // addi r4, r4, current_matrix@l
+    r4 = (saddr *)&current_matrix; // addi r4, r4, current_matrix@l
     r6 = (f32 *)*r4;              // lwz r6, 0x0(r4)
     identity_matrix_ps_entry(r6); // identity_matrix_ps_entry:
 }

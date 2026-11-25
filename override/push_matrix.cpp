@@ -9,7 +9,7 @@ s32 push_matrix(void) {
     sl_ps f0, f1, f2, f3, f4, f5;
 
                                                  // lis r4, current_matrix@ha
-    r4 = &current_matrix;                        // addi r4, r4, current_matrix@l
+    r4 = &current_matrix; // addi r4, r4, current_matrix@l
     r3 = (f32 *)*r4;                             // lwz r3, 0x0(r4)
     r5 = SL_EA(r3, 0x30);                        // addi r5, r3, 0x30
     f0 = sl_ps_load(SL_EA(r3, 0x0));             // psq_l f0, 0x0(r3), 0, qr0

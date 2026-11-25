@@ -7,11 +7,20 @@
 // working's result, with a checksum over the whole output.
 #include "asm_test.h"
 
-#include "musyx/runtime/musyx_runtime_b.h"
+#include "musyx/musyx.h"
+#include "pso/audio/SoundReverb.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+
+// chorus_fx.c's and reverb.c's own, which no header declares.
+extern "C" {
+void do_src1(void *src);
+void do_src2(void *src);
+void DoCrossTalk(void *a, void *b, f32 start, f32 end);
+void HandleReverb(void *sptr, void *rv, int k);
+}
 
 namespace {
 
@@ -70,7 +79,7 @@ using SrcFn = void (*)(void *);
 struct Src {
     s32 dest[160];
     s32 old[3];
-    ChorusSrcInfo_803BFBF0 info;
+    _SND_CHORUS_SRCINFO info;
 };
 
 void run_src(SrcFn fn, Src &s, s32 *smp, s32 old0, s32 old1, s32 old2, u32 posLo, u32 posHi, u32 pitchLo,
@@ -79,7 +88,7 @@ void run_src(SrcFn fn, Src &s, s32 *smp, s32 old0, s32 old1, s32 old2, u32 posLo
     s.old[0] = old0;
     s.old[1] = old1;
     s.old[2] = old2;
-    s.info = ChorusSrcInfo_803BFBF0{s.dest, smp, s.old, posLo, posHi, pitchLo, 0, trigger, target};
+    s.info = _SND_CHORUS_SRCINFO{s.dest, smp, s.old, posLo, posHi, pitchLo, 0, trigger, target};
     fn(&s.info);
 }
 

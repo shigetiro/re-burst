@@ -16,7 +16,7 @@ void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     r6 = &sin_cos_table;                         // addi r6, r6, sin_cos_table@l
     r6 = *(SinCosPair **)r6;                     // lwz r6, 0x0(r6)
                                                  // lis r5, current_matrix@ha
-    r5 = &current_matrix;                        // addi r5, r5, current_matrix@l
+    r5 = (saddr *)&current_matrix; // addi r5, r5, current_matrix@l
     r5 = (void *)*(uaddr *)r5;                   // lwz r5, 0x0(r5)
     f0 = sl_ps_load(SL_EA(r5, 0x0));             // psq_l f0, 0x0(r5), 0, qr0
     f1 = sl_ps_load1(SL_EA(r5, 0x8));            // psq_l f1, 0x8(r5), 1, qr0

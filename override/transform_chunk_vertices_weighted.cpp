@@ -3,7 +3,7 @@
 // s16 with a scale of 8, the weight. Pipelined, it reads the record after the last (0x1c bytes) as the console does.
 #include <sonar/legacy_math.h>
 
-void transform_chunk_vertices_weighted(ChunkVertexJob *job, ReorderedMatrix_803E3390 *matrix, u32 accumulate) {
+void transform_chunk_vertices_weighted(ChunkVertexJob *job, ChunkPairedMatrix *matrix, u32 accumulate) {
     ChunkVertexJob *r3 = job;
     u8 *r4 = (u8 *)matrix;
     uint32_t r5 = accumulate;

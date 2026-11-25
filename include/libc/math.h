@@ -29,7 +29,7 @@ float sinf(float x);
 float cosf(float x);
 float tanf(float x);
 float acosf(float x);
-float powf(float base, float exponent);
+float powf(float x, float y);
 
 double ldexp(double x, int exp);
 

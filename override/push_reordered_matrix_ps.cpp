@@ -8,7 +8,7 @@ void push_reordered_matrix_ps(void) {
     f32 *r5, *r6;
 
                                      // lis r4, current_matrix@ha
-    r4 = &current_matrix;            // addi r4, r4, current_matrix@l
+    r4 = (saddr *)&current_matrix; // addi r4, r4, current_matrix@l
     r5 = (f32 *)*r4;                 // lwz r5, 0x0(r4)
     r6 = SL_EA(r5, 0x30);            // addi r6, r5, 0x30
     *r4 = (saddr)r6;                 // stw r6, 0x0(r4)
