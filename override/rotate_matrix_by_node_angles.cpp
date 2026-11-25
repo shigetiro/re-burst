@@ -18,12 +18,12 @@ void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
                                                  // lis r5, current_matrix@ha
     r5 = (saddr *)&current_matrix; // addi r5, r5, current_matrix@l
     r5 = (void *)*(uaddr *)r5;                   // lwz r5, 0x0(r5)
-    f0 = sl_ps_load(SL_EA(r5, 0x0));             // psq_l f0, 0x0(r5), 0, qr0
-    f1 = sl_ps_load1(SL_EA(r5, 0x8));            // psq_l f1, 0x8(r5), 1, qr0
-    f2 = sl_ps_load(SL_EA(r5, 0x10));            // psq_l f2, 0x10(r5), 0, qr0
-    f3 = sl_ps_load1(SL_EA(r5, 0x18));           // psq_l f3, 0x18(r5), 1, qr0
-    f4 = sl_ps_load(SL_EA(r5, 0x20));            // psq_l f4, 0x20(r5), 0, qr0
-    f5 = sl_ps_load1(SL_EA(r5, 0x28));           // psq_l f5, 0x28(r5), 1, qr0
+    f0 = sl_ps_load(SL_PS_EA(r5, 0x0));          // psq_l f0, 0x0(r5), 0, qr0
+    f1 = sl_ps_load1(SL_PS_EA(r5, 0x8));         // psq_l f1, 0x8(r5), 1, qr0
+    f2 = sl_ps_load(SL_PS_EA(r5, 0x10));         // psq_l f2, 0x10(r5), 0, qr0
+    f3 = sl_ps_load1(SL_PS_EA(r5, 0x18));        // psq_l f3, 0x18(r5), 1, qr0
+    f4 = sl_ps_load(SL_PS_EA(r5, 0x20));         // psq_l f4, 0x20(r5), 0, qr0
+    f5 = sl_ps_load1(SL_PS_EA(r5, 0x28));        // psq_l f5, 0x28(r5), 1, qr0
     cr0 = (s32)r4 == 0;                          // cmpwi r4, 0x0
     if (!cr0) goto L_803D9A74;                   // bne .L_803D9A74
 L_803D9A30:
@@ -32,8 +32,8 @@ L_803D9A30:
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9A70;                    // beq cr1, .L_803D9A70
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
-    f10 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x0))); // lfs f10, 0x0(r7)
-    f11 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+    f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
+    f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
     f9 = sl_ps_merge00(f10, f11);                // ps_merge00 f9, f10, f11
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f8 = sl_ps_merge00(f11, f10);                // ps_merge00 f8, f11, f10
@@ -51,8 +51,8 @@ L_803D9A74:
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9AC0;                    // beq cr1, .L_803D9AC0
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
-    f10 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x0))); // lfs f10, 0x0(r7)
-    f11 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+    f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
+    f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
     f8 = sl_ps_merge00(f10, f11);                // ps_merge00 f8, f10, f11
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f9 = sl_ps_merge00(f11, f10);                // ps_merge00 f9, f11, f10
@@ -71,8 +71,8 @@ L_803D9AC0:
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9B0C;                    // beq cr1, .L_803D9B0C
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
-    f10 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x0))); // lfs f10, 0x0(r7)
-    f11 = sl_ps_fill(sl_fp_lfs(SL_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+    f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
+    f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
     f9 = sl_ps_merge00(f11, f10);                // ps_merge00 f9, f11, f10
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f8 = sl_ps_merge00(f10, f11);                // ps_merge00 f8, f10, f11
@@ -88,10 +88,10 @@ L_803D9AC0:
 L_803D9B0C:
     if (!cr0) goto L_803D9A30;                   // bne .L_803D9A30
 L_803D9B10:
-    sl_ps_store(SL_EA(r5, 0x0), f0);             // psq_st f0, 0x0(r5), 0, qr0
-    sl_ps_store1(SL_EA(r5, 0x8), f1);            // psq_st f1, 0x8(r5), 1, qr0
-    sl_ps_store(SL_EA(r5, 0x10), f2);            // psq_st f2, 0x10(r5), 0, qr0
-    sl_ps_store1(SL_EA(r5, 0x18), f3);           // psq_st f3, 0x18(r5), 1, qr0
-    sl_ps_store(SL_EA(r5, 0x20), f4);            // psq_st f4, 0x20(r5), 0, qr0
-    sl_ps_store1(SL_EA(r5, 0x28), f5);           // psq_st f5, 0x28(r5), 1, qr0
+    sl_ps_store(SL_PS_EA(r5, 0x0), f0);          // psq_st f0, 0x0(r5), 0, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0x8), f1);         // psq_st f1, 0x8(r5), 1, qr0
+    sl_ps_store(SL_PS_EA(r5, 0x10), f2);         // psq_st f2, 0x10(r5), 0, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0x18), f3);        // psq_st f3, 0x18(r5), 1, qr0
+    sl_ps_store(SL_PS_EA(r5, 0x20), f4);         // psq_st f4, 0x20(r5), 0, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0x28), f5);        // psq_st f5, 0x28(r5), 1, qr0
 }

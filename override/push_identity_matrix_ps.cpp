@@ -10,7 +10,7 @@ void push_identity_matrix_ps(void) {
                                   // lis r4, current_matrix@ha
     r4 = (saddr *)&current_matrix; // addi r4, r4, current_matrix@l
     r5 = (f32 *)*r4;              // lwz r5, 0x0(r4)
-    r6 = SL_EA(r5, 0x30);         // addi r6, r5, 0x30
+    r6 = SL_PS_EA(r5, 0x30);      // addi r6, r5, 0x30
     *r4 = (saddr)r6;              // stw r6, 0x0(r4)
     identity_matrix_ps_entry(r6); // b identity_matrix_ps_entry
 }

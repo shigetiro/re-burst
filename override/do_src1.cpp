@@ -32,10 +32,10 @@ void do_src1(void *src) {
                                               // lis r10, i2fMagic@ha
     f9 = i2fMagic;                            // lfd f9, i2fMagic@l(r10)
     r10 = r5 << 2;                            // slwi r10, r5, 2
-    r11 = *(uint32_t *)SL_EA(r9_p, 0x0);      // lwz r11, 0x0(r9)
-    r29 = *(uint32_t *)SL_EA(r9_p, 0x4);      // lwz r29, 0x4(r9)
-    r28 = *(uint32_t *)SL_EA(r9_p, 0x8);      // lwz r28, 0x8(r9)
-    r27 = *(uint32_t *)SL_EA(r31, r10);       // lwzx r27, r31, r10
+    r11 = *(uint32_t *)SL_PS_EA(r9_p, 0x0);   // lwz r11, 0x0(r9)
+    r29 = *(uint32_t *)SL_PS_EA(r9_p, 0x4);   // lwz r29, 0x4(r9)
+    r28 = *(uint32_t *)SL_PS_EA(r9_p, 0x8);   // lwz r28, 0x8(r9)
+    r27 = *(uint32_t *)SL_PS_EA(r31, r10);    // lwzx r27, r31, r10
     r11 = r11 ^ 0x80000000;                   // xoris r11, r11, 0x8000
     r29 = r29 ^ 0x80000000;                   // xoris r29, r29, 0x8000
     stack[0xc / 4] = r11;                     // stw r11, 0xc(r1)
@@ -61,17 +61,17 @@ L_803BF5AC:
     r10 = sl_int_rlwinm(r4, 7, 21, 27);       // rlwinm r10, r4, 7, 21, 27
     xer_ca = r4 + r6 < r4;                    // addc r4, r4, r6
     r4 = r4 + r6;
-    r10_p = SL_EA(r12, r10);                  // add r10, r10, r12
+    r10_p = SL_PS_EA(r12, r10);               // add r10, r10, r12
     cr0 = xer_ca << 1;                        // mcrxr cr0: XER's SO and OV are clear
     xer_ca = 0;
-    f5 = sl_fp_lfs(SL_EA(r10_p, 0x0));        // lfs f5, 0x0(r10)
+    f5 = sl_fp_lfs(SL_PS_EA(r10_p, 0x0));     // lfs f5, 0x0(r10)
     if (cr0 & 2)                              // beq .L_803BF5F4
         goto L_803BF5F4;
-    f6 = sl_fp_lfs(SL_EA(r10_p, 0x4));        // lfs f6, 0x4(r10)
+    f6 = sl_fp_lfs(SL_PS_EA(r10_p, 0x4));     // lfs f6, 0x4(r10)
     f10 = sl_fp_muls(f1, f5);                 // fmuls f10, f1, f5
-    f7 = sl_fp_lfs(SL_EA(r10_p, 0x8));        // lfs f7, 0x8(r10)
+    f7 = sl_fp_lfs(SL_PS_EA(r10_p, 0x8));     // lfs f7, 0x8(r10)
     f10 = sl_fp_madds(f2, f6, f10);           // fmadds f10, f2, f6, f10
-    f8 = sl_fp_lfs(SL_EA(r10_p, 0xc));        // lfs f8, 0xc(r10)
+    f8 = sl_fp_lfs(SL_PS_EA(r10_p, 0xc));     // lfs f8, 0xc(r10)
     f10 = sl_fp_madds(f3, f7, f10);           // fmadds f10, f3, f7, f10
     r30 = r30 + 0x4;                          // addi r30, r30, 0x4
     f10 = sl_fp_madds(f4, f8, f10);           // fmadds f10, f4, f8, f10
@@ -82,14 +82,14 @@ L_803BF5AC:
     goto L_803BF660;                          // b .L_803BF660
 L_803BF5F4:
     r5 = r5 + 0x1;                            // addi r5, r5, 0x1
-    f6 = sl_fp_lfs(SL_EA(r10_p, 0x4));        // lfs f6, 0x4(r10)
+    f6 = sl_fp_lfs(SL_PS_EA(r10_p, 0x4));     // lfs f6, 0x4(r10)
     f10 = sl_fp_muls(f1, f5);                 // fmuls f10, f1, f5
     cr0 = (int32_t)r5 < (int32_t)r8 ? 8 : (int32_t)r5 > (int32_t)r8 ? 4 : 2; // cmpw r5, r8
     f1 = f2;                                  // fmr f1, f2
-    f7 = sl_fp_lfs(SL_EA(r10_p, 0x8));        // lfs f7, 0x8(r10)
+    f7 = sl_fp_lfs(SL_PS_EA(r10_p, 0x8));     // lfs f7, 0x8(r10)
     f10 = sl_fp_madds(f2, f6, f10);           // fmadds f10, f2, f6, f10
     f2 = f3;                                  // fmr f2, f3
-    f8 = sl_fp_lfs(SL_EA(r10_p, 0xc));        // lfs f8, 0xc(r10)
+    f8 = sl_fp_lfs(SL_PS_EA(r10_p, 0xc));     // lfs f8, 0xc(r10)
     f10 = sl_fp_madds(f3, f7, f10);           // fmadds f10, f3, f7, f10
     r30 = r30 + 0x4;                          // addi r30, r30, 0x4
     f3 = f4;                                  // fmr f3, f4
@@ -101,7 +101,7 @@ L_803BF62C:
     r9 = r5 << 2;                             // slwi r9, r5, 2
     if (--ctr == 0)                           // bdz .L_803BF658
         goto L_803BF658;
-    r10 = *(uint32_t *)SL_EA(r31, r9);        // lwzx r10, r9, r31
+    r10 = *(uint32_t *)SL_PS_EA(r31, r9);     // lwzx r10, r9, r31
     f10 = sl_fp_fctiwz(f10);                  // fctiwz f10, f10
     r10 = r10 ^ 0x80000000;                   // xoris r10, r10, 0x8000
     stack[0xc / 4] = r10;                     // stw r10, 0xc(r1)
@@ -118,9 +118,9 @@ L_803BF660:
     f2 = sl_fp_fctiwz(f2);                    // fctiwz f2, f2
     f3 = sl_fp_fctiwz(f3);                    // fctiwz f3, f3
     sl_fp_stfiwx(r9_p, f1);                   // stfiwx f1, r0, r9
-    r10_p = SL_EA(r9_p, 0x4);                 // addi r10, r9, 0x4
+    r10_p = SL_PS_EA(r9_p, 0x4);              // addi r10, r9, 0x4
     sl_fp_stfiwx(r10_p, f2);                  // stfiwx f2, r0, r10
-    r10_p = SL_EA(r9_p, 0x8);                 // addi r10, r9, 0x8
+    r10_p = SL_PS_EA(r9_p, 0x8);              // addi r10, r9, 0x8
     sl_fp_stfiwx(r10_p, f3);                  // stfiwx f3, r0, r10
     r3->posLo = r4;                           // stw r4, 0xc(r3)
     r3->posHi = r5;                           // stw r5, 0x10(r3)

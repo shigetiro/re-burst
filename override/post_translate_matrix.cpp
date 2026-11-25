@@ -10,18 +10,18 @@ void post_translate_matrix(const f32 *v) {
     sl_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13;
 
                                         // lis r4, current_matrix@ha
-    f6 = sl_ps_load(SL_EA(r3, 0x0));    // psq_l f6, 0x0(r3), 0, qr0
-    f7 = sl_ps_load1(SL_EA(r3, 0x8));   // psq_l f7, 0x8(r3), 1, qr0
+    f6 = sl_ps_load(SL_PS_EA(r3, 0x0)); // psq_l f6, 0x0(r3), 0, qr0
+    f7 = sl_ps_load1(SL_PS_EA(r3, 0x8)); // psq_l f7, 0x8(r3), 1, qr0
     r4 = &current_matrix; // addi r4, r4, current_matrix@l
     r5 = (f32 *)*r4;                    // lwz r5, 0x0(r4)
-    f0 = sl_ps_load(SL_EA(r5, 0x0));    // psq_l f0, 0x0(r5), 0, qr0
-    f1 = sl_ps_load(SL_EA(r5, 0x8));    // psq_l f1, 0x8(r5), 0, qr0
-    f2 = sl_ps_load(SL_EA(r5, 0x10));   // psq_l f2, 0x10(r5), 0, qr0
+    f0 = sl_ps_load(SL_PS_EA(r5, 0x0)); // psq_l f0, 0x0(r5), 0, qr0
+    f1 = sl_ps_load(SL_PS_EA(r5, 0x8)); // psq_l f1, 0x8(r5), 0, qr0
+    f2 = sl_ps_load(SL_PS_EA(r5, 0x10)); // psq_l f2, 0x10(r5), 0, qr0
     f8 = sl_ps_mul(f0, f6);             // ps_mul f8, f0, f6
-    f3 = sl_ps_load(SL_EA(r5, 0x18));   // psq_l f3, 0x18(r5), 0, qr0
+    f3 = sl_ps_load(SL_PS_EA(r5, 0x18)); // psq_l f3, 0x18(r5), 0, qr0
     f10 = sl_ps_mul(f2, f6);            // ps_mul f10, f2, f6
-    f4 = sl_ps_load(SL_EA(r5, 0x20));   // psq_l f4, 0x20(r5), 0, qr0
-    f5 = sl_ps_load(SL_EA(r5, 0x28));   // psq_l f5, 0x28(r5), 0, qr0
+    f4 = sl_ps_load(SL_PS_EA(r5, 0x20)); // psq_l f4, 0x20(r5), 0, qr0
+    f5 = sl_ps_load(SL_PS_EA(r5, 0x28)); // psq_l f5, 0x28(r5), 0, qr0
     f12 = sl_ps_mul(f4, f6);            // ps_mul f12, f4, f6
     f8 = sl_ps_madd(f1, f7, f8);        // ps_madd f8, f1, f7, f8
     f10 = sl_ps_madd(f3, f7, f10);      // ps_madd f10, f3, f7, f10
@@ -29,7 +29,7 @@ void post_translate_matrix(const f32 *v) {
     f9 = sl_ps_sum0(f8, f8, f8);        // ps_sum0 f9, f8, f8, f8
     f11 = sl_ps_sum0(f10, f10, f10);    // ps_sum0 f11, f10, f10, f10
     f13 = sl_ps_sum0(f12, f12, f12);    // ps_sum0 f13, f12, f12, f12
-    sl_ps_store1(SL_EA(r5, 0xc), f9);   // psq_st f9, 0xc(r5), 1, qr0
-    sl_ps_store1(SL_EA(r5, 0x1c), f11); // psq_st f11, 0x1c(r5), 1, qr0
-    sl_ps_store1(SL_EA(r5, 0x2c), f13); // psq_st f13, 0x2c(r5), 1, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0xc), f9); // psq_st f9, 0xc(r5), 1, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0x1c), f11); // psq_st f11, 0x1c(r5), 1, qr0
+    sl_ps_store1(SL_PS_EA(r5, 0x2c), f13); // psq_st f13, 0x2c(r5), 1, qr0
 }

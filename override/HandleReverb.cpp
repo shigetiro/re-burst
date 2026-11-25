@@ -82,7 +82,7 @@ void HandleReverb(void *sptr, void *rv, int k) {
     f21 = sl_fp_lfs(&r27[2].last);            // lfs f21, 0x38(r27)
     r15 = r27[0].byteLength;                  // lwz r15, 0x8(r27)
     r14 = r27[1].byteLength;                  // lwz r14, 0x1c(r27)
-    r30 = *(uint32_t *)SL_EA(r3, 0x0);        // lwz r30, 0x0(r3)
+    r30 = *(uint32_t *)SL_PS_EA(r3, 0x0);     // lwz r30, 0x0(r3)
     r30 = r30 ^ 0x80000000;                   // xoris r30, r30, 0x8000
     stack[0x5c / 4] = r30;                    // stw r30, 0x5c(r1)
     f12 = sl_fp_from_words(stack[0x58 / 4], stack[0x5c / 4]); // lfd f12, 0x58(r1)
@@ -95,27 +95,27 @@ L_803BF048:
         goto L_803BF078;
     r30_p = *r28_1ac;                         // lwz r30, 0x1ac(r28)
     r29_p = *r28_1b8;                         // lwz r29, 0x1b8(r28)
-    r31_p = SL_EA(r30_p, r22);                // add r31, r22, r30
-    r29_p = SL_EA(r29_p, 0x4);                // addi r29, r29, 0x4
-    f13 = sl_fp_lfs(SL_EA(r29_p, -0x4));      // lfs f13, -0x4(r29)
+    r31_p = SL_PS_EA(r30_p, r22);             // add r31, r22, r30
+    r29_p = SL_PS_EA(r29_p, 0x4);             // addi r29, r29, 0x4
+    f13 = sl_fp_lfs(SL_PS_EA(r29_p, -0x4));   // lfs f13, -0x4(r29)
     cr0 = r29_p < r31_p ? 8 : r29_p > r31_p ? 4 : 2; // cmpw r29, r31
-    sl_fp_stfs(SL_EA(r29_p, -0x4), f12);      // stfs f12, -0x4(r29)
+    sl_fp_stfs(SL_PS_EA(r29_p, -0x4), f12);   // stfs f12, -0x4(r29)
     if (!(cr0 & 2))                           // bne+ .L_803BF074
         goto L_803BF074;
     r29_p = r30_p;                            // mr r29, r30
 L_803BF074:
-    *(uint32_t *)SL_EA(r30_p, 0x1b8) = (uint32_t)(uintptr_t)r29_p; // stw r29, 0x1b8(r30): the address's low word
+    *(uint32_t *)SL_PS_EA(r30_p, 0x1b8) = (uint32_t)(uintptr_t)r29_p; // stw r29, 0x1b8(r30): the address's low word
 L_803BF078:
     f8 = sl_fp_madds(f22, f16, f13);          // fmadds f8, f22, f16, f13
     r3 = r3 + 0x4;                            // lwzu r29, 0x4(r3)
-    r29 = *(uint32_t *)SL_EA(r3, 0x0);
+    r29 = *(uint32_t *)SL_PS_EA(r3, 0x0);
     f9 = sl_fp_madds(f23, f17, f13);          // fmadds f9, f23, f17, f13
-    sl_fp_stfs(SL_EA(r4_p, r21), f8);         // stfsx f8, r4, r21
+    sl_fp_stfs(SL_PS_EA(r4_p, r21), f8);      // stfsx f8, r4, r21
     r21 = r21 + 0x4;                          // addi r21, r21, 0x4
-    sl_fp_stfs(SL_EA(r5_p, r19), f9);         // stfsx f9, r5, r19
-    f14 = sl_fp_lfs(SL_EA(r4_p, r20));        // lfsx f14, r4, r20
+    sl_fp_stfs(SL_PS_EA(r5_p, r19), f9);      // stfsx f9, r5, r19
+    f14 = sl_fp_lfs(SL_PS_EA(r4_p, r20));     // lfsx f14, r4, r20
     r20 = r20 + 0x4;                          // addi r20, r20, 0x4
-    f17 = sl_fp_lfs(SL_EA(r5_p, r18));        // lfsx f17, r5, r18
+    f17 = sl_fp_lfs(SL_PS_EA(r5_p, r18));     // lfsx f17, r5, r18
     cr0 = r21 < r25 ? 8 : r21 > r25 ? 4 : 2;  // cmpw r21, r25
     cr1 = r20 < r25 ? 8 : r20 > r25 ? 4 : 2;  // cmpw cr1, r20, r25
     r19 = r19 + 0x4;                          // addi r19, r19, 0x4
@@ -133,13 +133,13 @@ L_803BF0C4:
         goto L_803BF0D0;
     r20 = 0x0;                                // li r20, 0x0
 L_803BF0D0:
-    sl_fp_stfs(SL_EA(r6, r17), f8);           // stfsx f8, r6, r17
+    sl_fp_stfs(SL_PS_EA(r6, r17), f8);        // stfsx f8, r6, r17
     r17 = r17 + 0x4;                          // addi r17, r17, 0x4
     if (!(cr5 & 2))                           // bne+ cr5, .L_803BF0E0
         goto L_803BF0E0;
     r19 = 0x0;                                // li r19, 0x0
 L_803BF0E0:
-    f18 = sl_fp_lfs(SL_EA(r6, r16));          // lfsx f18, r6, r16
+    f18 = sl_fp_lfs(SL_PS_EA(r6, r16));       // lfsx f18, r6, r16
     r16 = r16 + 0x4;                          // addi r16, r16, 0x4
     cr0 = r17 < r23 ? 8 : r17 > r23 ? 4 : 2;  // cmpw r17, r23
     if (!(cr6 & 2))                           // bne+ cr6, .L_803BF0F4
@@ -159,10 +159,10 @@ L_803BF10C:
     r16 = 0x0;                                // li r16, 0x0
 L_803BF114:
     r29 = r29 ^ 0x80000000;                   // xoris r29, r29, 0x8000
-    sl_fp_stfs(SL_EA(r26, r12), f9);          // stfsx f9, r26, r12
+    sl_fp_stfs(SL_PS_EA(r26, r12), f9);       // stfsx f9, r26, r12
     f14 = sl_fp_nmsubs(f2, f9, f19);          // fnmsubs f14, f2, f9, f19
     r12 = r12 + 0x4;                          // addi r12, r12, 0x4
-    f19 = sl_fp_lfs(SL_EA(r26, r11));         // lfsx f19, r26, r11
+    f19 = sl_fp_lfs(SL_PS_EA(r26, r11));      // lfsx f19, r26, r11
     cr5 = r12 < r15 ? 8 : r12 > r15 ? 4 : 2;  // cmpw cr5, r12, r15
     r11 = r11 + 0x4;                          // addi r11, r11, 0x4
     r26 = r27[1].samples;                     // lwz r26, 0x20(r27)
@@ -173,14 +173,14 @@ L_803BF114:
     r12 = 0x0;                                // li r12, 0x0
 L_803BF144:
     stack[0x5c / 4] = r29;                    // stw r29, 0x5c(r1)
-    sl_fp_stfs(SL_EA(r26, r10), f8);          // stfsx f8, r26, r10
+    sl_fp_stfs(SL_PS_EA(r26, r10), f8);       // stfsx f8, r26, r10
     f14 = sl_fp_nmsubs(f2, f8, f20);          // fnmsubs f14, f2, f8, f20
     r10 = r10 + 0x4;                          // addi r10, r10, 0x4
     if (!(cr6 & 2))                           // bne+ cr6, .L_803BF15C
         goto L_803BF15C;
     r11 = 0x0;                                // li r11, 0x0
 L_803BF15C:
-    f20 = sl_fp_lfs(SL_EA(r26, r9));          // lfsx f20, r26, r9
+    f20 = sl_fp_lfs(SL_PS_EA(r26, r9));       // lfsx f20, r26, r9
     cr0 = r10 < r14 ? 8 : r10 > r14 ? 4 : 2;  // cmpw r10, r14
     f14 = sl_fp_muls(f14, f6);                // fmuls f14, f14, f6
     r9 = r9 + 0x4;                            // addi r9, r9, 0x4
@@ -198,11 +198,11 @@ L_803BF180:
         goto L_803BF194;
     r9 = 0x0;                                 // li r9, 0x0
 L_803BF194:
-    sl_fp_stfs(SL_EA(r26, r8), f9);           // stfsx f9, r26, r8
+    sl_fp_stfs(SL_PS_EA(r26, r8), f9);        // stfsx f9, r26, r8
     f14 = sl_fp_nmsubs(f2, f9, f21);          // fnmsubs f14, f2, f9, f21
     r31 = r27[2].byteLength;                  // lwz r31, 0x30(r27)
     f8 = sl_fp_muls(f4, f12);                 // fmuls f8, f4, f12
-    f21 = sl_fp_lfs(SL_EA(r26, r7));          // lfsx f21, r26, r7
+    f21 = sl_fp_lfs(SL_PS_EA(r26, r7));       // lfsx f21, r26, r7
     r8 = r8 + 0x4;                            // addi r8, r8, 0x4
     r7 = r7 + 0x4;                            // addi r7, r7, 0x4
     f14 = sl_fp_madds(f3, f14, f8);           // fmadds f14, f3, f14, f8
@@ -227,25 +227,25 @@ L_803BF1D0:
         goto L_803BF210;
     r30_p = *r28_1ac;                         // lwz r30, 0x1ac(r28)
     r29_p = *r28_1b8;                         // lwz r29, 0x1b8(r28)
-    r31_p = SL_EA(r30_p, r22);                // add r31, r22, r30
-    r29_p = SL_EA(r29_p, 0x4);                // addi r29, r29, 0x4
-    f13 = sl_fp_lfs(SL_EA(r29_p, -0x4));      // lfs f13, -0x4(r29)
+    r31_p = SL_PS_EA(r30_p, r22);             // add r31, r22, r30
+    r29_p = SL_PS_EA(r29_p, 0x4);             // addi r29, r29, 0x4
+    f13 = sl_fp_lfs(SL_PS_EA(r29_p, -0x4));   // lfs f13, -0x4(r29)
     cr0 = r29_p < r31_p ? 8 : r29_p > r31_p ? 4 : 2; // cmpw r29, r31
-    sl_fp_stfs(SL_EA(r29_p, -0x4), f12);      // stfs f12, -0x4(r29)
+    sl_fp_stfs(SL_PS_EA(r29_p, -0x4), f12);   // stfs f12, -0x4(r29)
     if (!(cr0 & 2))                           // bne+ .L_803BF20C
         goto L_803BF20C;
     r29_p = r30_p;                            // mr r29, r30
 L_803BF20C:
-    *(uint32_t *)SL_EA(r30_p, 0x1b8) = (uint32_t)(uintptr_t)r29_p; // stw r29, 0x1b8(r30): the address's low word
+    *(uint32_t *)SL_PS_EA(r30_p, 0x1b8) = (uint32_t)(uintptr_t)r29_p; // stw r29, 0x1b8(r30): the address's low word
 L_803BF210:
     f8 = sl_fp_madds(f22, f16, f13);          // fmadds f8, f22, f16, f13
     f9 = sl_fp_madds(f23, f17, f13);          // fmadds f9, f23, f17, f13
-    sl_fp_stfs(SL_EA(r4_p, r21), f8);         // stfsx f8, r4, r21
+    sl_fp_stfs(SL_PS_EA(r4_p, r21), f8);      // stfsx f8, r4, r21
     r21 = r21 + 0x4;                          // addi r21, r21, 0x4
-    sl_fp_stfs(SL_EA(r5_p, r19), f9);         // stfsx f9, r5, r19
-    f14 = sl_fp_lfs(SL_EA(r4_p, r20));        // lfsx f14, r4, r20
+    sl_fp_stfs(SL_PS_EA(r5_p, r19), f9);      // stfsx f9, r5, r19
+    f14 = sl_fp_lfs(SL_PS_EA(r4_p, r20));     // lfsx f14, r4, r20
     r20 = r20 + 0x4;                          // addi r20, r20, 0x4
-    f17 = sl_fp_lfs(SL_EA(r5_p, r18));        // lfsx f17, r5, r18
+    f17 = sl_fp_lfs(SL_PS_EA(r5_p, r18));     // lfsx f17, r5, r18
     cr0 = r21 < r25 ? 8 : r21 > r25 ? 4 : 2;  // cmpw r21, r25
     cr1 = r20 < r25 ? 8 : r20 > r25 ? 4 : 2;  // cmpw cr1, r20, r25
     r19 = r19 + 0x4;                          // addi r19, r19, 0x4
@@ -263,13 +263,13 @@ L_803BF258:
         goto L_803BF264;
     r20 = 0x0;                                // li r20, 0x0
 L_803BF264:
-    sl_fp_stfs(SL_EA(r6, r17), f8);           // stfsx f8, r6, r17
+    sl_fp_stfs(SL_PS_EA(r6, r17), f8);        // stfsx f8, r6, r17
     r17 = r17 + 0x4;                          // addi r17, r17, 0x4
     if (!(cr5 & 2))                           // bne+ cr5, .L_803BF274
         goto L_803BF274;
     r19 = 0x0;                                // li r19, 0x0
 L_803BF274:
-    f18 = sl_fp_lfs(SL_EA(r6, r16));          // lfsx f18, r6, r16
+    f18 = sl_fp_lfs(SL_PS_EA(r6, r16));       // lfsx f18, r6, r16
     r16 = r16 + 0x4;                          // addi r16, r16, 0x4
     cr0 = r17 < r23 ? 8 : r17 > r23 ? 4 : 2;  // cmpw r17, r23
     if (!(cr6 & 2))                           // bne+ cr6, .L_803BF288
@@ -288,10 +288,10 @@ L_803BF2A0:
         goto L_803BF2A8;
     r16 = 0x0;                                // li r16, 0x0
 L_803BF2A8:
-    sl_fp_stfs(SL_EA(r26, r12), f9);          // stfsx f9, r26, r12
+    sl_fp_stfs(SL_PS_EA(r26, r12), f9);       // stfsx f9, r26, r12
     f14 = sl_fp_nmsubs(f2, f9, f19);          // fnmsubs f14, f2, f9, f19
     r12 = r12 + 0x4;                          // addi r12, r12, 0x4
-    f19 = sl_fp_lfs(SL_EA(r26, r11));         // lfsx f19, r26, r11
+    f19 = sl_fp_lfs(SL_PS_EA(r26, r11));      // lfsx f19, r26, r11
     cr5 = r12 < r15 ? 8 : r12 > r15 ? 4 : 2;  // cmpw cr5, r12, r15
     r11 = r11 + 0x4;                          // addi r11, r11, 0x4
     r26 = r27[1].samples;                     // lwz r26, 0x20(r27)
@@ -301,14 +301,14 @@ L_803BF2A8:
         goto L_803BF2D4;
     r12 = 0x0;                                // li r12, 0x0
 L_803BF2D4:
-    sl_fp_stfs(SL_EA(r26, r10), f8);          // stfsx f8, r26, r10
+    sl_fp_stfs(SL_PS_EA(r26, r10), f8);       // stfsx f8, r26, r10
     f14 = sl_fp_nmsubs(f2, f8, f20);          // fnmsubs f14, f2, f8, f20
     r10 = r10 + 0x4;                          // addi r10, r10, 0x4
     if (!(cr6 & 2))                           // bne+ cr6, .L_803BF2E8
         goto L_803BF2E8;
     r11 = 0x0;                                // li r11, 0x0
 L_803BF2E8:
-    f20 = sl_fp_lfs(SL_EA(r26, r9));          // lfsx f20, r26, r9
+    f20 = sl_fp_lfs(SL_PS_EA(r26, r9));       // lfsx f20, r26, r9
     cr0 = r10 < r14 ? 8 : r10 > r14 ? 4 : 2;  // cmpw r10, r14
     f14 = sl_fp_muls(f14, f6);                // fmuls f14, f14, f6
     r9 = r9 + 0x4;                            // addi r9, r9, 0x4
@@ -327,11 +327,11 @@ L_803BF308:
         goto L_803BF324;
     r9 = 0x0;                                 // li r9, 0x0
 L_803BF324:
-    sl_fp_stfs(SL_EA(r26, r8), f9);           // stfsx f9, r26, r8
+    sl_fp_stfs(SL_PS_EA(r26, r8), f9);        // stfsx f9, r26, r8
     f14 = sl_fp_nmsubs(f2, f9, f21);          // fnmsubs f14, f2, f9, f21
     r29 = r27[2].byteLength;                  // lwz r29, 0x30(r27)
     f8 = sl_fp_muls(f4, f12);                 // fmuls f8, f4, f12
-    f21 = sl_fp_lfs(SL_EA(r26, r7));          // lfsx f21, r26, r7
+    f21 = sl_fp_lfs(SL_PS_EA(r26, r7));       // lfsx f21, r26, r7
     r8 = r8 + 0x4;                            // addi r8, r8, 0x4
     r7 = r7 + 0x4;                            // addi r7, r7, 0x4
     f14 = sl_fp_madds(f3, f14, f8);           // fmadds f14, f3, f14, f8

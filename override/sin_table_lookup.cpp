@@ -12,6 +12,6 @@ f32 sin_table_lookup(s32 angle) {
     r7 = sl_int_rlwinm(r3, 3, 13, 28); // clrlslwi r7, r3, 16, 3
     r6 = (u8 *)sin_cos_table;          // lis r6, sin_cos_table@ha; addi r6, r6, sin_cos_table@l; lwz r6, 0x0(r6)
     r6 = r6 + r7;                      // add r6, r6, r7
-    f1 = sl_fp_lfs(SL_EA(r6, 0x0));    // lfs f1, 0x0(r6)
+    f1 = sl_fp_lfs(SL_PS_EA(r6, 0x0)); // lfs f1, 0x0(r6)
     return (f32)f1;
 }
