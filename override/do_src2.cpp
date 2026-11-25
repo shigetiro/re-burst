@@ -3,7 +3,7 @@
 // where addc carries out of posLo, which mcrxr moves into cr0's EQ bit. Kept as the console runs it: rlwinm at
 // 803BF744 picks the rsmpTab12khz entry from posLo's top 3 and low 4 bits, not its top 7. A register that holds
 // integers and addresses in turn is a local for each, the pointer one suffixed _p.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void do_src2(void *src) {
     _SND_CHORUS_SRCINFO *r3 = (_SND_CHORUS_SRCINFO *)src;

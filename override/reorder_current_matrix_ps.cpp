@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E1E74 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly): the 3x4
 // matrix's floats rewritten column by column. push_reordered_matrix_ps enters at reorder_matrix_ps_entry, the static.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 // reorder_matrix_ps_entry: r5's matrix to r6's, which may be the same, since every load comes before the stores.
 static void reorder_matrix_ps_entry(f32 *r5, f32 *r6) {

@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D8008 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). GQR1 is
 // u8 with a scale of 8: a channel is loaded divided by 256, so 255 gives 255/256, not 1.0.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void convert_color_u8_to_f32(const struct _GXColor *src, NJS_ARGB *dst) {
     const struct _GXColor *r3 = src;

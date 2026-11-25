@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D89C0 portability
 // The assembly line for line, onto the console's floating point (sonarlib's porting model, Inline assembly): the first
 // product rounded to single, the other two fused into the sum.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 f32 vec3_dot(const Vec *a, const Vec *b) {
     const Vec *r3 = a;

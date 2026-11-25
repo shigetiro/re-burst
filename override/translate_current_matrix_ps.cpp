@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E1C40 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). Each row's
 // translation is summed in pairs, (m0 * x + m2 * z) + (m1 * y + m3 * 1), as the lanes add, not left to right.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void translate_current_matrix_ps(f32 x, f32 y, f32 z) {
     saddr *r4;

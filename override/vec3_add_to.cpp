@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x803D8910 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly).
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void vec3_add_to(Vec *dst, const Vec *src) {
     Vec *r3 = dst;

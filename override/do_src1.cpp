@@ -3,7 +3,7 @@
 // EQ bit by mcrxr, steps to the next input sample. Kept as the console runs it: rlwinm at 803BF5AC picks the
 // rsmpTab12khz entry from posLo's top 3 and low 4 bits, not its top 7. A register that holds integers and addresses
 // in turn is a local for each, the pointer one suffixed _p.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void do_src1(void *src) {
     _SND_CHORUS_SRCINFO *r3 = (_SND_CHORUS_SRCINFO *)src;

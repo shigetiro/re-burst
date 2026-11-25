@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x803D8CA8 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly).
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void matrix_identity(MtxP m) {
     f32 (*r3)[4] = m;

@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D97B4 portability
 // The assembly line for line, onto the console's floating point (sonarlib's porting model, Inline assembly). It scales
 // by frsqrte's estimate, about 12 bits, and returns the length as fres of that estimate, as the console has them.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 f32 normalize_vector(Vec *v) {
     Vec *r3 = v;

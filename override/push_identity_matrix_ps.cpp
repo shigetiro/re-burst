@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E1F98 portability
 // The assembly line for line (sonarlib's porting model, Inline assembly): a push, then a branch into
 // identity_current_matrix_ps at identity_matrix_ps_entry, the static its override defines, at the new top.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void push_identity_matrix_ps(void) {
     saddr *r4;

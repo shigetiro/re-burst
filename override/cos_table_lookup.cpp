@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D64DC portability
 // The assembly line for line (sonarlib's porting model, Inline assembly): the angle's low 16 bits index the table's
 // {sin, cos} pairs, eight bytes each.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 f32 cos_table_lookup(s32 angle) {
     uint32_t r3 = (uint32_t)angle;

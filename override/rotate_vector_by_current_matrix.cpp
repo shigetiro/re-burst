@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D9990 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). It is
 // transform_point_by_current_matrix with rotation_zero's 0 in place of the point's w, so the translation drops out.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void rotate_vector_by_current_matrix(const Vec *src, Vec *dst) {
     const Vec *r3 = src;

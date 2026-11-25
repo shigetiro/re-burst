@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803BED6C portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). Two
 // sample pairs a step; fctiw rounds to nearest, where MusyX's other conversions truncate.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void DoCrossTalk(void *a, void *b, f32 start, f32 end) {
     char *r3 = (char *)a;

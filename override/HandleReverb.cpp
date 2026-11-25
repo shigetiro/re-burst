@@ -2,7 +2,7 @@
 // The assembly line for line (sonarlib's porting model, Inline assembly). SoundReverb holds pointers, so its fields are
 // read by name. The console's bug kept: the predelay's position is stored to 0x1b8(r30), into the predelay buffer, not
 // to 0x1b8(r28), its preDelayCurrent[k], which never moves, so the predelay is one sample long.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void HandleReverb(void *sptr, void *rv, int k) {
     char *r3 = (char *)sptr;

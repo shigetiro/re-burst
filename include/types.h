@@ -4,7 +4,7 @@
 
 // Project OSP: the console's widths on every host, so u32 is 32 bits (sonarlib's porting-model.md, Types and
 // compiler rules), and size_t and NULL from the host.
-#include <sonar/legacy_types.h>
+#include <sonar/legacy/types.h>
 
 #include <stddef.h>
 

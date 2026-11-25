@@ -14,4 +14,4 @@
 #include <dolphin/gx/GXStruct.h>
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
-#include <sonar/dolphin_sdk/layout_check.h>
+#include <sonar/kit/dolphin_sdk/layout_check.h>

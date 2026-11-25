@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D8BD8 portability
 // The assembly line for line, onto the console's floating point (sonarlib's porting model, Inline assembly). The
 // length is the reciprocal estimate of the square root's reciprocal estimate, about 12 bits, as the console has it.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 f32 vector_length(const Vec *v) {
     const Vec *r3 = v;

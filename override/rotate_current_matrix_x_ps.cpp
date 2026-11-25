@@ -2,7 +2,7 @@
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). The call
 // returns the sine and the cosine in f1 and f2 (lookup_sin_cos's static); fneg, a double instruction,
 // negates ps0 alone.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void rotate_current_matrix_x_ps(s32 angle) {
     int32_t r3 = angle;

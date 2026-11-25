@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D9884 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). r5 holds
 // current_matrix's address, then the matrix; each row's four products are summed in pairs, as the console sums them.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void transform_point_by_current_matrix(const f32 *src, Vec *dst) {
     const f32 *r3 = src;

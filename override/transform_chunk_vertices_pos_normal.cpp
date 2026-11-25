@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E3390 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly).
 // Pipelined, it reads the record after the last (0x18 bytes) as the console does; it leaves each output's pad alone.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ChunkPairedMatrix *matrix) {
     ChunkVertexJob *r3 = job;

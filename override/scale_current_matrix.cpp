@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D9BA0 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). The z
 // column is scaled by the double fmul, exact for two singles, and psq_st truncates the product to a single.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void scale_current_matrix(const f32 *v) {
     const f32 *r3 = v;

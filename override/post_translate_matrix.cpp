@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D9C00 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). Each
 // row's translation becomes the row times (x, y, z, 1), its products summed in pairs, as the console sums them.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void post_translate_matrix(const f32 *v) {
     const f32 *r3 = v;

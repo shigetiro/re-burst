@@ -22,7 +22,7 @@ include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # The game's math library, MSL's math units, which the game's math calls instead of the host's under
-# sonar/legacy_libm.h's names (sonarlib's docs/steps/pso-3.md). MSL's own headers come after the game's.
+# sonar/legacy/libm.h's names (sonarlib's docs/steps/pso-3.md). MSL's own headers come after the game's.
 set(OSP_LIBM_UNITS ${OSP_PORT_UNITS})
 list(FILTER OSP_LIBM_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_libm OBJECT)

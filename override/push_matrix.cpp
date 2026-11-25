@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D9B2C portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). It copies
 // the top 0x30 bytes up through qr0, so a denormal is stored as a zero of its sign, and checks no limit.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 s32 push_matrix(void) {
     GC_Mtx **r4;

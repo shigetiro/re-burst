@@ -2,7 +2,7 @@
 // The assembly line for line, onto the console's floating point (sonarlib's porting model, Inline assembly). The
 // squared length is summed by the double fmadd, and the length is the reciprocal estimate of the square root's
 // reciprocal estimate, about 12 bits, as the console has it.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 f32 vec3_cross(const Vec *a, const Vec *b, Vec *out) {
     const Vec *r3 = a;

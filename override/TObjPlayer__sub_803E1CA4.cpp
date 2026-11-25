@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E1CA4 portability
 // The assembly line for line (sonarlib's porting model, Inline assembly). It returns the sine in f1 and the cosine in
 // f2, which C cannot: the static below returns both, for rotate_current_matrix_x_ps, and the function returns f1.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 // f1 and f2 as lookup_sin_cos leaves them: sin_cos_table's pair for the angle's low 16 bits.
 static void lookup_sin_cos_f1_f2(int32_t r3, sl_ps &f1, sl_ps &f2) {

@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D99F8 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). cr0 keeps
 // zxy's test across the three blocks, which pick the order; fneg writes ps0 alone, so f10's ps1 keeps the sine.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     const s32 *r3 = ang;

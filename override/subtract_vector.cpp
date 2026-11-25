@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x803D9370 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly).
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void subtract_vector(Vec *v, const Vec *sub) {
     Vec *r3 = v;

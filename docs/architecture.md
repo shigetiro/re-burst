@@ -29,9 +29,9 @@ about this game.
 - **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
   headers. A seam audit will enforce this from the step that first compiles the game's units. Five of sonarlib's
   headers reach the game's code without a call into one of sonarlib's systems:
-  - the shadowed type headers include `sonar/legacy_types.h`;
-  - `sonar::legacy` forces `sonar/legacy_compiler.h` and `sonar/legacy_libm.h` into each unit;
-  - the overrides that are C fallbacks of the game's assembly include `sonar/legacy_fp.h` and `sonar/legacy_math.h`,
+  - the shadowed type headers include `sonar/legacy/types.h`;
+  - `sonar::legacy` forces `sonar/legacy/compiler.h` and `sonar/legacy/libm.h` into each unit;
+  - the overrides that are C fallbacks of the game's assembly include `sonar/legacy/fp.h` and `sonar/legacy/math.h`,
     the console's instructions, as the forced headers are its compiler and its math library.
 - **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
   - the Dolphin SDK's glue;
@@ -69,14 +69,14 @@ repository's own files, in this order of preference:
 
 1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit:
    - the decompilation's type headers, `include/types.h` and the SDK's `dolphin/types.h`, are shadowed onto
-     sonarlib's `sonar/legacy_types.h`, so `u32` is 32 bits on every host; `include/types.h` also defines the
+     sonarlib's `sonar/legacy/types.h`, so `u32` is 32 bits on every host; `include/types.h` also defines the
      console's layout checks (`LAYOUT_ASSERT`) and parameter alignments (`ATTRIBUTE_ALIGN_PARAM`) empty;
    - the host's C and C++ libraries replace the stand-ins that the decompilation, MSL and the SDK provide. `port.toml`
      lists them under `stand_ins`, and `osp_headers` proves that no unit reaches one;
-   - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy_compiler.h`, which the target
+   - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy/compiler.h`, which the target
      `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior;
    - the game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as
-     `osp_libm`, and sonarlib's `sonar/legacy_libm.h` gives them and the game's calls names of their own, so the host's
+     `osp_libm`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
      math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
      which adds MSL's character classes for the one unit that reads them directly.

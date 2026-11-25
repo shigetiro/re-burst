@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E1F60 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly).
 // push_identity_matrix_ps enters at identity_matrix_ps_entry, the static below, with r6.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 // identity_matrix_ps_entry: the identity at r6.
 static void identity_matrix_ps_entry(f32 *r6) {

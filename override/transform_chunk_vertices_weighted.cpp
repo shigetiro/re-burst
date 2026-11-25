@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E3110 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly). GQR1 is
 // s16 with a scale of 8, the weight. Pipelined, it reads the record after the last (0x1c bytes) as the console does.
-#include <sonar/legacy_math.h>
+#include <sonar/legacy/math.h>
 
 void transform_chunk_vertices_weighted(ChunkVertexJob *job, ChunkPairedMatrix *matrix, u32 accumulate) {
     ChunkVertexJob *r3 = job;
