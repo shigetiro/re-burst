@@ -2,8 +2,8 @@
 
 Project OSP compiles Phantasy Star Online Episode I & II Plus's own code for PC and runs it on sonarlib. The code
 comes from the decompilation, which the port never edits. sonarlib replaces the console under it. The rules come
-from sonarlib's [porting model](https://github.com/zeroz41/sonarlib/blob/master/docs/porting-model.md). This page
-says how they apply here.
+from sonarlib's porting model, in sonarlib's development notes (`dev/docs/porting-model.md`). This page says how
+they apply here.
 
 ## The layers
 
@@ -103,5 +103,4 @@ repository's own files, in this order of preference:
 ## Steps
 
 The port is built in steps, each specified before it starts, in sonarlib's
-[roadmap](https://github.com/zeroz41/sonarlib/blob/master/docs/roadmap.md) (Phantasy Star Online: Project OSP),
-because sonarlib is where the porting rules live.
+roadmap (`dev/docs/roadmap.md`, Phantasy Star Online: Project OSP), because sonarlib is where the porting rules live.
