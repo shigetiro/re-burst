@@ -344,7 +344,7 @@ void file_read() {
 
 void card() {
     CARDInit();
-    const sl_memcard_card_desc desc{"osp-calls", 0};
+    const sl_memcard_card_desc desc{.name = "osp-calls", .size_mbits = 0};
     CHECK(sl_memcard_insert(0, &desc) == SL_OK);
     static u8 work[CARD_WORKAREA_SIZE];
     CHECK(CARDMountAsync(0, work, on_card, on_card) == CARD_RESULT_READY);
