@@ -66,13 +66,18 @@ build_options() {
 }
 
 # The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
-# or the pin has changed since.
+# or the pin has changed since. A configure that fails with that sonarlib already there, as when CMakeLists.txt
+# already names units of the commit an update moves to, leaves sl_port to run from it.
 sonarlib() {
     local want
     want=$(realpath -m "${SONARLIB_DIR:-$build/_deps/sonarlib-src}")
     local used=$build/sonarlib-dir
     if [ "$(cat "$used" 2>/dev/null)" != "$want" ] || [ "$top/CMakeLists.txt" -nt "$used" ]; then
-        configure
+        if ! (configure) && [ -f "$want/tools/port/sl_port.py" ]; then
+            say "configuring failed (above); running sl_port from $want as it is"
+        elif [ ! -f "$want/tools/port/sl_port.py" ]; then
+            exit 1
+        fi
     fi
     printf '%s\n' "$want"
 }

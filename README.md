@@ -67,6 +67,9 @@ That branch is pso-decomp's `master`. A change the port needs from the decompila
 keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port with the next `update`. A 64-bit cast
 does not: `host64` makes it as the port builds, however upstream's code changes.
 
+`./osp update <commit>` moves to a commit of another of pso-decomp's branches, one not merged yet. Until `master` has
+that commit, `./osp update` alone refuses to move back to `master`'s older head.
+
 ## How it is made
 
 The decompilation is never edited. Every change the port makes is one of these:

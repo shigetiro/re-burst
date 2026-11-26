@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 9069ae7e431ece8653edafbed7e92fa11a90e3a6
+    GIT_TAG 96c47df9a20f31f3d80e158ec13f68f49ea873bb
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -109,7 +109,7 @@ add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
     psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/TAdTrialModemChkGC_8042E9FC psov3/pso/unk/text_803D647C
-    psov3/pso/unk/text_803D853C psov3/pso/unk/text_803D9650 psov3/pso/unk/text_803D96A8 psov3/pso/render/ChunkModelDraw
+    psov3/pso/render/DebugFont psov3/pso/unk/text_803D9650 psov3/pso/unk/text_803D96A8 psov3/pso/render/ChunkModelDraw
     psov3/pso/render/SceneFog psov3/pso/unk/text_8042E8C4)
 add_library(osp_asm_units OBJECT)
 sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})

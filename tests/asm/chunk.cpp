@@ -5,9 +5,9 @@
 #include "types.h"
 #include "pso/animation/MotionContext.h"
 #include "pso/render/ChunkVertexJob.h"
+#include "pso/render/DebugFont.h"
 #include "pso/system/MatrixOps.h"
 #include "pso/system/NinjaTypes.h"
-#include "pso/unk/text_803D853C.h"
 #include <dolphin/gx/GXStruct.h>
 
 #include <cstdio>
