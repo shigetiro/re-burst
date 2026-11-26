@@ -25,6 +25,8 @@ about this game.
 
 - **The decompilation is never edited.** `./osp check` proves this at every configure.
   - A change that keeps the match goes upstream to pso-decomp.
+  - The integers that hold addresses are widened for a 64-bit host by sonarlib's `host64` rewrite pass, as the
+    build runs, in the build directory.
   - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
 - **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
   headers. A seam audit will enforce this from the step that first compiles the game's units. Five of sonarlib's
@@ -79,10 +81,18 @@ repository's own files, in this order of preference:
      `osp_libm`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
      math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
-     which adds MSL's character classes for the one unit that reads them directly.
-2. **Upstream address types.** Where the game stores a pointer in an integer, pso-decomp's `uaddr` or `saddr`
-   keeps the match there, `u32` or `s32` on the console, and `include/types.h` widens it here to `uintptr_t` or
-   `intptr_t`.
+     which adds MSL's character classes and upper-case map for the units that read them directly.
+2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
+   console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
+   host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its
+   specification is sonarlib's `docs/porting.md`, The host64 pass). It types every integer of the decompilation that
+   holds an address as `uaddr` or `saddr`, in each declaration, and spells each cast between a pointer and a 32-bit
+   integer through them. Its edits are written into the build directory, never into this repository, so upstream's
+   changes need no merge. `./osp build --no-host64` leaves it out, as a 32-bit target would.
+   - `build/sl_port/rewrite/host64.txt` lists its edits by kind and the sites it leaves: those in macros and in the
+     port's own files, the address read out of raw bytes, which waits for the importer's layouts, and the casts from
+     a 32-bit integer to a pointer.
+   - `osp_host64` checks that no unit, as it compiles, still converts an address through a 32-bit integer.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
 4. **Data from the disc is converted when it is imported.** It is byte-swapped, and its 32-bit offsets are turned
    into native pointers then, never at run time in the game's code.

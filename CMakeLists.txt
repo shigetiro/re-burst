@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG d15e4c51072e701a0a02d75164ddc71fc4e8e532
+    GIT_TAG 988bca4f799bda9022ed305e5d0a3a6b977ab896
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -19,7 +19,21 @@ file(REAL_PATH "${sonarlib_SOURCE_DIR}" OSP_SONARLIB_DIR)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${OSP_SONARLIB_DIR}")
 
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
-sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}")
+# The host64 rewrite pass (sonarlib's tools/port/slport/host64.py): as the build runs, it widens the decompilation's
+# integers that hold addresses, and their casts, to the host's pointers. On by default on a 64-bit host; a 32-bit
+# target leaves it off (./osp build --no-host64 or -DOSP_HOST64=OFF).
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(osp_host64_default ON)
+else()
+    set(osp_host64_default OFF)
+endif()
+option(OSP_HOST64 "Widen the decompilation's 32-bit address slots to the host's pointers as the build runs"
+       ${osp_host64_default})
+set(OSP_REWRITE "")
+if(OSP_HOST64)
+    list(APPEND OSP_REWRITE host64)
+endif()
+sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
 
 # The game's math library, MSL's math units, which the game's math calls instead of the host's under
 # sonar/legacy/libm.h's names (sonarlib's docs/steps/pso-3.md). MSL's own headers come after the game's.
@@ -54,6 +68,14 @@ add_test(NAME osp_status COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port
 # for the host's headers.
 add_test(NAME osp_headers COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" headers
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
+# With the host64 pass, no unit, as it compiles from the build's tree, still converts an address through a 32-bit
+# integer (sonarlib's docs/porting.md, The host64 pass). Without it, the test is there but disabled.
+add_test(NAME osp_host64 COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" rewrite
+         --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" --pass host64 --check
+         "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
+if(NOT OSP_HOST64)
+    set_tests_properties(osp_host64 PROPERTIES DISABLED TRUE)
+endif()
 # No object of the game's math library calls the host's.
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
          "$<TARGET_OBJECTS:osp_libm>" COMMAND_EXPAND_LISTS)

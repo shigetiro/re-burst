@@ -49,5 +49,11 @@ units = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "psov3/
          "psov3/odenotstub/*", "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*"]
 later = ["psov3/gx/*"]
 
+# The host64 rewrite pass's address types (OSP_HOST64): pso-decomp's own names, which include/types.h declares as the
+# host's uintptr_t and intptr_t.
+[rewrite.host64]
+unsigned = "uaddr"
+signed = "saddr"
+
 [gate]
 command = ["cmake", "--workflow", "--preset", "default"]

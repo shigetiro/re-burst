@@ -18,8 +18,9 @@ usage() {
     cat <<'EOF'
 usage: ./osp <command> [arguments]
 
-  build                          fetches what is missing and builds
-  test                           builds and runs the tests: the gate every change passes
+  build [--host64|--no-host64]   fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
+                                 widens the decompilation's addresses to a 64-bit host's, --host64 turns it back on
+  test [--host64|--no-host64]    builds and runs the tests: the gate every change passes
   status                         the units, and the port's edits by kind
   check                          the decompilation untouched at its pinned commit, and every edit in place
   update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
@@ -44,11 +45,24 @@ prepare() {
     fi
 }
 
+# Configures the build; its arguments are CMake's -D options. Each sticks until another changes it.
 configure() {
     prepare
     # Written again by a configure that gets as far as sonarlib, so after one that fails the next command configures.
     rm -f "$build/sonarlib-dir"
-    cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" >/dev/null || die "configuring failed (above)"
+    cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" "$@" >/dev/null || die "configuring failed (above)"
+}
+
+# build's and test's options, as configure's -D options.
+build_options() {
+    local option
+    for option in "$@"; do
+        case "$option" in
+            --host64) printf '%s\n' -DOSP_HOST64=ON ;;
+            --no-host64) printf '%s\n' -DOSP_HOST64=OFF ;;
+            *) die "unknown option $option (./osp lists the commands)" ;;
+        esac
+    done
 }
 
 # The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
@@ -75,11 +89,15 @@ command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
     build)
-        configure
+        options=$(build_options "$@") || exit 1
+        # shellcheck disable=SC2086 # one -D option a line, none with spaces
+        configure $options
         cmake --build --preset default || die "the build failed (above)"
         ;;
     test)
-        configure
+        options=$(build_options "$@") || exit 1
+        # shellcheck disable=SC2086
+        configure $options
         cmake --build --preset default || die "the build failed (above)"
         ctest --preset default || die "the tests failed (above)"
         ;;

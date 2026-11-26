@@ -11,10 +11,10 @@ Put each change in the first of these places that can hold it.
 1. **The decompilation, upstream.** A change that keeps the match goes to pso-decomp, not here:
    - a type fixed;
    - a name;
-   - an address typedef for a pointer that is stored in an integer;
    - a size assert guarded for CodeWarrior.
 
-   The port then picks it up with `./osp update`.
+   The port then picks it up with `./osp update`. A pointer stored in a 32-bit integer needs no change anywhere:
+   sonarlib's `host64` pass widens it as the port builds ([docs/architecture.md](docs/architecture.md)).
 2. **sonarlib.** Behavior that any GameCube game could use goes there, never only here:
    - an SDK module;
    - middleware that other games ship;

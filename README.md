@@ -36,10 +36,16 @@ You need:
 - the decompilation, if the clone skipped it;
 - sonarlib, at the commit this repository pins.
 
+On a 64-bit host the build runs sonarlib's `host64` rewrite pass. As the build runs, it widens the decompilation's
+integers that hold addresses, and their casts, to the host's pointers, in the build directory, so the port carries no
+edit for them. `./osp build --no-host64` leaves it out, as a 32-bit target such as the Dreamcast would, and
+`./osp build --host64` turns it back on. The choice stays until it is changed, and `test` takes the same options.
+
 `test` builds and runs the gate that every change passes. It checks that:
 
 - the decompilation is untouched at its pinned commit, and each edit is in place;
 - each of the game's units preprocesses on the host and reaches none of the decompilation's own C library headers;
+- with `host64`, no unit, as it compiles, still converts an address through a 32-bit integer;
 - the game's math library, MSL's, compiles and calls none of the host's math functions;
 - the game's math functions give the results they should, through the SDK's `math.h`.
 
@@ -58,7 +64,8 @@ into the new code and runs the gate. If anything fails, nothing changes. When it
 `port.lock` with the files it merged.
 
 That branch is pso-decomp's `master`. A change the port needs from the decompilation goes to pso-decomp first,
-keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port with the next `update`.
+keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port with the next `update`. A 64-bit cast
+does not: `host64` makes it as the port builds, however upstream's code changes.
 
 ## How it is made
 
@@ -66,7 +73,9 @@ The decompilation is never edited. Every change the port makes is one of these:
 
 - a whole function, overridden by its address;
 - a whole header, shadowed;
-- a whole unit, replaced.
+- a whole unit, replaced;
+- on a 64-bit host, the integers that hold addresses and their casts, widened by sonarlib's `host64` pass as the
+  build runs.
 
 Each change is tagged with its kind. Only the port's seam files call sonarlib. See
 [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
