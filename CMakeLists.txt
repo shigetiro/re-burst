@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG c260fb579b6ae28e3bb5cf49f9d30d5ad3c14afc
+    GIT_TAG 3c849455d5a24894a69e14f40dd03bdd385a4bdc
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
