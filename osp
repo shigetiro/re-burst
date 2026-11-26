@@ -42,6 +42,17 @@ prepare() {
         say "fetching the decompilation"
         git submodule update --init || die "fetching the decompilation failed (above)"
     fi
+    # A pull of this repository leaves decomp/ at the commit it was on. When the pin it brought is the commit this
+    # repository records, and decomp/ has nothing of its own, decomp/ is moved there, as every command needs. An
+    # update not yet committed has moved decomp/ to the pin already, so nothing moves.
+    local pin at
+    pin=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["decomp"]["commit"])' "$top/port.lock")
+    at=$(git -C "$top/decomp" rev-parse HEAD)
+    if [ "$at" != "$pin" ] && [ "$(git -C "$top" ls-files -s decomp | cut -d' ' -f2)" = "$pin" ] \
+        && [ -z "$(git -C "$top/decomp" status --porcelain --untracked-files=no)" ]; then
+        say "moving the decompilation from ${at:0:10} to the pinned ${pin:0:10}"
+        git -C "$top" submodule update decomp || die "moving the decompilation failed (above)"
+    fi
     if [ -z "$(find "$disc" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit 2>/dev/null)" ]; then
         die "put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)"
     fi

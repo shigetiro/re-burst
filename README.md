@@ -74,6 +74,9 @@ keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port wit
 does not: `host64` makes it as the port builds, however upstream's code changes, and `layout` does the same for a
 raw offset at a field.
 
+A `git pull` of this repository can bring a new pin and leaves `decomp` where it was; the next `./osp` command
+moves it to the pin, unless it holds changes of its own.
+
 `./osp update <commit>` moves to a commit of another of pso-decomp's branches, one not merged yet. Until `master` has
 that commit, `./osp update` alone refuses to move back to `master`'s older head.
 
