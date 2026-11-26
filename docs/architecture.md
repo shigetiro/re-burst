@@ -12,7 +12,7 @@ decomp/          the game's code, as pso-decomp has it; never edited
   include/       headers the port shadows, each at the include path of the one it replaces
   override/      functions the port overrides, one a file, found by their address
   seam/          units the port replaces whole: the SDK's and the middleware's functions the game calls,
-                 written on sonarlib
+                 written on sonarlib, and the few names of MSL's that the game uses (osp_seam)
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -81,7 +81,12 @@ repository's own files, in this order of preference:
      `osp_libm`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
      math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
-     which adds MSL's character classes and upper-case map for the units that read them directly.
+     which declares MSL's character classes and upper-case map for the units that read them directly;
+   - MSL's other names the game uses come from `seam/`, whose units replace MSL's: `msl_ctype.c` defines those two
+     tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`. The host's C library stands in
+     for the rest of both units;
+   - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
+     initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`.
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
    console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
    host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its

@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 3c849455d5a24894a69e14f40dd03bdd385a4bdc
+    GIT_TAG 9069ae7e431ece8653edafbed7e92fa11a90e3a6
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -45,6 +45,10 @@ target_compile_definitions(osp_libm PRIVATE SONAR_LEGACY_LIBM_UNIT)
 target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
                            "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
 target_link_libraries(osp_libm PRIVATE sonar::legacy)
+
+# The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs.
+add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c)
+target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 
 # The game's units, left out of the default build until they compile (sonarlib's docs/roadmap.md, Project OSP),
 # with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
