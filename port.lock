@@ -272,6 +272,19 @@
       "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
+      "address": ".text:0x8042AAA0",
+      "begin": 14492,
+      "blob": "65785acb3b9044665cfec885f1c5593ad3bf16bc",
+      "end": 16006,
+      "file": "override/init_bba_exi_adapter.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/network/eth.c",
+      "symbol": "init_bba_exi_adapter",
+      "text_sha256": "bb1148447f6c52f3cd2447788ed68d2bdf8fd96f126fcdfef71c9d439eefcb17",
+      "unit": "psov3/pso/network/eth"
+    },
+    {
       "address": ".text:0x803D9650",
       "begin": 189,
       "blob": "6872e36244aa78487931fad4e4cd518fc33c2e72",

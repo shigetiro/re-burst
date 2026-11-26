@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 96c47df9a20f31f3d80e158ec13f68f49ea873bb
+    GIT_TAG 826aa32afbf647b5f1b3713d0a33e1b3682d2f47
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -46,9 +46,11 @@ target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
                            "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
 target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
-# The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs.
-add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c)
+# The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. And
+# GX's stubs, until step 11 moves each file that calls GX to a seam on the kits (sonarlib's docs/steps/pso-7e.md).
+add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_seam PRIVATE sonar::legacy)
 
 # The game's units, left out of the default build until they compile (sonarlib's docs/roadmap.md, Project OSP),
 # with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
@@ -103,6 +105,12 @@ add_test(NAME osp_sdk_calls COMMAND osp_sdk_calls)
 # Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
 add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" sdk
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
+# GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
+# modes, and a stub that logs once.
+add_executable(osp_gx_stubs tests/gx_stubs_test.cpp)
+target_include_directories(osp_gx_stubs PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_gx_stubs PRIVATE osp_seam sonar::legacy)
+add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
 # The C fallbacks of the game's assembly (sonarlib's docs/steps/pso-7a.md): the 14 units that hold it, compiled again
 # with each function and datum in a section of its own, which osp_game cannot give without building all of it, linked
 # with the unused sections dropped, and each fallback called.

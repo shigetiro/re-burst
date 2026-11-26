@@ -12,7 +12,8 @@ decomp/          the game's code, as pso-decomp has it; never edited
   include/       headers the port shadows, each at the include path of the one it replaces
   override/      functions the port overrides, one a file, found by their address
   seam/          units the port replaces whole: the SDK's and the middleware's functions the game calls,
-                 written on sonarlib, and the few names of MSL's that the game uses (osp_seam)
+                 written on sonarlib, and the few names of MSL's that the game uses (osp_seam); until step 11,
+                 GX's stubs too
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -86,7 +87,17 @@ repository's own files, in this order of preference:
      tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`. The host's C library stands in
      for the rest of both units;
    - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
-     initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`.
+     initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`;
+   - GX's functions and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c` (sonarlib's
+     `docs/steps/pso-7e.md`). Each that draws or sets state draws nothing and logs its first call once, in the module
+     `osp.gx`; the getters give back what their setters stored, and the SDK's arithmetic that sizes the game's
+     buffers and places its labels (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is
+     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 11 moves each file
+     that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
+     call;
+   - the broadband adapter's set-up, `init_bba_exi_adapter`, is overridden to find no adapter, as the console's code
+     does when none answers: it starts the network's queues and touches no register. The network on the host's
+     sockets is step 14's.
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
    console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
    host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its
