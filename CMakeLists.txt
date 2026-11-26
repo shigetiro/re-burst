@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 826aa32afbf647b5f1b3713d0a33e1b3682d2f47
+    GIT_TAG 964282501199b2603343c7d2a8744cb01e097d28
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -29,9 +29,17 @@ else()
 endif()
 option(OSP_HOST64 "Widen the decompilation's 32-bit address slots to the host's pointers as the build runs"
        ${osp_host64_default})
+# The layout rewrite pass (sonarlib's tools/port/slport/layout.py): it names the field where the decompilation reads a
+# structure at a raw offset of the console's layout, and the record where it allocates a size in the console's bytes,
+# so the host's compiler lays both out. Any host lays out classes apart from the console, so it is on by default
+# everywhere (./osp build --no-layout or -DOSP_LAYOUT=OFF leaves it off).
+option(OSP_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
 set(OSP_REWRITE "")
 if(OSP_HOST64)
     list(APPEND OSP_REWRITE host64)
+endif()
+if(OSP_LAYOUT)
+    list(APPEND OSP_REWRITE layout)
 endif()
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
 

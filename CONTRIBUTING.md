@@ -14,7 +14,8 @@ Put each change in the first of these places that can hold it.
    - a size assert guarded for CodeWarrior.
 
    The port then picks it up with `./osp update`. A pointer stored in a 32-bit integer needs no change anywhere:
-   sonarlib's `host64` pass widens it as the port builds ([docs/architecture.md](docs/architecture.md)).
+   sonarlib's `host64` pass widens it as the port builds, and its `layout` pass names a field read at a raw offset
+   ([docs/architecture.md](docs/architecture.md)).
 2. **sonarlib.** Behavior that any GameCube game could use goes there, never only here:
    - an SDK module;
    - middleware that other games ship;

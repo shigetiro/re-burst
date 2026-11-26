@@ -59,5 +59,10 @@ later = ["psov3/gx/*"]
 unsigned = "uaddr"
 signed = "saddr"
 
+# The layout rewrite pass's allocators (OSP_LAYOUT), beside C++'s and CodeWarrior's runtime ones: the game's heap, which
+# its constructors and packets take in the console's bytes.
+[rewrite.layout]
+allocators = ["mem_alloc"]
+
 [gate]
 command = ["cmake", "--workflow", "--preset", "default"]

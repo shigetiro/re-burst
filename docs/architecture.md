@@ -26,6 +26,8 @@ about this game.
 
 - **The decompilation is never edited.** `./osp check` proves this at every configure.
   - A change that keeps the match goes upstream to pso-decomp.
+  - The fields and records read at the console's raw offsets and sizes are named by sonarlib's `layout` rewrite
+    pass, as the build runs, in the build directory.
   - The integers that hold addresses are widened for a 64-bit host by sonarlib's `host64` rewrite pass, as the
     build runs, in the build directory.
   - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
@@ -109,6 +111,13 @@ repository's own files, in this order of preference:
      port's own files, the address read out of raw bytes, which waits for the importer's layouts, and the casts from
      a 32-bit integer to a pointer.
    - `osp_host64` checks that no unit, as it compiles, still converts an address through a 32-bit integer.
+   - The option `OSP_LAYOUT`, on by default on every host, runs sonarlib's `layout` pass beside it (sonarlib's
+     `docs/porting.md`, The layout pass). It lays out each record as CodeWarrior did and names the field at each raw
+     offset the decompilation reads or writes, `__builtin_offsetof(T, field)`, and the record at each allocation of
+     its console size, `sizeof(T)`, so the code finds its fields once `host64` and the host's alignment move them.
+     `port.toml`'s `[rewrite.layout] allocators` adds the game's heap, `mem_alloc`, to C++'s and CodeWarrior's
+     allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves, flagged to pso-decomp: inside a
+     field, at the vtable pointer, or beyond a record declared short. `./osp build --no-layout` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
 4. **Data from the disc is converted when it is imported.** It is byte-swapped, and its 32-bit offsets are turned
    into native pointers then, never at run time in the game's code.

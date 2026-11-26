@@ -18,9 +18,11 @@ usage() {
     cat <<'EOF'
 usage: ./osp <command> [arguments]
 
-  build [--host64|--no-host64]   fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
-                                 widens the decompilation's addresses to a 64-bit host's, --host64 turns it back on
-  test [--host64|--no-host64]    builds and runs the tests: the gate every change passes
+  build [<pass option>...]       fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
+                                 widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
+                                 names the fields it reads at the console's offsets; --host64 and --layout turn
+                                 each back on
+  test [<pass option>...]        builds and runs the tests: the gate every change passes
   status                         the units, and the port's edits by kind
   check                          the decompilation untouched at its pinned commit, and every edit in place
   update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
@@ -60,6 +62,8 @@ build_options() {
         case "$option" in
             --host64) printf '%s\n' -DOSP_HOST64=ON ;;
             --no-host64) printf '%s\n' -DOSP_HOST64=OFF ;;
+            --layout) printf '%s\n' -DOSP_LAYOUT=ON ;;
+            --no-layout) printf '%s\n' -DOSP_LAYOUT=OFF ;;
             *) die "unknown option $option (./osp lists the commands)" ;;
         esac
     done
