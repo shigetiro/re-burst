@@ -7,10 +7,8 @@
 #include "pso/math/MatrixTransforms.h"
 #include "pso/math/MatrixVector.h"
 #include "pso/render/GinjaDrawUtil.h"
+#include "pso/render/RenderSbssGlobals.h"
 #include "pso/render/SceneFog.h"
-
-// data.cpp's stand-in for RenderSbssGlobals.cpp's matrix stack pointer; sin_cos_table is AngleLookup.h's.
-extern "C" uintptr_t current_matrix;
 
 namespace {
 
@@ -42,7 +40,8 @@ void expect(const char* what, const float* m, const float (&want)[12]) {
 }
 
 void expect_top(const char* what, const float* m) {
-    exact(what, static_cast<int64_t>(current_matrix), static_cast<int64_t>(reinterpret_cast<uintptr_t>(m)));
+    exact(what, static_cast<int64_t>(reinterpret_cast<uintptr_t>(current_matrix)),
+          static_cast<int64_t>(reinterpret_cast<uintptr_t>(m)));
 }
 
 const float identity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -53,7 +52,7 @@ const float garbage[12] = {9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9};
 
 void test_identities() {
     set(stack[0], garbage);
-    current_matrix = reinterpret_cast<uintptr_t>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
     identity_current_matrix_ps();
     expect("identity_current_matrix_ps", stack[0], identity);
     expect_top("identity_current_matrix_ps top", stack[0]);
@@ -68,7 +67,7 @@ void test_identities() {
 
 void test_reorders() {
     set(stack[0], counting);
-    current_matrix = reinterpret_cast<uintptr_t>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
     reorder_current_matrix_ps();
     expect("reorder_current_matrix_ps", stack[0], counting_reordered);
     expect_top("reorder_current_matrix_ps top", stack[0]);
@@ -85,7 +84,7 @@ void test_translate() {
     // Each row's m3 becomes (m0 * x + m2 * z) + (m1 * y + m3 * 1): ps_mul, ps_madd, then ps_sum0 adds the lanes.
     // Row 0: (0.5 + 6) + (0.5 + 4) = 11; row 1: (2.5 + 14) + (1.5 + 8) = 26; row 2: (4.5 + 22) + (2.5 + 12) = 41.
     set(stack[0], counting);
-    current_matrix = reinterpret_cast<uintptr_t>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
     translate_current_matrix_ps(0.5f, 0.25f, 2.0f);
     expect("translate_current_matrix_ps", stack[0], {1, 2, 3, 11, 5, 6, 7, 26, 9, 10, 11, 41});
     expect_top("translate_current_matrix_ps top", stack[0]);
@@ -123,7 +122,7 @@ void test_sin_cos() {
     // Row 1, (2, 4): (1 + -1.75, -3.5 + -0.5) = (-0.75, -4).
     // Row 2, (-3, 8): (2 + 2.625, -7 + 0.75) = (4.625, -6.25).
     set(stack[0], {7, 1, 0, 9, 3, 2, 4, 5, 6, -3, 8, 10});
-    current_matrix = reinterpret_cast<uintptr_t>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
     rotate_current_matrix_x_ps(0x1234);
     expect("rotate_current_matrix_x_ps", stack[0], {7, -0.875f, -0.25f, 9, 3, -0.75f, -4, 5, 6, 4.625f, -6.25f, 10});
     expect_top("rotate_current_matrix_x_ps top", stack[0]);
@@ -155,7 +154,8 @@ void test_sin_cos() {
 void test_vectors() {
     Vec v = {5, 7.5f, -1};
     const Vec sub = {1, 0.5f, 2};
-    subtract_vector(&v, &sub);
+    // r3 is never written, so the result is v.
+    exact("subtract_vector result", static_cast<int64_t>(subtract_vector(&v, &sub) == &v), 1);
     exact("subtract_vector x", v.x, 4.0f);
     exact("subtract_vector y", v.y, 7.0f);
     exact("subtract_vector z", v.z, -3.0f);

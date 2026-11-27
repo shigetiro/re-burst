@@ -20,9 +20,6 @@
 #include <cstdlib>
 #include <vector>
 
-// No MusyX header declares sndInit; PSO's caller declares it itself (TLobby_80226C3C.cpp), as the test does.
-extern "C" s32 sndInit(u8 voices, u8 music, u8 sfx, u8 studios, u32 flags, u32 aram_size);
-
 namespace {
 
 int failures = 0;

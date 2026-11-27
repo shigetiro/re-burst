@@ -4,6 +4,7 @@
 
 #include "types.h"
 #include "pso/animation/MotionContext.h"
+#include "pso/math/AngleLookup.h"
 #include "pso/render/ChunkVertexJob.h"
 #include "pso/render/DebugFont.h"
 #include "pso/system/MatrixOps.h"
@@ -11,14 +12,6 @@
 #include <dolphin/gx/GXStruct.h>
 
 #include <cstdio>
-
-// data.cpp's stand-in, as it defines it. pso/math/AngleLookup.h declares it a SinCosPair *, which can't share a file
-// with that, so the lookups are declared here as the header declares them.
-extern "C" {
-extern uintptr_t sin_cos_table;
-f32 sin_table_lookup(s32 angle);
-f32 cos_table_lookup(s32 angle);
-}
 
 // ChunkModelDraw.cpp's own, which no header declares.
 struct ChunkPairedMatrix;
@@ -77,7 +70,7 @@ void test_sin_cos() {
         sin_cos_pairs[2 * i + 1] = -static_cast<float>(i) - 0.5f;
     }
     sin_cos_pairs[2 * 5] = -0.0f;
-    sin_cos_table = reinterpret_cast<uintptr_t>(sin_cos_pairs);
+    sin_cos_table = reinterpret_cast<SinCosPair *>(sin_cos_pairs);
 
     exact("sin 3", sin_table_lookup(3), 3.0f);
     exact("cos 3", cos_table_lookup(3), -3.5f);
