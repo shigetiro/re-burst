@@ -36,6 +36,12 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
+      "base": "695189898d567cd310db49e3d855880b37204897",
+      "file": "include/stdlib.h",
+      "kind": "portability",
+      "original": "include/clib/stdlib.h"
+    },
+    {
       "base": "e24920f8c87e62cfb9cd1e01fc0303c6b7720ba8",
       "file": "include/types.h",
       "kind": "portability",

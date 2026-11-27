@@ -87,8 +87,9 @@ repository's own files, in this order of preference:
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
      which declares MSL's character classes and upper-case map for the units that read them directly;
    - MSL's other names the game uses come from `seam/`, whose units replace MSL's: `msl_ctype.c` defines those two
-     tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`. The host's C library stands in
-     for the rest of both units;
+     tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`, which `include/stdlib.h`
+     declares beside the host's `<stdlib.h>`, shadowing the decompilation's `clib/stdlib.h`. The host's C library
+     stands in for the rest of both units;
    - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
      initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`;
    - GX's functions and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c` (sonarlib's
