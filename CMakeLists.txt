@@ -55,7 +55,7 @@ target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
 target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. And
-# GX's stubs, until step 11 moves each file that calls GX to a seam on the kits (sonarlib's docs/steps/pso-7e.md).
+# GX's stubs, until step 15 moves each file that calls GX to a seam on the kits (sonarlib's docs/steps/pso-7e.md).
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)

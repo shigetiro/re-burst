@@ -9,18 +9,20 @@ they apply here.
 
 ```
 decomp/          the game's code, as pso-decomp has it; never edited
-  include/       headers the port shadows, each at the include path of the one it replaces
-  override/      functions the port overrides, one a file, found by their address
-  seam/          units the port replaces whole: the SDK's and the middleware's functions the game calls,
-                 written on sonarlib, and the few names of MSL's that the game uses (osp_seam); until step 11,
-                 GX's stubs too
+include/         headers the port shadows, each at the include path of the one it replaces
+override/        functions the port overrides, one a file, found by their address
+seam/            the port's own units (osp_seam): the few names of MSL's that the game uses, in place of MSL's
+                 units, and until step 15, GX's stubs
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
 
-The game's code calls the SDK and its middleware by their original names, as it did on the GameCube. The seam
-files define those names on sonarlib. The game's own code never calls sonarlib, and nothing in sonarlib knows
-about this game.
+The game's code calls the SDK and its middleware by their original names, as it did on the GameCube. sonarlib's
+kits define those names on its core, and the seam files the few that no kit has. The game's own code never calls
+sonarlib, and nothing in sonarlib knows about this game.
+
+The game's `main` returns nothing, and C++ on the host would take it for the program's. The build compiles every game
+unit with `main=osp_game_main`, so the game's `main` has a name of its own, for the port's entry to call from step 14.
 
 ## The rules
 
@@ -96,12 +98,12 @@ repository's own files, in this order of preference:
      `docs/steps/pso-7e.md`). Each that draws or sets state draws nothing and logs its first call once, in the module
      `osp.gx`; the getters give back what their setters stored, and the SDK's arithmetic that sizes the game's
      buffers and places its labels (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is
-     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 11 moves each file
+     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 15 moves each file
      that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
      call;
    - the broadband adapter's set-up, `init_bba_exi_adapter`, is overridden to find no adapter, as the console's code
      does when none answers: it starts the network's queues and touches no register. The network on the host's
-     sockets is step 14's.
+     sockets is step 12's.
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
    console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
    host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its

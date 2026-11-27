@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GX's functions and render modes that the game's units call, as stubs until step 11 moves each file that calls GX to
+// GX's functions and render modes that the game's units call, as stubs until step 15 moves each file that calls GX to
 // a seam on sonarlib's kits (sonarlib's docs/steps/pso-7e.md). Project OSP never links a GX front end.
 //
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "osp.gx".
