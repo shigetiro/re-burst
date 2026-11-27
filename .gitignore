@@ -1,2 +1,19 @@
+# Build trees, and the state an interrupted ./osp update leaves to resume from
 build/
 .sl_port/
+CMakeUserPresets.json
+compile_commands.json
+/.cache/
+
+# Development notes and history, kept on disk beside the code and never committed
+/dev/
+
+# Editors, tools and agents
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+__pycache__/
+*.pyc
+/.claude/
