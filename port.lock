@@ -122,19 +122,6 @@
       "unit": "psov3/pso/network/PppBuffer"
     },
     {
-      "address": ".text:0x8040F8A4",
-      "begin": 10822,
-      "blob": "442d6e4aada68342756be87c74f592b01f8016c1",
-      "end": 11867,
-      "file": "override/TLobby__sub_8040F8A4.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/NetIpv4Route.c",
-      "symbol": "route4_redirect",
-      "text_sha256": "660e87bf2a914f6f4e4b88f68f62b56717ee3f71c055d49c7ec3a6fac51ee24f",
-      "unit": "psov3/pso/network/NetIpv4Route"
-    },
-    {
       "address": ".text:0x803E1CA4",
       "begin": 2741,
       "blob": "38293b92f2e7b86f3037f30b421fcc546f43e120",
@@ -484,19 +471,6 @@
       "symbol": "subtract_vector",
       "text_sha256": "b71f7f612c3215600911170f55ff3524783a0a7f6755a8df12207a70329cfd03",
       "unit": "psov3/pso/math/MatrixTransforms"
-    },
-    {
-      "address": ".text:0x80422448",
-      "begin": 16363,
-      "blob": "b0a5279564b7b5ee2759010b630c8f8db749771c",
-      "end": 19392,
-      "file": "override/tcp_send.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/NetApi.c",
-      "symbol": "tcp_send",
-      "text_sha256": "5d63b19c57c9471b51c0f6ba464d1e808affdfa4a4d43549a43862cf2dec38b3",
-      "unit": "psov3/pso/network/NetApi"
     },
     {
       "address": ".text:0x803E3390",
