@@ -2,8 +2,8 @@
 // pso-decomp's clib/ctype.h on the host: the host's <ctype.h>, and a declaration of MSL's C-locale upper-case map,
 // which StringCharTable.cpp reads directly. seam/msl_ctype.c defines the map, as libc/ctype.h's shadow says; the host's
 // C library stands in for MSL's islower, tolower and toupper.
-#ifndef _CTYPE_H_
-#define _CTYPE_H_
+#ifndef OSP_SHADOW_CLIB_CTYPE_H
+#define OSP_SHADOW_CLIB_CTYPE_H
 
 #include <ctype.h>
 
