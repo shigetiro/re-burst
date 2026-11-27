@@ -10,7 +10,7 @@ s32 build_dns_query_a(DnsQuery *q, char *name, s16 len) {
     DnsQuestion qt;
     h = (DnsQueryHeader *)q->msg->data;
     h->id = q->id;
-    body = (u8 *)h + DNS_HEADER_SIZE;
+    body = (u8 *)(h + 1);
     h->flags_high = 1;
     h->flags_low = 0;
     h->qd = 1;

@@ -24,9 +24,10 @@ resolve_flags = []
 stand_ins = ["include/clib", "libs/dolphin/include/libc/ctype.h", "libs/dolphin/include/libc/stdarg.h",
              "libs/dolphin/include/libc/stddef.h", "libs/dolphin/include/libc/stdio.h",
              "libs/dolphin/include/libc/string.h", "libs/PowerPC_EABI_Support/include",
-             # But MSL's math headers, which its math units include.
+             # But MSL's math headers, which its math units include, and the declaration of CodeWarrior's runtime
+             # conversion, which no host header makes and sonarlib's legacy runtime defines.
              "!libs/PowerPC_EABI_Support/include/MSL_C/MSL_Common_Embedded/Math/fdlibm.h",
-             "!libs/PowerPC_EABI_Support/include/MSL_C/MSL_Common/float.h"]
+             "!libs/PowerPC_EABI_Support/include/MSL_C/MSL_Common/float.h", "!include/clib/fp_convert.h"]
 
 [units]
 # MSL's units whose names the game's units use, by seam/'s files: ctype's two tables and ansi_fp's ansi_fp_abs.

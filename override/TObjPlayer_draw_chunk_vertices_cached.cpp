@@ -1,14 +1,14 @@
 // sonar-override: psov3 .text:0x803E44D4 portability
 s32 draw_chunk_vertices_cached(void* arg) {
     NJS_CNK_MODEL* model = (NJS_CNK_MODEL*)arg;
-    saddr cache;
+    ChunkCachedVertex *cache;
     s32 count = 0;
     if (chunk_render_flags & 4) return 0;
     chunk_has_vertex_colors = 0;
     cache = chunk_vertex_cache_buffer;
     if (chunk_vertex_cache_flags & 4) {
         if (chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].bytes != 0) {
-            memmove((void*)chunk_vertex_cache_buffer, chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].vertices, chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].bytes);
+            memmove(chunk_vertex_cache_buffer, chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].vertices, chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].bytes);
         }
         chunk_vertex_cache_state->index++;
     } else if (model->vertex_list != NULL) {
@@ -30,7 +30,7 @@ s32 draw_chunk_vertices_cached(void* arg) {
         return 0;
     } else {
         if (chunk_vertex_cache_flags & 2) {
-            if (count) memmove(chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].vertices, (void*)chunk_vertex_cache_buffer, count << 5);
+            if (count) memmove(chunk_vertex_cache_state->buffers[chunk_vertex_cache_state->index].vertices, chunk_vertex_cache_buffer, count << 5);
             chunk_vertex_cache_state->index++;
         }
         if (model->polygon_list) dispatch_chunk_polygon_list(model->polygon_list, cache);

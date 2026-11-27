@@ -1,4 +1,4 @@
-// The matrix stack's node functions of pso/unk/text_803D96A8 and matrix_apply_translation of pso/unk/text_803D9650,
+// The matrix stack's node functions of pso/system/MatrixStack and matrix_apply_translation of pso/math/MatrixTranslate,
 // on fixed inputs. Their values are worked from the assembly: a row of a 3x4 matrix times (x, y, z, w) is summed in
 // pairs, ps0 = m2 * z + round(m0 * x) fused and ps1 = m3 * w + round(m1 * y) fused, then ps0 + ps1, so the inputs are
 // small integers, where every order is exact, and a few chosen where the console's order shows.
@@ -6,7 +6,7 @@
 
 #include "pso/math/AngleLookup.h"
 #include "pso/system/MatrixStack.h"
-#include "pso/unk/text_803D9650.h"
+#include "pso/math/MatrixTranslate.h"
 
 #include <cmath>
 

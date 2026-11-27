@@ -143,9 +143,9 @@ add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
 # with the unused sections dropped, and each fallback called.
 set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
-    psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/TAdTrialModemChkGC_8042E9FC psov3/pso/unk/text_803D647C
-    psov3/pso/render/DebugFont psov3/pso/unk/text_803D9650 psov3/pso/unk/text_803D96A8 psov3/pso/render/ChunkModelDraw
-    psov3/pso/render/SceneFog psov3/pso/unk/text_8042E8C4)
+    psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont
+    psov3/pso/math/MatrixTranslate psov3/pso/system/MatrixStack psov3/pso/render/ChunkModelDraw psov3/pso/render/SceneFog
+    psov3/pso/system/LaunchDol)
 add_library(osp_asm_units OBJECT)
 sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})
 target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
