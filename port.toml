@@ -42,7 +42,11 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/PPC_EABI/Src/math_ppc",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/float",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ctype",
-             "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp", "psov3/TRK_MINNOW_DOLPHIN/*"]
+             "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp", "psov3/TRK_MINNOW_DOLPHIN/*",
+# MusyX's hardware layer, the six units that drive the DSP, which sonarlib's kits/musyx stands in for under MusyX's
+# names (sonarlib's docs/kits-and-formats.md, "MusyX"); the rest of MusyX is the game's, compiled as it is.
+             "psov3/musyx/runtime/hardware", "psov3/musyx/runtime/hw_dspctrl", "psov3/musyx/runtime/hw_aramdma",
+             "psov3/musyx/runtime/hw_dolphin", "psov3/musyx/runtime/hw_volconv", "psov3/musyx/runtime/dsp_import"]
 
 # The Dolphin SDK's units, which sonarlib's kits/dolphin_sdk stands in for under the SDK's names (sonarlib's
 # docs/steps/pso-6.md): sl_port.py sdk lists each of their functions the game calls that the glue does not define.

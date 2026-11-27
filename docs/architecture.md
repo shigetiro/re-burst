@@ -40,7 +40,8 @@ about this game.
     the console's instructions, as the forced headers are its compiler and its math library.
 - **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
   - the Dolphin SDK's glue;
-  - kits for Ninja and Ginja, MusyX and CRI's ADX;
+  - kits for MusyX, Ninja and Ginja, and AVE-TCP (sonarlib's D55), at their boundaries; CRI's ADX and file system
+    are compiled as the game's units;
   - formats;
   - enhancements.
 
@@ -133,7 +134,7 @@ repository's own files, in this order of preference:
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_math`'s checks of the game's math, and `osp_asm`'s of the C fallbacks of its assembly. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, and the layout checks of the SDK's and MusyX's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 

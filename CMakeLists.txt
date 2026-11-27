@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 964282501199b2603343c7d2a8744cb01e097d28
+    GIT_TAG fc649b985cbbb6491a2d754f16cc697f77950336
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -67,8 +67,9 @@ list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md).
-target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), and
+# MusyX's hardware layer under MusyX's, from sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX").
+target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
 target_compile_definitions(osp_game PRIVATE main=osp_game_main)
@@ -113,6 +114,24 @@ add_test(NAME osp_sdk_calls COMMAND osp_sdk_calls)
 # Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
 add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" sdk
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
+# MusyX on sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX"). The decompilation's MusyX headers in
+# one unit, compiled as MusyX's units are, as C++, with the kit's layout_check.h, so a layout that differs fails it.
+add_library(osp_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
+target_include_directories(osp_musyx_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_musyx_layout PRIVATE sonar::legacy sonar::kit_musyx)
+add_test(NAME osp_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_musyx_layout)
+# MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
+# out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
+set(OSP_MUSYX_UNITS ${OSP_PORT_UNITS})
+list(FILTER OSP_MUSYX_UNITS INCLUDE REGEX "^psov3/musyx/runtime/[^/]+$")
+add_library(osp_musyx_units OBJECT)
+sonar_decomp_add_units(osp_musyx_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_MUSYX_UNITS})
+target_include_directories(osp_musyx_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_musyx_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
+add_executable(osp_musyx tests/musyx_calls.cpp)
+target_include_directories(osp_musyx PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_musyx PRIVATE osp_musyx_units osp_libm sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
+add_test(NAME osp_musyx COMMAND osp_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
 # modes, and a stub that logs once.
 add_executable(osp_gx_stubs tests/gx_stubs_test.cpp)
