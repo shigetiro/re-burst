@@ -89,19 +89,6 @@
       "unit": "psov3/pso/system/LaunchDol"
     },
     {
-      "address": ".text:0x80422E30",
-      "begin": 24486,
-      "blob": "b0a5279564b7b5ee2759010b630c8f8db749771c",
-      "end": 25539,
-      "file": "override/NetDispatchSocketEvent.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/NetApi.c",
-      "symbol": "NetDispatchSocketEvent",
-      "text_sha256": "f2557fbab32a7913c4fe146dc28c2e3a20c1ec35443eeb86dfe9e3b91ffed9b6",
-      "unit": "psov3/pso/network/NetApi"
-    },
-    {
       "address": ".text:0x8001CD90",
       "begin": 3066,
       "blob": "5891889284c1b342b3b1dc40257b3dcd66175840",
@@ -113,19 +100,6 @@
       "symbol": "run_task__11TLoadingCurFv",
       "text_sha256": "b83cabe21e30668e9092fb2344c3e8c4c5a35c02c849567853e86e45ba86d8f3",
       "unit": "psov3/pso/ui/hud/TLoadingCur"
-    },
-    {
-      "address": ".text:0x80401ABC",
-      "begin": 651,
-      "blob": "bf252172a65dc8c6abe156a3ebe23ec1486476a2",
-      "end": 950,
-      "file": "override/TLobby__sub_80401ABC.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/PppBuffer.c",
-      "symbol": "ppp_buffer_copy_out",
-      "text_sha256": "e6e8a9eeefbe897ac9b77ad08a5158e509585e022c7116b49593c4750195443e",
-      "unit": "psov3/pso/network/PppBuffer"
     },
     {
       "address": ".text:0x803E1CA4",
@@ -165,32 +139,6 @@
       "symbol": "draw_chunk_vertices_cached__FPv",
       "text_sha256": "aba3e57ed27ade3c048ebd63db2790ee244762f6b983867ee63ee5e06f312b65",
       "unit": "psov3/pso/render/ChunkModelDraw"
-    },
-    {
-      "address": ".text:0x8040B790",
-      "begin": 18965,
-      "blob": "19982c91dd073945e0f5eeb814edbcae9c21a492",
-      "end": 19615,
-      "file": "override/build_dns_query_a.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/NetDns.c",
-      "symbol": "build_dns_query_a",
-      "text_sha256": "9098d140fbf310a1f8c4b98412afe22363a1cf488877dc099dd2ab7d158b93d0",
-      "unit": "psov3/pso/network/NetDns"
-    },
-    {
-      "address": ".text:0x8040B6E4",
-      "begin": 18254,
-      "blob": "19982c91dd073945e0f5eeb814edbcae9c21a492",
-      "end": 18910,
-      "file": "override/build_dns_query_aaaa.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/NetDns.c",
-      "symbol": "build_dns_query_aaaa",
-      "text_sha256": "c4e478293cd11f581d5be9bf503019c4c00620b69dad61b6c179a2345703f22b",
-      "unit": "psov3/pso/network/NetDns"
     },
     {
       "address": ".text:0x803D7FE0",
@@ -271,19 +219,6 @@
       "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
-      "address": ".text:0x8042AAA0",
-      "begin": 14492,
-      "blob": "65785acb3b9044665cfec885f1c5593ad3bf16bc",
-      "end": 16006,
-      "file": "override/init_bba_exi_adapter.c",
-      "kind": "seam",
-      "module": "psov3",
-      "source": "src/pso/network/eth.c",
-      "symbol": "init_bba_exi_adapter",
-      "text_sha256": "bb1148447f6c52f3cd2447788ed68d2bdf8fd96f126fcdfef71c9d439eefcb17",
-      "unit": "psov3/pso/network/eth"
-    },
-    {
       "address": ".text:0x803D9650",
       "begin": 192,
       "blob": "fb81f15632ea899be7f213c2f17078ab85398c41",
@@ -334,19 +269,6 @@
       "symbol": "post_translate_matrix",
       "text_sha256": "54a381fc54be1b926896d8e5b1030fad0999d30f32eeef24f920b9a06613553e",
       "unit": "psov3/pso/system/MatrixStack"
-    },
-    {
-      "address": ".text:0x803FE6CC",
-      "begin": 17251,
-      "blob": "8e34d93fe0785b9a0a75c2f43d0228dc8415aa82",
-      "end": 19243,
-      "file": "override/ppp_fsm_send_packet.c",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/network/PppFsm.c",
-      "symbol": "ppp_fsm_send_packet",
-      "text_sha256": "d67a3bd77d1c1e5a2a75e70abdc68ec56cd88448ced228c475712ff54d159009",
-      "unit": "psov3/pso/network/PppFsm"
     },
     {
       "address": ".text:0x803E1F98",

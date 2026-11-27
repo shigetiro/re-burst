@@ -11,7 +11,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG b3b6e62db75f8bcb2b1f16b36bab08f9e6a8849a
+    GIT_TAG f87e2ed899c1da61731965f082d58f06390ceffb
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -54,9 +54,11 @@ target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
                            "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
 target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
-# The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. And
-# GX's stubs, until step 15 moves each file that calls GX to a seam on the kits (sonarlib's docs/steps/pso-7e.md).
-add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/gx_stubs.c)
+# The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
+# block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
+# network's stack. And GX's stubs, until step 15 moves each file that calls GX to a seam on the kits (sonarlib's
+# docs/steps/pso-7e.md).
+add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
 
@@ -67,9 +69,10 @@ list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), and
-# MusyX's hardware layer under MusyX's, from sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX").
-target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
+# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), MusyX's
+# hardware layer under MusyX's, from sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp
+# (sonarlib's docs/kits-and-formats.md, "MusyX" and "AVE-TCP").
+target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
 target_compile_definitions(osp_game PRIVATE main=osp_game_main)

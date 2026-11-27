@@ -47,7 +47,27 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
 # MusyX's hardware layer, the six units that drive the DSP, which sonarlib's kits/musyx stands in for under MusyX's
 # names (sonarlib's docs/kits-and-formats.md, "MusyX"); the rest of MusyX is the game's, compiled as it is.
              "psov3/musyx/runtime/hardware", "psov3/musyx/runtime/hw_dspctrl", "psov3/musyx/runtime/hw_aramdma",
-             "psov3/musyx/runtime/hw_dolphin", "psov3/musyx/runtime/hw_volconv", "psov3/musyx/runtime/dsp_import"]
+             "psov3/musyx/runtime/hw_dolphin", "psov3/musyx/runtime/hw_volconv", "psov3/musyx/runtime/dsp_import",
+# ACCESS's AVE-TCP stack, its 46 units, and the modem's driver, which sonarlib's kits/avetcp stands in for under
+# AVE-TCP's names on the host's sockets (sonarlib's docs/kits-and-formats.md, "AVE-TCP"); the game's sockets and its
+# set-up, which call it, are the game's. The modem driver's get_launch_dol_context is seam/launch_dol_context.cpp's.
+             "psov3/pso/network/eth", "psov3/pso/network/mdm", "psov3/pso/network/ModemSession",
+             "psov3/pso/network/NetAddrFamily", "psov3/pso/network/NetApi", "psov3/pso/network/NetArp",
+             "psov3/pso/network/NetAuthSecrets", "psov3/pso/network/NetBufferPool", "psov3/pso/network/NetByteOrder",
+             "psov3/pso/network/NetConfig", "psov3/pso/network/NetDhcp", "psov3/pso/network/NetDispatcher",
+             "psov3/pso/network/NetDns", "psov3/pso/network/NetEthernet", "psov3/pso/network/NetFragment",
+             "psov3/pso/network/NetHandlerTable", "psov3/pso/network/NetIcmp", "psov3/pso/network/NetIcmp6",
+             "psov3/pso/network/NetIpv4", "psov3/pso/network/NetIpv4Route", "psov3/pso/network/NetIpv6",
+             "psov3/pso/network/NetIPv6NeighborDiscovery", "psov3/pso/network/NetIpv6Route",
+             "psov3/pso/network/NetLoopback", "psov3/pso/network/NetPppLink", "psov3/pso/network/NetPppoe",
+             "psov3/pso/network/NetTcp", "psov3/pso/network/NetUdp", "psov3/pso/network/NetworkMessageTransport",
+             "psov3/pso/network/NetworkPacketRuntime", "psov3/pso/network/NetworkRuntime",
+             "psov3/pso/network/NetworkThreadRuntime", "psov3/pso/network/NetworkTransport", "psov3/pso/network/Ppp",
+             "psov3/pso/network/PppApi", "psov3/pso/network/PppBuffer", "psov3/pso/network/PppChap",
+             "psov3/pso/network/PppControl", "psov3/pso/network/PppFraming", "psov3/pso/network/PppFsm",
+             "psov3/pso/network/PppIpcp", "psov3/pso/network/PppLcp", "psov3/pso/network/PppMd5",
+             "psov3/pso/network/PppPap", "psov3/pso/network/PppVj", "psov3/pso/network/PppVjCompress",
+             "psov3/pso/network/SocketProtocolRuntime"]
 
 # The Dolphin SDK's units, which sonarlib's kits/dolphin_sdk stands in for under the SDK's names (sonarlib's
 # docs/steps/pso-6.md): sl_port.py sdk lists each of their functions the game calls that the glue does not define.
