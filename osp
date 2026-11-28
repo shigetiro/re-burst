@@ -7,6 +7,9 @@ top=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 cd "$top"
 disc=$top/decomp/orig/GPOE8P
 build=$top/build
+# The configure preset and its tree: build/ by the default compiler, or build-clang/ by Clang (--clang).
+preset=default
+tree=$build
 
 say() { printf 'osp: %s\n' "$*" >&2; }
 die() {
@@ -18,11 +21,13 @@ usage() {
     cat <<'EOF'
 usage: ./osp <command> [arguments]
 
-  build [<pass option>...]       fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
+  build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
                                  widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
                                  names the fields it reads at the console's offsets; --host64 and --layout turn
-                                 each back on
-  test [<pass option>...]        builds and runs the tests: the gate every change passes
+                                 each back on; --clang builds with Clang, in build-clang/
+  test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
+  gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
+                                 then by Clang
   status                         the units, and the port's edits by kind
   check                          the decompilation untouched at its pinned commit, and every edit in place
   update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
@@ -62,8 +67,8 @@ prepare() {
 configure() {
     prepare
     # Written again by a configure that gets as far as sonarlib, so after one that fails the next command configures.
-    rm -f "$build/sonarlib-dir"
-    cmake --preset default -DSONARLIB_DIR="${SONARLIB_DIR:-}" "$@" >/dev/null || die "configuring failed (above)"
+    rm -f "$tree/sonarlib-dir"
+    cmake --preset "$preset" -DSONARLIB_DIR="${SONARLIB_DIR:-}" "$@" >/dev/null || die "configuring failed (above)"
 }
 
 # build's and test's options, as configure's -D options.
@@ -75,6 +80,7 @@ build_options() {
             --no-host64) printf '%s\n' -DOSP_HOST64=OFF ;;
             --layout) printf '%s\n' -DOSP_LAYOUT=ON ;;
             --no-layout) printf '%s\n' -DOSP_LAYOUT=OFF ;;
+            --clang) ;;
             *) die "unknown option $option (./osp lists the commands)" ;;
         esac
     done
@@ -108,18 +114,27 @@ module=psov3
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
-    build)
+    build | test)
         options=$(build_options "$@") || exit 1
+        for option in "$@"; do
+            if [ "$option" = --clang ]; then
+                preset=clang
+                tree=$top/build-clang
+            fi
+        done
         # shellcheck disable=SC2086 # one -D option a line, none with spaces
         configure $options
-        cmake --build --preset default || die "the build failed (above)"
+        cmake --build --preset "$preset" || die "the build failed (above)"
+        if [ "$command" = test ]; then
+            ctest --preset "$preset" || die "the tests failed (above)"
+        fi
         ;;
-    test)
-        options=$(build_options "$@") || exit 1
-        # shellcheck disable=SC2086
-        configure $options
-        cmake --build --preset default || die "the build failed (above)"
-        ctest --preset default || die "the tests failed (above)"
+    gate)
+        for option in "$@"; do
+            [ "$option" != --clang ] || die "gate builds by both compilers already"
+        done
+        "$top/osp" test "$@"
+        "$top/osp" test --clang "$@"
         ;;
     status | check | update) sl_port "$command" "$@" ;;
     show | new) sl_port "$command" "$module" "$@" ;;

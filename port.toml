@@ -89,5 +89,6 @@ signed = "saddr"
 [rewrite.layout]
 allocators = ["mem_alloc"]
 
+# The tests by the default compiler, then by Clang (osp, gate).
 [gate]
-command = ["cmake", "--workflow", "--preset", "default"]
+command = ["./osp", "gate"]

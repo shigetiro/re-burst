@@ -1,5 +1,6 @@
 # Build trees, and the state an interrupted ./osp update leaves to resume from
 build/
+build-clang/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json

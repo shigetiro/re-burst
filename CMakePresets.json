@@ -3,20 +3,30 @@
   "cmakeMinimumRequired": {"major": 3, "minor": 28, "patch": 0},
   "configurePresets": [
     {"name": "default", "displayName": "Project OSP", "generator": "Ninja", "binaryDir": "${sourceDir}/build",
-     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}}
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}},
+    {"name": "clang", "inherits": "default", "displayName": "Project OSP, built by Clang",
+     "binaryDir": "${sourceDir}/build-clang",
+     "cacheVariables": {"CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++"}}
   ],
   "buildPresets": [
-    {"name": "default", "configurePreset": "default"}
+    {"name": "default", "configurePreset": "default"},
+    {"name": "clang", "configurePreset": "clang"}
   ],
   "testPresets": [
     {"name": "default", "configurePreset": "default", "output": {"outputOnFailure": true},
-     "execution": {"noTestsAction": "error"}}
+     "execution": {"noTestsAction": "error"}},
+    {"name": "clang", "inherits": "default", "configurePreset": "clang"}
   ],
   "workflowPresets": [
     {"name": "default", "steps": [
       {"type": "configure", "name": "default"},
       {"type": "build", "name": "default"},
       {"type": "test", "name": "default"}
+    ]},
+    {"name": "clang", "steps": [
+      {"type": "configure", "name": "clang"},
+      {"type": "build", "name": "clang"},
+      {"type": "test", "name": "clang"}
     ]}
   ]
 }
