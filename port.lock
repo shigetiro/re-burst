@@ -544,6 +544,32 @@
       "unit": "psov3/pso/audio/AdxBsc"
     },
     {
+      "address": ".text:0x800F9BAC",
+      "begin": 88201,
+      "blob": "fd4288fbbfb4c9a547a107f6bfa78b17577c78c9",
+      "end": 88582,
+      "file": "override/apply_pointer_relocations.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MallocLoadFilePrc.cpp",
+      "symbol": "apply_pointer_relocations__FP12TRelDataFileP14RelFileTrailer",
+      "text_sha256": "367be1eda3bb0bc98cac3ab220b648676a4a6a894af4cc6eae9b117d5e5af7a9",
+      "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
+      "address": ".text:0x800F9C00",
+      "begin": 88584,
+      "blob": "fd4288fbbfb4c9a547a107f6bfa78b17577c78c9",
+      "end": 89112,
+      "file": "override/apply_rel_relocations.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MallocLoadFilePrc.cpp",
+      "symbol": "apply_rel_relocations__FP12TRelDataFile",
+      "text_sha256": "6c49311739924d3e12e7c0b23521689c670689c943d172ead23776bf73f984dc",
+      "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
       "address": ".text:0x803DCDFC",
       "begin": 1242,
       "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
@@ -1075,6 +1101,19 @@
       "symbol": "push_reordered_matrix_ps",
       "text_sha256": "b0243fa94ef285e09e7119a071ee4095a83b6d90a11d1d65167a0b7a4f42ce2c",
       "unit": "psov3/pso/render/GinjaDrawUtil"
+    },
+    {
+      "address": ".text:0x80290B3C",
+      "begin": 285,
+      "blob": "c7d8b09299776262dc52a56e023a7f01bc941d19",
+      "end": 824,
+      "file": "override/relocate_data_block_pointers.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/DataBlockRelocation.cpp",
+      "symbol": "relocate_data_block_pointers__FUlUl",
+      "text_sha256": "33275379b2e5ad4b2956c95477a63ee9bd00ad6ccfd87826594b68f17460892d",
+      "unit": "psov3/pso/system/DataBlockRelocation"
     },
     {
       "address": ".text:0x803E1E74",

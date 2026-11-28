@@ -396,14 +396,13 @@ void rows_and_registry() {
     CHECK(find_converter("text.pr2")->inputs == Inputs::text_pair);
     CHECK(find_converter("text.pr3")->inputs == Inputs::text_pair);
     CHECK(find_converter("table.particle_param")->inputs == Inputs::file);
-    // The converters that wait for the walker: the five kinds of file the spec names.
+    // The converters that wait for later steps: the BML archive's motions and the Ninja objects.
     std::set<std::string> waiting;
     for (const Converter& converter : converters()) {
         if (converter.convert == nullptr)
             waiting.insert(converter.recipe);
     }
-    CHECK(waiting == std::set<std::string>({"bml.motion", "cpt.player_level_table", "prs-rel.draw_line_group",
-                                            "rel.njs_object", "text.pr2", "text.pr3"}));
+    CHECK(waiting == std::set<std::string>({"bml.motion", "rel.njs_object"}));
 }
 
 void release_table() {
@@ -792,6 +791,263 @@ void table_converters(const fs::path& work) {
     CHECK(convert_failed(nullptr, SL_ERROR_NOT_FOUND, "why") == SL_ERROR_NOT_FOUND);
 }
 
+// ---- The relocatable trees (walk.cpp) ----
+
+// The console's form of an enciphered file: encipher's, its header in the console's order.
+Bytes console_enciphered(const Bytes& plain, uint32_t seed) {
+    Bytes file;
+    std::string error;
+    CHECK(encipher(plain.data(), plain.size(), seed, file, error));
+    if (file.size() >= cipher_header_size) {
+        store32(file.data(), static_cast<uint32_t>(plain.size()), Order::console);
+        store32(file.data() + 4, seed, Order::console);
+    }
+    return file;
+}
+
+// A pointer of a converted tree: the pointer-wide offset at byte at of data, in the host's order, as the port's
+// relocators read it before they add the base.
+uint64_t host_pointer(const Bytes& data, uint64_t at) {
+    if (at + sizeof(void*) > data.size())
+        return UINT64_MAX;
+    if constexpr (sizeof(void*) == 8) {
+        uint64_t value;
+        std::memcpy(&value, data.data() + at, sizeof value);
+        return value;
+    } else {
+        uint32_t value;
+        std::memcpy(&value, data.data() + at, sizeof value);
+        return value;
+    }
+}
+
+constexpr uint64_t pointer_size = sizeof(void*);
+
+// Whether slots lists a pointer at byte at.
+bool slot_at(const std::vector<uint64_t>& slots, uint64_t at) {
+    return std::binary_search(slots.begin(), slots.end(), at);
+}
+
+// PlyLevelTbl.cpt: 12 classes of 200 rows, each a class's pointer away from the root's pointer to their table.
+void level_table_converter(const fs::path& work) {
+    constexpr uint32_t classes = 12, levels = 200, row = 0xC;
+    constexpr uint32_t table_at = classes * levels * row, root_at = table_at + classes * 4;
+    Bytes data(root_at + 4 + 12, 0); // and zeros to the data's end on 32 bytes
+    REQUIRE(data.size() % 32 == 0);
+    std::vector<uint64_t> slots;
+    for (uint32_t c = 0; c < classes; ++c) {
+        for (uint32_t l = 0; l < levels; ++l) {
+            uint8_t* at = data.data() + (c * levels + l) * row;
+            for (uint32_t i = 0; i < 6; ++i)
+                at[i] = static_cast<uint8_t>(c * 7 + l + i);
+            at[6] = 0xEE; // reserved, copied as bytes
+            store32(at + 8, c * 100000 + l * 37, Order::console);
+        }
+        store32(data.data() + table_at + c * 4, c * levels * row, Order::console);
+        slots.push_back(table_at + c * 4);
+    }
+    store32(data.data() + root_at, table_at, Order::console);
+    slots.push_back(root_at);
+    Bytes plain;
+    std::string error;
+    REQUIRE(write_inline(data.data(), data.size(), slots, root_at, trailer_with_pads(), Order::console, plain, error));
+    const uint32_t seed = 0x4A62F666;
+    Converted got = convert_on_disc(work, "levels", {{"PlyLevelTbl.cpt", console_enciphered(plain, seed)}},
+                                    {"PlyLevelTbl.cpt"}, convert_player_level_table, "cpt.player_level_table");
+    REQUIRE(got.result == SL_OK);
+
+    // The host's file: enciphered with the same seed, its header and its tree in the host's order.
+    Enciphered host;
+    REQUIRE(decipher(got.bytes.data(), got.bytes.size(), Order::host, host, error));
+    CHECK(host.seed == seed);
+    Relocatable rel;
+    REQUIRE(read_inline(host.plain.data(), host.plain.size(), Order::host, rel, error));
+    CHECK(rel.slots.size() == classes + 1);
+    CHECK(std::memcmp(rel.trailer.pad_08, trailer_with_pads().pad_08, sizeof rel.trailer.pad_08) == 0);
+    const Bytes tree(host.plain.begin(), host.plain.begin() + rel.trailer.reloc_offset);
+    const uint64_t root = rel.trailer.root_offset;
+    CHECK(slot_at(rel.slots, root));
+    const uint64_t table = host_pointer(tree, root);
+    size_t wrong = 0;
+    for (uint32_t c = 0; c < classes; ++c) {
+        CHECK(slot_at(rel.slots, table + c * pointer_size));
+        const uint64_t rows = host_pointer(tree, table + c * pointer_size);
+        if (rows == UINT64_MAX || rows + levels * row > tree.size()) {
+            ++wrong;
+            continue;
+        }
+        for (uint32_t l = 0; l < levels; ++l) {
+            const uint8_t* at = tree.data() + rows + l * row;
+            for (uint32_t i = 0; i < 6; ++i)
+                wrong += at[i] != static_cast<uint8_t>(c * 7 + l + i);
+            wrong += at[6] != 0xEE;
+            wrong += load32(at + 8, Order::host) != c * 100000 + l * 37;
+        }
+    }
+    CHECK(wrong == 0);
+
+    // A class's pointer that no slot lists: the walk refuses it, and the converter names the walk.
+    slots.erase(slots.begin() + 3);
+    REQUIRE(write_inline(data.data(), data.size(), slots, root_at, RelTrailer{}, Order::console, plain, error));
+    got = convert_on_disc(work, "levels-unlisted", {{"PlyLevelTbl.cpt", console_enciphered(plain, seed)}},
+                          {"PlyLevelTbl.cpt"}, convert_player_level_table, "cpt.player_level_table");
+    CHECK(got.result == SL_ERROR_IO);
+    CHECK(contains(got.error, "the schema walk fails: "));
+}
+
+// A text pair: three strings in two groups, and a soft keyboard of two pages, laid out as the disc's: the strings, the
+// keyboard, each group's pointers, the groups' table, then the root.
+void text_pair_converters(const fs::path& work) {
+    constexpr uint32_t pages_at = 0xC, page_size = 112 * 2, page_table_at = pages_at + 2 * page_size;
+    constexpr uint32_t keyboard_at = page_table_at + 8, group0_at = keyboard_at + 8, group1_at = group0_at + 8;
+    constexpr uint32_t groups_at = group1_at + 4, root_at = groups_at + 8;
+    Bytes data(root_at + 8 + 8, 0); // and zeros to the data's end on 32 bytes
+    REQUIRE(data.size() % 32 == 0);
+    std::memcpy(data.data(), "Hi\0\0Yo\0\0Ok\0", 12);
+    for (uint32_t i = 0; i < 2 * 112; ++i)
+        store16(data.data() + pages_at + i * 2, static_cast<uint16_t>(0x100 + i), Order::console);
+    std::vector<uint64_t> slots;
+    const auto pointer = [&](uint32_t at, uint32_t to) {
+        store32(data.data() + at, to, Order::console);
+        slots.push_back(at);
+    };
+    pointer(page_table_at, pages_at);
+    pointer(page_table_at + 4, pages_at + page_size);
+    data[keyboard_at] = 2; // page_count
+    data[keyboard_at + 1] = 5; // tab_width
+    pointer(keyboard_at + 4, page_table_at);
+    pointer(group0_at, 0);
+    pointer(group0_at + 4, 4);
+    pointer(group1_at, 8);
+    pointer(groups_at, group0_at);
+    pointer(groups_at + 4, group1_at);
+    pointer(root_at, keyboard_at);
+    pointer(root_at + 4, groups_at);
+    RelTrailer console = trailer_with_pads();
+    console.reloc_offset = static_cast<uint32_t>(data.size());
+    Bytes table;
+    std::string error;
+    REQUIRE(write_split(slots, root_at, console, Order::console, table, error));
+    const Files files{{"TextEnglish.pr2", console_enciphered(data, 11)},
+                      {"TextEnglish.pr3", console_enciphered(table, 12)}};
+    const std::vector<std::string> inputs{"TextEnglish.pr2", "TextEnglish.pr3"};
+    const Converted text = convert_on_disc(work, "text-pr2", files, inputs, convert_text_data, "text.pr2");
+    const Converted steps = convert_on_disc(work, "text-pr3", files, inputs, convert_text_table, "text.pr3");
+    REQUIRE(text.result == SL_OK && steps.result == SL_OK);
+
+    // Each half enciphered with its own file's seed; the table's trailer keeps the console's pads.
+    Enciphered host_text, host_table;
+    REQUIRE(decipher(text.bytes.data(), text.bytes.size(), Order::host, host_text, error));
+    REQUIRE(decipher(steps.bytes.data(), steps.bytes.size(), Order::host, host_table, error));
+    CHECK(host_text.seed == 11 && host_table.seed == 12);
+    Relocatable split;
+    REQUIRE(read_split(host_table.plain.data(), host_table.plain.size(), host_text.plain.size(), Order::host, split,
+                       error));
+    CHECK(split.slots.size() == slots.size());
+    CHECK(std::memcmp(split.trailer.pad_14, console.pad_14, sizeof console.pad_14) == 0);
+    const Bytes& tree = host_text.plain;
+    const uint64_t root = split.trailer.root_offset;
+    for (uint64_t at : {root, root + pointer_size})
+        CHECK(slot_at(split.slots, at));
+
+    // The keyboard: its counts, then its pages' pointer at the host's alignment.
+    const uint64_t keyboard = host_pointer(tree, root);
+    REQUIRE(keyboard + 2 * pointer_size <= tree.size());
+    CHECK(tree[keyboard] == 2 && tree[keyboard + 1] == 5);
+    const uint64_t page_table = host_pointer(tree, keyboard + pointer_size);
+    size_t wrong = 0;
+    for (uint32_t page = 0; page < 2; ++page) {
+        const uint64_t keys = host_pointer(tree, page_table + page * pointer_size);
+        if (keys == UINT64_MAX || keys + page_size > tree.size()) {
+            ++wrong;
+            continue;
+        }
+        for (uint32_t i = 0; i < 112; ++i)
+            wrong += load16(tree.data() + keys + i * 2, Order::host) != 0x100 + page * 112 + i;
+    }
+    CHECK(wrong == 0);
+
+    // The strings, as text_language_group_table[group][index] reads them.
+    const uint64_t groups = host_pointer(tree, root + pointer_size);
+    const auto string_at = [&](uint64_t group, uint64_t index) -> std::string {
+        const uint64_t strings = host_pointer(tree, groups + group * pointer_size);
+        const uint64_t at = strings == UINT64_MAX ? UINT64_MAX : host_pointer(tree, strings + index * pointer_size);
+        if (at >= tree.size())
+            return {};
+        return reinterpret_cast<const char*>(tree.data() + at);
+    };
+    CHECK(string_at(0, 0) == "Hi" && string_at(0, 1) == "Yo" && string_at(1, 0) == "Ok");
+
+    // A .pr3 that is no relocation table.
+    const Files short_table{{"TextEnglish.pr2", console_enciphered(data, 11)},
+                            {"TextEnglish.pr3", console_enciphered(Bytes(4, 0), 12)}};
+    const Converted refused = convert_on_disc(work, "text-short", short_table, inputs, convert_text_data, "text.pr2");
+    CHECK(refused.result == SL_ERROR_IO);
+    CHECK(contains(refused.error, "shorter than the relocation trailer"));
+}
+
+// AdDrawLineTask.prs: 24 line groups of one key and one line each, compressed.
+void draw_line_converter(const fs::path& work) {
+    constexpr uint32_t groups = 24, key = 8, line = 0x2C, group = 0xC;
+    constexpr uint32_t lines_at = groups * key, root_at = lines_at + groups * line;
+    Bytes data(root_at + groups * group, 0);
+    REQUIRE(data.size() % 32 == 0);
+    std::vector<uint64_t> slots;
+    for (uint32_t g = 0; g < groups; ++g) {
+        store32(data.data() + g * key, g * 10, Order::console);
+        for (uint32_t w = 0; w < line / 4; ++w)
+            store32(data.data() + lines_at + g * line + w * 4, 0x3F800000u + g * 0x100 + w, Order::console);
+        const uint32_t at = root_at + g * group;
+        store32(data.data() + at, 1, Order::console);
+        store32(data.data() + at + 4, g * key, Order::console);
+        store32(data.data() + at + 8, lines_at + g * line, Order::console);
+        slots.push_back(at + 4);
+        slots.push_back(at + 8);
+    }
+    Bytes plain, encoded;
+    std::string error;
+    REQUIRE(write_inline(data.data(), data.size(), slots, root_at, RelTrailer{}, Order::console, plain, error));
+    REQUIRE(prs_encode(plain.data(), plain.size(), encoded, error));
+    const Converted got = convert_on_disc(work, "lines", {{"AdDrawLineTask.prs", encoded}}, {"AdDrawLineTask.prs"},
+                                          convert_draw_line_groups, "prs-rel.draw_line_group");
+    REQUIRE(got.result == SL_OK);
+    CHECK(got.bytes.size() <= 0x4800);
+    Bytes host;
+    REQUIRE(prs_decode(got.bytes.data(), got.bytes.size(), host, error));
+    CHECK(host.size() <= 0x4800);
+    Relocatable rel;
+    REQUIRE(read_inline(host.data(), host.size(), Order::host, rel, error));
+    CHECK(rel.slots.size() == slots.size());
+    const Bytes tree(host.begin(), host.begin() + rel.trailer.reloc_offset);
+    // The host's DrawLineGroup: the count, then its two pointers at the host's alignment.
+    const uint64_t host_group = 3 * pointer_size, root = rel.trailer.root_offset;
+    size_t wrong = 0;
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint64_t at = root + g * host_group;
+        if (at + host_group > tree.size()) {
+            ++wrong;
+            continue;
+        }
+        wrong += load32(tree.data() + at, Order::host) != 1;
+        wrong += !slot_at(rel.slots, at + pointer_size) || !slot_at(rel.slots, at + 2 * pointer_size);
+        const uint64_t keys = host_pointer(tree, at + pointer_size), lines = host_pointer(tree, at + 2 * pointer_size);
+        if (keys + key > tree.size() || lines + line > tree.size()) {
+            ++wrong;
+            continue;
+        }
+        wrong += load32(tree.data() + keys, Order::host) != g * 10 || load32(tree.data() + keys + 4, Order::host) != 0;
+        for (uint32_t w = 0; w < line / 4; ++w)
+            wrong += load32(tree.data() + lines + w * 4, Order::host) != 0x3F800000u + g * 0x100 + w;
+    }
+    CHECK(wrong == 0);
+}
+
+void tree_converters(const fs::path& work) {
+    level_table_converter(work);
+    text_pair_converters(work);
+    draw_line_converter(work);
+}
+
 void integrity_record(const fs::path& work) {
     // CRC-32/BZIP2's check value, the CRC the game computes, of the nine digits.
     const char digits[] = "123456789";
@@ -907,6 +1163,7 @@ int units(const fs::path& work) {
     if (!start_fs(work))
         return 1;
     table_converters(work);
+    tree_converters(work);
     integrity_record(work);
     import_refusals(work);
     sl_fs_shutdown();
@@ -915,9 +1172,8 @@ int units(const fs::path& work) {
 
 // ============================================================================================================== rules
 
-// The boot's and the title's files (sonarlib's dev/docs/steps/pso-13.md, The files the boot and the title read), as
-// patterns of the disc's names: each is in the package, but the five kinds of file whose converters wait for the
-// walker.
+// The files the boot and the title read, as patterns of the disc's names: each is in the package, but the two whose
+// converters wait for later steps, which the game opens or reads only past the title (importer/converters.cpp).
 const char* const boot_and_title[] = {
     "S18all04.fon",
     "NowLoading.prs",
@@ -934,6 +1190,10 @@ const char* const boot_and_title[] = {
     "ha_u032_kage.GVM",
     "*.gvp",
     "TextureEnglish.gvm",
+    "PlyLevelTbl.cpt",
+    "Text*.pr2",
+    "Text*.pr3",
+    "AdDrawLineTask.prs",
     "f256_ad_pic_2.prs",
     "f256_backtext.prs",
     "Logo_e.prs",
@@ -947,9 +1207,7 @@ const char* const boot_and_title[] = {
     "title.adx",
     "sys/boot.bin",
 };
-const char* const waiting_for_walker[] = {
-    "Effect_nt.rel", "PlyLevelTbl.cpt", "Text*.pr2", "Text*.pr3", "AdDrawLineTask.prs", "CharaMakingMot.bml",
-};
+const char* const waiting_for_later_steps[] = {"Effect_nt.rel", "CharaMakingMot.bml"};
 
 // Whether the package holds a file the row decides.
 bool in_package(const Rule& rule) {
@@ -1010,7 +1268,7 @@ int rules_mode() {
         CHECK((own.crc == 0) == (own.size > integrity_crc_limit));
     }
 
-    // The boot's and the title's files are in the package, but the walker's.
+    // The boot's and the title's files are in the package, but the two that wait for later steps.
     for (const char* pattern : boot_and_title) {
         size_t found = 0;
         for (const ReleaseFile& file : files) {
@@ -1027,7 +1285,7 @@ int rules_mode() {
             note(std::string(pattern) + " names no file of the release");
     }
     size_t waiting = 0;
-    for (const char* pattern : waiting_for_walker) {
+    for (const char* pattern : waiting_for_later_steps) {
         for (const ReleaseFile& file : files) {
             if (!glob_match(pattern, file.path.c_str()))
                 continue;
@@ -1036,7 +1294,7 @@ int rules_mode() {
             CHECK(rule != nullptr && rule->kind == Kind::convert && !in_package(*rule));
         }
     }
-    CHECK(waiting == 14);
+    CHECK(waiting == 2);
     return 0;
 }
 
@@ -1197,7 +1455,7 @@ void boot_and_title_files(const Package& package) {
         }
     }
     CHECK(package.has(integrity_path));
-    for (const char* pattern : waiting_for_walker) {
+    for (const char* pattern : waiting_for_later_steps) {
         for (const ReleaseFile& file : release_files()) {
             if (glob_match(pattern, file.path.c_str()))
                 CHECK(!package.has(package_path(file.path)));
@@ -1278,9 +1536,9 @@ void integrity(const Package& package, const Source& source) {
     CHECK(osp_import_game::verify_integrity(shorter, &flag) == 1 && flag == 1);
 }
 
-// The layers under the walker's converters, on the disc's files: each deciphers and decodes, its relocations are in
-// its data, and it is written again as the converters will write it.
-void walker_layers(const Source& source) {
+// The layers under the relocatable files' converters, on the disc's files: each deciphers and decodes, its relocations
+// are in its data, and it is written again, in the console's order, as it was read.
+void relocatable_layers(const Source& source) {
     std::string error;
     // The cpt and the text pairs: the console's header, the stream deciphered and decoded, and the plain bytes
     // enciphered again with the file's own seed, the header in the host's order.
@@ -1446,8 +1704,9 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 if (converter.convert == nullptr)
                     CHECK(contains(text, std::string("its converter, ") + converter.recipe + ", is not written yet"));
             }
-            CHECK(contains(text, "osp-import: TextSpanish.pr3: its converter, text.pr3, is not written yet; it waits "
-                                 "for sonarlib's schema walker (--leave-out-unconverted"));
+            CHECK(contains(text, "osp-import: Effect_nt.rel: its converter, rel.njs_object, is not written yet; it "
+                                 "waits for step 17, which compiles Ninja's models into core models at import "
+                                 "(--leave-out-unconverted"));
             CHECK(!fs::exists(refused_package));
         }
 
@@ -1464,7 +1723,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 18);
+        CHECK(converts == 30);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         options.leave_out_unconverted = true;
@@ -1474,16 +1733,16 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 39 - converts);
-        CHECK(a.unconverted == 14);
+        CHECK(a.stats.converted == converts && a.stats.reused == 51 - converts);
+        CHECK(a.unconverted == 2);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 39);
-        if (a.stats.converted != converts || a.unconverted != 14 || a.copied != copies)
+        CHECK(a.stats.entries == copies + 51);
+        if (a.stats.converted != converts || a.unconverted != 2 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
                  std::to_string(a.copied) + " copied of " + std::to_string(copies) + ", " +
                  std::to_string(a.stats.entries) + " entries");
-        CHECK(contains(first_log.text(), "14 left out for want of their converters (--leave-out-unconverted)"));
+        CHECK(contains(first_log.text(), "2 left out for want of their converters (--leave-out-unconverted)"));
         if (!a.ok)
             note(first_log.text());
         options.package = second.c_str();
@@ -1492,7 +1751,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 39 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 51 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();
@@ -1509,7 +1768,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
             converted_tables(package, source);
             integrity(package, source);
         }
-        walker_layers(source);
+        relocatable_layers(source);
     }
     sl_fs_shutdown();
     return 0;

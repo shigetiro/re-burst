@@ -252,17 +252,18 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp"
      CONTENT "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace osp_import {\nextern const char release_text[];\nconst char release_text[] = R\"osp(@osp_release_text@)osp\";\n} // namespace osp_import\n"
      @ONLY)
 add_library(osp_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp importer/cipher.cpp
-            importer/relocs.cpp importer/table.cpp importer/bml.cpp importer/integrity.cpp importer/import.cpp
-            "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
+            importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/bml.cpp importer/integrity.cpp
+            importer/import.cpp "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
 target_include_directories(osp_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
 target_include_directories(osp_import_lib PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_compile_features(osp_import_lib PUBLIC cxx_std_20)
 target_link_libraries(osp_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::kit_ninja sonar::core)
-# The console layouts of the structures it converts without the schema walker, against the game's own types, which the
-# decompilation's headers declare.
+# The console layouts of the structures it converts, against the game's own types, which the decompilation's headers
+# declare, and the roots the game reads as untyped pointers (importer/walk_roots.h).
 sonar_add_schema(osp_import_lib importer/osp.schema PREFIX osp LANGUAGE CXX
                  INCLUDES pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
-                          pso/system/BmlResource.h)
+                          pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
+                          pso/ui/frontend/TAdDrawLineTask.h walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
 if(TARGET OSP_rewrite)
     add_dependencies(osp_import_lib OSP_rewrite)

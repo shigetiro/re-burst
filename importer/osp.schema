@@ -1,7 +1,12 @@
-# The console layouts of the structures osp-import converts without the schema walker (importer/table.cpp,
-# importer/bml.cpp): each `same`, the port's type the decompilation's, so sonar_add_schema_check (osp_import_schema)
-# checks that every member is named. Each field names the code that reads or writes it. A union of the decompilation's
-# is named by one arm, its others the same type at the same offset. Padding the game never reads is copied as bytes.
+# The console layouts of the structures osp-import converts: first the plain records it converts one by one
+# (importer/table.cpp, importer/bml.cpp), then the trees of structures that sonarlib's schema walker lays out again at
+# the host's sizes (importer/walk.cpp). The port's type of each is the decompilation's, but for a root the game reads
+# as untyped pointers (importer/walk_roots.h). A structure marked `same` has the console's layout on every host, which
+# its generated code checks; sonar_add_schema_check (osp_import_schema) checks that every member of each is named.
+# Each field names the code that reads or writes it. A union of the decompilation's is named by one arm, its others the
+# same type at the same offset. Padding the game never reads is copied as bytes.
+
+# ---- Plain records ----
 
 # One particle's parameters, a record of particleentry.dat ([512], init_particle_buffer, ParticleResources.cpp:41-42)
 # and of each particleentrya*.dat ([64], load_particle_entry_resources, ParticleResources.cpp:61-80), which the game
@@ -67,4 +72,66 @@ struct BmlArchiveEntry size 0x40 type "BmlArchiveEntry" same
     s32  rawSize            0x28        # the decompressed size, BmlResource.cpp:227,230
     s32  texSize            0x2C        # BmlResource.cpp:673
     u8   pad30[0x10]        0x30 bytes  # never read
+end
+
+# ---- Trees for the schema walker ----
+
+# One level of a class's growth, a row of PlyLevelTbl.cpt (pso/player/PlayerLevelTable.h), which the game reads in
+# place through get_ply_level_table_row (PlayerClassParams.cpp:279-282). The file's root is a pointer to the 12
+# classes' pointers (clamp_class_index, TObjPlayer.cpp:5947), each to the rows of levels 0 to get_max_level, 200
+# (TObjPlayerAccessors.cpp:216): importer/walk.cpp gives the walk that root by hand.
+struct PlayerLevelTableRow size 0xC type "PlayerLevelTableRow" same
+    u8   growth[6]          0x00        # get_atp_growth to get_ata_growth, PlayerLevelTable.h
+    u8   reserved[2]        0x06 bytes  # never read
+    s32  experience         0x08        # PlayerClassParams.cpp:273
+end
+
+# The soft keyboard's layout, the first pointer of a text pair's root (TLanguage.cpp:138), which TWindowKeyBoardSoft
+# reads in place: its pages, each 7 rows of 16 key codes, a key's code at its column plus its row times 16
+# (TWindowKeyBoardSoft.cpp:255; the grid of soft_keyboard_key_class, TWindowKeyBoardSoft.h).
+struct SoftKeyboardLayout size 8 type "SoftKeyboardLayout"
+    u8   page_count         0x00        # TWindowKeyBoardSoft.cpp:143,607
+    u8   tab_width          0x01        # TWindowKeyBoardSoft.cpp:143,619
+    u8   pad_2[2]           0x02 bytes  # never read
+    ptr  pages              0x04 -> ptr [by page_count] -> u16 [112]  # TWindowKeyBoardSoft.cpp:255
+end
+
+# A text pair's root, the two pointers load_text_resource_pair returns (MallocLoadFilePrc.cpp:1241): the soft
+# keyboard's layout and the text's groups (TLanguage.cpp:138-139). The game reads a string as
+# text_language_group_table[group][index] (TItemData.cpp:1771, TLobby.cpp:2928); the file gives no count for either,
+# and holds each group's pointers one after the other, then the groups' table, then this root.
+struct TextResourceRoot size 8 type "TextResourceRoot"
+    ptr  keyboard           0x00 -> SoftKeyboardLayout
+    ptr  groups             0x04 -> ptr [extent] -> ptr [extent] -> string
+end
+
+# One key of a line group: the key a line starts at and its line (TAdDrawLineCtrl.cpp:214-216).
+struct DrawLineKey size 8 type "DrawLineKey" same
+    s32  key                0x00        # TAdDrawLineCtrl.cpp:216
+    s32  line_index         0x04        # TAdDrawLineCtrl.cpp:207
+end
+
+# One line of a line group, which a TAdDrawLineTask draws from its start to its end (TAdDrawLineCtrl.cpp:60-120;
+# pso/ui/frontend/TAdDrawLineTask.h). A color is a word: the game copies it whole into the vertices it draws, and
+# steps each of its four bytes alike, so their names do not matter (TAdDrawLineCtrl.cpp:67-73,97-100).
+struct DrawLineRecord size 0x2C type "DrawLineRecord" same
+    s32  key                0x00        # TAdDrawLineCtrl.cpp:216
+    f32  start.x            0x04        # TAdDrawLineCtrl.cpp:60-120
+    f32  start.y            0x08
+    f32  start.w            0x0C
+    u32  start.color.value  0x10        # TAdDrawLineCtrl.cpp:67,73,82,86
+    f32  end.x              0x14
+    f32  end.y              0x18
+    f32  end.w              0x1C
+    u32  end.color.value    0x20        # TAdDrawLineCtrl.cpp:68,115,119
+    f32  speed              0x24
+    f32  width              0x28
+end
+
+# One of AdDrawLineTask.prs's line groups, the root's 24 (DrawLineResource.h; the title's is group 8, TAdTitleGC.cpp:71,
+# the last group 0x17, TAdMcSelectGC.cpp:89): its keys, and as many lines, which its keys name by line_index.
+struct DrawLineGroup size 0xC type "DrawLineGroup"
+    s32  key_count          0x00        # TAdDrawLineCtrl.cpp:214
+    ptr  keys               0x04 -> DrawLineKey [by key_count]     # TAdDrawLineCtrl.cpp:215
+    ptr  lines              0x08 -> DrawLineRecord [by key_count]  # TAdDrawLineCtrl.cpp:207
 end

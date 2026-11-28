@@ -255,6 +255,20 @@ sl_result convert_failed(void* user, sl_result result, const std::string& error)
 sl_result convert_particle_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_screen_snapshot(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 
+// ---- The relocatable trees (walk.cpp) ----
+
+// Each lays its file's tree out at the host's sizes with sonarlib's schema walker and writes it in the game's form in
+// the host's order. cpt.player_level_table: PlyLevelTbl.cpt, enciphered inline data, enciphered again with its seed.
+// text.pr2 and text.pr3: a text pair, inputs[0] the .pr2 and inputs[1] the .pr3, which give the host's data and its
+// split table, each enciphered with its file's seed. prs-rel.draw_line_group: AdDrawLineTask.prs, PRS-compressed
+// inline data, compressed again.
+sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes,
+                                     sl_import_output* out);
+sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_text_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes,
+                                   sl_import_output* out);
+
 // ---- The integrity record (integrity.cpp) ----
 
 // One row of the game's file_integrity_table (ui/frontend/OpeningMovie.cpp:35).
