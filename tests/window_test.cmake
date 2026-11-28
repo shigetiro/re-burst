@@ -15,8 +15,8 @@
 #
 # Bad assignments: with no settings file, --set sonar.audio.volum=30, a key nothing registers, and --set
 # sonar.audio.volume=500, a value its setting refuses, must each exit 2 with stderr naming the assignment, before the
-# game starts. Bad options: --headless with --virtual, with --user-dir and with --set, and --headless without --ticks,
-# must each exit 2 with the usage.
+# game starts. Bad options: --headless with --virtual, with --user-dir and with --set, --headless without --ticks, and
+# --input-script in a window, must each exit 2 with the usage.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -105,7 +105,8 @@ endforeach()
 
 # Bad options.
 foreach(options IN ITEMS "--headless;--ticks;60;--virtual" "--headless;--ticks;60;--user-dir;${user}"
-                         "--headless;--ticks;60;--set;sonar.audio.volume=30" "--headless")
+                         "--headless;--ticks;60;--set;sonar.audio.volume=30" "--headless"
+                         "--virtual;--ticks;60;--input-script;${OUT_DIR}/input.txt")
     run_port(${options})
     string(FIND "${errors}" "usage: osp_port" at)
     string(REPLACE "${OUT_DIR}/" "" named "${options}")

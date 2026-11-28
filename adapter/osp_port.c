@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// osp_port --package <file> --headless --ticks <n>
+// osp_port --package <file> --headless --ticks <n> [--input-script <script>]
 // osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
@@ -15,7 +15,9 @@
 //   shows sonarlib's overlay on F1. --virtual makes the window virtual (SL_WINDOW_VIRTUAL): it opens nothing on the
 //   desktop, and presents as a shown one, for the tests.
 // - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory. It needs
-//   --ticks: the run ends at the retrace where the runtime has begun the limit's ticks.
+//   --ticks: the run ends at the retrace where the runtime has begun the limit's ticks. No device connects, unless
+//   --input-script loads a device script (sonar/dev/input_script.h), whose devices reach the game's pads through
+//   input's GameCube profile at the retraces it gives, as a player's would.
 //
 // Either run ends by printing one line on stdout, "osp: ticks <T> frames <F> audio <A> loud <L> phases <P> hash <H>":
 // the ticks the runtime began, the frames the game submitted, the audio frames mixed and those of them with a sample at
@@ -27,6 +29,7 @@
 
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
+#include <sonar/dev/input_script.h>
 #include <sonar/fs.h>
 #include <sonar/input.h>
 #include <sonar/kit/avetcp/avetcp.h>
@@ -72,6 +75,7 @@
 static int headless;                // --headless
 static int ticks_given;             // --ticks
 static uint64_t tick_limit;         // and its limit
+static const char* input_script;    // --input-script
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -82,7 +86,7 @@ static int settings_broken;         // the file did not load, so it is never sav
 static atomic_int settings_changed; // a setting's value in effect changed since the last save
 
 static int usage_error(void) {
-    fputs("usage: osp_port --package <file> [--headless --ticks <n>\n"
+    fputs("usage: osp_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
           "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n",
           stderr);
     return 2;
@@ -104,6 +108,46 @@ static int parse_ticks(const char* text, uint64_t* ticks) {
     if (errno != 0 || *end != '\0' || value == 0)
         return 0;
     *ticks = (uint64_t)value;
+    return 1;
+}
+
+// --input-script's device script, read whole and loaded on the main thread before the game thread starts the runtime.
+// A file that cannot be read, or a line the library refuses, is printed with why. Returns 0, or main's exit code.
+static int load_input_script(void) {
+    sl_input_script_desc desc;
+    sl_input_script_error error;
+    FILE* file = fopen(input_script, "rb");
+    char* text = NULL;
+    long length = -1;
+    sl_result result;
+    if (file != NULL && fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) >= 0 && fseek(file, 0, SEEK_SET) == 0) {
+        text = malloc(length != 0 ? (size_t)length : 1u);
+        if (text != NULL && fread(text, 1, (size_t)length, file) != (size_t)length) {
+            free(text);
+            text = NULL;
+        }
+    }
+    if (file != NULL)
+        fclose(file);
+    if (text == NULL) {
+        fprintf(stderr, "osp_port: %s: cannot be read\n", input_script);
+        return 1;
+    }
+    memset(&desc, 0, sizeof desc);
+    desc.text = text;
+    desc.size = (size_t)length;
+    // the video rate's zero, NTSC, as the runtime's
+    memset(&error, 0, sizeof error);
+    result = sl_input_script_load(&desc, &error); // copies the text
+    free(text);
+    if (result == SL_OK)
+        return 0;
+    if (error.line != 0)
+        fprintf(stderr, "osp_port: %s:%" PRIu32 ": %s\n", input_script, error.line,
+                error.message != NULL ? error.message : sl_result_string(result));
+    else
+        fprintf(stderr, "osp_port: %s: %s\n", input_script,
+                error.message != NULL ? error.message : sl_result_string(result));
     return 1;
 }
 
@@ -411,6 +455,8 @@ int main(int argc, char** argv) {
             if (!parse_ticks(argv[++i], &tick_limit))
                 return usage_error();
             ticks_given = 1;
+        } else if (strcmp(argv[i], "--input-script") == 0 && i + 1 < argc && input_script == NULL) {
+            input_script = argv[++i];
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -425,6 +471,8 @@ int main(int argc, char** argv) {
         return usage_error();
     if (headless && (!ticks_given || virtual_window || user_dir != NULL || assignment_count != 0))
         return usage_error(); // a headless run ends at its limit, and has no window, user directory or settings
+    if (!headless && input_script != NULL)
+        return usage_error(); // a script needs a deterministic run; a window's is step 18's recording and replay
 
     {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
@@ -484,11 +532,18 @@ int main(int argc, char** argv) {
     }
     {
         // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
-        // gamepad on the first free one, as the window's pump reports them. Headless, no device connects.
+        // gamepad on the first free one, as the window's pump reports them. Headless, no device connects but a device
+        // script's, whose steps are all queued at its load, so input then has room for 65536 events.
         sl_input_desc desc = {SL_SIZE(sl_input_desc)};
+        desc.event_capacity = input_script != NULL ? 1u << 16 : 0u;
         result = sl_input_init(&desc);
         if (result != SL_OK)
             return failed("sl_input_init", result);
+        if (input_script != NULL) {
+            const int code = load_input_script();
+            if (code != 0)
+                return code;
+        }
     }
     {
         // Headless: 2001-12-14 12:00:00.000, a Friday, the year's 348th day, deterministic. A window: the host's
