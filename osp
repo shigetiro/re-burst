@@ -37,7 +37,7 @@ usage: ./osp <command> [arguments]
                                  --leave-out-unconverted leaves out the files whose converters are not written yet,
                                  instead of failing (osp-import --help); --clang builds osp-import with Clang
   gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
-                                 then by Clang
+                                 then by Clang; with SONARLIB_DIR, that checkout must be the pinned commit, clean
   status                         the units, and the port's edits by kind
   check                          the decompilation untouched at its pinned commit, and every edit in place
   update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
@@ -111,6 +111,20 @@ sonarlib() {
         fi
     fi
     printf '%s\n' "$want"
+}
+
+# The gate's check that SONARLIB_DIR, when set, is the commit CMakeLists.txt pins with nothing changed, so what passes
+# is what a clone of the port builds. Whether the pin is on sonarlib's remote yet is the push's to check.
+pinned_sonarlib() {
+    [ -n "${SONARLIB_DIR:-}" ] || return 0
+    local pin head
+    pin=$(sed -n 's/^ *GIT_TAG \([0-9a-f]\{40\}\)$/\1/p' "$top/CMakeLists.txt")
+    [ -n "$pin" ] || die "CMakeLists.txt pins no sonarlib commit (GIT_TAG)"
+    head=$(git -C "$SONARLIB_DIR" rev-parse HEAD) || die "SONARLIB_DIR=$SONARLIB_DIR is not a git checkout"
+    [ "$head" = "$pin" ] || die "SONARLIB_DIR is at ${head:0:7} but CMakeLists.txt pins ${pin:0:7}:" \
+        "pin the commit the gate builds on"
+    [ -z "$(git -C "$SONARLIB_DIR" status --porcelain --untracked-files=no)" ] ||
+        die "SONARLIB_DIR has changes not committed: commit them and pin that commit"
 }
 
 sl_port() {
@@ -201,6 +215,7 @@ case "$command" in
         for option in "$@"; do
             [ "$option" != --clang ] || die "gate builds by both compilers already"
         done
+        pinned_sonarlib
         "$top/osp" test "$@"
         "$top/osp" test --clang "$@"
         ;;
