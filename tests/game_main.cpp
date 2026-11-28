@@ -2,14 +2,15 @@
 // kits, linked with every name defined. Run alone, it checks that much and that the game's static constructors run, as
 // they will before the port's entry (osp_link); main calls nothing of the game's and only keeps its entry,
 // osp_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
-// nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order) and formats (tests/game_formats.cpp,
-// osp_formats).
+// nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order), formats (tests/game_formats.cpp,
+// osp_formats) and order (tests/game_order.cpp, osp_order).
 #include <cstdio>
 #include <cstring>
 
 void osp_game_main(void);
 int osp_check_byte_order();
 int osp_check_formats();
+int osp_check_order();
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -20,6 +21,8 @@ int main(int argc, char **argv) {
         return osp_check_byte_order();
     if (std::strcmp(argv[1], "formats") == 0)
         return osp_check_formats();
+    if (std::strcmp(argv[1], "order") == 0)
+        return osp_check_order();
     std::fprintf(stderr, "osp_game_test: no check called %s\n", argv[1]);
     return 2;
 }
