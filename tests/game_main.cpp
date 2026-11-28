@@ -6,8 +6,17 @@
 // osp_formats), order (tests/game_order.cpp, osp_order), heap, the game's operator new and delete on the heap seam
 // (tests/game_heap.cpp, osp_heap), and adx and adx_disc, the second given the player's disc folder
 // (tests/game_adx.cpp, osp_adx and osp_adx_disc).
+#include "types.h"
+
 #include <cstdio>
 #include <cstring>
+
+// A global array the decomp aligns below 16 bytes keeps the host's 16, which its extern's users store by
+// (include/types.h); one the decomp aligns further keeps that.
+[[maybe_unused]] static char osp_aligned_array[0x20] ATTRIBUTE_ALIGN(4);
+[[maybe_unused]] static char osp_wider_array[0x20] ATTRIBUTE_ALIGN(32);
+static_assert(__alignof__(osp_aligned_array) >= 16, "ATTRIBUTE_ALIGN lowers a global array's alignment");
+static_assert(__alignof__(osp_wider_array) == 32, "ATTRIBUTE_ALIGN drops the decomp's alignment");
 
 void osp_game_main(void);
 int osp_check_byte_order();
