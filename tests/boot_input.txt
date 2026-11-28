@@ -1,0 +1,12 @@
+# The player's presses osp_boot's runs need to reach the title, as a device script (sonar/dev/input_script.h), on a
+# gamepad added at retrace 0 to port 0. The trial agreement's window opens near retrace 1090: up moves its cursor from
+# the entry it starts on to the one that agrees, and A agrees. The time set's first message, its menu at its default
+# entry, opens near retrace 1280: A takes the entry. The time set then finishes by itself, the card in slot A newly
+# formatted, and opens the title near retrace 1460, which no press reaches, so it waits there for the movie.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south

@@ -1,15 +1,18 @@
-# Runs osp_port --headless from the package twice, to the title (sonarlib's docs/steps/pso-14.md, Tests):
-#   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DTICKS=<n> -P boot_test.cmake
-# Each run is the game's boot on the null sinks, deterministic, ended at the limit's tick. Each must exit 0 with one
-# line, the line must show the game's main loop entering phases 1, 10 and 2 in that order (the logos, the boot's load
-# and the title; others may come between them), and the game's sound must have mixed loud frames. The two lines must
-# be the same, the last frame's hash included, as the boot is deterministic. It needs no input.
+# Runs osp_port --headless from the package twice, past the title:
+#   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DSCRIPT=<boot_input.txt> -DTICKS=<n> -P boot_test.cmake
+# Each run is the game's boot on the null sinks, deterministic, ended at the limit's tick, with SCRIPT's device script
+# (--input-script) as the player's presses, which the agreement and the time set's first message wait for. Each must
+# exit 0 with one line, the line must show the game's main loop entering phases 1, 10, 3 and 1 in that order (the
+# logos; the boot's scenes, the agreement, the time set and the title; the opening movie once the title has waited;
+# and the logos again, where the opening movie goes when it ends: init_movie_phase, ui/frontend/OpeningMovie.cpp;
+# others may come between them), and the game's sound must have mixed loud frames. The two lines must be the same,
+# the last frame's hash included, as the boot is deterministic.
 #
 # It prints both lines. When PACKAGE names no file, as before `./osp import` has written one, it prints the line the
 # test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
-foreach(variable IN ITEMS OSP_PORT PACKAGE TICKS)
+foreach(variable IN ITEMS OSP_PORT PACKAGE SCRIPT TICKS)
     if("${${variable}}" STREQUAL "")
         message(FATAL_ERROR "osp_boot: ${variable} is not set")
     endif()
@@ -24,6 +27,7 @@ set(lines "")
 foreach(run IN ITEMS 1 2)
     string(TIMESTAMP started "%s")
     execute_process(COMMAND "${OSP_PORT}" --package "${PACKAGE}" --headless --ticks "${TICKS}"
+                            --input-script "${SCRIPT}"
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 900)
     string(TIMESTAMP ended "%s")
     math(EXPR seconds "${ended} - ${started}")
@@ -41,11 +45,11 @@ foreach(run IN ITEMS 1 2)
     list(APPEND lines "${found}")
 endforeach()
 
-# The phases, in order: 1, 10 and 2 each after the last.
+# The phases, in order: 1, 10, 3 and 1 each after the last.
 string(REGEX MATCH "${pattern}" line "${found}")
 set(loud "${CMAKE_MATCH_4}")
 string(REPLACE " " ";" phases "${CMAKE_MATCH_5}")
-set(wanted 1 10 2)
+set(wanted 1 10 3 1)
 foreach(phase IN LISTS phases)
     list(LENGTH wanted left)
     if(left GREATER 0)
@@ -56,7 +60,7 @@ foreach(phase IN LISTS phases)
     endif()
 endforeach()
 if(NOT wanted STREQUAL "")
-    message(FATAL_ERROR "osp_boot: the game did not enter phases 1, 10 and 2 in order; it waited for ${wanted}:\n"
+    message(FATAL_ERROR "osp_boot: the game did not enter phases 1, 10, 3 and 1 in order; it waited for ${wanted}:\n"
                         "${line}")
 endif()
 if(NOT loud GREATER 0)

@@ -33,6 +33,7 @@
 #include <sonar/fs.h>
 #include <sonar/input.h>
 #include <sonar/kit/avetcp/avetcp.h>
+#include <sonar/kit/card/card.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/kit/musyx/musyx.h>
 #include <sonar/os.h>
@@ -564,6 +565,12 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_os_start", result);
     }
+    // The card in each slot, which CARDInit puts in: card-a in slot A and none in B unless the settings or --set name
+    // others. In a window the cards persist in the player's saves; headless, where there is no user directory, CARDInit
+    // keeps them in memory, so each run starts on a newly formatted card.
+    result = sl_memcard_settings_bind("card-a", NULL);
+    if (result != SL_OK)
+        return failed("sl_memcard_settings_bind", result);
     result = start_audio();
     if (result != SL_OK)
         return failed("sl_audio_init", result);

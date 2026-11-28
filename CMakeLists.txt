@@ -93,12 +93,14 @@ target_include_directories(osp_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(osp_port PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp)
 # The boot and the window's path run the package ./osp import writes (README.md), and are skipped without it, when
-# their scripts say so. The boot: osp_port --headless twice to the title, the same line both times. The window's path:
-# osp_port --virtual, with the user directories under the build tree, on SDL's offscreen video driver and dummy audio
-# driver, through lavapipe's Vulkan, so nothing opens on the desktop and nothing plays; skipped without lavapipe too.
+# their scripts say so. The boot: osp_port --headless twice past the title, with tests/boot_input.txt's presses, the
+# same line both times. The window's path: osp_port --virtual, with the user directories under the build tree, on
+# SDL's offscreen video driver and dummy audio driver, through lavapipe's Vulkan, so nothing opens on the desktop and
+# nothing plays; skipped without lavapipe too.
 set(OSP_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/osp.pkg" CACHE FILEPATH "The package the boot and window tests run")
 add_test(NAME osp_boot
-         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}" -DTICKS=1800
+         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
 set_tests_properties(osp_boot PROPERTIES SKIP_REGULAR_EXPRESSION "osp_boot: skipped, " TIMEOUT 1800)
 find_file(OSP_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
