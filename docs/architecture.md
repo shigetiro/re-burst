@@ -36,7 +36,9 @@ port does:
    `--set` over them for the run, and the window system;
 2. the renderer, on the GPU in a window and on the null sink headless; the package mounted as `game:`, from the
    importer `osp` at its version, which refuses a package from another; input; os, deterministic headless;
-3. audio, on the main thread, with MusyX's frame of 160 samples at 32,029 Hz, so the kit's `hwInit` finds it started;
+3. the memory card's slots, `card-a` in slot A unless the settings name another, which the SDK kit's `CARDInit` puts
+   in, kept with the player's saves in a window and in memory headless; audio, on the main thread, with MusyX's frame
+   of 160 samples at 32,029 Hz, so the kit's `hwInit` finds it started;
 4. in a window, the window, the window's, audio's and input's settings, and sonarlib's overlay with a page of the
    game's controls and files;
 5. the SDK kit with the console's main memory and the disc on `game:`, and the MusyX kit on the SDK's ARAM;
@@ -58,7 +60,11 @@ The seams the adapter's run reaches, through overrides:
   the game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap.
   Every block goes back to the heap it lies in, whichever thread frees it. `osp_heap` checks them.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
-  the run's line; `osp_boot` checks the logos, the boot's load and the title, in order.
+  the run's line. `osp_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
+  opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
+- **MusyX's groups**, `seam/musyx.c`. The game's push of a sound group (`SoundControlState::update_sound_bank_load`)
+  hands MusyX its project, pool and sample directory converted to the host's order by `kits/musyx`, and its pop
+  (`SoundControlState::pop_sound_groups`) frees those copies.
 - **The movie.** `TMovie::TMovie` makes no player until step 19 reads the game's SFD movies, so the movie phase ends
   before its first frame, the game's own path for a player that failed.
 
@@ -134,13 +140,12 @@ repository's own files, in this order of preference:
      stands in for the rest of both units;
    - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
      initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`;
-   - GX's functions and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c` (sonarlib's
-     `docs/steps/pso-7e.md`). Each that draws or sets state draws nothing and logs its first call once, in the module
-     `osp.gx`; the getters give back what their setters stored, and the SDK's arithmetic that sizes the game's
-     buffers and places its labels (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is
-     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: steps 15 and 17 move each
-     file that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
-     call;
+   - GX's functions and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c`. Each that draws
+     or sets state draws nothing and logs its first call once, in the module `osp.gx`; the getters give back what
+     their setters stored, and the SDK's arithmetic that sizes the game's buffers and places its labels
+     (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is computed as the SDK computes
+     it. `osp_gx_stubs` checks them. The file is scaffolding: steps 15 and 17 move each file that calls GX to a seam
+     on the kits, as the port never links a GX front end, and the file goes with the last call;
    - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).
      `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own network code, its sockets, its
      set-up, its protocol and its sessions, compiles as it is and calls the kit under AVE-TCP's names. No adapter is
@@ -162,11 +167,12 @@ repository's own files, in this order of preference:
    - `osp_host64` checks that no unit, as it compiles, still converts an address through a 32-bit integer.
    - The option `OSP_LAYOUT`, on by default on every host, runs sonarlib's `layout` pass beside it (sonarlib's
      `docs/porting.md`, The layout pass). It lays out each record as CodeWarrior did and names the field at each raw
-     offset the decompilation reads or writes, `__builtin_offsetof(T, field)`, and the record at each allocation of
-     its console size, `sizeof(T)`, so the code finds its fields once `host64` and the host's alignment move them.
-     `port.toml`'s `[rewrite.layout] allocators` adds the game's heap, `mem_alloc`, to C++'s and CodeWarrior's
-     allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves, flagged to pso-decomp: inside a
-     field, at the vtable pointer, or beyond a record declared short. `./osp build --no-layout` leaves it out.
+     offset the decompilation reads or writes, `__builtin_offsetof(T, field)`, and the record at each allocation of its
+     console size, `sizeof(T)`, so the code finds its fields once `host64` and the host's alignment move them.
+     `port.toml`'s `[rewrite.layout] allocators` adds the game's heaps, `alloc`, `alloc_from_heap`, `sys_alloc` and
+     `xmalloc`, to C++'s and CodeWarrior's allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves,
+     flagged to pso-decomp: inside a field, at the vtable pointer, or beyond a record declared short.
+     `./osp build --no-layout` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
    (sonarlib's `docs/porting.md`, 64-bit and endianness):
    - `bswap_16` and `bswap_32` turn little-endian data in memory to and from the CPU's order: the wire's packets,
@@ -190,9 +196,29 @@ repository's own files, in this order of preference:
      (`adx_find_end_marker`); each frame's scale in `decode_adx_mono_blocks`, `decode_adx_stereo` and
      `decode_adx_stereo_downmix`; and an ACX table's count and offsets (`ADXT_StartMemIdx`). What the middleware
      reads a byte at a time, such as `adx_parse_header_info`'s fields, needs none.
-4. **Data from the disc is converted when it is imported.** Its big-endian formats, Ginja's and GVM's among them, are
-   byte-swapped, and their 32-bit offsets are turned into native pointers then, never at run time in the game's code.
-   What the game reads as little-endian, through its byte swaps, stays as it is.
+   - The textures stay the console's bytes, which `kits/ninja` reads. Their chunk tags and sizes are little-endian,
+     and the game's swaps of them, `bswap32_in_place`, `bswap_u32`, `bswap_u32_in_place`, `swap_gvrt_word` and
+     `swap_u32_bytes`, are the identity on a little-endian host, as `bswap_32` is. Their other fields are big-endian,
+     which the console's CPU read as they lay: `find_gvrt_texture_chunk`, `load_gvm_texture_archive`,
+     `load_gvpl_palette` and `replace_gvm_texture_directory` read them big-endian.
+   - The game's three relocators, `apply_rel_relocations`, `apply_pointer_relocations` and
+     `relocate_data_block_pointers`, add the data's base to a pointer-wide word, as the importer lays each relocated
+     file out for the host (point 4).
+   - What the console kept in low memory, where a host maps nothing, is the port's own: the core and bus clocks the
+     boot left at 0x800000FC and 0x800000F8 are the SDK kit's globals (`GCRNA_SetPlaySw`,
+     `SoundControlState::update_sound_frame` and the two battle timers); PRS's window at 0x80001800 is an array for
+     each thread (`PrsDecoder::prs_decompress`); the matrix stack in the locked cache at 0xE0000000 is a block of its
+     size (`init_matrix_stack`); and the byte the previous program left at 0x8000AA30 is 0, as after a first boot
+     (`init_disc_error_messages`).
+   - Records the game sizes or steps through by the console's sizes take the host's: the texture list's block
+     (`LoadPvmFileTls`), a GVM directory's names (`replace_gvm_texture_directory`), a keyboard request's arguments
+     (`ime_dispatch_request`) and the sound banks' routes (`resolve_sound_effect_bank`).
+   - `load_encrypted_archive_data` reads the archive's size after the load that writes it, as the console's code does,
+     where C++ leaves the order of a call's arguments open.
+4. **Data from the disc is converted when it is imported.** A file the game relocates in place, its tables and texts
+   among them, is laid out again at the host's sizes by sonarlib's schema walker, each pointer a pointer-wide offset,
+   and its tables and records in the host's order (`importer/walk.cpp`). The files the kits read in the console's
+   formats, its textures, sounds and movies, are copied as they are, and so is what the game reads as little-endian.
 
 ## The importer
 
@@ -214,11 +240,17 @@ on sonarlib's `sonar::import`. Only it and the tests read the disc. It runs in t
    layouts and byte order: for `particleentry*.dat` and `screen.bin` through `importer/osp.schema`, whose records
    `sonar_add_schema` writes in C++ against the game's own types.
 
-The other six converters, those of `Effect_nt.rel`, `PlyLevelTbl.cpt`, the language texts' `.pr2` and `.pr3`,
-`AdDrawLineTask.prs` and `CharaMakingMot.bml`, wait for sonarlib's schema walker. Their rows and the layers they need
-that the walker does not are written: the game's cipher in big-endian words (`importer/cipher.cpp`), PRS, the
-relocation tables (`importer/relocs.cpp`) and the BML container (`importer/bml.cpp`). Until each converter is written,
-the import fails on its files and names it; `--leave-out-unconverted` leaves them out instead.
+The relocatable files' converters (`importer/walk.cpp`), those of `PlyLevelTbl.cpt`, the language texts' `.pr2` and
+`.pr3` and `AdDrawLineTask.prs`, decipher or decode each file, read its relocation table, lay its tree out again at
+the host's sizes with sonarlib's schema walker and the structures of `importer/osp.schema`, and write it in the game's
+own form, enciphered or compressed again, in the host's order. The layers under them are the game's cipher in
+big-endian words (`importer/cipher.cpp`), PRS, the relocation tables (`importer/relocs.cpp`) and the BML container
+(`importer/bml.cpp`). `osp_import_units` checks each converter on files it writes in the console's form.
+
+Two converters wait for later steps: that of `Effect_nt.rel`, Ninja's models, for step 17, and that of
+`CharaMakingMot.bml`, the character creation's motions, for step 16. Until each is written, the import fails on its
+file and names it; `--leave-out-unconverted` leaves them out instead. The game boots to the title without them: it
+draws the effects only in a battle, and reads the motions only once the player picks a character.
 
 ## Files
 
@@ -235,5 +267,19 @@ the import fails on its files and names it; `--leave-out-unconverted` leaves the
 
 ## Steps
 
-The port is built in steps, each specified before it starts, in sonarlib's
-roadmap (`dev/docs/roadmap.md`, Phantasy Star Online: Project OSP), because sonarlib is where the porting rules live.
+The port is built in steps, each specified before it starts beside sonarlib's own, because sonarlib is where the
+porting rules live. Each step's generic work lands in sonarlib and its game-specific work here.
+
+| Step | Work |
+|---|---|
+| 1 to 8 (done) | The repository; the host's headers; the console's math; the Dolphin SDK on `kits/dolphin_sdk`; C for the game's assembly; the `host64` and `layout` rewrite passes; CodeWarrior's runtime; GX stubbed. Every unit compiles and the whole game links. |
+| 9 to 12 (done) | The middleware's kits: MusyX on `kits/musyx`, weighted skinning in core, Ninja's and Ginja's models and textures on `kits/ninja`, and AVE-TCP on `kits/avetcp` with core's network. |
+| 13 (done) | The importer, `osp-import`, which writes `osp.pkg` from the player's disc: the files the boot and the title read, each converted, copied or left out by a rule, their relocatable trees laid out again at the host's sizes. |
+| 14 (done) | The boot: `osp_port` runs the game's `main` from the package, in a window or headless, through its logos, agreement and time set to the title and its opening movie, with its sound and the pad. |
+| 15 | The title's draws: the logos' and the title's screen draws moved to seams on `kits/ninja`, so the window shows the game. |
+| 16 | The rest of the disc: every other file the game reads, its scenes, archives, tables, BMLs and motions, converted or copied. |
+| 17 | The draws: every other unit that calls GX moved to a seam on `kits/ninja` and core, the stubs deleted with the last call, and Ninja's and Ginja's models compiled at import into core models in the package. |
+| 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files, and input recorded and replayed. |
+| 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`, which is neither decompiled nor loaded. |
+| 20 | Fusion: the fused multiply-adds of the units CodeWarrior built with `-fp_contract on` written as such. |
+| 21 | Against the original: goldens and replays compared with Dolphin, then interpolation, enhancements and measures. |

@@ -74,10 +74,12 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 - the C fallbacks of the game's assembly give the assembly's results, and the drawing stubs answer as they should;
 - the game's global `new` and `delete` take the game's heap or the host's, by the thread and the time, and give each
   block back to the heap it came from;
-- with `osp.pkg`, the game boots to the title the same way on two runs, with its sound, and its window runs with the
-  settings file left as it was. Without the package these two are skipped;
+- with `osp.pkg`, the game boots through its agreement and time set to the title and its opening movie the same way
+  on two runs, with its sound, and its window runs with the settings file left as it was. Without the package these
+  two are skipped;
 - the importer's rules decide every file of the release and its cipher is the game's, its converters give the
-  console's layouts back, and it imports the disc in `decomp/orig/GPOE8P`, when one is there.
+  console's layouts back, its relocatable trees are laid out again at the host's sizes, and it imports the disc in
+  `decomp/orig/GPOE8P`, when one is there.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
@@ -100,19 +102,21 @@ file, so the next import converts only what changed. `osp.pkg` and `import-cache
 `./osp import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
 `./osp build` imports again, as that import did, whenever the importer it builds is newer than `osp.pkg`.
 
-Six of the importer's converters wait for sonarlib's schema walker: those of `Effect_nt.rel`, `PlyLevelTbl.cpt`, the
-`Text*.pr2` and `Text*.pr3` files, `AdDrawLineTask.prs` and `CharaMakingMot.bml`. Until they are written, `import`
-fails on those files and names them. `./osp import --leave-out-unconverted` leaves them out of the package instead;
-the game does not boot from such a package.
+Two of the importer's converters wait for later steps: that of `Effect_nt.rel`, the effects' Ninja models, for
+step 17, which compiles Ninja's models at import, and that of `CharaMakingMot.bml`, the character creation's motions,
+for step 16, which converts the disc's BMLs and motions. Until they are written, `import` fails on those two files and
+names them. `./osp import --leave-out-unconverted` leaves them out of the package instead. The game boots to the title
+without them: it draws the effects only in a battle, and reads the motions only once you pick a character.
 
 ## Playing
 
 ```sh
-./osp import
+./osp import --leave-out-unconverted
 ./osp play
 ```
 
-`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above. `play` builds, then runs the game in a
+`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the two files whose
+converters wait for later steps. `play` builds, then runs the game in a
 window from it. It prints where your settings file is, `settings.toml`, which keeps what you change in the overlay.
 `play` takes these options:
 
@@ -127,7 +131,11 @@ I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arr
 F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen.
 
 Until step 15 the window shows only the game's clear color. The game runs behind it: the keys reach it, and its sound
-plays.
+plays. On the first run, while the card in slot A is new, the game asks you to agree to its terms and then to set the
+clock before its title, and you cannot see either yet. About 20 seconds in, press the Up arrow, then Space, to agree;
+about two seconds later Space takes the time set's first entry. The game then formats the card, keeps it with your
+saves as `card-a`, and goes on to the title and its opening movie. `tests/boot_input.txt` times each press as the boot
+test makes them.
 
 ## Taking the decompilation's new work
 
