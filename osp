@@ -27,8 +27,15 @@ usage: ./osp <command> [arguments]
   build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
                                  widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
                                  names the fields it reads at the console's offsets; --host64 and --layout turn
-                                 each back on; --clang builds with Clang, in build-clang/
+                                 each back on; --clang builds with Clang, in build-clang/. When osp.pkg is there
+                                 and the osp-import built is newer, it imports again, as the last import did
   test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
+  import [<option>...] [<source>]
+                                 builds osp-import and writes osp.pkg, the package the port reads, from the disc
+                                 image in decomp/orig/GPOE8P, or from <source>, an image or a directory with its sys/
+                                 and files/, keeping each converted file in import-cache/ for the next import;
+                                 --leave-out-unconverted leaves out the files whose converters are not written yet,
+                                 instead of failing (osp-import --help); --clang builds osp-import with Clang
   gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
                                  then by Clang
   status                         the units, and the port's edits by kind
@@ -113,6 +120,31 @@ sl_port() {
     python3 "$dir/tools/port/sl_port.py" --port "$top" "$@"
 }
 
+package=$top/osp.pkg
+import_cache=$top/import-cache
+# The last import's arguments to osp-import, one a line, which build's import gives it again.
+import_options=$import_cache/options
+
+# The disc image in decomp/orig/GPOE8P: the one .iso or .gcm there.
+disc_image() {
+    local images=()
+    mapfile -t images < <(find "$disc/" -mindepth 1 -maxdepth 1 \( -iname '*.iso' -o -iname '*.gcm' \) | sort)
+    case ${#images[@]} in
+        1) printf '%s\n' "${images[0]}" ;;
+        0) die "decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it)," \
+            "or name the source, ./osp import <source>" ;;
+        *) die "decomp/orig/GPOE8P has ${#images[@]} disc images; name the one to import: ./osp import <source>" ;;
+    esac
+}
+
+# Runs the tree's osp-import with its arguments, its options and then the source, into osp.pkg and import-cache/,
+# and records them for build's import.
+run_import() {
+    mkdir -p "$import_cache"
+    "$tree/osp-import" "$@" "$package" "$import_cache" || die "the import failed (above); osp.pkg is as it was"
+    printf '%s\n' "$@" >"$import_options"
+}
+
 module=psov3
 command=${1:-}
 [ $# -gt 0 ] && shift
@@ -130,7 +162,40 @@ case "$command" in
         cmake --build --preset "$preset" || die "the build failed (above)"
         if [ "$command" = test ]; then
             ctest --preset "$preset" || die "the tests failed (above)"
+        elif [ -f "$package" ] && [ "$tree/osp-import" -nt "$package" ]; then
+            # The package is imported again, with the last import's arguments, when the importer has changed
+            # since; the cache gives back each file whose recipe is the same. A package with no record of its
+            # import is imported again from the disc image.
+            if [ -f "$import_options" ]; then
+                mapfile -t last <"$import_options"
+            else
+                last=("$(disc_image)")
+            fi
+            say "osp-import is newer than osp.pkg; importing again"
+            run_import "${last[@]}"
         fi
+        ;;
+    import)
+        from=
+        flags=()
+        for option in "$@"; do
+            case "$option" in
+                --clang)
+                    preset=clang
+                    tree=$top/build-clang
+                    ;;
+                --leave-out-unconverted) flags+=("$option") ;;
+                -*) die "unknown option $option (./osp lists the commands)" ;;
+                *)
+                    [ -z "$from" ] || die "one source to import"
+                    from=$(realpath -m "$option")
+                    ;;
+            esac
+        done
+        configure
+        cmake --build --preset "$preset" --target osp-import || die "building osp-import failed (above)"
+        [ -n "$from" ] || from=$(disc_image)
+        run_import "${flags[@]}" -- "$from"
         ;;
     gate)
         for option in "$@"; do

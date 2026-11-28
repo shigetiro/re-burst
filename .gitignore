@@ -18,3 +18,7 @@ compile_commands.json
 __pycache__/
 *.pyc
 /.claude/
+
+# The package ./osp import writes from the player's disc, and its cache
+/osp.pkg
+/import-cache/

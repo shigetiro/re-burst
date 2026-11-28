@@ -16,8 +16,9 @@ sonarlib's renderer takes them (step 15), so the window shows only the game's cl
 git clone --recurse-submodules git@github.com:zeroz41/project-osp.git
 ```
 
-Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`. Any format the decompilation takes works: ISO,
-GCM, RVZ, WIA, GCZ or CISO. A link to an image kept elsewhere works too. The disc is never committed.
+Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`, as an ISO or GCM, the disc's own bytes. A link
+to an image kept elsewhere works too. The disc is never committed. The decompilation also takes RVZ, WIA, GCZ and
+CISO, but the importer reads only the disc's own bytes: Dolphin's Convert File turns those into an ISO.
 
 You need:
 
@@ -74,13 +75,35 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 - the game's global `new` and `delete` take the game's heap or the host's, by the thread and the time, and give each
   block back to the heap it came from;
 - with `osp.pkg`, the game boots to the title the same way on two runs, with its sound, and its window runs with the
-  settings file left as it was. Without the package these two are skipped.
+  settings file left as it was. Without the package these two are skipped;
+- the importer's rules decide every file of the release and its cipher is the game's, its converters give the
+  console's layouts back, and it imports the disc in `decomp/orig/GPOE8P`, when one is there.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
 `./osp` alone lists every command.
 
 To build against your own sonarlib checkout, set it for one command: `SONARLIB_DIR=~/src/sonarlib ./osp build`.
+
+## Importing the disc
+
+```sh
+./osp import
+```
+
+The game reads its files from a package, `osp.pkg`, which `import` writes from your disc. It checks that the disc
+is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, and that each file it converts is the
+release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
+as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
+file, so the next import converts only what changed. `osp.pkg` and `import-cache/` are never committed.
+
+`./osp import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
+`./osp build` imports again, as that import did, whenever the importer it builds is newer than `osp.pkg`.
+
+Six of the importer's converters wait for sonarlib's schema walker: those of `Effect_nt.rel`, `PlyLevelTbl.cpt`, the
+`Text*.pr2` and `Text*.pr3` files, `AdDrawLineTask.prs` and `CharaMakingMot.bml`. Until they are written, `import`
+fails on those files and names them. `./osp import --leave-out-unconverted` leaves them out of the package instead;
+the game does not boot from such a package.
 
 ## Playing
 
@@ -89,9 +112,9 @@ To build against your own sonarlib checkout, set it for one command: `SONARLIB_D
 ./osp play
 ```
 
-`import` reads your disc in `decomp/orig/GPOE8P/` and writes `osp.pkg`, the package the game loads. `play` builds,
-then runs the game in a window from it. It prints where your settings file is, `settings.toml`, which keeps what you
-change in the overlay. `play` takes these options:
+`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above. `play` builds, then runs the game in a
+window from it. It prints where your settings file is, `settings.toml`, which keeps what you change in the overlay.
+`play` takes these options:
 
 - `--ticks <n>`: ends the run after the game's first n frames;
 - `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
