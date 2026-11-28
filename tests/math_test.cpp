@@ -1,6 +1,6 @@
-// Project OSP's math (sonarlib's docs/steps/pso-3.md): the game's own MSL, osp_libm, through the SDK's <libc/math.h>
-// as the game's code includes it, with sonar/legacy/libm.h forced in by sonar::legacy. The host's long double
-// functions, which the header does not rename, give the results to compare with.
+// Project OSP's math: the game's own MSL, osp_libm, through the SDK's <libc/math.h> as the game's code includes it,
+// with sonar/legacy/libm.h forced in by sonar::legacy. The host's long double functions, which the header does not
+// rename, give the results to compare with.
 #include <libc/math.h>
 
 #include <cstdint>

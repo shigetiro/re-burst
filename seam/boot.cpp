@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The game's main and the phases it enters (sonarlib's docs/steps/pso-14.md, The entry). The game's main compiles as
-// osp_game_main (CMakeLists.txt), with C++'s linkage, as the game's headers declare it (object/base/
-// TObjCharaHelpers.h), so the C adapter reaches it through osp_game_run here. main's override records each phase it
-// enters, which the adapter prints when the run ends.
+// The game's main and the phases it enters. The game's main compiles as osp_game_main (CMakeLists.txt), with C++'s
+// linkage, as the game's headers declare it (object/base/TObjCharaHelpers.h), so the C adapter reaches it through
+// osp_game_run here. main's override records each phase it enters, which the adapter prints when the run ends.
 #include "osp_seam.h"
 
 #include <atomic>

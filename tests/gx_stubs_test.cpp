@@ -1,6 +1,6 @@
-// Project OSP's GX stubs (sonarlib's docs/steps/pso-7e.md), through the decompilation's own GX headers as the game's
-// units include them: the SDK's arithmetic against values worked by hand from its tiling, copy scaling, overscan and
-// projection; the state its getters give back; the render modes; and a stub that logs once.
+// Project OSP's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
+// arithmetic against values worked by hand from its tiling, copy scaling, overscan and projection; the state its
+// getters give back; the render modes; and a stub that logs once.
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>

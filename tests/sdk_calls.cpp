@@ -1,8 +1,8 @@
-// Project OSP's Dolphin SDK (sonarlib's docs/steps/pso-6.md): the 182 SDK functions the game calls, declared by the
-// decompilation's own SDK headers as the game's units include them and linked against sonarlib's kits/dolphin_sdk,
-// then a short boot through them: OSInit, a heap, a thread and a message queue, a file read from a fixture disc, a
-// card mounted in memory and a file written and read back, a retrace, a pad read, an ARQ copy and a matrix product.
-// Core os and the runtime run deterministically; the test's own sonarlib calls only set up what a port's entry would.
+// Project OSP's Dolphin SDK: the 182 SDK functions the game calls, declared by the decompilation's own SDK headers as
+// the game's units include them and linked against sonarlib's kits/dolphin_sdk, then a short boot through them: OSInit,
+// a heap, a thread and a message queue, a file read from a fixture disc, a card mounted in memory and a file written
+// and read back, a retrace, a pad read, an ARQ copy and a matrix product. Core os and the runtime run
+// deterministically; the test's own sonarlib calls only set up what a port's entry would.
 #include <dolphin/os/OSAlarm.h>
 #include <dolphin/os/OSAlloc.h>
 #include <dolphin/os/OSArena.h>

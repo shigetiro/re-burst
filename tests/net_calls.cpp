@@ -1,10 +1,10 @@
-// Project OSP's network (sonarlib's docs/steps/pso-12.md): the game's own network calls, compiled as the game's units
-// are with the port's overrides, on sonarlib's kits/avetcp and core's network, on the loopback, against a server in
-// the test. The game starts its stack and sets up its interface by DHCP (init_network_and_connect), looks a name up
-// and reads a numeric one (TSocket::resolve_domain), opens a TCP connection to the server, sends to it plain and
-// under its cipher and receives from it (TTcpSocket), sends a datagram to a peer and receives its answer
-// (TUdpSocket), and stops (cleanup). The rest of the game is net_rest_of_game.cpp. The test's own sonarlib calls only
-// set up what a port's entry would, and play the server.
+// Project OSP's network: the game's own network calls, compiled as the game's units are with the port's overrides, on
+// sonarlib's kits/avetcp and core's network, on the loopback, against a server in the test. The game starts its stack
+// and sets up its interface by DHCP (init_network_and_connect), looks a name up and reads a numeric one
+// (TSocket::resolve_domain), opens a TCP connection to the server, sends to it plain and under its cipher and receives
+// from it (TTcpSocket), sends a datagram to a peer and receives its answer (TUdpSocket), and stops (cleanup). The rest
+// of the game is net_rest_of_game.cpp. The test's own sonarlib calls only set up what a port's entry would, and play
+// the server.
 #include "types.h"
 #include "pso/network/NetworkConnect.h"
 #include "pso/network/PSOV3Encryption.h"

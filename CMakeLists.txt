@@ -47,7 +47,7 @@ endif()
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
 
 # The game's math library, MSL's math units, which the game's math calls instead of the host's under
-# sonar/legacy/libm.h's names (sonarlib's docs/steps/pso-3.md). MSL's own headers come after the game's.
+# sonar/legacy/libm.h's names. MSL's own headers come after the game's.
 set(OSP_LIBM_UNITS ${OSP_PORT_UNITS})
 list(FILTER OSP_LIBM_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_libm OBJECT)
@@ -59,8 +59,8 @@ target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, until steps 15 and 17 move each file that calls GX to a seam on the kits (sonarlib's
-# docs/steps/pso-7e.md), keeping the copy clear the frame's seam reads.
+# network's stack. And GX's stubs, until steps 15 and 17 move each file that calls GX to a seam on the kits, keeping
+# the copy clear the frame's seam reads.
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
@@ -77,9 +77,9 @@ add_library(osp_game OBJECT)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 # seam/ for osp_seam.h, which the overrides of the seams' calls include.
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-# The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), MusyX's
-# hardware layer under MusyX's, from sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp
-# (sonarlib's docs/kits-and-formats.md, "MusyX" and "AVE-TCP").
+# The Dolphin SDK's functions under their own names, from sonarlib's glue, MusyX's hardware layer under MusyX's, from
+# sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp (sonarlib's docs/kits-and-formats.md, "MusyX"
+# and "AVE-TCP").
 target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
@@ -157,8 +157,8 @@ add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_math PRIVATE osp_libm sonar::legacy)
 add_test(NAME osp_math COMMAND osp_math)
-# The Dolphin SDK on sonarlib's glue (sonarlib's docs/steps/pso-6.md). The decompilation's SDK headers in one C unit
-# with the glue's layout_check.h, compiled by the test, so a layout that differs fails it.
+# The Dolphin SDK on sonarlib's glue. The decompilation's SDK headers in one C unit with the glue's layout_check.h,
+# compiled by the test, so a layout that differs fails it.
 add_library(osp_sdk_layout OBJECT EXCLUDE_FROM_ALL tests/sdk_layout.c)
 target_include_directories(osp_sdk_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_sdk_layout PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
@@ -187,9 +187,9 @@ target_link_libraries(osp_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
 add_test(NAME osp_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_avetcp_layout)
 # The layout tests build in the build's own tree, which takes one build at a time.
 set_tests_properties(osp_sdk_layout osp_musyx_layout osp_avetcp_layout PROPERTIES RESOURCE_LOCK osp_build_tree)
-# The game's own network calls on the kit, on the loopback (sonarlib's docs/steps/pso-12.md): its sockets, its set-up
-# and its packets' cipher, compiled as the game's units are, with the port's overrides, and the units under them, its
-# task tree, its heaps and its allocator; tests/net_rest_of_game.cpp stands in for the rest of the game they call.
+# The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
+# the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
+# tests/net_rest_of_game.cpp stands in for the rest of the game they call.
 set(OSP_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
@@ -221,9 +221,9 @@ add_executable(osp_gx_stubs tests/gx_stubs_test.cpp)
 target_include_directories(osp_gx_stubs PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_gx_stubs PRIVATE osp_seam sonar::legacy)
 add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
-# The C fallbacks of the game's assembly (sonarlib's docs/steps/pso-7a.md): the 14 units that hold it, compiled again
-# with each function and datum in a section of its own, which osp_game cannot give without building all of it, linked
-# with the unused sections dropped, and each fallback called.
+# The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
+# section of its own, which osp_game cannot give without building all of it, linked with the unused sections dropped,
+# and each fallback called.
 set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
     psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont

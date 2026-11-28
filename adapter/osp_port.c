@@ -3,10 +3,10 @@
 // osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
-// game's, a seam's or an override's (docs/architecture.md, The adapter; sonarlib's docs/steps/pso-14.md, The entry).
-// It starts sonarlib in the order Animal Crossing's port does, mounts the package `./osp import` wrote as game:, sets
-// up the kits the game's SDK, MusyX and AVE-TCP calls run on, and creates the game thread "main", which starts the
-// runtime and runs the game's main (seam/boot.cpp), which never returns.
+// game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
+// Crossing's port does, mounts the package `./osp import` wrote as game:, sets up the kits the game's SDK, MusyX and
+// AVE-TCP calls run on, and creates the game thread "main", which starts the runtime and runs the game's main
+// (seam/boot.cpp), which never returns.
 //
 // - The player's window, the default: in real time, on the GPU sink, with the game's pads on the keyboard and
 //   gamepads, its sound on the audio device and its network on the host's. The main thread presents until the window
@@ -54,8 +54,8 @@
 // The disc's game ID: the game's code, P O E, and Sega's maker code, 8P. Sonarlib's texture packs are in a folder of
 // that name (sonarlib's docs/rendering.md, Texture replacement).
 #define OSP_GAME_ID "GPOE8P"
-// The importer that writes the package (importer/; sonarlib's docs/steps/pso-13.md), by its ID and version: the mount
-// refuses a package another version wrote.
+// The importer that writes the package (importer/), by its ID and version: the mount refuses a package another version
+// wrote.
 #define OSP_IMPORTER_ID "osp"
 #define OSP_IMPORTER_VERSION 1u
 // The console's main memory for the game: the SDK kit's largest, as the game's structures take more room at the

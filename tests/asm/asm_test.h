@@ -1,5 +1,5 @@
-// osp_asm's checks (sonarlib's docs/steps/pso-7a.md, Tests): the C fallbacks of the game's assembly, called on fixed
-// inputs. Exact where the result is exact; otherwise against values worked from the assembly by hand.
+// osp_asm's checks: the C fallbacks of the game's assembly, called on fixed inputs. Exact where the result is exact;
+// otherwise against values worked from the assembly by hand.
 #pragma once
 
 #include <cstdint>

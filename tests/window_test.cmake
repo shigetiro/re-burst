@@ -1,5 +1,5 @@
-# Runs osp_port's window from the package with its user directories under OUT_DIR/user, then with bad assignments
-# and options (sonarlib's docs/steps/pso-14.md, Tests):
+# Runs osp_port's window from the package with its user directories under OUT_DIR/user, then with bad assignments and
+# options:
 #   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD> -DTICKS=<n>
 #         -P window_test.cmake
 # Each run is a virtual window (--virtual), which shows nowhere, on SDL's offscreen video driver, through lavapipe's

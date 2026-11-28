@@ -1,9 +1,9 @@
 // The game's global operator new and delete, and new[] and delete[], with the port's overrides, on the seam that picks
-// a block's heap (seam/heap.c; sonarlib's docs/steps/pso-14.md, The heap): a game thread's blocks before the game's
-// heap exists and once it does, a host thread's and those inside a host scope, each freed on the other kind of thread
-// back to the heap it came from, and a delete of null. The game's heap is the system heap the game's boot makes
-// (init_system_heap_and_global_allocator, as SystemBootInit.cpp calls it), with its allocator counted. The SDK's heap
-// is not thread-safe, as on the console, so a host thread here frees a game block only while the game's thread waits.
+// a block's heap (seam/heap.c): a game thread's blocks before the game's heap exists and once it does, a host thread's
+// and those inside a host scope, each freed on the other kind of thread back to the heap it came from, and a delete of
+// null. The game's heap is the system heap the game's boot makes (init_system_heap_and_global_allocator, as
+// SystemBootInit.cpp calls it), with its allocator counted. The SDK's heap is not thread-safe, as on the console, so a
+// host thread here frees a game block only while the game's thread waits.
 #include "types.h"
 #include "pso/system/AllocatorCallbacks.h"
 #include "pso/system/memory.h"

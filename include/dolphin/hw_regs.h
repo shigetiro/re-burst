@@ -2,8 +2,8 @@
 // The SDK's hardware registers on the host: CodeWarrior places each array at its register block's address with
 // `: address`, which no host compiler takes, and the host has no such blocks. The arrays are declared here without an
 // address and defined nowhere, so a unit that reads or writes one fails to link: the SDK's functions that touch the
-// hardware are sonarlib's kits/dolphin_sdk on the host (sonarlib's docs/steps/pso-6.md). The register indices are
-// the original's. os/OSSerial.h includes it, and dolphin/si.h that.
+// hardware are sonarlib's kits/dolphin_sdk on the host. The register indices are the original's. os/OSSerial.h includes
+// it, and dolphin/si.h that.
 #ifndef _DOLPHIN_HW_REGS_H_
 #define _DOLPHIN_HW_REGS_H_
 

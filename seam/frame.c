@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The game's frame on sonarlib's render module (sonarlib's docs/steps/pso-14.md, The frame). The game opens a frame in
-// begin_gx_frame and ends it in copy_efb_to_framebuffer (render/gjSystem.c), whose overrides call these. Until the
-// draws reach core (steps 15 and 17), each frame holds one view: the whole frame, cleared to the copy clear color the
-// game set, which is all the player sees.
+// The game's frame on sonarlib's render module. The game opens a frame in begin_gx_frame and ends it in
+// copy_efb_to_framebuffer (render/gjSystem.c), whose overrides call these. Until the draws reach core (steps 15 and
+// 17), each frame holds one view: the whole frame, cleared to the copy clear color the game set, which is all the
+// player sees.
 #include "osp_seam.h"
 
 #include <sonar/math.h>

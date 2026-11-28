@@ -1,5 +1,5 @@
-/* Project OSP's Dolphin SDK (sonarlib's docs/steps/pso-6.md): the decompilation's SDK headers, as the game's C units
-   include them, checked against the layouts of sonarlib's kits/dolphin_sdk by its layout_check.h. It only builds. */
+/* Project OSP's Dolphin SDK: the decompilation's SDK headers, as the game's C units include them, checked against the
+   layouts of sonarlib's kits/dolphin_sdk by its layout_check.h. It only builds. */
 #include <dolphin/os/OSAlarm.h>
 #include <dolphin/os/OSContext.h>
 #include <dolphin/os/OSMessage.h>

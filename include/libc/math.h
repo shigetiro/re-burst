@@ -1,6 +1,6 @@
 // sonar-shadow: portability
-// The SDK's math.h on the host (sonarlib's docs/steps/pso-3.md). sonar/legacy/libm.h, included first, gives the
-// functions MSL's names and the host's own macros, which this header replaces with the SDK's:
+// The SDK's math.h on the host. sonar/legacy/libm.h, included first, gives the functions MSL's names and the host's own
+// macros, which this header replaces with the SDK's:
 // - the host's NAN, HUGE_VALF, INFINITY, FP_* constants, fpclassify, isfinite, fabs and fabsf are undefined first;
 // - in C++ the declarations without bodies have C linkage, as the game's objects call them on the console;
 // - sqrtf, sqrt and fmodf are inline in C++ and static inline in C, where CodeWarrior's extern inline would define
