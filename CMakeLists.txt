@@ -65,11 +65,10 @@ add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
 
-# The game's units, left out of the default build until they compile (sonarlib's docs/roadmap.md, Project OSP),
-# with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
+# The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(OSP_GAME_UNITS ${OSP_PORT_UNITS})
 list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
-add_library(osp_game OBJECT EXCLUDE_FROM_ALL)
+add_library(osp_game OBJECT)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
 target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 # The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), MusyX's
@@ -100,6 +99,13 @@ endif()
 # No object of the game's math library calls the host's.
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
          "$<TARGET_OBJECTS:osp_libm>" COMMAND_EXPAND_LISTS)
+# The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
+# as it starts.
+add_executable(osp_game_test tests/game_main.cpp)
+target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_libm sonar::legacy sonar::kit_dolphin_sdk
+                      sonar::kit_musyx sonar::kit_avetcp)
+add_test(NAME osp_link COMMAND osp_game_test)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
