@@ -84,10 +84,10 @@ later = ["psov3/gx/*"]
 unsigned = "uaddr"
 signed = "saddr"
 
-# The layout rewrite pass's allocators (OSP_LAYOUT), beside C++'s and CodeWarrior's runtime ones: the game's heap, which
-# its constructors and packets take in the console's bytes.
+# The layout rewrite pass's allocators (OSP_LAYOUT), beside C++'s and CodeWarrior's runtime ones: the game's heaps,
+# which its boot, constructors and packets take in the console's bytes. Each takes one argument, the size.
 [rewrite.layout]
-allocators = ["mem_alloc"]
+allocators = ["alloc", "alloc_from_heap", "sys_alloc", "xmalloc"]
 
 # The tests by the default compiler, then by Clang (osp, gate).
 [gate]
