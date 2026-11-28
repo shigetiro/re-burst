@@ -64,11 +64,12 @@ target_link_libraries(osp_libm PRIVATE sonar::legacy)
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
-# The seams the game's overrides call (seam/osp_seam.h; sonarlib's docs/steps/pso-14.md): the game's frame on the render
-# module, the heap each block of the game's operator new and delete belongs to, and the boot, which runs the game's main
-# and records the phases it enters. They call the game's main, so they link only with the game.
-add_library(osp_boot OBJECT seam/frame.c seam/heap.c seam/boot.cpp)
-target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os)
+# The seams the game's overrides call (seam/osp_seam.h): the game's frame on the render module, the heap each block of
+# the game's operator new and delete belongs to, the boot, which runs the game's main and records the phases it enters,
+# and MusyX's sound groups, converted through kits/musyx before MusyX's push. They call the game's main and MusyX's
+# runtime, so they link only with the game.
+add_library(osp_boot OBJECT seam/frame.c seam/heap.c seam/boot.cpp seam/musyx.c)
+target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(OSP_GAME_UNITS ${OSP_PORT_UNITS})

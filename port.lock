@@ -180,6 +180,32 @@
       "unit": "psov3/pso/system/prs"
     },
     {
+      "address": ".text:0x802405B0",
+      "begin": 42755,
+      "blob": "29c0fe4110a83bff7570e53d6f7fbb4221222e95",
+      "end": 44622,
+      "file": "override/SoundControlState_pop_sound_groups.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "pop_sound_groups__17SoundControlStateFl",
+      "text_sha256": "f3529c296af4254dc057d239d914f23b5e9dd9136ea22a9cf2814fe06d9cecf0",
+      "unit": "psov3/pso/audio/SoundControlState"
+    },
+    {
+      "address": ".text:0x8023FCC0",
+      "begin": 35418,
+      "blob": "29c0fe4110a83bff7570e53d6f7fbb4221222e95",
+      "end": 37548,
+      "file": "override/SoundControlState_update_sound_bank_load.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "update_sound_bank_load__17SoundControlStateFv",
+      "text_sha256": "ea2b35cc37b335e643d5d586346533b7dad0bcf303bcf7dd8530358a8ff9a14c",
+      "unit": "psov3/pso/audio/SoundControlState"
+    },
+    {
       "address": ".text:0x802401D0",
       "begin": 39768,
       "blob": "29c0fe4110a83bff7570e53d6f7fbb4221222e95",

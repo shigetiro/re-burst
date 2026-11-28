@@ -40,6 +40,18 @@ int osp_heap_is_host(const void* game_heap);
 // 0 for NULL and with no main memory. Any thread.
 int osp_heap_owns(const void* block);
 
+// --- MusyX's sound groups (seam/musyx.c) --------------------------------------------------------------------------
+
+// The game's sndPushGroup of a group in the console's form, with the sizes of its project, sample directory and pool:
+// the group converted to the host's order through kits/musyx and pushed. Returns what sndPushGroup returned, or 0,
+// logged, when the group does not convert, which then reaches MusyX neither in its push nor in its pop. The game's
+// thread.
+uint32_t osp_musyx_push(void* project, uint32_t project_size, uint16_t gid, void* samples, void* sdir,
+                        uint32_t sdir_size, void* pool, uint32_t pool_size);
+// The game's sndPopGroup: pops the last group pushed and frees its copies. Returns what sndPopGroup returned. The
+// game's thread.
+uint32_t osp_musyx_pop(void);
+
 // --- The boot (seam/boot.cpp) -------------------------------------------------------------------------------------
 
 // The most phases osp_phase_enter keeps; later ones are counted but not kept.
