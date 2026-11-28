@@ -1,0 +1,26 @@
+// sonar-override: psov3 .text:0x801A5694 portability
+// Each palette entry read and written in the console's byte order, in which the palette stays for GX
+// (load_gvpl_palette.cpp), where the game's reads and writes of each as a value take the host's. Everything else is the
+// game's.
+#include <sonar/endian.h>
+
+void TLanguage::decode_font_data(const char *filename, GvplPalette *palette, s32 tlut_name, s32 inverted_tlut_name) {
+    s32 i;
+    u16 *entry;
+    u16 color;
+
+    load_palette_tlut(filename, palette, tlut_name);
+    entry = (u16 *)palette->data;
+    for (i = palette->entry_count; i > 0; i--) {
+        color = sl_load_be16(entry);
+        if (color & 0x8000) {
+            sl_store_be16(entry, color ^ 0x7FFF);
+        } else {
+            sl_store_be16(entry, (u16)((color ^ 0xFFF) | 0x7000));
+        }
+        entry += 1;
+    }
+    DCStoreRange(palette->data, 0x40000);
+    init_and_load_tlut(inverted_tlut_name, palette->format, palette->entry_count, palette->data);
+    GXDrawDone();
+}

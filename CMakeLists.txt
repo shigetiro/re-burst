@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 72d8cf3eecd8ed08b06a24584e184236faabc57d
+    GIT_TAG bd8ab349c1cfbd06d5771535b701e5848b8a970e
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -59,17 +59,19 @@ target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, until steps 15 and 17 move each file that calls GX to a seam on the kits, keeping
-# the copy clear the frame's seam reads.
+# network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
+# keeping the copy clear the frame's seam reads and the viewport and projection their getters give back.
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
-# The seams the game's overrides call (seam/osp_seam.h): the game's frame on the render module, the heap each block of
-# the game's operator new and delete belongs to, the boot, which runs the game's main and records the phases it enters,
-# and MusyX's sound groups, converted through kits/musyx before MusyX's push. They call the game's main and MusyX's
+# The seams the game's overrides call (seam/osp_seam.h): the game's frame on the render module, its screen's draws on
+# the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
+# operator new and delete belongs to, the boot, which runs the game's main and records the phases it enters, and
+# MusyX's sound groups, converted through kits/musyx before MusyX's push. They call the game's main and MusyX's
 # runtime, so they link only with the game.
-add_library(osp_boot OBJECT seam/frame.c seam/heap.c seam/boot.cpp seam/musyx.c)
-target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx)
+add_library(osp_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/boot.cpp seam/musyx.c)
+target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
+                      sonar::fmt_gx)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(OSP_GAME_UNITS ${OSP_PORT_UNITS})
@@ -112,6 +114,16 @@ add_test(NAME osp_window
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/window" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}" -DTICKS=600
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/window_test.cmake")
 set_tests_properties(osp_window PROPERTIES SKIP_REGULAR_EXPRESSION "osp_window: skipped, " TIMEOUT 900)
+# The title's goldens: osp_port --headless --goldens twice past the title, with tests/boot_input.txt's presses, on the
+# GPU sink through SDL's offscreen video driver and lavapipe's Vulkan: tests/goldens.scenes's logos, agreement, time
+# set and title, each picture the same both times and not the clear alone; skipped without the package or lavapipe.
+add_test(NAME osp_goldens
+         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
+                 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens.scenes"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+set_tests_properties(osp_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "osp_goldens: skipped, " TIMEOUT 1800)
 
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
@@ -230,7 +242,7 @@ target_link_libraries(osp_gx_stubs PRIVATE osp_seam sonar::legacy)
 add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
 # The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
 # section of its own, which osp_game cannot give without building all of it, linked with the unused sections dropped,
-# and each fallback called.
+# and each fallback called. Their overrides include the seams' header, whose functions only dropped sections call.
 set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
     psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont
@@ -238,7 +250,7 @@ set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdRe
     psov3/pso/render/SceneFog psov3/pso/system/LaunchDol)
 add_library(osp_asm_units OBJECT)
 sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})
-target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(osp_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(osp_asm_units PRIVATE main=osp_game_main)
 target_compile_options(osp_asm_units PRIVATE -ffunction-sections -fdata-sections)

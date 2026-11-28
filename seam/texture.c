@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The textures the game's draws read, on sonarlib's GX formats (formats/gx): the texels each texture map was bound to
+// (osp_draw_texture), the palette each name was loaded with (osp_draw_tlut), and core's textures made from them through
+// formats/gx's texture cache.
+//
+// A level's texels are hashed when first drawn, and the hash is kept, by their address, until the game writes or frees
+// them (osp_draw_texels_changed): a draw of texels the game holds unchanged hashes nothing. Each function that writes
+// or frees texels after they are drawn has an override that says so; osp_texture_check proves it, by hashing every
+// drawn texture again. A mipmapped texture is hashed whole each time it is made, through sl_gx_texture_cache_get.
+#include "osp_seam.h"
+#include "osp_seam_internal.h"
+
+#include <sonar/fmt/gx/texture.h>
+#include <sonar/fmt/gx/texture_cache.h>
+#include <sonar/hash.h>
+#include <sonar/log.h>
+
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+// A map's bind, as GXInitTexObj, GXInitTexObjLOD and GXLoadTexObj made it.
+typedef struct bind {
+    const void* texels;
+    size_t size; // the levels' bytes, from texels
+    uint32_t width, height;
+    int32_t tlut; // the palette's name, or -1
+    float min_lod, max_lod, lod_bias;
+    uint8_t format, wrap_s, wrap_t, levels, min_filter, mag_filter;
+} bind;
+
+// A map's texture as core's, made from its bind, and whether it must be made again.
+typedef struct map {
+    bind bind;
+    sl_texture texture;
+    sl_sampler_desc sampler;
+    uint8_t stale;
+} map;
+
+// A name's palette, as TMEM holds it.
+typedef struct palette {
+    uint16_t* entries;
+    uint32_t count, capacity;
+    uint8_t format;
+} palette;
+
+// A level's kept hash. valid is 0 once its texels changed; the address keeps its slot.
+typedef struct kept {
+    uintptr_t texels;
+    size_t size;
+    uint64_t hash;
+    uint8_t valid;
+} kept;
+
+static map maps[OSP_TEXTURE_MAPS];
+static palette palettes[OSP_TLUT_NAMES];
+static kept* kept_table; // open addressing on the address, linear probing, a power of two of slots
+static uint32_t kept_slots, kept_used;
+static sl_gx_texture_cache* cache;
+static int checking;
+static uint64_t stale_binds;
+
+static int is_ci(uint32_t format) {
+    return format == SL_GX_TF_CI4 || format == SL_GX_TF_CI8 || format == SL_GX_TF_CI14X2;
+}
+
+// --- The kept hashes ----------------------------------------------------------------------------------------------
+
+static uint32_t slot_of(uintptr_t texels, uint32_t slots) {
+    return (uint32_t)(((uint64_t)texels * 0x9E3779B97F4A7C15ull) >> 32) & (slots - 1);
+}
+
+// The slot of texels, filled or the empty one it would take; NULL with no table.
+static kept* find_slot(uintptr_t texels) {
+    if (kept_slots == 0)
+        return NULL;
+    for (uint32_t i = slot_of(texels, kept_slots);; i = (i + 1) & (kept_slots - 1))
+        if (kept_table[i].texels == texels || kept_table[i].texels == 0)
+            return &kept_table[i];
+}
+
+// Doubles the table, or makes its first; 0 when memory runs out.
+static int grow(void) {
+    const uint32_t slots = kept_slots ? kept_slots * 2 : 256;
+    kept* table = calloc(slots, sizeof *table);
+    if (table == NULL)
+        return 0;
+    for (uint32_t i = 0; i < kept_slots; i++) {
+        if (kept_table[i].texels == 0)
+            continue;
+        uint32_t j = slot_of(kept_table[i].texels, slots);
+        while (table[j].texels != 0)
+            j = (j + 1) & (slots - 1);
+        table[j] = kept_table[i];
+    }
+    free(kept_table);
+    kept_table = table;
+    kept_slots = slots;
+    return 1;
+}
+
+// The hash of a level's size bytes at texels, kept from when they were last hashed unless they changed since. Checked
+// against the texels while checking. Hashed and not kept when memory runs out.
+static uint64_t kept_hash(const void* texels, size_t size) {
+    const uintptr_t key = (uintptr_t)texels;
+    kept* slot = find_slot(key);
+    if (slot == NULL || (slot->texels == 0 && (kept_used + 1) * 2 > kept_slots)) {
+        if (!grow())
+            return sl_hash_xxh3(texels, size, 0);
+        slot = find_slot(key);
+    }
+    if (slot->texels == key && slot->valid && slot->size == size) {
+        if (checking) {
+            const uint64_t hash = sl_hash_xxh3(texels, size, 0);
+            if (hash != slot->hash) {
+                stale_binds++;
+                SL_WARN("osp.texture", "the texels at %p changed with their hash kept: a write the seams miss", texels);
+                slot->hash = hash;
+            }
+        }
+        return slot->hash;
+    }
+    if (slot->texels == 0)
+        kept_used++;
+    slot->texels = key;
+    slot->size = size;
+    slot->hash = sl_hash_xxh3(texels, size, 0);
+    slot->valid = 1;
+    return slot->hash;
+}
+
+// --- The maps -----------------------------------------------------------------------------------------------------
+
+// A level chain's levels, each half the last down to 1 x 1, as GX lays them out one after the other; how many there
+// are, at most SL_GX_MAX_LEVELS, or 0 for a format or size GX has not.
+static uint32_t chain(const bind* b, const palette* p, sl_gx_texture* levels, uint32_t count) {
+    const uint8_t* texels = b->texels;
+    uint32_t width = b->width, height = b->height, made = 0;
+    for (; made < count; made++) {
+        const size_t size = sl_gx_texture_size((sl_gx_texture_format)b->format, width, height);
+        if (size == 0)
+            return 0;
+        levels[made] = (sl_gx_texture){
+            .format = (sl_gx_texture_format)b->format, .width = width, .height = height, .data = texels, .size = size};
+        if (p != NULL) {
+            levels[made].tlut = p->entries;
+            levels[made].tlut_format = (sl_gx_tlut_format)p->format;
+            levels[made].tlut_count = p->count;
+        }
+        if (width == 1 && height == 1)
+            return made + 1;
+        texels += size;
+        width = width > 1 ? width / 2 : 1;
+        height = height > 1 ? height / 2 : 1;
+    }
+    return made;
+}
+
+static int same_bind(const bind* a, const bind* b) {
+    return a->texels == b->texels && a->size == b->size && a->width == b->width && a->height == b->height &&
+           a->tlut == b->tlut && a->min_lod == b->min_lod && a->max_lod == b->max_lod && a->lod_bias == b->lod_bias &&
+           a->format == b->format && a->wrap_s == b->wrap_s && a->wrap_t == b->wrap_t && a->levels == b->levels &&
+           a->min_filter == b->min_filter && a->mag_filter == b->mag_filter;
+}
+
+// Makes the map's texture from its bind.
+static void make(map* m) {
+    m->stale = 0;
+    m->texture = (sl_texture){0};
+    memset(&m->sampler, 0, sizeof m->sampler);
+    const bind* b = &m->bind;
+    if (b->texels == NULL)
+        return;
+    if (cache == NULL && (cache = sl_gx_texture_cache_create()) == NULL)
+        return;
+    const palette* p = NULL;
+    if (is_ci(b->format)) {
+        if (b->tlut < 0 || b->tlut >= OSP_TLUT_NAMES || palettes[b->tlut].count == 0)
+            return; // a CI texture without its palette decodes to nothing
+        p = &palettes[b->tlut];
+    }
+    sl_gx_texture levels[SL_GX_MAX_LEVELS];
+    const uint32_t count = chain(b, p, levels, b->levels);
+    if (count == 0)
+        return;
+    if (count == 1)
+        m->texture = sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
+    else
+        m->texture = sl_gx_texture_cache_get(cache, levels, count);
+    if (m->texture.id == 0)
+        return;
+    const sl_gx_texmap texmap = {.width = b->width,
+                                 .height = b->height,
+                                 .lod_bias = b->lod_bias,
+                                 .min_lod = b->min_lod,
+                                 .max_lod = b->max_lod,
+                                 .format = b->format,
+                                 .levels = (uint8_t)count,
+                                 .wrap_s = b->wrap_s,
+                                 .wrap_t = b->wrap_t,
+                                 .min_filter = b->min_filter,
+                                 .mag_filter = b->mag_filter};
+    sl_gx_sampler(&texmap, &m->sampler);
+}
+
+void osp_draw_texture(int32_t index, const void* texels, uint32_t width, uint32_t height, int32_t format,
+                      int32_t wrap_s, int32_t wrap_t, int32_t mipmap, int32_t tlut) {
+    if (index < 0 || index >= OSP_TEXTURE_MAPS)
+        return;
+    bind b = {.texels = texels,
+              .width = width,
+              .height = height,
+              .tlut = is_ci((uint32_t)format) ? tlut : -1,
+              .format = (uint8_t)format,
+              .wrap_s = (uint8_t)wrap_s,
+              .wrap_t = (uint8_t)wrap_t,
+              .levels = 1,
+              .min_filter = SL_GX_LINEAR,
+              .mag_filter = SL_GX_LINEAR};
+    if (mipmap) { // GXInitTexObj's: every level down to 1 x 1, sampled between levels
+        uint32_t side = width > height ? width : height, levels = 1;
+        while (side > 1 && levels < SL_GX_MAX_LEVELS) {
+            side /= 2;
+            levels++;
+        }
+        b.levels = (uint8_t)levels;
+        b.max_lod = (float)(levels - 1);
+        b.min_filter = SL_GX_LIN_MIP_LIN;
+    }
+    sl_gx_texture levels[SL_GX_MAX_LEVELS];
+    const uint32_t count = texels != NULL ? chain(&b, NULL, levels, b.levels) : 0;
+    for (uint32_t i = 0; i < count; i++)
+        b.size += levels[i].size;
+    map* m = &maps[index];
+    if (!same_bind(&m->bind, &b)) {
+        m->bind = b;
+        m->stale = 1;
+    }
+}
+
+void osp_draw_texture_lod(int32_t index, int32_t min_filter, int32_t mag_filter, float min_lod, float max_lod,
+                          float lod_bias) {
+    if (index < 0 || index >= OSP_TEXTURE_MAPS)
+        return;
+    bind* b = &maps[index].bind;
+    if (b->min_filter == (uint8_t)min_filter && b->mag_filter == (uint8_t)mag_filter && b->min_lod == min_lod &&
+        b->max_lod == max_lod && b->lod_bias == lod_bias)
+        return;
+    b->min_filter = (uint8_t)min_filter;
+    b->mag_filter = (uint8_t)mag_filter;
+    b->min_lod = min_lod;
+    b->max_lod = max_lod;
+    b->lod_bias = lod_bias;
+    maps[index].stale = 1;
+}
+
+void osp_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* entries) {
+    if (name >= OSP_TLUT_NAMES)
+        return;
+    palette* p = &palettes[name];
+    if (count > SL_GX_TLUT_MAX_ENTRIES)
+        count = SL_GX_TLUT_MAX_ENTRIES;
+    if (count > p->capacity) {
+        uint16_t* grown = realloc(p->entries, count * sizeof *grown);
+        if (grown == NULL) {
+            SL_ERROR("osp.texture", "out of memory for palette %u's %u entries", name, count);
+            return;
+        }
+        p->entries = grown;
+        p->capacity = count;
+    }
+    if (count != 0 && entries != NULL)
+        memcpy(p->entries, entries, count * sizeof *p->entries);
+    p->count = entries != NULL ? count : 0;
+    p->format = (uint8_t)format;
+    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++)
+        if (maps[i].bind.tlut == (int32_t)name)
+            maps[i].stale = 1;
+}
+
+void osp_draw_texels_changed(const void* texels, uint32_t size) {
+    const uintptr_t begin = (uintptr_t)texels, end = begin + size;
+    for (uint32_t i = 0; i < kept_slots; i++)
+        if (kept_table[i].texels != 0 && kept_table[i].texels < end &&
+            kept_table[i].texels + kept_table[i].size > begin)
+            kept_table[i].valid = 0;
+    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++) {
+        const uintptr_t at = (uintptr_t)maps[i].bind.texels;
+        if (at != 0 && at < end && at + maps[i].bind.size > begin)
+            maps[i].stale = 1;
+    }
+}
+
+sl_texture osp_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
+    if (index >= OSP_TEXTURE_MAPS) {
+        memset(sampler, 0, sizeof *sampler);
+        return (sl_texture){0};
+    }
+    map* m = &maps[index];
+    if (m->stale || (checking && m->bind.levels == 1))
+        make(m);
+    *sampler = m->sampler;
+    return m->texture;
+}
+
+void osp_texture_frame_end(void) {
+    sl_gx_texture_cache_frame(cache);
+    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++)
+        maps[i].stale = 1;
+}
+
+uint64_t osp_texture_stale(void) { return stale_binds; }
+
+void osp_texture_check(int32_t on) { checking = on != 0; }

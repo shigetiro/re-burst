@@ -16,13 +16,22 @@ extern "C" {
 
 // Begins the game's frame and adds its view: the render mode's whole frame, cleared to the copy clear color the game
 // last set (GXSetCopyClear) and to the far depth. A frame already open stays open, as the game's load screens begin
-// again before they present. Nothing happens when the render module refuses a frame. The game's thread.
+// again before they present, and its draws after a copy have opened it (osp_screen_begin). Nothing happens when the
+// render module refuses a frame. The game's thread.
 void osp_frame_begin(void);
-// Submits the open frame. With no frame open it does nothing. The game's thread.
+// Submits the open frame, as GX's copy to the display: with no frame open, a frame begun with nothing drawn, which
+// shows the clear the last copy left. The game's thread.
 void osp_frame_end(void);
 // The game's present interval, in retraces: the runtime ticks once each `interval` retraces, so that each tick is one
 // of the game's frames. An interval below 1 is taken as 1. Any thread.
 void osp_frame_set_interval(int32_t interval);
+// Hands each frame submitted from now on to sonarlib's goldens (sonar/dev/goldens.h), after its submit, with two keys:
+// `phase`, the main loop's phase it was drawn in (osp_phase_current), and `frame`, its number from 1 (osp_frame_count),
+// and the whole 640 x 480 frame as what the display shows. The adapter's --goldens, after sl_goldens_open and before
+// the game's thread starts.
+void osp_frame_goldens(void);
+// The frames submitted since the start. Any thread.
+uint64_t osp_frame_count(void);
 
 // --- GX's state (seam/gx_stubs.c) ---------------------------------------------------------------------------------
 
@@ -30,6 +39,117 @@ void osp_frame_set_interval(int32_t interval);
 // GXInit's dark gray and 0xFFFFFF, the far depth, before the game sets them. Either pointer may be NULL. The game's
 // thread.
 void osp_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
+
+// --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
+
+// The GX state the game's draws are drawn in. Each override that substitutes one of the game's GX state calls hands the
+// state to these, in GX's own values (dolphin/gx.h's, which sonarlib's formats/gx numbers alike), and the screen's
+// draws read it; GX's state keeps none of it. Until the game sets it, it is GXInit's: no blend, with SRCALPHA and
+// INVSRCALPHA; depth tested LEQUAL and written, before texturing; every fragment kept by the alpha test; back faces
+// culled; a 640 x 480 viewport and scissor; identity position and orthographic projection matrices; and the vertex
+// color alone. The game's thread, as every function below.
+
+// GXSetBlendMode's mode, source and destination factors and logic op.
+void osp_draw_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op);
+// GXSetZMode's test, compare and write.
+void osp_draw_depth(int32_t test, int32_t compare, int32_t write);
+// GXSetZCompLoc's: 1 tests depth before texturing.
+void osp_draw_early_depth(int32_t early);
+// GXSetAlphaCompare's two compares and references and how they combine.
+void osp_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1, int32_t reference1);
+// GXSetCullMode's mode.
+void osp_draw_cull(int32_t mode);
+// GXSetViewport's: left, top, width and height in the frame's pixels, near and far.
+void osp_draw_viewport(float left, float top, float width, float height, float near_z, float far_z);
+// GXSetScissor's: left, top, width and height in the frame's pixels.
+void osp_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height);
+// GXSetScissorBoxOffset's.
+void osp_draw_scissor_offset(int32_t x, int32_t y);
+// The position matrix the vertices are drawn through: GXLoadPosMtxImm's, to the matrix GXSetCurrentMtx makes current.
+void osp_draw_position_matrix(const float matrix[3][4]);
+// GXSetProjection's matrix and type: 1 GX_ORTHOGRAPHIC, 0 GX_PERSPECTIVE.
+void osp_draw_projection(const float matrix[4][4], int32_t orthographic);
+// The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
+// vertex color alone (GX_PASSCLR).
+void osp_draw_textured(int32_t textured);
+
+// --- The textures (seam/texture.c) --------------------------------------------------------------------------------
+
+// The most texture maps GX has, and the most palette names the game's TLUT region callback gives regions to
+// (render/gjSystem.c's init_gx_display).
+#define OSP_TEXTURE_MAPS 8
+#define OSP_TLUT_NAMES 0x50
+
+// Binds texels to a texture map, as GXInitTexObj or GXInitTexObjCI and GXLoadTexObj bind them: a GX format, its size,
+// the wraps across s and t, whether the levels after the first follow it, down to 1 x 1, and for a CI format the
+// palette name it reads (any other gives -1). The sampling is GXInitTexObj's: linear, between levels when mipmapped,
+// until osp_draw_texture_lod sets another. A map past the last is ignored.
+void osp_draw_texture(int32_t map, const void* texels, uint32_t width, uint32_t height, int32_t format, int32_t wrap_s,
+                      int32_t wrap_t, int32_t mipmap, int32_t tlut);
+// Sets the sampling of the texture last bound to the map, as GXInitTexObjLOD sets it before GXLoadTexObj: the minifying
+// and magnifying filters, the LOD range and its bias.
+void osp_draw_texture_lod(int32_t map, int32_t min_filter, int32_t mag_filter, float min_lod, float max_lod,
+                          float lod_bias);
+// Loads a palette to a name, as GXInitTlutObj and GXLoadTlut load it: its GX format and its count entries, copied, as
+// TMEM holds them, in the console's byte order. A name past the last is ignored.
+void osp_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* entries);
+// The game wrote or freed size bytes at texels: a texture made from any of them is made again when next drawn. Each
+// override of a function that writes or frees texels the game has drawn with calls it.
+void osp_draw_texels_changed(const void* texels, uint32_t size);
+
+// --- The screen's draws (seam/screen.c) ---------------------------------------------------------------------------
+
+// A vertex as the game hands it to GX: position, RGBA8 color, texture coordinate.
+typedef struct osp_screen_vertex {
+    float position[3];
+    uint8_t color[4];
+    float uv[2];
+} osp_screen_vertex;
+
+// Sets a vertex's color from the game's RGBA word, red in its top byte, by value.
+static inline void osp_screen_color(osp_screen_vertex* vertex, uint32_t rgba) {
+    vertex->color[0] = (uint8_t)(rgba >> 24);
+    vertex->color[1] = (uint8_t)(rgba >> 16);
+    vertex->color[2] = (uint8_t)(rgba >> 8);
+    vertex->color[3] = (uint8_t)rgba;
+}
+
+// Sets a vertex: its position, the game's RGBA word and its texture coordinate.
+static inline void osp_screen_put(osp_screen_vertex* vertex, float x, float y, float z, uint32_t rgba, float s,
+                                  float t) {
+    vertex->position[0] = x;
+    vertex->position[1] = y;
+    vertex->position[2] = z;
+    osp_screen_color(vertex, rgba);
+    vertex->uv[0] = s;
+    vertex->uv[1] = t;
+}
+
+// Begins a draw of count vertices of a GX primitive (GX_QUADS to GX_LINESTRIP) in the draws' state: returns the count
+// vertices, zeroed, for the caller to fill before osp_screen_end, as the vertices after GXBegin. The draw goes to the
+// open frame, or with none open, as after a copy, to the next, which it begins (osp_frame_begin), as GX's goes to the
+// EFB the copy cleared. NULL for a count of 0, which draws nothing, as GX draws nothing; NULL, with the draw counted as
+// dropped, when the render module gives no frame, the primitive is not one of these, the count is past 65535, or
+// memory runs out.
+osp_screen_vertex* osp_screen_begin(int32_t primitive, uint32_t count);
+// Draws the vertices osp_screen_begin returned, on sonarlib's Ninja kit (kits/ninja/screen.h). Nothing happens after
+// a begin that returned NULL.
+void osp_screen_end(void);
+
+// The screen's counts since the start, for the port's report.
+typedef struct osp_screen_counts {
+    uint64_t draws;      // draws the kit took
+    uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
+    uint64_t refused;    // runs core refused
+    uint64_t runs;       // runs the kit recorded
+    uint64_t views;      // views the kit recorded
+    uint64_t untextured; // textured draws whose texels made no texture, drawn with the vertex color alone
+    uint64_t stale;      // binds whose texels changed while their hash was kept, when checked (osp_texture_check)
+} osp_screen_counts;
+void osp_screen_get_counts(osp_screen_counts* out);
+// With on, every texture drawn has its texels hashed again and compared with the hash kept for them; a mismatch counts
+// as stale. A test's check that every write of the texels reaches osp_draw_texels_changed.
+void osp_texture_check(int32_t on);
 
 // --- The heap (seam/heap.c) ---------------------------------------------------------------------------------------
 
@@ -58,6 +178,8 @@ uint32_t osp_musyx_pop(void);
 #define OSP_PHASES_KEPT 64
 // Records that the game's main loop enters `phase`, an index of main_phase_table. The game's thread.
 void osp_phase_enter(int32_t phase);
+// The phase the game's main loop entered last, or -1 before the first. Any thread.
+int32_t osp_phase_current(void);
 // The phases entered so far, in order: copies up to `capacity` of them to `phases` and returns how many were entered,
 // which may be more than it copied. Any thread.
 uint32_t osp_phases(int32_t* phases, uint32_t capacity);

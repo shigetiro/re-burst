@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// osp_port --package <file> --headless --ticks <n> [--input-script <script>]
-// osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...
+// osp_port --package <file> --headless --ticks <n> [--input-script <script>] [--goldens <scenes> <dir>]
+//          [--check-texels]
+// osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -18,17 +19,28 @@
 //   --ticks: the run ends at the retrace where the runtime has begun the limit's ticks. No device connects, unless
 //   --input-script loads a device script (sonar/dev/input_script.h), whose devices reach the game's pads through
 //   input's GameCube profile at the retraces it gives, as a player's would.
+// - --goldens, headless: the same run, but on the GPU sink with no window, writing the frames the scenes file names
+//   into the directory (sonar/dev/goldens.h). Each frame's keys are `phase`, the main loop's phase it was drawn in,
+//   and `frame`, its number from 1 (seam/frame.c). The main thread serves the captures until every scene is written,
+//   prints "osp_port: goldens scenes <S>", the scenes written, and the run ends, exit 0. When the limit comes first,
+//   the captures stop, the log names the scenes left, and the run ends, exit 1.
+// - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
+//   texels changed without the seam hearing of it counts as stale (osp_seam.h, osp_texture_check).
 //
-// Either run ends by printing one line on stdout, "osp: ticks <T> frames <F> audio <A> loud <L> phases <P> hash <H>":
-// the ticks the runtime began, the frames the game submitted, the audio frames mixed and those of them with a sample at
-// or above 1/256 of full scale (sonar/dev/audio.h), the phases of main_phase_table the game's main loop entered, in
-// order ("-" for none, and "+<n>" for those past the OSP_PHASES_KEPT it keeps), and the last frame's hash as 16 hex
-// digits, 0 in a window. The process exits 0, or 1 when a submitted frame had a problem or a call failed, or 2 on a
-// usage error.
+// A headless run and a window's end by printing one line on stdout, "osp: ticks <T> frames <F> audio <A> loud <L>
+// draws <D> dropped <X> refused <R> untextured <U> stale <S> phases <P> hash <H>": the ticks the runtime began, the
+// frames the game submitted, the audio frames mixed and those of them with a sample at or above 1/256 of full scale
+// (sonar/dev/audio.h), the screen's draws the Ninja kit took, those dropped for want of a frame, a primitive or
+// memory, the runs core refused, the textured draws drawn untextured as their texels made no texture, and the stale
+// binds --check-texels found (osp_seam.h, osp_screen_counts), the phases of main_phase_table the game's main loop
+// entered, in order ("-" for none, and "+<n>" for those past the OSP_PHASES_KEPT it keeps), and the last frame's hash
+// as 16 hex digits, 0 in a window. The process exits 0, or 1 when a submitted frame had a problem or a call failed, or
+// 2 on a usage error.
 #include "osp_seam.h"
 
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
+#include <sonar/dev/goldens.h>
 #include <sonar/dev/input_script.h>
 #include <sonar/fs.h>
 #include <sonar/input.h>
@@ -77,6 +89,9 @@ static int headless;                // --headless
 static int ticks_given;             // --ticks
 static uint64_t tick_limit;         // and its limit
 static const char* input_script;    // --input-script
+static const char* goldens;         // --goldens's scenes file
+static const char* goldens_dir;     // and its directory
+static int check_texels;            // --check-texels
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -88,7 +103,9 @@ static atomic_int settings_changed; // a setting's value in effect changed since
 
 static int usage_error(void) {
     fputs("usage: osp_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
-          "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n",
+          "                                  [--goldens <scenes> <dir>]\n"
+          "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
+          "                                [--check-texels]\n",
           stderr);
     return 2;
 }
@@ -158,13 +175,17 @@ static int report(void) {
     int32_t phases[OSP_PHASES_KEPT];
     sl_render_stats stats = {SL_SIZE(sl_render_stats)};
     sl_audio_mix_stats audio;
+    osp_screen_counts screen;
     const uint32_t entered = osp_phases(phases, OSP_PHASES_KEPT);
     const uint32_t kept = entered < OSP_PHASES_KEPT ? entered : OSP_PHASES_KEPT;
     (void)sl_render_get_stats(&stats);
     memset(&audio, 0, sizeof audio);
     sl_audio_get_mix_stats(&audio);
-    printf("osp: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " phases", sl_tick_count(),
-           stats.frames_submitted, audio.frames, audio.loud_frames);
+    osp_screen_get_counts(&screen);
+    printf("osp: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " draws %" PRIu64
+           " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64 " phases",
+           sl_tick_count(), stats.frames_submitted, audio.frames, audio.loud_frames, screen.draws, screen.dropped,
+           screen.refused, screen.untextured, screen.stale);
     if (entered == 0)
         printf(" -");
     for (uint32_t i = 0; i < kept; i++)
@@ -179,12 +200,51 @@ static int report(void) {
     return 1;
 }
 
-// Headless, at each retrace: ends the run once the runtime has begun the limit's ticks.
+// Headless, at each retrace: ends the run once the runtime has begun the limit's ticks. With --goldens, stops the
+// captures there instead, once, and the main thread ends the run (serve).
 static void stop_at_limit(void* user, uint64_t retrace) {
+    static int stopped;
     (void)user;
     (void)retrace;
-    if (sl_tick_count() >= tick_limit)
+    if (sl_tick_count() < tick_limit)
+        return;
+    if (goldens == NULL)
         _Exit(report());
+    if (!stopped) {
+        stopped = 1;
+        sl_goldens_stop(); // serve names the scenes left
+    }
+}
+
+// The scenes the goldens wrote: scenes.tsv's lines, after sl_goldens_close.
+static uint32_t scenes_written(void) {
+    char path[4096];
+    uint32_t lines = 0;
+    int c;
+    FILE* file;
+    snprintf(path, sizeof path, "%s/scenes.tsv", goldens_dir);
+    file = fopen(path, "rb");
+    if (file == NULL)
+        return 0;
+    while ((c = fgetc(file)) != EOF)
+        lines += c == '\n';
+    fclose(file);
+    return lines;
+}
+
+// --goldens's main loop: serves the captures until every scene is written, then prints the goldens line and ends the
+// run, exit 0; or until the limit stops them, and the run ends, exit 1. Never returns.
+static void serve(void) {
+    const sl_result result = sl_goldens_serve();
+    if (result != SL_OK) {
+        fprintf(stderr, "osp_port: sl_goldens_serve: %s\n", sl_result_string(result));
+        fflush(stderr);
+        _Exit(1);
+    }
+    sl_goldens_close();
+    printf("osp_port: goldens scenes %" PRIu32 "\n", scenes_written());
+    fflush(stdout);
+    _Exit(0);
 }
 
 // The game thread "main": the runtime, at fixed ticks at the video rate, NTSC (the rates' zeros), deterministic
@@ -462,6 +522,11 @@ int main(int argc, char** argv) {
             ticks_given = 1;
         } else if (strcmp(argv[i], "--input-script") == 0 && i + 1 < argc && input_script == NULL) {
             input_script = argv[++i];
+        } else if (strcmp(argv[i], "--goldens") == 0 && i + 2 < argc && goldens == NULL) {
+            goldens = argv[++i];
+            goldens_dir = argv[++i];
+        } else if (strcmp(argv[i], "--check-texels") == 0) {
+            check_texels = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -476,8 +541,8 @@ int main(int argc, char** argv) {
         return usage_error();
     if (headless && (!ticks_given || virtual_window || user_dir != NULL || assignment_count != 0))
         return usage_error(); // a headless run ends at its limit, and has no window, user directory or settings
-    if (!headless && input_script != NULL)
-        return usage_error(); // a script needs a deterministic run; a window's is step 18's recording and replay
+    if (!headless && (input_script != NULL || goldens != NULL))
+        return usage_error(); // a script and the goldens need a deterministic run; a window's is step 18's replay
 
     {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
@@ -503,10 +568,10 @@ int main(int argc, char** argv) {
             return failed("sl_window_init", result);
     }
     {
-        // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window, and headless on the
-        // null sink, which checks each frame and hashes it.
+        // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window and with --goldens, and
+        // headless on the null sink. Headless, each frame is checked and hashed.
         sl_render_desc desc = {SL_SIZE(sl_render_desc)};
-        desc.sink = headless ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
+        desc.sink = headless && goldens == NULL ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
         result = sl_render_init(&desc);
         if (result != SL_OK)
@@ -517,6 +582,13 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_fs_init", result);
     }
+    if (goldens != NULL) {
+        result = sl_goldens_open(goldens, goldens_dir);
+        if (result != SL_OK)
+            return failed("sl_goldens_open", result);
+        osp_frame_goldens();
+    }
+    osp_texture_check(check_texels);
     {
         sl_mount_desc desc = {SL_SIZE(sl_mount_desc)};
         sl_mount mount;
@@ -658,6 +730,8 @@ int main(int argc, char** argv) {
             fflush(stderr);
             _Exit(code); // the game's thread never returns
         }
+        if (goldens != NULL)
+            serve();
         // "main" never returns: the limit ends the run with _Exit (stop_at_limit).
         (void)sl_os_thread_join(game, NULL);
     }

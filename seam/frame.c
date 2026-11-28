@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The game's frame on sonarlib's render module. The game opens a frame in begin_gx_frame and ends it in
-// copy_efb_to_framebuffer (render/gjSystem.c), whose overrides call these. Until the draws reach core (steps 15 and
-// 17), each frame holds one view: the whole frame, cleared to the copy clear color the game set, which is all the
-// player sees.
+// copy_efb_to_framebuffer (render/gjSystem.c), whose overrides call these. As on GX, whose copy clears the EFB for
+// whatever is drawn next, a draw with no frame open opens the next one (seam/screen.c), and so does a copy with none
+// open, which shows the cleared frame. Each frame begins with a view of the whole frame, cleared to the copy clear
+// color the game set; the screen's draws follow it, and step 17's draws of the game's 3D will. With the goldens on,
+// each submitted frame is handed to them with its keys.
 #include "osp_seam.h"
+#include "osp_seam_internal.h"
 
+#include <sonar/dev/goldens.h>
 #include <sonar/math.h>
 #include <sonar/render.h>
 #include <sonar/runtime.h>
 
+#include <stdatomic.h>
 #include <stddef.h>
 
 // The frame being recorded, or NULL. Only the game's thread begins and ends frames.
 static sl_frame* open_frame;
+// The frames submitted, read by any thread; whether the goldens take them.
+static _Atomic uint64_t submitted;
+static int goldens;
 
 void osp_frame_begin(void) {
     if (open_frame != NULL)
@@ -36,12 +44,28 @@ void osp_frame_begin(void) {
 }
 
 void osp_frame_end(void) {
+    // A copy with nothing drawn since the last shows the EFB that copy cleared.
+    osp_frame_begin();
     if (open_frame == NULL)
         return;
+    osp_screen_frame_end();
     sl_frame* frame = open_frame;
     open_frame = NULL;
     (void)sl_frame_submit(frame);
+    const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;
+    if (goldens) {
+        const sl_goldens_key keys[] = {{"phase", (uint32_t)osp_phase_current()}, {"frame", (uint32_t)number}};
+        const sl_goldens_rect shown = {0, 0, 640, 480};
+        // A capture that fails stops the captures, and the adapter's serve reports it.
+        (void)sl_goldens_frame(keys, 2, &shown);
+    }
 }
+
+void osp_frame_goldens(void) { goldens = 1; }
+
+uint64_t osp_frame_count(void) { return atomic_load(&submitted); }
+
+sl_frame* osp_frame_open(void) { return open_frame; }
 
 void osp_frame_set_interval(int32_t interval) {
     (void)sl_clock_set_retraces_per_tick(interval < 1 ? 1u : (uint32_t)interval);
