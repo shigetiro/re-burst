@@ -14,6 +14,7 @@ override/        functions the port overrides, one a file, found by their addres
 seam/            the port's own units: the few names of MSL's that the game uses, in place of MSL's units, and
                  until steps 15 and 17, GX's stubs (osp_seam); the frame, the heap and the boot (osp_boot)
 adapter/         the program's main (osp_port): it starts sonarlib and the kits and runs the game's main
+importer/        osp-import, which reads the player's disc and writes the package the game reads its files from
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -193,6 +194,32 @@ repository's own files, in this order of preference:
    byte-swapped, and their 32-bit offsets are turned into native pointers then, never at run time in the game's code.
    What the game reads as little-endian, through its byte swaps, stays as it is.
 
+## The importer
+
+`osp-import <source> <package> <cache>`, which `./osp import` runs, writes the package the game reads its files from,
+on sonarlib's `sonar::import`. Only it and the tests read the disc. It runs in this order (`importer/import.cpp`):
+
+1. **The disc.** The source is an ISO or GCM image, or a directory with the disc's `sys/` and `files/`. Its header
+   must say `GPOE8P`, disc 0, revision 2, and `sys/main.dol`, `PsoV3.dol` and every file it converts must have the
+   release's SHA-1s, which `importer/disc.txt` lists for every file of the release. Anything else stops the import
+   with the file's name and SHA-1, and nothing is written. The files it copies are not hashed.
+2. **The rules.** `importer/rules.cpp` is one ordered table, and the first of its rows whose pattern matches a file
+   decides what the package holds of it: `convert` by a recipe, `copy` as it is, `later` for the step that converts
+   it, copied until then only where the boot reads the file as bytes, or `leave` with its reason. A file that no row
+   matches stops the import. Each row names the step it comes from. `osp_import_rules` checks that each file of the
+   release has a row and each row decides a file.
+3. **The package.** Each file copied or converted is at `files/<path>`, the disc's header at `sys/boot.bin`, and
+   `osp/integrity.txt` records the console sizes and CRC-32s that the game's own integrity check reads
+   (`importer/integrity.cpp`). The converters (`importer/converters.cpp`) give the game's records in the host's
+   layouts and byte order: for `particleentry*.dat` and `screen.bin` through `importer/osp.schema`, whose records
+   `sonar_add_schema` writes in C++ against the game's own types.
+
+The other six converters, those of `Effect_nt.rel`, `PlyLevelTbl.cpt`, the language texts' `.pr2` and `.pr3`,
+`AdDrawLineTask.prs` and `CharaMakingMot.bml`, wait for sonarlib's schema walker. Their rows and the layers they need
+that the walker does not are written: the game's cipher in big-endian words (`importer/cipher.cpp`), PRS, the
+relocation tables (`importer/relocs.cpp`) and the BML container (`importer/bml.cpp`). Until each converter is written,
+the import fails on its files and names it; `--leave-out-unconverted` leaves them out instead.
+
 ## Files
 
 | Path | What it is |
@@ -203,8 +230,8 @@ repository's own files, in this order of preference:
 | `decomp/` | The decompilation, a submodule. |
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
-| `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, and `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, the second from your disc and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `importer/` | `osp-import`, as above: the rules, the release's files and SHA-1s (`disc.txt`), the converters and the layers under them, and `osp.schema`. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, and `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, the second from your disc and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 

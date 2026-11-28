@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The rules: one ordered table that decides, for each file of the disc, what the package holds of it. The first row
+// whose pattern matches a file decides; a file no row matches fails the import (import.cpp), and the rules test
+// (tests/import_test.cpp) checks every file of the release (importer/disc.txt) against them.
+#include "osp_import.hpp"
+
+#include <cstring>
+
+namespace osp_import {
+
+namespace {
+
+constexpr Kind convert = Kind::convert, copy = Kind::copy, later = Kind::later, leave = Kind::leave;
+
+// The relocatable files no code names. judgemes*, ShopMes*, QtOff*, PlyMotionNpcTown.rel and technic.rel: 79 of the
+// disc's 148 .rel files at its root. None of their names is among the strings of the game's executable
+// (files/PsoV3.dol, whose bytes the boot program loads), in any case, and nor are the stems judgemes, shopmes and
+// qtoff; the executable's only format that ends in ".rel" is "%s%s%s%s%1d.rel" (pso/item/TItemDrop.cpp:91), whose
+// names are the item drop tables', and its other ".rel" strings are the scene suffixes "n.rel", "c.rel", "r.rel" and
+// "nm.rel", which end the map files' names, none of them these. No source of the decompilation names them either.
+// PlyMotionNpcTown is read as PlyMotionNpcTown.cpt (pso/npc/TObjNpcBase.cpp:493), not as .rel; the stem technic
+// names technic.gvm (pso/technique/TTecCtrl.cpp:172) and the sound bank technic.proj, .pool, .sdir and .samp
+// (pso/audio/SoundControlState.cpp:19-22), never technic.rel. The other 69 .rel files are named, and the rows below
+// and the catch-all decide them.
+const std::vector<Rule> table = {
+    // The system areas. The SDK kit's DVD gives the disc's ID from the header's first 32 bytes (sonarlib's
+    // kits/dolphin_sdk/src/dvd.c), so the package keeps it; the console's own boot reads the rest.
+    {"sys/boot.bin", copy, nullptr, 0, false, 13, "the disc's header, from which the SDK's DVD gives the disc's ID"},
+    {"sys/*", leave, nullptr, 0, false, 13,
+     "read only by the console's boot: the boot program, the apploader, bi2.bin and the file table"},
+    // The web browser's files: browser/ is read only by the browser, iwanaga.dol, a program of its own.
+    {"browser/**", leave, nullptr, 0, false, 13, "read only by the web browser, iwanaga.dol, which is native code"},
+    // The files the boot and the title read whose layout the host's types change: each converted by its recipe.
+    {"Effect_nt.rel", convert, "rel.njs_object", 0, false, 13, "the boot's effect models, relocatable Ninja objects"},
+    {"PlyLevelTbl.cpt", convert, "cpt.player_level_table", 0, false, 13,
+     "the player level table, enciphered relocatable data"},
+    {"Text*.pr2", convert, "text.pr2", 0, false, 13, "a language's text, enciphered, its pointers in the .pr3"},
+    {"Text*.pr3", convert, "text.pr3", 0, false, 13, "the pointer table of a language's .pr2, enciphered"},
+    {"AdDrawLineTask.prs", convert, "prs-rel.draw_line_group", 0, false, 13,
+     "the title's line groups, compressed relocatable data"},
+    {"CharaMakingMot.bml", convert, "bml.motion", 0, false, 13, "the character maker's motions, a BML archive"},
+    {"particleentry*.dat", convert, "table.particle_param", 0, false, 13, "particle parameters, ParticleParam records"},
+    {"screen.bin", convert, "table.screen_snapshot", 0, false, 13, "the boss's tunnel picture, a ScreenSnapshot"},
+    // Data the boot reads as bytes before step 16 converts it: copied until then.
+    {"PlyMotionData.rlc", later, nullptr, 16, true, 13, "the players' motions, read whole at the boot"},
+    {"plZsmpnj.afs", later, nullptr, 16, true, 13, "the players' shared models, read whole at the boot"},
+    // Compressed data that is not textures; the game reads none of it before the title.
+    {"ChatSensor.prs", later, nullptr, 16, false, 13,
+     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
+    {"ItemMagEdit.prs", later, nullptr, 16, false, 13, "compressed data, not textures"},
+    {"ItemPMT.prs", later, nullptr, 16, false, 13, "the item parameter table, compressed data"},
+    {"symbolchatcolli.prs", later, nullptr, 16, false, 13, "compressed data, not textures"},
+    {"switcher.prs", leave, nullptr, 0, false, 13,
+     "native code: a compressed DOL, which no code names (switcher.dol is the launched one)"},
+    // The disc's textures, fonts, sounds and movies, which the kits read in the console's formats.
+    {"*.prs", copy, nullptr, 0, false, 13, "a compressed GVM texture archive"},
+    {"**/*.gvm", copy, nullptr, 0, false, 13, "a GVM texture archive"},
+    {"*.gvp", copy, nullptr, 0, false, 13, "a texture"},
+    {"*.gvr", copy, nullptr, 0, false, 13, "a texture"},
+    {"*.tp", copy, nullptr, 0, false, 13, "a memory card banner or icon"},
+    {"*.fon", copy, nullptr, 0, false, 13, "a font"},
+    {"Ask_n.dic", copy, nullptr, 0, false, 13, "the word dictionary of the keyboard"},
+    {"sound.bin", copy, nullptr, 0, false, 13, "the sound effects"},
+    {"*.adx", copy, nullptr, 0, false, 13, "music, ADX"},
+    {"*.acx", copy, nullptr, 0, false, 13, "music, ADX"},
+    {"slbgm_*.afs", copy, nullptr, 0, false, 13, "music, an AFS of ADX"},
+    {"pl?tex.afs", copy, nullptr, 0, false, 13, "the players' textures, an AFS of GVM"},
+    {"*.sfd", copy, nullptr, 0, false, 13, "a movie, Sofdec"},
+    // Native code, and files nothing on the host reads.
+    {"movie.rel", leave, nullptr, 0, false, 13, "native code: CRI's Sofdec, a REL the game links (TMovie.cpp:341)"},
+    {"*.dol", leave, nullptr, 0, false, 13, "native code: a program"},
+    {"judgemes?_*.rel", leave, nullptr, 0, false, 13, "never read: no code names it"},
+    {"ShopMes_*.rel", leave, nullptr, 0, false, 13, "never read: no code names it"},
+    {"QtOff*.rel", leave, nullptr, 0, false, 13, "never read: no code names it"},
+    {"PlyMotionNpcTown.rel", leave, nullptr, 0, false, 13, "never read: the game reads PlyMotionNpcTown.cpt"},
+    {"technic.rel", leave, nullptr, 0, false, 13, "never read: no code names it"},
+    {"*.ini", leave, nullptr, 0, false, 13, "read only by the web browser, iwanaga.dol"},
+    {"*.tpl", leave, nullptr, 0, false, 13, "read only by the web browser, iwanaga.dol"},
+    {"**/*.scc", leave, nullptr, 0, false, 13, "Visual SourceSafe's records, left on the disc"},
+    {"*.bnr", leave, nullptr, 0, false, 13, "the disc's banner, which the console's menu reads"},
+    // The rest of the disc, which the game reads after the title.
+    {"**", later, nullptr, 16, false, 13, "read after the title"},
+};
+
+char fold(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
+
+// One name against one name's pattern, with `*` and `?`.
+bool name_match(const char* p, const char* pe, const char* s, const char* se) {
+    while (p != pe) {
+        if (*p == '*') {
+            ++p;
+            for (const char* t = s;; ++t) {
+                if (name_match(p, pe, t, se))
+                    return true;
+                if (t == se)
+                    return false;
+            }
+        }
+        if (s == se)
+            return false;
+        if (*p != '?' && fold(*p) != fold(*s))
+            return false;
+        ++p;
+        ++s;
+    }
+    return s == se;
+}
+
+const char* name_end(const char* s) {
+    while (*s != '\0' && *s != '/')
+        ++s;
+    return s;
+}
+
+// Names of a pattern against names of a path, from p and s, each at the start of a name or at its end.
+bool path_match(const char* p, const char* s) {
+    if (*p == '\0')
+        return *s == '\0';
+    const char* pe = name_end(p);
+    const char* next_p = *pe == '/' ? pe + 1 : pe;
+    if (pe - p == 2 && p[0] == '*' && p[1] == '*') {
+        // None of the path's names, then one more each time.
+        if (*next_p == '\0' && *pe == '\0')
+            return *s != '\0'; // a trailing ** matches one name or more: a file, never nothing
+        for (const char* t = s;;) {
+            if (path_match(next_p, t))
+                return true;
+            if (*t == '\0')
+                return false;
+            const char* te = name_end(t);
+            t = *te == '/' ? te + 1 : te;
+        }
+    }
+    if (*s == '\0')
+        return false;
+    const char* se = name_end(s);
+    if (!name_match(p, pe, s, se))
+        return false;
+    if ((*pe == '/') != (*se == '/'))
+        return false;
+    return path_match(next_p, *se == '/' ? se + 1 : se);
+}
+
+} // namespace
+
+bool glob_match(const char* pattern, const char* path) {
+    if (pattern == nullptr || path == nullptr)
+        return false;
+    return path_match(pattern, path);
+}
+
+const std::vector<Rule>& rules() { return table; }
+
+const Rule* match(const char* path) {
+    for (const Rule& rule : table) {
+        if (glob_match(rule.pattern, path))
+            return &rule;
+    }
+    return nullptr;
+}
+
+const char* kind_name(Kind kind) {
+    switch (kind) {
+    case Kind::convert: return "convert";
+    case Kind::copy: return "copy";
+    case Kind::later: return "later";
+    case Kind::leave: return "leave";
+    }
+    return "?";
+}
+
+} // namespace osp_import

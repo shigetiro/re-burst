@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// osp-import: the port's importer (docs/architecture.md, The importer). It reads the player's disc of GPOE8P,
+// revision 2, and writes the package the game reads through sonar::import: each disc file by the first row of the
+// rules that matches it (rules.cpp), converted by its recipe's converter (converters.cpp), copied as the console's
+// bytes, or left out.
+#ifndef OSP_IMPORT_HPP
+#define OSP_IMPORT_HPP
+
+#include <sonar/endian.h>
+#include <sonar/import.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace osp_import {
+
+// The importer's id and version, which the package records and the port's mount checks.
+inline constexpr char importer_name[] = "osp";
+inline constexpr uint32_t importer_version = 1;
+
+// ---- The rules (rules.cpp) ----
+
+enum class Kind {
+    convert, // laid out for the host by the recipe's converter
+    copy,    // the console's bytes
+    later,   // read only as bytes until a later step converts it: left out, or copied when the boot reads it so
+    leave,   // not imported
+};
+
+struct Rule {
+    const char* pattern; // glob_match's pattern
+    Kind kind;
+    const char* recipe; // convert: the converter's recipe (converters.cpp); otherwise nullptr
+    int later_step;     // later: the step that converts the file; otherwise 0
+    bool boot_bytes;    // later: the boot reads the file as bytes, so it is copied until then
+    int step;           // the step the row comes from
+    const char* why;    // what the files are, and for leave why they are not imported
+};
+
+// The rules, in order: the first row that matches a file decides.
+const std::vector<Rule>& rules();
+// The first row that matches path, or nullptr.
+const Rule* match(const char* path);
+// A disc path against a pattern, without regard to ASCII case, as the console's DVD library found names. `*`
+// matches any run of characters within one name, `?` one character within one name, and a name that is `**` any
+// number of whole names, none included: `browser/**` matches every file under browser/, `**/*.scc` every .scc.
+bool glob_match(const char* pattern, const char* path);
+const char* kind_name(Kind kind);
+
+// ---- The converters (converters.cpp) ----
+
+// What a converter's entry reads.
+enum class Inputs {
+    file,      // the file itself
+    text_pair, // the .pr2 and the .pr3 of the file's text pair, in that order
+};
+
+struct Converter {
+    const char* recipe;
+    uint32_t version;             // bumped whenever the converter changes what it writes
+    sl_import_convert_fn convert; // nullptr while the converter is not written
+    Inputs inputs;
+    const char* waits_for; // with no convert: what it waits for
+};
+
+const std::vector<Converter>& converters();
+const Converter* find_converter(const char* recipe);
+
+// ---- The release (release.cpp, from disc.txt) ----
+
+struct ReleaseFile {
+    std::string path;
+    uint64_t size;
+    std::string sha1; // empty when the importer does not hash the file
+};
+
+// The release's files, in the byte order of their paths, as importer/disc.txt lists them.
+const std::vector<ReleaseFile>& release_files();
+// The release's file at exactly path, or nullptr.
+const ReleaseFile* find_release_file(const char* path);
+
+// ---- Byte buffers and PRS (cipher.cpp) ----
+
+using Bytes = std::vector<uint8_t>;
+
+// The order of a structure's integers: the console's, big-endian, or the host's.
+enum class Order { console, host };
+
+inline uint16_t load16(const uint8_t* p, Order order) {
+    uint16_t v;
+    std::memcpy(&v, p, 2);
+    return order == Order::console ? sl_load_be16(p) : v;
+}
+inline uint32_t load32(const uint8_t* p, Order order) {
+    uint32_t v;
+    std::memcpy(&v, p, 4);
+    return order == Order::console ? sl_load_be32(p) : v;
+}
+inline void store16(uint8_t* p, uint16_t v, Order order) {
+    if (order == Order::console)
+        sl_store_be16(p, v);
+    else
+        std::memcpy(p, &v, 2);
+}
+inline void store32(uint8_t* p, uint32_t v, Order order) {
+    if (order == Order::console)
+        sl_store_be32(p, v);
+    else
+        std::memcpy(p, &v, 4);
+}
+
+// A PRS stream's decoded bytes; bytes past the stream's end are ignored. false, with error set, when the stream is
+// truncated or copies from before its start.
+bool prs_decode(const uint8_t* stream, size_t size, Bytes& out, std::string& error);
+// PRS-encodes data.
+bool prs_encode(const uint8_t* data, size_t size, Bytes& out, std::string& error);
+
+// ---- The cipher (cipher.cpp) ----
+
+// SubtractiveRng's generator (pso/system/SubtractiveRng.cpp): 55 lagged words, seeded and stirred four times.
+class Rng {
+  public:
+    explicit Rng(uint32_t seed);
+    // The next sample, as SubtractiveRng::next.
+    uint32_t next();
+
+  private:
+    void refill();
+    int32_t pos_;
+    uint32_t table_[56];
+};
+
+// SubtractiveRng::xor_buffer's override (override/SubtractiveRng_xor_buffer.cpp): each 32-bit word of data, read
+// and written big-endian, XORed with the next sample of a generator seeded with seed. size is a multiple of 4.
+void xor_words(uint8_t* data, size_t size, uint32_t seed);
+
+// The header an encrypted file starts with (QuestDownloadFile, MallocLoadFilePrc.cpp:1184): the plain bytes' size
+// and the seed, which the game reads in the CPU's order.
+inline constexpr size_t cipher_header_size = 8;
+
+struct Enciphered {
+    uint32_t plain_size; // the header's decompressed size
+    uint32_t seed;
+    Bytes plain; // the decompressed bytes
+};
+
+// An encrypted file's plain bytes, as load_encrypted_text_archive reads them (MallocLoadFilePrc.cpp:1204): the
+// header in the given order, then the PRS stream, deciphered in whole words from the header's end and decoded.
+// false, with error set, for a file shorter than the header, a stream that does not decode, or decoded bytes of
+// another size than the header gives.
+bool decipher(const uint8_t* file, size_t size, Order header, Enciphered& out, std::string& error);
+// The file the game reads for plain bytes: the header in the host's order, then the plain bytes PRS-encoded, padded
+// with zeros to whole words so the game's cipher reads no byte past the file, and enciphered with seed.
+bool encipher(const uint8_t* plain, size_t size, uint32_t seed, Bytes& out, std::string& error);
+
+// ---- Relocatable data (relocs.cpp) ----
+
+// The 32-byte trailer of the game's relocatable data (RelFileTrailer, pso/item/TRelDataFile.h).
+struct RelTrailer {
+    uint32_t reloc_offset;
+    uint32_t reloc_count;
+    uint8_t pad_08[8];
+    uint32_t root_offset;
+    uint8_t pad_14[0xC];
+};
+inline constexpr size_t rel_trailer_size = 0x20;
+
+// A relocatable file read into slots: the byte offset of each word the game adds the data's base to, and the root's.
+struct Relocatable {
+    RelTrailer trailer;
+    std::vector<uint64_t> slots;
+};
+
+// The inline form apply_rel_relocations reads (MallocLoadFilePrc.cpp:1320): data, the steps at the trailer's
+// reloc_offset, and the trailer in the file's last 32 bytes, its fields and steps in the given order. The data is
+// the bytes before the table. false, with error set, for a file shorter than the trailer, a table past the trailer,
+// a step of 0 after the first, or a slot or root past the data.
+bool read_inline(const uint8_t* file, size_t size, Order order, Relocatable& out, std::string& error);
+// The split form apply_pointer_relocations reads (MallocLoadFilePrc.cpp:1306): the trailer, then its steps, for
+// data of data_size bytes held apart. The trailer's reloc_offset is not read. false, with error set, for a table
+// shorter than its count, or a slot or root past the data.
+bool read_split(const uint8_t* table, size_t size, size_t data_size, Order order, Relocatable& out, std::string& error);
+// The steps of slots in the game's encoding, u16 steps in 4-byte words from the data's start, in the given order.
+// false, with error set, for a slot that is not word-aligned, not after the one before, or more than 0xFFFF words
+// from it.
+bool write_steps(const std::vector<uint64_t>& slots, Order order, Bytes& out, std::string& error);
+// The inline form of data with slots and root: data, its steps, zeros to a multiple of 32 bytes, and the trailer
+// with reloc_offset, reloc_count and root_offset for them and console's pads. false, with error set, as write_steps
+// fails, or for a root past the data.
+bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint64_t root,
+                  const RelTrailer& console, Order order, Bytes& out, std::string& error);
+// The split form of slots and root: the trailer, with console's reloc_offset and pads, then the steps.
+bool write_split(const std::vector<uint64_t>& slots, uint64_t root, const RelTrailer& console, Order order, Bytes& out,
+                 std::string& error);
+
+// ---- BML archives (bml.cpp) ----
+
+// One record of a BML's header (BmlArchiveEntry, pso/system/BmlResource.h) and its member.
+struct BmlMember {
+    uint8_t name[0x20];
+    uint8_t pad24[4];
+    uint8_t pad30[0x10];
+    // The record's rawSize as read. Only a compressed archive's is read (BmlResource.cpp:227,230), and write_bml
+    // writes the member's decompressed size there; an uncompressed archive's is written back as read.
+    uint32_t raw_size;
+    Bytes data;    // the member, decompressed when the archive is compressed
+    Bytes texture; // a small archive's model's textures, as the disc holds them, PRS-compressed GVM; may be empty
+};
+
+struct Bml {
+    // The header before its records, kept as the console's bytes: byte 8 the compression, 0x50 for PRS, and byte 9
+    // the small flag, which aligns the members to 32 bytes instead of 2,048 (BmlArchiveHeader, BmlResource.h).
+    uint8_t head[0x40];
+    std::vector<BmlMember> members; // the models, then the motions
+};
+
+inline constexpr size_t bml_record_size = 0x40;
+inline constexpr uint8_t bml_compressed_prs = 0x50;
+// The bytes of a BML's header, its records' and the head's, as BmlResource's constructor reads them: whole sectors
+// of 2,048 bytes (BmlResource.cpp:623).
+inline size_t bml_header_size(size_t members) { return ((members + 1) * bml_record_size + 0x7FF) / 0x800 * 0x800; }
+
+// A BML archive as BmlResource's constructor reads it (BmlResource.cpp:578-704), its records' fields in the given
+// order, for a descriptor's model and motion counts: the members one after the other from the header's end, each
+// aligned as the small flag says, and after a small archive's model whose record gives a texSize, that many bytes of
+// textures. The constructor reads them only when the model has a texture list, which only the model's own bytes
+// tell; every model of a small archive with a texSize is taken to have one. false, with error set, for an archive
+// shorter than its header or a member, or a compressed member that does not decode to its record's rawSize.
+bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motions, Order order, Bml& out,
+              std::string& error);
+// The archive the game reads for bml: the header, the records' fields in the given order, with size, rawSize and
+// texSize written for the members, and each member, compressed again when the archive is, then its textures, each
+// aligned as the small flag says. models is the count read_bml was given. false, with error set, for a member too
+// large for a record's size, a texture of a motion or of an archive that is not small, or a failed compression.
+bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::string& error);
+
+// ---- Converting ----
+
+// An entry's user, for the import to say why its convert failed: the convert sets error when user is not null. The
+// cache's key leaves the user out, so nothing a convert writes may depend on it.
+struct ConvertContext {
+    std::string error;
+};
+// Sets the context's error, when there is one, and returns result.
+sl_result convert_failed(void* user, sl_result result, const std::string& error);
+
+// ---- The tables (table.cpp) ----
+
+// table.particle_param: particleentry*.dat, whole ParticleParam records. table.screen_snapshot: screen.bin, the
+// first bytes of a ScreenSnapshot.
+sl_result convert_particle_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_screen_snapshot(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+
+// ---- The integrity record (integrity.cpp) ----
+
+// One row of the game's file_integrity_table (ui/frontend/OpeningMovie.cpp:35).
+struct IntegrityFile {
+    const char* file;
+    uint32_t size;
+    uint32_t crc;
+};
+inline constexpr size_t integrity_file_count = 11;
+// The importer's copy of the game's table, in its order.
+extern const IntegrityFile integrity_files[integrity_file_count];
+// The largest file verify_game_file_integrity reads and checks the CRC-32 of.
+inline constexpr uint32_t integrity_crc_limit = 1000000;
+// The CRC-32 verify_game_file_integrity computes: MSB first, polynomial 0x04C11DB7, from 0xFFFFFFFF, inverted.
+uint32_t integrity_crc(const uint8_t* data, size_t size);
+// The record's path in the package.
+inline constexpr char integrity_path[] = "osp/integrity.txt";
+// The record, from the files the table checks the CRC of, in its order; inputs[i] and sizes[i] are the i-th.
+sl_result convert_integrity(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+
+// ---- The import (import.cpp) ----
+
+struct Options {
+    const char* source = nullptr;
+    const char* package = nullptr;
+    const char* cache = nullptr;
+    // Leaves out of the package each file whose converter is not written yet, instead of failing on it.
+    bool leave_out_unconverted = false;
+    // Prints each file with its row.
+    bool list = false;
+    FILE* log = stderr;
+};
+
+struct Result {
+    bool ok = false;
+    sl_import_stats stats{};
+    uint32_t copied = 0;      // copies, sys/boot.bin and the boot's later files included
+    uint32_t left_later = 0;  // later files left out of the package
+    uint32_t left = 0;        // leave files
+    uint32_t unconverted = 0; // files left out for want of their converter
+};
+
+// Imports options.source into options.package. Prints what it does, and why it fails, to options.log.
+Result run_import(const Options& options);
+
+} // namespace osp_import
+
+#endif

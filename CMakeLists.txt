@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 827e7833c000de3d91ae4d5e8aa5101dafa5b228
+    GIT_TAG 94b0495da82d2a9a201e880a01f1a730183fc4a5
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -241,3 +241,58 @@ target_include_directories(osp_asm PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_asm PRIVATE osp_asm_units sonar::legacy sonar::kit_dolphin_sdk)
 target_link_options(osp_asm PRIVATE -Wl,--gc-sections)
 add_test(NAME osp_asm COMMAND osp_asm)
+
+# osp-import, the port's importer (importer/; docs/architecture.md, The importer): the player's disc into the package
+# the game reads, through sonar::import, in a library the tests link too. The release it reads, importer/disc.txt, is
+# in the program as text.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt" osp_release_text)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp"
+     CONTENT "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace osp_import {\nextern const char release_text[];\nconst char release_text[] = R\"osp(@osp_release_text@)osp\";\n} // namespace osp_import\n"
+     @ONLY)
+add_library(osp_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp importer/cipher.cpp
+            importer/relocs.cpp importer/table.cpp importer/bml.cpp importer/integrity.cpp importer/import.cpp
+            "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
+target_include_directories(osp_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
+target_include_directories(osp_import_lib PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_compile_features(osp_import_lib PUBLIC cxx_std_20)
+target_link_libraries(osp_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::kit_ninja sonar::core)
+# The console layouts of the structures it converts without the schema walker, against the game's own types, which the
+# decompilation's headers declare.
+sonar_add_schema(osp_import_lib importer/osp.schema PREFIX osp LANGUAGE CXX
+                 INCLUDES pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
+                          pso/system/BmlResource.h)
+# The headers come from the rewritten tree when a rewrite pass is on.
+if(TARGET OSP_rewrite)
+    add_dependencies(osp_import_lib OSP_rewrite)
+endif()
+add_executable(osp-import importer/main.cpp)
+target_link_libraries(osp-import PRIVATE osp_import_lib)
+# The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled as
+# the game's are, each function in a section of its own, and linked with those the tests do not call dropped.
+set(OSP_IMPORT_UNITS psov3/pso/system/SubtractiveRng psov3/pso/ui/frontend/OpeningMovie)
+add_library(osp_import_units OBJECT)
+sonar_decomp_add_units(osp_import_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_IMPORT_UNITS})
+target_include_directories(osp_import_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_import_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+target_compile_definitions(osp_import_units PRIVATE main=osp_game_main)
+target_compile_options(osp_import_units PRIVATE -ffunction-sections -fdata-sections)
+add_executable(osp_import_test tests/import_test.cpp tests/import_game.cpp)
+target_include_directories(osp_import_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_import_test PRIVATE osp_import_lib osp_import_units sonar::legacy sonar::kit_dolphin_sdk)
+target_link_options(osp_import_test PRIVATE -Wl,--gc-sections)
+# Rule matching, each converter and layer on inputs built by the test, and the import's refusals on discs it builds.
+add_test(NAME osp_import_units COMMAND osp_import_test units "${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_import_units")
+# Every file of the release decided by a row and every row deciding one, and the integrity list the game's table.
+add_test(NAME osp_import_rules COMMAND osp_import_test rules)
+# The importer's cipher against the game's SubtractiveRng.
+add_test(NAME osp_import_cipher COMMAND osp_import_test cipher)
+# The player's disc imported twice into packages in the build's tree, and the packages read back; skipped (77) when
+# decomp/orig/GPOE8P holds no image.
+add_test(NAME osp_import_disc COMMAND osp_import_test disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P"
+         "${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_import_disc")
+set_tests_properties(osp_import_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+add_test(NAME osp_import_help COMMAND osp-import --help)
+set_tests_properties(osp_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: osp-import")
+# Every member of the schema's structures named, against the game's types in the test's debug information.
+sonar_add_schema_check(osp_import_schema importer/osp.schema TARGET osp_import_test)

@@ -1,0 +1,70 @@
+# The console layouts of the structures osp-import converts without the schema walker (importer/table.cpp,
+# importer/bml.cpp): each `same`, the port's type the decompilation's, so sonar_add_schema_check (osp_import_schema)
+# checks that every member is named. Each field names the code that reads or writes it. A union of the decompilation's
+# is named by one arm, its others the same type at the same offset. Padding the game never reads is copied as bytes.
+
+# One particle's parameters, a record of particleentry.dat ([512], init_particle_buffer, ParticleResources.cpp:41-42)
+# and of each particleentrya*.dat ([64], load_particle_entry_resources, ParticleResources.cpp:61-80), which the game
+# reads as ParticleParam in place (pso/effect/particle/ParticleParam.h).
+struct ParticleParam size 0x98 type "ParticleParam" same
+    u8   pad_00[0x10]       0x00 bytes  # never read
+    s32  generator_kind     0x10        # TParticleCtrl.cpp:298
+    s32  sprite_id          0x14        # TParticle.cpp:119
+    f32  spawn_spread.x     0x18        # ParticleOrbit.cpp:293-294
+    f32  spawn_spread.y     0x1C
+    f32  spawn_spread.z     0x20
+    f32  size_min           0x24        # ParticleBallistic.cpp:405
+    f32  size_range         0x28        # ParticleOrbit.cpp:304
+    f32  scale_decay        0x2C        # ParticleOrbit.cpp:131
+    f32  speed_min          0x30        # ParticleBallistic.cpp:169,413
+    f32  rise_min           0x34        # ParticleOrbit.cpp:313
+    f32  speed_range        0x38        # ParticleRadial.cpp:290; orbit_green_rate, ParticleOrbit.cpp:151
+    f32  rise_range         0x3C        # ParticleBallistic.cpp:118,414; orbit_blue_rate, ParticleOrbit.cpp:152
+    f32  emission_frequency 0x40        # TParticleCtrl.cpp:267,270
+    f32  emission_rate      0x44        # TParticleCtrl.cpp:268,271
+    s32  life_min           0x48        # ParticleOrbit.cpp:306
+    s32  life_range         0x4C        # ParticleOrbit.cpp:306
+    f32  speed_decay        0x50        # ParticleBallistic.cpp:120; orbit_red_rate, ParticleOrbit.cpp:150
+    f32  gravity            0x54        # ParticleBallistic.cpp:122
+    f32  fade_in_end        0x58        # ParticleBallistic.cpp:130
+    f32  fade_out_start     0x5C        # ParticleOrbit.cpp:140
+    f32  bounce             0x60        # ParticleBallistic.cpp:118,170; streak_width, ParticleRadial.cpp:183;
+                                        # orbit_radius_min, ParticleOrbit.cpp:315
+    f32  tilt               0x64        # ParticleBallistic.cpp:172,247; streak_height, ParticleRadial.cpp:184;
+                                        # orbit_radius_range, ParticleOrbit.cpp:315
+    f32  ballistic_streak_height 0x68   # ParticleBallistic.cpp:248; orbit_rise_range, ParticleOrbit.cpp:313
+    f32  color_rate[3]      0x6C        # ParticleBallistic.cpp:143-144; orbit, ParticleOrbit.cpp:175,214,312
+    u8   pad_78[4]          0x78 bytes  # never read; the disc's records hold the float 1.0 there
+    f32  color_base[3]      0x7C        # ParticleOrbit.cpp:154-156
+    u8   flags              0x88        # ParticleRadial.cpp:123
+    u8   pad_89[0xF]        0x89 bytes  # never read
+end
+
+# The boss's tunnel picture: screen.bin is a ScreenSnapshot's first 0x1800C bytes, which load_data_buffers moves into
+# a zeroed one (TObjBoss2Tunnel_Snapshot.cpp:1050-1073; pso/boss/derolle/TObjBoss2Tunnel.h). The game reads none of
+# them as numbers: it saves the snapshot to the card whole (TObjBoss2Tunnel_Snapshot.cpp:1133-1142) and writes each
+# member in the CPU's order when it takes one, as these lines give.
+struct ScreenSnapshot size 0x1818C type "ScreenSnapshot" same
+    u32  checksum           0x00        # TObjBoss2Tunnel_Snapshot.cpp:863,1137-1138
+    u16  width              0x04        # TObjBoss2Tunnel_Snapshot.cpp:865
+    u16  height             0x06        # TObjBoss2Tunnel_Snapshot.cpp:866
+    u8   pixels[0x18000]    0x08 bytes  # a texture, TObjBoss2Tunnel_Snapshot.cpp:868
+    u8   bits_per_pixel     0x18008     # TObjBoss2Tunnel_Snapshot.cpp:870
+    u8   format             0x18009     # TObjBoss2Tunnel_Snapshot.cpp:871
+    u16  player_count       0x1800A     # TObjBoss2Tunnel_Snapshot.cpp:872,900
+    u32  class_flags[12]    0x1800C     # TObjBoss2Tunnel_Snapshot.cpp:881,892
+    u32  levels[12]         0x1803C     # TObjBoss2Tunnel_Snapshot.cpp:883,894
+    u8   names[12][0x18]    0x1806C bytes # TObjBoss2Tunnel_Snapshot.cpp:877,885,896
+end
+
+# One record of a BML archive's header, which BmlResource's constructor reads in place (BmlResource.cpp:578-730;
+# pso/system/BmlResource.h): the member's name, its size on the disc, its size decompressed and the size of the
+# textures that follow it in a small archive.
+struct BmlArchiveEntry size 0x40 type "BmlArchiveEntry" same
+    u8   name[0x20]         0x00 bytes  # BmlResource.cpp:722
+    s32  size               0x20        # BmlResource.cpp:644,696
+    u8   pad24[4]           0x24 bytes  # never read
+    s32  rawSize            0x28        # the decompressed size, BmlResource.cpp:227,230
+    s32  texSize            0x2C        # BmlResource.cpp:673
+    u8   pad30[0x10]        0x30 bytes  # never read
+end
