@@ -34,8 +34,9 @@ stand_ins = ["include/clib", "libs/dolphin/include/libc/ctype.h", "libs/dolphin/
 replace = ["psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ctype",
            "psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp"]
 # Until the step that compiles them (docs/architecture.md, Steps): the SDK until step 5; MSL and the runtime but MSL's
-# math, fdlibm, its float forms and its float constants, until step 6, and but the two units replaced above; and the
-# debugger's stub, which the port never needs.
+# math, fdlibm, its float forms and its float constants, until step 6, but the two units replaced above, and but MSL's
+# rand, which the game's rand calls (sonarlib's sonar/legacy/libc.h); and the debugger's stub, which the port never
+# needs.
 leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "psov3/card/*", "psov3/db/*",
              "psov3/dsp/*", "psov3/dvd/*", "psov3/exi/*", "psov3/gba/*", "psov3/gx/*", "psov3/mtx/*",
              "psov3/odemuexi2/*", "psov3/odenotstub/*", "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*",
@@ -43,7 +44,8 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/PPC_EABI/Src/math_ppc",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/float",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ctype",
-             "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp", "psov3/TRK_MINNOW_DOLPHIN/*",
+             "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp",
+             "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/rand", "psov3/TRK_MINNOW_DOLPHIN/*",
 # MusyX's hardware layer, the six units that drive the DSP, which sonarlib's kits/musyx stands in for under MusyX's
 # names (sonarlib's docs/kits-and-formats.md, "MusyX"); the rest of MusyX is the game's, compiled as it is.
              "psov3/musyx/runtime/hardware", "psov3/musyx/runtime/hw_dspctrl", "psov3/musyx/runtime/hw_aramdma",

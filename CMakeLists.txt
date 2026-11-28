@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 8c379f30fd894742e3c6cff529150d6b15e8c63a
+    GIT_TAG 15ae9e298e656c39160aac68e816be2f706d20e9
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -46,16 +46,18 @@ if(OSP_LAYOUT)
 endif()
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
 
-# The game's math library, MSL's math units, which the game's math calls instead of the host's under
-# sonar/legacy/libm.h's names. MSL's own headers come after the game's.
-set(OSP_LIBM_UNITS ${OSP_PORT_UNITS})
-list(FILTER OSP_LIBM_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
-add_library(osp_libm OBJECT)
-sonar_decomp_add_units(osp_libm PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_LIBM_UNITS})
-target_compile_definitions(osp_libm PRIVATE SONAR_LEGACY_LIBM_UNIT)
-target_include_directories(osp_libm PRIVATE ${OSP_PORT_INCLUDE_DIRS}
+# MSL's units the port compiles: its math library, which the game's math calls instead of the host's under
+# sonar/legacy/libm.h's names, and rand.c, which the game's rand calls under sonar/legacy/libc.h's. All build as the
+# math library's units (SONAR_LEGACY_LIBM_UNIT), which changes nothing in rand.c. MSL's own headers come after the
+# game's.
+set(OSP_MSL_UNITS ${OSP_PORT_UNITS})
+list(FILTER OSP_MSL_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
+add_library(osp_msl OBJECT)
+sonar_decomp_add_units(osp_msl PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_MSL_UNITS})
+target_compile_definitions(osp_msl PRIVATE SONAR_LEGACY_LIBM_UNIT)
+target_include_directories(osp_msl PRIVATE ${OSP_PORT_INCLUDE_DIRS}
                            "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
-target_link_libraries(osp_libm PRIVATE sonar::legacy)
+target_link_libraries(osp_msl PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
@@ -92,7 +94,7 @@ target_compile_definitions(osp_game PRIVATE main=osp_game_main)
 # package ./osp import writes, and runs the game's main on a game thread. ./osp play runs it on the player's package.
 add_executable(osp_port adapter/osp_port.c)
 target_include_directories(osp_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(osp_port PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
+target_link_libraries(osp_port PRIVATE osp_game osp_seam osp_boot osp_msl sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp)
 # The boot and the window's path run the package ./osp import writes (README.md), and are skipped without it, when
 # their scripts say so. The boot: osp_port --headless twice past the title, with tests/boot_input.txt's presses, the
@@ -160,9 +162,9 @@ add_test(NAME osp_host64 COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port
 if(NOT OSP_HOST64)
     set_tests_properties(osp_host64 PROPERTIES DISABLED TRUE)
 endif()
-# No object of the game's math library calls the host's.
+# No object of MSL's the port compiles calls the host's math library.
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
-         "$<TARGET_OBJECTS:osp_libm>" COMMAND_EXPAND_LISTS)
+         "$<TARGET_OBJECTS:osp_msl>" COMMAND_EXPAND_LISTS)
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
 # as it starts; its functions whose results depend on the CPU's byte order give the console's
 # (tests/game_byte_order.cpp); those that format numbers through the host's C library give MSL's text
@@ -180,7 +182,7 @@ add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/disc_image.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
+target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_msl sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs osp_import_lib)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
@@ -201,7 +203,7 @@ set_tests_properties(osp_adx_disc osp_prs_disc osp_ninja_bml_disc osp_ninja_shap
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_math PRIVATE osp_libm sonar::legacy)
+target_link_libraries(osp_math PRIVATE osp_msl sonar::legacy)
 add_test(NAME osp_math COMMAND osp_math)
 # The Dolphin SDK on sonarlib's glue. The decompilation's SDK headers in one C unit with the glue's layout_check.h,
 # compiled by the test, so a layout that differs fails it.
@@ -259,7 +261,7 @@ target_include_directories(osp_musyx_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_musyx_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
 add_executable(osp_musyx tests/musyx_calls.cpp)
 target_include_directories(osp_musyx PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_musyx PRIVATE osp_musyx_units osp_libm sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
+target_link_libraries(osp_musyx PRIVATE osp_musyx_units osp_msl sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
 add_test(NAME osp_musyx COMMAND osp_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
 # modes, and a stub that logs once.

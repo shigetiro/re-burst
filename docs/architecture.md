@@ -201,10 +201,14 @@ repository's own files, in this order of preference:
    - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy/compiler.h`, which the target
      `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior;
    - the game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as
-     `osp_libm`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
-     math library computes none of it. `osp_libm_check` proves no object of `osp_libm` calls the host's, and
+     `osp_msl`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
+     math library computes none of it. `osp_libm_check` proves no object of `osp_msl` calls the host's, and
      `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
      which declares MSL's character classes and upper-case map for the units that read them directly;
+   - so are the game's random numbers: MSL's `rand.c` builds in `osp_msl` too, and sonarlib's `sonar/legacy/libc.h`
+     gives it and the game's calls names of their own, so the game draws MSL's sequence, 0 to 32767, never the host's.
+     The same header makes the game's `memcpy` the host's `memmove`, which moves overlapping bytes as the console's
+     `memcpy` did;
    - MSL's other names the game uses come from `seam/`, whose units replace MSL's: `msl_ctype.c` defines those two
      tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`, which `include/stdlib.h`
      declares beside the host's `<stdlib.h>`, shadowing the decompilation's `clib/stdlib.h`. The host's C library
