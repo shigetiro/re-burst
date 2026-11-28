@@ -15,14 +15,12 @@
 #include "pso/audio/SjMemoryBuffer.h"
 #include "pso/audio/SjRingBuffer.h"
 
-#include <sonar/fmt/disc/disc.h>
+#include "disc_image.hpp"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace {
@@ -1000,73 +998,14 @@ void start_mem_idx() {
     pl.close();
 }
 
-// The player's disc image, read through a host file.
-struct HostFile {
-    std::FILE *file = nullptr;
-};
-int read_host(void *user, uint64_t offset, void *buffer, size_t size) {
-    std::FILE *f = static_cast<HostFile *>(user)->file;
-    return fseeko(f, (off_t)offset, SEEK_SET) == 0 && std::fread(buffer, 1, size, f) == size;
-}
-const char *format_name(sl_disc_format format) {
-    static const char *const names[] = {"unknown", "GCM", "Wii", "RVZ", "WIA", "GCZ", "CISO", "WBFS", "TGC"};
-    return (unsigned)format < sizeof names / sizeof names[0] ? names[format] : "unknown";
-}
-
-// The first regular file in dir that sonarlib's formats/disc reads as a GameCube image of GPOE8P, open; NULL with
-// the reason in why when there is none. source and host must outlive the disc.
-sl_disc *open_disc(const char *dir, HostFile &host, sl_disc_source &source, std::string &why) {
-    namespace fs = std::filesystem;
-    std::error_code ec;
-    why = std::string("no GameCube image of GPOE8P in ") + dir;
-    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-        std::error_code e;
-        if (!it->is_regular_file(e))
-            continue;
-        const uintmax_t size = it->file_size(e);
-        if (e || size < 0x440)
-            continue;
-        const std::string path = it->path().string();
-        host.file = std::fopen(path.c_str(), "rb");
-        if (host.file == nullptr)
-            continue;
-        source.read = read_host;
-        source.user = &host;
-        source.size = size;
-        sl_disc_format format = SL_DISC_FORMAT_UNKNOWN;
-        sl_disc *disc = nullptr;
-        if (sl_disc_identify(&source, &format) == SL_DISC_OK && format != SL_DISC_FORMAT_GCM) {
-            why += "; " + path + " is a " + format_name(format) + " image, which formats/disc does not read";
-        } else if (format == SL_DISC_FORMAT_GCM && sl_disc_open(&source, &disc) == SL_DISC_OK) {
-            if (std::strcmp(sl_disc_get_info(disc)->id, "GPOE8P") == 0)
-                return disc;
-            sl_disc_close(disc);
-        }
-        std::fclose(host.file);
-        host.file = nullptr;
-    }
-    return nullptr;
-}
-
 // A file of the disc, followed by 0x2000 zero bytes, as no stream's reads reach.
-bool read_disc_file(const sl_disc *disc, const char *name, std::vector<u8> &data, size_t &size) {
-    uint32_t index = 0;
-    sl_disc_entry entry;
-    const bool found = sl_disc_find(disc, name, &index) == SL_DISC_OK &&
-                       sl_disc_entry_get(disc, index, &entry) == SL_DISC_OK && entry.is_directory == 0;
-    if (!found) {
-        std::printf("game_adx.cpp: the disc has no file %s\n", name);
+bool read_disc_file(const osp_test::DiscImage &disc, const char *name, std::vector<u8> &data, size_t &size) {
+    if (!disc.read(name, data, 0x2000)) {
+        std::printf("game_adx.cpp: the disc has no file %s, or it could not be read\n", name);
         ++failures;
         return false;
     }
-    size = (size_t)entry.size;
-    data.assign(size + 0x2000, 0);
-    size_t got = 0;
-    if (sl_disc_read_file(disc, index, 0, data.data(), size, &got) != SL_DISC_OK || got != size) {
-        std::printf("game_adx.cpp: %s could not be read from the disc\n", name);
-        ++failures;
-        return false;
-    }
+    size = data.size() - 0x2000;
     return true;
 }
 
@@ -1087,7 +1026,7 @@ size_t count_frames(const u8 *s, size_t size, bool &garbage, size_t &end) {
 
 // TITLE.adx: the title's music, one stereo stream with a loop, its fields read as the disc holds them, then decoded
 // start to end through the game's input.
-void title_adx(const sl_disc *disc) {
+void title_adx(const osp_test::DiscImage &disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "TITLE.adx", f, size))
@@ -1165,7 +1104,7 @@ void play_acx(u8 *t, const AcxEntry *entries, u32 count, int channels, int k0, i
 }
 
 // bass.acx: one stereo stream at 32000 Hz.
-void bass_acx(const sl_disc *disc) {
+void bass_acx(const osp_test::DiscImage &disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "bass.acx", f, size))
@@ -1177,7 +1116,7 @@ void bass_acx(const sl_disc *disc) {
 
 // SMPL_MEM.ACX: ten mono streams at 22050 Hz, each but the last followed by the next's header, which
 // adx_find_end_marker finds from the stream's end.
-void smpl_mem_acx(const sl_disc *disc) {
+void smpl_mem_acx(const osp_test::DiscImage &disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "SMPL_MEM.ACX", f, size))
@@ -1219,19 +1158,15 @@ int osp_check_adx() {
 }
 
 int osp_check_adx_disc(const char *dir) {
-    HostFile host;
-    sl_disc_source source;
+    osp_test::DiscImage disc;
     std::string why;
-    sl_disc *disc = open_disc(dir, host, source, why);
-    if (disc == nullptr) {
+    if (!disc.open(dir, why)) {
         std::printf("osp_adx_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     title_adx(disc);
     bass_acx(disc);
     smpl_mem_acx(disc);
-    sl_disc_close(disc);
-    std::fclose(host.file);
     CHECK(sj_errors == 0);
     std::printf("osp_adx_disc: %zu samples of the disc's streams checked\n", checked_samples);
     if (failures != 0)

@@ -138,14 +138,16 @@ add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 # (tests/game_byte_order.cpp); those that format numbers through the host's C library give MSL's text
 # (tests/game_formats.cpp); its expressions whose order C leaves open take the console's (tests/game_order.cpp); its
 # operator new and delete take each block from the heap the seam picks and give it back there (tests/game_heap.cpp);
-# and CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did (tests/game_adx.cpp):
-# streams written by the test, and with the player's disc in decomp/orig/GPOE8P, three of its files read through
-# formats/disc (osp_adx_disc, skipped without it).
+# CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did (tests/game_adx.cpp); and the
+# game's PRS decoder, through the window the port gives each thread, reads what formats/prs reads and writes
+# (tests/game_prs.cpp). Each checks streams written by the test, and with the player's disc in decomp/orig/GPOE8P, the
+# disc's own files, read through formats/disc (tests/disc_image.cpp): three for ADX (osp_adx_disc) and all 53 PRS
+# files (osp_prs_disc), each skipped without it.
 add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
-               tests/game_heap.cpp tests/game_adx.cpp)
+               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/disc_image.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc)
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
 add_test(NAME osp_formats COMMAND osp_game_test formats)
@@ -154,7 +156,9 @@ add_test(NAME osp_heap COMMAND osp_game_test heap)
 add_test(NAME osp_adx COMMAND osp_game_test adx)
 add_test(NAME osp_adx_disc COMMAND osp_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(osp_adx PROPERTIES TIMEOUT 60)
-set_tests_properties(osp_adx_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+add_test(NAME osp_prs COMMAND osp_game_test prs)
+add_test(NAME osp_prs_disc COMMAND osp_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(osp_adx_disc osp_prs_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
