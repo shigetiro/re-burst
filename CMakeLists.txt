@@ -123,6 +123,29 @@ add_library(osp_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
 target_include_directories(osp_musyx_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_musyx_layout PRIVATE sonar::legacy sonar::kit_musyx)
 add_test(NAME osp_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_musyx_layout)
+# The network on sonarlib's kits/avetcp (sonarlib's docs/kits-and-formats.md, "AVE-TCP"). The decompilation's network
+# headers in one unit, compiled as the game's sockets are, as C++, with the kit's layout_check.h, so a layout that
+# differs fails it.
+add_library(osp_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
+target_include_directories(osp_avetcp_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
+add_test(NAME osp_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_avetcp_layout)
+# The game's own network calls on the kit, on the loopback (sonarlib's docs/steps/pso-12.md): its sockets, its set-up
+# and its packets' cipher, compiled as the game's units are, with the port's overrides, and the units under them, its
+# task tree, its heaps and its allocator; tests/net_rest_of_game.cpp stands in for the rest of the game they call.
+set(OSP_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
+    psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
+    psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
+add_library(osp_net_units OBJECT)
+sonar_decomp_add_units(osp_net_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_NET_UNITS})
+target_include_directories(osp_net_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
+add_executable(osp_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
+target_include_directories(osp_net PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+target_link_libraries(osp_net PRIVATE osp_net_units sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
+add_test(NAME osp_net COMMAND osp_net)
+# A host with no IPv4 address of its own has no network for the kit; the test says so and is skipped.
+set_tests_properties(osp_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
 set(OSP_MUSYX_UNITS ${OSP_PORT_UNITS})

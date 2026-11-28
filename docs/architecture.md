@@ -101,9 +101,14 @@ repository's own files, in this order of preference:
      computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 15 moves each file
      that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
      call;
-   - the broadband adapter's set-up, `init_bba_exi_adapter`, is overridden to find no adapter, as the console's code
-     does when none answers: it starts the network's queues and touches no register. The network on the host's
-     sockets is step 12's.
+   - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).
+     `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own network code, its sockets, its
+     set-up, its protocol and its sessions, compiles as it is and calls the kit under AVE-TCP's names. No adapter is
+     emulated and no packet is built: the host's sockets carry the connections. `seam/launch_dol_context.cpp` gives
+     `get_launch_dol_context`, which the stack's units defined, its block in place of the console's memory at
+     `0x80003100`. The port's entry (step 14) calls `sl_avetcp_init` and gives EXI channel 0, device 2 the adapter's
+     type. `osp_avetcp_layout` checks the decompilation's network records against the kit's, and `osp_net` makes the
+     game's own calls on the loopback;
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
    console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
    host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its
@@ -122,9 +127,18 @@ repository's own files, in this order of preference:
      `port.toml`'s `[rewrite.layout] allocators` adds the game's heap, `mem_alloc`, to C++'s and CodeWarrior's
      allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves, flagged to pso-decomp: inside a
      field, at the vtable pointer, or beyond a record declared short. `./osp build --no-layout` leaves it out.
-3. **Overrides of kind `portability`.** Whatever is left, one function at a time.
-4. **Data from the disc is converted when it is imported.** It is byte-swapped, and its 32-bit offsets are turned
-   into native pointers then, never at run time in the game's code.
+3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
+   (sonarlib's `docs/porting.md`, 64-bit and endianness):
+   - `bswap_16` and `bswap_32` turn little-endian data to and from the CPU's order: the wire's packets, the cipher's
+     and the random generator's words, and the files the Dreamcast versions left little-endian. On the console they
+     swap; here they are `sl_load_le16` and `sl_load_le32`, which do nothing on a little-endian host.
+   - `to_le_uint16_t` and `TSocket::set_ip_address` read a native value byte by byte; their overrides give the
+     console's result.
+   - `TUdpSocket`'s `open` and its two `send`s keep their swaps of the ports, through `sl_bswap16`: the stack reads the
+     port, not the CPU, and the console gave it swapped.
+4. **Data from the disc is converted when it is imported.** Its big-endian formats, Ginja's and GVM's among them, are
+   byte-swapped, and their 32-bit offsets are turned into native pointers then, never at run time in the game's code.
+   What the game reads as little-endian, through its byte swaps, stays as it is.
 
 ## Files
 
@@ -137,7 +151,7 @@ repository's own files, in this order of preference:
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, and the layout checks of the SDK's and MusyX's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 
