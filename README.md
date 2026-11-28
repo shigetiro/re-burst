@@ -66,6 +66,8 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 - CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did: their headers, footers,
   tables and frames, written by the test, and with your disc in `decomp/orig/GPOE8P/`, its `TITLE.adx`, `bass.acx`
   and `SMPL_MEM.ACX` decoded whole, each sample checked;
+- the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes: streams written by the test, and with
+  your disc, all 53 of its PRS files;
 - the game's math functions give the results they should, through the SDK's `math.h`;
 - the layouts of the SDK's, MusyX's and the network stack's records, as the game's headers declare them, are the
   kits';
@@ -79,7 +81,9 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
   two are skipped;
 - the importer's rules decide every file of the release and its cipher is the game's, its converters give the
   console's layouts back, its relocatable trees are laid out again at the host's sizes, and it imports the disc in
-  `decomp/orig/GPOE8P`, when one is there.
+  `decomp/orig/GPOE8P`, when one is there;
+- with your disc, sonarlib's Ninja kit compiles the game's own models from it, relocated as the game relocates them:
+  the chunk trees of 34 files and the Ginja models of 101.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
