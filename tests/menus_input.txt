@@ -1,0 +1,22 @@
+# The player's presses osp_menus' runs need to reach the character select, as a device script
+# (sonar/dev/input_script.h), on a gamepad added at retrace 0 to port 0: tests/boot_input.txt's to the title, then
+# Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on SINGLE MODE, the entry the game mode's menu
+# starts on, and A on the first of slot A's empty characters, which asks whether to create one. The card in slot A
+# is the one the time set formatted in memory.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1700 0 press dpad-down
+1708 0 release dpad-down
+1760 0 press south
+1768 0 release south
+2300 0 press south
+2308 0 release south
+2500 0 press south
+2508 0 release south

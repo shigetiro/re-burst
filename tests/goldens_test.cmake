@@ -1,28 +1,31 @@
-# Runs osp_port --headless --goldens from the package twice, past the title:
-#   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DSCRIPT=<boot_input.txt> -DTICKS=<n> -DSCENES=<goldens.scenes>
-#         -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD> -P goldens_test.cmake
-# Each run is osp_boot's, with SCRIPT's presses, but on the GPU sink with no window, through SDL's offscreen video
-# driver and lavapipe's Vulkan, with SDL's dummy audio driver, so nothing opens on the desktop: it writes the frames
-# SCENES names into OUT_DIR/run1, then OUT_DIR/run2 (sonar/dev/goldens.h). Each must exit 0 with the line
-# "osp_port: goldens scenes <S>", S the scenes SCENES names, and each scene's picture must be the same in both runs,
-# byte for byte, and must not be one color, the frame's clear alone, as each holds the logos, the agreement's or the
-# time set's text or the title.
+# Runs osp_port --headless --goldens from the package twice, with a script's presses:
+#   cmake [-DNAME=<test>] -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DSCRIPT=<presses> -DTICKS=<n>
+#         -DSCENES=<scenes> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD> -P goldens_test.cmake
+# NAME, osp_goldens by default, starts each line it prints. Each run is osp_boot's, with SCRIPT's presses, but on the
+# GPU sink with no window, through SDL's offscreen video driver and lavapipe's Vulkan, with SDL's dummy audio driver,
+# so nothing opens on the desktop: it writes the frames SCENES names into OUT_DIR/run1, then OUT_DIR/run2
+# (sonar/dev/goldens.h). Each must exit 0 with the line "osp_port: goldens scenes <S>", S the scenes SCENES names, and
+# each scene's picture must be the same in both runs, byte for byte, and must not be one color, the frame's clear
+# alone, as each scene holds the game's text or pictures.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
+if("${NAME}" STREQUAL "")
+    set(NAME osp_goldens)
+endif()
 foreach(variable IN ITEMS OSP_PORT PACKAGE SCRIPT TICKS SCENES OUT_DIR)
     if("${${variable}}" STREQUAL "")
-        message(FATAL_ERROR "osp_goldens: ${variable} is not set")
+        message(FATAL_ERROR "${NAME}: ${variable} is not set")
     endif()
 endforeach()
 if(NOT EXISTS "${PACKAGE}")
-    message("osp_goldens: skipped, no package at ${PACKAGE}: ./osp import writes it")
+    message("${NAME}: skipped, no package at ${PACKAGE}: ./osp import writes it")
     return()
 endif()
 if("${LAVAPIPE_ICD}" STREQUAL "")
-    message("osp_goldens: skipped, no lavapipe ICD for the offscreen driver's Vulkan")
+    message("${NAME}: skipped, no lavapipe ICD for the offscreen driver's Vulkan")
     return()
 endif()
 
@@ -54,7 +57,7 @@ foreach(run IN ITEMS 1 2)
     string(REGEX MATCH "osp_port: goldens scenes [0-9]+" line "${output}")
     message("run ${run}: exit ${result}, ${seconds} s: ${line}")
     if(NOT result EQUAL 0 OR NOT line STREQUAL "osp_port: goldens scenes ${wanted}")
-        message(FATAL_ERROR "osp_goldens: run ${run} did not exit 0 with all ${wanted} scenes:\n${output}${errors}")
+        message(FATAL_ERROR "${NAME}: run ${run} did not exit 0 with all ${wanted} scenes:\n${output}${errors}")
     endif()
 endforeach()
 
@@ -65,23 +68,23 @@ foreach(scene IN LISTS scenes)
     set(second "${OUT_DIR}/run2/${scene}.ppm")
     foreach(picture IN ITEMS "${first}" "${second}")
         if(NOT EXISTS "${picture}")
-            message(FATAL_ERROR "osp_goldens: no picture at ${picture}")
+            message(FATAL_ERROR "${NAME}: no picture at ${picture}")
         endif()
     endforeach()
     file(SHA256 "${first}" hash1)
     file(SHA256 "${second}" hash2)
     if(NOT hash1 STREQUAL hash2)
-        message(FATAL_ERROR "osp_goldens: ${scene}'s pictures differ between the runs:\n${first}\n${second}")
+        message(FATAL_ERROR "${NAME}: ${scene}'s pictures differ between the runs:\n${first}\n${second}")
     endif()
     file(READ "${first}" header LIMIT 15 HEX)
     if(NOT header STREQUAL "50360a363430203438300a3235350a")
-        message(FATAL_ERROR "osp_goldens: ${scene}'s picture is not a 640 x 480 P6 PPM: ${first}")
+        message(FATAL_ERROR "${NAME}: ${scene}'s picture is not a 640 x 480 P6 PPM: ${first}")
     endif()
     file(READ "${first}" pixels OFFSET 15 HEX)
     string(SUBSTRING "${pixels}" 0 6 pixel)
     string(REPEAT "${pixel}" 307200 cleared)
     if(pixels STREQUAL cleared)
-        message(FATAL_ERROR "osp_goldens: ${scene}'s picture is one color, ${pixel}, the clear alone: ${first}")
+        message(FATAL_ERROR "${NAME}: ${scene}'s picture is one color, ${pixel}, the clear alone: ${first}")
     endif()
     message("${scene}: ${hash1}")
 endforeach()

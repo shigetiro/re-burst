@@ -1,0 +1,8 @@
+# The menus' goldens (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys
+# hold every value its line gives, in hex. The frames are tests/menus_input.txt's; a frame is two retraces. The
+# character select draws its plates, whose constructor override/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp writes.
+title_menu phase=a frame=32f
+offline_game phase=a frame=366
+game_mode phase=a frame=3e8
+character_select phase=a frame=4b0
+create_character phase=a frame=514

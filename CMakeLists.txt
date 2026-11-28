@@ -124,6 +124,15 @@ add_test(NAME osp_goldens
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(osp_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "osp_goldens: skipped, " TIMEOUT 1800)
+# The menus' goldens: the same, with tests/menus_input.txt's presses past the title to the character select:
+# tests/menus.scenes's title menu, game mode and character select.
+add_test(NAME osp_menus
+         COMMAND "${CMAKE_COMMAND}" -DNAME=osp_menus "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=2700
+                 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus.scenes"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/menus" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+set_tests_properties(osp_menus PROPERTIES SKIP_REGULAR_EXPRESSION "osp_menus: skipped, " TIMEOUT 1800)
 
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
