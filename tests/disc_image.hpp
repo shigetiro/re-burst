@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The player's disc for the tests that read it (osp_adx_disc and osp_prs_disc): the first regular file
+// The player's disc for the tests that read it (osp_adx_disc, osp_prs_disc, osp_ninja_disc): the first regular file
 // in a folder that sonarlib's formats/disc reads as a GameCube image of GPOE8P, read in place.
 #pragma once
 

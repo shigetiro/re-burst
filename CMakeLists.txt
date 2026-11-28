@@ -300,6 +300,13 @@ add_test(NAME osp_import_cipher COMMAND osp_import_test cipher)
 add_test(NAME osp_import_disc COMMAND osp_import_test disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P"
          "${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_import_disc")
 set_tests_properties(osp_import_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+# The disc's Ninja and Ginja models, relocated as the game's loaders relocate them, the .rel files by the importer's
+# reader, compiled by sonarlib's Ninja kit, with what each compile leaves out printed (tests/ninja_disc.cpp); skipped
+# (77) when decomp/orig/GPOE8P holds no image.
+add_executable(osp_ninja_disc tests/ninja_disc.cpp tests/disc_image.cpp)
+target_link_libraries(osp_ninja_disc PRIVATE osp_import_lib sonar::kit_ninja sonar::fmt_disc)
+add_test(NAME osp_ninja_disc COMMAND osp_ninja_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(osp_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 add_test(NAME osp_import_help COMMAND osp-import --help)
 set_tests_properties(osp_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: osp-import")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
