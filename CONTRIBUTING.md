@@ -65,6 +65,12 @@ Every edit has one kind:
 
 `./osp status` counts the edits by kind. `./osp check` proves that the decompilation is untouched.
 
+## Style
+
+The port's own code, in `seam/`, `adapter/` and `importer/`, follows `.clang-format`, which is sonarlib's style:
+`clang-format -i <file>`. An override and a shadow keep the form of the decomp's function or header they replace, so
+that the two compare line for line, and the `.clang-format` in `override/` and `include/` turns formatting off.
+
 ## Commits
 
 - One short line, in the imperative: "Shadow the SDK's types for the host".

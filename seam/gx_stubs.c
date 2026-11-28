@@ -43,6 +43,7 @@ static struct {
 
 #define OSP_GX_SAMPLES {{6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}}
 
+// clang-format off: the modes' fields line up across the modes.
 GXRenderModeObj GXNtsc480IntDf = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
                                   OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 GXRenderModeObj GXNtsc480Int = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
@@ -53,6 +54,7 @@ GXRenderModeObj GXMpal480IntDf = {VI_TVMODE_MPAL_INT, 640, 480, 480, 40, 0, 640,
                                   OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 GXRenderModeObj GXPal528IntDf = {VI_TVMODE_PAL_INT, 640, 528, 528, 40, 23, 640, 528, VI_XFBMODE_DF, 0, 0,
                                  OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
+// clang-format on
 
 // --- Arithmetic ---------------------------------------------------------------------------------------------------
 

@@ -180,8 +180,7 @@ sl_result convert_text_table(void* user, const void* const* inputs, const size_t
     return sl_import_write(out, enciphered.data(), enciphered.size());
 }
 
-sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes,
-                                   sl_import_output* out) {
+sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     std::string error;
     Bytes plain;
     Bytes host;

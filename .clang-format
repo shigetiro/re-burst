@@ -1,0 +1,15 @@
+# The style of the port's own code, sonarlib's: the seams, the adapter and the importer follow it.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlwaysBreakTemplateDeclarations: Yes
+IndentPPDirectives: None
+SortIncludes: Never
+FixNamespaceComments: true
+SpacesBeforeTrailingComments: 1
