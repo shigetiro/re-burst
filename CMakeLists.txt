@@ -3,6 +3,9 @@
 # fetched at the commit pinned below, or taken from a checkout given as SONARLIB_DIR.
 cmake_minimum_required(VERSION 3.28)
 project(osp LANGUAGES C CXX)
+# No file of the port is a C++ module. From CMake 3.28 each C++20 file is scanned for one, which costs a step a file and
+# on Ninja 1.13.2 stops the build on an assertion over the scans' dependency files.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(SONARLIB_DIR "" CACHE PATH "A sonarlib checkout to build against instead of the pinned commit (empty: fetch it)")
 set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${SONARLIB_DIR}" CACHE PATH "" FORCE)
@@ -130,6 +133,8 @@ add_library(osp_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
 target_include_directories(osp_avetcp_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
 add_test(NAME osp_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_avetcp_layout)
+# The layout tests build in the build's own tree, which takes one build at a time.
+set_tests_properties(osp_sdk_layout osp_musyx_layout osp_avetcp_layout PROPERTIES RESOURCE_LOCK osp_build_tree)
 # The game's own network calls on the kit, on the loopback (sonarlib's docs/steps/pso-12.md): its sockets, its set-up
 # and its packets' cipher, compiled as the game's units are, with the port's overrides, and the units under them, its
 # task tree, its heaps and its allocator; tests/net_rest_of_game.cpp stands in for the rest of the game they call.
