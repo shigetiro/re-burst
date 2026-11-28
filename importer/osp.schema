@@ -135,3 +135,75 @@ struct DrawLineGroup size 0xC type "DrawLineGroup"
     ptr  keys               0x04 -> DrawLineKey [by key_count]     # TAdDrawLineCtrl.cpp:215
     ptr  lines              0x08 -> DrawLineRecord [by key_count]  # TAdDrawLineCtrl.cpp:207
 end
+
+# ---- Ninja's resources (importer/ninja.cpp) ----
+# A chunk's body, which read_ninja_chunk and load_nj_chunk_model_resource read in place and relocate by its POF0
+# (ScreenSpriteDraw.cpp:326-453, TextureLoad.cpp:478-595), its root at its first byte: an NJCM's NJS_OBJECT, an NJTL's
+# NJS_TEXLIST and an NMDM's NJS_MOTION (LoadBinModelSub, BmlResource.cpp:468-490; LoadBinMotion, :492-511).
+
+# A chunk model's two lists (pso/system/NinjaTypes.h). Each list's length is its chunks' and only the Ninja kit can
+# read it (sl_ninja_chunk_list_size); importer/ninja.cpp then puts each in the host's order with
+# sl_ninja_chunk_list_to_host, chunk by chunk, so the walker's swap of the words here is replaced.
+struct NjsCnkModel size 0x18 type "NJS_CNK_MODEL"
+    ptr  vertex_list        0x00 -> u32 [call ninja_vertex_list]   # ChunkModelDraw.cpp:753-754
+    ptr  polygon_list       0x04 -> s16 [call ninja_polygon_list]  # ChunkModelDraw.cpp:773
+    f32  center[3]          0x08        # the maker's blend, TCMCharacter.cpp:861-863
+    f32  r                  0x14        # TOExplosiveMachine.cpp:126
+end
+
+# A node of an NJCM's tree (pso/system/NinjaTypes.h). The files hold 0x34 bytes a node: quat_w, which the game reads
+# only with evalflags 0x400 (MotionContext.cpp:322-337), is in none of them, and no node on the disc sets 0x400.
+struct NjsChunkObject size 0x34 type "NJS_OBJECT"
+    u32  evalflags          0x00        # MotionContext.cpp:313-351
+    ptr  chunk_model        0x04 -> NjsCnkModel                   # draw_chunk_model, TBoss7BreakUp.cpp:202
+    f32  pos[3]             0x08        # MotionContext.cpp:315-317
+    s32  ang[3]             0x14        # MotionContext.cpp:329-331
+    f32  scl[3]             0x20        # MotionContext.cpp:349-351
+    ptr  child              0x2C -> NjsChunkObject
+    ptr  sibling            0x30 -> NjsChunkObject                # TBoss2Mine.cpp:188
+end
+
+# One texture of an NJTL (pso/render/GinjaMaterialState.h): its name, which load_texture_list finds in the GVM, and
+# the texture the load sets, 0 in the files (psoLoadTexture.cpp:80-95).
+struct NjsTexName size 0xC type "NJS_TEXNAME"
+    ptr  filename           0x00 -> string                         # psoLoadTexture.cpp:91
+    u32  attr               0x04        # GinjaTextureEntryCopy.cpp:11
+    u32  texaddr            0x08        # set by the load; TObjEneRe2Flower_Render.cpp:51-53
+end
+
+# An NJTL's root (pso/system/NinjaTypes.h).
+struct NjsTexList size 8 type "NJS_TEXLIST"
+    u32  nbTexture          0x04        # TextureListRelease.cpp:10
+    ptr  textures           0x00 -> NjsTexName [by nbTexture]
+end
+
+# A motion's row for a node, with two channels of keys or three (NJS_MDATA2, pso/system/NinjaTypes.h; NJS_MDATA3,
+# importer/walk_roots.h): the channels' keys, then their counts, which the game steps by set_motion_row_stride and reads
+# by channel (MotionContext.cpp:115-134; MotionSampling.cpp:85-121). The channels are a position, an angle or a
+# quaternion, and a scale, in that order (MotionContext.cpp:255-270), and a key's words only importer/ninja.cpp's
+# count knows from the motion's type.
+struct NjsMData2 size 0x10 type "NJS_MDATA2"
+    u32  nb[2]              0x08        # MotionSampling.cpp:85
+    ptr  p[2]               0x00 -> u32 [call ninja_motion_keys]   # TObjMotion.cpp:449-452
+end
+
+struct NjsMData3 size 0x18 type "NJS_MDATA3"
+    u32  nb[3]              0x0C        # MotionSampling.cpp:85
+    ptr  p[3]               0x00 -> u32 [call ninja_motion_keys]
+end
+
+# An NMDM's root (pso/system/NinjaTypes.h), with its rows of two channels or three: inp_fn without its interpolation
+# bits 0xC0 is the count (MotionContext.cpp:143,149). Its rows, one a node, run up to the first keys or the body's end.
+struct NjsMotion2 size 0xC type "NJS_MOTION"
+    ptr  mdata              0x00 -> NjsMData2 [extent]             # MotionContext.cpp:144
+    u32  nbFrame            0x04        # MotionContext.cpp:145
+    u16  type               0x08        # MotionContext.cpp:146
+    u16  inp_fn             0x0A        # MotionContext.cpp:143,149
+end
+
+struct NjsMotion3 size 0xC type "NJS_MOTION"
+    ptr  mdata              0x00 -> NjsMData3 [extent]
+    u32  nbFrame            0x04
+    u16  type               0x08
+    u16  inp_fn             0x0A
+end

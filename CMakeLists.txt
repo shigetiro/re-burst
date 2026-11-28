@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG bd8ab349c1cfbd06d5771535b701e5848b8a970e
+    GIT_TAG fdf8a5ea56a79599eaf4cf9b525ae6dd9d51b564
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -105,6 +105,14 @@ add_test(NAME osp_boot
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
 set_tests_properties(osp_boot PROPERTIES SKIP_REGULAR_EXPRESSION "osp_boot: skipped, " TIMEOUT 1800)
+# The character maker: osp_port --headless twice through the maker to a character saved, with tests/menus_input.txt's
+# presses, the same line and card both times; and once to tick 3040, before the confirmation's press at retrace 6100,
+# whose card's PSO_CHARACTER the save then changed.
+add_test(NAME osp_maker
+         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=3200 -DBEFORE=3040
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/maker_test.cmake")
+set_tests_properties(osp_maker PROPERTIES SKIP_REGULAR_EXPRESSION "osp_maker: skipped, " TIMEOUT 1800)
 find_file(OSP_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT OSP_LAVAPIPE_ICD)
     set(OSP_LAVAPIPE_ICD "")
@@ -124,11 +132,12 @@ add_test(NAME osp_goldens
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(osp_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "osp_goldens: skipped, " TIMEOUT 1800)
-# The menus' goldens: the same, with tests/menus_input.txt's presses past the title to the character select:
-# tests/menus.scenes's title menu, game mode and character select.
+# The menus' goldens: the same, with tests/menus_input.txt's presses past the title through the character maker:
+# tests/menus.scenes's title menu, game mode, character select, the maker's pages, its confirmation and the episode
+# select.
 add_test(NAME osp_menus
          COMMAND "${CMAKE_COMMAND}" -DNAME=osp_menus "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
-                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=2700
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=3200
                  "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus.scenes"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/menus" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
@@ -163,12 +172,16 @@ add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 # game's PRS decoder, through the window the port gives each thread, reads what formats/prs reads and writes
 # (tests/game_prs.cpp). Each checks streams written by the test, and with the player's disc in decomp/orig/GPOE8P, the
 # disc's own files, read through formats/disc (tests/disc_image.cpp): three for ADX (osp_adx_disc) and all 53 PRS
-# files (osp_prs_disc), each skipped without it.
+# files (osp_prs_disc), each skipped without it. With the disc too, the game's two Ninja relocators, with the port's
+# overrides, read each BML the importer converts as the console's bytes read (tests/game_ninja.cpp,
+# osp_ninja_bml_disc), and relocate_data_block_pointers each class's shape samples (osp_ninja_shapes_disc); formats/afs
+# writes each AFS archive of the disc again to its bytes, and read_ninja_chunk reads the maker's preview samples from
+# the archive the importer converts as the console's bytes read (osp_ninja_afs_disc).
 add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
-               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/disc_image.cpp)
+               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/disc_image.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs)
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs osp_import_lib)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
 add_test(NAME osp_formats COMMAND osp_game_test formats)
@@ -179,7 +192,12 @@ add_test(NAME osp_adx_disc COMMAND osp_game_test adx_disc "${CMAKE_CURRENT_SOURC
 set_tests_properties(osp_adx PROPERTIES TIMEOUT 60)
 add_test(NAME osp_prs COMMAND osp_game_test prs)
 add_test(NAME osp_prs_disc COMMAND osp_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-set_tests_properties(osp_adx_disc osp_prs_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+add_test(NAME osp_ninja_bml_disc COMMAND osp_game_test ninja_bml_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME osp_ninja_shapes_disc COMMAND osp_game_test ninja_shapes_disc
+                                            "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME osp_ninja_afs_disc COMMAND osp_game_test ninja_afs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(osp_adx_disc osp_prs_disc osp_ninja_bml_disc osp_ninja_shapes_disc osp_ninja_afs_disc
+                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
@@ -279,18 +297,20 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp"
      CONTENT "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace osp_import {\nextern const char release_text[];\nconst char release_text[] = R\"osp(@osp_release_text@)osp\";\n} // namespace osp_import\n"
      @ONLY)
 add_library(osp_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp importer/cipher.cpp
-            importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/bml.cpp importer/integrity.cpp
-            importer/import.cpp "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
+            importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/ninja.cpp importer/bml.cpp
+            importer/afs.cpp importer/integrity.cpp importer/import.cpp
+            "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
 target_include_directories(osp_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
 target_include_directories(osp_import_lib PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_compile_features(osp_import_lib PUBLIC cxx_std_20)
-target_link_libraries(osp_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::kit_ninja sonar::core)
+target_link_libraries(osp_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja sonar::core)
 # The console layouts of the structures it converts, against the game's own types, which the decompilation's headers
 # declare, and the roots the game reads as untyped pointers (importer/walk_roots.h).
 sonar_add_schema(osp_import_lib importer/osp.schema PREFIX osp LANGUAGE CXX
                  INCLUDES pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
                           pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
-                          pso/ui/frontend/TAdDrawLineTask.h walk_roots.h)
+                          pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h pso/render/GinjaMaterialState.h
+                          walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
 if(TARGET OSP_rewrite)
     add_dependencies(osp_import_lib OSP_rewrite)

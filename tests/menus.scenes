@@ -1,8 +1,17 @@
 # The menus' goldens (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys
 # hold every value its line gives, in hex. The frames are tests/menus_input.txt's; a frame is two retraces. The
 # character select draws its plates, whose constructor override/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp writes.
+# The maker's scenes, in the main menu's phase 5, and the episode select's, in phase 6, show the game's 2D only: its
+# models' draws reach GX's stubs until step 17.
 title_menu phase=a frame=32f
 offline_game phase=a frame=366
 game_mode phase=a frame=3e8
 character_select phase=a frame=4b0
 create_character phase=a frame=514
+class_select phase=5 frame=5dc
+hucaseal phase=5 frame=6a4
+creation_menu phase=5 frame=6fe
+head phase=5 frame=73a
+character_name phase=5 frame=992
+confirmation phase=5 frame=bb8
+episode_select phase=6 frame=c4e

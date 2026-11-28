@@ -266,8 +266,8 @@ class Import {
         std::fprintf(log_, "osp-import: of the disc's %zu files, %u left for later steps and %u left out",
                      files_.size(), result_.left_later, result_.left);
         if (result_.unconverted != 0)
-            std::fprintf(log_, "; %u left out for want of their converters (--leave-out-unconverted)",
-                         result_.unconverted);
+            std::fprintf(log_, "; %u left out for want of %s (--leave-out-unconverted)", result_.unconverted,
+                         result_.unconverted == 1 ? "its converter" : "their converters");
         std::fprintf(log_, "\n");
         for (const Rule& rule : rules()) {
             const auto it = per_rule_.find(&rule);

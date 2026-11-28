@@ -207,15 +207,29 @@ struct BmlMember {
     // The record's rawSize as read. Only a compressed archive's is read (BmlResource.cpp:227,230), and write_bml
     // writes the member's decompressed size there; an uncompressed archive's is written back as read.
     uint32_t raw_size;
+    // The record's size as read: the member's bytes in the archive, compressed when the archive is. write_bml writes
+    // the size of the bytes it stores.
+    uint32_t size;
     Bytes data;    // the member, decompressed when the archive is compressed
     Bytes texture; // a small archive's model's textures, as the disc holds them, PRS-compressed GVM; may be empty
 };
 
+// The game's two readers of a BML, which step from member to member differently.
+enum class BmlReader {
+    // BmlResource's constructor, kinds 1 and 5 (BmlResource.cpp:578-735): each member aligned to 32 bytes when the
+    // header's small flag is set and to 2,048 when it is not, and a small archive's model followed by its textures.
+    constructor,
+    // LoadBmlExec, kind 6, the maker's pl?nj.bml (BmlResource.cpp:152-358): each member in whole sectors of 2,048
+    // bytes, whatever the small flag says, and no textures among them: it reads each model's from its own .gvm.
+    sectors,
+};
+
 struct Bml {
     // The header before its records, kept as the console's bytes: byte 8 the compression, 0x50 for PRS, and byte 9
-    // the small flag, which aligns the members to 32 bytes instead of 2,048 (BmlArchiveHeader, BmlResource.h).
+    // the small flag (BmlArchiveHeader, BmlResource.h).
     uint8_t head[0x40];
-    std::vector<BmlMember> members; // the models, then the motions
+    BmlReader reader = BmlReader::constructor; // the reader that steps through the members
+    std::vector<BmlMember> members;            // the models, then the motions
 };
 
 inline constexpr size_t bml_record_size = 0x40;
@@ -224,19 +238,87 @@ inline constexpr uint8_t bml_compressed_prs = 0x50;
 // of 2,048 bytes (BmlResource.cpp:623).
 inline size_t bml_header_size(size_t members) { return ((members + 1) * bml_record_size + 0x7FF) / 0x800 * 0x800; }
 
-// A BML archive as BmlResource's constructor reads it (BmlResource.cpp:578-704), its records' fields in the given
-// order, for a descriptor's model and motion counts: the members one after the other from the header's end, each
-// aligned as the small flag says, and after a small archive's model whose record gives a texSize, that many bytes of
-// textures. The constructor reads them only when the model has a texture list, which only the model's own bytes
-// tell; every model of a small archive with a texSize is taken to have one. false, with error set, for an archive
-// shorter than its header or a member, or a compressed member that does not decode to its record's rawSize.
-bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motions, Order order, Bml& out,
-              std::string& error);
+// A BML archive as reader reads it, its records' fields in the given order, for a descriptor's model and motion
+// counts: the members one after the other from the header's end, each aligned as the reader steps. For the
+// constructor, after a small archive's model whose record gives a texSize, that many bytes of textures follow. The
+// constructor reads them only when the model has a texture list, which only the model's own bytes tell; every model
+// of a small archive with a texSize is taken to have one. false, with error set, for an archive shorter than its
+// header or a member, a compressed member that does not decode to its record's rawSize, or a texSize in an archive
+// LoadBmlExec reads.
+bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motions, BmlReader reader, Order order,
+              Bml& out, std::string& error);
 // The archive the game reads for bml: the header, the records' fields in the given order, with size, rawSize and
 // texSize written for the members, and each member, compressed again when the archive is, then its textures, each
-// aligned as the small flag says. models is the count read_bml was given. false, with error set, for a member too
-// large for a record's size, a texture of a motion or of an archive that is not small, or a failed compression.
+// aligned as bml's reader steps. models is the count read_bml was given. false, with error set, for a member too
+// large for a record's size, a texture of a motion, of an archive that is not small or of one LoadBmlExec reads, or
+// a failed compression.
 bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::string& error);
+
+// bml.ninja: a BML that BmlResource's constructor reads. bml-sector.ninja: one that LoadBmlExec reads, pl?nj.bml.
+// Each member's Ninja chunks that its reader reads are laid out for the host (host_ninja_chunks), and the archive is
+// written again with its records' fields in the host's order, as both readers read them natively, and the host's
+// sizes. The members' count is the header's big-endian word at byte 4, as the disc's tools wrote it; the game takes
+// it from the resource's descriptor (BmlResource.cpp:590-591). A converter refuses an archive its reader would read
+// otherwise than the console's: a model whose textures follow it with no texture list among the chunks the reader
+// reads, a motion in a compressed archive LoadBmlExec reads (it stores the motion past its motions, :282), or a member
+// that no longer fits the buffer its reader reads it into.
+sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converters' work: the archive the game reads on the host, laid out from the console's file for reader.
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error);
+// The members' count of a BML of at least 8 bytes, the header's big-endian word at byte 4.
+uint32_t bml_count(const uint8_t* file);
+
+// ---- Ninja's resources (ninja.cpp) ----
+
+// One chunk of a Ninja resource, laid out for the host.
+struct NinjaChunk {
+    char tag[4];        // as stored, such as "NJCM"
+    size_t console;     // its tag's offset in the console's bytes
+    size_t console_end; // the offset just after its POF0 there
+    size_t host;        // its tag's offset in the host's bytes
+};
+
+struct NinjaChunks {
+    Bytes data;                     // the host's chunks, each its tag, its size, its body and its POF0
+    std::vector<NinjaChunk> chunks; // in their order
+};
+
+// The chunks of a Ninja resource the game reads, from the first, as LoadBinModelSub steps through a member
+// (BmlResource.cpp:468-490): each with its POF0, while a chunk starts before bound and fewer than most are read.
+// Each body is laid out at the host's sizes with importer/osp.schema's structures: an NJCM's NJS_OBJECT tree, an
+// NJTL's NJS_TEXLIST, an NMDM's NJS_MOTION, with its rows' structure and its keys' sizes from the motion's kind. Each
+// chunk list of a model is put in the host's order by the Ninja kit, and each body is written with a POF0 of its
+// host slots, which the port's relocators read (override/read_ninja_chunk.cpp,
+// override/load_nj_chunk_model_resource.cpp). false, with error set, for a chunk that passes the data, one with no
+// POF0 after it, a tag no converter knows yet, a motion of a kind the disc was not found to use, or a body that
+// fails the walk's checks.
+bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
+                       std::string& error);
+
+// rel.shape_samples: a character's shape samples, pl?smp.rel, the relocatable data the maker blends a body and a head
+// between (TCMCharacter.cpp:505-535). Its root is the sample sets, the body's and then each of the class's heads',
+// each 7 NJS_OBJECT trees, read as importer/osp.schema's NjsChunkObject with their chunk lists put in the host's order
+// as host_ninja_chunks puts them, and the file is written in the inline form in the host's order, which the port's
+// relocate_data_block_pointers reads (override/relocate_data_block_pointers.cpp), into a buffer of its size where it
+// is larger than the console's (override/load_creation_shape_rel.cpp). false, with error set, for a file read_inline
+// refuses, a root of fewer than 2 sets, or a walk that fails its checks.
+sl_result convert_shape_samples(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converter's work: the host's file from the console's.
+bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
+// ---- AFS archives (afs.cpp) ----
+
+// afs.ninja: an AFS archive each of whose members is Ninja chunks, each followed by its POF0, read from the member's
+// start, such as plZsmpnj.afs, the maker's preview samples, an NJTL and an NJCM a member (TChCrLoadReq.cpp:293-311).
+// Each member's chunks are laid out for the host (host_ninja_chunks), and the archive is written again packed, with
+// the console's first member's offset and its name table where the console's has it, each record's size the host
+// member's. false, with error
+// set, for an archive sl_afs_read refuses, members that are not packed, a member host_ninja_chunks refuses, or an
+// archive that passes AFS's 32-bit words.
+sl_result convert_afs_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converter's work: the host's archive from the console's.
+bool host_afs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- Converting ----
 
@@ -262,12 +344,10 @@ sl_result convert_screen_snapshot(void* user, const void* const* inputs, const s
 // text.pr2 and text.pr3: a text pair, inputs[0] the .pr2 and inputs[1] the .pr3, which give the host's data and its
 // split table, each enciphered with its file's seed. prs-rel.draw_line_group: AdDrawLineTask.prs, PRS-compressed
 // inline data, compressed again.
-sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes,
-                                     sl_import_output* out);
+sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_text_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
-sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes,
-                                   sl_import_output* out);
+sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 
 // ---- The integrity record (integrity.cpp) ----
 

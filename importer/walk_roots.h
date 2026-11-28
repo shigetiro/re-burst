@@ -5,6 +5,7 @@
 #ifndef OSP_IMPORT_WALK_ROOTS_H
 #define OSP_IMPORT_WALK_ROOTS_H
 
+#include "pso/system/NinjaTypes.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
 
 // A text pair's root, which load_text_resource_pair returns as void** and TLanguage reads as text_resource[0] and
@@ -15,5 +16,18 @@ struct TextResourceRoot {
 };
 static_assert(sizeof(TextResourceRoot) == 2 * sizeof(void*) && alignof(TextResourceRoot) == alignof(void*),
               "the game reads a text pair's root as two void pointers");
+
+// A motion's row for a node with three channels, a position, an angle or a quaternion and a scale, as the game reads
+// it through set_motion_row_stride (MotionContext.cpp:115-134): the decompilation names only NJS_MDATA2.
+struct NJS_MDATA3 {
+    void* p[3]; // the channels' keys
+    u32 nb[3];  // their counts
+};
+static_assert(sizeof(NJS_MDATA2) ==
+                  (2 * sizeof(void*) + 2 * sizeof(u32) + alignof(void*) - 1) / alignof(void*) * alignof(void*),
+              "set_motion_row_stride steps a row of two channels as two pointers and two counts");
+static_assert(sizeof(NJS_MDATA3) ==
+                  (3 * sizeof(void*) + 3 * sizeof(u32) + alignof(void*) - 1) / alignof(void*) * alignof(void*),
+              "set_motion_row_stride steps a row of three channels as three pointers and three counts");
 
 #endif

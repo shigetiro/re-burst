@@ -4,12 +4,13 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-The game boots to its title and draws it. `./osp play` opens a window and runs the game's own `main` from the package
-`./osp import` writes from your disc. The game boots through the logos, the trial agreement and the time set to the
-title, with its sound, and the window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on
-sonarlib's kits. Its screen draws, the 2D of the logos, the agreement and the title, reach sonarlib's renderer through
-seams on its Ninja kit, with no GX translation and no TEV interpretation. The game's 3D and its draws past the title
-wait for step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under
+The game boots to its title, and past it through the menus and the character maker to a character saved on the
+card. `./osp play` opens a window and runs the game's own `main` from the package `./osp import` writes from your disc.
+The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the window
+shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws, the
+2D of the logos, the agreement, the title, the menus and the maker, reach sonarlib's renderer through seams on its
+Ninja kit, with no GX translation and no TEV interpretation. The game's 3D, the maker's characters among it, waits for
+step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under
 Goals and Steps.
 
 ## Getting it
@@ -88,7 +89,13 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
   console's layouts back, its relocatable trees are laid out again at the host's sizes, and it imports the disc in
   `decomp/orig/GPOE8P`, when one is there;
 - with your disc, sonarlib's Ninja kit compiles the game's own models from it, relocated as the game relocates them:
-  the chunk trees of 34 files and the Ginja models of 101.
+  the chunk trees of 34 files and the Ginja models of 101;
+- with your disc, the character maker's BMLs, shape samples and AFS archive, as the importer converts them, read by
+  the game's own relocators and types as the console's bytes read, and each AFS archive of the disc written again to
+  its bytes;
+- with `osp.pkg`, the game goes through the menus and the character maker to a character saved on the card in
+  memory, never yours, the same way on two runs, with the save changing only the character's file; and twelve frames
+  of the menus and the maker are drawn on lavapipe, the same on two runs.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
@@ -111,11 +118,10 @@ file, so the next import converts only what changed. `osp.pkg` and `import-cache
 `./osp import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
 `./osp build` imports again, as that import did, whenever the importer it builds is newer than `osp.pkg`.
 
-Two of the importer's converters wait for later steps: that of `Effect_nt.rel`, the effects' Ninja models, for
-step 17, which compiles Ninja's models at import, and that of `CharaMakingMot.bml`, the character creation's motions,
-for step 16, which converts the disc's BMLs and motions. Until they are written, `import` fails on those two files and
-names them. `./osp import --leave-out-unconverted` leaves them out of the package instead. The game boots to the title
-without them: it draws the effects only in a battle, and reads the motions only once you pick a character.
+One of the importer's converters waits for a later step: that of `Effect_nt.rel`, the effects' Ninja models, for
+step 17, which compiles Ninja's models at import. Until it is written, `import` fails on that file and names it.
+`./osp import --leave-out-unconverted` leaves it out of the package instead. The game boots to the title and runs the
+character maker without it: it draws the effects only in a battle.
 
 ## Playing
 
@@ -124,10 +130,9 @@ without them: it draws the effects only in a battle, and reads the motions only 
 ./osp play
 ```
 
-`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the two files whose
-converters wait for later steps. `play` builds, then runs the game in a
-window from it. It prints where your settings file is, `settings.toml`, which keeps what you change in the overlay.
-`play` takes these options:
+`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the file whose converter
+waits for a later step. `play` builds, then runs the game in a window from it. It prints where your settings file
+is, `settings.toml`, which keeps what you change in the overlay. `play` takes these options:
 
 - `--ticks <n>`: ends the run after the game's first n frames;
 - `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
@@ -148,7 +153,10 @@ A is new, the trial's agreement and the time set: press the Up arrow, then Space
 set's first entry. The game then formats the card, keeps it with your saves as `card-a`, and goes on to the title,
 its background, rings, logo and PRESS START. Left to wait, the title plays its opening movie, which ends at once until
 step 19 reads the game's movies, and goes back to the logos. `tests/boot_input.txt` times each press as the boot test
-makes them. Past the title nothing is checked yet: the game's 3D, and its GX calls no seam takes, wait for step 17.
+makes them. Past the title, Start, OFFLINE GAME and SINGLE MODE lead to the character select, and an empty slot to the
+character maker, whose classes, pages and soft keyboard show, and whose confirmation saves the character to the card
+and opens the episode select; `tests/menus_input.txt` times each press as the maker's test makes them. The characters
+themselves, and the game's other GX calls no seam takes, wait for step 17.
 
 ## Taking the decompilation's new work
 

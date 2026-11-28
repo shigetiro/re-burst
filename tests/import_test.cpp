@@ -371,7 +371,10 @@ void first_match() {
 void rows_and_registry() {
     std::set<std::string> named;
     for (const Rule& rule : rules()) {
-        CHECK(rule.pattern != nullptr && rule.why != nullptr && rule.step == 13);
+        CHECK(rule.pattern != nullptr && rule.why != nullptr);
+        // Step 13 wrote the table; step 16 adds the character maker's archives, which it converts, and the symbol
+        // chat's presets, which it copies.
+        CHECK(rule.step == 13 || (rule.step == 16 && (rule.kind == Kind::convert || rule.kind == Kind::copy)));
         CHECK((rule.kind == Kind::convert) == (rule.recipe != nullptr));
         CHECK((rule.kind == Kind::later) == (rule.later_step != 0));
         CHECK(!rule.boot_bytes || rule.kind == Kind::later);
@@ -396,13 +399,17 @@ void rows_and_registry() {
     CHECK(find_converter("text.pr2")->inputs == Inputs::text_pair);
     CHECK(find_converter("text.pr3")->inputs == Inputs::text_pair);
     CHECK(find_converter("table.particle_param")->inputs == Inputs::file);
-    // The converters that wait for later steps: the BML archive's motions and the Ninja objects.
+    // The converter that waits for a later step: the Ninja objects of a .rel.
     std::set<std::string> waiting;
     for (const Converter& converter : converters()) {
         if (converter.convert == nullptr)
             waiting.insert(converter.recipe);
     }
-    CHECK(waiting == std::set<std::string>({"bml.motion", "rel.njs_object"}));
+    CHECK(waiting == std::set<std::string>({"rel.njs_object"}));
+    CHECK(find_converter("bml.ninja")->convert == convert_bml_ninja);
+    CHECK(find_converter("bml-sector.ninja")->convert == convert_bml_sector_ninja);
+    CHECK(find_converter("rel.shape_samples")->convert == convert_shape_samples);
+    CHECK(find_converter("afs.ninja")->convert == convert_afs_ninja);
 }
 
 void release_table() {
@@ -677,12 +684,12 @@ void bml_layer() {
         CHECK(std::memcmp(file.data() + 0x40, "model_a.nj", 10) == 0);
         CHECK(file[0x40 + 0x25] == 0x24 && file[0x40 + 0x33] == 0x30);
         Bml back;
-        REQUIRE(read_bml(file.data(), file.size(), 2, 1, order, back, error));
+        REQUIRE(read_bml(file.data(), file.size(), 2, 1, BmlReader::constructor, order, back, error));
         CHECK(same_members(bml, back));
         CHECK(back.members[0].raw_size == 3000);
         // Read as motions only, the first model's textures go unread and the next member is read from them.
         Bml wrong;
-        CHECK(!read_bml(file.data(), file.size(), 0, 3, order, wrong, error));
+        CHECK(!read_bml(file.data(), file.size(), 0, 3, BmlReader::constructor, order, wrong, error));
 
         // A large, uncompressed archive: members on 2,048-byte boundaries, rawSize kept as read.
         Bml plain{};
@@ -692,7 +699,7 @@ void bml_layer() {
         CHECK(file.size() == 0x800 + 0x800 + 0x1000);
         CHECK(load32(file.data() + 0x40 + 0x20, order) == 10);
         CHECK(load32(file.data() + 0x40 + 0x28, order) == 0x12345);
-        REQUIRE(read_bml(file.data(), file.size(), 1, 1, order, back, error));
+        REQUIRE(read_bml(file.data(), file.size(), 1, 1, BmlReader::constructor, order, back, error));
         CHECK(same_members(plain, back));
         CHECK(back.members[0].raw_size == 0x12345);
 
@@ -708,6 +715,43 @@ void bml_layer() {
         CHECK(contains(error, "more models, 3, than members, 2"));
     }
 
+    // LoadBmlExec's archive: each member in whole sectors whatever byte 9 says, and no textures among them.
+    {
+        Bml sectors{};
+        sectors.head[8] = bml_compressed_prs;
+        sectors.head[9] = 1;
+        sectors.reader = BmlReader::sectors;
+        sectors.members = {member("a.nj", 100, 8, 0), member("b.nj", 1000, 9, 0)};
+        Bytes file;
+        std::string error;
+        REQUIRE(write_bml(sectors, 2, Order::host, file, error));
+        CHECK(file.size() == 0x800 * 3);
+        CHECK(load32(file.data() + 0x40 + 0x28, Order::host) == 100);
+        Bml back;
+        REQUIRE(read_bml(file.data(), file.size(), 2, 0, BmlReader::sectors, Order::host, back, error));
+        CHECK(same_members(sectors, back));
+        CHECK(back.reader == BmlReader::sectors &&
+              back.members[1].size == load32(file.data() + 0x80 + 0x20, Order::host));
+        // The constructor steps 32 bytes in a small archive, so it reads the second member from the first's padding.
+        Bml wrong;
+        CHECK(!read_bml(file.data(), file.size(), 2, 0, BmlReader::constructor, Order::host, wrong, error));
+        Bml textured = sectors;
+        textured.members[0].texture = pattern(10, 1);
+        CHECK(!write_bml(textured, 2, Order::host, file, error));
+        CHECK(contains(error, "member 0 has textures"));
+        REQUIRE(write_bml(sectors, 2, Order::host, file, error));
+        store32(file.data() + 0x40 + 0x2C, 64, Order::host);
+        CHECK(!read_bml(file.data(), file.size(), 2, 0, BmlReader::sectors, Order::host, back, error));
+        CHECK(contains(error, "member 0 gives a texSize of 64, but LoadBmlExec reads no textures"));
+        // The header's count, and an archive too short to give it.
+        sectors.head[7] = 2;
+        REQUIRE(write_bml(sectors, 2, Order::host, file, error));
+        CHECK(bml_count(file.data()) == 2);
+        Bytes host;
+        CHECK(!host_bml(file.data(), 7, BmlReader::sectors, host, error));
+        CHECK(contains(error, "shorter than a BML header's count"));
+    }
+
     // read_bml's refusals, on the console's order.
     Bml bml{};
     bml.head[8] = bml_compressed_prs;
@@ -717,27 +761,27 @@ void bml_layer() {
     std::string error;
     REQUIRE(write_bml(bml, 1, Order::console, file, error));
     Bml out;
-    CHECK(!read_bml(file.data(), 0x7FF, 1, 1, Order::console, out, error));
+    CHECK(!read_bml(file.data(), 0x7FF, 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "shorter than its header of 2048 bytes"));
     // 32 members and the head need two sectors.
     CHECK(bml_header_size(31) == 0x800 && bml_header_size(32) == 0x1000);
-    CHECK(!read_bml(file.data(), file.size() - 0x20, 1, 1, Order::console, out, error));
+    CHECK(!read_bml(file.data(), file.size() - 0x20, 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "runs past the archive's"));
     Bytes changed = file;
     sl_store_be32(changed.data() + 0x40 + 0x20, 0xFFFFFFFFu);
-    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, Order::console, out, error));
+    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "member 0's size is negative, -1"));
     changed = file;
     sl_store_be32(changed.data() + 0x40 + 0x2C, 0x80000000u);
-    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, Order::console, out, error));
+    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "member 0's texSize is negative"));
     changed = file;
     sl_store_be32(changed.data() + 0x40 + 0x28, 499);
-    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, Order::console, out, error));
+    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "member 0 decodes to 500 bytes, not its record's rawSize of 499"));
     changed = file;
     sl_store_be32(changed.data() + 0x40 + 0x2C, 0x100000);
-    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, Order::console, out, error));
+    CHECK(!read_bml(changed.data(), changed.size(), 1, 1, BmlReader::constructor, Order::console, out, error));
     CHECK(contains(error, "member 0's textures"));
 }
 
@@ -1207,7 +1251,7 @@ const char* const boot_and_title[] = {
     "title.adx",
     "sys/boot.bin",
 };
-const char* const waiting_for_later_steps[] = {"Effect_nt.rel", "CharaMakingMot.bml"};
+const char* const waiting_for_later_steps[] = {"Effect_nt.rel"};
 
 // Whether the package holds a file the row decides.
 bool in_package(const Rule& rule) {
@@ -1294,7 +1338,7 @@ int rules_mode() {
             CHECK(rule != nullptr && rule->kind == Kind::convert && !in_package(*rule));
         }
     }
-    CHECK(waiting == 2);
+    CHECK(waiting == 1);
     return 0;
 }
 
@@ -1614,14 +1658,15 @@ void relocatable_layers(const Source& source) {
     CHECK(sl_load_be32(bml_file.data() + 4) == motions);
     CHECK(bml_file[(motions + 1) * bml_record_size] == 0);
     Bml bml;
-    const bool read = read_bml(bml_file.data(), bml_file.size(), 0, motions, Order::console, bml, error);
+    const bool read =
+        read_bml(bml_file.data(), bml_file.size(), 0, motions, BmlReader::constructor, Order::console, bml, error);
     if (!read)
         note("CharaMakingMot.bml, " + std::to_string(motions) + " motions: " + error);
     REQUIRE(read);
     Bytes written;
     CHECK(write_bml(bml, 0, Order::console, written, error));
     Bml back;
-    CHECK(read_bml(written.data(), written.size(), 0, motions, Order::console, back, error));
+    CHECK(read_bml(written.data(), written.size(), 0, motions, BmlReader::constructor, Order::console, back, error));
     CHECK(same_members(bml, back));
     // Each record's name and pads as the disc's.
     for (uint32_t i = 0; i < motions; ++i) {
@@ -1723,7 +1768,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 30);
+        CHECK(converts == 70);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         options.leave_out_unconverted = true;
@@ -1733,16 +1778,16 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 51 - converts);
-        CHECK(a.unconverted == 2);
+        CHECK(a.stats.converted == converts && a.stats.reused == 91 - converts);
+        CHECK(a.unconverted == 1);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 51);
-        if (a.stats.converted != converts || a.unconverted != 2 || a.copied != copies)
+        CHECK(a.stats.entries == copies + 91);
+        if (a.stats.converted != converts || a.unconverted != 1 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
                  std::to_string(a.copied) + " copied of " + std::to_string(copies) + ", " +
                  std::to_string(a.stats.entries) + " entries");
-        CHECK(contains(first_log.text(), "2 left out for want of their converters (--leave-out-unconverted)"));
+        CHECK(contains(first_log.text(), "1 left out for want of its converter (--leave-out-unconverted)"));
         if (!a.ok)
             note(first_log.text());
         options.package = second.c_str();
@@ -1751,7 +1796,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 51 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 91 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

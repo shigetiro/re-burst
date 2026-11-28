@@ -34,8 +34,12 @@
 // memory, the runs core refused, the textured draws drawn untextured as their texels made no texture, and the stale
 // binds --check-texels found (osp_seam.h, osp_screen_counts), the phases of main_phase_table the game's main loop
 // entered, in order ("-" for none, and "+<n>" for those past the OSP_PHASES_KEPT it keeps), and the last frame's hash
-// as 16 hex digits, 0 in a window. The process exits 0, or 1 when a submitted frame had a problem or a call failed, or
-// 2 on a usage error.
+// as 16 hex digits, 0 in a window. A headless run without --goldens then prints the card in slot A, which is in memory
+// headless, as "osp_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its name, its
+// bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16
+// hex digits; "osp_card: -" for an empty card, and "osp_card: busy" when a call of the game's on the slot is still
+// pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read or a call failed,
+// or 2 on a usage error.
 #include "osp_seam.h"
 
 #include <sonar/audio.h>
@@ -200,6 +204,56 @@ static int report(void) {
     return 1;
 }
 
+// Headless, after the run's line: the line of the card in slot A, the card in memory (the file's head). The game's
+// card code may have unmounted it, so this mounts it again, which the run's end allows. Returns 1 when the card cannot
+// be mounted or a file read, which stderr names, else 0.
+static int report_card(void) {
+    const uint32_t slot = 0; // A
+    int listed = 0;
+    sl_memcard_result result = sl_memcard_mount(slot, NULL, NULL, NULL, NULL);
+    if (result == SL_MEMCARD_BUSY) {
+        puts("osp_card: busy");
+        fflush(stdout);
+        return 0;
+    }
+    if (result != SL_MEMCARD_READY) {
+        fprintf(stderr, "osp_port: sl_memcard_mount: %s\n", sl_memcard_result_string(result));
+        return 1;
+    }
+    fputs("osp_card:", stdout);
+    for (uint32_t file_no = 0; file_no < SL_CARD_MAX_FILES; file_no++) {
+        sl_memcard_file file;
+        sl_card_dir_entry entry;
+        uint8_t* bytes;
+        uint64_t hash = 0xCBF29CE484222325u; // FNV-1a, 64 bits
+        size_t length = 0;
+        if (sl_memcard_open_slot(slot, file_no, &file) != SL_MEMCARD_READY)
+            continue; // a free slot
+        bytes = malloc(file.length != 0 ? file.length : 1u);
+        result = bytes == NULL ? SL_MEMCARD_FATAL_ERROR : sl_memcard_get_entry(slot, file_no, &entry);
+        if (result == SL_MEMCARD_READY)
+            result = sl_memcard_read(&file, bytes, file.length, 0, NULL, NULL);
+        if (result != SL_MEMCARD_READY) {
+            free(bytes);
+            fputs("\n", stdout);
+            fflush(stdout);
+            fprintf(stderr, "osp_port: the card's file %" PRIu32 ": %s\n", file_no, sl_memcard_result_string(result));
+            return 1;
+        }
+        for (uint32_t i = 0; i < file.length; i++)
+            hash = (hash ^ bytes[i]) * 0x100000001B3u;
+        free(bytes);
+        while (length < SL_CARD_NAME_MAX_LEN && entry.file_name[length] != 0)
+            length++;
+        printf(" %.*s %" PRIu32 " %" PRIu32 " %016" PRIx64, (int)length, (const char*)entry.file_name, file.length,
+               entry.time, hash);
+        listed = 1;
+    }
+    puts(listed ? "" : " -");
+    fflush(stdout);
+    return 0;
+}
+
 // Headless, at each retrace: ends the run once the runtime has begun the limit's ticks. With --goldens, stops the
 // captures there instead, once, and the main thread ends the run (serve).
 static void stop_at_limit(void* user, uint64_t retrace) {
@@ -208,8 +262,10 @@ static void stop_at_limit(void* user, uint64_t retrace) {
     (void)retrace;
     if (sl_tick_count() < tick_limit)
         return;
-    if (goldens == NULL)
-        _Exit(report());
+    if (goldens == NULL) {
+        const int code = report();
+        _Exit(report_card() | code);
+    }
     if (!stopped) {
         stopped = 1;
         sl_goldens_stop(); // serve names the scenes left
@@ -569,10 +625,14 @@ int main(int argc, char** argv) {
     }
     {
         // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window and with --goldens, and
-        // headless on the null sink. Headless, each frame is checked and hashed.
+        // headless on the null sink. Headless, each frame is checked and hashed. The screen kit's draws go into frame
+        // meshes, a quad as 6 vertices of 24 bytes: the character maker's class text draws each of its 7 lines with 40
+        // faint copies as it fades in (TChCrTagInformationStr::render), and while one class's text fades out under the
+        // next's, the page draws 10,957 quads a frame, 1.58 MB. 4 MiB holds 29,127; core's default, 1 MiB, refuses them.
         sl_render_desc desc = {SL_SIZE(sl_render_desc)};
         desc.sink = headless && goldens == NULL ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
+        desc.max_frame_mesh_bytes = 4u << 20;
         result = sl_render_init(&desc);
         if (result != SL_OK)
             return failed("sl_render_init", result);

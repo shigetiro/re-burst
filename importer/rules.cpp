@@ -38,12 +38,23 @@ const std::vector<Rule> table = {
     {"Text*.pr3", convert, "text.pr3", 0, false, 13, "the pointer table of a language's .pr2, enciphered"},
     {"AdDrawLineTask.prs", convert, "prs-rel.draw_line_group", 0, false, 13,
      "the title's line groups, compressed relocatable data"},
-    {"CharaMakingMot.bml", convert, "bml.motion", 0, false, 13, "the character maker's motions, a BML archive"},
+    // The character maker's archives (step 16a).
+    {"CharaMakingMot.bml", convert, "bml.ninja", 0, false, 16, "the character maker's motions, a BML archive"},
+    {"pl?nj.bml", convert, "bml-sector.ninja", 0, false, 16,
+     "a class's models in the maker, a BML archive LoadBmlExec reads (TCMCharacter.cpp:94-203)"},
+    {"pl?smp.rel", convert, "rel.shape_samples", 0, false, 16,
+     "a class's shape samples, which the maker blends its body and head between, relocatable Ninja objects "
+     "(TCMCharacter.cpp:465-535)"},
+    {"plZsmpnj.afs", convert, "afs.ninja", 0, false, 16,
+     "the maker's preview samples, an AFS archive of an NJTL and an NJCM a member, its partition loaded at the boot "
+     "(TCharaMaking.cpp:567) and its members read by TChCrLoadAfs (TChCrLoadReq.cpp:274-311)"},
+    {"symbolchat.dat", copy, nullptr, 0, false, 16,
+     "the symbol chat's 12 presets, read at the boot: 0x58 bytes each with no pointers, laid out alike on the host, "
+     "their words little-endian as the game's bswap_32 and bswap_16 read them (SymbolChatPreset.cpp:215-232)"},
     {"particleentry*.dat", convert, "table.particle_param", 0, false, 13, "particle parameters, ParticleParam records"},
     {"screen.bin", convert, "table.screen_snapshot", 0, false, 13, "the boss's tunnel picture, a ScreenSnapshot"},
     // Data the boot reads as bytes before step 16 converts it: copied until then.
     {"PlyMotionData.rlc", later, nullptr, 16, true, 13, "the players' motions, read whole at the boot"},
-    {"plZsmpnj.afs", later, nullptr, 16, true, 13, "the players' shared models, read whole at the boot"},
     // Compressed data that is not textures; the game reads none of it before the title.
     {"ChatSensor.prs", later, nullptr, 16, false, 13,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},

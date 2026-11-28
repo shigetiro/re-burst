@@ -1,0 +1,64 @@
+# Runs osp_port --headless from the package through the character maker to a character saved:
+#   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DSCRIPT=<menus_input.txt> -DTICKS=<n> -DBEFORE=<n>
+#         -P maker_test.cmake
+# Each run is osp_boot's (run_port.cmake), with SCRIPT's presses: the title, the offline game, a new character, its
+# class, a head, a name, and the confirmation, which saves it to the card in slot A, the card in memory. The class is
+# HUcaseal, whose shape samples need override/load_creation_shape_rel.cpp as every class's models need
+# override/read_ninja_chunk.cpp: without either, the run crashes in the maker. Two runs end at
+# TICKS, after the save. Each line must show the game's main loop entering phases 1, 10, 5 and 6 in that order: the
+# logos; the boot's scenes and the title's menus; the main menu's scene, where the character select and the maker run
+# (update_main_menu_scene); and the episode select (init_story_select_phase), which the game opens once the character
+# is saved. As osp_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit with none
+# dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included, and so
+# must their card lines. A third run ends at BEFORE, between the class's confirmation and the character's: its card's
+# PSO_CHARACTER must have other bytes and an earlier time than the first run's, and every other file must be the same,
+# so the character's confirmation saved it.
+#
+# The models' draws reach GX's stubs until step 17 compiles them, so unlike osp_boot this test does not look for the
+# stubs' lines. It prints every line. When PACKAGE names no file, as before `./osp import` has written one, it prints
+# the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
+cmake_minimum_required(VERSION 3.25)
+
+foreach(variable IN ITEMS OSP_PORT PACKAGE SCRIPT TICKS BEFORE)
+    if("${${variable}}" STREQUAL "")
+        message(FATAL_ERROR "osp_maker: ${variable} is not set")
+    endif()
+endforeach()
+if(NOT EXISTS "${PACKAGE}")
+    message("osp_maker: skipped, no package at ${PACKAGE}: ./osp import writes it")
+    return()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/run_port.cmake")
+osp_run_headless(osp_maker "run 1" "${TICKS}" first first_card errors)
+osp_run_headless(osp_maker "run 2" "${TICKS}" second second_card errors)
+osp_run_headless(osp_maker "the run to ${BEFORE}" "${BEFORE}" before before_card errors)
+message("${first_card}\n${before_card}")
+
+osp_check_line(osp_maker "${first}" 1 10 5 6)
+if(NOT first STREQUAL second)
+    message(FATAL_ERROR "osp_maker: the two runs' lines differ, so the run is not deterministic:\n${first}\n${second}")
+endif()
+if(NOT first_card STREQUAL second_card)
+    message(FATAL_ERROR "osp_maker: the two runs' cards differ, so the run is not deterministic:\n"
+                        "${first_card}\n${second_card}")
+endif()
+
+# The character file in each card line: its time and hash, and the line without it.
+set(character " PSO_CHARACTER [0-9]+ ([0-9]+) ([0-9a-f]+)")
+foreach(card IN ITEMS first_card before_card)
+    if(NOT "${${card}}" MATCHES "${character}")
+        message(FATAL_ERROR "osp_maker: the card holds no PSO_CHARACTER:\n${${card}}")
+    endif()
+    set(${card}_time "${CMAKE_MATCH_1}")
+    set(${card}_hash "${CMAKE_MATCH_2}")
+    string(REGEX REPLACE "${character}" "" ${card}_rest "${${card}}")
+endforeach()
+if(first_card_hash STREQUAL before_card_hash OR NOT first_card_time GREATER before_card_time)
+    message(FATAL_ERROR "osp_maker: the character's confirmation saved nothing to PSO_CHARACTER:\n"
+                        "${first_card}\n${before_card}")
+endif()
+if(NOT first_card_rest STREQUAL before_card_rest)
+    message(FATAL_ERROR "osp_maker: the character's confirmation changed other files than PSO_CHARACTER:\n"
+                        "${first_card}\n${before_card}")
+endif()

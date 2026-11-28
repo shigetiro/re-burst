@@ -4,8 +4,10 @@
 // osp_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order), formats (tests/game_formats.cpp,
 // osp_formats), order (tests/game_order.cpp, osp_order), heap, the game's operator new and delete on the heap seam
-// (tests/game_heap.cpp, osp_heap), adx and adx_disc (tests/game_adx.cpp, osp_adx and osp_adx_disc), and prs and
-// prs_disc (tests/game_prs.cpp, osp_prs and osp_prs_disc); the checks named _disc are given the player's disc folder.
+// (tests/game_heap.cpp, osp_heap), adx and adx_disc (tests/game_adx.cpp, osp_adx and osp_adx_disc), prs and prs_disc
+// (tests/game_prs.cpp, osp_prs and osp_prs_disc), and ninja_bml_disc, ninja_shapes_disc and ninja_afs_disc
+// (tests/game_ninja.cpp, osp_ninja_bml_disc, osp_ninja_shapes_disc and osp_ninja_afs_disc); the checks named _disc are
+// given the player's disc folder.
 #include "types.h"
 
 #include <cstdio>
@@ -27,6 +29,9 @@ int osp_check_adx();
 int osp_check_adx_disc(const char *dir);
 int osp_check_prs();
 int osp_check_prs_disc(const char *dir);
+int osp_check_ninja_bml_disc(const char *dir);
+int osp_check_ninja_shapes_disc(const char *dir);
+int osp_check_ninja_afs_disc(const char *dir);
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -45,15 +50,25 @@ int main(int argc, char **argv) {
         return osp_check_adx();
     if (std::strcmp(argv[1], "prs") == 0)
         return osp_check_prs();
-    int (*const disc_check)(const char *) = std::strcmp(argv[1], "adx_disc") == 0   ? osp_check_adx_disc
-                                            : std::strcmp(argv[1], "prs_disc") == 0 ? osp_check_prs_disc
-                                                                                    : nullptr;
-    if (disc_check != nullptr) {
+    struct DiscCheck {
+        const char *name;
+        int (*check)(const char *dir);
+    };
+    static const DiscCheck disc_checks[] = {
+        {"adx_disc", osp_check_adx_disc},
+        {"prs_disc", osp_check_prs_disc},
+        {"ninja_bml_disc", osp_check_ninja_bml_disc},
+        {"ninja_shapes_disc", osp_check_ninja_shapes_disc},
+        {"ninja_afs_disc", osp_check_ninja_afs_disc},
+    };
+    for (const DiscCheck &disc_check : disc_checks) {
+        if (std::strcmp(argv[1], disc_check.name) != 0)
+            continue;
         if (argc < 3) {
             std::fprintf(stderr, "osp_game_test: %s needs the disc's folder\n", argv[1]);
             return 2;
         }
-        return disc_check(argv[2]);
+        return disc_check.check(argv[2]);
     }
     std::fprintf(stderr, "osp_game_test: no check called %s\n", argv[1]);
     return 2;

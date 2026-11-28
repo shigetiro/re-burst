@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// BML archives' containers, as BmlResource's constructor reads them (pso/system/BmlResource.cpp:578-704): a header of
-// whole 2,048-byte sectors holding 64 bytes of its own and a record for each model and motion, then the members, PRS
-// streams when the header's byte 8 is 0x50, each aligned to 32 bytes in a small archive and to 2,048 otherwise. The
-// records' fields are importer/osp.schema's BmlArchiveEntry. The members' contents, Ninja chunks and motions, are the
-// converters' that use sonarlib's schema walker.
+// BML archives, as the game's two readers read them: BmlResource's constructor (pso/system/BmlResource.cpp:578-735)
+// and LoadBmlExec (:152-358). A header of whole 2,048-byte sectors holds 64 bytes of its own and a record for each
+// model and motion, then the members follow, PRS streams when the header's byte 8 is 0x50. The constructor aligns
+// each to 32 bytes in a small archive and to 2,048 otherwise; LoadBmlExec reads each in whole sectors. The records'
+// fields are importer/osp.schema's BmlArchiveEntry. The converters bml.ninja and bml-sector.ninja lay each member's
+// Ninja chunks out for the host (importer/ninja.cpp) and write the archive again for its reader.
 #include "osp_import.hpp"
 
 #include "osp.schema.h"
 
 #include <algorithm>
 #include <climits>
+#include <cstdint>
+#include <cstring>
 
 namespace osp_import {
 
@@ -33,8 +36,13 @@ void write_record(uint8_t* p, const BmlArchiveEntry& entry, Order order) {
 size_t align(size_t at, size_t block) { return (at + block - 1) / block * block; }
 
 bool compressed(const uint8_t* head) { return head[8] == bml_compressed_prs; }
-// BmlResource.cpp:637-641.
-size_t block_of(const uint8_t* head) { return head[9] != 0 ? 0x20 : 0x800; }
+bool small(const uint8_t* head) { return head[9] != 0; }
+// The constructor's by the small flag (BmlResource.cpp:637-641); LoadBmlExec's whole sectors (:202, :251).
+size_t block_of(const uint8_t* head, BmlReader reader) {
+    return reader == BmlReader::constructor && small(head) ? 0x20 : 0x800;
+}
+// Whether the reader reads a model's textures after it: the constructor in a small archive (:670-690).
+bool inline_textures(const uint8_t* head, BmlReader reader) { return reader == BmlReader::constructor && small(head); }
 
 // A record's s32 size, refused when negative.
 bool record_size(int32_t value, const char* what, size_t index, std::string& error, size_t& out) {
@@ -48,8 +56,8 @@ bool record_size(int32_t value, const char* what, size_t index, std::string& err
 
 } // namespace
 
-bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motions, Order order, Bml& out,
-              std::string& error) {
+bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motions, BmlReader reader, Order order,
+              Bml& out, std::string& error) {
     const size_t count = size_t{models} + motions;
     const size_t header = bml_header_size(count);
     if (size < header) {
@@ -58,9 +66,10 @@ bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motion
         return false;
     }
     std::memcpy(out.head, file, sizeof out.head);
+    out.reader = reader;
     const bool prs = compressed(out.head);
-    const size_t block = block_of(out.head);
-    const bool small = out.head[9] != 0;
+    const size_t block = block_of(out.head, reader);
+    const bool textures = inline_textures(out.head, reader);
     out.members.assign(count, BmlMember{});
     size_t at = header;
     for (size_t i = 0; i < count; ++i) {
@@ -75,6 +84,12 @@ bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motion
         if (!record_size(entry.size, "size", i, error, stored) ||
             !record_size(entry.texSize, "texSize", i, error, texture))
             return false;
+        m.size = static_cast<uint32_t>(stored);
+        if (reader == BmlReader::sectors && texture != 0) {
+            error = "member " + std::to_string(i) + " gives a texSize of " + std::to_string(texture) +
+                    ", but LoadBmlExec reads no textures in the archive";
+            return false;
+        }
         if (stored > size - at) {
             error = "member " + std::to_string(i) + ", " + std::to_string(stored) + " bytes at byte " +
                     std::to_string(at) + ", runs past the archive's " + std::to_string(size) + " bytes";
@@ -95,7 +110,7 @@ bool read_bml(const uint8_t* file, size_t size, uint32_t models, uint32_t motion
             m.data.assign(file + at, file + at + stored);
         }
         at = std::min(size, align(at + stored, block));
-        if (small && i < models && texture != 0) {
+        if (textures && i < models && texture != 0) {
             if (texture > size - at) {
                 error = "member " + std::to_string(i) + "'s textures, " + std::to_string(texture) + " bytes at byte " +
                         std::to_string(at) + ", run past the archive's " + std::to_string(size) + " bytes";
@@ -115,14 +130,15 @@ bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::st
         return false;
     }
     const bool prs = compressed(bml.head);
-    const size_t block = block_of(bml.head);
-    const bool small = bml.head[9] != 0;
+    const size_t block = block_of(bml.head, bml.reader);
+    const bool textures = inline_textures(bml.head, bml.reader);
     out.assign(bml_header_size(count), 0);
     std::memcpy(out.data(), bml.head, sizeof bml.head);
     for (size_t i = 0; i < count; ++i) {
         const BmlMember& m = bml.members[i];
-        if (!m.texture.empty() && (i >= models || !small)) {
-            error = "member " + std::to_string(i) + " has textures, which only a small archive's model holds";
+        if (!m.texture.empty() && (i >= models || !textures)) {
+            error = "member " + std::to_string(i) +
+                    " has textures, which only a small archive's model holds, for BmlResource's constructor";
             return false;
         }
         Bytes stored;
@@ -156,6 +172,159 @@ bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::st
         }
     }
     return true;
+}
+
+namespace {
+
+// resource_decompress_buffer's bytes (pso/ui/keyboard/SystemBootInit.cpp:286): BmlResource's constructor reads or
+// decompresses each member there.
+constexpr size_t decompress_buffer_size = 0x80000;
+// lobby_download_buffer's bytes (BmlResource.cpp:371-373): LoadBmlExec reads each member's whole sectors there.
+constexpr size_t sector_buffer_size = 0x40000;
+
+size_t sectors(size_t bytes) { return align(bytes, 0x800); }
+
+bool tag_is(const uint8_t* data, size_t size, const char* tag) { return size >= 4 && std::memcmp(data, tag, 4) == 0; }
+
+std::string member_text(const BmlMember& m, size_t index) {
+    const char* name = reinterpret_cast<const char*>(m.name);
+    return "member " + std::to_string(index) + ", " + std::string(name, strnlen(name, sizeof m.name)) + ",";
+}
+
+// A member's chunks laid out for the host, which reader reads alike: its m.data replaced, and the stored size checked
+// against the buffer the reader reads it into.
+bool host_member(const Bml& bml, size_t index, BmlMember& m, std::string& error) {
+    const bool prs = compressed(bml.head);
+    const std::string who = member_text(m, index);
+    NinjaChunks chunks;
+    std::string why;
+    if (tag_is(m.data.data(), m.data.size(), "NMDM")) {
+        // LoadBinMotionSub reads the first chunk (BmlResource.cpp:453-466), and LoadBinModelSub would read every one
+        // (:468-490): a member that holds only its motion reads alike as either, whichever the descriptor makes it.
+        if (bml.reader == BmlReader::sectors && prs) {
+            error = who + " a motion, is in a compressed archive LoadBmlExec reads, which stores the motion past its "
+                          "motions and never counts it read (BmlResource.cpp:282)";
+            return false;
+        }
+        if (!m.texture.empty()) {
+            error = who + " a motion, has textures after it, which BmlResource's constructor never reads";
+            return false;
+        }
+        if (!host_ninja_chunks(m.data.data(), m.data.size(), m.data.size(), 1, chunks, why)) {
+            error = who + " " + why;
+            return false;
+        }
+        if (chunks.chunks.back().console_end != m.data.size()) {
+            error = who + " a motion, holds " + std::to_string(m.data.size() - chunks.chunks.back().console_end) +
+                    " bytes after its POF0, which a model's reader would read as chunks";
+            return false;
+        }
+    } else {
+        // LoadBinModelSub reads chunks while one starts before the size it is given (:475): the constructor gives a
+        // compressed member's stored size, not its decompressed one (:658), and the disc's members were written to
+        // that, so only the chunks starting before it are read. Every other read gives the member's bytes.
+        const size_t bound = bml.reader == BmlReader::constructor && prs ? m.size : m.data.size();
+        if (!host_ninja_chunks(m.data.data(), m.data.size(), bound, SIZE_MAX, chunks, why)) {
+            error = who + " " + why;
+            return false;
+        }
+        if (chunks.chunks.empty()) {
+            error = who + " holds no chunk its reader reads";
+            return false;
+        }
+        // The constructor reads a small archive's model's textures only once it has a texture list (:670-672), which
+        // the relocator gives an NJTL or a GJTL (TextureLoad.cpp:478-595); without one it reads them as the next
+        // member.
+        bool texture_list = false;
+        for (const NinjaChunk& chunk : chunks.chunks)
+            texture_list =
+                texture_list || std::memcmp(chunk.tag, "NJTL", 4) == 0 || std::memcmp(chunk.tag, "GJTL", 4) == 0;
+        if (!m.texture.empty() && !texture_list) {
+            error = who + " has textures after it, but no texture list among the chunks the constructor reads, so it "
+                          "would read them as the next member";
+            return false;
+        }
+        if (bml.reader == BmlReader::constructor && prs) {
+            // The host's member must read the same chunks to its own stored size: each read chunk starting before it,
+            // and none after the last (:475).
+            Bytes stored;
+            if (!prs_encode(chunks.data.data(), chunks.data.size(), stored, why)) {
+                error = who + " " + why;
+                return false;
+            }
+            const size_t last = chunks.chunks.back().host;
+            if (stored.size() <= last || stored.size() > chunks.data.size()) {
+                error = who + " compresses to " + std::to_string(stored.size()) + " bytes on the host, so the " +
+                        "constructor would not read its " + std::to_string(chunks.chunks.size()) + " chunks, " +
+                        std::to_string(chunks.data.size()) + " bytes with the last at byte " + std::to_string(last);
+                return false;
+            }
+        }
+    }
+    m.data = std::move(chunks.data);
+    // Where each reader puts the member: the constructor decompresses or reads it into resource_decompress_buffer
+    // (:652-667); LoadBmlExec reads its whole sectors, compressed when the archive is, into lobby_download_buffer
+    // (:202-206) and decompresses them into alloc(rawSize) (:227).
+    if (bml.reader == BmlReader::constructor) {
+        if (m.data.size() > decompress_buffer_size) {
+            error = who + " takes " + std::to_string(m.data.size()) + " bytes on the host, more than the " +
+                    std::to_string(decompress_buffer_size) + " of resource_decompress_buffer";
+            return false;
+        }
+    } else {
+        size_t stored = m.data.size();
+        if (prs) {
+            Bytes encoded;
+            if (!prs_encode(m.data.data(), m.data.size(), encoded, why)) {
+                error = who + " " + why;
+                return false;
+            }
+            stored = encoded.size();
+        }
+        if (sectors(stored) > sector_buffer_size) {
+            error = who + " takes " + std::to_string(sectors(stored)) +
+                    " bytes of sectors on the host, more than the " + std::to_string(sector_buffer_size) +
+                    " of lobby_download_buffer";
+            return false;
+        }
+    }
+    return true;
+}
+
+sl_result convert_bml(void* user, const void* const* inputs, const size_t* sizes, BmlReader reader,
+                      sl_import_output* out) {
+    std::string error;
+    Bytes host;
+    if (!host_bml(static_cast<const uint8_t*>(inputs[0]), sizes[0], reader, host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+} // namespace
+
+uint32_t bml_count(const uint8_t* file) { return load32(file + 4, Order::console); }
+
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error) {
+    if (size < 8) {
+        error = "shorter than a BML header's count";
+        return false;
+    }
+    const uint32_t count = bml_count(file);
+    Bml bml;
+    if (!read_bml(file, size, count, 0, reader, Order::console, bml, error))
+        return false;
+    for (size_t i = 0; i < bml.members.size(); ++i)
+        if (!host_member(bml, i, bml.members[i], error))
+            return false;
+    return write_bml(bml, count, Order::host, out, error);
+}
+
+sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_bml(user, inputs, sizes, BmlReader::constructor, out);
+}
+
+sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_bml(user, inputs, sizes, BmlReader::sectors, out);
 }
 
 } // namespace osp_import

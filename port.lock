@@ -1174,6 +1174,19 @@
       "unit": "psov3/pso/render/ScreenPrimitiveDraw"
     },
     {
+      "address": ".text:0x80290250",
+      "begin": 18717,
+      "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
+      "end": 19164,
+      "file": "override/load_creation_shape_rel.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TCMCharacter.cpp",
+      "symbol": "load_creation_shape_rel__FP12TCMCharacter",
+      "text_sha256": "f7ea758f3cb650b78dc2b8cf9099de2fe0b74897b64d743c8dcf9394b10a9fe0",
+      "unit": "psov3/pso/ui/charcreate/TCMCharacter"
+    },
+    {
       "address": ".text:0x800F9990",
       "begin": 86710,
       "blob": "fd4288fbbfb4c9a547a107f6bfa78b17577c78c9",
@@ -1237,6 +1250,19 @@
       "symbol": "load_menu_font__Fv",
       "text_sha256": "2fb140b635e55b5619756c002d736a9e3f31979884ea79ebae40cdf55fc52f57",
       "unit": "psov3/pso/ui/font/TNECFontEORFunction"
+    },
+    {
+      "address": ".text:0x803DE328",
+      "begin": 12715,
+      "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
+      "end": 15503,
+      "file": "override/load_nj_chunk_model_resource.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "load_nj_chunk_model_resource",
+      "text_sha256": "88dcefc7db8b38a0c038921c273ac17ccb691e7d639900b145b7ee6007c4559b",
+      "unit": "psov3/pso/render/TextureLoad"
     },
     {
       "address": ".text:0x803E20B0",
@@ -1408,6 +1434,19 @@
       "unit": "psov3/pso/render/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x801E38A0",
+      "begin": 9014,
+      "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
+      "end": 12043,
+      "file": "override/read_ninja_chunk.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "read_ninja_chunk__FPCUcPUlPUlPvPUl",
+      "text_sha256": "721cfec2be28e573ad6fa3dc4a6069353269aa34085a38d5f4d214c7221e7b7e",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
       "address": ".text:0x80290B3C",
       "begin": 285,
       "blob": "c7d8b09299776262dc52a56e023a7f01bc941d19",
@@ -1471,6 +1510,19 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "dd2ea6dfa0a13a9b09947c8f077daa2dc07f408e37f9c0157a02e59c3fa3a3fe",
       "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x8028E6B4",
+      "begin": 18110,
+      "blob": "f6cb79d003e28796e417fa6e93a463bb41f7bcbf",
+      "end": 18854,
+      "file": "override/request_chara_making_archives.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TCharaMaking.cpp",
+      "symbol": "request_chara_making_archives__Fv",
+      "text_sha256": "00eb07bc60049883594d683246705ec551d0a60c85cb0e9ea54fcebb146b756b",
+      "unit": "psov3/pso/ui/charcreate/TCharaMaking"
     },
     {
       "address": ".text:0x8023FBBC",
@@ -1627,6 +1679,19 @@
       "symbol": "set_depth_buffer_settings_3__Fv",
       "text_sha256": "94b1383e6543cc883360ae30415edf571371d36659edb8de87749692f45395fe",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x803D7740",
+      "begin": 3544,
+      "blob": "78dbc69d519610082eb9a00e69080aed95cb796e",
+      "end": 3956,
+      "file": "override/set_motion_row_stride.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/animation/MotionContext.cpp",
+      "symbol": "set_motion_row_stride__Fl",
+      "text_sha256": "855ed31b9b67e8002c8b09a6d01ccfdf219639c9cb6612043dcfcf9646e2a190",
+      "unit": "psov3/pso/animation/MotionContext"
     },
     {
       "address": ".text:0x803D676C",

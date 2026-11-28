@@ -165,7 +165,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update
 
 ### What the overrides are
 
-There are 141 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+There are 146 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -178,7 +178,8 @@ kind; by cause they are:
 | 7 | The console's low memory and locked cache at literal addresses | 4 of them when pso-decomp spells its clocks with the SDK's names |
 | 6 | Inline vertex writes to GX's write-gather pipe | Step 17's seams |
 | 3 | MSL's 32-bit `long` in `"%lu"` and `"%010lu"` | Nothing: the host's `long` is wider |
-| 3 | The game's relocators, on the importer's layouts | Nothing |
+| 5 | The game's relocators and Ninja's two chunk readers, on the importer's layouts | Nothing |
+| 3 | Sizes and strides in the console's bytes that the host's layouts pass: Ninja's motion rows, the character maker's buffer for a class's shape samples and its archives' ADXF partition records | The motion rows' when pso-decomp writes the stride with `sizeof`; the rest never |
 | 4 | The game's `operator new` and `delete`, on its heaps | Nothing |
 | 13 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, the character select's plates written through a structure at the console's offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
@@ -273,8 +274,9 @@ repository's own files, in this order of preference:
      which the console's CPU read as they lay: `find_gvrt_texture_chunk`, `load_gvm_texture_archive`,
      `load_gvpl_palette` and `replace_gvm_texture_directory` read them big-endian.
    - The game's three relocators, `apply_rel_relocations`, `apply_pointer_relocations` and
-     `relocate_data_block_pointers`, add the data's base to a pointer-wide word, as the importer lays each relocated
-     file out for the host (point 4).
+     `relocate_data_block_pointers`, and Ninja's two chunk readers, `read_ninja_chunk` and
+     `load_nj_chunk_model_resource`, add the data's base to a pointer-wide word, as the importer lays each relocated
+     file and Ninja chunk out for the host (point 4).
    - What the console kept in low memory, where a host maps nothing, is the port's own: the core and bus clocks the
      boot left at 0x800000FC and 0x800000F8 are the SDK kit's globals (`GCRNA_SetPlaySw`,
      `SoundControlState::update_sound_frame` and the two battle timers); PRS's window at 0x80001800 is an array for
@@ -283,7 +285,10 @@ repository's own files, in this order of preference:
      (`init_disc_error_messages`).
    - Records the game sizes or steps through by the console's sizes take the host's: the texture list's block
      (`LoadPvmFileTls`), a GVM directory's names (`replace_gvm_texture_directory`), a keyboard request's arguments
-     (`ime_dispatch_request`) and the sound banks' routes (`resolve_sound_effect_bank`).
+     (`ime_dispatch_request`), the sound banks' routes (`resolve_sound_effect_bank`), a Ninja motion's rows
+     (`set_motion_row_stride`), the character maker's buffer for a class's shape samples, which two classes' files
+     pass on the host (`load_creation_shape_rel`), and the maker's archives' ADXF partition records, which begin with a
+     pointer (`request_chara_making_archives`).
    - `load_encrypted_archive_data` reads the archive's size after the load that writes it, as the console's code does,
      where C++ leaves the order of a call's arguments open.
 4. **Data from the disc is converted when it is imported.** A file the game relocates in place, its tables and texts
@@ -318,10 +323,16 @@ own form, enciphered or compressed again, in the host's order. The layers under 
 big-endian words (`importer/cipher.cpp`), PRS, the relocation tables (`importer/relocs.cpp`) and the BML container
 (`importer/bml.cpp`). `osp_import_units` checks each converter on files it writes in the console's form.
 
-Two converters wait for later steps: that of `Effect_nt.rel`, Ninja's models, for step 17, and that of
-`CharaMakingMot.bml`, the character creation's motions, for step 16. Until each is written, the import fails on its
-file and names it; `--leave-out-unconverted` leaves them out instead. The game boots to the title without them: it
-draws the effects only in a battle, and reads the motions only once the player picks a character.
+Ninja's resources, in the BMLs, the shape samples' `.rel` files and the AFS archives, are converted chunk by chunk
+(`importer/ninja.cpp`): each chunk's body laid out at the host's sizes by the schema walker, its chunk and vertex
+lists in the host's order, and a new POF0 after it for its host slots. The BMLs go through `bml.ninja`, the block
+the archive's small flag gives, or `bml-sector.ninja` for those `LoadBmlExec` reads in whole sectors; each member must
+decode to its record's rawSize, so each import checks the block. AFS archives are read and written by sonarlib's
+`formats/afs` (`importer/afs.cpp`).
+
+One converter waits for a later step: that of `Effect_nt.rel`, Ninja's models, for step 17. Until it is written, the
+import fails on its file and names it; `--leave-out-unconverted` leaves it out instead. The game boots to the title
+and runs the character maker without it: it draws the effects only in a battle.
 
 ## Files
 
@@ -334,7 +345,7 @@ draws the effects only in a battle, and reads the motions only once the player p
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
 | `importer/` | `osp-import`, as above: the rules, the release's files and SHA-1s (`disc.txt`), the converters and the layers under them, and `osp.schema`. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `osp_prs` and `osp_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `osp_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; with the package, `osp_boot`, the boot to the title headless twice, with no draw dropped, untextured or stale and no function the screen's seam takes reaching GX's stubs, `osp_window`, the window's path with its settings, `osp_goldens`, six of the title's frames drawn on lavapipe, the same on two runs (`tests/goldens.scenes`), and `osp_menus`, five frames of the menus past the title to the character select, the same way (`tests/menus.scenes`). Planned: replays, the frame-rate sweep, GPU and CPU profiles, and the goldens compared with the original running in Dolphin. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `osp_prs` and `osp_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `osp_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; `osp_ninja_bml_disc`, `osp_ninja_shapes_disc` and `osp_ninja_afs_disc`, the character maker's BMLs, shape samples and AFS archive as the importer converts them, read by the game's own relocators and types and checked against the console's bytes, skipped without the disc; with the package, `osp_boot`, the boot to the title headless twice, with no draw dropped, untextured or stale and no function the screen's seam takes reaching GX's stubs, `osp_window`, the window's path with its settings, `osp_goldens`, six of the title's frames drawn on lavapipe, the same on two runs (`tests/goldens.scenes`), `osp_maker`, the menus and the character maker headless to a character saved on the card in memory, twice with the same line and card, and once before the save, whose card the save changes, and `osp_menus`, twelve frames of the menus past the title through the maker to the episode select, the same way as `osp_goldens` (`tests/menus.scenes`). Planned: replays, the frame-rate sweep, GPU and CPU profiles, and the goldens compared with the original running in Dolphin. |
 
 ## Steps
 
