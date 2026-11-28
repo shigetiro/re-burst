@@ -817,6 +817,19 @@
       "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
+      "address": ".text:0x803E6610",
+      "begin": 17895,
+      "blob": "54b60c7fc67c86bf04bfd4e9fdc7ccfaac53bac8",
+      "end": 18128,
+      "file": "override/ime_dispatch_request.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestDownloadRequests.cpp",
+      "symbol": "ime_dispatch_request__FP10ImeRequest",
+      "text_sha256": "f11a46208ce1dbb4decfdea743b109fe101976a5facb995d1232eb0574bbc238",
+      "unit": "psov3/pso/quest/QuestDownloadRequests"
+    },
+    {
       "address": ".text:0x8007F8D0",
       "begin": 2227,
       "blob": "04b5efe2055dc42780ff559f8f8104cac9a8c68a",
@@ -841,6 +854,19 @@
       "symbol": "init_matrix_stack",
       "text_sha256": "65f39f8e9a599b2de0d7cd0096e0b21143876b436f87fdff26b450c08c48dcc9",
       "unit": "psov3/pso/render/ChunkMaterialState"
+    },
+    {
+      "address": ".text:0x800F9990",
+      "begin": 86710,
+      "blob": "fd4288fbbfb4c9a547a107f6bfa78b17577c78c9",
+      "end": 86879,
+      "file": "override/load_encrypted_archive_data.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MallocLoadFilePrc.cpp",
+      "symbol": "load_encrypted_archive_data__FPCc",
+      "text_sha256": "4fdc2736d49091f495e0bbf5177195f3900c8c029ff18cc845dcc6762fca86c2",
+      "unit": "psov3/pso/system/MallocLoadFilePrc"
     },
     {
       "address": ".text:0x803DE084",
@@ -1049,6 +1075,19 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "dd2ea6dfa0a13a9b09947c8f077daa2dc07f408e37f9c0157a02e59c3fa3a3fe",
       "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x8023FBBC",
+      "begin": 34004,
+      "blob": "29c0fe4110a83bff7570e53d6f7fbb4221222e95",
+      "end": 35318,
+      "file": "override/resolve_sound_effect_bank.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "resolve_sound_effect_bank__FP17SoundControlStatelll",
+      "text_sha256": "5c0ee5513b475ec26c55312718e797efe3f56b9ebbc655cb3a22960560ff0488",
+      "unit": "psov3/pso/audio/SoundControlState"
     },
     {
       "address": ".text:0x803E1CC4",
