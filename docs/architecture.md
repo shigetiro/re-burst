@@ -132,6 +132,29 @@ of it with `./osp update`:
 
 A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update --resolved .sl_port/update`.
 
+### What the overrides are
+
+There are 140 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+kind; by cause they are:
+
+| Overrides | Cause | What retires them |
+|---|---|---|
+| 40 `seam` | The game's draws, their state and textures, the frame, `main` and two sound-bank hooks reach sonarlib | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
+| 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
+| 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
+| 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |
+| 8 | Textures, palettes, the font and the language file read in place, in the console's formats | The textures' may become seams on `kits/ninja` in step 17; the rest never |
+| 7 | The console's low memory and locked cache at literal addresses | 4 of them when pso-decomp spells its clocks with the SDK's names |
+| 6 | Inline vertex writes to GX's write-gather pipe | Step 17's seams |
+| 3 | MSL's 32-bit `long` in `"%lu"` and `"%010lu"` | Nothing: the host's `long` is wider |
+| 3 | The game's relocators, on the importer's layouts | Nothing |
+| 4 | The game's `operator new` and `delete`, on its heaps | Nothing |
+| 12 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
+| 1 `change` | `TMovie`'s constructor | Step 19, the movies |
+
+The decompilation-side fixes that keep the match and would retire overrides are reported to pso-decomp, never made
+here.
+
 ## 64-bit and the host
 
 The game was written for a 32-bit big-endian PowerPC. The port is not a patch on the decompilation. It is this

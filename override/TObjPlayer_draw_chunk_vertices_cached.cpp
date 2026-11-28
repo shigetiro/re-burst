@@ -1,4 +1,7 @@
 // sonar-override: psov3 .text:0x803E44D4 portability
+// Where it records the cache's sizes (bit 0 of chunk_vertex_cache_flags), the original falls off its end and returns
+// what r3 last held, which no caller reads. C++ makes that path undefined, which a host's optimizer may drop, so it
+// returns 0 here. Everything else is the game's.
 s32 draw_chunk_vertices_cached(void* arg) {
     NJS_CNK_MODEL* model = (NJS_CNK_MODEL*)arg;
     ChunkCachedVertex *cache;
@@ -26,7 +29,6 @@ s32 draw_chunk_vertices_cached(void* arg) {
             }
             chunk_vertex_cache_state->index++;
         }
-        // The console returns whatever r3 held here; no caller reads the result.
         return 0;
     } else {
         if (chunk_vertex_cache_flags & 2) {
