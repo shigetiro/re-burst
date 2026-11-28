@@ -12,7 +12,8 @@ decomp/          the game's code, as pso-decomp has it; never edited
 include/         headers the port shadows, each at the include path of the one it replaces
 override/        functions the port overrides, one a file, found by their address
 seam/            the port's own units: the few names of MSL's that the game uses, in place of MSL's units, and
-                 until steps 15 and 17, GX's stubs (osp_seam); the frame, the heap and the boot (osp_boot)
+                 until step 17, GX's stubs (osp_seam); the frame, the screen's draws and their textures, the heap
+                 and the boot (osp_boot)
 adapter/         the program's main (osp_port): it starts sonarlib and the kits and runs the game's main
 importer/        osp-import, which reads the player's disc and writes the package the game reads its files from
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
@@ -54,7 +55,22 @@ The seams the adapter's run reaches, through overrides:
 
 - **The frame**, `seam/frame.c`. The game's frame begin (`begin_gx_frame`), its copy to the display
   (`copy_efb_to_framebuffer`) and its present interval (`set_present_interval`) begin one of sonarlib's frames,
-  cleared to the game's copy clear color, submit it, and pace the ticks at one a game frame.
+  cleared to the game's copy clear color, submit it, and pace the ticks at one a game frame. A draw after the copy
+  opens the next frame, as GX's goes to the EFB the copy cleared.
+- **The screen**, `seam/screen.c`. The game's 2D, the logos, the agreement, the time set, the title, its fades and
+  its debug text, is drawn on sonarlib's Ninja kit (`kits/ninja/screen.h`) on core, with no GX call and no TEV
+  stage interpreted: the overrides of the functions that drew it with `GXBegin` hand the screen their vertices, and
+  those of the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices and its one TEV
+  stage's two modes, hand it their state. They still set GX's projection and viewport, which the game reads back
+  (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
+  `osp_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `osp_goldens` checks six of
+  the frames on lavapipe.
+- **The textures**, `seam/texture.c`. The overrides of the game's texture and palette binds (`load_list_texture`,
+  `load_context_texture_obj`, `init_and_load_tlut`) hand their texels, format and palette to the seam, which makes
+  core's texture from them through sonarlib's `formats/gx` and keeps it by its texels' hash. The overrides of the
+  functions that write or free texels the game has drawn with (`copy_texture_data_and_flush`, `upload_font_glyph`,
+  `free_texture_pixels`) tell it, so a texture is made again only when its texels change. `--check-texels` hashes
+  every bind again and counts the stale ones; `osp_boot` runs with it and wants none.
 - **The heap**, `seam/heap.c`. The game's global `operator new` and `delete`, and their array forms, replace the
   process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not
   the game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap.
@@ -144,8 +160,9 @@ repository's own files, in this order of preference:
      or sets state draws nothing and logs its first call once, in the module `osp.gx`; the getters give back what
      their setters stored, and the SDK's arithmetic that sizes the game's buffers and places its labels
      (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is computed as the SDK computes
-     it. `osp_gx_stubs` checks them. The file is scaffolding: steps 15 and 17 move each file that calls GX to a seam
-     on the kits, as the port never links a GX front end, and the file goes with the last call;
+     it. `osp_gx_stubs` checks them. The file is scaffolding: step 15 moved the screen's draws, their textures and
+     their state to the seams, step 17 moves every other file that calls GX to a seam on the kits, as the port never
+     links a GX front end, and the file goes with the last call;
    - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).
      `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own network code, its sockets, its
      set-up, its protocol and its sessions, compiles as it is and calls the kit under AVE-TCP's names. No adapter is
@@ -263,7 +280,7 @@ draws the effects only in a battle, and reads the motions only once the player p
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
 | `importer/` | `osp-import`, as above: the rules, the release's files and SHA-1s (`disc.txt`), the converters and the layers under them, and `osp.schema`. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `osp_prs` and `osp_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `osp_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `osp_prs` and `osp_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `osp_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; with the package, `osp_boot`, the boot to the title headless twice, with no draw dropped, untextured or stale and no function the screen's seam takes reaching GX's stubs, `osp_window`, the window's path with its settings, and `osp_goldens`, six of the title's frames drawn on lavapipe, the same on two runs (`tests/goldens.scenes`). Planned: replays, the frame-rate sweep, GPU and CPU profiles, and the goldens compared with the original running in Dolphin. |
 
 ## Steps
 
@@ -276,10 +293,10 @@ porting rules live. Each step's generic work lands in sonarlib and its game-spec
 | 9 to 12 (done) | The middleware's kits: MusyX on `kits/musyx`, weighted skinning in core, Ninja's and Ginja's models and textures on `kits/ninja`, and AVE-TCP on `kits/avetcp` with core's network. |
 | 13 (done) | The importer, `osp-import`, which writes `osp.pkg` from the player's disc: the files the boot and the title read, each converted, copied or left out by a rule, their relocatable trees laid out again at the host's sizes. |
 | 14 (done) | The boot: `osp_port` runs the game's `main` from the package, in a window or headless, through its logos, agreement and time set to the title and its opening movie, with its sound and the pad. |
-| 15 | The title's draws: the logos' and the title's screen draws moved to seams on `kits/ninja`, so the window shows the game. |
+| 15 (done) | The title's draws: the logos' and the title's screen draws moved to seams on `kits/ninja`, so the window shows the game. |
 | 16 | The rest of the disc: every other file the game reads, its scenes, archives, tables, BMLs and motions, converted or copied. |
-| 17 | The draws: every other unit that calls GX moved to a seam on `kits/ninja` and core, the stubs deleted with the last call, and Ninja's and Ginja's models compiled at import into core models in the package. |
+| 17 | The draws: every other unit that calls GX moved to a seam on `kits/ninja` and core, with no translation layer and nothing interpreted, the stubs deleted with the last call, and Ninja's and Ginja's models compiled at import into core models in the package. With them, the measures Animal Crossing's port has: `--measure` from a pipeline list at 144 and 360 Hz, state hashes along a replay, the GPU's own time by timestamps, the instructions a tick, the profile-guided build's training, and the seam audit. |
 | 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files, and input recorded and replayed. |
 | 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`, which is neither decompiled nor loaded. |
 | 20 | Fusion: the fused multiply-adds of the units CodeWarrior built with `-fp_contract on` written as such. |
-| 21 | Against the original: goldens and replays compared with Dolphin, then interpolation, enhancements and measures. |
+| 21 | Against the original: goldens and replays compared with Dolphin, then interpolation and enhancements, each measured as step 17 measures the draws. |

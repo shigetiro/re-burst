@@ -4,11 +4,12 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-The game boots, but nothing is drawn yet. `./osp play` opens a window and runs the game's own `main` from the
-package `./osp import` writes from your disc. The game boots through the logos to the title, with its sound. Its calls
-to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its drawing calls land on stubs until
-sonarlib's renderer takes them (step 15), so the window shows only the game's clear color. What comes next is in
-[docs/architecture.md](docs/architecture.md), under Steps.
+The game boots to its title and draws it. `./osp play` opens a window and runs the game's own `main` from the package
+`./osp import` writes from your disc. The game boots through the logos, the trial agreement and the time set to the
+title, with its sound, and the window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on
+sonarlib's kits. Its screen draws, the 2D of the logos, the agreement and the title, reach sonarlib's renderer through
+seams on its Ninja kit, with no GX translation and no TEV interpretation. The game's 3D and its draws past the title
+wait for step 17. What comes next is in [docs/architecture.md](docs/architecture.md), under Steps.
 
 ## Getting it
 
@@ -77,8 +78,11 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 - the game's global `new` and `delete` take the game's heap or the host's, by the thread and the time, and give each
   block back to the heap it came from;
 - with `osp.pkg`, the game boots through its agreement and time set to the title and its opening movie the same way
-  on two runs, with its sound, and its window runs with the settings file left as it was. Without the package these
-  two are skipped;
+  on two runs, with its sound and its draws, none dropped, none left untextured and no texture stale, and no function
+  the screen's seam takes reaching GX's stubs; six of its frames, the logos, the agreement, the time set and the
+  title, are drawn on the GPU with no window, on Mesa's lavapipe, the same on two runs and none a single color; and
+  its window runs with the settings file left as it was. Without the package, or without lavapipe for the pictures,
+  these three are skipped;
 - the importer's rules decide every file of the release and its cipher is the game's, its converters give the
   console's layouts back, its relocatable trees are laid out again at the host's sizes, and it imports the disc in
   `decomp/orig/GPOE8P`, when one is there;
@@ -128,18 +132,22 @@ window from it. It prints where your settings file is, `settings.toml`, which ke
 - `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
 - `--set <key>=<value>`: a setting for this run, over the settings file. It is never saved;
 - `--virtual`: a window that shows nowhere, for the tests;
-- `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, each frame hashed, for the tests.
+- `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, each frame hashed, for the tests;
+- `--headless --ticks <n> --goldens <scenes> <dir>`: the same run on the GPU with no window, writing the frames the
+  scenes file names as pictures into `<dir>`, as `tests/goldens.scenes` names the boot's;
+- `--check-texels`: each texture the game draws has its texels hashed again at each bind, and the run's line counts a
+  bind whose texels changed without the port hearing of it as stale.
 
 The keyboard is controller 1, and each gamepad takes the next free one. On the keyboard, W A S D is the control stick,
 I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.
 F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen.
 
-Until step 15 the window shows only the game's clear color. The game runs behind it: the keys reach it, and its sound
-plays. On the first run, while the card in slot A is new, the game asks you to agree to its terms and then to set the
-clock before its title, and you cannot see either yet. About 20 seconds in, press the Up arrow, then Space, to agree;
-about two seconds later Space takes the time set's first entry. The game then formats the card, keeps it with your
-saves as `card-a`, and goes on to the title and its opening movie. `tests/boot_input.txt` times each press as the boot
-test makes them.
+The window shows the SEGA and Sonic Team logos, the middleware's logos, and on the first run, while the card in slot
+A is new, the trial's agreement and the time set: press the Up arrow, then Space, to agree, and Space takes the time
+set's first entry. The game then formats the card, keeps it with your saves as `card-a`, and goes on to the title,
+its background, rings, logo and PRESS START. Left to wait, the title plays its opening movie, which ends at once until
+step 19 reads the game's movies, and goes back to the logos. `tests/boot_input.txt` times each press as the boot test
+makes them. Past the title nothing is checked yet: the game's 3D, and its GX calls no seam takes, wait for step 17.
 
 ## Taking the decompilation's new work
 
@@ -174,8 +182,8 @@ The decompilation is never edited. Every change the port makes is one of these:
 - the raw offsets at a field and the allocations by the console's size, named by sonarlib's `layout` pass as the
   build runs.
 
-Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call
-sonarlib's systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
+Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call sonarlib's
+systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
 of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order. See
 [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
