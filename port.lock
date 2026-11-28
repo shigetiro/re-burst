@@ -141,6 +141,19 @@
       "unit": "psov3/pso/system/LaunchDol"
     },
     {
+      "address": ".text:0x801E4874",
+      "begin": 3072,
+      "blob": "400779a814d96badda4e1643c830bdc3ab6cae1d",
+      "end": 4797,
+      "file": "override/LoadPvmFileTls.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/psoLoadTexture.cpp",
+      "symbol": "LoadPvmFileTls__FPCc",
+      "text_sha256": "8fb657959d34727be7ce5124bf331b8b446c843faf43ce21aa9ecc688418c084",
+      "unit": "psov3/pso/render/psoLoadTexture"
+    },
+    {
       "address": ".text:0x8007C0CC",
       "begin": 210,
       "blob": "639d8be02eaa0a1a90a993f575ec2183b951adb2",
@@ -453,6 +466,19 @@
       "unit": "psov3/pso/render/gjSystem"
     },
     {
+      "address": ".text:0x803DDCE8",
+      "begin": 6627,
+      "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
+      "end": 6778,
+      "file": "override/bswap32_in_place.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "bswap32_in_place",
+      "text_sha256": "f92cac1c594266ba87542fb5726dd7454c9182a83db311539d3a31d11d7b0ee6",
+      "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
       "address": ".text:0x801E3EFC",
       "begin": 14196,
       "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
@@ -476,6 +502,32 @@
       "source": "src/pso/render/ScreenSpriteDraw.cpp",
       "symbol": "bswap_32__FPUl",
       "text_sha256": "ea6096cf26752e5f3402cb0271ec3e648af25afe10f13538991a3cc0a4ca57fd",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x803DE2C0",
+      "begin": 12354,
+      "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
+      "end": 12498,
+      "file": "override/bswap_u32.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "bswap_u32",
+      "text_sha256": "0f427eb71b5f0ae93b63100744006dd92aa66eddb05643c9e1506af905da343f",
+      "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x801E3CF0",
+      "begin": 12045,
+      "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
+      "end": 12174,
+      "file": "override/bswap_u32_in_place.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "bswap_u32_in_place__FPUl",
+      "text_sha256": "cd5aadbbd55450b69d74a9158e2b14308990e7e095fca651b4327650ed4a0adc",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
@@ -648,6 +700,19 @@
       "unit": "psov3/pso/ui/window/ScreenQuadDraw"
     },
     {
+      "address": ".text:0x803D9C98",
+      "begin": 4201,
+      "blob": "ed4b21ec7a7d9716f9d79c64cea228060804c683",
+      "end": 4935,
+      "file": "override/find_gvrt_texture_chunk.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MatrixStack.cpp",
+      "symbol": "find_gvrt_texture_chunk__FP14GvrTextureDescPUlPUl",
+      "text_sha256": "43b20c9f151b7a39e24a923c4cce076efd1de40e0138e7a8178c45446554e25b",
+      "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
       "address": ".text:0x801E3F44",
       "begin": 14998,
       "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
@@ -685,6 +750,32 @@
       "symbol": "gx_write_u32__Fl",
       "text_sha256": "4ed7608454efd090fefe3c50c534475a81484495b8dbea4cb3cdd2517ced4330",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x803DE084",
+      "begin": 10260,
+      "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
+      "end": 12283,
+      "file": "override/load_gvm_texture_archive.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "load_gvm_texture_archive__FPvP11NJS_TEXLIST",
+      "text_sha256": "bdd2199185b6e58495dd2ed8339ec73927e0457fc55f45c960ae45c5979ec341",
+      "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x803DAFA8",
+      "begin": 936,
+      "blob": "2d3c1cb0b62c1d7d512bed35051c01a69c93c8f6",
+      "end": 1506,
+      "file": "override/load_gvpl_palette.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaTextureHeader.cpp",
+      "symbol": "load_gvpl_palette__FP9GvplChunkP11GvplPalette",
+      "text_sha256": "37f4d33f8d0627765ef9cbd8336f979cf223a671aef7a055337232b8bc823299",
+      "unit": "psov3/pso/render/GinjaTextureHeader"
     },
     {
       "address": ".text:0x8000FD54",
@@ -856,6 +947,19 @@
       "unit": "psov3/pso/render/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x803DDDC8",
+      "begin": 7799,
+      "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
+      "end": 9263,
+      "file": "override/replace_gvm_texture_directory.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "replace_gvm_texture_directory",
+      "text_sha256": "dd2ea6dfa0a13a9b09947c8f077daa2dc07f408e37f9c0157a02e59c3fa3a3fe",
+      "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
       "address": ".text:0x803E1CC4",
       "begin": 2844,
       "blob": "38293b92f2e7b86f3037f30b421fcc546f43e120",
@@ -945,6 +1049,32 @@
       "symbol": "subtract_vector",
       "text_sha256": "b71f7f612c3215600911170f55ff3524783a0a7f6755a8df12207a70329cfd03",
       "unit": "psov3/pso/math/MatrixTransforms"
+    },
+    {
+      "address": ".text:0x803D9C60",
+      "begin": 4050,
+      "blob": "ed4b21ec7a7d9716f9d79c64cea228060804c683",
+      "end": 4199,
+      "file": "override/swap_gvrt_word.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MatrixStack.cpp",
+      "symbol": "swap_gvrt_word__FPUl",
+      "text_sha256": "7fb8ba74ab479550b05ac2b33cc50f129ee55eb0204a50b0022e35213a61c7ce",
+      "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x803DAF30",
+      "begin": 432,
+      "blob": "2d3c1cb0b62c1d7d512bed35051c01a69c93c8f6",
+      "end": 590,
+      "file": "override/swap_u32_bytes.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaTextureHeader.cpp",
+      "symbol": "swap_u32_bytes__FPUl",
+      "text_sha256": "e11f00c78208da7531f6559b8e9100c75f362c8f1ffe1df64660edecf9ba94a8",
+      "unit": "psov3/pso/render/GinjaTextureHeader"
     },
     {
       "address": ".text:0x80079074",
