@@ -34,12 +34,14 @@ unit with `main=osp_game_main`, so the game's `main` has a name of its own, for 
     build runs, in the build directory.
   - Any other change is an override, a shadowed header or a replaced unit, tagged with its kind.
 - **Only the seams call sonarlib.** The seam files and the adapter are the only code that includes sonarlib's
-  headers. A seam audit will enforce this from the step that first compiles the game's units. Five of sonarlib's
+  headers. A seam audit will enforce this from the step that first compiles the game's units. Six of sonarlib's
   headers reach the game's code without a call into one of sonarlib's systems:
   - the shadowed type headers include `sonar/legacy/types.h`;
   - `sonar::legacy` forces `sonar/legacy/compiler.h` and `sonar/legacy/libm.h` into each unit;
   - the overrides that are C fallbacks of the game's assembly include `sonar/legacy/fp.h` and `sonar/legacy/math.h`,
-    the console's instructions, as the forced headers are its compiler and its math library.
+    the console's instructions, as the forced headers are its compiler and its math library;
+  - the overrides of kind `portability` that read or write data in a given byte order include `sonar/endian.h`, whose
+    functions are all inline.
 - **Generic in sonarlib.** Whatever another GameCube game could use is built in sonarlib, never here:
   - the Dolphin SDK's glue;
   - kits for MusyX, Ninja and Ginja, and AVE-TCP (sonarlib's D55), at their boundaries; CRI's ADX and file system
@@ -129,9 +131,15 @@ repository's own files, in this order of preference:
      field, at the vtable pointer, or beyond a record declared short. `./osp build --no-layout` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
    (sonarlib's `docs/porting.md`, 64-bit and endianness):
-   - `bswap_16` and `bswap_32` turn little-endian data to and from the CPU's order: the wire's packets, the cipher's
-     and the random generator's words, and the files the Dreamcast versions left little-endian. On the console they
-     swap; here they are `sl_load_le16` and `sl_load_le32`, which do nothing on a little-endian host.
+   - `bswap_16` and `bswap_32` turn little-endian data in memory to and from the CPU's order: the wire's packets,
+     the words of the network's cipher and of `SubtractiveRng::crypt_data_be`, and the files the Dreamcast versions
+     left little-endian. On the console they swap; here they are `sl_load_le16` and `sl_load_le32`, which do nothing
+     on a little-endian host.
+   - `TLanguage::read_file_header` builds each field of a GVM header from its bytes, little-endian, and then swaps
+     it, which on the console gives the file's big-endian value. Its override reads the header big-endian.
+   - `SubtractiveRng`'s `xor_buffer` and `apply_rng_cipher` work on a buffer's 32-bit words in the CPU's order,
+     big-endian on the console. Their overrides read and write the words big-endian, so the same plain bytes give
+     the console's encrypted bytes on the disc, the card and the wire.
    - `to_le_uint16_t` and `TSocket::set_ip_address` read a native value byte by byte; their overrides give the
      console's result.
    - `TUdpSocket`'s `open` and its two `send`s keep their swaps of the ports, through `sl_bswap16`: the stack reads the
@@ -151,7 +159,7 @@ repository's own files, in this order of preference:
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run, and `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 

@@ -4,9 +4,10 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-Nothing runs yet. The build compiles the game's math library and checks the port's layout, and that each of the
-game's units finds its headers on the host. What comes next is in [docs/architecture.md](docs/architecture.md), under
-Steps.
+Nothing runs yet. The build compiles every one of the game's units and links them into one program, which starts and
+runs the game's static constructors but does not call its `main` yet. The game's calls to the Dolphin SDK, MusyX and
+its network stack land on sonarlib's kits; its drawing calls land on stubs until sonarlib's renderer takes them (step
+15). What comes next is in [docs/architecture.md](docs/architecture.md), under Steps.
 
 ## Getting it
 
@@ -21,7 +22,8 @@ You need:
 
 - CMake 3.28 or newer, Ninja, git;
 - Python 3.11 or newer, with clang's Python bindings (`clang-libs` on Arch, or `pip install libclang`);
-- a C and C++ compiler;
+- GCC or Clang, for C11 and C++20 (tested: GCC 16.2 and Clang 23.1). MSVC is not supported: sonarlib's
+  `sonar::legacy`, which compiles the game's units as CodeWarrior did, takes GCC's and Clang's extensions;
 - SDL 3.4, or the build fetches it.
 
 ## Building
@@ -29,6 +31,7 @@ You need:
 ```sh
 ./osp build
 ./osp test
+./osp gate
 ```
 
 `build` fetches what is missing and builds:
@@ -45,15 +48,27 @@ On every host the build also runs sonarlib's `layout` rewrite pass. Where the de
 at the console's raw offset, `*(u32 *)((u8 *)this + 0x10)`, it names the field there, and where it allocates a record
 by the console's size, it names the record's `sizeof`, so the code still finds its fields once they move on the host.
 `./osp build --no-layout` leaves it out and `--layout` turns it back on. Each choice stays until it is changed, and
-`test` takes the same options.
+`test` and `gate` take the same options.
 
-`test` builds and runs the gate that every change passes. It checks that:
+`./osp build --clang` and `./osp test --clang` build with Clang, in `build-clang/`, beside the default compiler's
+`build/`.
+
+`test` builds and runs the tests. They check that:
 
 - the decompilation is untouched at its pinned commit, and each edit is in place;
 - each of the game's units preprocesses on the host and reaches none of the decompilation's own C library headers;
 - with `host64`, no unit, as it compiles, still converts an address through a 32-bit integer;
 - the game's math library, MSL's, compiles and calls none of the host's math functions;
-- the game's math functions give the results they should, through the SDK's `math.h`.
+- the whole game links, with every name it uses defined, and its static constructors run;
+- the game's functions whose results depend on the CPU's byte order give the console's results;
+- the game's math functions give the results they should, through the SDK's `math.h`;
+- the layouts of the SDK's, MusyX's and the network stack's records, as the game's headers declare them, are the
+  kits';
+- every SDK function the game calls has a definition, and the game's SDK calls, its MusyX runtime and its own network
+  code, on the loopback, work on the kits;
+- the C fallbacks of the game's assembly give the assembly's results, and the drawing stubs answer as they should.
+
+`gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
 `./osp` alone lists every command.
 
@@ -92,7 +107,9 @@ The decompilation is never edited. Every change the port makes is one of these:
 - the raw offsets at a field and the allocations by the console's size, named by sonarlib's `layout` pass as the
   build runs.
 
-Each change is tagged with its kind. Only the port's seam files call sonarlib. See
+Each change is tagged with its kind. Only the port's seam files, and from step 14 its adapter, call sonarlib's
+systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
+of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order. See
 [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

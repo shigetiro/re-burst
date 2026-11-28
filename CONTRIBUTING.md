@@ -2,7 +2,31 @@
 
 ## The gate
 
-Every commit passes `./osp test`. When you move the decompilation, `./osp update` runs the gate itself.
+Every commit passes `./osp gate`: the tests built by the default compiler, then by Clang. Code that one of them
+rejects, or that links under one only, does not go in. When you move the decompilation, `./osp update` runs the gate
+itself.
+
+## The rules
+
+The reasons are in [docs/architecture.md](docs/architecture.md), The rules.
+
+- **The decompilation is never edited**, in `decomp/` or anywhere else the port builds it. What the port finds
+  wrong there goes to pso-decomp and comes back with `./osp update`.
+- **The game's code never calls sonarlib.** It calls the SDK and its middleware by their original names, which
+  sonarlib's kits define. Only the port's seams, `seam/`'s files and the overrides of kind `seam`, its adapter from
+  step 14, and its tests call sonarlib's systems.
+- **No GX translation and no TEV interpretation.** The game's drawing reaches sonarlib's renderer through kits such
+  as `kits/ninja` and through seams, never through a layer that takes the console's GX commands. GX's stubs in
+  `seam/` stand in until step 15, and the port never links a GX front end.
+- **Assembly is overridden in C.** A function that the decompilation has only in assembly gets an override that
+  follows it, written on sonarlib's instructions of the console (`sonar/legacy/fp.h`, `sonar/legacy/math.h`) and
+  checked by `osp_asm`.
+- **Addresses and offsets are the build's.** Never widen an integer that holds an address, or name a raw offset, by
+  hand: sonarlib's `host64` and `layout` passes do that as the build runs, and `--no-host64` leaves `host64` out for
+  a 32-bit target.
+- **Byte order by what is swapped.** A swap of a field of memory stays one between little-endian data and the CPU. A
+  value the game built from bytes and then swapped, and a buffer worked on in the CPU's words, are overridden to read
+  as the console does ([docs/architecture.md](docs/architecture.md), 64-bit and the host).
 
 ## Where a change goes
 
