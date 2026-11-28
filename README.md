@@ -9,7 +9,8 @@ The game boots to its title and draws it. `./osp play` opens a window and runs t
 title, with its sound, and the window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on
 sonarlib's kits. Its screen draws, the 2D of the logos, the agreement and the title, reach sonarlib's renderer through
 seams on its Ninja kit, with no GX translation and no TEV interpretation. The game's 3D and its draws past the title
-wait for step 17. What comes next is in [docs/architecture.md](docs/architecture.md), under Steps.
+wait for step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under
+Goals and Steps.
 
 ## Getting it
 

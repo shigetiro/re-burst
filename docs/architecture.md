@@ -5,6 +5,30 @@ comes from the decompilation, which the port never edits. sonarlib replaces the 
 from [sonarlib's porting guide](https://github.com/zeroz41/sonarlib/blob/master/docs/porting.md). This page says how
 they apply here.
 
+## Goals
+
+The developer set these goals on 2026-11-28. Every step works toward them:
+
+- **Playable in full.** The port is driven until the whole game plays, then compared with the original.
+- **Every draw at a seam, nothing translated.** The game's draws reach sonarlib's core through seams on `kits/ninja`
+  and core's own API. There is no GX translation layer, no TEV or lighting interpreter and no GX state layer. The
+  code at the seams is clean, accurate and precise.
+- **A more efficient pipeline, and lower CPU and GPU cost.** The draws are merged into core's retained, batched
+  pipeline structure, not drawn the way the console drew them. Each step that touches a frame measures its CPU and GPU
+  cost and drives it down.
+- **Every sonarlib feature, at parity with Animal Crossing's port.** The port takes each feature as soon as it can:
+  interpolation at any frame rate, any resolution and aspect, the post chain, texture packs, the effects and lighting,
+  the overlay's pages and replays. Each has an off switch that gives the original.
+- **64-bit as an optional pass, 32-bit kept open.** `host64` is an optional Python rewrite pass that the build runs for
+  modern 64-bit hosts. `./osp build --no-host64` leaves it out. A 32-bit build stays possible, for a later port to the
+  Sega Dreamcast or another 32-bit host.
+- **Only the overrides that are needed, and pso-decomp's updates easy to take.** Each override is here because the
+  decompilation, as it is, cannot run on the host, and it goes once pso-decomp fixes the cause (What the overrides are,
+  below). The port never edits the decompilation, so `./osp update` takes pso-decomp's new work cleanly.
+- **Clean engineering.** Each step is specified before it starts and built in order. Each change is gated on GCC and
+  Clang and committed in small commits. Generic work goes into sonarlib and game work stays here.
+- **On zkit.** The work on the decompilation's code and on the port uses zkit's tools and follows its rules.
+
 ## The layers
 
 ```
@@ -322,4 +346,4 @@ porting rules live. Each step's generic work lands in sonarlib and its game-spec
 | 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files, and input recorded and replayed. |
 | 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`, which is neither decompiled nor loaded. |
 | 20 | Fusion: the fused multiply-adds of the units CodeWarrior built with `-fp_contract on` written as such. |
-| 21 | Against the original: goldens and replays compared with Dolphin, then interpolation and enhancements, each measured as step 17 measures the draws. |
+| 21 | Against the original, then sonarlib's features: goldens and replays compared with Dolphin, then every feature sonarlib gives Animal Crossing's port brought to parity here, each with its off switch and each measured as step 17 measures the draws. A feature the port can take earlier is taken earlier. |
