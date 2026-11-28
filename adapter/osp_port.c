@@ -237,10 +237,14 @@ static sl_result start_audio(void) {
     return result;
 }
 
-// Marks the settings changed, on whichever thread applied the change: the main loop saves them.
+// Marks the settings changed, on whichever thread applied the change: the main loop saves them. A setting never
+// written to the file (SL_SETTING_TRANSIENT) changes nothing there, as the video preset does when it follows a --set
+// of one of its settings, so it marks nothing.
 static void settings_changed_watch(void* user, sl_setting setting) {
+    sl_setting_info info = {SL_SIZE(sl_setting_info)};
     (void)user;
-    (void)setting;
+    if (sl_settings_get_info(setting, &info) == SL_OK && (info.flags & SL_SETTING_TRANSIENT) != 0)
+        return;
     atomic_store(&settings_changed, 1);
 }
 
