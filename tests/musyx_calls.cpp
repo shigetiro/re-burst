@@ -3,7 +3,8 @@
 // (init_adx_audio_system), then plays a 16-bit PCM stream as PSO plays its music (GcrnaStream.cpp,
 // GcrnaStreamControl.cpp): allocated inactive, the game flushing it itself (flags 0x30000), filled with the samples
 // the game's code writes, flushed with sndStreamARAMUpdate and activated. Core os runs deterministically and core
-// audio on the null sink, a frame at a time; the test reads the mix. The test's own sonarlib calls only set up what a
+// audio on the null sink, a frame at a time; the test reads the mix. Before the stream it checks that the curve table
+// gives back a curve's whole address (override/dataGetCurve.cpp). The test's own sonarlib calls only set up what a
 // port's entry would.
 #include "musyx/runtime/musyx_internal.h"
 #include <dolphin/ai.h>
@@ -99,6 +100,15 @@ int main() {
     SND_HOOKS hooks = {hook_malloc, hook_free};
     sndSetHooks(&hooks);
     CHECK(sndInit(48, 48, 48, 4, 1, 0xC00000) == 0);
+
+    // The ADSR and curve macro commands take a curve's address back from the table as a pointer. One with every bit
+    // but the top and the low 12 set, never read, shows a read narrower than a pointer on any host: its low 32 bits,
+    // sign or zero extended, give another address.
+    void* const curve = reinterpret_cast<void*>((~uintptr_t{0} >> 1) & ~uintptr_t{0xFFF});
+    CHECK(dataInsertCurve(0x7F, curve) == 1);
+    CHECK(reinterpret_cast<void*>(dataGetCurve(0x7F)) == curve);
+    CHECK(dataGetCurve(0x7E) == 0);
+    CHECK(dataRemoveCurve(0x7F) == 1);
 
     // GcrnaStream.cpp's stream, at 32000 Hz, MusyX's mix rate, so that it plays at a pitch of 1. The game's code
     // writes its samples as 16-bit values: 384 (0x0180) for the first half and 768 (0x0300) for the second. Read in

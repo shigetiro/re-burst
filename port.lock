@@ -700,6 +700,19 @@
       "unit": "psov3/pso/math/SinCosTable"
     },
     {
+      "address": ".text:0x803AE60C",
+      "begin": 16249,
+      "blob": "3540e02b3826776ceb451c3bc50b593f635a78e8",
+      "end": 16510,
+      "file": "override/dataGetCurve.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/musyx/runtime/synthdata.c",
+      "symbol": "dataGetCurve",
+      "text_sha256": "4ef691b4ad12517931a2eb31430020d68c68357b84c790d6d73ffaebaf8674db",
+      "unit": "psov3/musyx/runtime/synthdata"
+    },
+    {
       "address": ".text:0x803C512C",
       "begin": 4564,
       "blob": "7dc2b07f2122d7d0277acdc273238f779481a530",
