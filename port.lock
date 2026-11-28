@@ -290,6 +290,19 @@
       "unit": "psov3/pso/ui/frontend/TAdEnterBaseGC"
     },
     {
+      "address": ".text:0x802C5040",
+      "begin": 4448,
+      "blob": "8c0b64a361525c5cfe2c21e02953177c5fb3c31f",
+      "end": 5317,
+      "file": "override/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdPlyChrSelPlateGC.cpp",
+      "symbol": "__ct__19TAdPlyChrSelPlateGCFP7TObjectPC17ChrSelPlateLayout",
+      "text_sha256": "d19767f927f133761250c11b3b3bd4b21cdc78d6006e11abbbdcdc7d0cb47733",
+      "unit": "psov3/pso/ui/frontend/TAdPlyChrSelPlateGC"
+    },
+    {
       "address": ".text:0x8006835C",
       "begin": 4661,
       "blob": "9aa3ff8b548ee1c7ff8433fc5c529f2a3a76488a",

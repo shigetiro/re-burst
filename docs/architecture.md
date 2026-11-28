@@ -158,7 +158,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update
 
 ### What the overrides are
 
-There are 140 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+There are 141 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -173,7 +173,7 @@ kind; by cause they are:
 | 3 | MSL's 32-bit `long` in `"%lu"` and `"%010lu"` | Nothing: the host's `long` is wider |
 | 3 | The game's relocators, on the importer's layouts | Nothing |
 | 4 | The game's `operator new` and `delete`, on its heaps | Nothing |
-| 12 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
+| 13 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, the character select's plates written through a structure at the console's offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 The decompilation-side fixes that keep the match and would retire overrides are reported to pso-decomp, never made
