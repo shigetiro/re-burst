@@ -100,14 +100,16 @@ endif()
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
          "$<TARGET_OBJECTS:osp_libm>" COMMAND_EXPAND_LISTS)
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
-# as it starts; and its functions whose results depend on the CPU's byte order give the console's
-# (tests/game_byte_order.cpp).
-add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp)
+# as it starts; its functions whose results depend on the CPU's byte order give the console's
+# (tests/game_byte_order.cpp); and those that format numbers through the host's C library give MSL's text
+# (tests/game_formats.cpp).
+add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_libm sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
+add_test(NAME osp_formats COMMAND osp_game_test formats)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})

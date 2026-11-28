@@ -115,6 +115,58 @@
       "unit": "psov3/pso/system/SubtractiveRng"
     },
     {
+      "address": ".text:0x803219AC",
+      "begin": 11253,
+      "blob": "bb85fdd547269278a3bfa1be281aea8fc4a8fd41",
+      "end": 11554,
+      "file": "override/TAdEnterSerialAccessGC_convert_serial_hex_to_decimal.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdEnterSerialAccessGC.cpp",
+      "symbol": "convert_serial_hex_to_decimal__22TAdEnterSerialAccessGCFPCc",
+      "text_sha256": "ac3adb6c9ac325114ebcba4ffe07e796c56e7be0dc15cf04a940dca66d9bdf87",
+      "unit": "psov3/pso/ui/frontend/TAdEnterSerialAccessGC"
+    },
+    {
+      "address": ".text:0x80321A24",
+      "begin": 11005,
+      "blob": "bb85fdd547269278a3bfa1be281aea8fc4a8fd41",
+      "end": 11251,
+      "file": "override/TAdEnterSerialAccessGC_hex_to_decimal_string.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdEnterSerialAccessGC.cpp",
+      "symbol": "hex_to_decimal_string__22TAdEnterSerialAccessGCFPCc",
+      "text_sha256": "a168b9a1c3018db0e249872587f80b87f3420ad965c24d17044ebf9e8d81ed2f",
+      "unit": "psov3/pso/ui/frontend/TAdEnterSerialAccessGC"
+    },
+    {
+      "address": ".text:0x8032B12C",
+      "begin": 6100,
+      "blob": "4f09d2d73edfb297a1063f597b80f0a280a7a1ff",
+      "end": 6397,
+      "file": "override/TAdEnterSerialAccessGC_serial_to_hex_string.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdEnterBaseGC.cpp",
+      "symbol": "serial_to_hex_string__22TAdEnterSerialAccessGCFPCc",
+      "text_sha256": "90f9e3c575e7eac7321ec871151556694a1fbdb0d8c06ee953c74486d8e4e6b8",
+      "unit": "psov3/pso/ui/frontend/TAdEnterBaseGC"
+    },
+    {
+      "address": ".text:0x8007F014",
+      "begin": 6104,
+      "blob": "ff0f6b15ef51f598200051a83c530bd1960b87f1",
+      "end": 6496,
+      "file": "override/TDLGraph_draw_percent_text.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TDLGraph.cpp",
+      "symbol": "draw_percent_text__8TDLGraphFff",
+      "text_sha256": "a102ba2fadde8db44a7fb4471ff114ac6be89c10d313c0e403072c9dfe85379f",
+      "unit": "psov3/pso/render/TDLGraph"
+    },
+    {
       "address": ".text:0x80115728",
       "begin": 4362,
       "blob": "941a42aa00ca95cfdac01b401d8e93b10ea87a89",
