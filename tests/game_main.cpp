@@ -1,10 +1,21 @@
 // The whole game in one program: its units with the port's overrides, the seams, its math library and sonarlib's
-// kits, linked with every name defined. It checks that much and that the game's static constructors run, as they will
-// before the port's entry (osp_link); main calls nothing of the game's and only keeps its entry, osp_game_main, in the
-// program.
-void osp_game_main(void);
+// kits, linked with every name defined. Run alone, it checks that much and that the game's static constructors run, as
+// they will before the port's entry (osp_link); main calls nothing of the game's and only keeps its entry,
+// osp_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
+// nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order).
+#include <cstdio>
+#include <cstring>
 
-int main() {
-    void (*volatile entry)(void) = osp_game_main;
-    return entry != nullptr ? 0 : 1;
+void osp_game_main(void);
+int osp_check_byte_order();
+
+int main(int argc, char **argv) {
+    if (argc < 2) {
+        void (*volatile entry)(void) = osp_game_main;
+        return entry != nullptr ? 0 : 1;
+    }
+    if (std::strcmp(argv[1], "byte_order") == 0)
+        return osp_check_byte_order();
+    std::fprintf(stderr, "osp_game_test: no check called %s\n", argv[1]);
+    return 2;
 }

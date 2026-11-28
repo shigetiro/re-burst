@@ -89,6 +89,32 @@
       "unit": "psov3/pso/system/LaunchDol"
     },
     {
+      "address": ".text:0x8007C0CC",
+      "begin": 210,
+      "blob": "639d8be02eaa0a1a90a993f575ec2183b951adb2",
+      "end": 415,
+      "file": "override/SubtractiveRng_apply_rng_cipher.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/SubtractiveRng.cpp",
+      "symbol": "apply_rng_cipher__14SubtractiveRngFPvl",
+      "text_sha256": "b4f936b660b0e2447855c29afa1dc18a49aee966e12cf3f48d61556a63fe0a62",
+      "unit": "psov3/pso/system/SubtractiveRng"
+    },
+    {
+      "address": ".text:0x8007C378",
+      "begin": 1770,
+      "blob": "639d8be02eaa0a1a90a993f575ec2183b951adb2",
+      "end": 1960,
+      "file": "override/SubtractiveRng_xor_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/SubtractiveRng.cpp",
+      "symbol": "xor_buffer__14SubtractiveRngFPvl",
+      "text_sha256": "48b5a35e1dfe7f0d76c9e210dc02b63fdba11289d09c83e3427cd7347c537fc5",
+      "unit": "psov3/pso/system/SubtractiveRng"
+    },
+    {
       "address": ".text:0x80115728",
       "begin": 4362,
       "blob": "941a42aa00ca95cfdac01b401d8e93b10ea87a89",
@@ -100,6 +126,19 @@
       "symbol": "__dt__15TItemHeapObjectFv",
       "text_sha256": "03aa62de9c88f8282f44d5433b112f045b028240f95bd17703fc91f96e051625",
       "unit": "psov3/pso/item/mag/TItemMagSub"
+    },
+    {
+      "address": ".text:0x801E4A44",
+      "begin": 4799,
+      "blob": "400779a814d96badda4e1643c830bdc3ab6cae1d",
+      "end": 5173,
+      "file": "override/TLanguage_read_file_header.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/psoLoadTexture.cpp",
+      "symbol": "read_file_header__9TLanguageFPUcP13GvmFileHeader",
+      "text_sha256": "fac4681fffae3974f893b89dc125e4a28469e9028ecc2238301cbbfd8397da75",
+      "unit": "psov3/pso/render/psoLoadTexture"
     },
     {
       "address": ".text:0x8001CD90",
