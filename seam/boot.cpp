@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The game's main and the phases it enters (sonarlib's docs/steps/pso-14.md, The entry). The game's main compiles as
+// osp_game_main (CMakeLists.txt), with C++'s linkage, as the game's headers declare it (object/base/
+// TObjCharaHelpers.h), so the C adapter reaches it through osp_game_run here. main's override records each phase it
+// enters, which the adapter prints when the run ends.
+#include "osp_seam.h"
+
+#include <atomic>
+
+// The game's main, under the name the build gives it.
+void osp_game_main(void);
+
+namespace {
+int32_t phases[OSP_PHASES_KEPT];
+// The phases entered: written by the game's thread, read by any. A phase is stored before the count that shows it.
+std::atomic<uint32_t> phase_count{0};
+} // namespace
+
+extern "C" void osp_phase_enter(int32_t phase) {
+    const uint32_t n = phase_count.load(std::memory_order_relaxed);
+    if (n < OSP_PHASES_KEPT)
+        phases[n] = phase;
+    phase_count.store(n + 1, std::memory_order_release);
+}
+
+extern "C" uint32_t osp_phases(int32_t* out, uint32_t capacity) {
+    const uint32_t n = phase_count.load(std::memory_order_acquire);
+    const uint32_t kept = n < OSP_PHASES_KEPT ? n : OSP_PHASES_KEPT;
+    for (uint32_t i = 0; i < kept && i < capacity; i++)
+        out[i] = phases[i];
+    return n;
+}
+
+extern "C" void osp_game_run(void) { osp_game_main(); }

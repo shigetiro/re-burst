@@ -13,11 +13,14 @@ The reasons are in [docs/architecture.md](docs/architecture.md), The rules.
 - **The decompilation is never edited**, in `decomp/` or anywhere else the port builds it. What the port finds
   wrong there goes to pso-decomp and comes back with `./osp update`.
 - **The game's code never calls sonarlib.** It calls the SDK and its middleware by their original names, which
-  sonarlib's kits define. Only the port's seams, `seam/`'s files and the overrides of kind `seam`, its adapter from
-  step 14, and its tests call sonarlib's systems.
+  sonarlib's kits define. Only the port's seams, `seam/`'s files and the overrides of kind `seam`, its adapter, and
+  its tests call sonarlib's systems.
+- **One main.** The adapter, `adapter/osp_port.c`, is the program's only `main` and the only code that starts
+  sonarlib and its kits. The game's `main` runs on the game thread as `osp_game_main`, and a test that needs the game
+  running runs `osp_port`.
 - **No GX translation and no TEV interpretation.** The game's drawing reaches sonarlib's renderer through kits such
   as `kits/ninja` and through seams, never through a layer that takes the console's GX commands. GX's stubs in
-  `seam/` stand in until step 16, and the port never links a GX front end.
+  `seam/` stand in until steps 15 and 17, and the port never links a GX front end.
 - **Assembly is overridden in C.** A function that the decompilation has only in assembly gets an override that
   follows it, written on sonarlib's instructions of the console (`sonar/legacy/fp.h`, `sonar/legacy/math.h`) and
   checked by `osp_asm`.

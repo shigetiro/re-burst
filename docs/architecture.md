@@ -11,8 +11,9 @@ they apply here.
 decomp/          the game's code, as pso-decomp has it; never edited
 include/         headers the port shadows, each at the include path of the one it replaces
 override/        functions the port overrides, one a file, found by their address
-seam/            the port's own units (osp_seam): the few names of MSL's that the game uses, in place of MSL's
-                 units, and until step 16, GX's stubs
+seam/            the port's own units: the few names of MSL's that the game uses, in place of MSL's units, and
+                 until steps 15 and 17, GX's stubs (osp_seam); the frame, the heap and the boot (osp_boot)
+adapter/         the program's main (osp_port): it starts sonarlib and the kits and runs the game's main
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -22,7 +23,43 @@ kits define those names on its core, and the seam files the few that no kit has.
 sonarlib, and nothing in sonarlib knows about this game.
 
 The game's `main` returns nothing, and C++ on the host would take it for the program's. The build compiles every game
-unit with `main=osp_game_main`, so the game's `main` has a name of its own, for the port's entry to call from step 14.
+unit with `main=osp_game_main`, so the game's `main` has a name of its own, which the adapter calls.
+
+## The adapter
+
+`adapter/osp_port.c` is the program's `main`, and the only file of the port that is not the game's, a seam's or an
+override's. Its options are in [README.md](../README.md), Playing. It starts sonarlib in the order Animal Crossing's
+port does:
+
+1. sonarlib; in a window, the file system with the player's directories, the settings from `settings.toml` with each
+   `--set` over them for the run, and the window system;
+2. the renderer, on the GPU in a window and on the null sink headless; the package mounted as `game:`, from the
+   importer `osp` at its version, which refuses a package from another; input; os, deterministic headless;
+3. audio, on the main thread, with MusyX's frame of 160 samples at 32,029 Hz, so the kit's `hwInit` finds it started;
+4. in a window, the window, the window's, audio's and input's settings, and sonarlib's overlay with a page of the
+   game's controls and files;
+5. the SDK kit with the console's main memory and the disc on `game:`, and the MusyX kit on the SDK's ARAM;
+6. in a window, the network kit, `kits/avetcp`, and the broadband adapter's type at EXI channel 0, device 2. Headless,
+   and on a host without sockets, the game finds no adapter;
+7. the game thread `main`, which starts the runtime at fixed ticks and runs the game's `main` (`seam/boot.cpp`,
+   `osp_game_run`). The main thread presents the frames the game submits until the window closes.
+
+The run ends at `--ticks`'s limit or when the window closes, and prints one line: the ticks, the frames, the audio
+frames mixed and those loud, the phases the game's main loop entered, and the last frame's hash headless.
+
+The seams the adapter's run reaches, through overrides:
+
+- **The frame**, `seam/frame.c`. The game's frame begin (`begin_gx_frame`), its copy to the display
+  (`copy_efb_to_framebuffer`) and its present interval (`set_present_interval`) begin one of sonarlib's frames,
+  cleared to the game's copy clear color, submit it, and pace the ticks at one a game frame.
+- **The heap**, `seam/heap.c`. The game's global `operator new` and `delete`, and their array forms, replace the
+  process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not
+  the game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap.
+  Every block goes back to the heap it lies in, whichever thread frees it. `osp_heap` checks them.
+- **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
+  the run's line; `osp_boot` checks the logos, the boot's load and the title, in order.
+- **The movie.** `TMovie::TMovie` makes no player until step 19 reads the game's SFD movies, so the movie phase ends
+  before its first frame, the game's own path for a player that failed.
 
 ## The rules
 
@@ -100,15 +137,15 @@ repository's own files, in this order of preference:
      `docs/steps/pso-7e.md`). Each that draws or sets state draws nothing and logs its first call once, in the module
      `osp.gx`; the getters give back what their setters stored, and the SDK's arithmetic that sizes the game's
      buffers and places its labels (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is
-     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 16 moves each file
-     that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
+     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: steps 15 and 17 move each
+     file that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
      call;
    - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).
      `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own network code, its sockets, its
      set-up, its protocol and its sessions, compiles as it is and calls the kit under AVE-TCP's names. No adapter is
      emulated and no packet is built: the host's sockets carry the connections. `seam/launch_dol_context.cpp` gives
      `get_launch_dol_context`, which the stack's units defined, its block in place of the console's memory at
-     `0x80003100`. The port's entry (step 14) calls `sl_avetcp_init` and gives EXI channel 0, device 2 the adapter's
+     `0x80003100`. The adapter calls `sl_avetcp_init` in a window and gives EXI channel 0, device 2 the adapter's
      type. `osp_avetcp_layout` checks the decompilation's network records against the kit's, and `osp_net` makes the
      game's own calls on the loopback;
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
@@ -157,9 +194,9 @@ repository's own files, in this order of preference:
 | `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./osp`, never by hand. |
 | `decomp/` | The decompilation, a submodule. |
 | `include/`, `override/`, `seam/` | The edits, as above. |
-| `adapter/` | Planned. The game loop's hookup, this game's kit settings and its interpolation hooks. |
+| `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run, and `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run, and `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 

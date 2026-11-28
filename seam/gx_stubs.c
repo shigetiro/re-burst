@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GX's functions and render modes that the game's units call, as stubs until step 16 moves each file that calls GX to
-// a seam on sonarlib's kits (sonarlib's docs/steps/pso-7e.md). Project OSP never links a GX front end.
+// GX's functions and render modes that the game's units call, as stubs until steps 15 and 17 move each file that calls
+// GX to a seam on sonarlib's kits (sonarlib's docs/steps/pso-7e.md and pso-14.md). Project OSP never links a GX front
+// end.
 //
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "osp.gx".
 // - A getter gives back what its setter stored, as the SDK keeps it.
+// - The copy clear is kept for the frame's seam (seam/frame.c), which clears each frame to it.
 // - Arithmetic the game's sizes and positions read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan,
 //   GXProject) is computed as the SDK computes it, written from its behavior, in the order of its operations.
 // - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
@@ -12,6 +14,8 @@
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
+
+#include "osp_seam.h"
 
 // MatrixVector.cpp's declarations: the SDK's headers lack them.
 void GXGetViewportv(f32* vp);
@@ -31,8 +35,10 @@ static struct {
     f32 viewport[6];   // left, top, width, height, near, far
     u32 copy_height;   // GXSetDispCopySrc's height as the register keeps it: (height - 1) & 0x3FF
     GXTlutRegionCallback tlut_region;
+    GXColor copy_clear; // GXSetCopyClear's color and depth, which the frame's seam clears to (osp_gx_copy_clear)
+    u32 copy_clear_z;
     GXFifoObj fifo;
-} state;
+} state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
 
 // --- The render modes ---------------------------------------------------------------------------------------------
 
@@ -199,7 +205,26 @@ GXFifoObj* GXInit(void* base, u32 size) {
     (void)base;
     (void)size;
     OSP_GX_STUB();
+    // The SDK's GXInit sets the copy clear to a dark gray and the far depth.
+    GXSetCopyClear((GXColor){64, 64, 64, 255}, 0xFFFFFF);
     return &state.fifo;
+}
+
+// The frame's seam reads it (seam/frame.c), so it is not a stub: each frame clears to it.
+void GXSetCopyClear(GXColor clear_clr, u32 clear_z) {
+    state.copy_clear = clear_clr;
+    state.copy_clear_z = clear_z & 0xFFFFFF;
+}
+
+void osp_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
+    if (rgba != NULL) {
+        rgba[0] = state.copy_clear.r;
+        rgba[1] = state.copy_clear.g;
+        rgba[2] = state.copy_clear.b;
+        rgba[3] = state.copy_clear.a;
+    }
+    if (depth != NULL)
+        *depth = state.copy_clear_z;
 }
 
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
@@ -387,10 +412,6 @@ void GXSetChanMatColor(GXChannelID chan, GXColor mat_color) {
 }
 void GXSetColorUpdate(GXBool update_enable) {
     (void)update_enable;
-    OSP_GX_STUB();
-}
-void GXSetCopyClear(GXColor clear_clr, u32 clear_z) {
-    (void)clear_clr, (void)clear_z;
     OSP_GX_STUB();
 }
 void GXSetCopyFilter(GXBool aa, const u8 sample_pattern[12][2], GXBool vf, const u8 vfilter[7]) {

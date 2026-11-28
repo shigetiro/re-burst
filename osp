@@ -21,6 +21,9 @@ usage() {
     cat <<'EOF'
 usage: ./osp <command> [arguments]
 
+  play [<option>...]             builds, then runs the game in a window from osp.pkg: osp_port's options, as
+                                 README.md lists them (--ticks <n>, --virtual, --user-dir <dir>,
+                                 --set <key>=<value>, --headless)
   build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
                                  widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
                                  names the fields it reads at the console's offsets; --host64 and --layout turn
@@ -135,6 +138,12 @@ case "$command" in
         done
         "$top/osp" test "$@"
         "$top/osp" test --clang "$@"
+        ;;
+    play)
+        # osp_port's options are its own, so the build takes none: it is the default compiler's, as configured last.
+        "$top/osp" build
+        [ -f "$top/osp.pkg" ] || die "no osp.pkg: ./osp import writes it from your disc"
+        exec "$build/osp_port" --package "$top/osp.pkg" "$@"
         ;;
     status | check | update) sl_port "$command" "$@" ;;
     show | new) sl_port "$command" "$module" "$@" ;;

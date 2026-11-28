@@ -4,10 +4,11 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-Nothing runs yet. The build compiles every one of the game's units and links them into one program, which starts and
-runs the game's static constructors but does not call its `main` yet. The game's calls to the Dolphin SDK, MusyX and
-its network stack land on sonarlib's kits; its drawing calls land on stubs until sonarlib's renderer takes them (step
-15). What comes next is in [docs/architecture.md](docs/architecture.md), under Steps.
+The game boots, but nothing is drawn yet. `./osp play` opens a window and runs the game's own `main` from the
+package `./osp import` writes from your disc. The game boots through the logos to the title, with its sound. Its calls
+to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its drawing calls land on stubs until
+sonarlib's renderer takes them (step 15), so the window shows only the game's clear color. What comes next is in
+[docs/architecture.md](docs/architecture.md), under Steps.
 
 ## Getting it
 
@@ -66,13 +67,41 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
   kits';
 - every SDK function the game calls has a definition, and the game's SDK calls, its MusyX runtime and its own network
   code, on the loopback, work on the kits;
-- the C fallbacks of the game's assembly give the assembly's results, and the drawing stubs answer as they should.
+- the C fallbacks of the game's assembly give the assembly's results, and the drawing stubs answer as they should;
+- the game's global `new` and `delete` take the game's heap or the host's, by the thread and the time, and give each
+  block back to the heap it came from;
+- with `osp.pkg`, the game boots to the title the same way on two runs, with its sound, and its window runs with the
+  settings file left as it was. Without the package these two are skipped.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
 `./osp` alone lists every command.
 
 To build against your own sonarlib checkout, set it for one command: `SONARLIB_DIR=~/src/sonarlib ./osp build`.
+
+## Playing
+
+```sh
+./osp import
+./osp play
+```
+
+`import` reads your disc in `decomp/orig/GPOE8P/` and writes `osp.pkg`, the package the game loads. `play` builds,
+then runs the game in a window from it. It prints where your settings file is, `settings.toml`, which keeps what you
+change in the overlay. `play` takes these options:
+
+- `--ticks <n>`: ends the run after the game's first n frames;
+- `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
+- `--set <key>=<value>`: a setting for this run, over the settings file. It is never saved;
+- `--virtual`: a window that shows nowhere, for the tests;
+- `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, each frame hashed, for the tests.
+
+The keyboard is controller 1, and each gamepad takes the next free one. On the keyboard, W A S D is the control stick,
+I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.
+F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen.
+
+Until step 15 the window shows only the game's clear color. The game runs behind it: the keys reach it, and its sound
+plays.
 
 ## Taking the decompilation's new work
 
@@ -107,8 +136,8 @@ The decompilation is never edited. Every change the port makes is one of these:
 - the raw offsets at a field and the allocations by the console's size, named by sonarlib's `layout` pass as the
   build runs.
 
-Each change is tagged with its kind. Only the port's seam files, and from step 14 its adapter, call sonarlib's
-systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
+Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call
+sonarlib's systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
 of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order. See
 [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -206,6 +206,19 @@
       "unit": "psov3/pso/ui/hud/TLoadingCur"
     },
     {
+      "address": ".text:0x80144910",
+      "begin": 10148,
+      "blob": "26be04ccc55f6e33ef0a6ef135d37af2f1691624",
+      "end": 10754,
+      "file": "override/TMovie_TMovie.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/movie/TMovie.cpp",
+      "symbol": "__ct__6TMovieFP7TObjectPCcPFP6TMovie_vlll",
+      "text_sha256": "a2cc4ef290b86fbb2e3be2fd2b0fa551d5e27ca1d769f745769394da8e76bcc5",
+      "unit": "psov3/pso/system/movie/TMovie"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2741,
       "blob": "38293b92f2e7b86f3037f30b421fcc546f43e120",
@@ -297,6 +310,19 @@
       "unit": "psov3/pso/network/TUdpSocket"
     },
     {
+      "address": ".text:0x803DCDFC",
+      "begin": 1242,
+      "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
+      "end": 1616,
+      "file": "override/begin_gx_frame.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/gjSystem.c",
+      "symbol": "begin_gx_frame",
+      "text_sha256": "25d146ce92471d9f24ab4cf366533047578e93c0d28547a8aac9ce3f13efc1c4",
+      "unit": "psov3/pso/render/gjSystem"
+    },
+    {
       "address": ".text:0x801E3EFC",
       "begin": 14196,
       "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
@@ -347,6 +373,19 @@
       "symbol": "convert_color_u8_to_f32",
       "text_sha256": "db0e8b819c8f4855aeca4f90779135014778520276a3966be6bde03e596f873d",
       "unit": "psov3/pso/animation/MotionContext"
+    },
+    {
+      "address": ".text:0x803DCEC8",
+      "begin": 1618,
+      "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
+      "end": 1802,
+      "file": "override/copy_efb_to_framebuffer.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/gjSystem.c",
+      "symbol": "copy_efb_to_framebuffer",
+      "text_sha256": "0d3149a39adba36a3ad198dd610e3a2bba1219bf9ac531ddf24a682320ac02f9",
+      "unit": "psov3/pso/render/gjSystem"
     },
     {
       "address": ".text:0x803D64DC",
@@ -401,6 +440,19 @@
       "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
+      "address": ".text:0x8000FD54",
+      "begin": 12291,
+      "blob": "c16d13c1a4dbd6852a476c9e3a4e72881ddcc264",
+      "end": 13161,
+      "file": "override/main.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/keyboard/SystemBootInit.cpp",
+      "symbol": "main",
+      "text_sha256": "e9765661957460f798a2761ac31f231ed0fc9523c3298f55f72098421f69dea6",
+      "unit": "psov3/pso/ui/keyboard/SystemBootInit"
+    },
+    {
       "address": ".text:0x803D9650",
       "begin": 192,
       "blob": "fb81f15632ea899be7f213c2f17078ab85398c41",
@@ -438,6 +490,58 @@
       "symbol": "normalize_vector",
       "text_sha256": "1e617df280a685fa5698b762f650ceccfe8986d6e57aa9a600f426eb6e7fddea",
       "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x8007EB74",
+      "begin": 911,
+      "blob": "82d03b65c3d0016332ed38d864b76cc07f0db562",
+      "end": 958,
+      "file": "override/operator_delete.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/GlobalNewDelete.cpp",
+      "symbol": "__dl__FPv",
+      "text_sha256": "a4e2e6c17ccd9d2753ee96cccc7ee7d2f02a103d7e58e540c3499dfb41606208",
+      "unit": "psov3/pso/quest/GlobalNewDelete"
+    },
+    {
+      "address": ".text:0x80147A80",
+      "begin": 51,
+      "blob": "984a84949259da434b78b7e0f210ec60ce3c68f3",
+      "end": 158,
+      "file": "override/operator_delete__.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/GlobalArrayNewDelete.cpp",
+      "symbol": "__dla__FPv",
+      "text_sha256": "ea631fddaf3f6c7c6ed927c4a7bac188b506b741b9e06924bc9f36153e668abc",
+      "unit": "psov3/pso/system/GlobalArrayNewDelete"
+    },
+    {
+      "address": ".text:0x8007EB94",
+      "begin": 960,
+      "blob": "82d03b65c3d0016332ed38d864b76cc07f0db562",
+      "end": 1017,
+      "file": "override/operator_new.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/GlobalNewDelete.cpp",
+      "symbol": "__nw__FUl",
+      "text_sha256": "329e775d316b4754c61506c876f7be2392ff234fcb7a3b56a678c5e6cd1f92b8",
+      "unit": "psov3/pso/quest/GlobalNewDelete"
+    },
+    {
+      "address": ".text:0x80147AA8",
+      "begin": 160,
+      "blob": "984a84949259da434b78b7e0f210ec60ce3c68f3",
+      "end": 219,
+      "file": "override/operator_new__.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/GlobalArrayNewDelete.cpp",
+      "symbol": "__nwa__FUl",
+      "text_sha256": "8a6934723a06627ad8ad335a0746a1d566c7a85f322bdfce7a9aa570bc28bf56",
+      "unit": "psov3/pso/system/GlobalArrayNewDelete"
     },
     {
       "address": ".text:0x803D9C00",
@@ -555,6 +659,19 @@
       "symbol": "scale_current_matrix",
       "text_sha256": "855c01bc39a4490ffef2f307a76d3b2bd0330ab1b720b456ff3e23ae54465a11",
       "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x803DD080",
+      "begin": 3395,
+      "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
+      "end": 3823,
+      "file": "override/set_present_interval.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/gjSystem.c",
+      "symbol": "set_present_interval",
+      "text_sha256": "a6b61622042b4b70aca914a4a05f519dfc1d0c6b73450f1265a57c28e35f2c83",
+      "unit": "psov3/pso/render/gjSystem"
     },
     {
       "address": ".text:0x803D64C0",

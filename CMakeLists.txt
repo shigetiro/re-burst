@@ -59,18 +59,24 @@ target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, until step 16 moves each file that calls GX to a seam on the kits (sonarlib's
-# docs/steps/pso-7e.md).
+# network's stack. And GX's stubs, until steps 15 and 17 move each file that calls GX to a seam on the kits (sonarlib's
+# docs/steps/pso-7e.md), keeping the copy clear the frame's seam reads.
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
+# The seams the game's overrides call (seam/osp_seam.h; sonarlib's docs/steps/pso-14.md): the game's frame on the render
+# module, the heap each block of the game's operator new and delete belongs to, and the boot, which runs the game's main
+# and records the phases it enters. They call the game's main, so they link only with the game.
+add_library(osp_boot OBJECT seam/frame.c seam/heap.c seam/boot.cpp)
+target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(OSP_GAME_UNITS ${OSP_PORT_UNITS})
 list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(osp_game OBJECT)
 sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
-target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS})
+# seam/ for osp_seam.h, which the overrides of the seams' calls include.
+target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 # The Dolphin SDK's functions under their own names, from sonarlib's glue (sonarlib's docs/steps/pso-6.md), MusyX's
 # hardware layer under MusyX's, from sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp
 # (sonarlib's docs/kits-and-formats.md, "MusyX" and "AVE-TCP").
@@ -78,6 +84,31 @@ target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sona
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
 target_compile_definitions(osp_game PRIVATE main=osp_game_main)
+
+# The program (adapter/osp_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits, mounts the
+# package ./osp import writes, and runs the game's main on a game thread. ./osp play runs it on the player's package.
+add_executable(osp_port adapter/osp_port.c)
+target_include_directories(osp_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_link_libraries(osp_port PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
+                      sonar::kit_musyx sonar::kit_avetcp)
+# The boot and the window's path run the package ./osp import writes (README.md), and are skipped without it, when
+# their scripts say so. The boot: osp_port --headless twice to the title, the same line both times. The window's path:
+# osp_port --virtual, with the user directories under the build tree, on SDL's offscreen video driver and dummy audio
+# driver, through lavapipe's Vulkan, so nothing opens on the desktop and nothing plays; skipped without lavapipe too.
+set(OSP_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/osp.pkg" CACHE FILEPATH "The package the boot and window tests run")
+add_test(NAME osp_boot
+         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}" -DTICKS=1800
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
+set_tests_properties(osp_boot PROPERTIES SKIP_REGULAR_EXPRESSION "osp_boot: skipped, " TIMEOUT 1800)
+find_file(OSP_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
+if(NOT OSP_LAVAPIPE_ICD)
+    set(OSP_LAVAPIPE_ICD "")
+endif()
+add_test(NAME osp_window
+         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/window" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}" -DTICKS=600
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/window_test.cmake")
+set_tests_properties(osp_window PROPERTIES SKIP_REGULAR_EXPRESSION "osp_window: skipped, " TIMEOUT 900)
 
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
@@ -102,15 +133,18 @@ add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
 # as it starts; its functions whose results depend on the CPU's byte order give the console's
 # (tests/game_byte_order.cpp); those that format numbers through the host's C library give MSL's text
-# (tests/game_formats.cpp); and its expressions whose order C leaves open take the console's (tests/game_order.cpp).
-add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp)
+# (tests/game_formats.cpp); its expressions whose order C leaves open take the console's (tests/game_order.cpp); and
+# its operator new and delete take each block from the heap the seam picks and give it back there (tests/game_heap.cpp).
+add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
+               tests/game_heap.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_libm sonar::legacy sonar::kit_dolphin_sdk
+target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
 add_test(NAME osp_formats COMMAND osp_game_test formats)
 add_test(NAME osp_order COMMAND osp_game_test order)
+add_test(NAME osp_heap COMMAND osp_game_test heap)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})

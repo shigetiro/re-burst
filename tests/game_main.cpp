@@ -3,7 +3,8 @@
 // they will before the port's entry (osp_link); main calls nothing of the game's and only keeps its entry,
 // osp_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order), formats (tests/game_formats.cpp,
-// osp_formats) and order (tests/game_order.cpp, osp_order).
+// osp_formats), order (tests/game_order.cpp, osp_order) and heap, the game's operator new and delete on the heap seam
+// (tests/game_heap.cpp, osp_heap).
 #include <cstdio>
 #include <cstring>
 
@@ -11,6 +12,7 @@ void osp_game_main(void);
 int osp_check_byte_order();
 int osp_check_formats();
 int osp_check_order();
+int osp_check_heap();
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -23,6 +25,8 @@ int main(int argc, char **argv) {
         return osp_check_formats();
     if (std::strcmp(argv[1], "order") == 0)
         return osp_check_order();
+    if (std::strcmp(argv[1], "heap") == 0)
+        return osp_check_heap();
     std::fprintf(stderr, "osp_game_test: no check called %s\n", argv[1]);
     return 2;
 }

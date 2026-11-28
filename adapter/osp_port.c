@@ -1,0 +1,599 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// osp_port --package <file> --headless --ticks <n>
+// osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...
+//
+// Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
+// game's, a seam's or an override's (docs/architecture.md, The adapter; sonarlib's docs/steps/pso-14.md, The entry).
+// It starts sonarlib in the order Animal Crossing's port does, mounts the package `./osp import` wrote as game:, sets
+// up the kits the game's SDK, MusyX and AVE-TCP calls run on, and creates the game thread "main", which starts the
+// runtime and runs the game's main (seam/boot.cpp), which never returns.
+//
+// - The player's window, the default: in real time, on the GPU sink, with the game's pads on the keyboard and
+//   gamepads, its sound on the audio device and its network on the host's. The main thread presents until the window
+//   is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or every one under
+//   --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for the run, and
+//   shows sonarlib's overlay on F1. --virtual makes the window virtual (SL_WINDOW_VIRTUAL): it opens nothing on the
+//   desktop, and presents as a shown one, for the tests.
+// - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory. It needs
+//   --ticks: the run ends at the retrace where the runtime has begun the limit's ticks.
+//
+// Either run ends by printing one line on stdout, "osp: ticks <T> frames <F> audio <A> loud <L> phases <P> hash <H>":
+// the ticks the runtime began, the frames the game submitted, the audio frames mixed and those of them with a sample at
+// or above 1/256 of full scale (sonar/dev/audio.h), the phases of main_phase_table the game's main loop entered, in
+// order ("-" for none, and "+<n>" for those past the OSP_PHASES_KEPT it keeps), and the last frame's hash as 16 hex
+// digits, 0 in a window. The process exits 0, or 1 when a submitted frame had a problem or a call failed, or 2 on a
+// usage error.
+#include "osp_seam.h"
+
+#include <sonar/audio.h>
+#include <sonar/dev/audio.h>
+#include <sonar/fs.h>
+#include <sonar/input.h>
+#include <sonar/kit/avetcp/avetcp.h>
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
+#include <sonar/kit/musyx/musyx.h>
+#include <sonar/os.h>
+#include <sonar/render.h>
+#include <sonar/runtime.h>
+#include <sonar/settings.h>
+#include <sonar/sonar.h>
+#include <sonar/ui.h>
+#include <sonar/window.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// The disc's game ID: the game's code, P O E, and Sega's maker code, 8P. Sonarlib's texture packs are in a folder of
+// that name (sonarlib's docs/rendering.md, Texture replacement).
+#define OSP_GAME_ID "GPOE8P"
+// The importer that writes the package (importer/; sonarlib's docs/steps/pso-13.md), by its ID and version: the mount
+// refuses a package another version wrote.
+#define OSP_IMPORTER_ID "osp"
+#define OSP_IMPORTER_VERSION 1u
+// The console's main memory for the game: the SDK kit's largest, as the game's structures take more room at the
+// host's sizes than at the console's.
+#define OSP_MAIN_MEMORY (64u * 1024u * 1024u)
+// The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
+// console's 32,029 Hz, 5 ms. The voices: the most the kit sorts, as its own audio start asks for, past the 255 that
+// sndInit's 8-bit count allows; the game asks for 48.
+#define OSP_AUDIO_RATE 32029u
+#define OSP_AUDIO_FRAME 160u
+#define OSP_AUDIO_VOICES 256u
+// EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
+// stands in for, or the type a game takes for no adapter.
+#define OSP_EXI_BROADBAND 0x04020200u
+#define OSP_EXI_NONE 0xFFFFFFFFu
+
+static int headless;                // --headless
+static int ticks_given;             // --ticks
+static uint64_t tick_limit;         // and its limit
+static int virtual_window;          // --virtual
+static const char* user_dir;        // --user-dir
+static const char** assignments;    // each --set's key=value, in order
+static int assignment_count;        // and how many
+static char settings_path[4096];    // the settings file's host path
+static char user_path[4096];        // and user:'s
+static int settings_broken;         // the file did not load, so it is never saved
+static atomic_int settings_changed; // a setting's value in effect changed since the last save
+
+static int usage_error(void) {
+    fputs("usage: osp_port --package <file> [--headless --ticks <n>\n"
+          "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n",
+          stderr);
+    return 2;
+}
+
+static int failed(const char* call, sl_result result) {
+    fprintf(stderr, "osp_port: %s: %s\n", call, sl_result_string(result));
+    return 1;
+}
+
+// --ticks's limit: a whole number from 1.
+static int parse_ticks(const char* text, uint64_t* ticks) {
+    char* end = NULL;
+    unsigned long long value;
+    if (text[0] < '0' || text[0] > '9')
+        return 0;
+    errno = 0;
+    value = strtoull(text, &end, 10);
+    if (errno != 0 || *end != '\0' || value == 0)
+        return 0;
+    *ticks = (uint64_t)value;
+    return 1;
+}
+
+// Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the
+// render module logged, else 0. Any thread: the game thread's retrace headless, the main thread in a window.
+static int report(void) {
+    int32_t phases[OSP_PHASES_KEPT];
+    sl_render_stats stats = {SL_SIZE(sl_render_stats)};
+    sl_audio_mix_stats audio;
+    const uint32_t entered = osp_phases(phases, OSP_PHASES_KEPT);
+    const uint32_t kept = entered < OSP_PHASES_KEPT ? entered : OSP_PHASES_KEPT;
+    (void)sl_render_get_stats(&stats);
+    memset(&audio, 0, sizeof audio);
+    sl_audio_get_mix_stats(&audio);
+    printf("osp: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " phases", sl_tick_count(),
+           stats.frames_submitted, audio.frames, audio.loud_frames);
+    if (entered == 0)
+        printf(" -");
+    for (uint32_t i = 0; i < kept; i++)
+        printf(" %" PRId32, phases[i]);
+    if (entered > kept)
+        printf(" +%" PRIu32, entered - kept);
+    printf(" hash %016" PRIx64 "\n", sl_render_frame_hash());
+    fflush(stdout);
+    if (stats.frames_invalid == 0)
+        return 0;
+    fprintf(stderr, "osp_port: %" PRIu64 " of the frames had problems, which the log names\n", stats.frames_invalid);
+    return 1;
+}
+
+// Headless, at each retrace: ends the run once the runtime has begun the limit's ticks.
+static void stop_at_limit(void* user, uint64_t retrace) {
+    (void)user;
+    (void)retrace;
+    if (sl_tick_count() >= tick_limit)
+        _Exit(report());
+}
+
+// The game thread "main": the runtime, at fixed ticks at the video rate, NTSC (the rates' zeros), deterministic
+// headless, then the game's main, which the console's reset ends (osp_seam.h, osp_game_run).
+static void* game_main(void* arg) {
+    sl_runtime_desc desc = {SL_SIZE(sl_runtime_desc)};
+    sl_result result;
+    (void)arg;
+    desc.tick_mode = SL_TICK_FIXED;
+    desc.deterministic = headless;
+    result = sl_runtime_start(&desc);
+    if (result != SL_OK)
+        _Exit(failed("sl_runtime_start", result));
+    if (headless) {
+        result = sl_retrace_add_callback(stop_at_limit, NULL);
+        if (result != SL_OK)
+            _Exit(failed("sl_retrace_add_callback", result));
+    }
+    osp_game_run();
+    fputs("osp_port: the game's main returned: the console's reset failed\n", stderr);
+    _Exit(1);
+}
+
+// The audio interface's frame: MusyX's hardware layer, in the frame callback's context (sl_musyx_frame).
+static void audio_frame(void* user, uint64_t frame) {
+    (void)user;
+    (void)frame;
+    sl_musyx_frame();
+}
+
+// Audio, started here on the main thread rather than by MusyX's hwInit on the game's: frames on os alarms at the
+// console's rate, through the audio device in a window, the null sink headless and when no device starts, so the
+// game's sound is mixed and counted but not heard.
+static sl_result start_audio(void) {
+    sl_audio_desc desc = {SL_SIZE(sl_audio_desc)};
+    sl_result result;
+    desc.sink = headless ? SL_AUDIO_SINK_NULL : SL_AUDIO_SINK_DEVICE;
+    desc.tier = SL_AUDIO_TIER_EXACT;
+    desc.pacing = SL_AUDIO_PACE_ALARM;
+    desc.console_rate = OSP_AUDIO_RATE;
+    desc.frame_samples = OSP_AUDIO_FRAME;
+    desc.max_voices = OSP_AUDIO_VOICES;
+    desc.frame_fn = audio_frame;
+    result = sl_audio_init(&desc);
+    if (result != SL_OK && desc.sink == SL_AUDIO_SINK_DEVICE) {
+        fprintf(stderr, "osp_port: no audio device (%s); the game plays unheard\n", sl_result_string(result));
+        desc.sink = SL_AUDIO_SINK_NULL;
+        result = sl_audio_init(&desc);
+    }
+    return result;
+}
+
+// Marks the settings changed, on whichever thread applied the change: the main loop saves them.
+static void settings_changed_watch(void* user, sl_setting setting) {
+    (void)user;
+    (void)setting;
+    atomic_store(&settings_changed, 1);
+}
+
+// Writes the settings file when a setting changed since the last save, unless the file did not load, so a run that
+// changes nothing leaves the player's text as it is. A failure is printed and the run goes on. Main thread.
+static void save_settings(void) {
+    sl_result result;
+    if (settings_broken || !atomic_load(&settings_changed))
+        return;
+    atomic_store(&settings_changed, 0);
+    result = sl_settings_save_file(NULL);
+    if (result != SL_OK)
+        fprintf(stderr, "osp_port: cannot save the settings: %s\n", sl_result_string(result));
+}
+
+// A window mounts user: and config:, the player's directories or every one under --user-dir's, for the settings file,
+// and the GPU sink keeps its pipeline list in their cache. Headless mounts none, so the run reads and writes nothing
+// of the player's.
+static sl_result start_fs(void) {
+    sl_fs_desc desc = {SL_SIZE(sl_fs_desc)};
+    if (headless) {
+        desc.app_name = "osp_port";
+        desc.flags = SL_FS_INIT_NO_USER_MOUNT;
+    } else {
+        desc.org_name = "sonarlib";
+        desc.app_name = "osp";
+        desc.user_root = user_dir;
+    }
+    return sl_fs_init(&desc);
+}
+
+// Takes each --set as an override for the run, before the binds that register the settings, which take it as they
+// register. A malformed one is a usage error; a key or value no setting takes is found after the binds
+// (check_assignments). Returns 0, or main's exit code.
+static int override_assignments(void) {
+    for (int i = 0; i < assignment_count; i++) {
+        const sl_result result = sl_settings_override(assignments[i]);
+        if (result == SL_ERROR_INVALID_ARGUMENT) {
+            fprintf(stderr, "osp_port: --set %s: malformed\n", assignments[i]);
+            return usage_error();
+        }
+        if (result != SL_OK)
+            return failed("sl_settings_override", result);
+    }
+    return 0;
+}
+
+// A window's settings, after sl_fs_init: prints the file's host path, loads config:settings.toml, takes each --set
+// over it for the run, watches the settings to save them, and binds os's system settings before os starts, so the game
+// boots with the stored ones. A file that does not load is left as it is: the run goes on at the defaults and never
+// saves it. Returns 0, or main's exit code.
+static int start_settings(void) {
+    static const char file[] = "/settings.toml";
+    sl_settings_error error;
+    size_t length = 0;
+    sl_result result;
+    int code;
+    result = sl_fs_user_dir(SL_USER_DIR_CONFIG, settings_path, sizeof settings_path - (sizeof file - 1), &length);
+    if (result != SL_OK)
+        return failed("sl_fs_user_dir", result);
+    memcpy(settings_path + length, file, sizeof file);
+    result = sl_fs_user_dir(SL_USER_DIR_DATA, user_path, sizeof user_path, NULL);
+    if (result != SL_OK)
+        return failed("sl_fs_user_dir", result);
+    printf("osp_port: settings %s\n", settings_path);
+    fflush(stdout);
+    memset(&error, 0, sizeof error);
+    result = sl_settings_load_file(NULL, &error);
+    if (result != SL_OK && result != SL_ERROR_NOT_FOUND) { // no file is a first run
+        const char* message = error.message != NULL ? error.message : sl_result_string(result);
+        settings_broken = 1;
+        if (error.line != 0)
+            fprintf(stderr, "osp_port: %s:%" PRIu32 ":%" PRIu32 ": %s; it is left as it is\n", settings_path,
+                    error.line, error.column, message);
+        else
+            fprintf(stderr, "osp_port: %s: %s; it is left as it is\n", settings_path, message);
+    }
+    code = override_assignments();
+    if (code != 0)
+        return code;
+    result = sl_settings_add_watch(settings_changed_watch, NULL);
+    if (result != SL_OK)
+        return failed("sl_settings_add_watch", result);
+    result = sl_os_settings_bind();
+    if (result != SL_OK)
+        return failed("sl_os_settings_bind", result);
+    return 0;
+}
+
+// After the last bind, each --set must name a registered setting that holds its override: one naming a key nothing
+// registers, or with a value its setting refused at registration (logged then), is a usage error naming the
+// assignment. Returns 0, or main's exit code.
+static int check_assignments(void) {
+    for (int i = 0; i < assignment_count; i++) {
+        // sl_settings_override took it, so it has an '=' and a key of at most SL_SETTINGS_KEY_SIZE - 1 bytes, which
+        // it read with spaces and tabs trimmed
+        const char* text = assignments[i];
+        const char* equals = strchr(text, '=');
+        char key[SL_SETTINGS_KEY_SIZE];
+        size_t begin = 0;
+        size_t end = equals != NULL ? (size_t)(equals - text) : 0;
+        sl_setting setting;
+        while (begin < end && (text[begin] == ' ' || text[begin] == '\t'))
+            begin++;
+        while (end > begin && (text[end - 1] == ' ' || text[end - 1] == '\t'))
+            end--;
+        if (end - begin >= sizeof key)
+            end = begin; // none
+        memcpy(key, text + begin, end - begin);
+        key[end - begin] = '\0';
+        setting = sl_settings_find(key);
+        if (setting.id == 0) {
+            fprintf(stderr, "osp_port: --set %s: no setting has the key \"%s\"\n", text, key);
+            return usage_error();
+        }
+        if (!sl_settings_is_overridden(setting)) {
+            fprintf(stderr, "osp_port: --set %s: the setting refused the value\n", text);
+            return usage_error();
+        }
+    }
+    return 0;
+}
+
+// A window's overlay, after the window's, audio's and input's binds: sonarlib's pages and a page for the game, with
+// the controls as input's GameCube profile binds them by default, and the files' host paths. Returns 0, or main's exit
+// code.
+static int start_overlay(void) {
+    static char settings_line[sizeof settings_path + 32];
+    static char user_line[sizeof user_path + 32];
+    sl_ui_item items[12];
+    sl_ui_page_desc page = {SL_SIZE(sl_ui_page_desc)};
+    uint32_t count = 0;
+    sl_result result;
+    snprintf(settings_line, sizeof settings_line, "Settings file: %s", settings_path);
+    snprintf(user_line, sizeof user_line, "User directory: %s", user_path);
+    items[count].type = SL_UI_ITEM_SECTION;
+    items[count++].text = "Controls";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "The keyboard is controller 1. Each gamepad takes the next free controller.";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "W A S D: control stick. I J K L: C-stick.";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "Space: A. Left Shift: B. E: X. Q: Y. R: Z. Return: Start.";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "Arrow keys: D-pad. 1 and 3: L and R.";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "F1: shows or hides this overlay.";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = "F11 or Alt+Enter: switches between a window and fullscreen.";
+    items[count].type = SL_UI_ITEM_SECTION;
+    items[count++].text = "Files";
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = settings_line;
+    items[count].type = SL_UI_ITEM_TEXT;
+    items[count++].text = user_line;
+    result = sl_ui_init(NULL); // F1 toggles it
+    if (result != SL_OK)
+        return failed("sl_ui_init", result);
+    page.title = "Phantasy Star Online";
+    page.items = items;
+    page.item_count = count;
+    result = sl_ui_add_page(&page, NULL);
+    if (result != SL_OK)
+        return failed("sl_ui_add_page", result);
+    return 0;
+}
+
+// A window's main loop: presents the latest submitted frame at the window's alpha for the image's presentation time,
+// with the overlay over it, until the window is closed or, with --ticks, the runtime has begun the limit's ticks. The
+// pump updates input. The settings are saved when they changed, while the overlay is hidden and at the end. Returns the
+// exit code, after the run's line.
+static int present(sl_window shown) {
+    uint64_t last = 0;
+    for (;;) {
+        sl_window_info info = {SL_SIZE(sl_window_info)};
+        sl_ui_frame_desc overlay = {SL_SIZE(sl_ui_frame_desc)};
+        uint64_t now;
+        float alpha;
+        (void)sl_window_pump();
+        if (sl_window_quit_requested() || (sl_window_get_info(shown, &info) == SL_OK && info.close_requested))
+            break;
+        if (ticks_given && sl_tick_count() >= tick_limit)
+            break;
+        now = sl_window_frame_begin(shown);
+        alpha = sl_window_alpha(shown, now);
+        // SL_ERROR_NOT_FOUND until the game submits its first frame.
+        (void)sl_render_present(alpha);
+        overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
+        overlay.window = shown; // the window's size and pixel density
+        (void)sl_ui_frame(&overlay);
+        last = now;
+        (void)sl_window_present(shown, alpha);
+        if (!sl_ui_is_visible())
+            save_settings();
+    }
+    save_settings();
+    return report();
+}
+
+int main(int argc, char** argv) {
+    const char* package = NULL;
+    sl_window shown = {0};
+    sl_result result;
+    assignments = calloc((size_t)argc, sizeof *assignments);
+    if (assignments == NULL)
+        return failed("calloc", SL_ERROR_OUT_OF_MEMORY);
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--package") == 0 && i + 1 < argc && package == NULL) {
+            package = argv[++i];
+        } else if (strcmp(argv[i], "--headless") == 0) {
+            headless = 1;
+        } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc && !ticks_given) {
+            if (!parse_ticks(argv[++i], &tick_limit))
+                return usage_error();
+            ticks_given = 1;
+        } else if (strcmp(argv[i], "--virtual") == 0) {
+            virtual_window = 1;
+        } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
+            user_dir = argv[++i];
+        } else if (strcmp(argv[i], "--set") == 0 && i + 1 < argc) {
+            assignments[assignment_count++] = argv[++i];
+        } else {
+            return usage_error();
+        }
+    }
+    if (package == NULL)
+        return usage_error();
+    if (headless && (!ticks_given || virtual_window || user_dir != NULL || assignment_count != 0))
+        return usage_error(); // a headless run ends at its limit, and has no window, user directory or settings
+
+    {
+        sl_init_desc desc = {SL_SIZE(sl_init_desc)};
+        desc.app_name = "osp_port";
+        desc.game_id = OSP_GAME_ID;
+        desc.flags = SL_INIT_NO_LOG_FILE;
+        result = sl_init(&desc);
+        if (result != SL_OK)
+            return failed("sl_init", result);
+    }
+    if (!headless) {
+        // The player's files before the render module, which finds the GPU sink's pipeline list in their cache; the
+        // settings; then the window system, so the GPU sink's device shares its video driver.
+        int code;
+        result = start_fs();
+        if (result != SL_OK)
+            return failed("sl_fs_init", result);
+        code = start_settings();
+        if (code != 0)
+            return code;
+        result = sl_window_init(NULL);
+        if (result != SL_OK)
+            return failed("sl_window_init", result);
+    }
+    {
+        // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window, and headless on the
+        // null sink, which checks each frame and hashes it.
+        sl_render_desc desc = {SL_SIZE(sl_render_desc)};
+        desc.sink = headless ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
+        desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
+        result = sl_render_init(&desc);
+        if (result != SL_OK)
+            return failed("sl_render_init", result);
+    }
+    if (headless) {
+        result = start_fs();
+        if (result != SL_OK)
+            return failed("sl_fs_init", result);
+    }
+    {
+        sl_mount_desc desc = {SL_SIZE(sl_mount_desc)};
+        sl_mount mount;
+        desc.name = "game";
+        desc.host_path = package;
+        desc.flags = SL_MOUNT_PACKAGE | SL_MOUNT_CASE_INSENSITIVE;
+        desc.importer = OSP_IMPORTER_ID;
+        desc.importer_version = OSP_IMPORTER_VERSION;
+        result = sl_fs_mount(&desc, &mount);
+        if (result == SL_ERROR_VERSION_MISMATCH) {
+            fprintf(stderr, "osp_port: %s is from another version of the importer; run ./osp import again\n", package);
+            return 1;
+        }
+        if (result != SL_OK) {
+            fprintf(stderr, "osp_port: %s: %s\n", package, sl_result_string(result));
+            return 1;
+        }
+    }
+    {
+        // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
+        // gamepad on the first free one, as the window's pump reports them. Headless, no device connects.
+        sl_input_desc desc = {SL_SIZE(sl_input_desc)};
+        result = sl_input_init(&desc);
+        if (result != SL_OK)
+            return failed("sl_input_init", result);
+    }
+    {
+        // Headless: 2001-12-14 12:00:00.000, a Friday, the year's 348th day, deterministic. A window: the host's
+        // clock.
+        sl_os_calendar start;
+        sl_os_desc desc = {SL_SIZE(sl_os_desc)};
+        memset(&start, 0, sizeof start);
+        start.year = 2001;
+        start.month = 12;
+        start.day = 14;
+        start.hour = 12;
+        start.weekday = 5;
+        start.year_day = 347;
+        desc.deterministic = headless;
+        if (headless)
+            desc.start_calendar = &start;
+        result = sl_os_start(&desc);
+        if (result != SL_OK)
+            return failed("sl_os_start", result);
+    }
+    result = start_audio();
+    if (result != SL_OK)
+        return failed("sl_audio_init", result);
+    if (!headless) {
+        // The window, whose pump adds the host's keyboard and gamepads to input; then its mode, pacing and limiter,
+        // the volume and the rumble strength as the settings hold them, and the overlay.
+        sl_window_desc desc = {SL_SIZE(sl_window_desc)};
+        int code;
+        desc.title = "Phantasy Star Online";
+        desc.width = 1280;
+        desc.height = 960;
+        desc.pacing = SL_WINDOW_PACING_VSYNC;
+        if (virtual_window)
+            desc.flags |= SL_WINDOW_VIRTUAL; // nothing on the desktop
+        shown = sl_window_create(&desc);
+        if (shown.id == 0)
+            return failed("sl_window_create", SL_ERROR_UNSUPPORTED);
+        result = sl_window_settings_bind(shown);
+        if (result != SL_OK)
+            return failed("sl_window_settings_bind", result);
+        result = sl_audio_settings_bind();
+        if (result != SL_OK)
+            return failed("sl_audio_settings_bind", result);
+        result = sl_input_settings_bind();
+        if (result != SL_OK)
+            return failed("sl_input_settings_bind", result);
+        code = check_assignments(); // every setting --set can name is registered now
+        if (code == 0)
+            code = start_overlay();
+        if (code != 0)
+            return code;
+    }
+    {
+        // The SDK's set-up for its init functions, which the game calls: main memory and the disc. Then MusyX's
+        // hardware layer on the SDK's ARAM, so the game's ARQ transfers and MusyX's samples are in one memory.
+        sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
+        sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
+        sdk.main_memory_size = OSP_MAIN_MEMORY;
+        sdk.disc = "game:";
+        result = sl_dolphin_sdk_init(&sdk);
+        if (result != SL_OK)
+            return failed("sl_dolphin_sdk_init", result);
+        result = sl_dolphin_sdk_get_aram(&musyx.aram, &musyx.aram_size);
+        if (result != SL_OK)
+            return failed("sl_dolphin_sdk_get_aram", result);
+        result = sl_musyx_init(&musyx);
+        if (result != SL_OK)
+            return failed("sl_musyx_init", result);
+    }
+    {
+        // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window. Headless, and on
+        // a host without sockets, the game finds no adapter, as on a console without one.
+        uint32_t type = OSP_EXI_NONE;
+        if (!headless) {
+            result = sl_avetcp_init(NULL);
+            if (result == SL_OK)
+                type = OSP_EXI_BROADBAND;
+            else if (result == SL_ERROR_UNSUPPORTED)
+                fputs("osp_port: the host has no network for the broadband adapter; the game finds none\n", stderr);
+            else
+                return failed("sl_avetcp_init", result);
+        }
+        result = sl_dolphin_sdk_set_exi_type(0, 2, &type);
+        if (result != SL_OK)
+            return failed("sl_dolphin_sdk_set_exi_type", result);
+    }
+    {
+        // The game's main on a game thread of its own, at the default priority and stack.
+        sl_os_thread_desc desc = {SL_SIZE(sl_os_thread_desc)};
+        sl_os_thread game;
+        desc.entry = game_main;
+        desc.name = "main";
+        game = sl_os_thread_create(&desc);
+        if (game.id == 0)
+            return failed("sl_os_thread_create", SL_ERROR_OUT_OF_MEMORY);
+        result = sl_os_thread_start(game);
+        if (result != SL_OK)
+            return failed("sl_os_thread_start", result);
+        if (!headless) {
+            const int code = present(shown);
+            fflush(stderr);
+            _Exit(code); // the game's thread never returns
+        }
+        // "main" never returns: the limit ends the run with _Exit (stop_at_limit).
+        (void)sl_os_thread_join(game, NULL);
+    }
+    return 1;
+}
