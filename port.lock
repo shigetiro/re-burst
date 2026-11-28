@@ -89,6 +89,19 @@
       "unit": "psov3/pso/system/LaunchDol"
     },
     {
+      "address": ".text:0x80115728",
+      "begin": 4362,
+      "blob": "941a42aa00ca95cfdac01b401d8e93b10ea87a89",
+      "end": 4407,
+      "file": "override/TItemHeapObject__TItemHeapObject.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/mag/TItemMagSub.cpp",
+      "symbol": "__dt__15TItemHeapObjectFv",
+      "text_sha256": "03aa62de9c88f8282f44d5433b112f045b028240f95bd17703fc91f96e051625",
+      "unit": "psov3/pso/item/mag/TItemMagSub"
+    },
+    {
       "address": ".text:0x8001CD90",
       "begin": 3066,
       "blob": "5891889284c1b342b3b1dc40257b3dcd66175840",
