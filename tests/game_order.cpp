@@ -7,6 +7,9 @@
 #include "pso/player/TPlayerBattleCtrl.h"
 #include "pso/quest/QuestOpcodeTables.h"
 #include "pso/quest/QuestVm.h"
+#include "pso/quest/challenge/ChallengeModeState.h"
+#include "pso/quest/challenge/TChallenge.h"
+#include "pso/system/scene/OfflineGameScene.h"
 
 #include <cstdio>
 #include <cstring>
@@ -70,6 +73,24 @@ void trap_damage(s32 a) {
     mine_trap_attack_power = kept;
 }
 
+// Challenge mode's experience multiplier, which the opcode sets in challenge mode on one screen.
+void exp_multiplication(s32 a) {
+    f32 want = three_registers(a);
+    TChallenge *kept_task = challenge_task;
+    int kept_views = camera_split_screen_selector;
+    f32 kept_multiplier = challenge_mode_state.exp_multiplier;
+    // is_challenge_mode only compares challenge_task with NULL, so any address stands for a running challenge.
+    static u8 running;
+    challenge_task = reinterpret_cast<TChallenge *>(&running);
+    camera_split_screen_selector = 1;
+    challenge_mode_state.exp_multiplier = 0.0f;
+    qst_op_exp_multiplication(a);
+    CHECK(challenge_mode_state.exp_multiplier == want);
+    challenge_task = kept_task;
+    camera_split_screen_selector = kept_views;
+    challenge_mode_state.exp_multiplier = kept_multiplier;
+}
+
 } // namespace
 
 int osp_check_order() {
@@ -79,6 +100,8 @@ int osp_check_order() {
     scores(254);
     trap_damage(20);
     trap_damage(255);
+    exp_multiplication(20);
+    exp_multiplication(254);
     qst_registers = kept;
     if (failures != 0)
         std::printf("osp_order: %d failed\n", failures);
