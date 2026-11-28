@@ -62,6 +62,9 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 - the game's math library, MSL's, compiles and calls none of the host's math functions;
 - the whole game links, with every name it uses defined, and its static constructors run;
 - the game's functions whose results depend on the CPU's byte order give the console's results;
+- CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did: their headers, footers,
+  tables and frames, written by the test, and with your disc in `decomp/orig/GPOE8P/`, its `TITLE.adx`, `bass.acx`
+  and `SMPL_MEM.ACX` decoded whole, each sample checked;
 - the game's math functions give the results they should, through the SDK's `math.h`;
 - the layouts of the SDK's, MusyX's and the network stack's records, as the game's headers declare them, are the
   kits';

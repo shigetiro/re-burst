@@ -133,18 +133,25 @@ add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
 # as it starts; its functions whose results depend on the CPU's byte order give the console's
 # (tests/game_byte_order.cpp); those that format numbers through the host's C library give MSL's text
-# (tests/game_formats.cpp); its expressions whose order C leaves open take the console's (tests/game_order.cpp); and
-# its operator new and delete take each block from the heap the seam picks and give it back there (tests/game_heap.cpp).
+# (tests/game_formats.cpp); its expressions whose order C leaves open take the console's (tests/game_order.cpp); its
+# operator new and delete take each block from the heap the seam picks and give it back there (tests/game_heap.cpp);
+# and CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did (tests/game_adx.cpp):
+# streams written by the test, and with the player's disc in decomp/orig/GPOE8P, three of its files read through
+# formats/disc (osp_adx_disc, skipped without it).
 add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
-               tests/game_heap.cpp)
+               tests/game_heap.cpp tests/game_adx.cpp)
 target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_libm sonar::legacy sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp)
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc)
 add_test(NAME osp_link COMMAND osp_game_test)
 add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
 add_test(NAME osp_formats COMMAND osp_game_test formats)
 add_test(NAME osp_order COMMAND osp_game_test order)
 add_test(NAME osp_heap COMMAND osp_game_test heap)
+add_test(NAME osp_adx COMMAND osp_game_test adx)
+add_test(NAME osp_adx_disc COMMAND osp_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(osp_adx PROPERTIES TIMEOUT 60)
+set_tests_properties(osp_adx_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(osp_math tests/math_test.cpp)
 target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
@@ -220,16 +227,16 @@ add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
 set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
     psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont
-    psov3/pso/math/MatrixTranslate psov3/pso/system/MatrixStack psov3/pso/render/ChunkModelDraw psov3/pso/render/SceneFog
-    psov3/pso/system/LaunchDol)
+    psov3/pso/math/MatrixTranslate psov3/pso/system/MatrixStack psov3/pso/render/ChunkModelDraw
+    psov3/pso/render/SceneFog psov3/pso/system/LaunchDol)
 add_library(osp_asm_units OBJECT)
 sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})
 target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(osp_asm_units PRIVATE main=osp_game_main)
 target_compile_options(osp_asm_units PRIVATE -ffunction-sections -fdata-sections)
-add_executable(osp_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp tests/asm/matrix_node.cpp
-               tests/asm/chunk.cpp)
+add_executable(osp_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp
+               tests/asm/matrix_node.cpp tests/asm/chunk.cpp)
 target_include_directories(osp_asm PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_asm PRIVATE osp_asm_units sonar::legacy sonar::kit_dolphin_sdk)
 target_link_options(osp_asm PRIVATE -Wl,--gc-sections)

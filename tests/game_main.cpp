@@ -3,8 +3,9 @@
 // they will before the port's entry (osp_link); main calls nothing of the game's and only keeps its entry,
 // osp_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, osp_byte_order), formats (tests/game_formats.cpp,
-// osp_formats), order (tests/game_order.cpp, osp_order) and heap, the game's operator new and delete on the heap seam
-// (tests/game_heap.cpp, osp_heap).
+// osp_formats), order (tests/game_order.cpp, osp_order), heap, the game's operator new and delete on the heap seam
+// (tests/game_heap.cpp, osp_heap), and adx and adx_disc, the second given the player's disc folder
+// (tests/game_adx.cpp, osp_adx and osp_adx_disc).
 #include <cstdio>
 #include <cstring>
 
@@ -13,6 +14,8 @@ int osp_check_byte_order();
 int osp_check_formats();
 int osp_check_order();
 int osp_check_heap();
+int osp_check_adx();
+int osp_check_adx_disc(const char *dir);
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -27,6 +30,15 @@ int main(int argc, char **argv) {
         return osp_check_order();
     if (std::strcmp(argv[1], "heap") == 0)
         return osp_check_heap();
+    if (std::strcmp(argv[1], "adx") == 0)
+        return osp_check_adx();
+    if (std::strcmp(argv[1], "adx_disc") == 0) {
+        if (argc < 3) {
+            std::fprintf(stderr, "osp_game_test: adx_disc needs the disc's folder\n");
+            return 2;
+        }
+        return osp_check_adx_disc(argv[2]);
+    }
     std::fprintf(stderr, "osp_game_test: no check called %s\n", argv[1]);
     return 2;
 }

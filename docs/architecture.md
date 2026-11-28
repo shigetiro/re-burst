@@ -181,6 +181,14 @@ repository's own files, in this order of preference:
      console's result.
    - `TUdpSocket`'s `open` and its two `send`s keep their swaps of the ports, through `sl_bswap16`: the stack reads the
      port, not the CPU, and the console gave it swapped.
+   - CRI's ADX middleware reads ADX streams and ACX tables in place, big-endian, as the importer copies them from the
+     disc; unlike the formats of point 4, they are never converted. Eleven overrides read their 16- and 32-bit
+     fields big-endian: the magic number `adxb_decode_header` tests; the header's cutoff, loop points and loop block
+     (`adx_parse_header_cutoff`, `adx_parse_header_loop_points`, `adx_parse_header_loop`); the footer's type and
+     length (`adx_parse_packet_header_len`), the footer test of `decode_audio_stream_step` and the end marker
+     (`adx_find_end_marker`); each frame's scale in `decode_adx_mono_blocks`, `decode_adx_stereo` and
+     `decode_adx_stereo_downmix`; and an ACX table's count and offsets (`ADXT_StartMemIdx`). What the middleware
+     reads a byte at a time, such as `adx_parse_header_info`'s fields, needs none.
 4. **Data from the disc is converted when it is imported.** Its big-endian formats, Ginja's and GVM's among them, are
    byte-swapped, and their 32-bit offsets are turned into native pointers then, never at run time in the game's code.
    What the game reads as little-endian, through its byte swaps, stays as it is.
@@ -196,7 +204,7 @@ repository's own files, in this order of preference:
 | `include/`, `override/`, `seam/` | The edits, as above. |
 | `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
 | `importer/` | Planned. It reads your disc and writes the native package the game loads. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run, and `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
+| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, and `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, the second from your disc and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; with the package, `osp_boot`, the boot to the title headless twice, and `osp_window`, the window's path with its settings. Planned: goldens, replays and the frame-rate sweep, compared with the original running in Dolphin. |
 
 ## Steps
 
