@@ -12,7 +12,7 @@ decomp/          the game's code, as pso-decomp has it; never edited
 include/         headers the port shadows, each at the include path of the one it replaces
 override/        functions the port overrides, one a file, found by their address
 seam/            the port's own units (osp_seam): the few names of MSL's that the game uses, in place of MSL's
-                 units, and until step 15, GX's stubs
+                 units, and until step 16, GX's stubs
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -100,7 +100,7 @@ repository's own files, in this order of preference:
      `docs/steps/pso-7e.md`). Each that draws or sets state draws nothing and logs its first call once, in the module
      `osp.gx`; the getters give back what their setters stored, and the SDK's arithmetic that sizes the game's
      buffers and places its labels (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is
-     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 15 moves each file
+     computed as the SDK computes it. `osp_gx_stubs` checks them. The file is scaffolding: step 16 moves each file
      that calls GX to a seam on the kits, as the port never links a GX front end, and the file goes with the last
      call;
    - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).

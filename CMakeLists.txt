@@ -59,7 +59,7 @@ target_link_libraries(osp_libm PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, until step 15 moves each file that calls GX to a seam on the kits (sonarlib's
+# network's stack. And GX's stubs, until step 16 moves each file that calls GX to a seam on the kits (sonarlib's
 # docs/steps/pso-7e.md).
 add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})

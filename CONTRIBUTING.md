@@ -17,7 +17,7 @@ The reasons are in [docs/architecture.md](docs/architecture.md), The rules.
   step 14, and its tests call sonarlib's systems.
 - **No GX translation and no TEV interpretation.** The game's drawing reaches sonarlib's renderer through kits such
   as `kits/ninja` and through seams, never through a layer that takes the console's GX commands. GX's stubs in
-  `seam/` stand in until step 15, and the port never links a GX front end.
+  `seam/` stand in until step 16, and the port never links a GX front end.
 - **Assembly is overridden in C.** A function that the decompilation has only in assembly gets an override that
   follows it, written on sonarlib's instructions of the console (`sonar/legacy/fp.h`, `sonar/legacy/math.h`) and
   checked by `osp_asm`.
