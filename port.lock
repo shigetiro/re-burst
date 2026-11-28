@@ -115,6 +115,19 @@
       "unit": "psov3/musyx/runtime/StdReverb/reverb"
     },
     {
+      "address": ".text:0x803D4CA0",
+      "begin": 1311,
+      "blob": "e9eca98cb6febfeff0b1bc1720f2685247b71653",
+      "end": 3607,
+      "file": "override/GCRNA_SetPlaySw.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/GcrnaStream.cpp",
+      "symbol": "GCRNA_SetPlaySw",
+      "text_sha256": "3e0d5a30310be51aebf6c3a61eb3fe5a5baeb7b5708f2eaeaeaeb72da6db026c",
+      "unit": "psov3/pso/audio/GcrnaStream"
+    },
+    {
       "address": ".text:0x803BEEFC",
       "begin": 2890,
       "blob": "109319b0961d74c3f4b961592b691df4220902b1",
@@ -152,6 +165,32 @@
       "symbol": "LoadPvmFileTls__FPCc",
       "text_sha256": "8fb657959d34727be7ce5124bf331b8b446c843faf43ce21aa9ecc688418c084",
       "unit": "psov3/pso/render/psoLoadTexture"
+    },
+    {
+      "address": ".text:0x8036F5B0",
+      "begin": 624,
+      "blob": "592ae17f2201417455f83ea8a886e1231a9fc4b7",
+      "end": 2098,
+      "file": "override/PrsDecoder_prs_decompress.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/prs.cpp",
+      "symbol": "prs_decompress__10PrsDecoderFPUcPUcl",
+      "text_sha256": "954e69bf9a2b9c1d2e9232c0f06888cdea266b90204a3fddf5e9297e5b5142d5",
+      "unit": "psov3/pso/system/prs"
+    },
+    {
+      "address": ".text:0x802401D0",
+      "begin": 39768,
+      "blob": "29c0fe4110a83bff7570e53d6f7fbb4221222e95",
+      "end": 40571,
+      "file": "override/SoundControlState_update_sound_frame.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "update_sound_frame__17SoundControlStateFv",
+      "text_sha256": "c823a90113d479aa7d49f57c4697f9d2cff4544d6fe7941a293e99b7e4a20e2a",
+      "unit": "psov3/pso/audio/SoundControlState"
     },
     {
       "address": ".text:0x8007C0CC",
@@ -321,6 +360,32 @@
       "symbol": "draw_chunk_vertices_cached__FPv",
       "text_sha256": "aba3e57ed27ade3c048ebd63db2790ee244762f6b983867ee63ee5e06f312b65",
       "unit": "psov3/pso/render/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x80311FA0",
+      "begin": 11106,
+      "blob": "427fafe34aaf8ee5f6fcabf9fa7907455a03ee71",
+      "end": 11862,
+      "file": "override/TPlayerBattleCtrl4P_update_battle_time_and_rankings.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/TPlayerBattleCtrl4P.cpp",
+      "symbol": "update_battle_time_and_rankings__19TPlayerBattleCtrl4PFv",
+      "text_sha256": "f4baf0a40ab8f412d19bea72bdd5445346771fbe7130328de08460da84e8b7ef",
+      "unit": "psov3/pso/player/TPlayerBattleCtrl4P"
+    },
+    {
+      "address": ".text:0x801C484C",
+      "begin": 8757,
+      "blob": "f865f80f93271f8b2ddabf2c828b4363c4c0801c",
+      "end": 9835,
+      "file": "override/TPlayerBattleCtrl_update_timed_wait.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/TPlayerBattleCtrl.cpp",
+      "symbol": "update_timed_wait__17TPlayerBattleCtrlFv",
+      "text_sha256": "a066eeb47f7ca1484ac65d9e7dc7f7da8c7f6506f27049ec8220963832682026",
+      "unit": "psov3/pso/player/TPlayerBattleCtrl"
     },
     {
       "address": ".text:0x80078D24",
@@ -750,6 +815,32 @@
       "symbol": "gx_write_u32__Fl",
       "text_sha256": "4ed7608454efd090fefe3c50c534475a81484495b8dbea4cb3cdd2517ced4330",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x8007F8D0",
+      "begin": 2227,
+      "blob": "04b5efe2055dc42780ff559f8f8104cac9a8c68a",
+      "end": 2806,
+      "file": "override/init_disc_error_messages.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/SwitcherLaunch.cpp",
+      "symbol": "init_disc_error_messages__Fv",
+      "text_sha256": "366962cdc15a0f909a87be9a59d51f30513989140620fd7dfc74207ed8866cf3",
+      "unit": "psov3/pso/system/SwitcherLaunch"
+    },
+    {
+      "address": ".text:0x803DEC98",
+      "begin": 3442,
+      "blob": "a6d8903d58251e1486d25191291c162b021d2851",
+      "end": 3778,
+      "file": "override/init_matrix_stack.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkMaterialState.cpp",
+      "symbol": "init_matrix_stack",
+      "text_sha256": "65f39f8e9a599b2de0d7cd0096e0b21143876b436f87fdff26b450c08c48dcc9",
+      "unit": "psov3/pso/render/ChunkMaterialState"
     },
     {
       "address": ".text:0x803DE084",
