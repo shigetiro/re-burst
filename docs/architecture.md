@@ -16,6 +16,13 @@ The developer set these goals on 2026-11-28. Every step works toward them:
 - **A more efficient pipeline, and lower CPU and GPU cost.** The draws are merged into core's retained, batched
   pipeline structure, not drawn the way the console drew them. Each step that touches a frame measures its CPU and GPU
   cost and drives it down.
+- **The game's models compiled once, and not read again to draw.** Ninja's and Ginja's models, their display lists
+  among them, are compiled once, at import or when the game first loads them, and bound to the game's own objects
+  then. A draw records the compiled model with what changes from one frame to the next: its nodes' matrices from the
+  game's own walk, and the values each object sets. It reads none of the game's lists again. Game code that rewrites
+  a model in place, as Ginja's UV scroll does (`scroll_ginja_mesh_uvs`), gets a seam that hands the draw the change as
+  a value. Animal Crossing's port could not avoid this, because its emu64 kit walks the game's display lists every
+  frame.
 - **Every sonarlib feature, at parity with Animal Crossing's port.** The port takes each feature as soon as it can:
   interpolation at any frame rate, any resolution and aspect, the post chain, texture packs, the effects and lighting,
   the overlay's pages and replays. Each has an off switch that gives the original.
