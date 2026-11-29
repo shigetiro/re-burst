@@ -187,6 +187,9 @@ bool host_gsl(const char* archive, const uint8_t* file, size_t size, Bytes& out,
         } else if (fate == MemberFate::converted) {
             GslMember converted = member;
             std::string why;
+            // The member's models are its converter's (importer/models.cpp).
+            if (ModelSink* sink = model_sink())
+                sink->source(converter->recipe, path.c_str());
             if (!converter->host(member.data.data(), member.data.size(), converted.data, why)) {
                 error = path + " by " + converter->recipe + ": " + why;
                 return false;

@@ -245,6 +245,9 @@ struct NinjaWalked {
     std::vector<uint64_t> slots;
     uint64_t root = 0;
     size_t align = 1; // the largest alignment of its objects
+    // The walk's objects, ascending: where each console object lies in data, for the compiles' offsets
+    // (importer/models.cpp).
+    std::vector<sl_schema_walk_object> objects;
 };
 
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
@@ -295,6 +298,7 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
     out.slots.assign(walked.slots, walked.slots + walked.slot_count);
     out.root = walked.root;
     out.align = walked.host_align;
+    out.objects.assign(walked.objects, walked.objects + walked.object_count);
     // The walker swapped each list's words as words of one size. The kit puts each chunk in the host's order by its
     // own layout instead, from the console's bytes, as the game's dispatchers and the maker's blend read them.
     uint64_t end = 0;
@@ -397,6 +401,9 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
         error = "the host's " + tag_text(tag) + " is larger than a chunk's size holds";
         return false;
     }
+    // A model's body, for the compile (importer/models.cpp).
+    if (ModelSink* sink = model_sink(); sink != nullptr && (root == &object_root || root == &ginja_object_root))
+        sink->unit(ModelUnit{UnitKind::chunk, body, size, &slots, &walked.objects, &out});
     return true;
 }
 
@@ -517,8 +524,12 @@ bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::strin
     }
     // load_creation_shape_rel reads the file into a buffer of its size where it passes the console's 0x44000 bytes
     // (override/load_creation_shape_rel.cpp), as plFsmp.rel and plJsmp.rel do on the host.
-    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
-                        out, error);
+    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                      out, error))
+        return false;
+    if (ModelSink* sink = model_sink())
+        sink->unit(ModelUnit{UnitKind::rel, file, table.trailer.reloc_offset, &slots, &walked.objects, &out});
+    return true;
 }
 
 bool host_ninja_file(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
@@ -650,10 +661,24 @@ bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& 
         error = "the object's " + why;
         return false;
     }
-    walked.root = append_walked(walked, tree) + tree.root;
+    const uint64_t tree_at = append_walked(walked, tree);
+    walked.root = tree_at + tree.root;
     // create_named_object reads the file into a buffer of its size (MallocLoadFilePrc.cpp:1286).
-    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
-                        out, error);
+    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                      out, error))
+        return false;
+    if (ModelSink* sink = model_sink()) {
+        // The tree's objects at their places in the file and in the host's data, after the list's.
+        std::vector<sl_schema_walk_object> objects = walked.objects;
+        for (sl_schema_walk_object object : tree.objects) {
+            object.console += split;
+            object.host += tree_at;
+            objects.push_back(object);
+        }
+        std::vector<uint32_t> file_slots(table.slots.begin(), table.slots.end());
+        sink->unit(ModelUnit{UnitKind::rel, file, data_size, &file_slots, &objects, &out});
+    }
+    return true;
 }
 
 namespace {
@@ -784,8 +809,12 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
     }
     // load_scene_rel_file reads a floor's file into a buffer of its size (TScene.cpp:554-560); only the lobby's has a
     // buffer of 0x80000 bytes (:546-553), and no lobby's scene is converted yet.
-    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
-                        out, error);
+    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                      out, error))
+        return false;
+    if (ModelSink* sink = model_sink())
+        sink->unit(ModelUnit{UnitKind::rel, file, data_size, &slots, &walked.objects, &out});
+    return true;
 }
 
 bool host_motion_list(const uint8_t* file, size_t size, Bytes& out, std::string& error) {

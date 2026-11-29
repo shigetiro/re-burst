@@ -26,8 +26,9 @@ using Bytes = std::vector<uint8_t>;
 
 int failures = 0;
 
-// Where the test puts each file's data: an address in the console's main memory, as the game's heap gives.
-constexpr uint32_t data_base = 0x80800000u;
+// Where the test puts each file's data: an address in the console's main memory, as the game's heap gives, and the
+// importer's compile pass too (importer/models.cpp).
+constexpr uint32_t data_base = preburst_import::model_data_base;
 
 // What a file's compiles came to, summed.
 struct Total {
@@ -69,14 +70,10 @@ std::string left_out(const sl_ninja_model_counts& c) {
 // The tree at address in data, compiled by compile with flags; one line printed for it.
 void compile_tree(const char* path, const char* what, const Bytes& data, uint32_t address, bool ginja, uint32_t flags,
                   Total& total) {
-    sl_ninja_buffer buffer{data.data(), data.size(), data_base};
-    sl_ninja_source source{};
-    source.struct_size = sizeof source;
-    source.memory = sl_ninja_buffer_memory;
-    source.user = &buffer;
     sl_ninja_model* model = nullptr;
-    const sl_result result = ginja ? sl_ninja_compile_ginja(&source, address, flags, &model)
-                                   : sl_ninja_compile_chunk(&source, address, flags, &model);
+    const sl_result result = preburst_import::compile_console_model(
+        data.data(), data.size(), address,
+        ginja ? preburst_import::ModelFormat::ginja : preburst_import::ModelFormat::chunk, flags, &model);
     const char* walk = (flags & SL_NINJA_COMPILE_MOTION) != 0 ? "motion" : "static";
     sl_ninja_model_counts counts{};
     counts.struct_size = sizeof counts;

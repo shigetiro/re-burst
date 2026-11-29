@@ -8,12 +8,15 @@
 
 #include <sonar/endian.h>
 #include <sonar/import.h>
+#include <sonar/import_walk.h>
+#include <sonar/kit/ninja/ninja.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace preburst_import {
@@ -369,6 +372,154 @@ bool host_afs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& e
 sl_result convert_afs_prs_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converter's work: the host's archive from the console's.
 bool host_afs_prs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
+// ---- The compiled models (models.cpp) ----
+
+// What one relocator of the game's relocates as a whole, laid out for the host by a converter's walk: a chunk's body,
+// which read_ninja_chunk and init_bin_model_request relocate by its POF0 (UnitKind::chunk), or a relocatable file,
+// which apply_rel_relocations and relocate_data_block_pointers relocate by its table (UnitKind::rel). The converters
+// that lay out models report each such unit to the thread's ModelSink, if one is set (ModelSinkScope).
+enum class UnitKind : uint32_t { chunk = 0, rel = 1 };
+
+struct ModelUnit {
+    UnitKind kind;
+    const uint8_t* console;             // the console's bytes, as the disc holds them: each pointer an offset in them
+    size_t console_size;                // up to the data's end: a chunk's body, or a .rel's bytes before its table
+    const std::vector<uint32_t>* slots; // the console's pointers, ascending, as the walk read them
+    // The walk's objects, ascending: console offsets in the console's bytes, host offsets in the host's.
+    const std::vector<sl_schema_walk_object>* objects;
+    const Bytes* host; // the host's unit, whole: the body as its chunk's size gives it, or the .rel file
+};
+
+class ModelSink {
+  public:
+    virtual void unit(const ModelUnit& unit) = 0;
+    // The converter and the disc path whose work reports the units after it: an archive's member's, by host_gsl.
+    virtual void source(const char* recipe, const char* path) = 0;
+
+  protected:
+    ~ModelSink() = default;
+};
+
+// Sets the thread's sink for its lifetime, and restores the one before.
+class ModelSinkScope {
+  public:
+    explicit ModelSinkScope(ModelSink* sink);
+    ~ModelSinkScope();
+    ModelSinkScope(const ModelSinkScope&) = delete;
+    ModelSinkScope& operator=(const ModelSinkScope&) = delete;
+
+  private:
+    ModelSink* previous_;
+};
+// The thread's sink, or nullptr.
+ModelSink* model_sink();
+
+// The walks a tree is compiled under: the static walk's, which transform_chunk_object_tree and the Ginja draws take,
+// and the motion walk's (SL_NINJA_COMPILE_MOTION); and one model on its own (SL_NINJA_COMPILE_MODEL).
+enum class ModelWalk : uint32_t { tree_static = 0, tree_motion = 1, model = 2 };
+// A tree's or a model's format.
+enum class ModelFormat : uint32_t { chunk = 0, ginja = 1 };
+
+// One compile of the store: a tree's root, or one model, at its host offset in its unit, the walk, and its model.
+struct StoredCompile {
+    uint32_t host; // the NJS_OBJECT's, or with ModelWalk::model the model's, offset in the host's unit
+    ModelWalk walk;
+    ModelFormat format;
+    uint32_t model;      // the index of its model in the store's models
+    uint32_t first_node; // its nodes in the store's nodes, as many as the model has
+    uint32_t node_count;
+};
+
+// One node of a compile, in the model's order: its NJS_OBJECT's host offset and its model's, no_offset for none
+// (and for ModelWalk::model's node, which has no NJS_OBJECT).
+struct StoredNode {
+    uint32_t object;
+    uint32_t model;
+};
+inline constexpr uint32_t no_offset = 0xFFFFFFFFu;
+
+struct StoredUnit {
+    uint64_t hash; // sl_hash_xxh3 of the host's unit, seed 0
+    uint32_t size; // the host unit's bytes
+    UnitKind kind;
+    uint32_t first_compile, compile_count;
+};
+
+struct StoredModel {
+    uint64_t key; // sl_ninja_model_key
+    Bytes bytes;  // sl_ninja_model_write's
+    // What its compile counted. Not written: the bytes hold them, and read_model_store leaves them 0.
+    sl_ninja_model_counts counts{};
+};
+
+// The models of one converted file, as the store holds them: each unit by its host bytes' hash, the trees and models
+// compiled in it, and the compiled models, one kept of those whose keys are equal. compile_version is
+// sl_ninja_compile_version's and pointer_size the host's sizeof(void*), which the host offsets are for.
+struct ModelStore {
+    uint32_t compile_version = 0;
+    uint32_t pointer_size = 0;
+    std::vector<StoredUnit> units;
+    std::vector<StoredCompile> compiles;
+    std::vector<StoredNode> nodes;
+    std::vector<StoredModel> models;
+};
+
+// The store's bytes (models.cpp has the layout): the same store gives the same bytes on every host.
+void write_model_store(const ModelStore& store, Bytes& out);
+// A store write_model_store wrote. false, with error set, for bytes of another magic or version, truncated, of
+// another size than their header's, or holding an index or range out of bounds.
+bool read_model_store(const uint8_t* data, size_t size, ModelStore& out, std::string& error);
+
+// What compiling one converter's units came to.
+struct ModelTally {
+    uint32_t units = 0;    // the units reported
+    uint32_t trees = 0;    // the trees found, each compiled under both walks
+    uint32_t singles = 0;  // the models compiled on their own
+    uint32_t compiles = 0; // the compiles that succeeded
+    uint32_t kept = 0;     // the models the store keeps: the compiles less those whose key an earlier one had
+    uint32_t sections = 0, triangles = 0; // of the kept models
+    uint32_t bad_parameters = 0, unset_vertex_state = 0, unset_material_state = 0, hidden_reads = 0; // of the compiles
+    uint64_t model_bytes = 0;          // the kept models' bytes
+    double seconds = 0;                // in the compiles and their writes
+    std::vector<std::string> failures; // each compile or offset that failed, by what and why
+};
+
+// What a compile pass found worth naming: each compile with bad parameters or unset vertex state.
+struct ModelNote {
+    std::string what; // the unit, its kind and offset, and the walk
+    sl_ninja_model_counts counts;
+};
+
+// Whether a walk's structure is a tree's node (NjsChunkObject, GinjaObject), or a model (NjsCnkModel, SceneModel).
+bool is_model_node(const sl_schema_type* type);
+bool is_model_body(const sl_schema_type* type);
+
+// Where a compile puts a unit's console bytes, relocated: an address in the console's main memory, as the game's heap
+// gives one.
+inline constexpr uint32_t model_data_base = 0x80800000u;
+// The tree, or with SL_NINJA_COMPILE_MODEL the model, at address in size bytes of console data relocated to
+// model_data_base, compiled by the kit's chunk or Ginja compile with flags, into *out (sl_ninja_compile_chunk,
+// sl_ninja_compile_ginja).
+sl_result compile_console_model(const uint8_t* data, size_t size, uint32_t address, ModelFormat format, uint32_t flags,
+                                sl_ninja_model** out);
+
+// The models of one converted file: converter's work run on its console bytes with a sink that compiles each unit
+// it reports, from the console's bytes relocated as the game's loader relocates them, and adds them to store. Every
+// tree the walk laid out, an NJS_OBJECT that no other's child or sibling reaches, is compiled with
+// SL_NINJA_COMPILE_ALL_NODES under the static and the motion walks, and every model the walk laid out on its own with
+// SL_NINJA_COMPILE_MODEL as well. path is the file's disc path, which a GSL's members' paths begin with. tallies gets
+// each converter's by recipe, a GSL's members' converters' among them, and notes the compiles worth naming. false,
+// with error set, where the conversion fails; a compile or an offset that fails is a tally's failure, not the pass's.
+bool compile_models(const Converter& converter, const char* path, const uint8_t* file, size_t size, ModelStore& store,
+                    std::vector<std::pair<std::string, ModelTally>>& tallies, std::vector<ModelNote>* notes,
+                    std::string& error);
+
+// converter's work on one file at path, its disc path, alone: host_gsl's for a GSL, which runs each converted
+// member's converter, and the converter's own HostFn otherwise. false, with error set, where it fails or the
+// converter has none.
+bool run_host(const Converter& converter, const char* path, const uint8_t* file, size_t size, Bytes& out,
+              std::string& error);
 
 // ---- GSL archives (gsl.cpp) ----
 

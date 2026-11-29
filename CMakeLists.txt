@@ -487,6 +487,7 @@ add_library(preburst_import_lib STATIC importer/rules.cpp importer/converters.cp
             importer/cipher.cpp
             importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/ninja.cpp importer/bml.cpp
             importer/afs.cpp importer/gsl.cpp importer/rlc.cpp importer/integrity.cpp importer/import.cpp
+            importer/models.cpp
             "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
 target_include_directories(preburst_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
 target_include_directories(preburst_import_lib PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
@@ -552,6 +553,23 @@ add_executable(preburst_ninja_disc tests/ninja_disc.cpp tests/disc_image.cpp)
 target_link_libraries(preburst_ninja_disc PRIVATE preburst_import_lib sonar::kit_ninja sonar::fmt_disc)
 add_test(NAME preburst_ninja_disc COMMAND preburst_ninja_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# The import's compile pass on the disc (importer/models.cpp, tests/models_test.cpp): every tree and model of the files
+# the model converters convert compiled with no failure, and bad parameters or unset vertex state only where named; each
+# file's store written and read back, its models with their keys and counts; and each stored offset an element whose
+# host bytes are its console bytes converted. Skipped (77) when decomp/orig/GPOE8P holds no image.
+add_executable(preburst_models_test tests/models_test.cpp tests/disc_image.cpp)
+target_link_libraries(preburst_models_test PRIVATE preburst_import_lib sonar::kit_ninja sonar::fmt_disc)
+foreach(mode IN ITEMS compiles roundtrip offsets)
+    if(mode STREQUAL "compiles")
+        set(name preburst_import_compiles_models)
+    elseif(mode STREQUAL "roundtrip")
+        set(name preburst_model_store_roundtrip)
+    else()
+        set(name preburst_import_offsets)
+    endif()
+    add_test(NAME ${name} COMMAND preburst_models_test ${mode} "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+    set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+endforeach()
 add_test(NAME preburst_import_help COMMAND preburst-import --help)
 set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
 # Every member of the schema's structures named, against the game's types in the test's debug information.

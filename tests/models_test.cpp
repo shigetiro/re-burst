@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The importer's compile pass (importer/models.cpp) on the player's disc: every file a model converter converts, and
+// every GSL, whose members' converters run in turn, compiled as the import compiles them. Three tests, by the first
+// argument:
+//
+//   compiles  every tree and model compiles, and maps to the host offsets of the walk's objects; none has bad
+//             parameters or unset vertex state but those named in allowed_notes. Prints each converter's counts, the
+//             compile's time, the stores' sizes and what the Ginja models' kept bytes come to.
+//   roundtrip each file's store, written and read, writes the same bytes again, and each of its models read back has
+//             the key and the counts its compile gave and writes the same bytes.
+//   offsets   each stored offset is one of an element of the walk whose host bytes are its console bytes converted
+//             (the type's from_console), the pointers aside, and each node's host model pointer the model's offset.
+//
+// Skipped (77) when the folder holds no image.
+#include "disc_image.hpp"
+#include "preburst_import.hpp"
+
+#include <sonar/endian.h>
+#include <sonar/hash.h>
+#include <sonar/kit/ninja/ninja.h>
+#include <sonar/sonar.h>
+
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+
+using preburst_import::Bytes;
+using preburst_import::ModelStore;
+using preburst_import::ModelTally;
+
+int failures = 0;
+
+void fail(const std::string& what) {
+    std::printf("preburst_models: %s\n", what.c_str());
+    ++failures;
+}
+
+// The recipes whose converters lay out models (importer/converters.cpp), and gsl, whose members' converters do.
+constexpr const char* model_recipes[] = {"rel.njs_object",   "ninja.chunks",      "bml.ninja",
+                                         "bml-sector.ninja", "rel.shape_samples", "afs.ninja",
+                                         "afs-prs.ninja",    "rel.scene",         "gsl"};
+
+// The compiles whose bad parameters or unset vertex state the console's draw has too, each by its ModelNote::what:
+// none on the disc.
+const std::vector<std::string> allowed_notes = {};
+
+bool allowed(const std::string& what) {
+    for (const std::string& name : allowed_notes)
+        if (what == name)
+            return true;
+    return false;
+}
+
+const preburst_import::Converter* model_converter(const char* path) {
+    const preburst_import::Rule* rule = preburst_import::match(path);
+    if (rule == nullptr || rule->kind != preburst_import::Kind::convert)
+        return nullptr;
+    for (const char* recipe : model_recipes)
+        if (std::strcmp(rule->recipe, recipe) == 0)
+            return preburst_import::find_converter(recipe);
+    return nullptr;
+}
+
+// One unit as the converter reported it, copied.
+struct Captured {
+    preburst_import::UnitKind kind;
+    Bytes console;
+    std::vector<sl_schema_walk_object> objects;
+    Bytes host;
+};
+
+class CaptureSink final : public preburst_import::ModelSink {
+  public:
+    void unit(const preburst_import::ModelUnit& unit) override {
+        units.push_back(
+            Captured{unit.kind, Bytes(unit.console, unit.console + unit.console_size), *unit.objects, *unit.host});
+    }
+    void source(const char*, const char*) override {}
+    std::vector<Captured> units;
+};
+
+// The element of the walk whose host bytes start at host, of a node's type or a model's: its console offset and type.
+bool element_at(const Captured& unit, uint32_t host, bool node, uint64_t& console, const sl_schema_type*& type) {
+    for (const sl_schema_walk_object& o : unit.objects) {
+        if (o.kind != SL_SCHEMA_TARGET_STRUCT || host < o.host || host >= o.host + o.host_size)
+            continue;
+        if ((node ? !preburst_import::is_model_node(o.type) : !preburst_import::is_model_body(o.type)) ||
+            (host - o.host) % o.type->host_size != 0)
+            return false;
+        console = o.console + (host - o.host) / o.type->host_size * o.type->console_size;
+        type = o.type;
+        return true;
+    }
+    return false;
+}
+
+struct Pointers {
+    std::vector<sl_schema_ptr> ptrs;
+};
+int collect(void* user, const sl_schema_ptr* ptr) {
+    static_cast<Pointers*>(user)->ptrs.push_back(*ptr);
+    return 1;
+}
+
+// Whether the host bytes at host are the console's at console converted, each pointer member aside; model, where it
+// is not null, gets the host's model pointer of a node.
+bool converted(const Captured& unit, uint64_t console, uint32_t host, const sl_schema_type* type, uint64_t* model) {
+    if (console + type->console_size > unit.console.size() || host + type->host_size > unit.host.size())
+        return false;
+    Bytes expected(type->host_size, 0), actual(unit.host.begin() + host, unit.host.begin() + host + type->host_size);
+    type->from_console(expected.data(), unit.console.data() + console);
+    Pointers pointers;
+    if (type->visit != nullptr)
+        type->visit(actual.data(), collect, &pointers);
+    for (const sl_schema_ptr& p : pointers.ptrs) {
+        if (model != nullptr && p.console_offset == 4) {
+            uintptr_t value = 0;
+            std::memcpy(&value, actual.data() + p.host_offset, sizeof value);
+            *model = value;
+        }
+        std::memset(expected.data() + p.host_offset, 0, sizeof(void*));
+        std::memset(actual.data() + p.host_offset, 0, sizeof(void*));
+    }
+    return expected == actual;
+}
+
+void check_offsets(const char* path, const preburst_import::Converter& converter, const Bytes& file,
+                   const ModelStore& store, uint64_t& checked) {
+    CaptureSink sink;
+    std::string error;
+    {
+        const preburst_import::ModelSinkScope scope(&sink);
+        Bytes host;
+        if (!preburst_import::run_host(converter, path, file.data(), file.size(), host, error)) {
+            fail(std::string(path) + ": " + error);
+            return;
+        }
+    }
+    if (sink.units.size() != store.units.size()) {
+        fail(std::string(path) + ": " + std::to_string(sink.units.size()) + " units, the store " +
+             std::to_string(store.units.size()));
+        return;
+    }
+    for (size_t u = 0; u < store.units.size(); ++u) {
+        const Captured& unit = sink.units[u];
+        const preburst_import::StoredUnit& stored = store.units[u];
+        const std::string where = std::string(path) + " unit " + std::to_string(u);
+        if (stored.hash != sl_hash_xxh3(unit.host.data(), unit.host.size(), 0) || stored.size != unit.host.size()) {
+            fail(where + ": the stored hash or size is not the host unit's");
+            continue;
+        }
+        for (uint32_t c = stored.first_compile; c < stored.first_compile + stored.compile_count; ++c) {
+            const preburst_import::StoredCompile& compile = store.compiles[c];
+            const bool tree = compile.walk != preburst_import::ModelWalk::model;
+            uint64_t console = 0;
+            const sl_schema_type* type = nullptr;
+            if (!element_at(unit, compile.host, tree, console, type) ||
+                !converted(unit, console, compile.host, type, nullptr)) {
+                fail(where + ": compile " + std::to_string(c) + "'s offset " + std::to_string(compile.host) +
+                     " is not a converted element");
+                continue;
+            }
+            ++checked;
+            for (uint32_t n = compile.first_node; n < compile.first_node + compile.node_count; ++n) {
+                const preburst_import::StoredNode& node = store.nodes[n];
+                uint64_t host_model = 0;
+                if (node.object != preburst_import::no_offset) {
+                    if (!element_at(unit, node.object, true, console, type) ||
+                        !converted(unit, console, node.object, type, &host_model)) {
+                        fail(where + ": node " + std::to_string(n) + "'s offset " + std::to_string(node.object) +
+                             " is not a converted node");
+                        continue;
+                    }
+                    ++checked;
+                    if (node.model != preburst_import::no_offset && host_model != node.model)
+                        fail(where + ": node " + std::to_string(n) + "'s host model pointer is " +
+                             std::to_string(host_model) + ", the stored offset " + std::to_string(node.model));
+                }
+                if (node.model != preburst_import::no_offset) {
+                    if (!element_at(unit, node.model, false, console, type) ||
+                        !converted(unit, console, node.model, type, nullptr)) {
+                        fail(where + ": node " + std::to_string(n) + "'s model offset " + std::to_string(node.model) +
+                             " is not a converted model");
+                        continue;
+                    }
+                    ++checked;
+                }
+            }
+        }
+    }
+}
+
+void check_roundtrip(const char* path, const ModelStore& store, uint64_t& checked) {
+    Bytes bytes, again;
+    preburst_import::write_model_store(store, bytes);
+    ModelStore read;
+    std::string error;
+    if (!preburst_import::read_model_store(bytes.data(), bytes.size(), read, error)) {
+        fail(std::string(path) + ": the store does not read back: " + error);
+        return;
+    }
+    preburst_import::write_model_store(read, again);
+    if (again != bytes || read.compile_version != store.compile_version || read.pointer_size != store.pointer_size ||
+        read.units.size() != store.units.size() || read.compiles.size() != store.compiles.size() ||
+        read.nodes.size() != store.nodes.size() || read.models.size() != store.models.size())
+        fail(std::string(path) + ": the store read back is not the one written");
+    // The store's bytes cut short are refused.
+    if (bytes.size() > 40 && preburst_import::read_model_store(bytes.data(), bytes.size() - 8, read, error))
+        fail(std::string(path) + ": the store less its last 8 bytes reads");
+    for (size_t i = 0; i < store.models.size(); ++i) {
+        const preburst_import::StoredModel& kept = store.models[i];
+        sl_ninja_model* model = nullptr;
+        const sl_result result = sl_ninja_model_read(kept.bytes.data(), kept.bytes.size(), &model);
+        sl_ninja_model_counts counts{};
+        counts.struct_size = sizeof counts;
+        if (result != SL_OK || sl_ninja_model_get_counts(model, &counts) != SL_OK) {
+            fail(std::string(path) + ": model " + std::to_string(i) + " does not read: " + sl_result_string(result));
+            sl_ninja_model_release(model);
+            continue;
+        }
+        Bytes written(sl_ninja_model_write(model, nullptr, 0));
+        sl_ninja_model_write(model, written.data(), written.size());
+        if (sl_ninja_model_key(model) != kept.key || std::memcmp(&counts, &kept.counts, sizeof counts) != 0 ||
+            written != kept.bytes)
+            fail(std::string(path) + ": model " + std::to_string(i) + " read back has another key, counts or bytes");
+        else
+            ++checked;
+        sl_ninja_model_release(model);
+    }
+}
+
+// The bytes of a Ginja model that are not its layouts' (sl_ninja_model_write's layout, kits/ninja): what a load that
+// takes the layouts from the package's host bytes would keep of it.
+uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
+    ok = false;
+    size_t at = 32 + 96;
+    const auto count = [&](size_t each) {
+        if (at + 4 > b.size())
+            return false;
+        const uint64_t n = sl_load_le32(b.data() + at);
+        at += 4 + n * each;
+        return at <= b.size();
+    };
+    if (!count(72) || !count(136) || !count(20) || !count(20) || !count(20) || !count(4) || !count(20))
+        return 0;
+    ok = true;
+    return at;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: preburst_models_test compiles|roundtrip|offsets <the disc's folder>\n");
+        return 2;
+    }
+    const std::string mode = argv[1];
+    if (mode != "compiles" && mode != "roundtrip" && mode != "offsets") {
+        std::fprintf(stderr, "preburst_models_test: no test %s\n", mode.c_str());
+        return 2;
+    }
+    preburst_test::DiscImage disc;
+    std::string why;
+    if (!disc.open(argv[2], why)) {
+        std::printf("preburst_models: %s: skipped\n", why.c_str());
+        return 77;
+    }
+    std::vector<std::pair<std::string, ModelTally>> tallies;
+    std::vector<preburst_import::ModelNote> notes;
+    uint64_t files = 0, store_bytes = 0, checked = 0, ginja_bytes = 0, ginja_kept = 0, ginja_models = 0;
+    const auto start = std::chrono::steady_clock::now();
+    for (const std::string& path : disc.files()) {
+        const preburst_import::Converter* converter = model_converter(path.c_str());
+        if (converter == nullptr)
+            continue;
+        Bytes file;
+        if (!disc.read(path.c_str(), file)) {
+            fail(path + " could not be read");
+            continue;
+        }
+        ++files;
+        ModelStore store;
+        std::string error;
+        if (!preburst_import::compile_models(*converter, path.c_str(), file.data(), file.size(), store, tallies, &notes,
+                                             error)) {
+            fail(path + ": " + error);
+            continue;
+        }
+        Bytes bytes;
+        preburst_import::write_model_store(store, bytes);
+        store_bytes += bytes.size();
+        for (size_t i = 0; i < store.models.size(); ++i) {
+            bool ginja = false;
+            for (const preburst_import::StoredCompile& compile : store.compiles)
+                if (compile.model == i) {
+                    ginja = compile.format == preburst_import::ModelFormat::ginja;
+                    break;
+                }
+            if (!ginja)
+                continue;
+            bool ok = false;
+            const uint64_t kept = ginja_kept_bytes(store.models[i].bytes, ok);
+            if (!ok) {
+                fail(path + ": Ginja model " + std::to_string(i) + "'s bytes do not hold the layout read");
+                continue;
+            }
+            ++ginja_models;
+            ginja_bytes += store.models[i].bytes.size();
+            ginja_kept += kept;
+        }
+        if (mode == "roundtrip")
+            check_roundtrip(path.c_str(), store, checked);
+        else if (mode == "offsets")
+            check_offsets(path.c_str(), *converter, file, store, checked);
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    uint64_t compiles = 0;
+    for (const auto& [recipe, t] : tallies) {
+        if (t.units == 0)
+            continue;
+        compiles += t.compiles;
+        std::printf("preburst_models: %s: %u units, %u trees, %u models alone, %u compiles, %u kept (%llu bytes), %u "
+                    "sections, %u triangles, bad_parameters %u, unset_vertex_state %u, unset_material_state %u, "
+                    "hidden_reads %u, %zu failures, %.3f s\n",
+                    recipe.c_str(), t.units, t.trees, t.singles, t.compiles, t.kept,
+                    static_cast<unsigned long long>(t.model_bytes), t.sections, t.triangles, t.bad_parameters,
+                    t.unset_vertex_state, t.unset_material_state, t.hidden_reads, t.failures.size(), t.seconds);
+        for (const std::string& failure : t.failures)
+            fail(failure);
+    }
+    if (mode == "compiles") {
+        for (const preburst_import::ModelNote& note : notes) {
+            if (allowed(note.what))
+                continue;
+            fail(note.what + ": bad_parameters " + std::to_string(note.counts.bad_parameters) +
+                 ", unset_vertex_state " + std::to_string(note.counts.unset_vertex_state));
+        }
+    }
+    std::printf("preburst_models: %llu files, %llu compiles, stores %llu bytes, %.3f s in all\n",
+                static_cast<unsigned long long>(files), static_cast<unsigned long long>(compiles),
+                static_cast<unsigned long long>(store_bytes), seconds);
+    std::printf("preburst_models: %llu Ginja models kept, %llu bytes, of which %llu not their layouts\n",
+                static_cast<unsigned long long>(ginja_models), static_cast<unsigned long long>(ginja_bytes),
+                static_cast<unsigned long long>(ginja_kept));
+    if (mode != "compiles")
+        std::printf("preburst_models: %s: %llu checked\n", mode.c_str(), static_cast<unsigned long long>(checked));
+    if (files == 0)
+        fail("no file of a model converter on the disc");
+    if (mode != "compiles" && checked == 0)
+        fail("nothing checked");
+    if (failures != 0)
+        std::printf("preburst_models: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
