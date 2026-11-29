@@ -1,11 +1,12 @@
-# A headless run of preburst_port, for the tests that check its lines (boot_test.cmake and maker_test.cmake), which
-# include this file after checking PREBURST_PORT, PACKAGE and SCRIPT.
+# A headless run of preburst_port, for the tests that check its lines (boot_test.cmake, maker_test.cmake and
+# city_test.cmake), which include this file after checking PREBURST_PORT, PACKAGE and SCRIPT.
 #
-# preburst_run_headless(<test> <run> <ticks> <line> <card> <errors>) runs PREBURST_PORT --headless from PACKAGE to the
-# limit <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the player's presses
-# and with --check-texels, which hashes every texture's texels again each time it is drawn. The run must exit 0 with one
-# run line and one card line (adapter/preburst_port.c), else the test fails, naming <test> and <run>. It prints the run
-# line, and sets <line> to it, <card> to the card line and <errors> to the run's stderr.
+# preburst_run_headless(<test> <run> <ticks> <line> <card> <errors> [<output>]) runs PREBURST_PORT --headless from
+# PACKAGE to the limit <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the
+# player's presses and with --check-texels, which hashes every texture's texels again each time it is drawn. The run
+# must exit 0 with one run line and one card line (adapter/preburst_port.c), else the test fails, naming <test> and
+# <run>. It prints the run line, and sets <line> to it, <card> to the card line, <errors> to the run's stderr and
+# <output>, when given, to its whole stdout, for the lines that follow the run line.
 #
 # PREBURST_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5
 # the draws, 6 the text draws, 7 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake
@@ -38,6 +39,9 @@ function(preburst_run_headless test run ticks line card errors)
     set(${line} "${found}" PARENT_SCOPE)
     set(${card} "${cards}" PARENT_SCOPE)
     set(${errors} "${stderr}" PARENT_SCOPE)
+    if(ARGC GREATER 6)
+        set(${ARGV6} "${output}" PARENT_SCOPE)
+    endif()
 endfunction()
 
 # preburst_check_line(<test> <line> <phase>...) fails the test unless the run line <line> shows the game's main loop

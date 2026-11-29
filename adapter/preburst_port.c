@@ -40,7 +40,9 @@
 // PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
 // "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G>": the scene's views the
 // frames took, those of them opened after a screen draw in their frame, a split screen's tiles, the views core refused,
-// the frames begun in a new phase, and the 3D draws GX's stubs counted (preburst_seam.h, The scene's view). A headless
+// the frames begun in a new phase, and the 3D draws GX's stubs counted (preburst_seam.h, The scene's view). Then
+// "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or "preburst_player: -"
+// with none (preburst_seam.h, The players). A headless
 // run without --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes>
 // <time> <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the
 // card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
@@ -230,6 +232,11 @@ static int report(void) {
     printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
            " cuts %" PRIu64 " gx_draws %" PRIu64 "\n",
            view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws());
+    float position[3];
+    if (preburst_player_position(0, position))
+        printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
+    else
+        puts("preburst_player: -");
     fflush(stdout);
     if (stats.frames_invalid == 0)
         return 0;

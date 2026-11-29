@@ -103,14 +103,19 @@ target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
 target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
+# Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
+# (seam/player.cpp). It reads the game's data, so it links only with the game.
+add_library(preburst_players OBJECT seam/player.cpp)
+target_include_directories(preburst_players PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_players PRIVATE sonar::legacy)
+
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
 # mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
 # player's package.
 add_executable(preburst_port adapter/preburst_port.c)
 target_include_directories(preburst_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
-                      sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp)
+target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_players preburst_msl
+                      sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The boot and the window's path run the package ./preburst import writes (README.md), and are skipped without it, when
 # their scripts say so. The boot: preburst_port --headless twice past the title, with tests/boot_input.txt's presses,
 # the same line both times. The window's path: preburst_port --virtual, with the user directories under the build tree,
@@ -131,6 +136,14 @@ add_test(NAME preburst_maker
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=3200 -DBEFORE=3040
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/maker_test.cmake")
 set_tests_properties(preburst_maker PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_maker: skipped, " TIMEOUT 1800)
+# Pioneer 2: preburst_port --headless twice from the boot into the offline game's town, through the principal's opening
+# message and a walk, and once to before the walk, with tests/city_input.txt's presses: the same lines both times, the
+# offline game's phase to the end, and the player moved by the walk (tests/city_test.cmake).
+add_test(NAME preburst_city
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=9000 -DBEFORE=7400
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/city_test.cmake")
+set_tests_properties(preburst_city PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_city: skipped, " TIMEOUT 2700)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")
@@ -244,6 +257,7 @@ endif()
 # LTO joins the game's, MSL's and the seams' bytecode and warns of each name declared with two types and each class
 # defined two ways (sonarlib's docs/porting.md, Declarations that disagree). By Clang, the test is skipped.
 sonar_port_declarations(NAME preburst_declarations TARGETS preburst_game preburst_msl preburst_seam preburst_boot
+                        preburst_players
                         REVIEWED "${CMAKE_CURRENT_SOURCE_DIR}/tests/declarations.toml")
 # No object of MSL's the port compiles calls the host's math library.
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port

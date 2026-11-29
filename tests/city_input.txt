@@ -1,8 +1,8 @@
 # The player's presses from the boot to Pioneer 2 and a few steps there, as a device script
 # (sonar/dev/input_script.h), on a gamepad added at retrace 0 to port 0: tests/menus_input.txt's run to a character
 # saved, the episode select, the principal's opening message and a walk. A frame is two retraces. The card in slot A is
-# the one the time set formatted in memory. Not a test: a run by hand (docs/architecture.md says how) that reaches
-# phase 14, the offline game, at frame 3308.
+# the one the time set formatted in memory. preburst_city's presses (tests/city_test.cmake): the run reaches phase 14,
+# the offline game, at frame 3308, and the walk starts at frame 7500.
 #
 # tests/boot_input.txt's to the title, then Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on
 # SINGLE MODE, the entry the game mode's menu starts on, and A on the first of slot A's empty characters, which asks

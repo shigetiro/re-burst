@@ -278,6 +278,12 @@ uint32_t preburst_phases(int32_t* phases, uint32_t capacity);
 // reset fails. The game's thread.
 void preburst_game_run(void);
 
+// --- The players (seam/player.cpp) --------------------------------------------------------------------------------
+
+// The position of player_slot_table[slot], the game's player in that slot, as x, y and z in `xyz`: 1, or 0 when the
+// slot holds no player or is past the table's 12. A moment's values, read without a lock. Any thread.
+int preburst_player_position(uint32_t slot, float* xyz);
+
 #ifdef __cplusplus
 }
 #endif
