@@ -355,6 +355,8 @@ void first_match() {
     CHECK(std::strcmp(match("TextEnglish.pr2")->recipe, "text.pr2") == 0);
     CHECK(std::strcmp(match("textenglish.PR3")->recipe, "text.pr3") == 0);
     CHECK(std::strcmp(match("particleentrya07.dat")->recipe, "table.particle_param") == 0);
+    CHECK(kind_of("map_city00d.dat") == "copy" && kind_of("map_forest01_00ad.dat") == "copy");
+    CHECK(std::strcmp(match("SetDataTableOnUlti.rel")->recipe, "rel.set_data_table") == 0);
     // A file no other row names reaches the last row, the rest of the disc, read after the title.
     REQUIRE(match("Scene/map_xyz.unknown") != nullptr);
     CHECK(std::strcmp(match("Scene/map_xyz.unknown")->pattern, "**") == 0);
@@ -414,7 +416,7 @@ void rows_and_registry() {
     // A converter of files alone converts a GSL's members, by its host function.
     for (const char* recipe :
          {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
-          "table.texture_animation", "table.room_visibility", "table.material_info"})
+          "table.texture_animation", "table.room_visibility", "table.material_info", "rel.set_data_table"})
         CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
     CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
@@ -1790,7 +1792,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 220);
+        CHECK(converts == 225);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         options.leave_out_unconverted = true;
@@ -1800,10 +1802,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 386 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 391 - converts);
         CHECK(a.unconverted == 1);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 386);
+        CHECK(a.stats.entries == copies + 391);
         if (a.stats.converted != converts || a.unconverted != 1 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1818,7 +1820,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 386 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 391 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

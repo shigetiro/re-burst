@@ -34,6 +34,7 @@ const std::vector<Converter> table = {
     {"table.texture_animation", 1, convert_texture_animation, Inputs::file, nullptr, host_texture_animation},
     {"table.room_visibility", 1, convert_room_visibility, Inputs::file, nullptr, host_room_visibility},
     {"table.material_info", 1, convert_material_info, Inputs::file, nullptr, host_material_info},
+    {"rel.set_data_table", 1, convert_set_data_table, Inputs::file, nullptr, host_set_data_table},
 };
 
 } // namespace

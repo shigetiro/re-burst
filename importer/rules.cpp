@@ -73,6 +73,12 @@ const std::vector<Rule> table = {
     {"gsl_city.gsl/symbolchatcolli.prs", later, nullptr, 16, false, 16, "compressed data, not textures"},
     {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
      "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
+    {"map_*d.dat", copy, nullptr, 0, false, 16,
+     "a room's decoration rows, which load_map_decoration_rows steps from the console's rows into the host's "
+     "(TSetManager.cpp:1223-1257, step 16b's E3)"},
+    {"SetDataTable*.rel", convert, "rel.set_data_table", 0, false, 16,
+     "a drop mode's set file names by area and layout, relocatable MapSetModule data (update_drop_item, "
+     "FloorWaveEvents.cpp:252-269)"},
     {"Scene/map_city00_00n.rel", convert, "rel.scene", 0, false, 16,
      "Pioneer 2's scene, relocatable data of format fmt1 (load_scene_rel_file, TScene.cpp:527-567)"},
     {"Scene/map_city00_00c.rel", convert, "rel.collision", 0, false, 16,

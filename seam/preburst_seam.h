@@ -198,6 +198,18 @@ int preburst_heap_is_host(const void* game_heap);
 // 0 for NULL and with no main memory. Any thread.
 int preburst_heap_owns(const void* block);
 
+// --- The set rows (seam/set_rows.c) ------------------------------------------------------------------------------
+
+// Steps `count` set rows from the console's stride, `fields` bytes and a 32-bit pointer slot, into `host`, rows of
+// `host_stride` bytes, each the console row's first `fields` bytes and then zeros: its pointer slot NULL. `fields` is
+// the bytes before the row's pointer, and the host's row no shorter. `host` and `console` must not overlap. Any thread.
+void preburst_set_rows_step(void* host, const void* console, int32_t count, int32_t fields, int32_t host_stride);
+
+// The bytes of the buffer the game reads a drop mode's SetDataTable*.rel into, the console's 0x24B8
+// (FloorWaveEvents.cpp:261,293,297) widened for the host's tables, whose pointers the importer widens
+// (importer/walk.cpp, host_set_data_table): the largest of the release's five is 12,256 bytes (preburst_scene_files).
+#define PREBURST_SET_DATA_TABLE_BYTES 0x3000
+
 // --- MusyX's sound groups (seam/musyx.c) --------------------------------------------------------------------------
 
 // The game's sndPushGroup of a group in the console's form, with the sizes of its project, sample directory and pool:

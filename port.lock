@@ -465,6 +465,71 @@
       "unit": "psov3/pso/ui/hud/TLoadingCur"
     },
     {
+      "address": ".text:0x801F40E8",
+      "begin": 7188,
+      "blob": "1bc08eda0a12cdd5a0eee82a2479d8cd0695df27",
+      "end": 8346,
+      "file": "override/TLobby_handle_msg_type1.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestFloorDesignation.cpp",
+      "symbol": "handle_msg_type1__6TLobbyFl",
+      "text_sha256": "fdbce79a82e9e7b89fdd3d90a8ea62980779327dae87aa847fce946c74873f19",
+      "unit": "psov3/pso/quest/QuestFloorDesignation"
+    },
+    {
+      "address": ".text:0x801F3FFC",
+      "begin": 6079,
+      "blob": "1bc08eda0a12cdd5a0eee82a2479d8cd0695df27",
+      "end": 7185,
+      "file": "override/TLobby_handle_msg_type2.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestFloorDesignation.cpp",
+      "symbol": "handle_msg_type2__6TLobbyFl",
+      "text_sha256": "b52434af76576971273645ccbe5fcd0959ef2fdbd92a0c3eeba9b3de71547978",
+      "unit": "psov3/pso/quest/QuestFloorDesignation"
+    },
+    {
+      "address": ".text:0x8020B374",
+      "begin": 31797,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 32078,
+      "file": "override/TLobby_init_floor_enemy_count.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "init_floor_enemy_count__6TLobbyFlPUcl",
+      "text_sha256": "36d34dbb27d3aca73b3ba22ce51f0546699c9350c2fbe10081be0bc869514742",
+      "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x8020B970",
+      "begin": 6524,
+      "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
+      "end": 8078,
+      "file": "override/TLobby_load_floor_enemy_group_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "load_floor_enemy_group_entries__6TLobbyFlP17FloorObjectSetRowUl",
+      "text_sha256": "ea2d6c44b7b926fc1e54696f4837ff79d79cc981724de983483a112c96ef2a6c",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
+      "address": ".text:0x8020B3E4",
+      "begin": 32080,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 32392,
+      "file": "override/TLobby_load_object_set_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "load_object_set_entries__6TLobbyFlPUcl",
+      "text_sha256": "e82c3d0a0dd621a4691ab51f3282f84fb81c27eb055543011cfd93c838d9be37",
+      "unit": "psov3/pso/map/MapSetData"
+    },
+    {
       "address": ".text:0x80144910",
       "begin": 10100,
       "blob": "420653314193b73102e826370749583f8853ad37",
@@ -777,6 +842,19 @@
       "unit": "psov3/pso/render/ModelDrawContext"
     },
     {
+      "address": ".text:0x8020E08C",
+      "begin": 46225,
+      "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
+      "end": 48070,
+      "file": "override/arrive_floor_population.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "arrive_floor_population__Fv",
+      "text_sha256": "c6bd771cbb3fed39ecab0bc8538c8067996a3afdf4961c12216b56e38d0ea558",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
       "address": ".text:0x803DCDFC",
       "begin": 1242,
       "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
@@ -892,6 +970,19 @@
       "symbol": "convert_color_u8_to_f32",
       "text_sha256": "db0e8b819c8f4855aeca4f90779135014778520276a3966be6bde03e596f873d",
       "unit": "psov3/pso/animation/MotionContext"
+    },
+    {
+      "address": ".text:0x801F3AD8",
+      "begin": 1441,
+      "blob": "1bc08eda0a12cdd5a0eee82a2479d8cd0695df27",
+      "end": 1693,
+      "file": "override/convert_quest_object_rows.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestFloorDesignation.cpp",
+      "symbol": "convert_quest_object_rows__FP17FloorObjectSetRowUl",
+      "text_sha256": "c0f995a1c3dc6015a6561512ca32e922223c6ebf8a5e9633bdaf5dc1e45617f2",
+      "unit": "psov3/pso/quest/QuestFloorDesignation"
     },
     {
       "address": ".text:0x803DCEC8",
@@ -1258,6 +1349,19 @@
       "unit": "psov3/pso/render/GinjaTextureHeader"
     },
     {
+      "address": ".text:0x8020E228",
+      "begin": 48072,
+      "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
+      "end": 49380,
+      "file": "override/init_item_drop_tables.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "init_item_drop_tables__Fv",
+      "text_sha256": "e0c155b4ea1eb7545f7d8c3302889a89da111e90e8babf616feba4f402ac0775",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
       "address": ".text:0x803DEC98",
       "begin": 3474,
       "blob": "da2562d051bd2b785a4e911d2efdc7e8ebb713e1",
@@ -1269,6 +1373,45 @@
       "symbol": "init_matrix_stack",
       "text_sha256": "157af51e443bd3bfb00c87225737e8d42bdff1a8634841faae4e22d9464ef887",
       "unit": "psov3/pso/render/ChunkMaterialState"
+    },
+    {
+      "address": ".text:0x8020B7C4",
+      "begin": 4944,
+      "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
+      "end": 6469,
+      "file": "override/init_quest_floor_enemies.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "init_quest_floor_enemies__FlP14EnemySetRecordUl",
+      "text_sha256": "bd6d46fdf572d8347742e261cef933b34a1567d08882ac7a5d796c4e3a7d7173",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
+      "address": ".text:0x8020AB50",
+      "begin": 24224,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 25817,
+      "file": "override/load_area_enemy_set.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "load_area_enemy_set__Fllll",
+      "text_sha256": "2a8036740e8a24a557f082025822cc88a38e60aab0f9c8aca0b6f133affe2327",
+      "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x8020AD40",
+      "begin": 25888,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 27470,
+      "file": "override/load_area_object_set.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "load_area_object_set__Fllll",
+      "text_sha256": "c3764c90fab28d3f8d6733b6c8c807556cbdc1ae8cf465e012bdd8ad96b6b72b",
+      "unit": "psov3/pso/map/MapSetData"
     },
     {
       "address": ".text:0x803E224C",
@@ -1297,6 +1440,19 @@
       "unit": "psov3/pso/ui/charcreate/TCMCharacter"
     },
     {
+      "address": ".text:0x8020A768",
+      "begin": 20647,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 21407,
+      "file": "override/load_enemy_set_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "load_enemy_set_file__FlPCc",
+      "text_sha256": "58e27df7e826bc4dfd0c6cc30ba01e6467076f333aa5a080a5b02f6f924f122c",
+      "unit": "psov3/pso/map/MapSetData"
+    },
+    {
       "address": ".text:0x803DE084",
       "begin": 10276,
       "blob": "45c663a89f1f8cc60569a87b0c3accd5d3d2bb1b",
@@ -1323,6 +1479,19 @@
       "unit": "psov3/pso/render/GinjaTextureHeader"
     },
     {
+      "address": ".text:0x80208400",
+      "begin": 20617,
+      "blob": "004c3710a537c9a03ed6c2afd3951db076733af3",
+      "end": 21388,
+      "file": "override/load_item_data.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/FloorWaveEvents.cpp",
+      "symbol": "load_item_data__Fv",
+      "text_sha256": "99e3afe58a4fe1997e652697c41361bc0a891d4a9fda44adfe3cda7f519fb14c",
+      "unit": "psov3/pso/map/FloorWaveEvents"
+    },
+    {
       "address": ".text:0x803E1D90",
       "begin": 3316,
       "blob": "e78062a589c683b284be51ae2912d5813703591c",
@@ -1336,6 +1505,19 @@
       "unit": "psov3/pso/render/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x8020D9A0",
+      "begin": 39292,
+      "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
+      "end": 40553,
+      "file": "override/load_map_decoration_rows.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "load_map_decoration_rows__Flll",
+      "text_sha256": "e79b0de4ecb3224566c5f3effe1487809c975d5c6cc4b0940cc3c31ba742083a",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
       "address": ".text:0x80145804",
       "begin": 12847,
       "blob": "d5db03c963884317bb45c4ee951bee8729529e12",
@@ -1347,6 +1529,19 @@
       "symbol": "load_menu_font__Fv",
       "text_sha256": "d3d49547f531bd7b97009445e0558f9601f5fa999c7b2339077cd80d2f61b2a5",
       "unit": "psov3/pso/ui/font/TNECFontEORFunction"
+    },
+    {
+      "address": ".text:0x8020A834",
+      "begin": 21408,
+      "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
+      "end": 22143,
+      "file": "override/load_object_set_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/MapSetData.cpp",
+      "symbol": "load_object_set_file__FlPCc",
+      "text_sha256": "0817ab37959975f123d4558cce261059c1bb77c13e6b3f17b49fd434de89ff21",
+      "unit": "psov3/pso/map/MapSetData"
     },
     {
       "address": ".text:0x803E20B0",
@@ -2023,6 +2218,19 @@
       "symbol": "translate_current_matrix_ps",
       "text_sha256": "db98205dc1acf817501a259182b33b2a9d63e71977a5cef2fb95558277dde93b",
       "unit": "psov3/pso/render/GinjaDrawUtil"
+    },
+    {
+      "address": ".text:0x80208340",
+      "begin": 19636,
+      "blob": "004c3710a537c9a03ed6c2afd3951db076733af3",
+      "end": 20342,
+      "file": "override/update_drop_item.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/FloorWaveEvents.cpp",
+      "symbol": "update_drop_item__Fv",
+      "text_sha256": "bc3fcc3c471b7a41422eca66f9ddfff06ab3576fb9cfa560176dbabc807acae7",
+      "unit": "psov3/pso/map/FloorWaveEvents"
     },
     {
       "address": ".text:0x80145190",

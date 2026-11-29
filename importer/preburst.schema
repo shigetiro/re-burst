@@ -450,3 +450,28 @@ struct RoomVisibilityEntry size 0xC type "RoomVisibilityEntry" same
     s32  count              0x04        # TScene.cpp:1769
     s32  start              0x08        # TScene.cpp:1770
 end
+
+# ---- The set data tables (importer/walk.cpp) ----
+# SetDataTable*.rel, which load_item_data and update_drop_item load as the drop mode's MapSetModule and read in place
+# as map_set_areas (FloorWaveEvents.cpp:252-305; pso/map/MapSetArchive.h): the 36 areas, each with its layouts, each
+# with the names of its object, enemy and decoration set files.
+
+struct MapSetEntry size 0xC type "MapSetEntry"
+    ptr  object_set_name    0x00 -> string  # load_area_object_set, MapSetData.cpp:825
+    ptr  enemy_set_name     0x04 -> string  # load_area_enemy_set, MapSetData.cpp:766
+    ptr  decoration_set_name 0x08 -> string  # load_map_decoration_rows, TSetManager.cpp:1236-1238
+end
+
+struct MapSetVariant size 8 type "MapSetVariant"
+    s32  count              0x04        # MapSetData.cpp:762
+    ptr  entries            0x00 -> MapSetEntry [by count]  # MapSetData.cpp:761
+end
+
+struct MapSetArea size 8 type "MapSetArea"
+    s32  count              0x04        # MapSetData.cpp:757
+    ptr  variants           0x00 -> MapSetVariant [by count]  # MapSetData.cpp:756
+end
+
+struct MapSetModule size 4 type "MapSetModule"
+    ptr  areas              0x00 -> MapSetArea [extent]  # FloorWaveEvents.cpp:265; areas 0 to 35, set_quest_floor_designation_ex
+end

@@ -7,9 +7,10 @@
 // seam (tests/game_heap.cpp, preburst_heap), adx and adx_disc (tests/game_adx.cpp, preburst_adx and preburst_adx_disc),
 // prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc, ninja_shapes_disc and
 // ninja_afs_disc (tests/game_ninja.cpp, preburst_ninja_bml_disc, preburst_ninja_shapes_disc and
-// preburst_ninja_afs_disc), and scene_files (tests/game_scene.cpp, preburst_scene_files); the checks named _disc and
-// scene_files are given the player's disc folder; and the scene's views (tests/game_view.cpp): view_clear_stretch,
-// view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus and view_no_empty (preburst_view_*).
+// preburst_ninja_afs_disc), scene_files (tests/game_scene.cpp, preburst_scene_files), and set_rows
+// (tests/game_sets.cpp, preburst_set_rows); the checks named _disc, scene_files and set_rows are given the player's
+// disc folder; and the scene's views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d,
+// view_ids_stable, view_split_tiles, view_hor_plus and view_no_empty (preburst_view_*).
 #include "types.h"
 
 #include <cstdio>
@@ -41,6 +42,7 @@ int preburst_check_view_ids_stable();
 int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
+int preburst_check_set_rows(const char* dir);
 
 int main(int argc, char** argv) {
     if (argc < 2) {
@@ -85,6 +87,7 @@ int main(int argc, char** argv) {
         {"ninja_shapes_disc", preburst_check_ninja_shapes_disc},
         {"ninja_afs_disc", preburst_check_ninja_afs_disc},
         {"scene_files", preburst_check_scene_files},
+        {"set_rows", preburst_check_set_rows},
     };
     for (const DiscCheck& disc_check : disc_checks) {
         if (std::strcmp(argv[1], disc_check.name) != 0)

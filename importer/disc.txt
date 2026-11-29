@@ -1451,11 +1451,11 @@ Scene/map_vs02_02c.rel 405920 -
 Scene/map_vs02_02n.rel 732736 -
 Scene/map_vs02_02r.rel 32480 -
 Scene/vssver.scc 64 -
-SetDataTableOff.rel 9120 -
-SetDataTableOffUlti.rel 9056 -
-SetDataTableOn.rel 9312 -
-SetDataTableOnUlti.rel 9344 -
-SetDataTable_TGS2001.rel 8352 -
+SetDataTableOff.rel 9120 3b3e60668046cfab9f831dde1f048eafd08fc0c8
+SetDataTableOffUlti.rel 9056 6b7e0c2303182eec422a06801a027353fa49fc30
+SetDataTableOn.rel 9312 36e004fee2d281a36eae9ee574b8e25cec495aee
+SetDataTableOnUlti.rel 9344 274cca0c1f5d88994998c7829271266e2015291e
+SetDataTable_TGS2001.rel 8352 4460a7e8f36be36fa29ae20c595f5b023d403eef
 ShopMes_English.rel 2528 -
 ShopMes_English_BG.rel 1376 -
 ShopMes_English_CG.rel 1568 -

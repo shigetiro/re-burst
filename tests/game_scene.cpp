@@ -13,9 +13,12 @@
 // way. Each GSL a row converts, gsl_city.gsl and the floors' set files, is read back as open_gsl_archive and
 // find_gsl_entry read its header (TGStream.cpp:208-268): its records in the host's order, each member on its sector in
 // the header's order, the members each row copies or converts present and alike, and those left for later absent.
-// Skipped (77) without the disc.
+// Each SetDataTable*.rel is laid out by host_set_data_table, relocated the same way, and read as update_drop_item and
+// the set loaders read map_set_areas (FloorWaveEvents.cpp:252-269, MapSetData.cpp:756-766): the 36 areas, each
+// area's layouts and each layout's three set file names, checked as the scene is. Skipped (77) without the disc.
 #include "types.h"
 #include "pso/map/CsnGeometry.h"
+#include "pso/map/MapSetArchive.h"
 #include "pso/render/GinjaMaterialState.h"
 #include "pso/render/GinjaModel.h"
 #include "pso/system/DataBlockRelocation.h"
@@ -27,7 +30,9 @@
 
 #include "disc_image.hpp"
 #include "preburst_import.hpp"
+#include "preburst_seam.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -71,7 +76,8 @@ struct Totals {
     size_t sections = 0, statics = 0, animated = 0, nodes = 0, models = 0, arrays = 0, array_bytes = 0, records = 0,
            parameters = 0, display_bytes = 0, motions = 0, rows = 0, keys = 0, uvs = 0, cycles = 0, textures = 0,
            groups = 0, vertices = 0, faces = 0, tam_files = 0, uv_records = 0, frame_segments = 0, room_files = 0,
-           rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0;
+           rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
+           set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0;
 };
 Totals totals;
 
@@ -476,6 +482,54 @@ void compare_collision(Tree& tree) {
     }
 }
 
+// ---- The set data tables ----
+
+// The areas the game indexes map_set_areas by, 0 to 35 (set_quest_floor_designation_ex, QuestFloorDesignation.cpp:116).
+constexpr uint32_t set_area_count = 36;
+
+// A name the table points at: the host's string must be the console's, NUL and all.
+void compare_name(Tree& tree, uint32_t offset, const char* host, const char* what) {
+    uint32_t to = 0;
+    if (!tree.link(offset, host, 1, what, to))
+        return;
+    const char* console = reinterpret_cast<const char*>(tree.at(to));
+    if (std::strcmp(host, console) != 0)
+        fail(std::string(what) + " at " + hex(offset) + " is \"" + host + "\", not the console's \"" + console + "\"");
+}
+
+void compare_set_table(Tree& tree) {
+    const auto* module = static_cast<const MapSetModule*>(tree.host_root());
+    uint32_t areas = 0;
+    if (!tree.link(tree.root(), module->areas, 8 * set_area_count, "the module's areas", areas))
+        return;
+    for (uint32_t a = 0; a < set_area_count; ++a) {
+        const MapSetArea& area = module->areas[a];
+        const uint32_t at = areas + 8 * a;
+        tree.word(area.count, at + 4, "an area's count");
+        uint32_t variants = 0;
+        if (!tree.link(at, area.variants, 8u * area.count, "an area's layouts", variants))
+            continue;
+        for (s32 v = 0; v < area.count; ++v) {
+            const MapSetVariant& variant = area.variants[v];
+            const uint32_t vat = variants + 8 * v;
+            tree.word(variant.count, vat + 4, "a layout's count");
+            uint32_t entries = 0;
+            if (!tree.link(vat, variant.entries, 0xCu * variant.count, "a layout's entries", entries))
+                continue;
+            for (s32 e = 0; e < variant.count; ++e) {
+                const MapSetEntry& entry = variant.entries[e];
+                const uint32_t eat = entries + 0xC * e;
+                compare_name(tree, eat, entry.object_set_name, "an object set name");
+                compare_name(tree, eat + 4, entry.enemy_set_name, "an enemy set name");
+                compare_name(tree, eat + 8, entry.decoration_set_name, "a decoration set name");
+            }
+            totals.set_entries += variant.count;
+        }
+        totals.set_layouts += area.count;
+    }
+    totals.set_areas += set_area_count;
+}
+
 // ---- The tables ----
 
 int16_t be16s(const std::vector<uint8_t>& file, size_t at) { return static_cast<int16_t>(be16(file.data() + at)); }
@@ -713,19 +767,30 @@ int preburst_check_scene_files(const char* dir) {
             converted = preburst_import::host_material_info(file.data(), file.size(), host, why);
         else if (is(recipe, "gsl"))
             converted = preburst_import::host_gsl(path.c_str(), file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.set_data_table"))
+            converted = preburst_import::host_set_data_table(file.data(), file.size(), host, why);
         else
             continue;
         if (!converted) {
             fail(std::string("the importer's ") + recipe + " refuses it: " + why);
             continue;
         }
-        if (is(recipe, "rel.scene") || is(recipe, "rel.collision")) {
+        if (is(recipe, "rel.scene") || is(recipe, "rel.collision") || is(recipe, "rel.set_data_table")) {
             Tree tree;
             if (!tree.load(file, host))
                 continue;
             if (is(recipe, "rel.scene")) {
                 compare_scene(tree);
                 ++scenes;
+            } else if (is(recipe, "rel.set_data_table")) {
+                compare_set_table(tree);
+                ++totals.set_tables;
+                // update_drop_item and load_item_data read a table no larger than their buffer, the console's 0x24B8
+                // bytes (FloorWaveEvents.cpp:261,293,297), the host's PREBURST_SET_DATA_TABLE_BYTES (step 16b's E3).
+                totals.set_table_most = std::max(totals.set_table_most, host.size());
+                if (host.size() > PREBURST_SET_DATA_TABLE_BYTES)
+                    fail("the host's table is " + std::to_string(host.size()) + " bytes, past the host's buffer of " +
+                         std::to_string(PREBURST_SET_DATA_TABLE_BYTES));
             } else {
                 compare_collision(tree);
                 ++collisions;
@@ -755,9 +820,13 @@ int preburst_check_scene_files(const char* dir) {
                 totals.info_files, totals.infos);
     std::printf("preburst_scene_files: %zu GSLs read by GslArchiveEntry: %zu members, %zu converted, %zu left out\n",
                 totals.archives, totals.members, totals.converted, totals.absent);
+    std::printf("preburst_scene_files: %zu set data tables read by MapSetModule: %zu areas, %zu layouts, %zu entries; "
+                "the largest %zu bytes on the host, of the host buffer's %d (the console's 9400)\n",
+                totals.set_tables, totals.set_areas, totals.set_layouts, totals.set_entries, totals.set_table_most,
+                PREBURST_SET_DATA_TABLE_BYTES);
     where = "the disc";
     if (scenes == 0 || collisions == 0 || totals.tam_files == 0 || totals.room_files == 0 || totals.info_files == 0 ||
-        totals.archives == 0)
+        totals.archives == 0 || totals.set_tables == 0)
         fail("a recipe of step 16b converts no file of the disc");
     if (failures != 0)
         std::printf("preburst_scene_files: %d failed\n", failures);

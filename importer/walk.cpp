@@ -115,6 +115,9 @@ constexpr sl_schema_target draw_line_groups =
 constexpr sl_schema_target collision_root =
     constant(SL_SCHEMA_TARGET_STRUCT, &preburst_CsnCollisionRoot_type, 1, nullptr);
 
+// A SetDataTable*.rel's root: the MapSetModule whose areas update_drop_item reads (preburst.schema, MapSetModule).
+constexpr sl_schema_target set_data_module = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_MapSetModule_type, 1, nullptr);
+
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
 // neither.
@@ -210,6 +213,18 @@ sl_result convert_collision(void* user, const void* const* inputs, const size_t*
     Bytes host;
     std::string error;
     if (!host_collision(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_set_data_table(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), set_data_module, out, error);
+}
+
+sl_result convert_set_data_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_set_data_table(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

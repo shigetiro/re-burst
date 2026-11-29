@@ -77,12 +77,13 @@ add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch
 target_include_directories(preburst_seam PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
-# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
-# operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs the
-# game's main and records the phases it enters, and MusyX's sound groups, converted through kits/musyx before MusyX's
-# push. They call the game's main and MusyX's runtime, so they link only with the game.
+# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap
+# each block of the game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs the
+# game's main and records the phases it enters, MusyX's sound groups, converted through kits/musyx before MusyX's
+# push, and the floors' set rows, stepped from the console's stride to the host's. They call the game's main and
+# MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
-            seam/new_delete.cpp seam/boot.cpp seam/musyx.c)
+            seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx)
 
@@ -262,13 +263,15 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # bytes, and read_ninja_chunk reads the maker's preview samples from the archive the importer converts as the console's
 # bytes read (preburst_ninja_afs_disc). Pioneer 2's scene and collision, which the importer converts, are read by
 # SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
-# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). The scene's views
+# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). Its set rows, at the
+# console's stride on the disc, are stepped into the host's by the quest package readers and the decoration loader
+# with the counts and fields the console's had (tests/game_sets.cpp, preburst_set_rows). The scene's views
 # (seam/view.c) on the null sink, through the game's camera seams and the draws' (tests/game_view.cpp,
 # preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
-               tests/game_view.cpp tests/disc_image.cpp)
+               tests/game_sets.cpp tests/game_view.cpp tests/disc_image.cpp)
 target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
@@ -295,8 +298,9 @@ add_test(NAME preburst_ninja_afs_disc COMMAND preburst_game_test ninja_afs_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_scene_files COMMAND preburst_game_test scene_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_set_rows COMMAND preburst_game_test set_rows "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
-                     preburst_ninja_afs_disc preburst_scene_files
+                     preburst_ninja_afs_disc preburst_scene_files preburst_set_rows
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
@@ -427,7 +431,7 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
                           pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h pso/render/GinjaMaterialState.h
                           pso/render/GinjaModel.h pso/system/scene/TSceneMaterial.h pso/system/scene/TScene.h
-                          pso/map/CsnGeometry.h walk_roots.h)
+                          pso/map/CsnGeometry.h pso/map/MapSetArchive.h walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
 if(TARGET PREBURST_rewrite)
     add_dependencies(preburst_import_lib PREBURST_rewrite)

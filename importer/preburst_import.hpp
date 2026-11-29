@@ -446,6 +446,10 @@ sl_result convert_draw_line_groups(void* user, const void* const* inputs, const 
 // (load_scene_data, TScene.cpp:490-525; TMapCsnCtrl.cpp:48-54), each with its CsnModel's vertices and faces.
 sl_result convert_collision(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_collision(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// rel.set_data_table: a SetDataTable*.rel, inline data whose root is the MapSetModule of a drop mode's areas
+// (update_drop_item, FloorWaveEvents.cpp:252-269), each area's layouts and each layout's set file names.
+sl_result convert_set_data_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_set_data_table(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- The integrity record (integrity.cpp) ----
 
