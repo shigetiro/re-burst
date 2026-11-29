@@ -1759,7 +1759,7 @@ bm_obj_warp_jung.bml 24384 -
 bm_obj_warpboss.bml 15488 -
 bm_obj_warpboss_ancient.bml 90272 -
 bm_obj_warpboss_jungle.bml 24288 -
-bm_ply_lock_on_cursor.bml 2688 -
+bm_ply_lock_on_cursor.bml 2688 ab9947addfb7c3b721570dc1b2c6871b512b8a42
 bm_ply_photon_chair.bml 5632 -
 bm_sakana_obj.bml 10528 -
 bm_sakana_obj_lobby.bml 5664 -

@@ -73,6 +73,9 @@ const std::vector<Rule> table = {
     {"bm_obj_city_board_*.bml", convert, "bml.ninja", 0, false, 16,
      "the town's notice board and its pillar, a BML archive of Ninja chunks, the season's own or the normal one "
      "(load_city_season_resources, CitySeasonResources.cpp:248-262)"},
+    {"bm_ply_lock_on_cursor.bml", convert, "bml.ninja", 0, false, 16,
+     "the cursors the players lock on with, a BML archive of three Ninja models, read by init_player_shared "
+     "(load_target_cursor_models, TMainCursor.cpp:84-90 and 230-241)"},
     {"gsl_city.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
      "an NPC's model, relocatable Ninja objects"},
     {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,
