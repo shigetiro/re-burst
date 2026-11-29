@@ -1294,6 +1294,32 @@
       "unit": "psov3/pso/render/ModelDrawContext"
     },
     {
+      "address": ".text:0x800F9BAC",
+      "begin": 88222,
+      "blob": "5e5ab5250ccadc6575544e4ac32fa3c3bc74c712",
+      "end": 88612,
+      "file": "override/apply_pointer_relocations.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/MallocLoadFilePrc.cpp",
+      "symbol": "apply_pointer_relocations__FP12TRelDataFileP14RelFileTrailer",
+      "text_sha256": "7257ff1df4918c99c88dfeb0f178d5ab2eb953c31351896f688b4ae042b11764",
+      "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
+      "address": ".text:0x800F9C00",
+      "begin": 88614,
+      "blob": "5e5ab5250ccadc6575544e4ac32fa3c3bc74c712",
+      "end": 89144,
+      "file": "override/apply_rel_relocations.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/MallocLoadFilePrc.cpp",
+      "symbol": "apply_rel_relocations__FP12TRelDataFile",
+      "text_sha256": "fd25e6b990ab8ca64db5d2a6ede527de5d62d9e58f8b8fc04265bb6a61e00646",
+      "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
       "address": ".text:0x8020E08C",
       "begin": 46225,
       "blob": "6ea73cb7d8f756744655ade4c624e1fc00790819",
@@ -1814,6 +1840,19 @@
       "unit": "psov3/pso/render/GinjaTextureHeader"
     },
     {
+      "address": ".text:0x803DE8E4",
+      "begin": 1319,
+      "blob": "a1b03214fb5e05346e01c6a8fcbdd2974560bdaa",
+      "end": 1395,
+      "file": "override/free_to_sys_heap.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/memory.cpp",
+      "symbol": "free_to_sys_heap__FPv",
+      "text_sha256": "073a8a125d2536331b2914d101e95452689e872906d6c68181e830cd5125aaa7",
+      "unit": "psov3/pso/system/memory"
+    },
+    {
       "address": ".text:0x8028FAEC",
       "begin": 26113,
       "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
@@ -2061,6 +2100,19 @@
       "unit": "psov3/pso/ui/font/TNECFontEORFunction"
     },
     {
+      "address": ".text:0x803DE328",
+      "begin": 12731,
+      "blob": "45c663a89f1f8cc60569a87b0c3accd5d3d2bb1b",
+      "end": 15523,
+      "file": "override/load_nj_chunk_model_resource.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/TextureLoad.cpp",
+      "symbol": "load_nj_chunk_model_resource",
+      "text_sha256": "fdf25c7189d197355f2438fdcc4300c9d48e972eb1b633aa831b216e55bfe86c",
+      "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
       "address": ".text:0x8020A834",
       "begin": 21408,
       "blob": "ee830ba8cc7f04783d38abd30ac4bba961922c1b",
@@ -2282,6 +2334,19 @@
       "unit": "psov3/pso/quest/QuestDownloadRequests"
     },
     {
+      "address": ".text:0x801E38A0",
+      "begin": 9014,
+      "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
+      "end": 12047,
+      "file": "override/read_ninja_chunk.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "read_ninja_chunk__FPCUcPUlPUlPvPUl",
+      "text_sha256": "48cb34b744697172f3b886399db857f1573ed26ebd52917fea1fdfc844092e29",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
       "address": ".text:0x80154B60",
       "begin": 10399,
       "blob": "1ae091b1f33c8d572b3e25304277a4550c734e8a",
@@ -2293,6 +2358,19 @@
       "symbol": "register_entity_by_id__FP14TObjCollidable",
       "text_sha256": "d41e832dfa92615d28997e7d9ea4428155cceecb6814fe11d8a22092f0915cab",
       "unit": "psov3/pso/object/base/TObjCollidable"
+    },
+    {
+      "address": ".text:0x80290B3C",
+      "begin": 285,
+      "blob": "09940ac580cbd6695a2c97c833e6b31223c1361a",
+      "end": 826,
+      "file": "override/relocate_data_block_pointers.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/DataBlockRelocation.cpp",
+      "symbol": "relocate_data_block_pointers__FUlUl",
+      "text_sha256": "069eb232a3502675b6b6891f61e17065038ab715213f4a21f11e11a993903bd8",
+      "unit": "psov3/pso/system/DataBlockRelocation"
     },
     {
       "address": ".text:0x803D85D8",

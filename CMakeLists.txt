@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG a1315a4a1b8568a4ac264ce999b8f8b89179537c
+    GIT_TAG 9da39023ac0fb7bd5f55d71b88fe1c608483d058
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -83,17 +83,24 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 preburst_port_includes(preburst_seam)
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
+# The store of compiled models (importer/model_store.cpp): its bytes and the package's entry of a unit's models, which
+# the importer writes and the load reads, so both link this one unit.
+add_library(preburst_model_store STATIC importer/model_store.cpp)
+target_include_directories(preburst_model_store PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
+target_compile_features(preburst_model_store PUBLIC cxx_std_20)
+target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
 # in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap
 # each block of the game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's;
 # the boot, which runs the game's main and records the phases it enters, MusyX's sound groups, converted through
-# kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, and the
-# integrity record the game's integrity check reads instead of the converted files. They call
-# the game's main and MusyX's runtime, so they link only with the game.
+# kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, the
+# integrity record the game's integrity check reads instead of the converted files, and the compiled models bound to
+# the addresses the game's relocators load them at, read from the store's entries. They call the game's main and
+# MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
-            seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c)
+            seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
-                      sonar::fmt_gx)
+                      sonar::fmt_gx preburst_model_store)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(PREBURST_GAME_UNITS ${PREBURST_PORT_UNITS})
@@ -159,6 +166,16 @@ add_test(NAME preburst_city
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=9000 -DBEFORE=7400
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/city_test.cmake")
 set_tests_properties(preburst_city PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_city: skipped, " TIMEOUT 2700)
+# Every model drawn bound at its load: preburst_port --headless into Pioneer 2 as preburst_city's first run, and into
+# Forest 1 with tests/forest_input.txt's presses, each with --models-report: files found in the package, models bound,
+# no entry that failed to read and no draw of a model no load bound (tests/bind_test.cmake).
+add_test(NAME preburst_bind_every_draw
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DCITY_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DCITY_TICKS=9000
+                 "-DFOREST_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt" -DFOREST_TICKS=9200
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/bind_test.cmake")
+set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_bind_every_draw: skipped, "
+                     TIMEOUT 2700)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")
@@ -332,14 +349,16 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_tables.cpp, preburst_table_files). The word select data, which the importer converts, is read by the
 # game's WordSelectDataUS and WordSelectDataEU, each pointer inside its file and each count within it
 # (tests/game_words.cpp, preburst_word_files). The integrity check reads the importer's record, on a disc the test
-# writes and on the package (tests/game_integrity.cpp, preburst_integrity). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
+# writes and on the package (tests/game_integrity.cpp, preburst_integrity). The compiled models bound to a block of the
+# package's file loaded and relocated on the game's heap, and unbound when it is freed (tests/game_models.cpp,
+# preburst_bind_unbind). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
 # draws' (tests/game_view.cpp, preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
-               tests/game_integrity.cpp tests/disc_image.cpp)
+               tests/game_integrity.cpp tests/game_models.cpp tests/disc_image.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -383,6 +402,9 @@ add_test(NAME preburst_table_files COMMAND preburst_game_test table_files
 add_test(NAME preburst_word_files COMMAND preburst_game_test word_files "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 # The integrity check on a disc the test writes, then on the package the boot runs, whose part is skipped without it.
 add_test(NAME preburst_integrity COMMAND preburst_game_test integrity "${PREBURST_PACKAGE}")
+# A block of the package's Effect_nt.rel loaded, relocated and freed on the game's heap leaves nothing bound.
+add_test(NAME preburst_bind_unbind COMMAND preburst_game_test bind_unbind "${PREBURST_PACKAGE}")
+set_tests_properties(preburst_bind_unbind PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
                      preburst_ninja_afs_disc preburst_ninja_parts_disc preburst_ninja_objects_disc
                      preburst_scene_files preburst_set_rows preburst_area_scripts preburst_motion_files
@@ -430,13 +452,13 @@ set_tests_properties(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_l
                      preburst_build_tree)
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
-# tests/net_rest_of_game.cpp stands in for the rest of the game they call.
+# tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' seam among it.
 set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
 add_library(preburst_net_units OBJECT)
 sonar_decomp_add_units(preburst_net_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_NET_UNITS})
-preburst_port_includes(preburst_net_units)
+preburst_port_includes(preburst_net_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
 add_executable(preburst_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
 preburst_port_includes(preburst_net)
@@ -508,7 +530,7 @@ target_include_directories(preburst_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DI
 preburst_port_includes(preburst_import_lib)
 target_compile_features(preburst_import_lib PUBLIC cxx_std_20)
 target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja
-                      sonar::core)
+                      sonar::core preburst_model_store)
 # The console layouts of the structures it converts, against the game's own types, which the decompilation's headers
 # declare, and the roots the game reads as untyped pointers (importer/walk_roots.h). CsnGeometry.h's <dolphin/mtx.h>
 # brings the port's <libc/math.h>, whose inline math spells CodeWarrior's intrinsics, so sonar/legacy/compiler.h, which

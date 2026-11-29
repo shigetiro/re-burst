@@ -207,6 +207,74 @@ int preburst_heap_is_host(const void* game_heap);
 // 0 for NULL and with no main memory. Any thread.
 int preburst_heap_owns(const void* block);
 
+// --- The models (seam/models.cpp) ---------------------------------------------------------------------------------
+
+// The compiled models bound to the addresses the game loads them at (step 17c; docs/architecture.md, The models). Each
+// of the game's relocators calls preburst_models_load with its file's bytes before the base is added. The seam hashes
+// them once, as the importer hashed the unit it laid out (sl_hash_xxh3, seed 0), and opens the package's entry of the
+// hash, game:preburst/models/<hash> (importer/model_store.hpp). It reads the entry's models once and keeps them by the
+// hash, so the same bytes loaded again find them read. Then it binds each tree's root and each node's model address,
+// at the bytes' address, on the Ninja kit's table (sl_ninja_bindings). Bytes loaded over a block loaded before unbind
+// that block first. The game's heap gives every block back through free_to_sys_heap, which calls preburst_models_free,
+// and everything bound inside the block is unbound. The overrides of the two leaves the game's model draws reach,
+// draw_chunk_vertices_cached and draw_ginja_model_lists, call preburst_models_drawn, which counts the models they draw
+// that nothing bound: the run's line prints the count as "unbound". Loads, frees and draws are the game's code, on its
+// threads, one at a time.
+
+// The relocators, as the counts name them.
+enum {
+    PREBURST_RELOCATOR_CHUNK = 0,      // read_ninja_chunk: a chunk's body, by its POF0 (the BML archives' among them)
+    PREBURST_RELOCATOR_RESOURCE = 1,   // load_nj_chunk_model_resource: the same, into a block of its own
+    PREBURST_RELOCATOR_REL = 2,        // apply_rel_relocations: a relocatable file, by its table
+    PREBURST_RELOCATOR_POINTERS = 3,   // apply_pointer_relocations: a text file, by the table beside it
+    PREBURST_RELOCATOR_DATA_BLOCK = 4, // relocate_data_block_pointers: the character maker's shapes, by their table
+    PREBURST_RELOCATORS = 5
+};
+
+// The bytes a relocator is about to relocate at data, of size bytes, before the base is added; name is the file's
+// name where the relocator has one, else NULL. Hashes them, reads their entry's models once, and binds them at data.
+void preburst_models_load(int32_t relocator, const void* data, uint32_t size, const char* name);
+// The game's heap is about to free a block at block of size bytes: everything bound inside it is unbound.
+void preburst_models_free(const void* block, uint32_t size);
+// A draw of the model at model (a chunk model's, or a Ginja model's with ginja), counted as unbound when nothing binds
+// a node's model there (sl_ninja_bindings_model_count).
+void preburst_models_drawn(const void* model, int32_t ginja);
+
+// One relocator's counts since the start.
+typedef struct preburst_models_relocator_counts {
+    uint64_t files;  // the files it relocated, each hashed once
+    uint64_t found;  // of them, those the package has an entry of
+    uint64_t empty;  // of those, the ones whose entry compiles nothing
+    uint64_t trees;  // the trees it bound: one binding for the static walk and one for the motion walk
+    uint64_t models; // the models it bound alone (SL_NINJA_COMPILE_MODEL)
+    uint64_t misses; // the files no entry is of
+} preburst_models_relocator_counts;
+
+// The models' counts, for the port's report.
+typedef struct preburst_models_counts {
+    preburst_models_relocator_counts relocators[PREBURST_RELOCATORS];
+    uint64_t reads;         // entries read
+    uint64_t reused;        // loads whose models were read already, kept by their hash
+    uint64_t released;      // entries whose models were released, unbound and past what is kept
+    uint64_t failures;      // entries, models and binds that failed: each logged
+    uint64_t unbinds;       // bindings unbound, by a free or a load over them
+    uint64_t bindings;      // bindings held
+    uint64_t units;         // entries whose models are held
+    uint64_t idle;          // of them, those nothing binds, kept read for a load of their bytes again
+    uint64_t models;        // models held
+    uint64_t entry_bytes;   // the bytes of the entries held
+    uint64_t model_bytes;   // the bytes sonarlib's allocator holds for the models held, as measured across their reads
+    uint64_t sections;      // the sections of the models held
+    uint64_t vertices;      // and their vertices
+    uint64_t load_ns;       // nanoseconds in preburst_models_load: hashing, reading, binding
+    uint64_t hash_ns;       // of them, hashing
+    uint64_t unbound_draws; // draws of a model nothing bound
+} preburst_models_counts;
+void preburst_models_get_counts(preburst_models_counts* out);
+// Prints the counts as "preburst_models:" lines on stdout, each relocator's, and lists the misses by name and hash and
+// the models drawn unbound, with the loaded block each lies in, for --models-report.
+void preburst_models_print(void);
+
 // --- The set rows (seam/set_rows.c) ------------------------------------------------------------------------------
 
 // Steps `count` set rows from the console's stride, `fields` bytes and a 32-bit pointer slot, into `host`, rows of

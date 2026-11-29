@@ -1,24 +1,25 @@
-# A headless run of preburst_port, for the tests that check its lines (boot_test.cmake, maker_test.cmake and
-# city_test.cmake), which include this file after checking PREBURST_PORT, PACKAGE and SCRIPT.
+# A headless run of preburst_port, for the tests that check its lines (boot_test.cmake, maker_test.cmake,
+# city_test.cmake and bind_test.cmake), which include this file after checking PREBURST_PORT, PACKAGE and SCRIPT.
 #
 # preburst_run_headless(<test> <run> <ticks> <line> <card> <errors> [<output>]) runs PREBURST_PORT --headless from
 # PACKAGE to the limit <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the
-# player's presses and with --check-texels, which hashes every texture's texels again each time it is drawn. The run
+# player's presses and with --check-texels, which hashes every texture's texels again each time it is drawn, and with
+# the arguments in the list PREBURST_RUN_ARGS after them when the caller sets it (--models-report's, say). The run
 # must exit 0 with one run line and one card line (adapter/preburst_port.c), else the test fails, naming <test> and
 # <run>. It prints the run line, and sets <line> to it, <card> to the card line, <errors> to the run's stderr and
 # <output>, when given, to its whole stdout, for the lines that follow the run line.
 #
 # PREBURST_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5
-# the draws, 6 the text draws, 7 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake
-# keeps nine, 8 the phases and 9 the hash.
+# the draws, 6 the text draws, 7 the counts "dropped <n> refused <n> untextured <n> stale <n> unbound <n>" as one
+# group, since CMake keeps nine, 8 the phases and 9 the hash.
 string(CONCAT PREBURST_LINE "preburst: ticks ([0-9]+) frames ([0-9]+) audio ([0-9]+) loud ([0-9]+) draws ([0-9]+) "
-                       "text ([0-9]+) (dropped [0-9]+ refused [0-9]+ untextured [0-9]+ stale [0-9]+) phases ([-+0-9 ]+) "
-                       "hash ([0-9a-f]+)")
+                       "text ([0-9]+) (dropped [0-9]+ refused [0-9]+ untextured [0-9]+ stale [0-9]+ unbound [0-9]+) "
+                       "phases ([-+0-9 ]+) hash ([0-9a-f]+)")
 
 function(preburst_run_headless test run ticks line card errors)
     string(TIMESTAMP started "%s")
     execute_process(COMMAND "${PREBURST_PORT}" --package "${PACKAGE}" --headless --ticks "${ticks}"
-                            --input-script "${SCRIPT}" --check-texels
+                            --input-script "${SCRIPT}" --check-texels ${PREBURST_RUN_ARGS}
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE stderr TIMEOUT 900)
     string(TIMESTAMP ended "%s")
     math(EXPR seconds "${ended} - ${started}")
@@ -47,7 +48,7 @@ endfunction()
 # preburst_check_line(<test> <line> <phase>...) fails the test unless the run line <line> shows the game's main loop
 # entering the phases given in that order, others perhaps between them, the game's sound mixing loud frames, and the
 # screen's draws (seam/screen.c) reaching the Ninja kit with none dropped, refused by core, drawn untextured for want of
-# a texture or drawn from stale texels.
+# a texture or drawn from stale texels. The draws of a model no load bound (unbound) it leaves to bind_test.cmake.
 function(preburst_check_line test line)
     string(REGEX MATCH "${PREBURST_LINE}" matched "${line}")
     set(loud "${CMAKE_MATCH_4}")
@@ -74,7 +75,7 @@ function(preburst_check_line test line)
     if(NOT draws GREATER 0)
         message(FATAL_ERROR "${test}: no draw reached the Ninja kit:\n${line}")
     endif()
-    if(NOT counts STREQUAL "dropped 0 refused 0 untextured 0 stale 0")
+    if(NOT counts MATCHES "^dropped 0 refused 0 untextured 0 stale 0 unbound [0-9]+$")
         message(FATAL_ERROR "${test}: the screen's draws were not all drawn as the game drew them, ${counts}:\n${line}")
     endif()
 endfunction()

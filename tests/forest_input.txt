@@ -1,0 +1,155 @@
+# The player's presses from the boot to Forest 1, as a device script (sonar/dev/input_script.h), on a gamepad added at
+# retrace 0 to port 0: tests/city_input.txt's to Pioneer 2, the principal's opening message closed, then, in place of
+# its walk, a walk to Ragol's teleporter and into it. A frame is two retraces. The card in slot A is the one the time
+# set formatted in memory. preburst_bind_every_draw's presses (tests/bind_test.cmake): the run stands in Forest 1,
+# where it starts the player, at frame 9200.
+#
+# tests/boot_input.txt's to the title, then Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on
+# SINGLE MODE, the entry the game mode's menu starts on, and A on the first of slot A's empty characters, which asks
+# whether to create one.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1700 0 press dpad-down
+1708 0 release dpad-down
+1760 0 press south
+1768 0 release south
+2300 0 press south
+2308 0 release south
+2500 0 press south
+2508 0 release south
+# Up to YES and A: the character maker opens on its classes (TCharaMaking).
+2600 0 press dpad-up
+2608 0 release dpad-up
+2700 0 press south
+2708 0 release south
+# A on HUNTER, the class list the cursor starts on, then down past HUmar, HUnewearl and HUcast to HUcaseal, and A:
+# the creation menu opens. HUcaseal's shape samples, plJsmp.rel, are larger on the host than the console's buffer
+# (override/load_creation_shape_rel.cpp).
+3200 0 press south
+3208 0 release south
+3260 0 press dpad-down
+3268 0 release dpad-down
+3300 0 press dpad-down
+3308 0 release dpad-down
+3340 0 press dpad-down
+3348 0 release dpad-down
+3400 0 press south
+3408 0 release south
+# A on HEAD, right to the next head, and A to take it, back to the menu on HEAD.
+3600 0 press south
+3608 0 release south
+3800 0 press dpad-right
+3808 0 release dpad-right
+3900 0 press south
+3908 0 release south
+# Down past BODY and PROPORTION to CHARACTER NAME, and A: the soft keyboard opens (TWindowKeyBoardSoft), its cursor
+# on 1.
+4100 0 press dpad-down
+4108 0 release dpad-down
+4140 0 press dpad-down
+4148 0 release dpad-down
+4180 0 press dpad-down
+4188 0 release dpad-down
+4400 0 press south
+4408 0 release south
+# Down to A, and A three times: the name is AAA.
+4600 0 press dpad-down
+4608 0 release dpad-down
+4700 0 press south
+4708 0 release south
+4760 0 press south
+4768 0 release south
+4820 0 press south
+4828 0 release south
+# Up three rows, the rows wrapping from the top to the bottom, to SPACE; right, past SPACE's columns, to OK; and A,
+# which takes the name (key_enter), back to the menu.
+5400 0 press dpad-up
+5408 0 release dpad-up
+5440 0 press dpad-up
+5448 0 release dpad-up
+5480 0 press dpad-up
+5488 0 release dpad-up
+5540 0 press dpad-right
+5548 0 release dpad-right
+5620 0 press south
+5628 0 release south
+# Down past AUTO to OK, and A: the confirmation shows the class, the name and the section ID.
+5800 0 press dpad-down
+5808 0 release dpad-down
+5840 0 press dpad-down
+5848 0 release dpad-down
+5900 0 press south
+5908 0 release south
+# A on CONFIRM: the game saves the character to PSO_CHARACTER on the card and opens the episode select.
+6100 0 press south
+6108 0 release south
+# Episode select: A on the first entry, and Pioneer 2 opens (phase 14, from retrace 6615).
+6600 0 press south
+6608 0 release south
+# A presses through the principal's opening message, a balloon at a time (qst_op_message); the last, at retrace
+# 14000, closes the last balloon (qst_op_mesend at 14003), and a press after it would start the message again.
+7000 0 press south
+7008 0 release south
+7400 0 press south
+7408 0 release south
+8000 0 press south
+8008 0 release south
+8400 0 press south
+8408 0 release south
+8800 0 press south
+8808 0 release south
+9200 0 press south
+9208 0 release south
+9600 0 press south
+9608 0 release south
+10000 0 press south
+10008 0 release south
+10400 0 press south
+10408 0 release south
+10800 0 press south
+10808 0 release south
+11200 0 press south
+11208 0 release south
+11600 0 press south
+11608 0 release south
+12000 0 press south
+12008 0 release south
+12400 0 press south
+12408 0 release south
+12800 0 press south
+12808 0 release south
+13200 0 press south
+13208 0 release south
+13600 0 press south
+13608 0 release south
+14000 0 press south
+14008 0 release south
+# The walk to Ragol's teleporter: the stick back, the left trigger, forward and A; then forward, left, the trigger,
+# forward again and A twice, the last at frame 8404. At frame 9200 the game is in Forest 1.
+15000 0 axis left-y 32767
+15020 0 axis left-y 0
+15040 0 axis left-trigger 32767
+15060 0 axis left-trigger 0
+15100 0 axis left-y -32767
+15460 0 axis left-y 0
+15500 0 press south
+15508 0 release south
+15900 0 axis left-y -32767
+16010 0 axis left-y 0
+16040 0 axis left-x -32767
+16060 0 axis left-x 0
+16080 0 axis left-trigger 32767
+16100 0 axis left-trigger 0
+16140 0 axis left-y -32767
+16620 0 axis left-y 0
+16700 0 press south
+16708 0 release south
+16800 0 press south
+16808 0 release south

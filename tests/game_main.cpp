@@ -11,8 +11,9 @@
 // scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows (tests/game_sets.cpp,
 // preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
 // (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files),
-// table_files (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files)
-// and integrity (tests/game_integrity.cpp, preburst_integrity), which is given the package's path; the checks named
+// table_files (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files),
+// integrity (tests/game_integrity.cpp, preburst_integrity) and bind_unbind (tests/game_models.cpp,
+// preburst_bind_unbind), which are given the package's path; the checks named
 // _disc, scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the
 // player's disc folder; and the scene's views
 // (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus,
@@ -58,6 +59,7 @@ int preburst_check_item_files(const char* dir);
 int preburst_check_table_files(const char* dir);
 int preburst_check_word_files(const char* dir);
 int preburst_check_integrity(const char* package);
+int preburst_check_bind_unbind(const char* package);
 
 int main(int argc, char** argv) {
     if (argc < 2) {
@@ -112,6 +114,7 @@ int main(int argc, char** argv) {
         {"table_files", preburst_check_table_files},
         {"word_files", preburst_check_word_files},
         {"integrity", preburst_check_integrity},
+        {"bind_unbind", preburst_check_bind_unbind},
     };
     for (const DiscCheck& disc_check : disc_checks) {
         if (std::strcmp(argv[1], disc_check.name) != 0)

@@ -6,6 +6,8 @@
 #ifndef PREBURST_IMPORT_HPP
 #define PREBURST_IMPORT_HPP
 
+#include "model_store.hpp"
+
 #include <sonar/endian.h>
 #include <sonar/import.h>
 #include <sonar/import_walk.h>
@@ -61,8 +63,6 @@ enum class Inputs {
     file,      // the file itself
     text_pair, // the .pr2 and the .pr3 of the file's text pair, in that order
 };
-
-using Bytes = std::vector<uint8_t>;
 
 // A converter's work on one file of one input, for an archive whose members it converts one by one (gsl.cpp): the
 // host's bytes from the console's. false, with error set, where convert would fail.
@@ -387,12 +387,8 @@ bool host_afs_prs_ninja(const uint8_t* file, size_t size, Bytes& out, std::strin
 
 // ---- The compiled models (models.cpp) ----
 
-// What one relocator of the game's relocates as a whole, laid out for the host by a converter's walk: a chunk's body,
-// which read_ninja_chunk and init_bin_model_request relocate by its POF0 (UnitKind::chunk), or a relocatable file,
-// which apply_rel_relocations and relocate_data_block_pointers relocate by its table (UnitKind::rel). The converters
-// that lay out models report each such unit to the thread's ModelSink, if one is set (ModelSinkScope).
-enum class UnitKind : uint32_t { chunk = 0, rel = 1 };
-
+// A unit of the game's relocators (UnitKind, model_store.hpp) laid out for the host by a converter's walk. The
+// converters that lay out models report each such unit to the thread's ModelSink, if one is set (ModelSinkScope).
 struct ModelUnit {
     UnitKind kind;
     const uint8_t* console;             // the console's bytes, as the disc holds them: each pointer an offset in them
@@ -427,61 +423,7 @@ class ModelSinkScope {
 // The thread's sink, or nullptr.
 ModelSink* model_sink();
 
-// The walks a tree is compiled under: the static walk's, which transform_chunk_object_tree and the Ginja draws take,
-// and the motion walk's (SL_NINJA_COMPILE_MOTION); and one model on its own (SL_NINJA_COMPILE_MODEL).
-enum class ModelWalk : uint32_t { tree_static = 0, tree_motion = 1, model = 2 };
-// A tree's or a model's format.
-enum class ModelFormat : uint32_t { chunk = 0, ginja = 1 };
-
-// One compile of the store: a tree's root, or one model, at its host offset in its unit, the walk, and its model.
-struct StoredCompile {
-    uint32_t host; // the NJS_OBJECT's, or with ModelWalk::model the model's, offset in the host's unit
-    ModelWalk walk;
-    ModelFormat format;
-    uint32_t model;      // the index of its model in the store's models
-    uint32_t first_node; // its nodes in the store's nodes, as many as the model has
-    uint32_t node_count;
-};
-
-// One node of a compile, in the model's order: its NJS_OBJECT's host offset and its model's, no_offset for none
-// (and for ModelWalk::model's node, which has no NJS_OBJECT).
-struct StoredNode {
-    uint32_t object;
-    uint32_t model;
-};
-inline constexpr uint32_t no_offset = 0xFFFFFFFFu;
-
-struct StoredUnit {
-    uint64_t hash; // sl_hash_xxh3 of the host's unit, seed 0
-    uint32_t size; // the host unit's bytes
-    UnitKind kind;
-    uint32_t first_compile, compile_count;
-};
-
-struct StoredModel {
-    uint64_t key; // sl_ninja_model_key
-    Bytes bytes;  // sl_ninja_model_write's
-    // What its compile counted. Not written: the bytes hold them, and read_model_store leaves them 0.
-    sl_ninja_model_counts counts{};
-};
-
-// The models of one converted file, as the store holds them: each unit by its host bytes' hash, the trees and models
-// compiled in it, and the compiled models, one kept of those whose keys are equal. compile_version is
-// sl_ninja_compile_version's and pointer_size the host's sizeof(void*), which the host offsets are for.
-struct ModelStore {
-    uint32_t compile_version = 0;
-    uint32_t pointer_size = 0;
-    std::vector<StoredUnit> units;
-    std::vector<StoredCompile> compiles;
-    std::vector<StoredNode> nodes;
-    std::vector<StoredModel> models;
-};
-
-// The store's bytes (models.cpp has the layout): the same store gives the same bytes on every host.
-void write_model_store(const ModelStore& store, Bytes& out);
-// A store write_model_store wrote. false, with error set, for bytes of another magic or version, truncated, of
-// another size than their header's, or holding an index or range out of bounds.
-bool read_model_store(const uint8_t* data, size_t size, ModelStore& out, std::string& error);
+// The store's types, its bytes and its entry's path are model_store.hpp's.
 
 // What compiling one converter's units came to.
 struct ModelTally {
@@ -529,9 +471,6 @@ bool compile_models(const Converter& converter, const char* path, const uint8_t*
 
 // Whether converter's work lays out models (reports units to the thread's sink): a GSL's does, by its members'.
 bool lays_out_models(const Converter& converter);
-// The package's entry of the models compiled in a unit, by its host bytes' hash: preburst/models/ and the hash in 16
-// lowercase hexadecimal digits, which the load opens for each unit it relocates (step 17c).
-std::string model_entry_path(uint64_t unit_hash);
 // A model converter's entry's version: version, the converter's (or gsl_version's), with the store's and the Ninja
 // kit's compile version, so the cache's key changes with what the models' entries hold.
 uint32_t model_entry_version(uint32_t version);

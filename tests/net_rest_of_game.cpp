@@ -1,7 +1,8 @@
 // The rest of the game, for preburst_net (net_calls.cpp): what the network's units call outside themselves, declared by
 // the decompilation's headers. Frames, drawing and the pad do nothing; the adapter is there and the set-up is DHCP's;
 // the pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp,
-// bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies.
+// bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies, and the
+// models' seam, which the heap's free calls, does nothing.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "pso/network/NetworkInfoEntry.h"
@@ -85,6 +86,10 @@ s32 get_network_config_modem_command(char* dst, s32) {
 
 // packet_classes.cpp's.
 TTcpSocket::TTcpSocket(TObject* parent) : TSocket(parent) { m_name = TTcpSocket_name; }
+
+// The models' seam (seam/models.cpp), which the system heap's free tells of each block it frees
+// (override/free_to_sys_heap.cpp): the network loads no models, so nothing is bound to unbind.
+extern "C" void preburst_models_free(const void*, uint32_t) {}
 
 // ScreenSpriteDraw.cpp's, with the port's override (override/bswap_32.cpp).
 void bswap_32(u32* val) { *val = sl_load_le32(val); }

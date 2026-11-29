@@ -1,12 +1,16 @@
 // sonar-override: psov3 .text:0x803E44D4 portability
 // Where it records the cache's sizes (bit 0 of chunk_vertex_cache_flags), the original falls off its end and returns
 // what r3 last held, which no caller reads. C++ makes that path undefined, which a host's optimizer may drop, so it
-// returns 0 here. Everything else is the game's.
+// returns 0 here. Each model it draws is counted for the models' seam, which counts those nothing bound at their load
+// (seam/models.cpp). Everything else is the game's.
+#include "preburst_seam.h"
+
 s32 draw_chunk_vertices_cached(void* arg) {
     NJS_CNK_MODEL* model = (NJS_CNK_MODEL*)arg;
     ChunkCachedVertex *cache;
     s32 count = 0;
     if (chunk_render_flags & 4) return 0;
+    preburst_models_drawn(model, 0);
     chunk_has_vertex_colors = 0;
     cache = chunk_vertex_cache_buffer;
     if (chunk_vertex_cache_flags & 4) {

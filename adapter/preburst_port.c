@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // preburst_port --package <file> --headless --ticks <n> [--input-script <script>]
 //          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
+//          [--models-report]
 // preburst_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
+//          [--models-report]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -29,14 +31,17 @@
 //   with the columns a wider display adds. Each --set overrides a setting for the run; no settings file is read.
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
 //   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
+// - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
+//   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print).
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
-// draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> phases <P> hash <H>": the ticks the runtime
-// began, the frames the game submitted, the audio frames mixed and those of them with a sample at or above 1/256 of
-// full scale (sonar/dev/audio.h), the screen's draws the Ninja kit took and those of them that were a font's glyphs,
-// those dropped for want of a frame, a primitive or memory, the runs core refused, the textured draws drawn untextured
-// as their texels made no texture, and the stale binds --check-texels found (preburst_seam.h, preburst_screen_counts),
-// the phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
+// draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
+// runtime began, the frames the game submitted, the audio frames mixed and those of them with a sample at or above
+// 1/256 of full scale (sonar/dev/audio.h), the screen's draws the Ninja kit took and those of them that were a font's
+// glyphs, those dropped for want of a frame, a primitive or memory, the runs core refused, the textured draws drawn
+// untextured as their texels made no texture, and the stale binds --check-texels found (preburst_seam.h,
+// preburst_screen_counts), the draws of a model no load bound a compiled model to (preburst_seam.h, The models), the
+// phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
 // PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
 // "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G>": the scene's views the
 // frames took, those of them opened after a screen draw in their frame, a split screen's tiles, the views core refused,
@@ -107,6 +112,7 @@ static int display_given;        // --display: the goldens' display
 static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
 static int check_texels;            // --check-texels
+static int models_report;           // --models-report
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -121,7 +127,7 @@ static int usage_error(void) {
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
-          "                                [--check-texels]\n",
+          "                                [--check-texels] [--models-report]\n",
           stderr);
     return 2;
 }
@@ -210,16 +216,19 @@ static int report(void) {
     sl_render_stats stats = {SL_SIZE(sl_render_stats)};
     sl_audio_mix_stats audio;
     preburst_screen_counts screen;
+    preburst_models_counts models;
     const uint32_t entered = preburst_phases(phases, PREBURST_PHASES_KEPT);
     const uint32_t kept = entered < PREBURST_PHASES_KEPT ? entered : PREBURST_PHASES_KEPT;
     (void)sl_render_get_stats(&stats);
     memset(&audio, 0, sizeof audio);
     sl_audio_get_mix_stats(&audio);
     preburst_screen_get_counts(&screen);
+    preburst_models_get_counts(&models);
     printf("preburst: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " draws %" PRIu64
-           " text %" PRIu64 " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64 " phases",
+           " text %" PRIu64 " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64
+           " unbound %" PRIu64 " phases",
            sl_tick_count(), stats.frames_submitted, audio.frames, audio.loud_frames, screen.draws, screen.text,
-           screen.dropped, screen.refused, screen.untextured, screen.stale);
+           screen.dropped, screen.refused, screen.untextured, screen.stale, models.unbound_draws);
     if (entered == 0)
         printf(" -");
     for (uint32_t i = 0; i < kept; i++)
@@ -238,6 +247,8 @@ static int report(void) {
     else
         puts("preburst_player: -");
     fflush(stdout);
+    if (models_report)
+        preburst_models_print();
     if (stats.frames_invalid == 0)
         return 0;
     fprintf(stderr, "preburst_port: %" PRIu64 " of the frames had problems, which the log names\n",
@@ -629,6 +640,8 @@ int main(int argc, char** argv) {
             display_given = 1;
         } else if (strcmp(argv[i], "--check-texels") == 0) {
             check_texels = 1;
+        } else if (strcmp(argv[i], "--models-report") == 0) {
+            models_report = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
