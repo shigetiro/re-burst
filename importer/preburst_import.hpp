@@ -537,6 +537,16 @@ bool host_cpt_motions(const uint8_t* file, size_t size, Bytes& out, std::string&
 sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_chat_sensor(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_chat_sensor(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// cpt.word_select_jp, cpt.word_select_us, cpt.word_select_defr and cpt.word_select_es: a ws_data_<language>.bin,
+// enciphered inline data, whose root is its language's word select data (TWindowDD_WordSelect.cpp:1497-1569): the
+// Japanese file's four tables, the US file's WordSelectDataUS, the German and French files' WordSelectDataEU without
+// its Spanish table, and the Spanish file's WordSelectDataEU whole; enciphered again with its seed.
+enum class WordSelectLanguage { jp, us, de_fr, es };
+sl_result convert_word_select_jp(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_word_select_us(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_word_select_defr(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_word_select_es(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_word_select(WordSelectLanguage language, const uint8_t* file, size_t size, Bytes& out, std::string& error);
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_text_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);

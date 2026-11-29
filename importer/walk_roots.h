@@ -12,6 +12,7 @@
 #include "pso/render/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TSceneMaterial.h"
+#include "pso/ui/window/TWindowDD.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
 #include "pso/weapon/TItemWeapon.h"
 
@@ -185,5 +186,63 @@ static_assert(sizeof(ItemPmtMagRecord) == 0x18 &&
                   offsetof(ItemPmtMagRecord, trigger_modes) == offsetof(MagPmtRecord, trigger_modes) &&
                   offsetof(ItemPmtMagRecord, class_flags) == offsetof(MagPmtRecord, class_flags),
               "the game reads a mag's record as MagPmtRecord, 0x18 bytes a record");
+
+// The Japanese word select data, ws_data_jp.bin's root, which ws_data_load reads as WordSelectDataUS but only its first
+// four tables of (TWindowDD_WordSelect.cpp:1506-1511): the file holds no more.
+struct WordSelectDataJP {
+    char** word_strings;
+    TWindowDDValueList* base;
+    TWindowDDValueList* table;
+    s16* word_string_index;
+};
+static_assert(offsetof(WordSelectDataJP, base) == offsetof(WordSelectDataUS, base) &&
+                  offsetof(WordSelectDataJP, table) == offsetof(WordSelectDataUS, table) &&
+                  offsetof(WordSelectDataJP, word_string_index) == offsetof(WordSelectDataUS, word_string_index) &&
+                  sizeof(WordSelectDataJP) == offsetof(WordSelectDataUS, word_variant_lists),
+              "the game reads the Japanese root as WordSelectDataUS's first four tables");
+
+// The German and French word select data's root, which ws_data_load reads as WordSelectDataEU but not its Spanish table
+// (TWindowDD_WordSelect.cpp:1543-1565): the French file's ends with the seventh table.
+struct WordSelectDataDEFR {
+    char** word_strings;
+    TWindowDDValueList* base;
+    TWindowDDValueList* table;
+    s16* word_string_index;
+    TWindowDDValueList* word_variant_lists;
+    TWindowDDValueList* word_form_lists;
+    u8* word_form_index;
+};
+static_assert(offsetof(WordSelectDataDEFR, base) == offsetof(WordSelectDataEU, base) &&
+                  offsetof(WordSelectDataDEFR, table) == offsetof(WordSelectDataEU, table) &&
+                  offsetof(WordSelectDataDEFR, word_string_index) == offsetof(WordSelectDataEU, word_string_index) &&
+                  offsetof(WordSelectDataDEFR, word_variant_lists) == offsetof(WordSelectDataEU, word_variant_lists) &&
+                  offsetof(WordSelectDataDEFR, word_form_lists) == offsetof(WordSelectDataEU, word_form_lists) &&
+                  offsetof(WordSelectDataDEFR, word_form_index) == offsetof(WordSelectDataEU, word_form_index),
+              "the game reads the German and French roots as WordSelectDataEU's first seven tables");
+
+// The Spanish word select data's root: WordSelectDataEU whole, which ws_data_load reads
+// (TWindowDD_WordSelect.cpp:1529-1538), and the word the file holds after it, which no code reads.
+struct WordSelectDataES {
+    char** word_strings;
+    TWindowDDValueList* base;
+    TWindowDDValueList* table;
+    s16* word_string_index;
+    TWindowDDValueList* word_variant_lists;
+    TWindowDDValueList* word_form_lists;
+    u8* word_form_index;
+    u8 pad_1C[4];
+    u8* spanish_prefix_categories;
+    u8 tail[4];
+};
+static_assert(offsetof(WordSelectDataES, base) == offsetof(WordSelectDataEU, base) &&
+                  offsetof(WordSelectDataES, table) == offsetof(WordSelectDataEU, table) &&
+                  offsetof(WordSelectDataES, word_string_index) == offsetof(WordSelectDataEU, word_string_index) &&
+                  offsetof(WordSelectDataES, word_variant_lists) == offsetof(WordSelectDataEU, word_variant_lists) &&
+                  offsetof(WordSelectDataES, word_form_lists) == offsetof(WordSelectDataEU, word_form_lists) &&
+                  offsetof(WordSelectDataES, word_form_index) == offsetof(WordSelectDataEU, word_form_index) &&
+                  offsetof(WordSelectDataES, spanish_prefix_categories) ==
+                      offsetof(WordSelectDataEU, spanish_prefix_categories) &&
+                  offsetof(WordSelectDataES, tail) == sizeof(WordSelectDataEU),
+              "the game reads the Spanish root as WordSelectDataEU");
 
 #endif

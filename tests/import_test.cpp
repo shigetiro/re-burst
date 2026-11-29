@@ -346,6 +346,8 @@ void first_match() {
     CHECK(kind_of("ChatSensor.prs") == "convert");
     CHECK(std::strcmp(match("CHATSENSOR.PRS")->recipe, "cpt.chat_sensor_table") == 0);
     CHECK(std::strcmp(match("fogentry.dat")->recipe, "table.fog_entry") == 0);
+    CHECK(std::strcmp(match("WS_DATA_US.BIN")->recipe, "cpt.word_select_us") == 0);
+    CHECK(std::strcmp(match("ws_data_de.bin")->recipe, match("ws_data_fr.bin")->recipe) == 0);
     CHECK(kind_of("fogentry_a.dat") == "later");
     CHECK(kind_of("symbolchatcolli.prs") == "copy" && kind_of("indinfo.dat") == "copy");
     CHECK(kind_of("lightentry.bin") == "copy" && kind_of("BattleParamEntry_lab_on.dat") == "copy");
@@ -1822,7 +1824,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 433);
+        CHECK(converts == 438);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         Options options;
@@ -1833,10 +1835,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 599 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 604 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 599);
+        CHECK(a.stats.entries == copies + 604);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1851,7 +1853,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 599 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 604 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

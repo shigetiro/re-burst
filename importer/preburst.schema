@@ -157,6 +157,64 @@ struct ChatSensorTable size 8 type "ChatSensorTable"
     ptr  texts              0x04 -> ptr [by count] -> string  # TOChatSensor.cpp:119-121
 end
 
+# A list of word ids or string indices of the word select data (pso/ui/window/TWindowDD.h): its values and their count.
+struct TWindowDDValueList size 8 type "TWindowDDValueList"
+    s32  count              0x04        # WordSelectDataTables.cpp:56-57; TWindowDD_WordSelect.cpp:1064
+    ptr  values             0x00 -> s16 [by count]     # TWindowDD_WordSelect.cpp:102,738,1065
+end
+
+# A ws_data_<language>.bin's root, which ws_data_load reads through load_encrypted_archive_data
+# (TWindowDD_WordSelect.cpp:1497-1569), as WordSelectDataUS or WordSelectDataEU. Each file holds only the tables its
+# language's case reads, so each language's root is its own type (importer/walk_roots.h). The lists run to the next
+# table: ws_data_load gives the game their counts, 0x11A or 0x126 or 0x127 elements and 0x12 or 0x13 entries, which
+# the files hold. The strings' pointers run to the root, the bytes after them; the index and form tables to the next
+# table. A string is a NUL-terminated byte string, and a string may end another one: the console's tool shared tails.
+#
+# The Japanese file: the first four tables (TWindowDD_WordSelect.cpp:1506-1511).
+struct WordSelectDataJP size 0x10 type "WordSelectDataJP"
+    ptr  word_strings       0x00 -> ptr [extent] -> string  # TWindowDD_WordSelect.cpp:2602
+    ptr  base               0x04 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1447-1459
+    ptr  table              0x08 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:2609
+    ptr  word_string_index  0x0C -> s16 [extent]           # TWindowDD_WordSelect.cpp:2602
+end
+
+# The US file: the seven tables of WordSelectDataUS (TWindowDD_WordSelect.cpp:1516-1524).
+struct WordSelectDataUS size 0x1C type "WordSelectDataUS"
+    ptr  word_strings       0x00 -> ptr [extent] -> string  # TWindowDD_WordSelect.cpp:2602
+    ptr  base               0x04 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1447-1459
+    ptr  table              0x08 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:2609
+    ptr  word_string_index  0x0C -> s16 [extent]           # TWindowDD_WordSelect.cpp:2602
+    ptr  word_variant_lists 0x10 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1521, no English reader
+    ptr  word_form_index    0x14 -> u8 [extent]            # TWindowDD_WordSelect.cpp:1021
+    ptr  word_form_lists    0x18 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1064-1089
+end
+
+# The German and French files: WordSelectDataEU's seven tables, without its Spanish one, which the French file has no
+# room for: its relocation table begins at the seventh's end (TWindowDD_WordSelect.cpp:1543-1565).
+struct WordSelectDataDEFR size 0x1C type "WordSelectDataDEFR"
+    ptr  word_strings       0x00 -> ptr [extent] -> string  # TWindowDD_WordSelect.cpp:2602
+    ptr  base               0x04 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1447-1459
+    ptr  table              0x08 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:2609
+    ptr  word_string_index  0x0C -> s16 [extent]           # TWindowDD_WordSelect.cpp:2602
+    ptr  word_variant_lists 0x10 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:371-375,565-569
+    ptr  word_form_lists    0x14 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:438-472,648-698
+    ptr  word_form_index    0x18 -> u8 [extent]            # TWindowDD_WordSelect.cpp:416,628
+end
+
+# The Spanish file: WordSelectDataEU whole, and a word after it that no code reads (TWindowDD_WordSelect.cpp:1529-1538).
+struct WordSelectDataES size 0x28 type "WordSelectDataES"
+    ptr  word_strings       0x00 -> ptr [extent] -> string  # TWindowDD_WordSelect.cpp:2602
+    ptr  base               0x04 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:1447-1459
+    ptr  table              0x08 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:2609
+    ptr  word_string_index  0x0C -> s16 [extent]           # TWindowDD_WordSelect.cpp:2602
+    ptr  word_variant_lists 0x10 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:734-738
+    ptr  word_form_lists    0x14 -> TWindowDDValueList [extent]  # TWindowDD_WordSelect.cpp:925-929
+    ptr  word_form_index    0x18 -> u8 [extent]            # TWindowDD_WordSelect.cpp:856
+    u8   pad_1C[4]          0x1C bytes  # never read
+    ptr  spanish_prefix_categories 0x20 -> u8 [extent]     # TWindowDD_WordSelect.cpp:876
+    u8   tail[4]            0x24 bytes  # never read
+end
+
 # ---- Ninja's resources (importer/ninja.cpp) ----
 # A chunk's body, which read_ninja_chunk and load_nj_chunk_model_resource read in place and relocate by its POF0
 # (ScreenSpriteDraw.cpp:326-453, TextureLoad.cpp:478-595), its root at its first byte: an NJCM's NJS_OBJECT, an NJTL's

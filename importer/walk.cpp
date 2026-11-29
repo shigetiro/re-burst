@@ -111,6 +111,17 @@ constexpr sl_schema_target level_table = constant(SL_SCHEMA_TARGET_PTR, nullptr,
 constexpr sl_schema_target chat_sensor_root =
     constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ChatSensorTable_type, 1, nullptr);
 
+// A ws_data_<language>.bin's root, its language's own (preburst.schema, WordSelectDataJP and the others), which
+// ws_data_load reads (TWindowDD_WordSelect.cpp:1497-1569).
+constexpr sl_schema_target word_select_jp =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_WordSelectDataJP_type, 1, nullptr);
+constexpr sl_schema_target word_select_us =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_WordSelectDataUS_type, 1, nullptr);
+constexpr sl_schema_target word_select_defr =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_WordSelectDataDEFR_type, 1, nullptr);
+constexpr sl_schema_target word_select_es =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_WordSelectDataES_type, 1, nullptr);
+
 // A text pair's root, which load_text_resource_pair returns (preburst.schema, TextResourceRoot).
 constexpr sl_schema_target text_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextResourceRoot_type, 1, nullptr);
 
@@ -291,6 +302,27 @@ bool host_chat_sensor(const uint8_t* file, size_t size, Bytes& out, std::string&
 
 sl_result convert_chat_sensor(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     return convert_enciphered_inline(chat_sensor_root, user, inputs, sizes, out);
+}
+
+bool host_word_select(WordSelectLanguage language, const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    const sl_schema_target* const roots[] = {&word_select_jp, &word_select_us, &word_select_defr, &word_select_es};
+    return host_enciphered_inline(file, size, *roots[static_cast<int>(language)], out, error);
+}
+
+sl_result convert_word_select_jp(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_enciphered_inline(word_select_jp, user, inputs, sizes, out);
+}
+
+sl_result convert_word_select_us(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_enciphered_inline(word_select_us, user, inputs, sizes, out);
+}
+
+sl_result convert_word_select_defr(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_enciphered_inline(word_select_defr, user, inputs, sizes, out);
+}
+
+sl_result convert_word_select_es(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_enciphered_inline(word_select_es, user, inputs, sizes, out);
 }
 
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {

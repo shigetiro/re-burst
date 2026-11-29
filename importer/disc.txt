@@ -3510,9 +3510,9 @@ vol_opt2.adx 3241984 -
 vssver.scc 608 -
 water.adx 5552128 -
 win.adx 62136 -
-ws_data_de.bin 27925 -
-ws_data_es.bin 29846 -
-ws_data_fr.bin 29697 -
-ws_data_jp.bin 22179 -
-ws_data_us.bin 24650 -
+ws_data_de.bin 27925 b37cdce8931982e64bc1a4b3f2495ca406a7c70f
+ws_data_es.bin 29846 50086831ee59e17cc2e3c2d167a68ed61218f869
+ws_data_fr.bin 29697 82c5d17cfe3757234191d46ce281c74a65cbb5a4
+ws_data_jp.bin 22179 b9d87844035882403f73d0cf4ac5e86350646f22
+ws_data_us.bin 24650 5bd4bf580d13da49fca27561b422ab0ea4c4db79
 zenmetu.adx 26190 -
