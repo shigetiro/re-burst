@@ -400,6 +400,19 @@
       "unit": "psov3/pso/system/TScreenFadeController"
     },
     {
+      "address": ".text:0x80141140",
+      "begin": 1259,
+      "blob": "af783da074ff1f624ff962b711c845c0988eb46a",
+      "end": 2094,
+      "file": "override/THeap_heap_alloc.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/THeap.cpp",
+      "symbol": "heap_alloc__5THeapFUl",
+      "text_sha256": "b8c8d3a5264f7987d6c2b75487f4ca0f6213f150ec556342d8cf347827a3f860",
+      "unit": "psov3/pso/system/THeap"
+    },
+    {
       "address": ".text:0x80115728",
       "begin": 4362,
       "blob": "941a42aa00ca95cfdac01b401d8e93b10ea87a89",

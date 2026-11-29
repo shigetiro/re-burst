@@ -1,11 +1,13 @@
 // The game's global operator new and delete, and new[] and delete[], with the port's overrides, on the seam that picks
 // a block's heap (seam/heap.c): a game thread's blocks before the game's heap exists and once it does, a host thread's
 // and those inside a host scope, each freed on the other kind of thread back to the heap it came from, and a delete of
-// null. The game's heap is the system heap the game's boot makes (init_system_heap_and_global_allocator, as
+// null; and a THeap pool's blocks, given as zeros whatever its earlier blocks left (override/THeap_heap_alloc.cpp).
+// The game's heap is the system heap the game's boot makes (init_system_heap_and_global_allocator, as
 // SystemBootInit.cpp calls it), with its allocator counted. The SDK's heap is not thread-safe, as on the console, so a
 // host thread here frees a game block only while the game's thread waits.
 #include "types.h"
 #include "pso/system/AllocatorCallbacks.h"
+#include "pso/system/THeap.h"
 #include "pso/system/memory.h"
 #include <dolphin/os.h>
 #include <dolphin/os/OSAlloc.h>
@@ -19,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <new>
 #include <thread>
 
@@ -127,6 +130,34 @@ void with_the_heap() {
     CHECK(released == 2);
 }
 
+// A THeap pool on the game's heap, filled with blocks the test dirties and frees, then filled again: each block of the
+// second fill lies on the first's bytes and is all zeros.
+void pool_blocks_are_zeros() {
+    constexpr size_t block_size = 72; // TTitleBackground's on the host, whose frame the title's pulse reads
+    constexpr int most = 64;
+    THeap* pool = new THeap(0x800, 16);
+    CHECK(pool != nullptr && pool->heap_nodes != nullptr);
+    if (pool == nullptr || pool->heap_nodes == nullptr)
+        return;
+    void* blocks[most];
+    int count = 0;
+    while (count < most && (blocks[count] = pool->heap_alloc(block_size)) != nullptr)
+        std::memset(blocks[count++], 0xA5, block_size);
+    CHECK(count > 1 && count < most);
+    for (int i = 0; i < count; ++i)
+        pool->heap_free(blocks[i]);
+    int again = 0;
+    bool zeros = true;
+    while (again < most && (blocks[again] = pool->heap_alloc(block_size)) != nullptr) {
+        const unsigned char* at = static_cast<const unsigned char*>(blocks[again++]);
+        for (size_t i = 0; i < block_size; ++i)
+            zeros = zeros && at[i] == 0;
+    }
+    CHECK(again == count);
+    CHECK(zeros);
+    delete pool;
+}
+
 } // namespace
 
 int preburst_check_heap() {
@@ -154,6 +185,7 @@ int preburst_check_heap() {
         CHECK(global_allocator != nullptr);
         global_allocator = &counted_heap;
         with_the_heap();
+        pool_blocks_are_zeros();
     }
     sl_dolphin_sdk_shutdown();
     sl_os_thread_exit(nullptr);
