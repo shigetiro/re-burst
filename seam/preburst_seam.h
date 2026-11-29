@@ -39,6 +39,10 @@ uint64_t preburst_frame_count(void);
 // GXInit's dark gray and 0xFFFFFF, the far depth, before the game sets them. Either pointer may be NULL. The game's
 // thread.
 void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
+// The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
+// until step 17d draws it on the kits, and the few 2D draws no override has moved to the screen's seam yet. The scene's
+// view (seam/view.c) opens a core view when it finds this count grown. Any thread.
+uint64_t preburst_gx_draws(void);
 
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
@@ -155,6 +159,35 @@ void preburst_screen_get_counts(preburst_screen_counts* out);
 // With on, every texture drawn has its texels hashed again and compared with the hash kept for them; a mismatch counts
 // as stale. A test's check that every write of the texels reaches preburst_draw_texels_changed.
 void preburst_texture_check(int32_t on);
+
+// --- The scene's view (seam/view.c) -------------------------------------------------------------------------------
+
+// The game's 3D as views of its own, in the frame before the 2D drawn after it (step 17a). The view's state is the
+// draws' projection, viewport, scissor and scissor offset (preburst_draw_*), the camera and the split screen's tile. At
+// the first 3D draw after the state changed (preburst_gx_draws), the frame takes a view of it: the camera's view; GX's
+// projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor offset taken off, so the
+// view's rectangle carries a tile and core is handed no offset; anchored by sl_view_default_anchor for the whole
+// screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen widens (Hor+) and which shows as
+// SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile. A change with no 3D draw after it makes no
+// view. Each view's id is its kind's count in the frame (sl_view_ids): the clear, the scene and each tile are kinds of
+// their own. A frame begun in another phase of the main loop than the last (preburst_phase_current) is a cut:
+// nothing in it blends (sl_frame_snap_all), and core's SL_SNAP_AUTO_CUT finds the cuts within a phase.
+
+// The camera's view the game made in set_camera_look_at, C_MTXLookAt's: world to view, GX's Mtx. The game's thread.
+void preburst_view_camera(const float view[3][4]);
+// The split screen's tile set_split_viewport sets: view `view`, from 0, of `views`; one view or fewer is the whole
+// screen, as set_fullscreen_viewport sets it. The game's thread.
+void preburst_view_tile(int32_t views, int32_t view);
+
+// The scene's counts since the start, for the port's report.
+typedef struct preburst_view_counts {
+    uint64_t scenes;       // scene views the frames took
+    uint64_t after_screen; // of them, those opened after a screen draw in their frame: 3D drawn after 2D
+    uint64_t tiles;        // of them, a split screen's tiles
+    uint64_t refused;      // scene views core refused
+    uint64_t cuts;         // frames that blend nothing, begun in a new phase
+} preburst_view_counts;
+void preburst_view_get_counts(preburst_view_counts* out);
 
 // --- The heap (seam/heap.c) ---------------------------------------------------------------------------------------
 

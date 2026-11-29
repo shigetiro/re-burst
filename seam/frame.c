@@ -3,7 +3,7 @@
 // copy_efb_to_framebuffer (render/gjSystem.c), whose overrides call these. As on GX, whose copy clears the EFB for
 // whatever is drawn next, a draw with no frame open opens the next one (seam/screen.c), and so does a copy with none
 // open, which shows the cleared frame. Each frame begins with a view of the whole frame, cleared to the copy clear
-// color the game set; the screen's draws follow it, and step 17's draws of the game's 3D will. With the goldens on,
+// color the game set; the scene's views (seam/view.c) and the screen's draws follow it. With the goldens on,
 // each submitted frame is handed to them with its keys.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
@@ -39,6 +39,8 @@ void preburst_frame_begin(void) {
     // console's has its added columns cleared to the game's color, as the jsys kit's display clears them.
     view.flags = SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH;
     view.anchor = SL_ANCHOR_STRETCH;
+    // Its id is the clear's kind's first in the frame (seam/view.c), the same each frame.
+    preburst_view_frame_begin(open_frame, &view);
     // The game's copy clears the EFB's color with alpha, which the display never shows: the window's frame is opaque.
     view.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
     view.clear_depth = (float)depth / 16777215.0f;
@@ -46,6 +48,8 @@ void preburst_frame_begin(void) {
 }
 
 void preburst_frame_end(void) {
+    // The 3D drawn since the last sync has its view, which opens the frame when nothing else did.
+    preburst_view_sync();
     // A copy with nothing drawn since the last shows the EFB that copy cleared.
     preburst_frame_begin();
     if (open_frame == NULL)

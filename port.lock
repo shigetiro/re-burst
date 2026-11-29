@@ -361,6 +361,19 @@
       "unit": "psov3/pso/camera/TCameraCtrl"
     },
     {
+      "address": ".text:0x80068B34",
+      "begin": 40934,
+      "blob": "b1588d55c0bfd8c5d4d7f7a287532f5281d2e7f2",
+      "end": 42638,
+      "file": "override/TCameraCtrl_set_split_viewport.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/camera/TCameraCtrl.cpp",
+      "symbol": "set_split_viewport__11TCameraCtrlFll",
+      "text_sha256": "218322c2f40bd0bae1dce01cd2fc51c3ac57e182a4c73c54edbe35900c0b1b55",
+      "unit": "psov3/pso/camera/TCameraCtrl"
+    },
+    {
       "address": ".text:0x8007F014",
       "begin": 6104,
       "blob": "ff0f6b15ef51f598200051a83c530bd1960b87f1",
@@ -1711,6 +1724,19 @@
       "symbol": "seqSpeed",
       "text_sha256": "bd65b4118dca13b7e972ab8abc6a7b72d32f550a15848b95ab5854ba804e50f4",
       "unit": "psov3/musyx/runtime/seq"
+    },
+    {
+      "address": ".text:0x803D65FC",
+      "begin": 903,
+      "blob": "92d8c7294a08c259c173a3d03f5340a0fe34c402",
+      "end": 1031,
+      "file": "override/set_camera_look_at.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaView.cpp",
+      "symbol": "set_camera_look_at__FPC3VecPC3VecPC3Vec",
+      "text_sha256": "10adc7f69dd778302d8f4ba910a7e8da7263cb41a4148745098779393031eaf2",
+      "unit": "psov3/pso/render/GinjaView"
     },
     {
       "address": ".text:0x80141598",

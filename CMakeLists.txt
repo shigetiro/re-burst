@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG a99a14f25d075845da46e6c9907337bc8b758098
+    GIT_TAG e16061efbdb631ad3f01d356f1bbff74be3e6ead
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -76,13 +76,13 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
 target_include_directories(preburst_seam PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
-# The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its screen's draws
-# on the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
+# The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
+# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
 # operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs the
 # game's main and records the phases it enters, and MusyX's sound groups, converted through kits/musyx before MusyX's
 # push. They call the game's main and MusyX's runtime, so they link only with the game.
-add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/new_delete.cpp
-            seam/boot.cpp seam/musyx.c)
+add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
+            seam/new_delete.cpp seam/boot.cpp seam/musyx.c)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx)
 
@@ -262,12 +262,14 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # bytes, and read_ninja_chunk reads the maker's preview samples from the archive the importer converts as the console's
 # bytes read (preburst_ninja_afs_disc). Pioneer 2's scene and collision, which the importer converts, are read by
 # SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
-# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files).
+# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). The scene's views
+# (seam/view.c) on the null sink, through the game's camera seams and the draws' (tests/game_view.cpp,
+# preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
-               tests/disc_image.cpp)
-target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+               tests/game_view.cpp tests/disc_image.cpp)
+target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
@@ -281,6 +283,9 @@ add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
+foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty)
+    add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
+endforeach()
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

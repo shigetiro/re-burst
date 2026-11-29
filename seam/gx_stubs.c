@@ -5,6 +5,8 @@
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "preburst.gx".
 // - A getter gives back what its setter stored, as the SDK keeps it.
 // - The copy clear is kept for the frame's seam (seam/frame.c), which clears each frame to it.
+// - GXBegin's and GXCallDisplayList's calls are counted for the scene's view (seam/view.c), which opens a view at the
+//   first 3D draw after the view's state changed.
 // - Arithmetic the game's sizes and positions read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan,
 //   GXProject) is computed as the SDK computes it, written from its behavior, in the order of its operations.
 // - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
@@ -38,6 +40,8 @@ static struct {
     u32 copy_clear_z;
     GXFifoObj fifo;
 } state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
+// GXBegin's and GXCallDisplayList's calls (preburst_gx_draws), relaxed: any thread may draw.
+static uint64_t draws;
 
 // --- The render modes ---------------------------------------------------------------------------------------------
 
@@ -229,6 +233,8 @@ void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
         *depth = state.copy_clear_z;
 }
 
+uint64_t preburst_gx_draws(void) { return __atomic_load_n(&draws, __ATOMIC_RELAXED); }
+
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
     PREBURST_GX_STUB();
     state.projection[0] = (f32)type;
@@ -289,13 +295,16 @@ GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
 
 // --- Drawing, loading and state that nothing reads back ----------------------------------------------------------
 
+// A draw counts, for the scene's view (preburst_gx_draws).
 void GXBegin(GXPrimitive type, GXVtxFmt vtxfmt, u16 nverts) {
     (void)type, (void)vtxfmt, (void)nverts;
     PREBURST_GX_STUB();
+    (void)__atomic_fetch_add(&draws, 1, __ATOMIC_RELAXED);
 }
 void GXCallDisplayList(void* list, u32 nbytes) {
     (void)list, (void)nbytes;
     PREBURST_GX_STUB();
+    (void)__atomic_fetch_add(&draws, 1, __ATOMIC_RELAXED);
 }
 void GXClearVtxDesc(void) { PREBURST_GX_STUB(); }
 void GXCopyDisp(void* dest, GXBool clear) {

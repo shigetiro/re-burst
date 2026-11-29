@@ -37,10 +37,13 @@
 // those dropped for want of a frame, a primitive or memory, the runs core refused, the textured draws drawn untextured
 // as their texels made no texture, and the stale binds --check-texels found (preburst_seam.h, preburst_screen_counts),
 // the phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
-// PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A headless run without
-// --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time>
-// <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the card
-// keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
+// PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
+// "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G>": the scene's views the
+// frames took, those of them opened after a screen draw in their frame, a split screen's tiles, the views core refused,
+// the frames begun in a new phase, and the 3D draws GX's stubs counted (preburst_seam.h, The scene's view). A headless
+// run without --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes>
+// <time> <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the
+// card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
 // card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0, or 1
 // when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
@@ -222,6 +225,11 @@ static int report(void) {
     if (entered > kept)
         printf(" +%" PRIu32, entered - kept);
     printf(" hash %016" PRIx64 "\n", sl_render_frame_hash());
+    preburst_view_counts view;
+    preburst_view_get_counts(&view);
+    printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
+           " cuts %" PRIu64 " gx_draws %" PRIu64 "\n",
+           view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws());
     fflush(stdout);
     if (stats.frames_invalid == 0)
         return 0;

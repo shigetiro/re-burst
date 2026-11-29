@@ -1,0 +1,410 @@
+// The scene's views (seam/view.c, step 17a) on the null sink, through the game's own camera seams where the test can
+// call them: set_split_viewport and set_fullscreen_viewport for the tiles and set_camera_look_at for the camera, and
+// the draws' seams for the projection, viewport and scissor, as the game's overrides call them. A 3D draw is a GXBegin,
+// which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
+// game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
+// seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
+// view_hor_plus and view_no_empty (preburst_view_*).
+#include "types.h"
+#include "pso/camera/TCameraCtrl.h"
+#include "pso/render/GinjaView.h"
+#include "pso/render/RenderSbssGlobals.h"
+#include <dolphin/gx.h>
+#include <dolphin/mtx.h>
+
+#include "preburst_seam.h"
+
+#include <sonar/dev/render.h>
+#include <sonar/render.h>
+#include <sonar/sonar.h>
+
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what, int line) {
+    if (!ok) {
+        ++failures;
+        std::printf("game_view.cpp:%d: %s\n", line, what);
+    }
+}
+#define CHECK(x) check((x), #x, __LINE__)
+
+// A 640 x 480 frame on the null sink, at the display's aspect asked.
+bool start(uint32_t aspect_width = 0, uint32_t aspect_height = 0) {
+    sl_init_desc init{};
+    init.struct_size = sizeof init;
+    init.app_name = "preburst_view";
+    init.log_level = SL_LOG_ERROR;
+    init.flags = SL_INIT_NO_LOG_FILE;
+    if (sl_init(&init) != SL_OK)
+        return false;
+    sl_render_desc desc{};
+    desc.struct_size = sizeof desc;
+    desc.sink = SL_RENDER_SINK_NULL;
+    desc.width = 640;
+    desc.height = 480;
+    desc.aspect_width = aspect_width;
+    desc.aspect_height = aspect_height;
+    desc.flags = SL_RENDER_HASH_FRAMES;
+    return sl_render_init(&desc) == SL_OK;
+}
+
+int finish(const char* name) {
+    sl_shutdown();
+    if (failures == 0)
+        std::printf("preburst_%s: passed\n", name);
+    return failures != 0;
+}
+
+// GX's perspective, as C_MTXPerspective makes it, 60 degrees high at 4:3 from 1 to 21000, and an orthographic
+// projection of the frame's pixels.
+void perspective() {
+    const float n = 1.0f, f = 21000.0f, y = 1.7320508f, x = y / (4.0f / 3.0f);
+    float m[4][4] = {{x, 0, 0, 0}, {0, y, 0, 0}, {0, 0, -n / (f - n), -(f * n) / (f - n)}, {0, 0, -1, 0}};
+    preburst_draw_projection(m, 0);
+}
+void orthographic() {
+    float m[4][4] = {{2.0f / 640, 0, 0, -1}, {0, -2.0f / 480, 0, 1}, {0, 0, 1, -1}, {0, 0, 0, 1}};
+    preburst_draw_projection(m, 1);
+}
+void whole_screen() {
+    preburst_draw_viewport(0, 0, 640, 480, 0, 1);
+    preburst_draw_scissor(0, 0, 640, 480);
+    preburst_draw_scissor_offset(0, 0);
+}
+
+void draw_3d() {
+    GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
+    GXEnd();
+}
+
+// A small triangle in the frame's pixels, which the screen draws as the game's 2D.
+void draw_2d() {
+    orthographic();
+    preburst_screen_vertex* v = preburst_screen_begin(0x90, 3);
+    if (v == nullptr) {
+        CHECK(!"the screen took the draw");
+        return;
+    }
+    const float xy[3][2] = {{10, 10}, {40, 10}, {10, 40}};
+    for (int i = 0; i < 3; i++) {
+        v[i].position[0] = xy[i][0];
+        v[i].position[1] = xy[i][1];
+        preburst_screen_color(&v[i], 0xFFFFFFFFu);
+    }
+    preburst_screen_end();
+}
+
+// The camera, through the game's seam, which writes the look-at into *current_matrix.
+GC_Mtx camera_matrix;
+void look(float x) {
+    current_matrix = &camera_matrix;
+    const Vec eye = {x, 10.0f, 50.0f}, target = {0.0f, 0.0f, 0.0f}, up = {0.0f, 1.0f, 0.0f};
+    set_camera_look_at(&eye, &target, &up);
+}
+
+// The frame ended as the game's copy ends it, and its views as the present resolved them.
+std::vector<sl_view_desc> end_frame() {
+    preburst_frame_end();
+    sl_resolved_frame r{};
+    if (sl_render_present_resolved(1.0f, &r) != SL_OK) {
+        CHECK(!"sl_render_present_resolved");
+        return {};
+    }
+    return std::vector<sl_view_desc>(r.views, r.views + r.view_count);
+}
+
+bool is_2d(const sl_view_desc& v) { return (v.flags & SL_VIEW_2D) != 0; }
+bool in_perspective(const sl_view_desc& v) { return v.camera.projection.m[3][2] != 0.0f; }
+
+// The effects' point and the scene view core's effects read (docs/rendering.md, Bloom and ambient occlusion): before
+// the first 2D view after one that is not, and the last view before it that is not 2D and is in perspective; -1 for
+// none.
+int scene_of(const std::vector<sl_view_desc>& views) {
+    int scene = -1;
+    bool seen = false;
+    for (size_t i = 0; i < views.size(); i++) {
+        if (!is_2d(views[i])) {
+            seen = true;
+            if (in_perspective(views[i]))
+                scene = (int)i;
+        } else if (seen) {
+            break;
+        }
+    }
+    return scene;
+}
+
+std::vector<uint64_t> ids_of(const std::vector<sl_view_desc>& views) {
+    std::vector<uint64_t> ids;
+    for (const sl_view_desc& v : views)
+        ids.push_back(v.id);
+    return ids;
+}
+
+bool distinct(const std::vector<uint64_t>& ids) {
+    for (size_t i = 0; i < ids.size(); i++)
+        for (size_t j = i + 1; j < ids.size(); j++)
+            if (ids[i] == ids[j])
+                return false;
+    return true;
+}
+
+bool same_rect(const sl_viewport& v, float x, float y, float w, float h) {
+    return v.x == x && v.y == y && v.width == w && v.height == h;
+}
+bool same_rect(const sl_rect& s, int32_t x, int32_t y, uint32_t w, uint32_t h) {
+    return s.x == x && s.y == y && s.width == w && s.height == h;
+}
+
+} // namespace
+
+// The clear's view is the frame's first, stretched across a wider display, and keeps its id from frame to frame, with
+// and without a scene after it.
+int preburst_check_view_clear_stretch() {
+    if (!start())
+        return 1;
+    uint64_t id = 0;
+    for (int frame = 0; frame < 4; frame++) {
+        if (frame >= 2) {
+            whole_screen();
+            perspective();
+            draw_3d();
+        }
+        const std::vector<sl_view_desc> views = end_frame();
+        CHECK(views.size() == (frame >= 2 ? 2u : 1u));
+        if (views.empty())
+            continue;
+        const sl_view_desc& clear = views[0];
+        CHECK(clear.anchor == SL_ANCHOR_STRETCH);
+        CHECK((clear.flags & (SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH)) ==
+              (SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH));
+        CHECK(clear.id != 0);
+        if (frame == 0)
+            id = clear.id;
+        CHECK(clear.id == id);
+    }
+    return finish("view_clear_stretch");
+}
+
+// A 3D draw, then a 2D one: the scene's view comes between the clear's and the 2D's, in the camera's view and the
+// game's perspective, so the effects' point is before the 2D and its scene is the scene's view. 3D drawn after the 2D
+// in the same frame takes a view after it, which the counts show as drawn after the screen.
+int preburst_check_view_scene_before_2d() {
+    if (!start())
+        return 1;
+    whole_screen();
+    look(5.0f);
+    perspective();
+    draw_3d();
+    draw_2d();
+    std::vector<sl_view_desc> views = end_frame();
+    CHECK(views.size() == 3);
+    if (views.size() == 3) {
+        CHECK(!is_2d(views[1]) && in_perspective(views[1]));
+        CHECK(is_2d(views[2]));
+        CHECK(scene_of(views) == 1);
+        CHECK(std::memcmp(views[1].camera.view.m, camera_matrix, sizeof camera_matrix) == 0);
+        CHECK(views[1].camera.projection.m[1][1] == 1.7320508f);
+        CHECK(views[1].id != 0 && views[1].id != views[0].id && views[1].id != views[2].id);
+    }
+    preburst_view_counts counts{};
+    preburst_view_get_counts(&counts);
+    CHECK(counts.scenes == 1 && counts.after_screen == 0 && counts.refused == 0);
+
+    // 3D, 2D, 3D, 2D: the second scene's view follows the first 2D view and is counted as after the screen.
+    whole_screen();
+    perspective();
+    draw_3d();
+    draw_2d();
+    perspective();
+    draw_3d();
+    draw_2d();
+    views = end_frame();
+    CHECK(views.size() == 5);
+    if (views.size() == 5) {
+        CHECK(!is_2d(views[1]) && is_2d(views[2]) && !is_2d(views[3]) && is_2d(views[4]));
+        CHECK(scene_of(views) == 1);
+    }
+    preburst_view_get_counts(&counts);
+    CHECK(counts.scenes == 3 && counts.after_screen == 1);
+    return finish("view_scene_before_2d");
+}
+
+// The same kinds give the same ids from frame to frame: two scenes of two cameras around a 2D draw, and an
+// orthographic 3D view (a radar's) the game adds in front of them in one frame moves none of their ids.
+int preburst_check_view_ids_stable() {
+    if (!start())
+        return 1;
+    std::vector<uint64_t> first;
+    for (int frame = 0; frame < 4; frame++) {
+        whole_screen();
+        if (frame == 2) {
+            orthographic();
+            draw_3d();
+        }
+        look(5.0f);
+        perspective();
+        draw_3d();
+        draw_2d();
+        look(-5.0f);
+        perspective();
+        draw_3d();
+        draw_2d();
+        std::vector<uint64_t> ids = ids_of(end_frame());
+        CHECK(ids.size() == (frame == 2 ? 6u : 5u));
+        CHECK(distinct(ids));
+        for (uint64_t id : ids)
+            CHECK(id != 0);
+        if (frame == 2 && ids.size() == 6)
+            ids.erase(ids.begin() + 1); // the radar's
+        if (frame == 0)
+            first = ids;
+        CHECK(ids == first);
+    }
+    return finish("view_ids_stable");
+}
+
+// Two, three and four views: each tile a view of its own, stretched, with its id, and the console's rectangles less
+// the scissor offset, in the order set_split_viewport sets them; the same ids the next frame. The full screen after
+// them takes the whole screen's view again.
+int preburst_check_view_split_tiles() {
+    if (!start())
+        return 1;
+    struct Tile {
+        float vx, vy, vw, vh;
+        int32_t sx, sy;
+        uint32_t sw, sh;
+    };
+    const Tile two[] = {{0, -106, 640, 480, 0, 0, 640, 240}, {0, 124, 640, 480, 0, 240, 640, 240}};
+    const Tile three[] = {{0, 0, 320, 240, 0, 0, 320, 240},
+                          {320, 0, 320, 240, 320, 0, 320, 240},
+                          {160, 240, 320, 240, 160, 240, 320, 240}};
+    const Tile four[] = {{0, 0, 320, 240, 0, 0, 320, 240},
+                         {320, 0, 320, 240, 320, 0, 320, 240},
+                         {0, 240, 320, 240, 0, 240, 320, 240},
+                         {320, 240, 320, 240, 320, 240, 320, 240}};
+    const struct {
+        int32_t views;
+        const Tile* tiles;
+    } layouts[] = {{2, two}, {3, three}, {4, four}};
+    std::vector<uint64_t> all;
+    for (const auto& layout : layouts) {
+        std::vector<uint64_t> ids;
+        for (int frame = 0; frame < 2; frame++) {
+            for (int32_t v = 0; v < layout.views; v++) {
+                TCameraCtrl::set_split_viewport(layout.views, v);
+                look((float)v);
+                perspective();
+                draw_3d();
+            }
+            TCameraCtrl::set_fullscreen_viewport();
+            whole_screen();
+            perspective();
+            draw_3d();
+            const std::vector<sl_view_desc> views = end_frame();
+            CHECK(views.size() == (size_t)layout.views + 2);
+            if (views.size() != (size_t)layout.views + 2)
+                continue;
+            for (int32_t v = 0; v < layout.views; v++) {
+                const sl_view_desc& d = views[1 + v];
+                const Tile& t = layout.tiles[v];
+                CHECK(same_rect(d.viewport, t.vx, t.vy, t.vw, t.vh));
+                CHECK(same_rect(d.scissor, t.sx, t.sy, t.sw, t.sh));
+                CHECK(d.anchor == SL_ANCHOR_STRETCH);
+                CHECK(!is_2d(d) && in_perspective(d));
+            }
+            const sl_view_desc& full = views.back();
+            CHECK(same_rect(full.viewport, 0, 0, 640, 480) && full.anchor == SL_ANCHOR_STRETCH);
+            const std::vector<uint64_t> got = ids_of(views);
+            CHECK(distinct(got));
+            if (frame == 0)
+                ids = got;
+            CHECK(got == ids);
+        }
+        // The clear's and the whole screen's ids are the same in every layout.
+        if (!all.empty() && ids.size() >= 2) {
+            CHECK(ids.front() == all.front());
+            CHECK(ids.back() == all.back());
+        }
+        if (all.empty())
+            all = ids;
+    }
+    preburst_view_counts counts{};
+    preburst_view_get_counts(&counts);
+    CHECK(counts.tiles == 2 * (2 + 3 + 4));
+    return finish("view_split_tiles");
+}
+
+// At 16:9 the full-width perspective scene is SL_ANCHOR_STRETCH, which widescreen widens to the display; a perspective
+// view of part of the width, and an orthographic one of the whole, are SL_ANCHOR_CENTER. With widescreen off the
+// main target keeps the game's 640 columns, where a stretched view shows as a centered one does: sonarlib's
+// gpu_window and gpu_goldens show that on the GPU sink, which this null sink does not draw.
+int preburst_check_view_hor_plus() {
+    if (!start(16, 9))
+        return 1;
+    whole_screen();
+    perspective();
+    draw_3d();
+    preburst_draw_viewport(0, 0, 320, 480, 0, 1);
+    preburst_draw_scissor(0, 0, 320, 480);
+    draw_3d();
+    whole_screen();
+    orthographic();
+    draw_3d();
+    const std::vector<sl_view_desc> views = end_frame();
+    CHECK(views.size() == 4);
+    if (views.size() == 4) {
+        CHECK(in_perspective(views[1]) && views[1].anchor == SL_ANCHOR_STRETCH);
+        CHECK(in_perspective(views[2]) && views[2].anchor == SL_ANCHOR_CENTER);
+        CHECK(!in_perspective(views[3]) && views[3].anchor == SL_ANCHOR_CENTER);
+    }
+    return finish("view_hor_plus");
+}
+
+// No view without a draw: state set and changed with nothing drawn, the camera and a tile set and ended, make none;
+// two draws in one state make one view, of the state they were drawn in; a frame of 2D alone has no scene's view.
+int preburst_check_view_no_empty() {
+    if (!start())
+        return 1;
+    // A set-up that draws nothing, as the radar's can.
+    whole_screen();
+    perspective();
+    preburst_draw_viewport(0, 0, 320, 240, 0, 1);
+    orthographic();
+    look(1.0f);
+    TCameraCtrl::set_split_viewport(2, 0);
+    TCameraCtrl::set_fullscreen_viewport();
+    std::vector<sl_view_desc> views = end_frame();
+    CHECK(views.size() == 1);
+
+    // Two draws in one state, then a state set and not drawn in.
+    whole_screen();
+    perspective();
+    draw_3d();
+    draw_3d();
+    preburst_draw_viewport(0, 0, 320, 240, 0, 1);
+    orthographic();
+    views = end_frame();
+    CHECK(views.size() == 2);
+    if (views.size() == 2)
+        CHECK(same_rect(views[1].viewport, 0, 0, 640, 480) && in_perspective(views[1]));
+
+    // 2D alone.
+    whole_screen();
+    draw_2d();
+    views = end_frame();
+    CHECK(views.size() == 2);
+    if (views.size() == 2)
+        CHECK(is_2d(views[1]));
+
+    preburst_view_counts counts{};
+    preburst_view_get_counts(&counts);
+    CHECK(counts.scenes == 1 && counts.refused == 0);
+    return finish("view_no_empty");
+}

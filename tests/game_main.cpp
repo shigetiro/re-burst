@@ -8,7 +8,8 @@
 // prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc, ninja_shapes_disc and
 // ninja_afs_disc (tests/game_ninja.cpp, preburst_ninja_bml_disc, preburst_ninja_shapes_disc and
 // preburst_ninja_afs_disc), and scene_files (tests/game_scene.cpp, preburst_scene_files); the checks named _disc and
-// scene_files are given the player's disc folder.
+// scene_files are given the player's disc folder; and the scene's views (tests/game_view.cpp): view_clear_stretch,
+// view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus and view_no_empty (preburst_view_*).
 #include "types.h"
 
 #include <cstdio>
@@ -34,6 +35,12 @@ int preburst_check_ninja_bml_disc(const char* dir);
 int preburst_check_ninja_shapes_disc(const char* dir);
 int preburst_check_ninja_afs_disc(const char* dir);
 int preburst_check_scene_files(const char* dir);
+int preburst_check_view_clear_stretch();
+int preburst_check_view_scene_before_2d();
+int preburst_check_view_ids_stable();
+int preburst_check_view_split_tiles();
+int preburst_check_view_hor_plus();
+int preburst_check_view_no_empty();
 
 int main(int argc, char** argv) {
     if (argc < 2) {
@@ -52,6 +59,21 @@ int main(int argc, char** argv) {
         return preburst_check_adx();
     if (std::strcmp(argv[1], "prs") == 0)
         return preburst_check_prs();
+    struct Check {
+        const char* name;
+        int (*check)();
+    };
+    static const Check view_checks[] = {
+        {"view_clear_stretch", preburst_check_view_clear_stretch},
+        {"view_scene_before_2d", preburst_check_view_scene_before_2d},
+        {"view_ids_stable", preburst_check_view_ids_stable},
+        {"view_split_tiles", preburst_check_view_split_tiles},
+        {"view_hor_plus", preburst_check_view_hor_plus},
+        {"view_no_empty", preburst_check_view_no_empty},
+    };
+    for (const Check& view_check : view_checks)
+        if (std::strcmp(argv[1], view_check.name) == 0)
+            return view_check.check();
     struct DiscCheck {
         const char* name;
         int (*check)(const char* dir);

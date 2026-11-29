@@ -85,15 +85,20 @@ void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t o
 
 void preburst_draw_cull(int32_t mode) { state.cull = (uint8_t)mode; }
 
+// The scene's view holds the viewport, scissor, scissor offset and projection too: it syncs before each changes.
+
 void preburst_draw_viewport(float left, float top, float width, float height, float near_z, float far_z) {
+    preburst_view_sync();
     state.viewport = (sl_viewport){left, top, width, height, near_z, far_z};
 }
 
 void preburst_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height) {
+    preburst_view_sync();
     state.scissor = (sl_rect){(int32_t)left, (int32_t)top, width, height};
 }
 
 void preburst_draw_scissor_offset(int32_t x, int32_t y) {
+    preburst_view_sync();
     state.scissor_offset_x = x;
     state.scissor_offset_y = y;
 }
@@ -103,6 +108,7 @@ void preburst_draw_position_matrix(const float matrix[3][4]) {
 }
 
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
+    preburst_view_sync();
     memcpy(state.projection.m, matrix, sizeof state.projection.m);
     state.orthographic = orthographic != 0;
 }
@@ -110,6 +116,8 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
 void preburst_draw_textured(int32_t on) { textured = on != 0; }
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
+
+const sl_ninja_screen_state* preburst_screen_state(void) { return &state; }
 
 // --- The draws ----------------------------------------------------------------------------------------------------
 
@@ -133,6 +141,8 @@ preburst_screen_vertex* preburst_screen_begin(int32_t gx_primitive, uint32_t cou
     // A draw after the copy goes to the next frame, as GX's goes to the EFB the copy cleared, which the next copy
     // shows.
     preburst_frame_begin();
+    // The 3D drawn before it goes before it, in the scene's view, and the 3D drawn after it in a view after it.
+    preburst_view_screen();
     const int primitive = primitive_of(gx_primitive);
     const char* why = primitive < 0                   ? "a primitive GX does not take"
                       : count > 65535                 ? "more than 65535 vertices"
@@ -187,6 +197,11 @@ void preburst_screen_end(void) {
     } else if (state.text) {
         text++;
     }
+}
+
+void preburst_screen_flush(void) {
+    if (screen != NULL)
+        (void)sl_ninja_screen_flush(screen);
 }
 
 void preburst_screen_frame_end(void) {

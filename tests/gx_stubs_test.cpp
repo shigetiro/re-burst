@@ -1,6 +1,6 @@
 // pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
 // arithmetic against values worked by hand from its tiling, copy scaling, overscan and projection; the state its
-// getters give back; the render modes; and a stub that logs once.
+// getters give back; the render modes; the draws counted for the scene's view; and a stub that logs once.
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
@@ -11,6 +11,7 @@
 extern "C" {
 void GXGetViewportv(f32* vp);
 void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
+uint64_t preburst_gx_draws(void);
 }
 
 namespace {
@@ -249,6 +250,17 @@ void kept_state() {
     equal("the callback after", (unsigned long)(GXSetTlutRegionCallback(region_a) == region_b), 1ul);
 }
 
+// GXBegin and GXCallDisplayList each count one draw, and a state call none.
+void draws_counted() {
+    const uint64_t before = preburst_gx_draws();
+    GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
+    GXEnd();
+    static u8 list[32];
+    GXCallDisplayList(list, sizeof list);
+    GXSetCullMode(GX_CULL_BACK);
+    equal("the draws counted", (unsigned long)(preburst_gx_draws() - before), 2ul);
+}
+
 } // namespace
 
 int main() {
@@ -260,6 +272,7 @@ int main() {
     project();
     render_modes();
     kept_state();
+    draws_counted();
     if (failures == 0)
         std::printf("preburst_gx_stubs: passed\n");
     return failures != 0;
