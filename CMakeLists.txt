@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 256b1cfcb759874d1c0237e2bb2c4a380c21078d
+    GIT_TAG 60612a00b20fe9bb9a5486bbbbb373776e515d33
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -169,9 +169,11 @@ if(TARGET sl-capture)
     add_custom_target(preburst_test_tools ALL)
     add_dependencies(preburst_test_tools sl-capture)
     # Each: the 4:3 run it compares with, its name, its display's width, its presses, its ticks, the threshold and a
-    # setting, or "-". At 150 the centered menus are held at 100, so they are the 4:3 run's bytes.
+    # setting, or "-". At 150 the centered menus are held at 100, so they are the 4:3 run's bytes. Smoothed text
+    # changes the menus' scaled glyphs; text drawn 1:1 reads each texel at its center, where the cubic is the texel.
     foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-" "menus;21x9;1120;menus_input.txt;3200;8;-"
-                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150")
+                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150"
+                          "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true")
         list(GET wide 0 run)
         list(GET wide 1 aspect)
         list(GET wide 2 width)

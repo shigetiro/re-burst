@@ -14,7 +14,9 @@
 # beside it one color, the frame's clear. The threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns
 # onto a wider frame in floats, which moves an edge's coverage by a few levels, so the middle is not the same byte for
 # byte. At a THRESHOLD of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the
-# run's --set overrides.
+# run's --set overrides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs
+# must be the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the
+# draws. It prints each scene's largest difference.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -60,6 +62,9 @@ if(NOT "${DISPLAY}" STREQUAL "")
     endif()
     set(width ${CMAKE_MATCH_1})
     set(runs 1)
+    if(THRESHOLD STREQUAL "changed")
+        set(runs 1 2)
+    endif()
     set(display --display "${DISPLAY}")
     foreach(setting IN LISTS SETTINGS)
         list(APPEND display --set "${setting}")
@@ -136,7 +141,31 @@ if(NOT "${DISPLAY}" STREQUAL "")
         message(FATAL_ERROR "${NAME}: ${SL_CAPTURE} is not built")
     endif()
     math(EXPR added "${width} - 640")
-    if(THRESHOLD EQUAL 0 AND added EQUAL 0)
+    if(THRESHOLD STREQUAL "changed")
+        if(NOT added EQUAL 0)
+            message(FATAL_ERROR "${NAME}: a THRESHOLD of changed needs a display 640 wide")
+        endif()
+        set(changed 0)
+        foreach(scene IN LISTS scenes)
+            file(SHA256 "${OUT_DIR}/run1/${scene}.ppm" hash)
+            file(SHA256 "${REFERENCE}/${scene}.ppm" reference)
+            if(hash STREQUAL reference)
+                message("${scene}: ${REFERENCE}'s byte for byte")
+            else()
+                math(EXPR changed "${changed} + 1")
+                message("${scene}: differs from ${REFERENCE}'s")
+            endif()
+        endforeach()
+        # Each scene's largest difference, at a threshold every pixel meets.
+        execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
+                                --scenes "${SCENES}" --threshold 255 --share 0
+                        OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+        message("${output}${errors}")
+        if(changed EQUAL 0)
+            message(FATAL_ERROR "${NAME}: every picture is ${REFERENCE}'s byte for byte: ${SETTINGS} changed nothing")
+        endif()
+        message("${NAME}: ${changed} of ${wanted} pictures differ from ${REFERENCE}'s, the same in both runs")
+    elseif(THRESHOLD EQUAL 0 AND added EQUAL 0)
         foreach(scene IN LISTS scenes)
             file(SHA256 "${OUT_DIR}/run1/${scene}.ppm" hash)
             file(SHA256 "${REFERENCE}/${scene}.ppm" reference)
