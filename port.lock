@@ -228,6 +228,32 @@
       "unit": "psov3/pso/system/SubtractiveRng"
     },
     {
+      "address": ".text:0x80348E34",
+      "begin": 1120,
+      "blob": "29ab3fe49a8e78142f31ea4b150c68f82f603884",
+      "end": 2656,
+      "file": "override/TAdChrMoveEffectGC_draw_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdChrMoveEffectGC.cpp",
+      "symbol": "draw_entries__18TAdChrMoveEffectGCFv",
+      "text_sha256": "4dd1e388232ac00d4f08b26c78c023fe3e75cbe15b25b05b2e101b25b2223f72",
+      "unit": "psov3/pso/ui/frontend/TAdChrMoveEffectGC"
+    },
+    {
+      "address": ".text:0x80349038",
+      "begin": 2967,
+      "blob": "29ab3fe49a8e78142f31ea4b150c68f82f603884",
+      "end": 3392,
+      "file": "override/TAdChrMoveEffectGC_reset_effect_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdChrMoveEffectGC.cpp",
+      "symbol": "reset_effect_entries__18TAdChrMoveEffectGCFv",
+      "text_sha256": "7ed04f74525f8097eb6e27b246b1890af0e50c6098b1b2f00f3b6fbb5a526e62",
+      "unit": "psov3/pso/ui/frontend/TAdChrMoveEffectGC"
+    },
+    {
       "address": ".text:0x802C5040",
       "begin": 4448,
       "blob": "8c0b64a361525c5cfe2c21e02953177c5fb3c31f",
@@ -631,6 +657,19 @@
       "unit": "psov3/pso/system/movie/TMovie"
     },
     {
+      "address": ".text:0x80295A20",
+      "begin": 38852,
+      "blob": "17c29f99e6e9594c7e11d238bbbaba26a5a70ff6",
+      "end": 44679,
+      "file": "override/TObjCMHairMenu_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TObjCMName.cpp",
+      "symbol": "render__14TObjCMHairMenuFv",
+      "text_sha256": "ca823738b6c58648eaac2c7d11f148f9dba25a7e32c51568bd6a9fcc959249ed",
+      "unit": "psov3/pso/ui/charcreate/TObjCMName"
+    },
+    {
       "address": ".text:0x8018EA2C",
       "begin": 7928,
       "blob": "0ef173447184a7cb39209a8389c7c994c4dc33f0",
@@ -839,6 +878,45 @@
       "unit": "psov3/pso/quest/TQuestThread"
     },
     {
+      "address": ".text:0x801FA880",
+      "begin": 21684,
+      "blob": "5e604e0d7eb85ea3284fec0b31013302a35175a4",
+      "end": 22612,
+      "file": "override/TRaderMapCore_draw_backdrop.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "draw_backdrop__13TRaderMapCoreFP13TRaderMapCorel",
+      "text_sha256": "5c763b1a562fdf6f4a8ba8e9d85740105586c1e9b8ad6dfcc2690b3cf68898ca",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x801FA6CC",
+      "begin": 22614,
+      "blob": "5e604e0d7eb85ea3284fec0b31013302a35175a4",
+      "end": 23801,
+      "file": "override/TRaderMapCore_draw_compass.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "draw_compass__13TRaderMapCoreFl",
+      "text_sha256": "b691c004a75b3a1460e5bd7e03fa36abec4a52f58d7b33a3cdf7735ca8c72716",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x800F7E28",
+      "begin": 7149,
+      "blob": "9fe28b38568d16e68fb61276ab812dd74c513a5a",
+      "end": 7932,
+      "file": "override/TScreenFadeController_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/TScreenFadeController.cpp",
+      "symbol": "render__21TScreenFadeControllerFv",
+      "text_sha256": "23a35d04337fe26e51ad5466942ce799db801833f9a8a2ef406de148f477b3b0",
+      "unit": "psov3/pso/system/TScreenFadeController"
+    },
+    {
       "address": ".text:0x800F88D8",
       "begin": 881,
       "blob": "9fe28b38568d16e68fb61276ab812dd74c513a5a",
@@ -993,6 +1071,19 @@
       "symbol": "render__19TWindowSimpleStatusFv",
       "text_sha256": "281b55bbe9dfa213030e1c2c554b87c3b4b891e205244285143f88d3fbf32cbd",
       "unit": "psov3/pso/ui/window/TWindowSimpleStatus"
+    },
+    {
+      "address": ".text:0x802575C0",
+      "begin": 2465,
+      "blob": "d90e184597c3abb8895372286597dc3f4dc7fa1f",
+      "end": 3139,
+      "file": "override/TWindowStatusGaugeFeedback_start_text_color_transition.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowStatusGaugeFeedback.cpp",
+      "symbol": "start_text_color_transition__26TWindowStatusGaugeFeedbackFUlf",
+      "text_sha256": "c2901a4d494a0947c019d6cfebe6007518bf84016718b9bb07a1d6d4fa3a1cd1",
+      "unit": "psov3/pso/ui/window/TWindowStatusGaugeFeedback"
     },
     {
       "address": ".text:0x80271280",
