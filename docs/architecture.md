@@ -97,9 +97,9 @@ The seams the adapter's run reaches, through overrides:
   (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
   `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
-  The field's HUD keeps to the display's corners on a wider display: the overrides of the player's status, the
-  party's status and the action palette (`TWindowSimpleStatus`, `TWindowPartyStatus` and `TWindowActionPalette`'s
-  `render`) anchor their draws by where each window rests on the console's frame (`preburst_draw_anchor_window`, by
+  The field's HUD keeps to the display's corners on a wider display: the overrides of the player's status, alone and
+  in split screen, the party's status and the action palette (`TWindowStatus`, `TWindowSimpleStatus`,
+  `TWindowPartyStatus` and `TWindowActionPalette`'s `render`) anchor their draws by where each window rests on the console's frame (`preburst_draw_anchor_window`, by
   sonarlib's `sl_anchor_of_rect`), so they grow with a UI scale past 100 as well; everything else, the menus and the
   message log among it, stays centered.
 - **The scene's views**, `seam/view.c`. The game's 3D as views of its own in each frame, before the 2D drawn after
@@ -182,12 +182,12 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 180 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 181 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
 |---|---|---|
-| 50 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, `main` and two sound-bank hooks reach sonarlib | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
+| 51 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, `main` and two sound-bank hooks reach sonarlib | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |

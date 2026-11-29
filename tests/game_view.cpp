@@ -412,14 +412,15 @@ int preburst_check_view_no_empty() {
 }
 
 // The HUD windows' descriptors, which the game's units define and no header declares.
+extern WindowDescriptor status_window_settings;
 extern WindowDescriptor simple_status_window_layout;
 extern WindowDescriptor twindow_action_palette_layout;
 extern WindowDescriptor party_status_window_params;
 
 // The HUD's anchors at 21:9, as the HUD windows' overrides set them, from the game's own layout: the player's status
-// at layout point 0x1C (create_status_window) at its window's size, the party's at 0xAB, both to the display's top
-// left, and the action palette at 0x1F to its bottom right. A draw after the mark is cleared is centered. Each window's
-// draws make a 2D view of its anchor, and the screen's counts take them by side.
+// at layout point 0x1C (create_status_window) at its window's size alone and in split screen, the party's at 0xAB,
+// all to the display's top left, and the action palette at 0x1F to its bottom right. A draw after the mark is cleared
+// is centered. Each window's draws make a 2D view of its anchor, and the screen's counts take them by side.
 int preburst_check_view_hud_anchors() {
     if (!start(21, 9))
         return 1;
@@ -431,8 +432,10 @@ int preburst_check_view_hud_anchors() {
         draw_2d();
         preburst_draw_anchor(0);
     };
-    window(0x1C, simple_status_window_layout);
+    window(0x1C, status_window_settings);
     window(0x1F, twindow_action_palette_layout);
+    window(0x1C, simple_status_window_layout);
+    draw_2d();
     window(0xAB, party_status_window_params);
     draw_2d();
     std::vector<int> anchors;
@@ -440,9 +443,10 @@ int preburst_check_view_hud_anchors() {
         if (is_2d(v))
             anchors.push_back((int)v.anchor);
     const int left_top = SL_ANCHOR_LEFT | SL_ANCHOR_TOP, right_bottom = SL_ANCHOR_RIGHT | SL_ANCHOR_BOTTOM;
-    CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, SL_ANCHOR_CENTER}));
+    const int center = SL_ANCHOR_CENTER;
+    CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, center, left_top, center}));
     preburst_screen_counts counts{};
     preburst_screen_get_counts(&counts);
-    CHECK(counts.left == 2 && counts.right == 1 && counts.draws == 4);
+    CHECK(counts.left == 3 && counts.right == 1 && counts.draws == 6);
     return finish("view_hud_anchors");
 }

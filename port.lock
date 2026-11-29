@@ -842,6 +842,19 @@
       "unit": "psov3/pso/ui/window/TWindowSimpleStatus"
     },
     {
+      "address": ".text:0x80271280",
+      "begin": 5088,
+      "blob": "2b26f3c7eb89c272777cb481c5ce2ddd10e232d6",
+      "end": 5422,
+      "file": "override/TWindowStatus_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowStatus.cpp",
+      "symbol": "render__13TWindowStatusFv",
+      "text_sha256": "c9b7754a7134c72886f72250eeb9d35860821c0f6e8162b6f6a53d62d30dfa9e",
+      "unit": "psov3/pso/ui/window/TWindowStatus"
+    },
+    {
       "address": ".text:0x803C4A00",
       "begin": 3601,
       "blob": "ca2aa8226c2151e9e98bc80e70a50deb0b3d1e9f",
