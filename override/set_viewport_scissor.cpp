@@ -34,7 +34,7 @@ void set_viewport_scissor(int mode, const TileRect *r) {
             oy = 0.0f;
         }
         preburst_draw_scissor(__cvt_fp2unsigned(x - ox), __cvt_fp2unsigned(y + adj), __cvt_fp2unsigned(w),
-                         __cvt_fp2unsigned(h - oy));
+                              __cvt_fp2unsigned(h - oy));
     } else {
         preburst_draw_scissor(0, 0, 640, 480);
     }

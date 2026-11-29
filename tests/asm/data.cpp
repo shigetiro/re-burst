@@ -3,5 +3,5 @@
 #include "pso/math/AngleLookup.h"
 #include "pso/render/RenderSbssGlobals.h"
 
-GC_Mtx *current_matrix;
-SinCosPair *sin_cos_table;
+GC_Mtx* current_matrix;
+SinCosPair* sin_cos_table;

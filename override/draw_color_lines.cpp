@@ -21,7 +21,7 @@ void draw_color_lines(ColorLineList *l, s32 count, s32 flags, f32 scale) {
         count--;
         c = l->colors[count];
         preburst_screen_put(v, scale * l->verts[count].x, scale * l->verts[count].y, scale, (c << 8) | (c >> 24), 0.0f,
-                       0.0f);
+                            0.0f);
         v++;
     }
     preburst_screen_end();

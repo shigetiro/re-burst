@@ -17,7 +17,7 @@ void draw_screen_color_strip(ScreenColorVertex *vertices, s32 count, s32 blended
         inv_w = -1.0f / vertices->w;
         color = vertices->color;
         preburst_screen_put(v, vertices->x * inv_w, vertices->y * inv_w, inv_w,
-                       ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24), 0.0f, 0.0f);
+                            ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24), 0.0f, 0.0f);
         vertices++;
     }
     preburst_screen_end();

@@ -9,8 +9,8 @@ void TCameraCtrl::set_fullscreen_viewport() {
     GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
                   TCameraCtrl::viewport_height, 0.0f, 1.0f);
     preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
-                      TCameraCtrl::viewport_height, 0.0f, 1.0f);
+                           TCameraCtrl::viewport_height, 0.0f, 1.0f);
     preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
-                     TCameraCtrl::viewport_height);
+                          TCameraCtrl::viewport_height);
     preburst_draw_scissor_offset(0, 0);
 }

@@ -66,9 +66,9 @@ void SoundControlState::update_sound_bank_load() {
         }
     }
     preburst_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]], sound_bank_group_ids[id],
-                   ents[id].file_data[3], musyx_sdir_buffers[ents[id].file_index[2] / 4],
-                   sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
-                   ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
+                        ents[id].file_data[3], musyx_sdir_buffers[ents[id].file_index[2] / 4],
+                        sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
+                        ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
     stack[depth + 1] = id;
     depth++;
     if (ents[id].file_data[3] != 0) {

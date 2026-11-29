@@ -44,7 +44,7 @@ void render_debug_text(u32 enabled) {
                 preburst_screen_put(&v[0], x, y, -1.0f, color, s / 256.0f, t / 256.0f);
                 preburst_screen_put(&v[1], (s16)(x + size), y, -1.0f, color, (s + 16) / 256.0f, t / 256.0f);
                 preburst_screen_put(&v[2], (s16)(x + size), (s16)(y + size), -1.0f, color, (s + 16) / 256.0f,
-                               (t + 16) / 256.0f);
+                                    (t + 16) / 256.0f);
                 preburst_screen_put(&v[3], x, (s16)(y + size), -1.0f, color, s / 256.0f, (t + 16) / 256.0f);
             }
             preburst_screen_end();

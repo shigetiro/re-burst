@@ -30,5 +30,5 @@ void load_context_texture_obj() {
         wrap_t = GX_MIRROR;
     }
     preburst_draw_texture(0, header->pixels, header->width, header->height, header->format, wrap_s, wrap_t, mipmap,
-                     (flags & 0x8000) ? (s32)context->tlut_name : -1);
+                          (flags & 0x8000) ? (s32)context->tlut_name : -1);
 }

@@ -9,26 +9,22 @@
 #include <cstddef>
 #include <new>
 
-void operator delete(void *block, std::size_t) noexcept { ::operator delete(block); }
+void operator delete(void* block, std::size_t) noexcept { ::operator delete(block); }
 
-void operator delete[](void *block, std::size_t) noexcept { ::operator delete[](block); }
+void operator delete[](void* block, std::size_t) noexcept { ::operator delete[](block); }
 
-void operator delete(void *block, const std::nothrow_t &) noexcept { ::operator delete(block); }
+void operator delete(void* block, const std::nothrow_t&) noexcept { ::operator delete(block); }
 
-void operator delete[](void *block, const std::nothrow_t &) noexcept { ::operator delete[](block); }
+void operator delete[](void* block, const std::nothrow_t&) noexcept { ::operator delete[](block); }
 
-void *operator new(std::size_t size, const std::nothrow_t &) noexcept {
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
     try {
         return ::operator new(size);
-    } catch (const std::bad_alloc &) {
-        return nullptr;
-    }
+    } catch (const std::bad_alloc&) { return nullptr; }
 }
 
-void *operator new[](std::size_t size, const std::nothrow_t &) noexcept {
+void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
     try {
         return ::operator new[](size);
-    } catch (const std::bad_alloc &) {
-        return nullptr;
-    }
+    } catch (const std::bad_alloc&) { return nullptr; }
 }

@@ -14,6 +14,6 @@ void load_list_texture(s32 index, s32 wrap_s, s32 wrap_t, s32 map) {
         mipmap = GX_FALSE;
     }
     preburst_draw_texture((s32)list_texture_map_table[map] - GX_TEXMAP0, surface->header.pixels, surface->header.width,
-                     surface->header.height, surface->header.format, wrap_s, wrap_t, mipmap,
-                     (flags & 0x8000) ? (s32)texture->tlut_name : -1);
+                          surface->header.height, surface->header.format, wrap_s, wrap_t, mipmap,
+                          (flags & 0x8000) ? (s32)texture->tlut_name : -1);
 }
