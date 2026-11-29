@@ -278,7 +278,8 @@ Bytes particle_host(const uint8_t* console) {
 // A ScreenSnapshot's first size bytes as the host's type holds them, from the console's first size bytes.
 Bytes screen_host(const uint8_t* console, size_t size) {
     Bytes full(0x1818C, 0);
-    std::memcpy(full.data(), console, size);
+    if (size != 0)
+        std::memcpy(full.data(), console, size);
     Bytes host = full;
     store32(host.data(), load32(full.data(), Order::console), Order::host);
     for (size_t at : {size_t{4}, size_t{6}, size_t{0x1800A}})

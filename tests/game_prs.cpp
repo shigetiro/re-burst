@@ -115,10 +115,11 @@ void decodes_to(const Bytes &stream, const Bytes &want, const char *what) {
     size_t ours_size = 0;
     const bool ours_ok =
         sl_prs_decode(stream.data(), stream.size(), ours.data(), want.size(), &ours_size) == SL_PRS_OK &&
-        ours_size == want.size() && std::memcmp(ours.data(), want.data(), want.size()) == 0;
+        ours_size == want.size() && (want.empty() || std::memcmp(ours.data(), want.data(), want.size()) == 0);
     Bytes game;
     const s32 game_size = game_decode(stream, want.size(), game);
-    const bool game_ok = game_size == (s32)want.size() && std::memcmp(game.data(), want.data(), want.size()) == 0 &&
+    const bool game_ok = game_size == (s32)want.size() &&
+                         (want.empty() || std::memcmp(game.data(), want.data(), want.size()) == 0) &&
                          guard_intact(game, want.size());
     if (!ours_ok || !game_ok) {
         std::printf("game_prs.cpp: %s: formats/prs %s, the game's decoder %s (%d bytes)\n", what,
