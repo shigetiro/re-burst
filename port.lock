@@ -303,6 +303,19 @@
       "unit": "psov3/pso/ui/frontend/TAdPlyChrSelPlateGC"
     },
     {
+      "address": ".text:0x802012AC",
+      "begin": 95143,
+      "blob": "e628b63a9dba4397efa4d0b02a321d7c4cdc593e",
+      "end": 95874,
+      "file": "override/TAdSinglePlyChrSelectGC_reset_save_header.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "reset_save_header__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "32f2412f46c03b382413af6414ba328d827c8d9aeee5437a0c6a436552ee3c36",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
       "address": ".text:0x8006835C",
       "begin": 4661,
       "blob": "9aa3ff8b548ee1c7ff8433fc5c529f2a3a76488a",

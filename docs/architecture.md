@@ -167,7 +167,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update
 
 ### What the overrides are
 
-There are 146 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+There are 147 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -183,7 +183,7 @@ kind; by cause they are:
 | 5 | The game's relocators and Ninja's two chunk readers, on the importer's layouts | Nothing |
 | 3 | Sizes and strides in the console's bytes that the host's layouts pass: Ninja's motion rows, the character maker's buffer for a class's shape samples and its archives' ADXF partition records | The motion rows' when pso-decomp writes the stride with `sizeof`; the rest never |
 | 4 | The game's `operator new` and `delete`, on its heaps | Nothing |
-| 13 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, the character select's plates written through a structure at the console's offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
+| 14 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, the character select's plates written through a structure at the console's offsets, the system save's date read into an 8-byte local where the console's frame had room for its 10, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 The decompilation-side fixes that keep the match and would retire overrides are reported to pso-decomp, never made
