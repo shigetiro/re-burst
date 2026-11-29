@@ -608,6 +608,10 @@ constexpr size_t fog_entry_count = 0x80;
 sl_result convert_fog_entries(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_fog_entries(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
+// table.indirect_source: indirect.dat, the eight TEffIndirectSource records of exactly the 0x8100 bytes
+// load_indirect_dat reads (TEffIndirectCtrl.cpp:86-120).
+sl_result convert_indirect_sources(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_indirect_sources(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // The scene's tables, which the game reads in place (TScene.cpp:590-680), each a header, records and a tail the game
 // never reads, kept as the console's bytes. table.texture_animation: a .tam, segments of 16-bit words up to the word
 // -1, each a UV segment of TextureUvAnimation records or a frame segment of a cycle's texture and timer pairs

@@ -33,6 +33,7 @@ const std::vector<Converter> table = {
     {"table.particle_param", 1, convert_particle_table, Inputs::file, nullptr, nullptr},
     {"table.screen_snapshot", 1, convert_screen_snapshot, Inputs::file, nullptr, nullptr},
     {"table.fog_entry", 1, convert_fog_entries, Inputs::file, nullptr, host_fog_entries},
+    {"table.indirect_source", 1, convert_indirect_sources, Inputs::file, nullptr, host_indirect_sources},
     // A GSL's member that is a GSL is refused: no host work.
     {"gsl", gsl_recipe_version, convert_gsl, Inputs::file, nullptr, nullptr},
     {"rel.scene", 1, convert_scene, Inputs::file, nullptr, host_scene},

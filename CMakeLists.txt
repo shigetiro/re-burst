@@ -513,7 +513,7 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/map/CsnGeometry.h pso/map/MapSetArchive.h pso/item/item_pmt.h pso/item/TItemData.h
                           pso/item/TItemObject.h pso/item/armor/TItemProUnit.h pso/weapon/WeaponAttackActions.h
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h
-                          pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h
+                          pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h pso/effect/TEffIndirectCtrl.h
                           pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h walk_roots.h)
 add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)

@@ -2689,7 +2689,7 @@ ha_u032_kage.GVM 2144 -
 hearts.adx 7436288 -
 hhm_aa_w_body.GVM 36960 -
 indinfo.dat 512 -
-indirect.dat 33024 -
+indirect.dat 33024 5a2e5023df6a8910615d32ca1ad6fbf9d03a4191
 indtex.gvr 8224 -
 item.bml 18880 bd694b35bc194340dc8a69b47d4fa1491c74b4ea
 itempt.gsl 667648 b1cfc35d414a1035cc6abe659db1ca5cf1fae35d

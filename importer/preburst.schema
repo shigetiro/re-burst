@@ -75,6 +75,16 @@ struct FogEntry size 0x40 type "FogEntry" same
     u8   wave_phases[8]     0x38        # [2], [4] and [6], TFogCtrl.cpp:264-266,303,334-342; the others never read
 end
 
+# One of indirect.dat's eight source textures, which load_indirect_dat copies whole from the file of exactly 0x8100
+# bytes into its buffers and the game reads in place (TEffIndirectCtrl.cpp:86-120; pso/effect/TEffIndirectCtrl.h): a
+# GVR's header and its 64x64 I8 texels. The game reads only the global index of the header, as a word.
+struct TEffIndirectSource size 0x1020 type "TEffIndirectSource" same
+    u8   header[8]          0x00 bytes  # never read; GBIX and its size
+    s32  texture_id         0x08        # get_indirect_source_id, TEffIndirectCtrl.cpp:141-146,357
+    u8   header_tail[0x14]  0x0C bytes  # never read; the GVRT header
+    u8   pixels[0x1000]     0x20 bytes  # copy_and_flush_texture, TEffIndirectCtrl.cpp:365,408-421: I8 bytes
+end
+
 # One record of a BML archive's header, which BmlResource's constructor reads in place (BmlResource.cpp:578-730;
 # pso/system/BmlResource.h): the member's name, its size on the disc, its size decompressed and the size of the
 # textures that follow it in a small archive.

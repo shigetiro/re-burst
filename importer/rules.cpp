@@ -200,6 +200,9 @@ const std::vector<Rule> table = {
     {"symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
     {"fogentry.dat", convert, "table.fog_entry", 0, false, 16,
      "the fog's 128 entries, FogEntry records the game reads in place with no swap (TFogCtrl.cpp:73-76)"},
+    {"indirect.dat", convert, "table.indirect_source", 0, false, 16,
+     "the indirect effects' eight source textures, TEffIndirectSource records of a GVR's header and its I8 texels "
+     "(load_indirect_dat, TEffIndirectCtrl.cpp:86-120)"},
     {"indinfo.dat", copy, nullptr, 0, false, 16,
      "the indirect effects' 64 recipes, TEffIndirectRecipe records of bytes alone (TEffIndirectCtrl.cpp:48-66)"},
     {"lightentry.bin", copy, nullptr, 0, false, 16,

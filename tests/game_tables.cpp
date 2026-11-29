@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The tables the town reads, as the game reads them (preburst_table_files). ChatSensor.prs, at the disc's root and in
-// gsl_city.gsl, laid out for the host by the importer (host_chat_sensor), is decoded by the game's
+// The tables the town and Forest 1 read, as the game reads them (preburst_table_files). ChatSensor.prs, at the disc's
+// root and in gsl_city.gsl and gsl_forest01.gsl, laid out for the host by the importer (host_chat_sensor), is decoded by the game's
 // QuestDownloadFile::decrypt into a block of its header's size and relocated by its apply_rel_relocations, as
 // load_chat_sensor reads it through load_encrypted_archive_data (TOChatSensor.cpp:79, MallocLoadFilePrc.cpp:1204-1257);
 // the decompilation's ChatSensorTable then reads it, its texts inside the file and its count within it, each text the
@@ -9,7 +9,8 @@
 // the game's types and swapped by the game's own functions, each field the console's read little-endian, the order
 // the game's swaps read on the console: symbolchatcolli.prs, decoded by prs_decompress_buffer into 24 SymbolChatPreset
 // and swapped by bswap_entry (TOSymbolchatColli.cpp:144-159); indinfo.dat, TEffIndirectRecipe records of bytes alone
-// (TEffIndirectCtrl.cpp:48-66); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
+// (TEffIndirectCtrl.cpp:48-66); indirect.dat, converted by host_indirect_sources, eight TEffIndirectSource records whose
+// texture_id is the console's read big-endian (TEffIndirectCtrl.cpp:86-141); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
 // 278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
 // AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
 // (BattleParamTables.cpp:44-130); ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
@@ -282,6 +283,42 @@ void check_indirect(const std::vector<uint8_t>& file) {
                 file.size() / sizeof(TEffIndirectRecipe));
 }
 
+// indirect.dat, converted: the eight TEffIndirectSource records load_indirect_dat copies (TEffIndirectCtrl.cpp:
+// 86-120), each a GVR's header and its I8 texels, as bytes, and its texture_id, which get_indirect_source_id reads
+// (:141), the console's read big-endian: ascending ids, which read little-endian would not be.
+void check_indirect_sources(const std::vector<uint8_t>& file) {
+    std::string why;
+    preburst_import::Bytes host;
+    if (!preburst_import::host_indirect_sources(file.data(), file.size(), host, why)) {
+        fail("the importer refuses it: " + why);
+        return;
+    }
+    constexpr size_t count = 8;
+    if (host.size() != count * sizeof(TEffIndirectSource) || file.size() != host.size()) {
+        fail("the host's file is not the eight TEffIndirectSource records load_indirect_dat copies");
+        return;
+    }
+    uint32_t last = 0;
+    for (size_t i = 0; i < count; ++i) {
+        TEffIndirectSource source;
+        std::memcpy(&source, host.data() + i * sizeof source, sizeof source);
+        const uint8_t* const record = file.data() + i * sizeof source;
+        ++totals.records;
+        same(static_cast<uint32_t>(source.texture_id), be32(record + 8), "texture_id", i);
+        ++totals.fields;
+        if (std::memcmp(source.header, record, sizeof source.header) != 0 ||
+            std::memcmp(source.header_tail, record + 0xC, sizeof source.header_tail) != 0 ||
+            std::memcmp(source.pixels, record + 0x20, sizeof source.pixels) != 0)
+            fail("source " + std::to_string(i) + "'s header or texels are not the console's bytes");
+        if (i != 0 && static_cast<uint32_t>(source.texture_id) != last + 1)
+            fail("source " + std::to_string(i) + "'s texture_id does not follow the one before");
+        last = static_cast<uint32_t>(source.texture_id);
+    }
+    ++totals.files;
+    std::printf("preburst_table_files: %s: %zu indirect sources, texture ids %#x to %#x\n", where.c_str(), count,
+                be32(file.data() + 8), last);
+}
+
 // lightentry.bin, copied: each LightEntry as init_area_lights copies and swaps it.
 void check_lights(const std::vector<uint8_t>& file) {
     constexpr size_t words = sizeof(LightEntry) / 4;
@@ -517,7 +554,7 @@ void check_shield_entries(const std::vector<uint8_t>& file) {
         fail("the effects do not read as little-endian words");
 }
 
-enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, lights, battle, mag_motion, shield };
+enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, indirect_sources, lights, battle, mag_motion, shield };
 
 Kind kind_of(const std::string& path) {
     const std::string name = folded(path.substr(path.find_last_of('/') + 1));
@@ -529,6 +566,8 @@ Kind kind_of(const std::string& path) {
         return Kind::fog;
     if (name == "indinfo.dat")
         return Kind::indirect;
+    if (name == "indirect.dat")
+        return Kind::indirect_sources;
     if (name == "lightentry.bin")
         return Kind::lights;
     if (preburst_test::path_matches("battleparamentry*.dat", name.c_str()))
@@ -548,6 +587,7 @@ void check(const std::string& path, Kind kind, const std::vector<uint8_t>& bytes
     case Kind::symbol_chat: check_symbol_chat(bytes); break;
     case Kind::fog: check_fog(bytes); break;
     case Kind::indirect: check_indirect(bytes); break;
+    case Kind::indirect_sources: check_indirect_sources(bytes); break;
     case Kind::lights: check_lights(bytes); break;
     case Kind::battle: check_battle(bytes); break;
     case Kind::mag_motion: check_mag_motion(bytes); break;
@@ -558,8 +598,10 @@ void check(const std::string& path, Kind kind, const std::vector<uint8_t>& bytes
 
 // What the importer's rules decide for the file, which must be the fate the test reads it by.
 bool decided(const std::string& path, Kind kind) {
-    const bool converted = kind == Kind::chat_sensor || kind == Kind::fog;
-    const char* const recipe = kind == Kind::chat_sensor ? "cpt.chat_sensor_table" : "table.fog_entry";
+    const bool converted = kind == Kind::chat_sensor || kind == Kind::fog || kind == Kind::indirect_sources;
+    const char* const recipe = kind == Kind::chat_sensor       ? "cpt.chat_sensor_table"
+                               : kind == Kind::indirect_sources ? "table.indirect_source"
+                                                                : "table.fog_entry";
     preburst_import::MemberFate fate{};
     const preburst_import::Converter* converter = nullptr;
     std::string why;
@@ -589,7 +631,7 @@ int preburst_check_table_files(const char* dir) {
     for (const std::string& path : disc.files()) {
         where = path;
         const Kind kind = kind_of(path);
-        const bool gsl = folded(path) == "gsl_city.gsl";
+        const bool gsl = folded(path) == "gsl_city.gsl" || folded(path) == "gsl_forest01.gsl";
         if (kind == Kind::none && !gsl)
             continue;
         std::vector<uint8_t> file;
@@ -620,12 +662,13 @@ int preburst_check_table_files(const char* dir) {
         }
     }
     where = "the disc";
-    std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl read by their types: %zu "
+    std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl and gsl_forest01.gsl read by their types: %zu "
                 "records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
                 root_files, members, totals.records, totals.fields, totals.texts, totals.pointers);
-    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, lightentry.bin, four BattleParamEntry files,
-    // ItemMagMotion.dat and ItemShieldEntry.dat, and gsl_city.gsl's ChatSensor.prs and symbolchatcolli.prs.
-    if (root_files != 11 || members != 2)
+    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, indirect.dat, lightentry.bin, four
+    // BattleParamEntry files, ItemMagMotion.dat and ItemShieldEntry.dat, and gsl_city.gsl's and gsl_forest01.gsl's
+    // ChatSensor.prs and symbolchatcolli.prs.
+    if (root_files != 12 || members != 4)
         fail("not every table of the disc is read");
     if (failures != 0)
         std::printf("preburst_table_files: %d failed\n", failures);
