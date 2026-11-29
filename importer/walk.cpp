@@ -111,6 +111,10 @@ constexpr sl_schema_target text_root = constant(SL_SCHEMA_TARGET_STRUCT, &prebur
 constexpr sl_schema_target draw_line_groups =
     constant(SL_SCHEMA_TARGET_STRUCT, &preburst_DrawLineGroup_type, 24, nullptr);
 
+// A floor's c.rel's root: the pointer to its collision groups (preburst.schema, CsnCollisionRoot).
+constexpr sl_schema_target collision_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_CsnCollisionRoot_type, 1, nullptr);
+
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
 // neither.
@@ -196,6 +200,18 @@ sl_result convert_draw_line_groups(void* user, const void* const* inputs, const 
                                   std::to_string(encoded.size()) + " compressed, more than the " +
                                   std::to_string(draw_line_buffer) + " the game reads them into");
     return sl_import_write(out, encoded.data(), encoded.size());
+}
+
+bool host_collision(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), collision_root, out, error);
+}
+
+sl_result convert_collision(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_collision(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
 }
 
 } // namespace preburst_import

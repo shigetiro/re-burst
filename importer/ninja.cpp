@@ -15,6 +15,7 @@
 #include <sonar/sonar.h>
 
 #include <algorithm>
+#include <cstring>
 #include <map>
 
 namespace preburst_import {
@@ -85,6 +86,8 @@ constexpr sl_schema_target motion2_root = root_of(&preburst_NjsMotion2_type);
 constexpr sl_schema_target motion3_root = root_of(&preburst_NjsMotion3_type);
 constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
 constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
+constexpr sl_schema_target ginja_object_root = root_of(&preburst_GinjaObject_type);
+constexpr sl_schema_target scene_root = root_of(&preburst_SceneMaterialFile_type);
 
 // One of a shape file's sample sets: the 7 shapes of a body or a head the maker blends between (bind_body_shape_nodes,
 // bind_head_shape_nodes, TCMCharacter.cpp:438-453), each an object tree.
@@ -133,6 +136,7 @@ struct List {
 // What the count functions are told, and what they find.
 struct BodyWalk {
     const MotionKind* motion = nullptr; // an NMDM's kind
+    bool kind_by_rows = false;          // a scene's: each motion's kind by its rows', 3 or 7 (SceneMotion)
     std::map<uint64_t, List> lists;     // by console offset
     std::string why;                    // why a count failed
 };
@@ -172,8 +176,9 @@ int count_polygon_list(void* user, const sl_schema_call_query* query, uint64_t* 
 // A channel's keys: its row's nb keys of the size the motion's kind gives the channel, counted in 32-bit words.
 int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* count) {
     BodyWalk& walk = *static_cast<BodyWalk*>(user);
-    const MotionKind* kind = walk.motion;
     const bool two = query->holder == &preburst_NjsMData2_type;
+    // A scene's motions are of type 3 or 7 alone (host_scene), whose rows are two channels or three.
+    const MotionKind* kind = walk.kind_by_rows ? &motion_kinds[two ? 0 : 1] : walk.motion;
     if (kind == nullptr || query->holder_host == nullptr || (!two && query->holder != &preburst_NjsMData3_type)) {
         walk.why = "motion keys outside a motion's row";
         return 0;
@@ -194,6 +199,45 @@ int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* c
     return 1;
 }
 
+// ---- Ginja's models ----
+
+// A draw record's display list: display_list_size bytes, whole 32-byte blocks as GXCallDisplayList reads them
+// (GinjaMaterial.cpp:478).
+int count_ginja_display_list(void* user, const sl_schema_call_query* query, uint64_t* count) {
+    BodyWalk& walk = *static_cast<BodyWalk*>(user);
+    if (query->holder != &preburst_GinjaDrawRecord_type || query->holder_host == nullptr) {
+        walk.why = "a display list outside a draw record";
+        return 0;
+    }
+    const u32 size = static_cast<const GinjaDrawRecord*>(query->holder_host)->display_list_size;
+    if (size == 0 || size % sizeof(GinjaDisplayBlock) != 0) {
+        walk.why = "the draw record at " + hex(query->holder_offset) + " gives its display list " +
+                   std::to_string(size) + " bytes, not whole 32-byte blocks";
+        return 0;
+    }
+    *count = size / sizeof(GinjaDisplayBlock);
+    return 1;
+}
+
+// A vertex array's data: count vertices of stride bytes, the size its pad_0C holds on the disc.
+int count_ginja_vertex_data(void* user, const sl_schema_call_query* query, uint64_t* count) {
+    BodyWalk& walk = *static_cast<BodyWalk*>(user);
+    if (query->holder != &preburst_GinjaVertexArray_type || query->holder_host == nullptr) {
+        walk.why = "vertex data outside a vertex array";
+        return 0;
+    }
+    const auto& array = *static_cast<const GinjaVertexArray*>(query->holder_host);
+    const uint32_t bytes = uint32_t{array.stride} * array.count;
+    if (bytes == 0 || array.pad_0C != bytes) {
+        walk.why = "the vertex array at " + hex(query->holder_offset) + " gives " + std::to_string(array.count) +
+                   " vertices of " + std::to_string(array.stride) + " bytes and its word at 0xC " +
+                   std::to_string(array.pad_0C);
+        return 0;
+    }
+    *count = bytes;
+    return 1;
+}
+
 // What a Ninja walk lays out: the host's bytes, the offsets of its pointers, ascending, and its root's.
 struct NinjaWalked {
     Bytes data;
@@ -204,18 +248,21 @@ struct NinjaWalked {
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
 // sonarlib's schema walker with importer/preburst.schema's Ninja structures: each chunk list and each motion's keys
 // counted for the walk, and each chunk list then put in the host's order by the Ninja kit. slots are the data's
-// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions; end_alignment is what
-// the data's end is padded to. false, with error set, for a walk that fails its checks or a list that is not one of its
-// objects.
+// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions or, with kind_by_rows,
+// a scene's, whose motions are each of kind 3 or 7 by their rows; end_alignment is what the data's end is padded to.
+// false, with error set, for a walk that fails its checks or a list that is not one of its objects.
 bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& slots, uint32_t root_offset,
-                const sl_schema_target& root, const MotionKind* motion, uint32_t end_alignment, NinjaWalked& out,
-                std::string& error) {
+                const sl_schema_target& root, const MotionKind* motion, bool kind_by_rows, uint32_t end_alignment,
+                NinjaWalked& out, std::string& error) {
     BodyWalk state;
     state.motion = motion;
+    state.kind_by_rows = kind_by_rows;
     const sl_schema_call calls[] = {
         {"ninja_vertex_list", count_vertex_list, &state},
         {"ninja_polygon_list", count_polygon_list, &state},
         {"ninja_motion_keys", count_motion_keys, &state},
+        {"ginja_display_list", count_ginja_display_list, &state},
+        {"ginja_vertex_data", count_ginja_vertex_data, &state},
     };
     sl_schema_walk_desc desc{};
     desc.console = data;
@@ -297,9 +344,12 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
         if (motion == nullptr)
             return false;
         root = motion->root;
-    } else if (tag_is(tag, "GJCM") || tag_is(tag, "GJTL")) {
-        error = "a Ginja " + tag_text(tag) + ", which step 16b converts";
-        return false;
+    } else if (tag_is(tag, "GJCM")) {
+        // The readers take a GJCM as an NJCM and a GJTL as an NJTL (ScreenSpriteDraw.cpp:351-361,
+        // TextureLoad.cpp:502-512).
+        root = &ginja_object_root;
+    } else if (tag_is(tag, "GJTL")) {
+        root = &texture_list_root;
     } else if (tag_is(tag, "NSSM")) {
         error = "a shape motion, NSSM, which step 16d converts";
         return false;
@@ -309,7 +359,7 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
     }
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(body, size, slots, 0, *root, motion, body_alignment, walked, why)) {
+    if (!ninja_walk(body, size, slots, 0, *root, motion, false, body_alignment, walked, why)) {
         error = "the " + tag_text(tag) + "'s " + why;
         return false;
     }
@@ -446,7 +496,8 @@ bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::strin
         slots.push_back(static_cast<uint32_t>(slot));
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(file, table.trailer.reloc_offset, slots, root, samples, nullptr, rel_end_alignment, walked, why)) {
+    if (!ninja_walk(file, table.trailer.reloc_offset, slots, root, samples, nullptr, false, rel_end_alignment, walked,
+                    why)) {
         error = "the samples' " + why;
         return false;
     }
@@ -454,6 +505,146 @@ bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::strin
     // (override/load_creation_shape_rel.cpp), as plFsmp.rel and plJsmp.rel do on the host.
     return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
                         out, error);
+}
+
+namespace {
+
+// The checks the walk cannot make on a scene, on its console bytes before it: an "fmt1" root, the only format a floor
+// on the disc holds, and each object whose flags hold 0x200, whose node word is an indirect record instead
+// (TScene.cpp:1071-1080), or whose motion is of a kind other than 3 and 7 or counts other channels than its type, all
+// refused. data holds size bytes, slots its pointers ascending.
+bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint32_t root,
+                  std::string& error) {
+    const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
+    const auto word = [&](uint64_t at) { return load32(data + at, Order::console); };
+    if (root > size || size - root < sizeof(SceneMaterialFile)) {
+        error = "a root at " + hex(root) + " that passes the data's end";
+        return false;
+    }
+    if (std::memcmp(data + root, "fmt1", 4) != 0) {
+        error = "a scene of format " + tag_text(reinterpret_cast<const char*>(data + root)) +
+                ", where the disc's floors hold fmt1";
+        return false;
+    }
+    const auto sections = static_cast<int16_t>(load16(data + root + 8, Order::console));
+    if (sections <= 0 || !listed(root + 0x10)) {
+        error = "a root of " + std::to_string(sections) + " sections";
+        return false;
+    }
+    const uint64_t first = word(root + 0x10);
+    if (first > size || (size - first) / 0x34 < uint64_t(sections)) {
+        error = "sections that pass the data's end";
+        return false;
+    }
+    for (int16_t i = 0; i < sections; ++i) {
+        const uint64_t section = first + uint64_t(i) * 0x34;
+        struct Run {
+            uint64_t pointer, count, stride, flags, motion;
+        };
+        const Run runs[] = {{0x20, 0x28, 0x10, 0x0C, 0}, {0x24, 0x2C, 0x20, 0x1C, 0x04}};
+        for (const Run& run : runs) {
+            const auto count = static_cast<int32_t>(word(section + run.count));
+            if (count <= 0 || !listed(section + run.pointer))
+                continue;
+            const uint64_t objects = word(section + run.pointer);
+            if (objects > size || (size - objects) / run.stride < uint64_t(count)) {
+                error = "section " + std::to_string(i) + "'s objects pass the data's end";
+                return false;
+            }
+            for (int32_t j = 0; j < count; ++j) {
+                const uint64_t object = objects + uint64_t(j) * run.stride;
+                if ((word(object + run.flags) & 0x200) != 0) {
+                    error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
+                            " is an indirect record, flags 0x200, which no converted scene holds yet";
+                    return false;
+                }
+                if (run.motion == 0 || !listed(object + run.motion))
+                    continue;
+                const uint64_t motion = word(object + run.motion);
+                if (motion > size || size - motion < 0xC) {
+                    error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
+                            " has a motion past the data's end";
+                    return false;
+                }
+                const uint16_t type = load16(data + motion + 8, Order::console);
+                const uint16_t channels = load16(data + motion + 0xA, Order::console) & ~0xC0u;
+                if (!((type == 3 && channels == 2) || (type == 7 && channels == 3))) {
+                    error = "the motion at " + hex(motion) + " is of type " + std::to_string(type) + " with " +
+                            std::to_string(channels) + " channels, where a scene's are 3 with 2 or 7 with 3";
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// The console's tools leave the bytes after a scene's last texture name, up to the 4 its slot holds, as their buffer
+// held them: the city's "o64_s_waku01" has "u01" after its NUL, and each of the disc's 132 scenes with such bytes has
+// them after its last name alone. The game never reads the names, which bind_gvm_texture_list binds by index
+// (PrsTextureLoad.cpp:77-97), so they are zeroed for the walk, which takes only zeros as padding. A texture list the
+// walk would refuse is left as it is, for the walk to name.
+void clear_name_slack(Bytes& data, const std::vector<uint64_t>& slots, uint32_t root) {
+    const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
+    const auto word = [&](uint64_t at) { return load32(data.data() + at, Order::console); };
+    const uint64_t size = data.size();
+    if (!listed(root + 0x14))
+        return;
+    const uint64_t list = word(root + 0x14);
+    if (list > size || size - list < 8 || !listed(list))
+        return;
+    const uint64_t names = word(list);
+    const uint64_t count = word(list + 4);
+    if (names > size || (size - names) / 0xC < count)
+        return;
+    for (uint64_t i = 0; i < count; ++i) {
+        if (!listed(names + i * 0xC))
+            continue;
+        const uint64_t name = word(names + i * 0xC);
+        if (name >= size)
+            continue;
+        const void* nul = std::memchr(data.data() + name, 0, size - name);
+        if (nul == nullptr)
+            continue;
+        const uint64_t after = static_cast<const uint8_t*>(nul) - data.data() + 1;
+        std::memset(data.data() + after, 0, std::min<uint64_t>((after + 3) / 4 * 4, size) - after);
+    }
+}
+
+} // namespace
+
+bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    Relocatable table;
+    if (!read_inline(file, size, Order::console, table, error))
+        return false;
+    const uint32_t data_size = table.trailer.reloc_offset;
+    const uint32_t root = table.trailer.root_offset;
+    if (!scene_checks(file, data_size, table.slots, root, error))
+        return false;
+    std::vector<uint32_t> slots;
+    slots.reserve(table.slots.size());
+    for (const uint64_t slot : table.slots)
+        slots.push_back(static_cast<uint32_t>(slot));
+    Bytes data(file, file + data_size);
+    clear_name_slack(data, table.slots, root);
+    NinjaWalked walked;
+    std::string why;
+    if (!ninja_walk(data.data(), data_size, slots, root, scene_root, nullptr, true, rel_end_alignment, walked, why)) {
+        error = "the scene's " + why;
+        return false;
+    }
+    // load_scene_rel_file reads a floor's file into a buffer of its size (TScene.cpp:554-560); only the lobby's has a
+    // buffer of 0x80000 bytes (:546-553), and no lobby's scene is converted yet.
+    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                        out, error);
+}
+
+sl_result convert_scene(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_scene(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
 }
 
 sl_result convert_shape_samples(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {

@@ -207,3 +207,246 @@ struct NjsMotion3 size 0xC type "NJS_MOTION"
     u16  type               0x08
     u16  inp_fn             0x0A
 end
+
+# ---- Ginja's models (importer/ninja.cpp) ----
+# A Ginja model as the scene's and a GJCM's nodes hold it (pso/render/GinjaModel.h), which the game draws in place
+# (draw_ginja_model, GinjaMaterial.cpp:430-500). The vertex arrays' data and the display lists are GX's own streams,
+# copied in the console's order for the draws to read as GX did; the walk only finds their lengths.
+
+# One material parameter of a draw record (pso/render/GinjaMaterialState.h): a kind and the word its handler reads.
+struct GinjaParameter size 8 type "GinjaParameter" same
+    u8   kind               0x00        # GinjaMaterial.cpp:315
+    u8   reserved[3]        0x01 bytes  # never read
+    u32  value              0x04        # GinjaMaterial.cpp:315-317; GinjaUvScroll.cpp:20,35-38
+end
+
+# 32 bytes of a display list, which GXCallDisplayList reads from a 32-byte boundary (importer/walk_roots.h).
+struct GinjaDisplayBlock size 0x20 type "GinjaDisplayBlock" same align 32
+    u8   bytes[0x20]        0x00 bytes  # GinjaMaterial.cpp:478,495
+end
+
+# A draw record: its parameters and its display list (GinjaMaterial.cpp:313,478).
+struct GinjaDrawRecord size 0x10 type "GinjaDrawRecord"
+    u32  parameter_count    0x04        # GinjaMaterial.cpp:313
+    ptr  parameters         0x00 -> GinjaParameter [by parameter_count]  # GinjaMaterial.cpp:312
+    u32  display_list_size  0x0C        # GinjaMaterial.cpp:478
+    ptr  display_list       0x08 -> GinjaDisplayBlock [call ginja_display_list]  # GinjaMaterial.cpp:478
+end
+
+# A vertex array, which set_ginja_vertex_arrays hands GX up to the one whose attribute is 0xFF
+# (GinjaMaterial.cpp:437-442). pad_0C holds the data's size on the disc, its stride times its count.
+struct GinjaVertexArray size 0x10 type "GinjaVertexArray"
+    u8   attribute          0x00        # GinjaMaterial.cpp:438-439
+    u8   stride             0x01        # GinjaMaterial.cpp:439
+    u16  count              0x02        # never read by the game; the data's vertices
+    u8   pad_04[4]          0x04 bytes  # never read
+    u32  pad_0C             0x0C        # never read by the game
+    ptr  data               0x08 -> u8 [call ginja_vertex_data]  # GinjaMaterial.cpp:439
+end
+
+# A model as the files hold it: GinjaModel, then a center and a radius (SceneModel, pso/system/scene/TSceneMaterial.h).
+# The scene reads the center and the radius (TScene.cpp:1706,1877); an object's model_radius reads the word at 0x14 as
+# GinjaModelBounds::radius (TOBoss4.cpp:73), which is center[0] here. A model's arrays end at the one whose attribute is
+# 0xFF.
+struct SceneModel size 0x24 type "SceneModel"
+    ptr  model.vertices     0x00 -> GinjaVertexArray [until attribute == 0xFF]  # GinjaMaterial.cpp:437
+    u32  model.reserved04   0x04        # never read
+    u16  model.primary_count 0x10       # GinjaMaterial.cpp:476
+    u16  model.secondary_count 0x12     # GinjaMaterial.cpp:493
+    ptr  model.primary      0x08 -> GinjaDrawRecord [by model.primary_count]      # GinjaMaterial.cpp:478
+    ptr  model.secondary    0x0C -> GinjaDrawRecord [by model.secondary_count]    # GinjaMaterial.cpp:495
+    f32  center[3]          0x14        # TScene.cpp:1706
+    f32  radius             0x20        # TScene.cpp:1877
+end
+
+# A node of a GJCM's tree or a scene's, 0x38 bytes, with a word at 0x34 where NJS_OBJECT has quat_w
+# (MotionContext.cpp:322-337): each of the city's scene's 185 nodes is 0x38 bytes before the next object, its word 0.
+struct GinjaObject size 0x38 type "NJS_OBJECT"
+    u32  evalflags          0x00        # MotionContext.cpp:313-351
+    ptr  ginja_model        0x04 -> SceneModel                    # TOBoss4.cpp:73
+    f32  pos[3]             0x08        # MotionContext.cpp:315-317
+    s32  ang[3]             0x14        # MotionContext.cpp:329-331
+    f32  scl[3]             0x20        # MotionContext.cpp:349-351
+    ptr  child              0x2C -> GinjaObject
+    ptr  sibling            0x30 -> GinjaObject
+    f32  quat_w             0x34        # MotionContext.cpp:322-337, with evalflags 0x400
+end
+
+# ---- The scene (importer/ninja.cpp) ----
+# A floor's n.rel or nm.rel, its root a SceneMaterialRoot (pso/system/scene/TSceneMaterial.h) that load_scene_rel_file
+# relocates in place (TScene.cpp:527-560). The game reads its first word only as the bytes "fmt1" (strncmp,
+# TScene.cpp:563,801), so the root is read as SceneMaterialFile (importer/walk_roots.h), the tag kept as bytes.
+
+# A texture's scrolling UVs, whose first 0x14 bytes find_uv_animation fills as a TextureUvAnimation (TScene.cpp:884,
+# 996-1020). The file holds only those 0x14 bytes of each: the city's 18 lie 0x14 apart, so the word at a record's
+# buffer, 0x14, is the next record's id and texture. Only an fmt2 scene's code reads buffer, which it sets when it
+# binds the scroll and skips when it is not NULL (TScene.cpp:910-917,284); an fmt1 scene's scrolls the mesh instead
+# (TScene.cpp:380-386). So the console's records are read as 0x14 bytes, and the host's buffer is NULL.
+struct SceneMaterialUv size 0x14 type "SceneMaterialUv"
+    u16  id                 0x00        # TScene.cpp:912
+    u16  texture            0x02        # TScene.cpp:298,914
+    f32  u                  0x04        # TScene.cpp:285
+    f32  v                  0x08        # TScene.cpp:285
+    f32  du                 0x0C        # find_uv_animation's copy, TScene.cpp:990-994
+    f32  dv                 0x10
+end
+
+# A texture's cycle of frames, which load_texture_sequence_frame steps (TScene.cpp:1022-1045, 292-298).
+struct SceneMaterialCycle size 0xC type "SceneMaterialCycle"
+    u16  id                 0x00        # TScene.cpp:1030
+    u16  reserved           0x02        # never read
+    u16  texture            0x04        # TScene.cpp:296,1036
+    s16  index              0x06        # TScene.cpp:294,1031-1035
+    s32  timer              0x08        # TScene.cpp:292-293,1037
+end
+
+# A motion of an animated object: NJS_MOTION as SceneMotion (importer/walk_roots.h) names its rows by its type, of two
+# channels for a position and an angle, 3, or three with a scale, 7, the only kinds a scene on the disc holds
+# (host_scene refuses the rest before the walk). inp_fn's bits under 0xC0 are the rows' channels
+# (MotionContext.cpp:137-150).
+struct SceneMotion size 0xC type "SceneMotion"
+    u32  nbFrame            0x04        # MotionContext.cpp:145
+    u16  type               0x08        # MotionContext.cpp:146
+    u16  inp_fn             0x0A        # MotionContext.cpp:143,149
+    union mdata 0x00 4 by type
+    case 3
+        ptr  rows2          0x00 -> NjsMData2 [extent]            # MotionContext.cpp:144
+    case 7
+        ptr  rows3          0x00 -> NjsMData3 [extent]
+    else
+    end
+end
+
+# An object of a section that does not move (TScene.cpp:268-300).
+struct SceneMaterialStatic size 0x10 type "SceneMaterialStatic"
+    u32  flags              0x0C        # TScene.cpp:966,1071
+    ptr  node               0x00 -> GinjaObject                   # TScene.cpp:296
+    ptr  uv                 0x04 -> SceneMaterialUv               # TScene.cpp:280,967
+    ptr  cycle              0x08 -> SceneMaterialCycle            # TScene.cpp:292
+end
+
+# An object of a section that moves by its motion (TScene.cpp:304-340,1410-1435,1915-1925).
+struct SceneMaterialAnimated size 0x20 type "SceneMaterialAnimated"
+    u32  flags              0x1C        # TScene.cpp:975,1090
+    ptr  node               0x00 -> GinjaObject
+    ptr  motion             0x04 -> SceneMotion                   # TScene.cpp:1418,1921
+    u32  unknown            0x08        # never read
+    f32  frame              0x0C        # TScene.cpp:1418,1920-1922
+    f32  speed              0x10        # TScene.cpp:1920
+    ptr  uv                 0x14 -> SceneMaterialUv               # TScene.cpp:314,976
+    ptr  cycle              0x18 -> SceneMaterialCycle
+end
+
+# A section of the floor, a room the culling marks visible (TScene.cpp:200-240,1140-1220).
+struct SceneMaterialSection size 0x34 type "SceneMaterialSection"
+    s32  id                 0x00        # TScene.cpp:233
+    f32  position.x         0x04        # TScene.cpp:209
+    f32  position.y         0x08
+    f32  position.z         0x0C
+    s32  angles[3]          0x10        # TScene.cpp:1215
+    f32  radius             0x1C        # TScene.cpp:210,1490
+    s32  count              0x28        # TScene.cpp:965,1070
+    s32  animatedCount      0x2C        # TScene.cpp:263,305
+    u32  flags              0x30        # TScene.cpp:1147
+    ptr  objects            0x20 -> SceneMaterialStatic [by count]          # TScene.cpp:255,270
+    ptr  animated           0x24 -> SceneMaterialAnimated [by animatedCount] # TScene.cpp:262,304
+end
+
+# A scene's textures: an NJS_TEXNAME array whose first the console's tools put at 32 bytes (the city's at 0x1120,
+# after 20 zeros that follow the root's end), each name zero-padded to 4 but the last (importer/ninja.cpp).
+# bind_gvm_texture_list binds them by index from the floor's GVM and sets attr and texaddr (PrsTextureLoad.cpp:77-97).
+struct SceneTexName size 0xC type "NJS_TEXNAME" align 32
+    ptr  filename           0x00 -> string                         # never read by the bind
+    u32  attr               0x04        # PrsTextureLoad.cpp:94
+    u32  texaddr            0x08        # PrsTextureLoad.cpp:93
+end
+
+struct SceneTexList size 8 type "NJS_TEXLIST"
+    u32  nbTexture          0x04        # TextureListRelease.cpp:10
+    ptr  textures           0x00 -> SceneTexName [by nbTexture]
+end
+
+# The scene's root.
+struct SceneMaterialFile size 0x18 type "SceneMaterialFile"
+    u8   format[4]          0x00 bytes  # "fmt1", TScene.cpp:563,801
+    u32  flags              0x04        # reset_root_flags, TScene.cpp:1129
+    s16  count              0x08        # TScene.cpp:1069
+    s16  reserved           0x0A        # never read
+    f32  radius             0x0C        # TScene.cpp:1468
+    ptr  sections           0x10 -> SceneMaterialSection [by count]  # TScene.cpp:206,251
+    ptr  texlist            0x14 -> SceneTexList                     # TScene.cpp:466-475,1188-1189
+end
+
+# ---- The collision (importer/walk.cpp) ----
+# A floor's c.rel, its root a pointer to its groups up to the one whose model is NULL, which load_scene_data hands
+# set_groups to read in place (TScene.cpp:490-525; TMapCsnCtrl.cpp:48-54; pso/map/CsnGeometry.h), as CsnCollisionRoot
+# (importer/walk_roots.h).
+
+struct CsnFace size 0x24 type "CsnFace" same
+    u16  vertex[3]          0x00        # indices into the model's vertices
+    u16  flags              0x06        # tested against the query's mask
+    f32  normal.x           0x08
+    f32  normal.y           0x0C
+    f32  normal.z           0x10
+    f32  center.x           0x14
+    f32  center.y           0x18
+    f32  center.z           0x1C
+    f32  radius             0x20
+end
+
+struct CsnVertex size 0xC type "Vec" same
+    f32  x                  0x00
+    f32  y                  0x04
+    f32  z                  0x08
+end
+
+struct CsnModel size 0x10 type "CsnModel"
+    s32  vertex_count       0x00
+    s32  face_count         0x08
+    ptr  vertices           0x04 -> CsnVertex [by vertex_count]
+    ptr  faces              0x0C -> CsnFace [by face_count]
+end
+
+struct CsnGroup size 0x18 type "CsnGroup"
+    ptr  model              0x00 -> CsnModel                     # TMapCsnCtrl.cpp:48
+    f32  center.x           0x04
+    f32  center.y           0x08
+    f32  center.z           0x0C
+    f32  radius             0x10
+    u32  flags              0x14
+end
+
+struct CsnCollisionRoot size 4 type "CsnCollisionRoot"
+    ptr  groups             0x00 -> CsnGroup [until model == 0]  # TMapCsnCtrl.cpp:48
+end
+
+# ---- The floor's tables (importer/table.cpp) ----
+
+# A texture's UVs in a .tam's UV segment, which find_uv_animation finds by id (pso/system/scene/TScene.h;
+# TScene.cpp:996-1020).
+struct TextureUvAnimation size 0x14 type "TextureUvAnimation" same
+    u16  id                 0x00        # TScene.cpp:1014
+    u16  texture            0x02        # TScene.cpp:990
+    f32  u                  0x04        # TScene.cpp:990-994
+    f32  v                  0x08
+    f32  du                 0x0C
+    f32  dv                 0x10
+end
+
+# One entry of i.bin, a material's indirect effect (pso/system/scene/TScene.h), which find_material_entry_by_id finds
+# by id (TScene.cpp:1114-1125).
+struct SceneMaterialInfo size 8 type "SceneMaterialInfo" same
+    u16  id                 0x00        # TScene.cpp:1119
+    u8   texture_index      0x02        # TScene.cpp:1077
+    u8   scale_index        0x03        # TScene.cpp:1078
+    u8   effect_id          0x04        # TScene.cpp:1076,1079
+    u8   pad_05[3]          0x05 bytes  # never read
+end
+
+# One room of bm.bin or b.bin: its section's id and its run of visible sections' ids (pso/system/scene/TScene.h;
+# update_room_visibility_from_camera, TScene.cpp:1737-1775).
+struct RoomVisibilityEntry size 0xC type "RoomVisibilityEntry" same
+    s32  id                 0x00        # TScene.cpp:1756
+    s32  count              0x04        # TScene.cpp:1769
+    s32  start              0x08        # TScene.cpp:1770
+end

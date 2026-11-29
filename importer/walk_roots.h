@@ -5,8 +5,13 @@
 #ifndef PREBURST_IMPORT_WALK_ROOTS_H
 #define PREBURST_IMPORT_WALK_ROOTS_H
 
+#include "pso/map/CsnGeometry.h"
+#include "pso/render/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/system/scene/TSceneMaterial.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
+
+#include <cstddef>
 
 // A text pair's root, which load_text_resource_pair returns as void** and TLanguage reads as text_resource[0] and
 // text_resource[1] (TLanguage.cpp:138-139).
@@ -29,5 +34,55 @@ static_assert(sizeof(NJS_MDATA2) ==
 static_assert(sizeof(NJS_MDATA3) ==
                   (3 * sizeof(void*) + 3 * sizeof(u32) + alignof(void*) - 1) / alignof(void*) * alignof(void*),
               "set_motion_row_stride steps a row of three channels as three pointers and three counts");
+
+// A scene's root, which the game reads as SceneMaterialRoot (pso/system/scene/TSceneMaterial.h) but whose first word
+// it reads only as the bytes "fmt1" (strncmp, TScene.cpp:563,801): the bytes are the console's in any order.
+struct SceneMaterialFile {
+    char format[4];
+    u32 flags;
+    s16 count, reserved;
+    f32 radius;
+    SceneMaterialSection* sections;
+    NJS_TEXLIST* texlist;
+};
+static_assert(sizeof(SceneMaterialFile) == sizeof(SceneMaterialRoot) &&
+                  alignof(SceneMaterialFile) == alignof(SceneMaterialRoot) &&
+                  offsetof(SceneMaterialFile, flags) == offsetof(SceneMaterialRoot, flags) &&
+                  offsetof(SceneMaterialFile, count) == offsetof(SceneMaterialRoot, count) &&
+                  offsetof(SceneMaterialFile, reserved) == offsetof(SceneMaterialRoot, reserved) &&
+                  offsetof(SceneMaterialFile, radius) == offsetof(SceneMaterialRoot, radius) &&
+                  offsetof(SceneMaterialFile, sections) == offsetof(SceneMaterialRoot, sections) &&
+                  offsetof(SceneMaterialFile, texlist) == offsetof(SceneMaterialRoot, texlist),
+              "the game reads a scene's root as SceneMaterialRoot");
+
+// An animated object's motion, NJS_MOTION with its rows named by their channels, two or three, as
+// set_motion_row_stride steps them (MotionContext.cpp:115-150).
+struct SceneMotion {
+    union {
+        NJS_MDATA2* rows2;
+        NJS_MDATA3* rows3;
+    } mdata;
+    u32 nbFrame;
+    u16 type;
+    u16 inp_fn;
+};
+static_assert(sizeof(SceneMotion) == sizeof(NJS_MOTION) && alignof(SceneMotion) == alignof(NJS_MOTION) &&
+                  offsetof(SceneMotion, mdata) == offsetof(NJS_MOTION, mdata) &&
+                  offsetof(SceneMotion, nbFrame) == offsetof(NJS_MOTION, nbFrame) &&
+                  offsetof(SceneMotion, type) == offsetof(NJS_MOTION, type) &&
+                  offsetof(SceneMotion, inp_fn) == offsetof(NJS_MOTION, inp_fn),
+              "the game reads an animated object's motion as NJS_MOTION");
+
+// 32 bytes of a Ginja display list, which GXCallDisplayList reads from a 32-byte boundary (GinjaMaterial.cpp:478):
+// GinjaDrawRecord::display_list points to a run of them.
+struct alignas(32) GinjaDisplayBlock {
+    u8 bytes[0x20];
+};
+
+// A floor's collision root, the pointer to its groups that load_scene_data hands set_groups (TScene.cpp:521).
+struct CsnCollisionRoot {
+    CsnGroup* groups;
+};
+static_assert(sizeof(CsnCollisionRoot) == sizeof(CsnGroup*), "the game reads a collision root as CsnGroup**");
 
 #endif

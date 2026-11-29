@@ -27,6 +27,11 @@ const std::vector<Converter> table = {
     {"afs.ninja", 1, convert_afs_ninja, Inputs::file, nullptr},
     {"table.particle_param", 1, convert_particle_table, Inputs::file, nullptr},
     {"table.screen_snapshot", 1, convert_screen_snapshot, Inputs::file, nullptr},
+    {"rel.scene", 1, convert_scene, Inputs::file, nullptr},
+    {"rel.collision", 1, convert_collision, Inputs::file, nullptr},
+    {"table.texture_animation", 1, convert_texture_animation, Inputs::file, nullptr},
+    {"table.room_visibility", 1, convert_room_visibility, Inputs::file, nullptr},
+    {"table.material_info", 1, convert_material_info, Inputs::file, nullptr},
 };
 
 } // namespace

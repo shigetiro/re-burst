@@ -336,6 +336,35 @@ sl_result convert_failed(void* user, sl_result result, const std::string& error)
 sl_result convert_particle_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_screen_snapshot(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 
+// The scene's tables, which the game reads in place (TScene.cpp:590-680), each a header, records and a tail the game
+// never reads, kept as the console's bytes. table.texture_animation: a .tam, segments of 16-bit words up to the word
+// -1, each a UV segment of TextureUvAnimation records or a frame segment of a cycle's texture and timer pairs
+// (find_uv_animation, load_texture_sequence_frame, TScene.cpp:996-1045); a segment of neither kind ends the readers,
+// and its first word is put in the host's order with the bytes after it kept. table.room_visibility: bm.bin and b.bin,
+// a RoomVisibilityTable, its tag, its count, its RoomVisibilityEntry records and the 16-bit section ids they index
+// (update_room_visibility_from_camera, TScene.cpp:1737-1775). table.material_info: i.bin and im.bin, a
+// SceneMaterialInfoFile, its tag, its count and its SceneMaterialInfo records (find_material_entry_by_id,
+// TScene.cpp:1114-1125). false, with error set, for a table that runs past its file.
+sl_result convert_texture_animation(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_room_visibility(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_material_info(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_texture_animation(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+bool host_room_visibility(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+bool host_material_info(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
+// ---- The scene (ninja.cpp) ----
+
+// rel.scene: a floor's n.rel, inline relocatable data whose root is a SceneMaterialRoot of format "fmt1"
+// (load_scene_rel_file, TScene.cpp:527-567), read as importer/walk_roots.h's SceneMaterialFile with its tag kept as
+// bytes: its sections, their static and animated objects, each object's node tree of Ginja models, UVs and cycle, each
+// animated object's motion, and the texture list, laid out at the host's sizes and written in the host's order. Each
+// model's vertex data and display lists are kept in the console's order, GX's streams. false, with error set, for a
+// file read_inline refuses, a root of another format, an object with an indirect record (flag 0x200), which no
+// converted scene holds yet, a motion of a kind other than 3 and 7 or whose inp_fn does not match its type, or a walk
+// that fails its checks.
+sl_result convert_scene(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
 // ---- The relocatable trees (walk.cpp) ----
 
 // Each lays its file's tree out at the host's sizes with sonarlib's schema walker and writes it in the game's form in
@@ -347,6 +376,10 @@ sl_result convert_player_level_table(void* user, const void* const* inputs, cons
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_text_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// rel.collision: a floor's c.rel, inline data whose root points to its CsnGroup rows up to the one whose model is NULL
+// (load_scene_data, TScene.cpp:490-525; TMapCsnCtrl.cpp:48-54), each with its CsnModel's vertices and faces.
+sl_result convert_collision(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_collision(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- The integrity record (integrity.cpp) ----
 

@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 60612a00b20fe9bb9a5486bbbbb373776e515d33
+    GIT_TAG a99a14f25d075845da46e6c9907337bc8b758098
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -406,12 +406,15 @@ target_compile_features(preburst_import_lib PUBLIC cxx_std_20)
 target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja
                       sonar::core)
 # The console layouts of the structures it converts, against the game's own types, which the decompilation's headers
-# declare, and the roots the game reads as untyped pointers (importer/walk_roots.h).
+# declare, and the roots the game reads as untyped pointers (importer/walk_roots.h). CsnGeometry.h's <dolphin/mtx.h>
+# brings the port's <libc/math.h>, whose inline math spells CodeWarrior's intrinsics, so sonar/legacy/compiler.h, which
+# the game's units are given by sonar::legacy, comes first.
 sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LANGUAGE CXX
-                 INCLUDES pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
+                 INCLUDES sonar/legacy/compiler.h pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
                           pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
                           pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h pso/render/GinjaMaterialState.h
-                          walk_roots.h)
+                          pso/render/GinjaModel.h pso/system/scene/TSceneMaterial.h pso/system/scene/TScene.h
+                          pso/map/CsnGeometry.h walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
 if(TARGET PREBURST_rewrite)
     add_dependencies(preburst_import_lib PREBURST_rewrite)

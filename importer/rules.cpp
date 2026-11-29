@@ -53,6 +53,21 @@ const std::vector<Rule> table = {
      "their words little-endian as the game's bswap_32 and bswap_16 read them (SymbolChatPreset.cpp:215-232)"},
     {"particleentry*.dat", convert, "table.particle_param", 0, false, 13, "particle parameters, ParticleParam records"},
     {"screen.bin", convert, "table.screen_snapshot", 0, false, 13, "the boss's tunnel picture, a ScreenSnapshot"},
+    // Pioneer 2's scene (step 16b).
+    {"Scene/map_city00_00n.rel", convert, "rel.scene", 0, false, 16,
+     "Pioneer 2's scene, relocatable data of format fmt1 (load_scene_rel_file, TScene.cpp:527-567)"},
+    {"Scene/map_city00_00c.rel", convert, "rel.collision", 0, false, 16,
+     "Pioneer 2's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
+    {"Scene/*.tam", convert, "table.texture_animation", 0, false, 16,
+     "a scene's texture animations, UV scrolls and frame cycles (TScene.cpp:997-1045)"},
+    {"Scene/*bm.bin", convert, "table.room_visibility", 0, false, 16,
+     "a scene's rooms seen from each room, a RoomVisibilityTable (TScene.cpp:1737)"},
+    {"Scene/*b.bin", convert, "table.room_visibility", 0, false, 16,
+     "a scene's rooms seen from each room, a RoomVisibilityTable (TScene.cpp:1737)"},
+    {"Scene/*im.bin", convert, "table.material_info", 0, false, 16,
+     "a scene's materials' indirect effects, a SceneMaterialInfoFile (TScene.cpp:1114)"},
+    {"Scene/*i.bin", convert, "table.material_info", 0, false, 16,
+     "a scene's materials' indirect effects, a SceneMaterialInfoFile (TScene.cpp:1114)"},
     // Data the boot reads as bytes before step 16 converts it: copied until then.
     {"PlyMotionData.rlc", later, nullptr, 16, true, 13, "the players' motions, read whole at the boot"},
     // Compressed data that is not textures; the game reads none of it before the title.
