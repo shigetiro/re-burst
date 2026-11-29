@@ -874,6 +874,19 @@
       "unit": "psov3/pso/ui/window/TWindowActionPalette"
     },
     {
+      "address": ".text:0x80252B74",
+      "begin": 2815,
+      "blob": "09e098291b30d9d62339571d368857e757b97c2a",
+      "end": 3050,
+      "file": "override/TWindowFukidasi_TWindowFukidasi.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowFukidasi.cpp",
+      "symbol": "__ct__15TWindowFukidasiFUsPCclf",
+      "text_sha256": "a04e73cf1992c01934902d23083590ec3843fd7ac6368ebb78c07ba55addba2e",
+      "unit": "psov3/pso/ui/window/TWindowFukidasi"
+    },
+    {
       "address": ".text:0x80259A84",
       "begin": 1163,
       "blob": "c0a61121f66f626f155c2433b69ead51a76d224a",
