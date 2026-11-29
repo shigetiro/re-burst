@@ -22,6 +22,12 @@ constexpr Kind convert = Kind::convert, copy = Kind::copy, later = Kind::later, 
 // names technic.gvm (pso/technique/TTecCtrl.cpp:172) and the sound bank technic.proj, .pool, .sdir and .samp
 // (pso/audio/SoundControlState.cpp:19-22), never technic.rel. The other 69 .rel files are named, and the rows below
 // and the catch-all decide them.
+// symbolchatcolli.prs, at the disc's root and in Pioneer 2's archive.
+constexpr const char* symbol_chat_colli =
+    "the symbol chat collision's 24 presets, PRS-compressed: 0x58 bytes each with no pointers, laid out alike on the "
+    "host, their words little-endian as bswap_entry reads them (TOSymbolchatColli.cpp:144-159, "
+    "SymbolChatPreset.cpp:248-261)";
+
 const std::vector<Rule> table = {
     // The system areas. The SDK kit's DVD gives the disc's ID from the header's first 32 bytes (sonarlib's
     // kits/dolphin_sdk/src/dvd.c), so the package keeps it; the console's own boot reads the rest.
@@ -68,9 +74,9 @@ const std::vector<Rule> table = {
      "an NPC's model, relocatable Ninja objects"},
     {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,
      "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
-    {"gsl_city.gsl/ChatSensor.prs", later, nullptr, 16, false, 16,
+    {"gsl_city.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
-    {"gsl_city.gsl/symbolchatcolli.prs", later, nullptr, 16, false, 16, "compressed data, not textures"},
+    {"gsl_city.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
     {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
      "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
     {"map_*d.dat", copy, nullptr, 0, false, 16,
@@ -123,10 +129,21 @@ const std::vector<Rule> table = {
      "the items' textures, an AFS of PRS-compressed GVM archives (ItemTextureArchiveLoader, TItemLoad.cpp:425-436)"},
     {"ItemKT.afs", copy, nullptr, 0, false, 16,
      "the items' icons, an AFS of PRS-compressed GVM archives (TItemTexLoad.cpp:19-58)"},
-    // Compressed data that is not textures; the game reads none of it before the title.
-    {"ChatSensor.prs", later, nullptr, 16, false, 13,
+    // Compressed data that is not textures, and the tables the town reads, by their readers (step 16b).
+    {"ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
-    {"symbolchatcolli.prs", later, nullptr, 16, false, 13, "compressed data, not textures"},
+    {"symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
+    {"fogentry.dat", convert, "table.fog_entry", 0, false, 16,
+     "the fog's 128 entries, FogEntry records the game reads in place with no swap (TFogCtrl.cpp:73-76)"},
+    {"indinfo.dat", copy, nullptr, 0, false, 16,
+     "the indirect effects' 64 recipes, TEffIndirectRecipe records of bytes alone (TEffIndirectCtrl.cpp:48-66)"},
+    {"lightentry.bin", copy, nullptr, 0, false, 16,
+     "the areas' lights, 96 LightEntry records of 0x44 bytes with no pointers, laid out alike on the host, each "
+     "copied out and its 17 words read little-endian by bswap_data (TObjLight_SceneLights.cpp:52-70,278-310)"},
+    {"BattleParamEntry*.dat", copy, nullptr, 0, false, 16,
+     "the enemies' battle parameters, a BattleParameterFile of 0xF600 bytes with no pointers, laid out alike on the "
+     "host, whose records the game copies out and swaps field by field, little-endian as its bswap_16 and bswap_32 "
+     "read them (BattleParamTables.cpp:47-130)"},
     {"switcher.prs", leave, nullptr, 0, false, 13,
      "native code: a compressed DOL, which no code names (switcher.dol is the launched one)"},
     // The disc's textures, fonts, sounds and movies, which the kits read in the console's formats.

@@ -274,14 +274,16 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_area_scripts). The players' and the town NPCs' motions, which the importer converts, decode from the game's
 # cipher into the cell it decodes them into and relocate as the console's bytes read (tests/game_motions.cpp,
 # preburst_motion_files). The item files, which the importer converts, are read by the game's item types and readers,
-# each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files). The integrity
-# check reads the importer's record, on a disc the test writes and on the package (tests/game_integrity.cpp,
-# preburst_integrity). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
+# each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files). The tables the
+# town reads, converted or copied, are read by the game's types and swaps, each field the console's
+# (tests/game_tables.cpp, preburst_table_files). The integrity check reads the importer's record, on a disc the test
+# writes and on the package (tests/game_integrity.cpp, preburst_integrity). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
 # draws' (tests/game_view.cpp, preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
-               tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp tests/game_view.cpp
+               tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
+               tests/game_tables.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/disc_image.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
@@ -321,12 +323,14 @@ add_test(NAME preburst_area_scripts COMMAND preburst_game_test area_scripts
 add_test(NAME preburst_motion_files COMMAND preburst_game_test motion_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_item_files COMMAND preburst_game_test item_files "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_table_files COMMAND preburst_game_test table_files
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 # The integrity check on a disc the test writes, then on the package the boot runs, whose part is skipped without it.
 add_test(NAME preburst_integrity COMMAND preburst_game_test integrity "${PREBURST_PACKAGE}")
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
                      preburst_ninja_afs_disc preburst_ninja_parts_disc preburst_ninja_objects_disc
                      preburst_scene_files preburst_set_rows preburst_area_scripts preburst_motion_files
-                     preburst_item_files PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+                     preburst_item_files preburst_table_files PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
 target_include_directories(preburst_math PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
@@ -459,7 +463,8 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/map/CsnGeometry.h pso/map/MapSetArchive.h pso/item/item_pmt.h pso/item/TItemData.h
                           pso/item/TItemObject.h pso/item/armor/TItemProUnit.h pso/weapon/WeaponAttackActions.h
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h
-                          pso/item/drop/TItemDrop.h walk_roots.h)
+                          pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h
+                          pso/object/switch/TOChatSensor.h walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
 if(TARGET PREBURST_rewrite)
     add_dependencies(preburst_import_lib PREBURST_rewrite)

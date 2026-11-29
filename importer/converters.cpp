@@ -16,6 +16,7 @@ const std::vector<Converter> table = {
     {"rel.njs_object", 1, convert_njs_object, Inputs::file, nullptr, host_njs_object},
     {"ninja.chunks", 1, convert_ninja_file, Inputs::file, nullptr, host_ninja_file},
     {"cpt.player_level_table", 1, convert_player_level_table, Inputs::file, nullptr, nullptr},
+    {"cpt.chat_sensor_table", 1, convert_chat_sensor, Inputs::file, nullptr, host_chat_sensor},
     {"text.pr2", 1, convert_text_data, Inputs::text_pair, nullptr, nullptr},
     {"text.pr3", 1, convert_text_table, Inputs::text_pair, nullptr, nullptr},
     {"prs-rel.draw_line_group", 1, convert_draw_line_groups, Inputs::file, nullptr, nullptr},
@@ -26,6 +27,7 @@ const std::vector<Converter> table = {
     {"afs-prs.ninja", 1, convert_afs_prs_ninja, Inputs::file, nullptr, host_afs_prs_ninja},
     {"table.particle_param", 1, convert_particle_table, Inputs::file, nullptr, nullptr},
     {"table.screen_snapshot", 1, convert_screen_snapshot, Inputs::file, nullptr, nullptr},
+    {"table.fog_entry", 1, convert_fog_entries, Inputs::file, nullptr, host_fog_entries},
     // A GSL's member that is a GSL is refused: no host work.
     {"gsl", gsl_recipe_version, convert_gsl, Inputs::file, nullptr, nullptr},
     {"rel.scene", 1, convert_scene, Inputs::file, nullptr, host_scene},

@@ -62,6 +62,19 @@ struct ScreenSnapshot size 0x1818C type "ScreenSnapshot" same
     u8   names[12][0x18]    0x1806C bytes # TObjBoss2Tunnel_Snapshot.cpp:877,885,896
 end
 
+# One fog entry, a record of fogentry.dat, which init_scene_fog_system reads whole into its 128 entries and the game
+# reads in place with no swap (TFogCtrl.cpp:73-76; pso/render/TFogCtrl.h): the disc's words are big-endian.
+struct FogEntry size 0x40 type "FogEntry" same
+    u32  flags              0x00        # TFogCtrl.cpp:301
+    u32  color              0x04        # read by its bytes' shifts, TFogCtrl.cpp:245-257,329
+    f32  end                0x08        # TFogCtrl.cpp:258
+    f32  start              0x0C        # TFogCtrl.cpp:259
+    f32  rate               0x10        # TFogCtrl.cpp:224-226
+    u32  pad_14             0x14        # never read
+    f32  waves[8]           0x18        # [0], [2], [4] and [6], TFogCtrl.cpp:260-263,303-342; the others never read
+    u8   wave_phases[8]     0x38        # [2], [4] and [6], TFogCtrl.cpp:264-266,303,334-342; the others never read
+end
+
 # One record of a BML archive's header, which BmlResource's constructor reads in place (BmlResource.cpp:578-730;
 # pso/system/BmlResource.h): the member's name, its size on the disc, its size decompressed and the size of the
 # textures that follow it in a small archive.
@@ -134,6 +147,14 @@ struct DrawLineGroup size 0xC type "DrawLineGroup"
     s32  key_count          0x00        # TAdDrawLineCtrl.cpp:214
     ptr  keys               0x04 -> DrawLineKey [by key_count]     # TAdDrawLineCtrl.cpp:215
     ptr  lines              0x08 -> DrawLineRecord [by key_count]  # TAdDrawLineCtrl.cpp:207
+end
+
+# The chat sensors' table, ChatSensor.prs's root, which load_chat_sensor reads through load_encrypted_archive_data
+# (TOChatSensor.cpp:79): its trigger texts' count and their pointers. A sensor's text_index, kept only when it is below
+# the count (TOChatSensor.cpp:186), picks texts[text_index - 1] (TOChatSensor.cpp:117-121).
+struct ChatSensorTable size 8 type "ChatSensorTable"
+    s32  count              0x00        # TOChatSensor.cpp:186
+    ptr  texts              0x04 -> ptr [by count] -> string  # TOChatSensor.cpp:119-121
 end
 
 # ---- Ninja's resources (importer/ninja.cpp) ----

@@ -439,6 +439,11 @@ sl_result convert_failed(void* user, sl_result result, const std::string& error)
 // first bytes of a ScreenSnapshot.
 sl_result convert_particle_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_screen_snapshot(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// table.fog_entry: fogentry.dat, whole FogEntry records, at most the game's fog_entry_count, which the game reads in
+// place with no swap (TFogCtrl.cpp:73-76).
+constexpr size_t fog_entry_count = 0x80;
+sl_result convert_fog_entries(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_fog_entries(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // The scene's tables, which the game reads in place (TScene.cpp:590-680), each a header, records and a tail the game
 // never reads, kept as the console's bytes. table.texture_animation: a .tam, segments of 16-bit words up to the word
@@ -527,8 +532,11 @@ bool host_cpt_motions(const uint8_t* file, size_t size, Bytes& out, std::string&
 // the host's order. cpt.player_level_table: PlyLevelTbl.cpt, enciphered inline data, enciphered again with its seed.
 // text.pr2 and text.pr3: a text pair, inputs[0] the .pr2 and inputs[1] the .pr3, which give the host's data and its
 // split table, each enciphered with its file's seed. prs-rel.draw_line_group: AdDrawLineTask.prs, PRS-compressed
-// inline data, compressed again.
+// inline data, compressed again. cpt.chat_sensor_table: ChatSensor.prs, enciphered inline data as a .cpt is, under a
+// .prs name, whose root is the chat sensors' ChatSensorTable (TOChatSensor.cpp:79), enciphered again with its seed.
 sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+sl_result convert_chat_sensor(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_chat_sensor(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_text_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_draw_line_groups(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);

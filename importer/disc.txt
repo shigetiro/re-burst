@@ -34,7 +34,7 @@ CUBE_OPENING.adx 5323914 -
 CUBE_OPENING_LALA.adx 5344614 -
 Chao.gba 182840 -
 CharaMakingMot.bml 158720 64fa50550afee068befdc1334d4f6b26bd10afae
-ChatSensor.prs 61 -
+ChatSensor.prs 61 b69843227919a62211f5ca58563fa037df577791
 CommonCam.rel 22048 -
 DELO.adx 2603008 -
 DRAGON.adx 2746368 -
@@ -2570,7 +2570,7 @@ fe_obj_tanmatu02.bml 4320 -
 fe_obj_turiten_moto.bml 51968 -
 fe_obj_tutate.bml 29760 -
 fe_obj_vo_momitor.GVM 789856 -
-fogentry.dat 8192 -
+fogentry.dat 8192 a3800c89b4f57251e081adeb7b9bfe9432db50d4
 fogentry_a.dat 8192 -
 fs_obj_do_doa01r.GVM 35520 -
 fs_obj_do_doa01r_a.GVM 35520 -

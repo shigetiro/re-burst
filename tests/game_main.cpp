@@ -10,12 +10,12 @@
 // preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and preburst_ninja_objects_disc),
 // scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows (tests/game_sets.cpp,
 // preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
-// (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files) and
-// integrity (tests/game_integrity.cpp, preburst_integrity), which is given the package's path; the
-// checks named _disc, scene_files, set_rows, area_scripts, motion_files and item_files are given the player's disc
-// folder; and the scene's views (tests/game_view.cpp): view_clear_stretch,
-// view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors
-// (preburst_view_*).
+// (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files),
+// table_files (tests/game_tables.cpp, preburst_table_files) and integrity (tests/game_integrity.cpp,
+// preburst_integrity), which is given the package's path; the checks named _disc, scene_files, set_rows,
+// area_scripts, motion_files, item_files and table_files are given the player's disc folder; and the scene's views
+// (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus,
+// view_no_empty and view_hud_anchors (preburst_view_*).
 #include "types.h"
 
 #include <cstdio>
@@ -54,6 +54,7 @@ int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
 int preburst_check_item_files(const char* dir);
+int preburst_check_table_files(const char* dir);
 int preburst_check_integrity(const char* package);
 
 int main(int argc, char** argv) {
@@ -106,6 +107,7 @@ int main(int argc, char** argv) {
         {"area_scripts", preburst_check_area_scripts},
         {"motion_files", preburst_check_motion_files},
         {"item_files", preburst_check_item_files},
+        {"table_files", preburst_check_table_files},
         {"integrity", preburst_check_integrity},
     };
     for (const DiscCheck& disc_check : disc_checks) {

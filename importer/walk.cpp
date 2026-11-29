@@ -107,6 +107,10 @@ constexpr sl_schema_target level_rows =
 constexpr sl_schema_target level_classes = constant(SL_SCHEMA_TARGET_PTR, nullptr, 12, &level_rows);
 constexpr sl_schema_target level_table = constant(SL_SCHEMA_TARGET_PTR, nullptr, 1, &level_classes);
 
+// ChatSensor.prs's root: the chat sensors' table (preburst.schema, ChatSensorTable).
+constexpr sl_schema_target chat_sensor_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ChatSensorTable_type, 1, nullptr);
+
 // A text pair's root, which load_text_resource_pair returns (preburst.schema, TextResourceRoot).
 constexpr sl_schema_target text_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextResourceRoot_type, 1, nullptr);
 
@@ -254,19 +258,39 @@ bool host_text_pair(const void* const* inputs, const size_t* sizes, TextPair& ou
     return true;
 }
 
+// An enciphered file of inline relocatable data, as load_encrypted_archive_data reads one
+// (MallocLoadFilePrc.cpp:1257): deciphered, laid out from root for the host and enciphered again with its seed, so its
+// header gives the host's size, which the game allocates.
+bool host_enciphered_inline(const uint8_t* file, size_t size, const sl_schema_target& root, Bytes& out,
+                            std::string& error) {
+    Enciphered plain;
+    Bytes host;
+    return decipher(file, size, Order::console, plain, error) && host_inline(plain.plain, root, host, error) &&
+           encipher(host.data(), host.size(), plain.seed, out, error);
+}
+
+sl_result convert_enciphered_inline(const sl_schema_target& root, void* user, const void* const* inputs,
+                                    const size_t* sizes, sl_import_output* out) {
+    std::string error;
+    Bytes enciphered;
+    if (!host_enciphered_inline(static_cast<const uint8_t*>(inputs[0]), sizes[0], root, enciphered, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, enciphered.data(), enciphered.size());
+}
+
 } // namespace
 
 sl_result convert_player_level_table(void* user, const void* const* inputs, const size_t* sizes,
                                      sl_import_output* out) {
-    std::string error;
-    Enciphered file;
-    Bytes host;
-    Bytes enciphered;
-    if (!decipher(static_cast<const uint8_t*>(inputs[0]), sizes[0], Order::console, file, error) ||
-        !host_inline(file.plain, level_table, host, error) ||
-        !encipher(host.data(), host.size(), file.seed, enciphered, error))
-        return convert_failed(user, SL_ERROR_IO, error);
-    return sl_import_write(out, enciphered.data(), enciphered.size());
+    return convert_enciphered_inline(level_table, user, inputs, sizes, out);
+}
+
+bool host_chat_sensor(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_enciphered_inline(file, size, chat_sensor_root, out, error);
+}
+
+sl_result convert_chat_sensor(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_enciphered_inline(chat_sensor_root, user, inputs, sizes, out);
 }
 
 sl_result convert_text_data(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {

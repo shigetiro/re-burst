@@ -37,6 +37,32 @@ sl_result convert_particle_table(void* user, const void* const* inputs, const si
     return SL_OK;
 }
 
+// table.fog_entry: fogentry.dat, a whole number of FogEntry records, each converted, at most the 128 entries
+// init_scene_fog_system reads the file into (TFogCtrl.cpp:73-76); a file that ends inside a record is refused.
+bool host_fog_entries(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    static_assert(sizeof(FogEntry) == PREBURST_FOGENTRY_CONSOLE_SIZE);
+    if (size % PREBURST_FOGENTRY_CONSOLE_SIZE != 0 || size > fog_entry_count * PREBURST_FOGENTRY_CONSOLE_SIZE) {
+        error = std::to_string(size) + " bytes, not a whole number of 64-byte FogEntry records up to the game's " +
+                std::to_string(fog_entry_count);
+        return false;
+    }
+    out.assign(size, 0);
+    for (size_t at = 0; at < size; at += PREBURST_FOGENTRY_CONSOLE_SIZE) {
+        FogEntry record;
+        preburst_FogEntry_from_console(&record, file + at);
+        std::memcpy(out.data() + at, &record, sizeof record);
+    }
+    return true;
+}
+
+sl_result convert_fog_entries(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_fog_entries(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
 // table.screen_snapshot: a ScreenSnapshot's first bytes, as many as the disc's file holds, the rest zeros as
 // load_data_buffers leaves them (TObjBoss2Tunnel_Snapshot.cpp:1061-1070); the package's file is as long as the
 // disc's. A file longer than a ScreenSnapshot, which the game would not load, is refused.

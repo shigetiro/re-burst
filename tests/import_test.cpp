@@ -343,7 +343,12 @@ void first_match() {
     CHECK(kind_of("switcher.prs") == "leave");
     CHECK(kind_of("SWITCHER.PRS") == "leave");
     CHECK(kind_of("ItemPMT.prs") == "convert");
-    CHECK(kind_of("ChatSensor.prs") == "later");
+    CHECK(kind_of("ChatSensor.prs") == "convert");
+    CHECK(std::strcmp(match("CHATSENSOR.PRS")->recipe, "cpt.chat_sensor_table") == 0);
+    CHECK(std::strcmp(match("fogentry.dat")->recipe, "table.fog_entry") == 0);
+    CHECK(kind_of("fogentry_a.dat") == "later");
+    CHECK(kind_of("symbolchatcolli.prs") == "copy" && kind_of("indinfo.dat") == "copy");
+    CHECK(kind_of("lightentry.bin") == "copy" && kind_of("BattleParamEntry_lab_on.dat") == "copy");
     CHECK(kind_of("Logo_e.prs") == "copy");
     CHECK(kind_of("movie.rel") == "leave");
     CHECK(kind_of("Quest/x/y.scc") == "leave");
@@ -418,9 +423,10 @@ void rows_and_registry() {
     CHECK(find_converter("rel.shape_samples")->convert == convert_shape_samples);
     CHECK(find_converter("afs.ninja")->convert == convert_afs_ninja);
     // A converter of files alone converts a GSL's members, by its host function.
-    for (const char* recipe : {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene",
-                               "rel.collision", "table.texture_animation", "table.room_visibility",
-                               "table.material_info", "rel.set_data_table", "rel.njs_object", "ninja.chunks"})
+    for (const char* recipe :
+         {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
+          "table.texture_animation", "table.room_visibility", "table.material_info", "rel.set_data_table",
+          "rel.njs_object", "ninja.chunks", "cpt.chat_sensor_table", "table.fog_entry"})
         CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
     CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
@@ -1816,7 +1822,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 431);
+        CHECK(converts == 433);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         Options options;
@@ -1827,10 +1833,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 597 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 599 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 597);
+        CHECK(a.stats.entries == copies + 599);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1845,7 +1851,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 597 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 599 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();
