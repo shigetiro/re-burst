@@ -4,9 +4,9 @@
 // to 0x1b8(r28), its preDelayCurrent[k], which never moves, so the predelay is one sample long.
 #include <sonar/legacy/math.h>
 
-void HandleReverb(void *sptr, void *rv, int k) {
+void HandleReverb(s32 *sptr, SoundReverb *rv, s32 k) {
     char *r3 = (char *)sptr;
-    SoundReverb *r4 = (SoundReverb *)rv;
+    SoundReverb *r4 = rv;
     int32_t r5 = k;
     // A register that holds an integer and pointers in turn is a local for each: _p a pointer to samples, _d to delay
     // lines, and _<d> the field that the displacement d from it reaches.

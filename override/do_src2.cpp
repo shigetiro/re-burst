@@ -5,8 +5,8 @@
 // integers and addresses in turn is a local for each, the pointer one suffixed _p.
 #include <sonar/legacy/math.h>
 
-void do_src2(void *src) {
-    _SND_CHORUS_SRCINFO *r3 = (_SND_CHORUS_SRCINFO *)src;
+void do_src2(_SND_CHORUS_SRCINFO *src) {
+    _SND_CHORUS_SRCINFO *r3 = src;
     uint32_t r4, r5, r6, r7, r8, r9, r10, r11, r27, r28, r29;
     int32_t r26;
     s32 *r9_p;

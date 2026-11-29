@@ -1,8 +1,9 @@
 // sonar-override: psov3 .text:0x8036F5B0 portability
-// The console builds the output in a window at 0x80001800, low memory the OS leaves free, and moves each 0x17FF bytes
-// of it into out as the window fills. A host maps nothing there, so the window is an array of the same size here, one
-// for each thread, as the console's one window served the one thread that decoded. Everything else is the game's.
-alignas(32) static thread_local u8 prs_window[0x1800];
+// The console builds the output in prs_output_window, at 0x80001800 in low memory the OS leaves free, and moves each
+// 0x17FF bytes of it into out as the window fills. A host maps nothing there, and its threads run at once, where the
+// console's one window served the one thread that decoded: the window is an array of the same size here for each
+// thread. Everything else is the game's.
+alignas(32) static thread_local u8 prs_window[sizeof(prs_output_window)];
 
 s32 PrsDecoder::prs_decompress(u8 *out, u8 *in, s32 user_data) {
     s32 n;

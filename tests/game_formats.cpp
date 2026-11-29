@@ -1,6 +1,6 @@
-// The game's functions that read or write numbers through the C library's formats, with the port's overrides, against
-// the text MSL's gave on the console: the serial number between its typed decimal and its saved hex. The host's C
-// library replaces MSL's stdio, and its long is 64 bits on a 64-bit host where MSL's is 32.
+// The game's functions that read or write numbers through the C library's formats, against the text MSL's gave on the
+// console: the serial number between its typed decimal and its saved hex. The host's C library replaces MSL's stdio,
+// and its long is 64 bits on a 64-bit host where MSL's is 32; the game gives each format the type it names.
 #include "types.h"
 #include "pso/ui/frontend/TAdEnterSerialAccessGC.h"
 

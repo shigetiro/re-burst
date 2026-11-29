@@ -3,16 +3,15 @@
 #         -P maker_test.cmake
 # Each run is osp_boot's (run_port.cmake), with SCRIPT's presses: the title, the offline game, a new character, its
 # class, a head, a name, and the confirmation, which saves it to the card in slot A, the card in memory. The class is
-# HUcaseal, whose shape samples need override/load_creation_shape_rel.cpp as every class's models need
-# override/read_ninja_chunk.cpp: without either, the run crashes in the maker. Two runs end at
-# TICKS, after the save. Each line must show the game's main loop entering phases 1, 10, 5 and 6 in that order: the
-# logos; the boot's scenes and the title's menus; the main menu's scene, where the character select and the maker run
-# (update_main_menu_scene); and the episode select (init_story_select_phase), which the game opens once the character
-# is saved. As osp_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit with none
-# dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included, and so
-# must their card lines. A third run ends at BEFORE, between the class's confirmation and the character's: its card's
-# PSO_CHARACTER must have other bytes and an earlier time than the first run's, and every other file must be the same,
-# so the character's confirmation saved it.
+# HUcaseal, whose shape samples need override/load_creation_shape_rel.cpp: without it, the run crashes in the maker. Two
+# runs end at TICKS, after the save. Each line must show the game's main loop entering phases 1, 10, 5 and 6 in that
+# order: the logos; the boot's scenes and the title's menus; the main menu's scene, where the character select and the
+# maker run (update_main_menu_scene); and the episode select (init_story_select_phase), which the game opens once the
+# character is saved. As osp_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit
+# with none dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included,
+# and so must their card lines. A third run ends at BEFORE, between the class's confirmation and the character's: its
+# card's PSO_CHARACTER must have other bytes and an earlier time than the first run's, and every other file must be the
+# same, so the character's confirmation saved it.
 #
 # The models' draws reach GX's stubs until step 17 compiles them, so unlike osp_boot this test does not look for the
 # stubs' lines. It prints every line. When PACKAGE names no file, as before `./osp import` has written one, it prints

@@ -167,7 +167,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update
 
 ### What the overrides are
 
-There are 164 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+There are 138 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -176,18 +176,15 @@ kind; by cause they are:
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |
-| 8 | Textures, palettes, the font and the language file read in place, in the console's formats | The textures' may become seams on `kits/ninja` in step 17; the rest never |
-| 7 | The console's low memory and locked cache at literal addresses | 4 of them when pso-decomp spells its clocks with the SDK's names |
-| 6 | Inline vertex writes to GX's write-gather pipe | Step 17's seams |
-| 3 | MSL's 32-bit `long` in `"%lu"` and `"%010lu"` | Nothing: the host's `long` is wider |
-| 5 | The game's relocators and Ninja's two chunk readers, on the importer's layouts | Nothing |
-| 3 | Sizes and strides in the console's bytes that the host's layouts pass: Ninja's motion rows, the character maker's buffer for a class's shape samples and its archives' ADXF partition records | The motion rows' when pso-decomp writes the stride with `sizeof`; the rest never |
+| 7 | Textures, palettes, the font and the language file read in place, in the console's formats | The textures' may become seams on `kits/ninja` in step 17; the rest never |
+| 2 | The console's locked cache at a literal address: the matrix stack and the PRS decoder's window | The matrix stack's when pso-decomp names its address, as it names the window's; the window's never, as the host's threads decode at once |
+| 2 | Sizes and strides in the console's bytes that the host's layouts pass: Ninja's motion rows and the character maker's buffer for a class's shape samples | The motion rows' when pso-decomp pads a row to a pointer; the shape samples' never |
 | 4 | The game's `operator new` and `delete`, on its heaps | Nothing |
 | 11 | Variables the console's linker placed side by side, which the game reaches as neighbors: MusyX's sequencer globals through one structure laid over them (4), the loading overlay's vertex tables and the card records through a record of the unit's pooled data (4), the character maker's part arrays read past their end (1), and the quest label's terminator written into its neighbor (2) | MusyX's and the pooled records' when pso-decomp names each variable where it uses it; the rest never, as the console's code reads and writes memory it does not own |
-| 4 | Locals declared smaller than what the callee fills, where the console's frame had room: the system save's date, the quest opcode's date, the guard's position and the marker's offset | Each when pso-decomp declares the local as its type |
+| 2 | Locals declared smaller than what the callee fills, where the console's frame had room: the guard's position and the marker's offset | Each when pso-decomp declares the local as its type |
 | 2 | Objects written through another type's fields at the console's offsets: the character select's plates and the Dark Falz fade entries | Each when pso-decomp writes it through its own type |
 | 2 | Calls with no argument to a function the unit declares with none and defines with one: the character maker's `reset_invalid_proportions`, which read the proportions from r3 on the console | When pso-decomp declares it with its parameter |
-| 12 | One-offs: an order of evaluation, an argument's alignment, a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, an address read whole, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
+| 9 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 One shadowed header is there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
@@ -289,24 +286,13 @@ repository's own files, in this order of preference:
      `swap_u32_bytes`, are the identity on a little-endian host, as `bswap_32` is. Their other fields are big-endian,
      which the console's CPU read as they lay: `find_gvrt_texture_chunk`, `load_gvm_texture_archive`,
      `load_gvpl_palette` and `replace_gvm_texture_directory` read them big-endian.
-   - The game's three relocators, `apply_rel_relocations`, `apply_pointer_relocations` and
-     `relocate_data_block_pointers`, and Ninja's two chunk readers, `read_ninja_chunk` and
-     `load_nj_chunk_model_resource`, add the data's base to a pointer-wide word, as the importer lays each relocated
-     file and Ninja chunk out for the host (point 4).
-   - What the console kept in low memory, where a host maps nothing, is the port's own: the core and bus clocks the
-     boot left at 0x800000FC and 0x800000F8 are the SDK kit's globals (`GCRNA_SetPlaySw`,
-     `SoundControlState::update_sound_frame` and the two battle timers); PRS's window at 0x80001800 is an array for
-     each thread (`PrsDecoder::prs_decompress`); the matrix stack in the locked cache at 0xE0000000 is a block of its
-     size (`init_matrix_stack`); and the byte the previous program left at 0x8000AA30 is 0, as after a first boot
-     (`init_disc_error_messages`).
-   - Records the game sizes or steps through by the console's sizes take the host's: the texture list's block
-     (`LoadPvmFileTls`), a GVM directory's names (`replace_gvm_texture_directory`), a keyboard request's arguments
-     (`ime_dispatch_request`), the sound banks' routes (`resolve_sound_effect_bank`), a Ninja motion's rows
-     (`set_motion_row_stride`), the character maker's buffer for a class's shape samples, which two classes' files
-     pass on the host (`load_creation_shape_rel`), and the maker's archives' ADXF partition records, which begin with a
-     pointer (`request_chara_making_archives`).
-   - `load_encrypted_archive_data` reads the archive's size after the load that writes it, as the console's code does,
-     where C++ leaves the order of a call's arguments open.
+   - What the console kept at literal addresses, where a host maps nothing, is the port's own: PRS's window at
+     0x80001800 is an array for each thread (`PrsDecoder::prs_decompress`), and the matrix stack in the locked cache
+     at 0xE0000000 is a block of its size (`init_matrix_stack`).
+   - Records the game sizes or steps through by the console's sizes take the host's: a GVM directory's names
+     (`replace_gvm_texture_directory`), the sound banks' routes (`resolve_sound_effect_bank`), a Ninja motion's rows
+     (`set_motion_row_stride`), and the character maker's buffer for a class's shape samples, which two classes' files
+     pass on the host (`load_creation_shape_rel`).
 4. **Data from the disc is converted when it is imported.** A file the game relocates in place, its tables and texts
    among them, is laid out again at the host's sizes by sonarlib's schema walker, each pointer a pointer-wide offset,
    and its tables and records in the host's order (`importer/walk.cpp`). The files the kits read in the console's

@@ -4,7 +4,7 @@
 // GcrnaStreamControl.cpp): allocated inactive, the game flushing it itself (flags 0x30000), filled with the samples
 // the game's code writes, flushed with sndStreamARAMUpdate and activated. Core os runs deterministically and core
 // audio on the null sink, a frame at a time; the test reads the mix. Before the stream it checks that the curve table
-// gives back a curve's whole address (override/dataGetCurve.cpp). The test's own sonarlib calls only set up what a
+// gives back a curve's whole address (synthdata.c:699). The test's own sonarlib calls only set up what a
 // port's entry would.
 #include "musyx/runtime/musyx_internal.h"
 #include <dolphin/ai.h>

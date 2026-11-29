@@ -3,7 +3,7 @@
 // sample pairs a step; fctiw rounds to nearest, where MusyX's other conversions truncate.
 #include <sonar/legacy/math.h>
 
-void DoCrossTalk(void *a, void *b, f32 start, f32 end) {
+void DoCrossTalk(s32 *a, s32 *b, f32 start, f32 end) {
     char *r3 = (char *)a;
     char *r4 = (char *)b;
     uint32_t r5, r6, r7, r8, r9, ctr;

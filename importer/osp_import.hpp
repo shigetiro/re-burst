@@ -289,9 +289,8 @@ struct NinjaChunks {
 // Each body is laid out at the host's sizes with importer/osp.schema's structures: an NJCM's NJS_OBJECT tree, an
 // NJTL's NJS_TEXLIST, an NMDM's NJS_MOTION, with its rows' structure and its keys' sizes from the motion's kind. Each
 // chunk list of a model is put in the host's order by the Ninja kit, and each body is written with a POF0 of its
-// host slots, which the port's relocators read (override/read_ninja_chunk.cpp,
-// override/load_nj_chunk_model_resource.cpp). false, with error set, for a chunk that passes the data, one with no
-// POF0 after it, a tag no converter knows yet, a motion of a kind the disc was not found to use, or a body that
+// host slots, which the game's two readers relocate (ScreenSpriteDraw.cpp:326, TextureLoad.cpp:478). false, with
+// error set, for a chunk that passes the data, one with no POF0 after it, a tag no converter knows yet, a motion of a kind the disc was not found to use, or a body that
 // fails the walk's checks.
 bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
                        std::string& error);
@@ -299,9 +298,9 @@ bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t mo
 // rel.shape_samples: a character's shape samples, pl?smp.rel, the relocatable data the maker blends a body and a head
 // between (TCMCharacter.cpp:505-535). Its root is the sample sets, the body's and then each of the class's heads',
 // each 7 NJS_OBJECT trees, read as importer/osp.schema's NjsChunkObject with their chunk lists put in the host's order
-// as host_ninja_chunks puts them, and the file is written in the inline form in the host's order, which the port's
-// relocate_data_block_pointers reads (override/relocate_data_block_pointers.cpp), into a buffer of its size where it
-// is larger than the console's (override/load_creation_shape_rel.cpp). false, with error set, for a file read_inline
+// as host_ninja_chunks puts them, and the file is written in the inline form in the host's order, which the game's
+// relocate_data_block_pointers reads (DataBlockRelocation.cpp:8), into a buffer of its size where it is larger than
+// the console's (override/load_creation_shape_rel.cpp). false, with error set, for a file read_inline
 // refuses, a root of fewer than 2 sets, or a walk that fails its checks.
 sl_result convert_shape_samples(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converter's work: the host's file from the console's.

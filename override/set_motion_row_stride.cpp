@@ -4,7 +4,7 @@
 // and the row is padded to a pointer, as sizeof NJS_MDATA2 is, where the console's row was two 4-byte words a channel.
 // Everything else is the game's.
 void set_motion_row_stride(s32 channels) {
-    s32 size = channels * (s32)sizeof(void *);
+    s32 size = channels * sizeof(void *);
     u8 *row;
     current_motion_context->key_list_size = size;
     current_motion_context->row_size = (size + channels * 4 + (s32)alignof(void *) - 1) & -(s32)alignof(void *);

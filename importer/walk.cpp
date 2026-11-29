@@ -2,9 +2,9 @@
 // The converters of the game's relocatable trees: a file's data and relocation table read into slots, the tree laid out
 // again at the host's sizes by sonarlib's schema walker (sonar/import_walk.h) with the structures importer/osp.schema
 // describes, and the copy written in the game's own form in the host's order. Each pointer of the copy is then a
-// pointer-wide offset, and its slot a step of the same table, which the port's relocators add the base to
-// (override/apply_rel_relocations.cpp, override/apply_pointer_relocations.cpp). Each file then holds what the game's
-// code reads in place, as its own types lay it out on the host.
+// pointer-wide offset, and its slot a step of the same table, which the game's relocators add the base to
+// (MallocLoadFilePrc.cpp:1307-1339). Each file then holds what the game's code reads in place, as its own types lay
+// it out on the host.
 #include "osp_import.hpp"
 
 #include "osp.schema.h"

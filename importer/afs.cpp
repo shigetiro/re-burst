@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // AFS archives of Ninja resources, read with sonarlib's formats/afs. The character maker's, plZsmpnj.afs, has its
-// partition loaded at the boot (TCharaMaking.cpp:567, override/request_chara_making_archives.cpp); TChCrLoadAfs reads
-// a member into a buffer of its sectors (TChCrLoadAfs.cpp:65-78), and load_preview_models reads its NJTL and then its
-// NJCM from it with read_ninja_chunk (TChCrLoadReq.cpp:293-311). ADXF finds a member at the first member's sector
-// plus the sectors of those before it, so the archive is written again packed, as the disc's tools wrote it.
+// partition loaded at the boot (TCharaMaking.cpp:549-573); TChCrLoadAfs reads a member into a buffer of its sectors
+// (TChCrLoadAfs.cpp:65-78), and load_preview_models reads its NJTL and then its NJCM from it with read_ninja_chunk
+// (TChCrLoadReq.cpp:293-311). ADXF finds a member at the first member's sector plus the sectors of those before it,
+// so the archive is written again packed, as the disc's tools wrote it.
 #include "osp_import.hpp"
 
 #include <sonar/fmt/afs/afs.h>

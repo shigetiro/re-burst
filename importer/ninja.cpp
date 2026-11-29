@@ -3,9 +3,8 @@
 // TextureLoad.cpp:478-595): chunks of a 4-character tag, a little-endian size and a body, each followed by the POF0
 // chunk that lists the body's pointers. Each body is laid out again at the host's sizes by sonarlib's schema walker,
 // with importer/osp.schema's Ninja structures; its chunk lists are put in the host's order by the Ninja kit; and its
-// host slots are written in a new POF0 by the kit. The port's relocators add the body's address to each slot
-// (override/read_ninja_chunk.cpp, override/load_nj_chunk_model_resource.cpp), and the game then reads the body in
-// place as its own types lay it out on the host.
+// host slots are written in a new POF0 by the kit. The game's two readers add the body's address to each slot, a
+// pointer-wide word, and the game then reads the body in place as its own types lay it out on the host.
 #include "osp_import.hpp"
 
 #include "osp.schema.h"
