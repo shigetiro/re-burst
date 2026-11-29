@@ -96,7 +96,14 @@ class CompileSink final : public ModelSink {
   public:
     CompileSink(ModelStore& store, std::vector<std::pair<std::string, ModelTally>>& tallies,
                 std::vector<ModelNote>* notes)
-        : store_(store), tallies_(tallies), notes_(notes) {
+        : tallies_(tallies), notes_(notes) {
+        use(store);
+    }
+
+    // Adds the units after this to store, whose models are kept apart from the stores' before it.
+    void use(ModelStore& store) {
+        store_ = &store;
+        keys_.clear();
         for (uint32_t i = 0; i < store.models.size(); ++i)
             keys_.emplace(store.models[i].key, i);
     }
@@ -148,7 +155,7 @@ class CompileSink final : public ModelSink {
         std::sort(reached.begin(), reached.end());
         StoredUnit stored{sl_hash_xxh3(unit.host->data(), unit.host->size(), 0),
                           static_cast<uint32_t>(unit.host->size()), unit.kind,
-                          static_cast<uint32_t>(store_.compiles.size()), 0};
+                          static_cast<uint32_t>(store_->compiles.size()), 0};
         for (const Element& e : elements_) {
             if (is_model_node(e.type)) {
                 if (std::binary_search(reached.begin(), reached.end(), e.console))
@@ -161,8 +168,8 @@ class CompileSink final : public ModelSink {
                 compile(t, what, data, e, ModelWalk::model);
             }
         }
-        stored.compile_count = static_cast<uint32_t>(store_.compiles.size()) - stored.first_compile;
-        store_.units.push_back(stored);
+        stored.compile_count = static_cast<uint32_t>(store_->compiles.size()) - stored.first_compile;
+        store_->units.push_back(stored);
     }
 
     ModelTally& tally(const char* recipe) {
@@ -210,7 +217,7 @@ class CompileSink final : public ModelSink {
         const sl_ninja_model_node* nodes = nullptr;
         const uint32_t node_count = sl_ninja_model_nodes(model, &nodes);
         StoredCompile stored{
-            static_cast<uint32_t>(e.host), walk, format, 0, static_cast<uint32_t>(store_.nodes.size()), node_count};
+            static_cast<uint32_t>(e.host), walk, format, 0, static_cast<uint32_t>(store_->nodes.size()), node_count};
         std::vector<StoredNode> offsets;
         offsets.reserve(node_count);
         for (uint32_t i = 0; i < node_count; ++i) {
@@ -240,17 +247,17 @@ class CompileSink final : public ModelSink {
                 sl_ninja_model_release(model);
                 return;
             }
-            stored.model = static_cast<uint32_t>(store_.models.size());
+            stored.model = static_cast<uint32_t>(store_->models.size());
             keys_.emplace(key, stored.model);
             ++t.kept;
             t.sections += counts.sections;
             t.triangles += counts.triangles;
             t.model_bytes += kept.bytes.size();
-            store_.models.push_back(std::move(kept));
+            store_->models.push_back(std::move(kept));
         }
         sl_ninja_model_release(model);
-        store_.nodes.insert(store_.nodes.end(), offsets.begin(), offsets.end());
-        store_.compiles.push_back(stored);
+        store_->nodes.insert(store_->nodes.end(), offsets.begin(), offsets.end());
+        store_->compiles.push_back(stored);
         ++t.compiles;
         t.bad_parameters += counts.bad_parameters;
         t.unset_vertex_state += counts.unset_vertex_state;
@@ -261,7 +268,7 @@ class CompileSink final : public ModelSink {
         t.seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     }
 
-    ModelStore& store_;
+    ModelStore* store_ = nullptr;
     std::vector<std::pair<std::string, ModelTally>>& tallies_;
     std::vector<ModelNote>* notes_;
     std::map<uint64_t, uint32_t> keys_;
@@ -271,6 +278,69 @@ class CompileSink final : public ModelSink {
     std::vector<Element> elements_;
     std::vector<uint32_t> slots_;
 };
+
+// Each unit's models compiled into a store of that unit alone, and written as its entry beside the converted file.
+class EntrySink final : public ModelSink {
+  public:
+    EntrySink(sl_import_output* out, std::vector<std::pair<std::string, ModelTally>>& tallies,
+              std::vector<ModelNote>* notes)
+        : out_(out), compile_(store_, tallies, notes) {}
+
+    void source(const char* recipe, const char* path) override { compile_.source(recipe, path); }
+
+    void unit(const ModelUnit& unit) override {
+        if (failure_ != SL_OK)
+            return;
+        store_ = ModelStore{};
+        store_.compile_version = sl_ninja_compile_version();
+        store_.pointer_size = sizeof(void*);
+        compile_.use(store_);
+        compile_.unit(unit);
+        if (store_.units.empty())
+            return; // too large for the store, which the tally's failures name
+        write_model_store(store_, bytes_);
+        const std::string path = model_entry_path(store_.units.front().hash);
+        const sl_result r = sl_import_write_entry(out_, path.c_str(), bytes_.data(), bytes_.size());
+        if (r != SL_OK) {
+            failure_ = r;
+            error_ = "cannot add " + path + ", the models of a unit it lays out: " + sl_result_string(r);
+        }
+    }
+
+    sl_result failure() const { return failure_; }
+    const std::string& error() const { return error_; }
+
+  private:
+    sl_import_output* out_;
+    ModelStore store_;
+    CompileSink compile_;
+    Bytes bytes_;
+    sl_result failure_ = SL_OK;
+    std::string error_;
+};
+
+// The sink of a converter that does not lay out models: a unit it reports is a converter lays_out_models leaves out.
+class NoModelsSink final : public ModelSink {
+  public:
+    void source(const char*, const char*) override {}
+    void unit(const ModelUnit&) override { reported_ = true; }
+    bool reported() const { return reported_; }
+
+  private:
+    bool reported_ = false;
+};
+
+// The recipes whose converters lay out models (importer/converters.cpp), and gsl, whose members' converters do.
+constexpr const char* model_recipes[] = {"rel.njs_object",   "ninja.chunks",      "bml.ninja", "bml-packed.ninja",
+                                         "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "afs-prs.ninja",
+                                         "rel.scene",        "rel.radar",         "gsl"};
+
+void fnv(uint32_t& hash, uint32_t value) {
+    for (int i = 0; i < 4; ++i) {
+        hash ^= (value >> (8 * i)) & 0xFF;
+        hash *= 16777619u;
+    }
+}
 
 void put32(Bytes& out, uint32_t value) {
     const size_t at = out.size();
@@ -295,6 +365,49 @@ bool compile_models(const Converter& converter, const char* path, const uint8_t*
     const ModelSinkScope scope(&sink);
     Bytes host;
     return run_host(converter, path, file, size, host, error);
+}
+
+bool lays_out_models(const Converter& converter) {
+    for (const char* recipe : model_recipes)
+        if (std::strcmp(converter.recipe, recipe) == 0)
+            return true;
+    return false;
+}
+
+std::string model_entry_path(uint64_t unit_hash) {
+    char text[40];
+    std::snprintf(text, sizeof text, "preburst/models/%016llx", static_cast<unsigned long long>(unit_hash));
+    return text;
+}
+
+uint32_t model_entry_version(uint32_t version) {
+    uint32_t hash = 2166136261u;
+    fnv(hash, version);
+    fnv(hash, store_version);
+    fnv(hash, sl_ninja_compile_version());
+    return hash;
+}
+
+sl_result convert_with_models(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    const ModelEntries& entries = *static_cast<const ModelEntries*>(user);
+    const Converter& converter = *entries.converter;
+    if (!lays_out_models(converter)) {
+        NoModelsSink sink;
+        const ModelSinkScope scope(&sink);
+        const sl_result r = converter.convert(entries.user, inputs, sizes, out);
+        if (r == SL_OK && sink.reported())
+            return convert_failed(entries.user, SL_ERROR_INVALID_ARGUMENT,
+                                  std::string("the converter ") + converter.recipe +
+                                      " lays out models, which lays_out_models (importer/models.cpp) has to name");
+        return r;
+    }
+    EntrySink sink(out, *entries.tallies, entries.notes);
+    sink.source(converter.recipe, entries.path);
+    const ModelSinkScope scope(&sink);
+    const sl_result r = converter.convert(entries.user, inputs, sizes, out);
+    if (r == SL_OK && sink.failure() != SL_OK)
+        return convert_failed(entries.user, sink.failure(), sink.error());
+    return r;
 }
 
 bool run_host(const Converter& converter, const char* path, const uint8_t* file, size_t size, Bytes& out,

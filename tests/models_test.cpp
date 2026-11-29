@@ -40,11 +40,6 @@ void fail(const std::string& what) {
     ++failures;
 }
 
-// The recipes whose converters lay out models (importer/converters.cpp), and gsl, whose members' converters do.
-constexpr const char* model_recipes[] = {"rel.njs_object",   "ninja.chunks",      "bml.ninja", "bml-packed.ninja",
-                                         "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "afs-prs.ninja",
-                                         "rel.scene",        "rel.radar",         "gsl"};
-
 // The compiles whose bad parameters or unset vertex state the console's draw has too, each by its ModelNote::what:
 // none on the disc.
 const std::vector<std::string> allowed_notes = {};
@@ -60,10 +55,8 @@ const preburst_import::Converter* model_converter(const char* path) {
     const preburst_import::Rule* rule = preburst_import::match(path);
     if (rule == nullptr || rule->kind != preburst_import::Kind::convert)
         return nullptr;
-    for (const char* recipe : model_recipes)
-        if (std::strcmp(rule->recipe, recipe) == 0)
-            return preburst_import::find_converter(recipe);
-    return nullptr;
+    const preburst_import::Converter* converter = preburst_import::find_converter(rule->recipe);
+    return converter != nullptr && preburst_import::lays_out_models(*converter) ? converter : nullptr;
 }
 
 // One unit as the converter reported it, copied.

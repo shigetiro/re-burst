@@ -198,13 +198,16 @@ class Import {
             context.archive = file.path;
             version = gsl_version(file.path.c_str());
         }
+        if (lays_out_models(*converter))
+            version = model_entry_version(version);
         std::vector<sl_import_input> inputs;
         for (const std::string& path : paths)
             inputs.push_back(sl_import_input{path.c_str(), 0, 0});
         const std::string path = package_path(file.path);
-        const sl_import_entry entry{path.c_str(),      inputs.data(), static_cast<uint32_t>(inputs.size()),
-                                    converter->recipe, version,       converter->convert,
-                                    &context};
+        ModelEntries models{converter, &context, file.path.c_str(), &result_.models, &result_.model_notes};
+        const sl_import_entry entry{
+            path.c_str(),        inputs.data(), static_cast<uint32_t>(inputs.size()), converter->recipe, version,
+            convert_with_models, &models};
         const sl_result r = sl_import_add(imp_, &entry);
         if (r != SL_OK)
             fail("cannot convert " + file.path + " by " + converter->recipe + ": " +
@@ -329,6 +332,20 @@ class Import {
                              result_.members_unconverted);
             std::fprintf(log_, "\n");
         }
+        for (const auto& [recipe, t] : result_.models) {
+            if (t.units == 0)
+                continue; // a GSL's member that lays out none
+            std::fprintf(log_,
+                         "preburst-import: models of %s: %u units, %u trees and %u models alone, %u compiles, %u "
+                         "models kept, %u failures\n",
+                         recipe.c_str(), t.units, t.trees, t.singles, t.compiles, t.kept,
+                         static_cast<unsigned>(t.failures.size()));
+            for (const std::string& failure : t.failures)
+                std::fprintf(log_, "  %s\n", failure.c_str());
+        }
+        for (const ModelNote& note : result_.model_notes)
+            std::fprintf(log_, "preburst-import: %s: %u bad parameters, %u reads of unset vertex state\n",
+                         note.what.c_str(), note.counts.bad_parameters, note.counts.unset_vertex_state);
         for (const Rule& rule : rules()) {
             const auto it = per_rule_.find(&rule);
             const unsigned n = it == per_rule_.end() ? 0 : it->second;

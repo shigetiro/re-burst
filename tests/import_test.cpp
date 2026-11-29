@@ -13,6 +13,7 @@
 
 #include <sonar/endian.h>
 #include <sonar/fs.h>
+#include <sonar/hash.h>
 #include <sonar/sonar.h>
 
 #include <algorithm>
@@ -223,12 +224,14 @@ struct Converted {
     sl_result result = SL_ERROR_INVALID_ARGUMENT;
     std::string error; // the converter's, through its ConvertContext
     Bytes bytes;       // the entry, read back from the package
+    Files derived;     // the package's other files, which the convert derived, read back
 };
 
 // One entry converted by convert from inputs, the files of a disc built here, through sonar::import into a package,
-// and read back through the file system.
+// and read back through the file system. With models, the convert is convert_with_models over that converter.
 Converted convert_on_disc(const fs::path& work, const std::string& name, const Files& files,
-                          const std::vector<std::string>& inputs, sl_import_convert_fn convert, const char* recipe) {
+                          const std::vector<std::string>& inputs, sl_import_convert_fn convert, const char* recipe,
+                          const Converter* models = nullptr) {
     Converted out;
     const std::string disc = make_disc(work / (name + "-disc"), "GPOE8P", 0, 2, files).string();
     const std::string package = (work / (name + ".pkg")).string();
@@ -242,9 +245,16 @@ Converted convert_on_disc(const fs::path& work, const std::string& name, const F
     for (const std::string& path : inputs)
         in.push_back(sl_import_input{path.c_str(), 0, 0});
     ConvertContext context;
+    std::vector<std::pair<std::string, ModelTally>> tallies;
+    ModelEntries entries{models, &context, name.c_str(), &tallies, nullptr};
     const std::string entry_path = "out/" + name;
-    const sl_import_entry entry{
-        entry_path.c_str(), in.data(), static_cast<uint32_t>(in.size()), recipe, 1, convert, &context};
+    const sl_import_entry entry{entry_path.c_str(),
+                                in.data(),
+                                static_cast<uint32_t>(in.size()),
+                                recipe,
+                                1,
+                                models != nullptr ? convert_with_models : convert,
+                                models != nullptr ? static_cast<void*>(&entries) : &context};
     out.result = sl_import_add(imp, &entry);
     out.error = context.error;
     if (out.result != SL_OK) {
@@ -257,6 +267,13 @@ Converted convert_on_disc(const fs::path& work, const std::string& name, const F
     const Package read(package);
     if (read.result() != SL_OK || !read.read(entry_path, out.bytes))
         out.result = SL_ERROR_IO;
+    for (const std::string& path : read.files()) {
+        if (path == entry_path)
+            continue;
+        out.derived.emplace_back(path, Bytes{});
+        if (!read.read(path, out.derived.back().second))
+            out.result = SL_ERROR_IO;
+    }
     return out;
 }
 
@@ -867,6 +884,50 @@ void rlc_layer() {
     CHECK(contains(error, "a directory inside the header"));
 }
 
+// A convert that reports its input to the thread's sink as a unit the walk laid out no model in, twice, as an archive
+// may hold one unit twice, and writes the input.
+sl_result report_units(void*, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    const uint8_t* data = static_cast<const uint8_t*>(inputs[0]);
+    const Bytes host(data, data + sizes[0]);
+    const std::vector<uint32_t> slots;
+    const std::vector<sl_schema_walk_object> objects;
+    if (ModelSink* sink = model_sink())
+        for (int i = 0; i < 2; ++i)
+            sink->unit(ModelUnit{UnitKind::rel, data, sizes[0], &slots, &objects, &host});
+    return sl_import_write(out, data, sizes[0]);
+}
+
+// convert_with_models: a model converter's unit as its entry, a store of that unit at its hash's path, written once
+// for the unit reported twice, though it has no compiles; and a converter lays_out_models does not name, refused for
+// the unit it reports.
+void convert_with_models_entries(const fs::path& work) {
+    const Bytes unit = pattern(24, 5);
+    const Converter listed{"rel.njs_object", 1, report_units, Inputs::file, nullptr, nullptr};
+    CHECK(lays_out_models(listed));
+    Converted got =
+        convert_on_disc(work, "models", {{"unit.rel", unit}}, {"unit.rel"}, report_units, listed.recipe, &listed);
+    CHECK(got.result == SL_OK && got.bytes == unit);
+    CHECK(got.derived.size() == 1);
+    if (got.derived.size() == 1) {
+        const auto& [path, bytes] = got.derived.front();
+        CHECK(path == model_entry_path(sl_hash_xxh3(unit.data(), unit.size(), 0)));
+        CHECK(path.size() == std::string("preburst/models/").size() + 16);
+        ModelStore store;
+        std::string error;
+        CHECK(read_model_store(bytes.data(), bytes.size(), store, error));
+        CHECK(store.units.size() == 1 && store.compiles.empty() && store.models.empty());
+        if (store.units.size() == 1)
+            CHECK(store.units[0].size == unit.size() && store.units[0].kind == UnitKind::rel);
+        CHECK(store.compile_version == sl_ninja_compile_version() && store.pointer_size == sizeof(void*));
+    }
+    const Converter unlisted{"test.reports_units", 1, report_units, Inputs::file, nullptr, nullptr};
+    CHECK(!lays_out_models(unlisted));
+    got =
+        convert_on_disc(work, "unlisted", {{"unit.rel", unit}}, {"unit.rel"}, report_units, unlisted.recipe, &unlisted);
+    CHECK(got.result == SL_ERROR_INVALID_ARGUMENT && contains(got.error, "lays_out_models"));
+    CHECK(model_entry_version(1) != 1 && model_entry_version(1) != model_entry_version(2));
+}
+
 // The table converters, through sonar::import on a disc built here, and their refusals.
 void table_converters(const fs::path& work) {
     const size_t record = 0x98;
@@ -1290,6 +1351,7 @@ int units(const fs::path& work) {
     if (!start_fs(work))
         return 1;
     table_converters(work);
+    convert_with_models_entries(work);
     tree_converters(work);
     integrity_record(work);
     import_refusals(work);
@@ -1572,8 +1634,65 @@ void package_holds(const Package& package, const Source& source) {
             note(path + " is not the disc's bytes");
         ++compared;
     }
+    // And the models' entries, which model_entries checks.
+    for (const std::string& path : package.files())
+        if (path.rfind("preburst/models/", 0) == 0)
+            want.insert(path);
     CHECK(package.files() == want);
     CHECK(compared > 100);
+}
+
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: 205 of them are in more than
+// one file, such as a character's parts loose as .nj and again in a .bml or .afs.
+constexpr size_t disc_model_units = 1016;
+
+// Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
+size_t model_entries(const Package& package) {
+    size_t count = 0, compiles = 0, empty = 0;
+    uint64_t total = 0;
+    for (const std::string& path : package.files()) {
+        if (path.rfind("preburst/models/", 0) != 0)
+            continue;
+        ++count;
+        Bytes bytes;
+        ModelStore store;
+        std::string error;
+        CHECK(package.read(path, bytes));
+        total += bytes.size();
+        const bool read = read_model_store(bytes.data(), bytes.size(), store, error);
+        CHECK(read);
+        if (!read) {
+            note(path + ": " + error);
+            continue;
+        }
+        CHECK(store.units.size() == 1);
+        CHECK(store.compile_version == sl_ninja_compile_version() && store.pointer_size == sizeof(void*));
+        if (store.units.size() != 1)
+            continue;
+        CHECK(model_entry_path(store.units[0].hash) == path);
+        CHECK(store.units[0].first_compile == 0 && store.units[0].compile_count == store.compiles.size());
+        compiles += store.compiles.size();
+        empty += store.compiles.empty();
+    }
+    std::printf("preburst_import_disc: %zu models' entries, %llu bytes, %zu compiles, %zu units with none\n", count,
+                static_cast<unsigned long long>(total), compiles, empty);
+    CHECK(compiles > count);
+    return count;
+}
+
+// What the import's model pass came to: every model converter's units compiled, and none failing.
+void model_tallies(const Result& result) {
+    size_t units = 0;
+    for (const auto& [recipe, tally] : result.models) {
+        units += tally.units;
+        CHECK(tally.failures.empty());
+        for (const std::string& failure : tally.failures)
+            note(recipe + ": " + failure);
+    }
+    CHECK(units >= disc_model_units);
+    CHECK(result.model_notes.empty());
+    for (const ModelNote& n : result.model_notes)
+        note(n.what);
 }
 
 void boot_and_title_files(const Package& package) {
@@ -1843,7 +1962,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         CHECK(a.stats.converted == converts && a.stats.reused == 621 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 621);
+        model_tallies(a);
+        CHECK(a.stats.entries == copies + 621 + disc_model_units);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1859,6 +1979,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         const Result b = run_import(options);
         CHECK(b.ok);
         CHECK(b.stats.converted == 0 && b.stats.reused == 621 && b.stats.entries == a.stats.entries);
+        CHECK(b.models.empty()); // the cache gives the models' entries with the outputs, compiling nothing
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();
@@ -1871,6 +1992,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
             const Package package(first);
             REQUIRE_RET(package.result() == SL_OK);
             package_holds(package, source);
+            const size_t models = model_entries(package);
+            CHECK(models == disc_model_units);
+            if (models != disc_model_units)
+                note("models' entries: " + std::to_string(models));
             boot_and_title_files(package);
             converted_tables(package, source);
             integrity(package, source);

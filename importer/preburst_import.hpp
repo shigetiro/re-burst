@@ -527,6 +527,31 @@ bool compile_models(const Converter& converter, const char* path, const uint8_t*
                     std::vector<std::pair<std::string, ModelTally>>& tallies, std::vector<ModelNote>* notes,
                     std::string& error);
 
+// Whether converter's work lays out models (reports units to the thread's sink): a GSL's does, by its members'.
+bool lays_out_models(const Converter& converter);
+// The package's entry of the models compiled in a unit, by its host bytes' hash: preburst/models/ and the hash in 16
+// lowercase hexadecimal digits, which the load opens for each unit it relocates (step 17c).
+std::string model_entry_path(uint64_t unit_hash);
+// A model converter's entry's version: version, the converter's (or gsl_version's), with the store's and the Ninja
+// kit's compile version, so the cache's key changes with what the models' entries hold.
+uint32_t model_entry_version(uint32_t version);
+
+// An entry's user whose convert is convert_with_models: the converter's convert and its user, and where the models it
+// compiles are tallied (by recipe, as compile_models tallies them) and named.
+struct ModelEntries {
+    const Converter* converter;
+    void* user;       // the converter's user: a ConvertContext, which the failure's error is set in
+    const char* path; // the file's disc path, which a GSL's members' paths begin with
+    std::vector<std::pair<std::string, ModelTally>>* tallies;
+    std::vector<ModelNote>* notes; // may be nullptr
+};
+// The converter's convert, with each unit its work reports compiled as compile_models compiles it, into a store of
+// that unit alone, and written beside the entry at model_entry_path by sl_import_write_entry: the cache keeps the
+// models with the converted file. A unit with no compiles gets its entry too, for the load to tell a unit with no
+// models from one the import never saw. A converter that does not lay out models fails on a unit it reports, for
+// lays_out_models to name it. A compile that fails is its tally's failure, not the convert's.
+sl_result convert_with_models(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+
 // converter's work on one file at path, its disc path, alone: host_gsl's for a GSL, which runs each converted
 // member's converter, and the converter's own HostFn otherwise. false, with error set, where it fails or the
 // converter has none.
@@ -799,6 +824,10 @@ struct Result {
     uint32_t members_later = 0;
     uint32_t members_left = 0;
     uint32_t members_unconverted = 0;
+    // The models the converts that ran compiled, by recipe (convert_with_models), and the compiles worth naming. A
+    // convert the cache's output stood in for compiles none.
+    std::vector<std::pair<std::string, ModelTally>> models;
+    std::vector<ModelNote> model_notes;
 };
 
 // Imports options.source into options.package. Prints what it does, and why it fails, to options.log.
