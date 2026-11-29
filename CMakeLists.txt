@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 768e9fd8335bb1551638a1ec2cf82817eb936980
+    GIT_TAG a6932d419be38d7b617677e49bebfb153d71078b
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -176,6 +176,17 @@ add_test(NAME preburst_menus
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_menus PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_menus: skipped, " TIMEOUT 1800
                                                FIXTURES_SETUP preburst_menus_4x3)
+# Pioneer 2's goldens: the same, with tests/city_input.txt's presses into the offline game, tests/pioneer2.scenes's
+# frame of the town with the player's status.
+add_test(NAME preburst_pioneer2
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pioneer2 "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                 "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=7500
+                 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/pioneer2" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+set_tests_properties(preburst_pioneer2 PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pioneer2: skipped, " TIMEOUT 1800
+                                                  FIXTURES_SETUP preburst_pioneer2_4x3)
 # The same scenes once on a wider display, 480 high: the title's at 16:9 (854), the menus' at 21:9 (1120), each the
 # runs above in its middle within sl-capture compare's threshold of 8, the columns beside it one color, the clear.
 if(TARGET sl-capture)
@@ -211,6 +222,19 @@ if(TARGET sl-capture)
                              SKIP_REGULAR_EXPRESSION "preburst_${run}_${aspect}: skipped, " TIMEOUT 1800
                              FIXTURES_REQUIRED preburst_${run}_4x3)
     endforeach()
+    # The HUD at the display's corners: Pioneer 2 at 21:9, the player's status, anchored LEFT and TOP, at the frame's
+    # left edge as it is at 4:3, not moved by the 240 columns a centered draw is. The action palette, RIGHT and BOTTOM,
+    # joins it in the field, where the game opens it.
+    add_test(NAME preburst_hud_corners
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_hud_corners "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
+                     -DTICKS=7500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
+                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                     -DDISPLAY=1120x480 -DTHRESHOLD=8 "-DREGIONS=status,0,0,256,117,left"
+                     "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/pioneer2/run1" "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+    set_tests_properties(preburst_hud_corners PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_hud_corners: skipped, "
+                                                         TIMEOUT 1800 FIXTURES_REQUIRED preburst_pioneer2_4x3)
 endif()
 
 enable_testing()

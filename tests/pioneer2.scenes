@@ -1,0 +1,6 @@
+# Pioneer 2's goldens (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys
+# hold every value its line gives, in hex. The frames are tests/city_input.txt's; a frame is two retraces. Phase e,
+# 14, is the offline game. At frame 7400 the principal's opening message is closed and the walk has not begun. The
+# models' draws reach GX's stubs until step 17, so the frame shows the game's 2D alone: the player's status at the top
+# left. The action palette is not opened in a town, whose items are off (TWindowCtrlPlayer::update_open_sequence).
+pioneer2 phase=e frame=1ce8

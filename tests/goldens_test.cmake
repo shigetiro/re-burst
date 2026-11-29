@@ -14,7 +14,9 @@
 # beside it one color, the frame's clear. The threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns
 # onto a wider frame in floats, which moves an edge's coverage by a few levels, so the middle is not the same byte for
 # byte. At a THRESHOLD of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the
-# run's --set overrides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs
+# run's --set overrides. -DREGIONS=<name>,<x>,<y>,<w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored
+# left, center or right as the game's draws there are, compares only those, each at its anchor's place in the wider
+# frame (sl-capture compare --region), not the middle and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs
 # must be the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the
 # draws. It prints each scene's largest difference.
 #
@@ -72,8 +74,8 @@ if(NOT "${DISPLAY}" STREQUAL "")
     if("${THRESHOLD}" STREQUAL "")
         set(THRESHOLD 8)
     endif()
-elseif(NOT "${SETTINGS}" STREQUAL "")
-    message(FATAL_ERROR "${NAME}: SETTINGS needs DISPLAY")
+elseif(NOT "${SETTINGS}${REGIONS}" STREQUAL "")
+    message(FATAL_ERROR "${NAME}: SETTINGS and REGIONS need DISPLAY")
 endif()
 
 foreach(run IN LISTS runs)
@@ -176,7 +178,12 @@ if(NOT "${DISPLAY}" STREQUAL "")
         message("${NAME}: every picture is ${REFERENCE}'s byte for byte")
     else()
         set(sides "")
-        if(added GREATER 0)
+        if(NOT "${REGIONS}" STREQUAL "")
+            set(sides --added ${added})
+            foreach(region IN LISTS REGIONS)
+                list(APPEND sides --region "${region}")
+            endforeach()
+        elseif(added GREATER 0)
             set(sides --added ${added} --uniform-sides)
         endif()
         execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
@@ -184,8 +191,12 @@ if(NOT "${DISPLAY}" STREQUAL "")
                         RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
         message("${output}${errors}")
         if(NOT result EQUAL 0)
-            message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle within "
-                                "${THRESHOLD}, with sides of one color")
+            if("${REGIONS}" STREQUAL "")
+                message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle within "
+                                    "${THRESHOLD}, with sides of one color")
+            endif()
+            message(FATAL_ERROR "${NAME}: the regions at ${DISPLAY} are not ${REFERENCE}'s at their anchors' places "
+                                "within ${THRESHOLD}")
         endif()
     endif()
 endif()
