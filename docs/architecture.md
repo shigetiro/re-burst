@@ -126,6 +126,10 @@ The seams the adapter's run reaches, through overrides:
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
   the run's line. `preburst_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
+  `tests/city_input.txt` goes on through the maker to a character saved, the episode select and the principal's opening
+  message into Pioneer 2, phase 14 from frame 3308, and walks there. It is not a test, but a run by hand:
+  `SDL_VIDEO_DRIVER=offscreen build/preburst_port --package preburst.pkg --headless --ticks 9000 --input-script
+  tests/city_input.txt --check-texels`, whose line ends in the phases `1 10 3 5 6 14`.
 - **MusyX's groups**, `seam/musyx.c`. The game's push of a sound group (`SoundControlState::update_sound_bank_load`)
   hands MusyX its project, pool and sample directory converted to the host's order by `kits/musyx`, and its pop
   (`SoundControlState::pop_sound_groups`) frees those copies.
