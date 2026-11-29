@@ -206,8 +206,11 @@ kind; by cause they are:
 | 9 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
-One shadowed header is there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
-decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`. `preburst_rewrite_faults` runs the
+Two shadowed headers are there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
+decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`; and `pso/system/scene/TScene.h`,
+whose `SceneNameIndex` declares its `idx` `s32` where the floors' map sets, pairs of names, hold the scene files' base
+name, so `load_current_floor` and `load_floor_scene` kept the low 32 bits of its address: as `saddr`, `host64` types
+the local they read it into as one. `preburst_rewrite_faults` runs the
 layout pass's census (`rewrite --faults`, sonarlib's docs/porting.md). It fails when a unit casts a variable's address
 to a larger type and reads past the variable, unless the site is in `port.toml`'s `in_bounds`, where each entry says why
 its reads stay in the variable's bytes. The same test runs the convert pass's proof beside it.

@@ -48,6 +48,12 @@
       "original": "include/pso/system/NinjaTypes.h"
     },
     {
+      "base": "922d77fed03f13e73250fb59b8c22d749fb3df87",
+      "file": "include/pso/system/scene/TScene.h",
+      "kind": "portability",
+      "original": "include/pso/system/scene/TScene.h"
+    },
+    {
       "base": "695189898d567cd310db49e3d855880b37204897",
       "file": "include/stdlib.h",
       "kind": "portability",
