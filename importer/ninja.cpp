@@ -639,6 +639,67 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
                         out, error);
 }
 
+bool host_motion_list(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    Relocatable table;
+    if (!read_inline(file, size, Order::console, table, error))
+        return false;
+    const uint32_t data_size = table.trailer.reloc_offset;
+    const uint32_t root = table.trailer.root_offset;
+    const auto listed = [&](uint64_t at) { return std::binary_search(table.slots.begin(), table.slots.end(), at); };
+    if (!listed(root)) {
+        error = "a root at " + hex(root) + " that is not a pointer";
+        return false;
+    }
+    // The list's entries run from where the root points up to the root's own word, which the console's tools put
+    // after them.
+    const uint32_t list = load32(file + root, Order::console);
+    if (list >= root || (root - list) % PREBURST_BMLMOTIONENTRY_CONSOLE_SIZE != 0 || list % 4 != 0) {
+        error = "a root at " + hex(root) + " that points at " + hex(list) + ", not at whole entries before it";
+        return false;
+    }
+    const uint32_t entries = (root - list) / PREBURST_BMLMOTIONENTRY_CONSOLE_SIZE;
+    for (uint32_t i = 0; i < entries; ++i) {
+        const uint32_t entry = list + PREBURST_BMLMOTIONENTRY_CONSOLE_SIZE * i;
+        if (listed(entry)) {
+            error = "the entry at " + hex(entry) + " holds a pointer where the game reads a number";
+            return false;
+        }
+        if (!listed(entry + 4)) {
+            error = "the entry at " + hex(entry) + " has no motion";
+            return false;
+        }
+        const uint32_t motion = load32(file + entry + 4, Order::console);
+        if (motion >= data_size) {
+            error = "the entry at " + hex(entry) + " has a motion past the data's end";
+            return false;
+        }
+        const MotionKind* kind = motion_kind(file + motion, data_size - motion, error);
+        if (kind == nullptr) {
+            error = "the entry at " + hex(entry) + " has " + error;
+            return false;
+        }
+        if (kind != &motion_kinds[0]) {
+            error = "the motion at " + hex(motion) + " is of type " + hex(kind->type) + ", not 3";
+            return false;
+        }
+    }
+    const sl_schema_target motions =
+        target_of(SL_SCHEMA_TARGET_STRUCT, &preburst_BmlMotionEntry_type, entries, nullptr);
+    const sl_schema_target list_root = target_of(SL_SCHEMA_TARGET_PTR, nullptr, 1, &motions);
+    std::vector<uint32_t> slots;
+    slots.reserve(table.slots.size());
+    for (const uint64_t slot : table.slots)
+        slots.push_back(static_cast<uint32_t>(slot));
+    NinjaWalked walked;
+    std::string why;
+    if (!ninja_walk(file, data_size, slots, root, list_root, nullptr, false, rel_end_alignment, walked, why)) {
+        error = "the motions' " + why;
+        return false;
+    }
+    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                        out, error);
+}
+
 sl_result convert_scene(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     Bytes host;
     std::string error;

@@ -35,6 +35,8 @@ const std::vector<Converter> table = {
     {"table.room_visibility", 1, convert_room_visibility, Inputs::file, nullptr, host_room_visibility},
     {"table.material_info", 1, convert_material_info, Inputs::file, nullptr, host_material_info},
     {"rel.set_data_table", 1, convert_set_data_table, Inputs::file, nullptr, host_set_data_table},
+    {"rlc.motion_list", 1, convert_rlc_motions, Inputs::file, nullptr, host_rlc_motions},
+    {"cpt.motion_list", 1, convert_cpt_motions, Inputs::file, nullptr, host_cpt_motions},
 };
 
 } // namespace

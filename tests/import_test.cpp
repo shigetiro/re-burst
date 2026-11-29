@@ -348,7 +348,8 @@ void first_match() {
     CHECK(kind_of("Quest/x/y.scc") == "leave");
     CHECK(kind_of("PsoV3.dol") == "leave");
     CHECK(kind_of("browser/x/y.html") == "leave");
-    CHECK(kind_of("PlyMotionData.rlc") == "later" && match("PlyMotionData.rlc")->boot_bytes);
+    CHECK(std::strcmp(match("PlyMotionData.rlc")->recipe, "rlc.motion_list") == 0);
+    CHECK(std::strcmp(match("PlyMotionNpcTown.cpt")->recipe, "cpt.motion_list") == 0);
     CHECK(kind_of("Scene/a/b.gvm") == "copy");
     REQUIRE(match("AdDrawLineTask.prs") != nullptr && match("AdDrawLineTask.prs")->recipe != nullptr);
     CHECK(std::strcmp(match("AdDrawLineTask.prs")->recipe, "prs-rel.draw_line_group") == 0);
@@ -794,6 +795,64 @@ void bml_layer() {
     CHECK(contains(error, "member 0's textures"));
 }
 
+// read_rlc and write_rlc on an archive built here: each chunk on 32 bytes, the file padded to 32, written back to the
+// same bytes; and the refusals: a short header, a directory or a chunk outside the archive, chunks over each other.
+void rlc_layer() {
+    const std::vector<size_t> sizes{40, 0, 7, 64};
+    Rlc rlc;
+    std::memcpy(rlc.head, "RelChunkVer0.20", 16);
+    sl_store_be32(rlc.head + 0x14, rlc_header_size);
+    for (size_t i = 0; i < sizes.size(); ++i)
+        rlc.chunks.push_back({pattern(sizes[i], 3 + static_cast<uint32_t>(i))});
+    Bytes file;
+    std::string error;
+    REQUIRE(write_rlc(rlc, file, error));
+    // The header, a directory of 4 entries to 0x40, then chunks at 0x40, 0x80, 0x80 and 0xA0, to 0xE0.
+    CHECK(file.size() == 0xE0);
+    CHECK(sl_load_be32(file.data() + 0x10) == 4 && sl_load_be32(file.data() + 0x14) == rlc_header_size);
+    const uint32_t offsets[] = {0x40, 0x80, 0x80, 0xA0};
+    for (size_t i = 0; i < sizes.size(); ++i) {
+        CHECK(sl_load_be32(file.data() + rlc_header_size + i * rlc_entry_size) == offsets[i]);
+        CHECK(sl_load_be32(file.data() + rlc_header_size + i * rlc_entry_size + 4) == sizes[i]);
+    }
+    Rlc back;
+    REQUIRE(read_rlc(file.data(), file.size(), back, error));
+    CHECK(std::memcmp(back.head, file.data(), rlc_header_size) == 0);
+    REQUIRE(back.chunks.size() == rlc.chunks.size());
+    for (size_t i = 0; i < sizes.size(); ++i)
+        CHECK(back.chunks[i].data == rlc.chunks[i].data);
+    Bytes again;
+    REQUIRE(write_rlc(back, again, error));
+    CHECK(again == file);
+
+    CHECK(!read_rlc(file.data(), rlc_header_size - 1, back, error));
+    CHECK(contains(error, "shorter than an RLC's header"));
+    Bytes changed = file;
+    sl_store_be32(changed.data() + 0x10, 100);
+    CHECK(!read_rlc(changed.data(), changed.size(), back, error));
+    CHECK(contains(error, "a directory of 100 chunks"));
+    changed = file;
+    sl_store_be32(changed.data() + 0x14, 8);
+    CHECK(!read_rlc(changed.data(), changed.size(), back, error));
+    CHECK(contains(error, "outside the archive"));
+    changed = file;
+    sl_store_be32(changed.data() + rlc_header_size + 3 * rlc_entry_size + 4, 0x61);
+    CHECK(!read_rlc(changed.data(), changed.size(), back, error));
+    CHECK(contains(error, "chunk 3, at 160 of 97 bytes"));
+    changed = file;
+    sl_store_be32(changed.data() + rlc_header_size + 2 * rlc_entry_size, 0x50);
+    CHECK(!read_rlc(changed.data(), changed.size(), back, error));
+    CHECK(contains(error, "chunk 2, at 80"));
+    changed = file;
+    sl_store_be32(changed.data() + rlc_header_size, 0x20);
+    CHECK(!read_rlc(changed.data(), changed.size(), back, error));
+    CHECK(contains(error, "chunk 0, at 32"));
+    Rlc inside = rlc;
+    sl_store_be32(inside.head + 0x14, 0x10);
+    CHECK(!write_rlc(inside, again, error));
+    CHECK(contains(error, "a directory inside the header"));
+}
+
 // The table converters, through sonar::import on a disc built here, and their refusals.
 void table_converters(const fs::path& work) {
     const size_t record = 0x98;
@@ -1213,6 +1272,7 @@ int units(const fs::path& work) {
     cipher_layer();
     relocation_layer();
     bml_layer();
+    rlc_layer();
     if (!start_fs(work))
         return 1;
     table_converters(work);
@@ -1792,7 +1852,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 225);
+        CHECK(converts == 227);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         options.leave_out_unconverted = true;
@@ -1802,10 +1862,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 391 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 393 - converts);
         CHECK(a.unconverted == 1);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 391);
+        CHECK(a.stats.entries == copies + 393);
         if (a.stats.converted != converts || a.unconverted != 1 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1820,13 +1880,13 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 391 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 393 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();
         CHECK(contains(listed, "copy    S18all04.fon\n"));
         CHECK(contains(listed, "convert screen.bin  table.screen_snapshot\n"));
-        CHECK(contains(listed, "later   PlyMotionData.rlc  step 16, copied until then\n"));
+        CHECK(contains(listed, "convert PlyMotionData.rlc  rlc.motion_list\n"));
         CHECK(contains(listed, "leave   movie.rel  native code"));
 
         if (a.ok) {

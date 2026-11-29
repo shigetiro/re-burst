@@ -83,8 +83,8 @@ OPENING.ADX 5275782 -
 OPENING_LALA.adx 5283234 -
 PlyEndingMotionData.rel 52896 -
 PlyLevelTbl.cpt 11774 281e90543143a092918b8a25b4a25867a0976569
-PlyMotionData.rlc 1491904 -
-PlyMotionNpcTown.cpt 7948 -
+PlyMotionData.rlc 1491904 9df73e9c6821b80b48b6b479c1d2cbfde76a670f
+PlyMotionNpcTown.cpt 7948 f15e6b713be6000704d6f1353289ef3e6d7713e1
 PlyMotionNpcTown.rel 21920 -
 PsoV3.dol 5233088 0d85744b51d7379efb025a943d0cd5aaae2191a3
 QtOffChallenge.rel 192 -

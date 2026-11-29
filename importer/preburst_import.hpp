@@ -431,6 +431,58 @@ bool host_material_info(const uint8_t* file, size_t size, Bytes& out, std::strin
 sl_result convert_scene(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
+// ---- The players' and the NPCs' motions (ninja.cpp, rlc.cpp) ----
+
+// A motion list: inline relocatable data whose root points to BmlMotionEntry records that run up to the root's word,
+// each with its NJS_MOTION of type 3, read as importer/preburst.schema's PackedMotion names its rows, with the packed
+// angle keys the game samples these motions by, laid out at the host's sizes and written in the host's order. A chunk
+// of PlyMotionData.rlc holds one entry, which load_action_motion_pairs reads (PlayerActionProvider.cpp:94-97);
+// PlyMotionNpcTown.cpt the town NPCs' list (TObjNpcBase.cpp:493). false, with error set, for a file read_inline
+// refuses, a root that does not point at whole entries before it, an entry with a pointer in its number or without a
+// motion, a motion of another kind, or a walk that fails its checks.
+bool host_motion_list(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
+// One record of an RLC's directory (RlcDirectoryEntry, pso/system/RlcArchive.h) and its chunk.
+struct RlcChunk {
+    Bytes data; // the directory's size bytes at its offset
+};
+
+// An RLC archive, as RlcArchive reads it (RlcArchive.cpp:11-56): a header of 32 bytes, its chunk count at 0x10 and
+// its directory's offset at 0x14, then the directory, an offset and a size for each chunk, all big-endian on every
+// host, read byte by byte.
+struct Rlc {
+    uint8_t head[0x20];           // the header as stored; write_rlc writes the count and the directory's offset
+    std::vector<RlcChunk> chunks; // in the directory's order
+};
+
+inline constexpr size_t rlc_header_size = 0x20;
+inline constexpr size_t rlc_entry_size = 8;
+inline constexpr size_t rlc_alignment = 32; // each chunk's offset, which read_player_motion reads from ARAM
+
+// An RLC. false, with error set, for an archive shorter than its header or its directory, a directory before the
+// header's end, or a chunk outside the archive, inside the directory or before the chunk listed before it.
+bool read_rlc(const uint8_t* file, size_t size, Rlc& out, std::string& error);
+// The archive the game reads for rlc: the header, the directory after it, then each chunk in its order on 32 bytes,
+// zeros between, and the file padded to 32 bytes, as the disc's is. false, with error set, for an archive that passes
+// the directory's 32-bit words.
+bool write_rlc(const Rlc& rlc, Bytes& out, std::string& error);
+
+// The bytes of a motion cell, into which PlayerActionProvider::load_motion decodes a chunk (get_cell_address,
+// GamePlayerActionProvider.cpp:2650, LobbyPlayerActionProvider.cpp:209), and the most QuestDownloadFile::decrypt
+// decodes (PlayerActionProvider.cpp:67; MallocLoadFilePrc.cpp:1170-1182).
+inline constexpr size_t motion_cell_size = 0x4000;
+
+// rlc.motion_list: PlyMotionData.rlc, each chunk an enciphered motion list (host_motion_list) of one entry, which is
+// deciphered, laid out for the host and enciphered again with its seed, the header in the host's order as
+// QuestDownloadFile reads it. false, with error set, for an archive read_rlc refuses, a chunk that does not decipher
+// or whose list host_motion_list refuses, or a host list larger than a motion cell. cpt.motion_list:
+// PlyMotionNpcTown.cpt, one enciphered motion list, which load_encrypted_archive_data decodes into a buffer of its
+// header's size (MallocLoadFilePrc.cpp:1257).
+sl_result convert_rlc_motions(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_rlc_motions(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_cpt_motions(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_cpt_motions(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
 // ---- The relocatable trees (walk.cpp) ----
 
 // Each lays its file's tree out at the host's sizes with sonarlib's schema walker and writes it in the game's form in

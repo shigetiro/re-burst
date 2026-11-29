@@ -73,6 +73,35 @@ static_assert(sizeof(SceneMotion) == sizeof(NJS_MOTION) && alignof(SceneMotion) 
                   offsetof(SceneMotion, inp_fn) == offsetof(NJS_MOTION, inp_fn),
               "the game reads an animated object's motion as NJS_MOTION");
 
+// A node's row of a motion of the players' or the NPCs', which the game samples with packed rotation
+// (set_motion_packed_rotation, TObjMotion.cpp:261-262, TObjNpcBase.cpp:417, TObjPlayer.cpp:1351): its position keys
+// are NJS_MKEY_F and its angle keys NJS_MKEY_SA, three 16-bit angles at a 16-bit frame (sample_motion_angle_keys_s16,
+// MotionSampling.cpp, picked by MotionContext.cpp:151-152,399-400). The game reads it as NJS_MDATA2.
+struct PackedMotionRow {
+    void* positions; // NJS_MKEY_F
+    void* angles;    // NJS_MKEY_SA
+    u32 nb[2];       // their counts
+};
+static_assert(sizeof(PackedMotionRow) == sizeof(NJS_MDATA2) && alignof(PackedMotionRow) == alignof(NJS_MDATA2) &&
+                  offsetof(PackedMotionRow, positions) == offsetof(NJS_MDATA2, p[0]) &&
+                  offsetof(PackedMotionRow, angles) == offsetof(NJS_MDATA2, p[1]) &&
+                  offsetof(PackedMotionRow, nb) == offsetof(NJS_MDATA2, nb),
+              "the game reads a packed motion's row as NJS_MDATA2");
+
+// A motion of the players' or the NPCs': NJS_MOTION of type 3 with packed rows.
+struct PackedMotion {
+    PackedMotionRow* mdata;
+    u32 nbFrame;
+    u16 type;
+    u16 inp_fn;
+};
+static_assert(sizeof(PackedMotion) == sizeof(NJS_MOTION) && alignof(PackedMotion) == alignof(NJS_MOTION) &&
+                  offsetof(PackedMotion, mdata) == offsetof(NJS_MOTION, mdata) &&
+                  offsetof(PackedMotion, nbFrame) == offsetof(NJS_MOTION, nbFrame) &&
+                  offsetof(PackedMotion, type) == offsetof(NJS_MOTION, type) &&
+                  offsetof(PackedMotion, inp_fn) == offsetof(NJS_MOTION, inp_fn),
+              "the game reads a packed motion as NJS_MOTION");
+
 // 32 bytes of a Ginja display list, which GXCallDisplayList reads from a 32-byte boundary (GinjaMaterial.cpp:478):
 // GinjaDrawRecord::display_list points to a run of them.
 struct alignas(32) GinjaDisplayBlock {

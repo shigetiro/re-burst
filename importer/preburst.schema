@@ -475,3 +475,36 @@ end
 struct MapSetModule size 4 type "MapSetModule"
     ptr  areas              0x00 -> MapSetArea [extent]  # FloorWaveEvents.cpp:265; areas 0 to 35, set_quest_floor_designation_ex
 end
+
+# ---- The players' and the NPCs' motions (importer/ninja.cpp) ----
+# A motion's row for a node of the players' and the NPCs' motions (PackedMotionRow, importer/walk_roots.h), which the
+# game samples with packed rotation (TObjMotion.cpp:261-262, TObjNpcBase.cpp:417): the position keys are NJS_MKEY_F,
+# 32-bit words, and the angle keys NJS_MKEY_SA, a 16-bit frame and three 16-bit angles (sample_motion_angle_keys_s16,
+# MotionContext.cpp:151-152), whose halves the host's order swaps one by one. The game reads nb keys of a channel
+# (find_motion_key_interval, find_motion_key_interval_u16; MotionSampling.cpp:146,202), but the console's tools stored
+# more in a few rows (chunks 332 and 467 of PlyMotionData.rlc: 20 keys where nb counts 18, and 20 where it counts 2),
+# so each channel's keys run up to the next object the walk finds, the unread ones copied alike.
+struct NjsMData2Packed size 0x10 type "PackedMotionRow"
+    u32  nb[2]              0x08        # MotionSampling.cpp:85
+    ptr  positions          0x00 -> u32 [extent]       # MotionSampling.cpp:82-92
+    ptr  angles             0x04 -> u16 [extent]       # MotionSampling.cpp:106-116
+end
+
+# A motion of the players' and the NPCs', of type 3, a position and an angle, the only kind the two files hold
+# (host_motion_list refuses the rest before the walk). Its rows, one a node, run up to the next object the walk finds:
+# the files put the keys first and the rows after them.
+struct PackedMotion size 0xC type "PackedMotion"
+    ptr  mdata              0x00 -> NjsMData2Packed [extent]       # MotionContext.cpp:144
+    u32  nbFrame            0x04        # MotionContext.cpp:145
+    u16  type               0x08        # MotionContext.cpp:146
+    u16  inp_fn             0x0A        # MotionContext.cpp:143,149
+end
+
+# A motion list's entry (pso/system/BmlResource.h). Each chunk of PlyMotionData.rlc is inline relocatable data whose
+# root points to one, which load_action_motion_pairs copies into a provider's list (PlayerActionProvider.cpp:94-97);
+# PlyMotionNpcTown.cpt's root points to the town NPCs' list, which their constructors hand init_motion
+# (TObjNpcMale.cpp:30).
+struct BmlMotionEntry size 8 type "BmlMotionEntry"
+    u32  unknown            0x00        # never read; copied by operator=, PlayerActionProvider.cpp:104
+    ptr  motion             0x04 -> PackedMotion                  # TObjMotion.cpp:418-426
+end

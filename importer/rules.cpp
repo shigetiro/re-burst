@@ -93,8 +93,11 @@ const std::vector<Rule> table = {
      "a scene's materials' indirect effects, a SceneMaterialInfoFile (TScene.cpp:1114)"},
     {"Scene/*i.bin", convert, "table.material_info", 0, false, 16,
      "a scene's materials' indirect effects, a SceneMaterialInfoFile (TScene.cpp:1114)"},
-    // Data the boot reads as bytes before step 16 converts it: copied until then.
-    {"PlyMotionData.rlc", later, nullptr, 16, true, 13, "the players' motions, read whole at the boot"},
+    {"PlyMotionData.rlc", convert, "rlc.motion_list", 0, false, 16,
+     "the players' motions, an RLC archive of enciphered motion lists, uploaded whole to ARAM at the boot and decoded "
+     "a chunk at a time into a motion cell (TWindowSnapShot.cpp:28-36, PlayerActionProvider.cpp:54-99)"},
+    {"PlyMotionNpcTown.cpt", convert, "cpt.motion_list", 0, false, 16,
+     "the town NPCs' motions, an enciphered motion list (TObjNpcBase.cpp:493)"},
     // Compressed data that is not textures; the game reads none of it before the title.
     {"ChatSensor.prs", later, nullptr, 16, false, 13,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
