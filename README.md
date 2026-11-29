@@ -71,7 +71,7 @@ each test on it, going on past each report. It finds by class what the console l
 `build-asan/sanitize.txt` lists one line per site and check, with the tests that reached it, and each test's logs are
 in `build-asan/sanitize/`. Left out are the checks the game breaks by design: unaligned reads, which both CPUs
 allow; calls through a cast function pointer, which both ABIs allow; and signed overflow, which the game's units
-define with `-fwrapv`, as CodeWarrior wrapped. `sanitize` is not part of the gate.
+define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `sanitize` is not part of the gate.
 
 `test` builds and runs the tests. They check that:
 
