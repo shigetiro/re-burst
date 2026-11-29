@@ -353,7 +353,7 @@ void first_match() {
     CHECK(kind_of("fogentry_a.dat") == "later");
     CHECK(kind_of("symbolchatcolli.prs") == "copy" && kind_of("indinfo.dat") == "copy");
     CHECK(kind_of("lightentry.bin") == "copy" && kind_of("BattleParamEntry_lab_on.dat") == "copy");
-    CHECK(kind_of("ItemMagMotion.dat") == "copy");
+    CHECK(kind_of("ItemMagMotion.dat") == "copy" && kind_of("ItemShieldEntry.dat") == "copy");
     CHECK(kind_of("Logo_e.prs") == "copy");
     CHECK(kind_of("movie.rel") == "leave");
     CHECK(kind_of("Quest/x/y.scc") == "leave");

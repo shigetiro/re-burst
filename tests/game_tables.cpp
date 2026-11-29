@@ -12,13 +12,15 @@
 // (TEffIndirectCtrl.cpp:48-66); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
 // 278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
 // AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
-// (BattleParamTables.cpp:44-130); and ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
-// bswap_32 (TItemMag.cpp:415-436). Each copied file's values must also be plausible read in the order taken and not
+// (BattleParamTables.cpp:44-130); ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
+// bswap_32 (TItemMag.cpp:415-436); and ItemShieldEntry.dat, 50 ShieldEffectEntry swapped by TItemProShield::load_data's
+// bswap_32 (TItemProShield.cpp:41-63). Each copied file's values must also be plausible read in the order taken and not
 // in the other, which is how its order was checked. Skipped (77) without the disc.
 #include "types.h"
 #include "pso/effect/TEffIndirectCtrl.h"
 #include "pso/enemy/BattleParameters.h"
 #include "pso/item/TRelDataFile.h"
+#include "pso/item/armor/TItemProShield.h"
 #include "pso/item/mag/TItemMagSub.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
 #include "pso/object/switch/TOChatSensor.h"
@@ -467,7 +469,55 @@ void check_mag_motion(const std::vector<uint8_t>& file) {
         fail("the motions do not read as little-endian words");
 }
 
-enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, lights, battle, mag_motion };
+// ItemShieldEntry.dat, copied: the shields' 50 block effects as TItemProShield::load_data reads them, each of an
+// entry's 11 words swapped by the game's bswap_32 (TItemProShield.cpp:41-63).
+void check_shield_entries(const std::vector<uint8_t>& file) {
+    constexpr size_t effects = 50;
+    static_assert(sizeof(ShieldEffectEntry) == 0x2C, "ShieldEffectEntry is the console's 0x2C bytes on the host");
+    if (file.size() != effects * sizeof(ShieldEffectEntry)) {
+        fail("the file is not 50 ShieldEffectEntry");
+        return;
+    }
+    std::vector<ShieldEffectEntry> entries(effects);
+    std::memcpy(entries.data(), file.data(), file.size());
+    // The words that read differently in the two orders, and how many of them are of -1 to 4095 in each order: a
+    // particle's id (-1 for none) or a count of frames or bursts.
+    size_t differing = 0, small_le = 0, small_be = 0, particles = 0;
+    const auto small = [](int32_t value) { return value >= -1 && value <= 4095; };
+    for (size_t i = 0; i < effects; ++i) {
+        ShieldEffectEntry& entry = entries[i];
+        for (s32& id : entry.particle_ids)
+            bswap_32(reinterpret_cast<u32*>(&id));
+        bswap_32(reinterpret_cast<u32*>(&entry.first_delay));
+        bswap_32(reinterpret_cast<u32*>(&entry.interval));
+        bswap_32(reinterpret_cast<u32*>(&entry.burst_count));
+        const uint8_t* const record = file.data() + i * sizeof(ShieldEffectEntry);
+        int32_t host[sizeof(ShieldEffectEntry) / 4];
+        std::memcpy(host, &entry, sizeof entry);
+        ++totals.records;
+        for (size_t k = 0; k < sizeof(ShieldEffectEntry) / 4; ++k) {
+            same(static_cast<uint32_t>(host[k]), le32(record + 4 * k), "a word", i);
+            ++totals.fields;
+            if (le32(record + 4 * k) == be32(record + 4 * k))
+                continue;
+            ++differing;
+            small_le += small(host[k]);
+            small_be += small(static_cast<int32_t>(be32(record + 4 * k)));
+        }
+        for (const s32 id : entry.particle_ids)
+            particles += id != -1;
+        if (!small(entry.first_delay) || !small(entry.interval) || !small(entry.burst_count))
+            fail("effect " + std::to_string(i) + "'s delay, interval or count is not of -1 to 4095 read little-endian");
+    }
+    ++totals.files;
+    std::printf("preburst_table_files: %s: 50 shield effects, %zu particles; of their words not alike in both orders "
+                "(%zu), %zu are of -1 to 4095 read little-endian, %zu big-endian\n",
+                where.c_str(), particles, differing, small_le, small_be);
+    if (differing == 0 || small_le != differing || small_be != 0)
+        fail("the effects do not read as little-endian words");
+}
+
+enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, lights, battle, mag_motion, shield };
 
 Kind kind_of(const std::string& path) {
     const std::string name = folded(path.substr(path.find_last_of('/') + 1));
@@ -485,6 +535,8 @@ Kind kind_of(const std::string& path) {
         return Kind::battle;
     if (name == "itemmagmotion.dat")
         return Kind::mag_motion;
+    if (name == "itemshieldentry.dat")
+        return Kind::shield;
     return Kind::none;
 }
 
@@ -499,6 +551,7 @@ void check(const std::string& path, Kind kind, const std::vector<uint8_t>& bytes
     case Kind::lights: check_lights(bytes); break;
     case Kind::battle: check_battle(bytes); break;
     case Kind::mag_motion: check_mag_motion(bytes); break;
+    case Kind::shield: check_shield_entries(bytes); break;
     case Kind::none: break;
     }
 }
@@ -570,9 +623,9 @@ int preburst_check_table_files(const char* dir) {
     std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl read by their types: %zu "
                 "records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
                 root_files, members, totals.records, totals.fields, totals.texts, totals.pointers);
-    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, lightentry.bin, four BattleParamEntry files
-    // and ItemMagMotion.dat, and gsl_city.gsl's ChatSensor.prs and symbolchatcolli.prs.
-    if (root_files != 10 || members != 2)
+    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, lightentry.bin, four BattleParamEntry files,
+    // ItemMagMotion.dat and ItemShieldEntry.dat, and gsl_city.gsl's ChatSensor.prs and symbolchatcolli.prs.
+    if (root_files != 11 || members != 2)
         fail("not every table of the disc is read");
     if (failures != 0)
         std::printf("preburst_table_files: %d failed\n", failures);

@@ -124,6 +124,10 @@ const std::vector<Rule> table = {
      "the mags' 90 follow motions, read with the game's resources: 0x64 bytes each with no pointers, laid out alike "
      "on the host, their words little-endian as the game's bswap_32 reads them (TItemMag::load_data_files, "
      "TItemMag.cpp:415-436)"},
+    {"ItemShieldEntry.dat", copy, nullptr, 0, false, 16,
+     "the shields' 50 block effects, read with the game's resources: 0x2C bytes each with no pointers, laid out alike "
+     "on the host, their words little-endian as the game's bswap_32 reads them (TItemProShield::load_data, "
+     "TItemProShield.cpp:41-63)"},
     {"itempt.gsl/ItemPT*.rel", convert, "rel.item_drop", 0, false, 16,
      "a section ID's and difficulty's drop table, relocatable data whose root is ItemDropTable "
      "(TItemDrop.cpp:329-340)"},
