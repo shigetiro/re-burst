@@ -105,7 +105,9 @@ The seams the adapter's run reaches, through overrides:
 - **The heap**, `seam/heap.c`. The game's global `operator new` and `delete`, and their array forms, replace the
   process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not
   the game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap.
-  Every block goes back to the heap it lies in, whichever thread frees it. `osp_heap` checks them.
+  Every block goes back to the heap it lies in, whichever thread frees it. `osp_heap` checks them. The forms C++ adds,
+  the sized and the nothrow, go through the game's (`seam/new_delete.cpp`), so a sanitizer's runtime, which defines
+  each form itself, takes no block from one heap that another gives back.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
   the run's line. `osp_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.

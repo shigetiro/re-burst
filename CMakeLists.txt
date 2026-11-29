@@ -68,10 +68,11 @@ target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
 target_link_libraries(osp_seam PRIVATE sonar::legacy)
 # The seams the game's overrides call (seam/osp_seam.h): the game's frame on the render module, its screen's draws on
 # the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
-# operator new and delete belongs to, the boot, which runs the game's main and records the phases it enters, and
-# MusyX's sound groups, converted through kits/musyx before MusyX's push. They call the game's main and MusyX's
-# runtime, so they link only with the game.
-add_library(osp_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/boot.cpp seam/musyx.c)
+# operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs
+# the game's main and records the phases it enters, and MusyX's sound groups, converted through kits/musyx before
+# MusyX's push. They call the game's main and MusyX's runtime, so they link only with the game.
+add_library(osp_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/new_delete.cpp
+            seam/boot.cpp seam/musyx.c)
 target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx)
 
