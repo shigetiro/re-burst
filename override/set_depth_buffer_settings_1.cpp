@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x80141944 seam
 // One of the game's depth settings: the game's lines, the depth recorded for the draws (seam/screen.c).
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void set_depth_buffer_settings_1() {
     depth_buffer_settings.z_before_tex = 0;
@@ -8,7 +8,7 @@ void set_depth_buffer_settings_1() {
     depth_buffer_settings.z_func = GX_LEQUAL;
     depth_buffer_settings.z_update = 0;
     depth_buffer_settings.alpha_ref = 0;
-    osp_draw_early_depth(GX_FALSE);
-    osp_draw_depth(GX_TRUE, GX_LEQUAL, GX_FALSE);
+    preburst_draw_early_depth(GX_FALSE);
+    preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_FALSE);
     set_material_alpha_compare_reference(0);
 }

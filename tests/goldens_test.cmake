@@ -1,11 +1,11 @@
-# Runs osp_port --headless --goldens from the package twice, with a script's presses:
-#   cmake [-DNAME=<test>] -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DSCRIPT=<presses> -DTICKS=<n>
+# Runs preburst_port --headless --goldens from the package twice, with a script's presses:
+#   cmake [-DNAME=<test>] -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DSCRIPT=<presses> -DTICKS=<n>
 #         -DSCENES=<scenes> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD> -P goldens_test.cmake
-# NAME, osp_goldens by default, starts each line it prints. Each run is osp_boot's, with SCRIPT's presses, but on the
-# GPU sink with no window, through SDL's offscreen video driver and lavapipe's Vulkan, with SDL's dummy audio driver,
-# so nothing opens on the desktop: it writes the frames SCENES names into OUT_DIR/run1, then OUT_DIR/run2
-# (sonar/dev/goldens.h). Each must exit 0 with the line "osp_port: goldens scenes <S>", S the scenes SCENES names, and
-# each scene's picture must be the same in both runs, byte for byte, and must not be one color, the frame's clear
+# NAME, preburst_goldens by default, starts each line it prints. Each run is preburst_boot's, with SCRIPT's presses, but
+# on the GPU sink with no window, through SDL's offscreen video driver and lavapipe's Vulkan, with SDL's dummy audio
+# driver, so nothing opens on the desktop: it writes the frames SCENES names into OUT_DIR/run1, then OUT_DIR/run2
+# (sonar/dev/goldens.h). Each must exit 0 with the line "preburst_port: goldens scenes <S>", S the scenes SCENES names,
+# and each scene's picture must be the same in both runs, byte for byte, and must not be one color, the frame's clear
 # alone, as each scene holds the game's text or pictures.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
@@ -13,15 +13,15 @@
 cmake_minimum_required(VERSION 3.25)
 
 if("${NAME}" STREQUAL "")
-    set(NAME osp_goldens)
+    set(NAME preburst_goldens)
 endif()
-foreach(variable IN ITEMS OSP_PORT PACKAGE SCRIPT TICKS SCENES OUT_DIR)
+foreach(variable IN ITEMS PREBURST_PORT PACKAGE SCRIPT TICKS SCENES OUT_DIR)
     if("${${variable}}" STREQUAL "")
         message(FATAL_ERROR "${NAME}: ${variable} is not set")
     endif()
 endforeach()
 if(NOT EXISTS "${PACKAGE}")
-    message("${NAME}: skipped, no package at ${PACKAGE}: ./osp import writes it")
+    message("${NAME}: skipped, no package at ${PACKAGE}: ./preburst import writes it")
     return()
 endif()
 if("${LAVAPIPE_ICD}" STREQUAL "")
@@ -44,7 +44,7 @@ foreach(run IN ITEMS 1 2)
     file(MAKE_DIRECTORY "${dir}")
     string(TIMESTAMP started "%s")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy
-                            "VK_DRIVER_FILES=${LAVAPIPE_ICD}" "${OSP_PORT}" --package "${PACKAGE}" --headless
+                            "VK_DRIVER_FILES=${LAVAPIPE_ICD}" "${PREBURST_PORT}" --package "${PACKAGE}" --headless
                             --ticks "${TICKS}" --input-script "${SCRIPT}" --goldens "${SCENES}" "${dir}"
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 900)
     string(TIMESTAMP ended "%s")
@@ -54,9 +54,9 @@ foreach(run IN ITEMS 1 2)
         math(EXPR from "${length} - 4000")
         string(SUBSTRING "${errors}" ${from} -1 errors)
     endif()
-    string(REGEX MATCH "osp_port: goldens scenes [0-9]+" line "${output}")
+    string(REGEX MATCH "preburst_port: goldens scenes [0-9]+" line "${output}")
     message("run ${run}: exit ${result}, ${seconds} s: ${line}")
-    if(NOT result EQUAL 0 OR NOT line STREQUAL "osp_port: goldens scenes ${wanted}")
+    if(NOT result EQUAL 0 OR NOT line STREQUAL "preburst_port: goldens scenes ${wanted}")
         message(FATAL_ERROR "${NAME}: run ${run} did not exit 0 with all ${wanted} scenes:\n${output}${errors}")
     endif()
 endforeach()

@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x80145190 seam
 // A glyph written into the menu font's page: the game's lines, and the textures made from the page made again when
 // next drawn (seam/texture.c), where the game stores the page from its cache.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void upload_font_glyph(u16 c, MenuGlyphEntry *g) {
     u8 *tex;
@@ -27,7 +27,7 @@ void upload_font_glyph(u16 c, MenuGlyphEntry *g) {
             src++;
         }
     }
-    osp_draw_texels_changed(tex, 0x8000);
+    preburst_draw_texels_changed(tex, 0x8000);
     DCStoreRange(tex, 0x8000);
     menu_font_upload_flags |= 1;
 }

@@ -6,10 +6,10 @@
 #include <new>
 
 #include "pso/system/AllocatorCallbacks.h"
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void *operator new(size_t size) {
-    if (osp_heap_is_host(global_allocator)) {
+    if (preburst_heap_is_host(global_allocator)) {
         void *block = std::malloc(size != 0 ? size : 1);
         if (block == NULL) {
             throw std::bad_alloc();

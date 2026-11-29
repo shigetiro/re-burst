@@ -1,4 +1,4 @@
-# Build trees, and the state an interrupted ./osp update leaves to resume from
+# Build trees, and the state an interrupted ./preburst update leaves to resume from
 build/
 build-clang/
 build-asan/
@@ -20,6 +20,6 @@ __pycache__/
 *.pyc
 /.claude/
 
-# The package ./osp import writes from the player's disc, and its cache
-/osp.pkg
+# The package ./preburst import writes from the player's disc, and its cache
+/preburst.pkg
 /import-cache/

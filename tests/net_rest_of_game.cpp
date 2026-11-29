@@ -1,7 +1,7 @@
-// The rest of the game, for osp_net (net_calls.cpp): what the network's units call outside themselves, declared by the
-// decompilation's headers. Frames, drawing and the pad do nothing; the adapter is there and the set-up is DHCP's; the
-// pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp, bswap_32
-// in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies.
+// The rest of the game, for preburst_net (net_calls.cpp): what the network's units call outside themselves, declared by
+// the decompilation's headers. Frames, drawing and the pad do nothing; the adapter is there and the set-up is DHCP's;
+// the pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp,
+// bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "pso/network/NetworkInfoEntry.h"
@@ -32,7 +32,7 @@
 s32 actor_frame_tick;
 ControllerInputState controller_input_state;
 u32 model_render_flags;
-void *network_info_work;
+void* network_info_work;
 u16 network_config_open;
 int network_lease_time;
 char ppp_password_buffer[0x20];
@@ -54,11 +54,11 @@ void set_depth_buffer_settings_2() {}
 void set_depth_buffer_settings_3() {}
 void render_info_icon_overlay(void) {}
 void update_network_wait_icon(void) {}
-void debug_print(const char *) {}
+void debug_print(const char*) {}
 
 // No pad, no keyboard, no reset; the lobby's handler has nothing to send.
 void controller_stuff() {}
-s32 test_pressed_buttons_packed(ControllerInputContext *, s32) { return 0; }
+s32 test_pressed_buttons_packed(ControllerInputContext*, s32) { return 0; }
 s32 keyboard_read_key_checked(u8) { return 0; }
 s32 poll_reset_request(void) { return 0; }
 void send_and_handle() {}
@@ -71,23 +71,23 @@ s32 is_pppoe_selected() { return 0; }
 s32 is_tone_dialing() { return 1; }
 int is_network_info_loaded(void) { return 1; }
 s32 load_network_info(void) { return 0; }
-s32 init_struct(LanConfigRecord *) { return 0; }
-s32 init_work(s32, AccountConfigRecord *) { return 0; }
-BOOL read_dial_prefix(char *dst) {
+s32 init_struct(LanConfigRecord*) { return 0; }
+s32 init_work(s32, AccountConfigRecord*) { return 0; }
+BOOL read_dial_prefix(char* dst) {
     dst[0] = 0;
     return FALSE;
 }
 s32 get_network_config_buffer_size(s32) { return 0; }
-s32 get_network_config_modem_command(char *dst, s32) {
+s32 get_network_config_modem_command(char* dst, s32) {
     dst[0] = 0;
     return 0;
 }
 
 // packet_classes.cpp's.
-TTcpSocket::TTcpSocket(TObject *parent) : TSocket(parent) { m_name = TTcpSocket_name; }
+TTcpSocket::TTcpSocket(TObject* parent) : TSocket(parent) { m_name = TTcpSocket_name; }
 
 // ScreenSpriteDraw.cpp's, with the port's override (override/bswap_32.cpp).
-void bswap_32(u32 *val) { *val = sl_load_le32(val); }
+void bswap_32(u32* val) { *val = sl_load_le32(val); }
 
 // TObject's flag helpers, out of line as the game's units define them.
 void TObject::allow_rendering() { m_flags &= ~DISALLOW_RENDER; }

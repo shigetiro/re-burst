@@ -16,42 +16,40 @@
 
 // chorus_fx.c's and reverb.c's own, which no header declares.
 extern "C" {
-void do_src1(void *src);
-void do_src2(void *src);
-void DoCrossTalk(void *a, void *b, f32 start, f32 end);
-void HandleReverb(void *sptr, void *rv, int k);
+void do_src1(void* src);
+void do_src2(void* src);
+void DoCrossTalk(void* a, void* b, f32 start, f32 end);
+void HandleReverb(void* sptr, void* rv, int k);
 }
 
 namespace {
 
-using osp_asm::exact;
+using preburst_asm::exact;
 
 constexpr int32_t kMax = INT32_MAX;
 constexpr int32_t kMin = INT32_MIN;
 
-void eq(const char *what, int64_t got, int64_t want) {
-    exact(what, got, want);
-}
+void eq(const char* what, int64_t got, int64_t want) { exact(what, got, want); }
 
-void eq_at(const char *what, const char *field, int i, int64_t got, int64_t want) {
+void eq_at(const char* what, const char* field, int i, int64_t got, int64_t want) {
     char name[128];
     std::snprintf(name, sizeof name, "%s %s[%d]", what, field, i);
     exact(name, got, want);
 }
 
-void eq_field(const char *what, const char *field, int64_t got, int64_t want) {
+void eq_field(const char* what, const char* field, int64_t got, int64_t want) {
     char name[128];
     std::snprintf(name, sizeof name, "%s %s", what, field);
     exact(name, got, want);
 }
 
-void exact_field(const char *what, const char *field, float got, float want) {
+void exact_field(const char* what, const char* field, float got, float want) {
     char name[128];
     std::snprintf(name, sizeof name, "%s %s", what, field);
     exact(name, got, want);
 }
 
-int64_t sum(const s32 *v, int n) {
+int64_t sum(const s32* v, int n) {
     int64_t s = 0;
     for (int i = 0; i < n; ++i)
         s += v[i];
@@ -59,7 +57,7 @@ int64_t sum(const s32 *v, int n) {
 }
 
 // The sum of i * v[i], which a reordering of the outputs changes.
-int64_t weighted_sum(const s32 *v, int n) {
+int64_t weighted_sum(const s32* v, int n) {
     int64_t s = 0;
     for (int i = 0; i < n; ++i)
         s += static_cast<int64_t>(i) * v[i];
@@ -74,7 +72,7 @@ int64_t weighted_sum(const s32 *v, int n) {
 // of 32768, entry 0 is 3195, 26287, 3329, -32 (sum 32779), entry 2 2936, 26270, 3608, -38 (32776), entry 4 2688,
 // 26230, 3897, -46 (32769) and entry 6 2451, 26169, 4199, -54 (32765).
 
-using SrcFn = void (*)(void *);
+using SrcFn = void (*)(void*);
 
 struct Src {
     s32 dest[160];
@@ -82,8 +80,8 @@ struct Src {
     _SND_CHORUS_SRCINFO info;
 };
 
-void run_src(SrcFn fn, Src &s, s32 *smp, s32 old0, s32 old1, s32 old2, u32 posLo, u32 posHi, u32 pitchLo,
-             u32 trigger, u32 target) {
+void run_src(SrcFn fn, Src& s, s32* smp, s32 old0, s32 old1, s32 old2, u32 posLo, u32 posHi, u32 pitchLo, u32 trigger,
+             u32 target) {
     std::memset(s.dest, 0x5a, sizeof s.dest); // every output is written
     s.old[0] = old0;
     s.old[1] = old1;
@@ -92,7 +90,7 @@ void run_src(SrcFn fn, Src &s, s32 *smp, s32 old0, s32 old1, s32 old2, u32 posLo
     fn(&s.info);
 }
 
-void check_src_state(const char *what, const Src &s, s32 old0, s32 old1, s32 old2, u32 posLo, u32 posHi) {
+void check_src_state(const char* what, const Src& s, s32 old0, s32 old1, s32 old2, u32 posLo, u32 posHi) {
     eq_at(what, "old", 0, s.old[0], old0);
     eq_at(what, "old", 1, s.old[1], old1);
     eq_at(what, "old", 2, s.old[2], old2);
@@ -107,7 +105,7 @@ void check_src_state(const char *what, const Src &s, s32 old0, s32 old1, s32 old
 // do_src2 steps 1.5 samples an output: output 0 steps to smpBase[1], output 1's carry two more, to f3 = the impulse
 // and f4 = smpBase[3], so output 2 is entry 0's f3 tap, 3329, output 3 (one step, the impulse in f2) entry 4's f2
 // tap, 26230, and output 3's carry steps it out. posHi ends at 240.
-void test_src_impulse(SrcFn fn, const char *what, const int (&at)[8], const s32 (&value)[8], int n, u32 posHi) {
+void test_src_impulse(SrcFn fn, const char* what, const int (&at)[8], const s32 (&value)[8], int n, u32 posHi) {
     static s32 smp[480];
     std::memset(smp, 0, sizeof smp);
     smp[2] = 32768;
@@ -127,9 +125,9 @@ void test_src_impulse(SrcFn fn, const char *what, const int (&at)[8], const s32 
 // INT32_MIN, 2^16 times the sum, exact: entries 0, 2 and 4 pass 2^31 and clamp, 6 gives +-2147287040. old is the last
 // three samples, 2^31 clamping to INT32_MAX. do_src1 steps 40 samples and do_src2 200, both multiples of 8, so posHi
 // ends at 0, as posLo does after 160 quarters.
-void test_src_constant(SrcFn fn, const char *what, s32 c, const s32 (&cycle)[4], s32 old) {
+void test_src_constant(SrcFn fn, const char* what, s32 c, const s32 (&cycle)[4], s32 old) {
     s32 smp[8];
-    for (s32 &x : smp)
+    for (s32& x : smp)
         x = c;
     Src s;
     run_src(fn, s, smp, c, c, c, 0, 0, 0x40000000u, 8, 0);
@@ -195,7 +193,7 @@ struct Pair {
     s32 a[160], b[160];
 };
 
-void check_crosstalk(const char *what, const Pair &p, const s32 (&a)[160], const s32 (&b)[160]) {
+void check_crosstalk(const char* what, const Pair& p, const s32 (&a)[160], const s32 (&b)[160]) {
     for (int i = 0; i < 160; ++i) {
         eq_at(what, "a", i, p.a[i], a[i]);
         eq_at(what, "b", i, p.b[i], b[i]);
@@ -248,20 +246,20 @@ void test_crosstalk() {
     // Full scale, start = end = 1: INT32_MAX is 2^31 as a single, so a' = 2^32 and b' = 2^31 * 1.2 clamp to INT32_MAX,
     // INT32_MIN in both to INT32_MIN, and INT32_MAX against INT32_MIN cancels to 0.
     const struct {
-        const char *what;
+        const char* what;
         s32 a, b, want;
     } full[3] = {
         {"DoCrossTalk INT32_MAX", kMax, kMax, kMax},
         {"DoCrossTalk INT32_MIN", kMin, kMin, kMin},
         {"DoCrossTalk INT32_MAX, INT32_MIN", kMax, kMin, 0},
     };
-    for (const auto &f : full) {
+    for (const auto& f : full) {
         Pair p;
         for (int i = 0; i < 160; ++i)
             p.a[i] = f.a, p.b[i] = f.b;
         DoCrossTalk(p.a, p.b, 1.0f, 1.0f);
         s32 want[160];
-        for (s32 &x : want)
+        for (s32& x : want)
             x = f.want;
         check_crosstalk(f.what, p, want, want);
     }
@@ -283,17 +281,17 @@ struct Reverb {
 const int kCombLength[3] = {3, 5, 7};
 const int kAllPassLength[3] = {2, 3, 4};
 
-void setup_reverb(Reverb &r, f32 coloration, f32 mix, f32 damping, f32 fb0, f32 fb1, f32 fb2, s32 preDelayFrames) {
+void setup_reverb(Reverb& r, f32 coloration, f32 mix, f32 damping, f32 fb0, f32 fb1, f32 fb2, s32 preDelayFrames) {
     std::memset(&r.rv, 0, sizeof r.rv);
     std::memset(r.comb, 0, sizeof r.comb);
     std::memset(r.allPass, 0, sizeof r.allPass);
     std::memset(r.preDelay, 0, sizeof r.preDelay);
     for (int j = 0; j < 3; ++j) {
-        SoundReverbDelay &c = r.rv.comb[3 + j];
+        SoundReverbDelay& c = r.rv.comb[3 + j];
         c.readOffset = 4;
         c.byteLength = 4 * kCombLength[j];
         c.samples = r.comb[j];
-        SoundReverbDelay &a = r.rv.allPass[3 + j];
+        SoundReverbDelay& a = r.rv.allPass[3 + j];
         a.readOffset = 4;
         a.byteLength = 4 * kAllPassLength[j];
         a.samples = r.allPass[j];
@@ -322,7 +320,7 @@ struct ReverbWant {
     f32 allPassLast[3];
 };
 
-void check_reverb(const char *what, const Reverb &r, const ReverbWant &w) {
+void check_reverb(const char* what, const Reverb& r, const ReverbWant& w) {
     for (int i = 0; i < 16; ++i)
         eq_at(what, "out", i, r.samples[i], w.head[i]);
     for (int i = 0; i < 4; ++i)
@@ -365,10 +363,15 @@ void test_reverb() {
         const ReverbWant w = {
             {300000, 0, -11250, -2812, 4921, 12480, 34057, 8514, 37284, -28928, -17779, -28632, -77400, -29475, -41617,
              14908},
-            911380, 20918634, {0, 0, 0, 0}, 0x1.8d68f4p-18f,
-            {combWrite[0], combWrite[1], combWrite[2]}, {combRead[0], combRead[1], combRead[2]},
+            911380,
+            20918634,
+            {0, 0, 0, 0},
+            0x1.8d68f4p-18f,
+            {combWrite[0], combWrite[1], combWrite[2]},
+            {combRead[0], combRead[1], combRead[2]},
             {0.0f, 0x1.ef2d24p-22f, 0.0f},
-            {allPassWrite[0], allPassWrite[1], allPassWrite[2]}, {allPassRead[0], allPassRead[1], allPassRead[2]},
+            {allPassWrite[0], allPassWrite[1], allPassWrite[2]},
+            {allPassRead[0], allPassRead[1], allPassRead[2]},
             {0x1.006b0cp-20f, 0x1.4da028p-16f, 0x1.b70266p-12f},
         };
         check_reverb("HandleReverb impulse", r, w);
@@ -376,15 +379,20 @@ void test_reverb() {
     // A constant 1000, the same reverb: output 0 is the dry 300, output 2 adds the first comb's 1000 as above, -11.25.
     {
         setup_reverb(r, 0.5f, 0.5f, 0.25f, 0.5f, 0.4f, 0.3f, 0);
-        for (s32 &x : r.samples)
+        for (s32& x : r.samples)
             x = 1000;
         HandleReverb(r.samples, &r.rv, 1);
         const ReverbWant w = {
             {300, 300, 288, 285, 290, 303, 337, 345, 383, 354, 336, 307, 230, 200, 159, 174},
-            124834, 11231849, {911, 911, 911, 911}, 0x1.fd8614p+10f,
-            {combWrite[0], combWrite[1], combWrite[2]}, {combRead[0], combRead[1], combRead[2]},
+            124834,
+            11231849,
+            {911, 911, 911, 911},
+            0x1.fd8614p+10f,
+            {combWrite[0], combWrite[1], combWrite[2]},
+            {combRead[0], combRead[1], combRead[2]},
             {0x1.f4p+10f, 0x1.a0aaaap+10f, 0x1.652492p+10f},
-            {allPassWrite[0], allPassWrite[1], allPassWrite[2]}, {allPassRead[0], allPassRead[1], allPassRead[2]},
+            {allPassWrite[0], allPassWrite[1], allPassWrite[2]},
+            {allPassRead[0], allPassRead[1], allPassRead[2]},
             {0x1.3e73ccp+13f, 0x1.3e73ccp+13f, 0x1.fd8614p+11f},
         };
         check_reverb("HandleReverb constant", r, w);
@@ -393,33 +401,47 @@ void test_reverb() {
     // feedback 0.9 in each comb. The wet signal swings past both ends: from output 20 on, 129 outputs clamp at the
     // input's end and 4 at the other; fctiwz's asymmetry makes the two sums differ by 133.
     const struct {
-        const char *what;
+        const char* what;
         s32 in;
         ReverbWant w;
         int atMax, atMin;
     } full[2] = {
-        {"HandleReverb INT32_MAX", kMax,
+        {"HandleReverb INT32_MAX",
+         kMax,
          {{0, 0, -48318384, -91804928, -106783624, -91273424, 55561316, 216703616, 514659392, 637864448, 700551360,
            678983680, 389774912, 68895904, -406499584, -798406656},
-          259644604139, 25942971995465, {kMax, kMax, kMax, kMax}, 0x1.4f1dcp+37f,
-          {combWrite[0], combWrite[1], combWrite[2]}, {combRead[0], combRead[1], combRead[2]},
+          259644604139,
+          25942971995465,
+          {kMax, kMax, kMax, kMax},
+          0x1.4f1dcp+37f,
+          {combWrite[0], combWrite[1], combWrite[2]},
+          {combRead[0], combRead[1], combRead[2]},
           {0x1.3ecc34p+34f, 0x1.35031ap+34f, 0x1.207cbep+34f},
-          {allPassWrite[0], allPassWrite[1], allPassWrite[2]}, {allPassRead[0], allPassRead[1], allPassRead[2]},
+          {allPassWrite[0], allPassWrite[1], allPassWrite[2]},
+          {allPassRead[0], allPassRead[1], allPassRead[2]},
           {0x1.c920bp+36f, 0x1.c62b7ep+36f, 0x1.4bb278p+38f}},
-         129, 4},
-        {"HandleReverb INT32_MIN", kMin,
+         129,
+         4},
+        {"HandleReverb INT32_MIN",
+         kMin,
          {{0, 0, 48318384, 91804928, 106783624, 91273424, -55561316, -216703616, -514659392, -637864448, -700551360,
            -678983680, -389774912, -68895904, 406499584, 798406656},
-          -259644604272, -25942972007806, {kMin, kMin, kMin, kMin}, -0x1.4f1dcp+37f,
-          {combWrite[0], combWrite[1], combWrite[2]}, {combRead[0], combRead[1], combRead[2]},
+          -259644604272,
+          -25942972007806,
+          {kMin, kMin, kMin, kMin},
+          -0x1.4f1dcp+37f,
+          {combWrite[0], combWrite[1], combWrite[2]},
+          {combRead[0], combRead[1], combRead[2]},
           {-0x1.3ecc34p+34f, -0x1.35031ap+34f, -0x1.207cbep+34f},
-          {allPassWrite[0], allPassWrite[1], allPassWrite[2]}, {allPassRead[0], allPassRead[1], allPassRead[2]},
+          {allPassWrite[0], allPassWrite[1], allPassWrite[2]},
+          {allPassRead[0], allPassRead[1], allPassRead[2]},
           {-0x1.c920bp+36f, -0x1.c62b7ep+36f, -0x1.4bb278p+38f}},
-         4, 129},
+         4,
+         129},
     };
-    for (const auto &f : full) {
+    for (const auto& f : full) {
         setup_reverb(r, 0.5f, 1.0f, 0.9f, 0.9f, 0.9f, 0.9f, 0);
-        for (s32 &x : r.samples)
+        for (s32& x : r.samples)
             x = f.in;
         HandleReverb(r.samples, &r.rv, 1);
         check_reverb(f.what, r, f.w);
@@ -446,10 +468,15 @@ void test_reverb() {
         const ReverbWant w = {
             {300000, 0, 0, -11250, -2812, 4921, 12480, 34057, 8514, 37284, -28928, -17779, -28632, -77400, -29475,
              -41617},
-            911380, 21530014, {0, 0, 0, 0}, 0x1.163a8cp-17f,
-            {combWrite[0], combWrite[1], combWrite[2]}, {combRead[0], combRead[1], combRead[2]},
+            911380,
+            21530014,
+            {0, 0, 0, 0},
+            0x1.163a8cp-17f,
+            {combWrite[0], combWrite[1], combWrite[2]},
+            {combRead[0], combRead[1], combRead[2]},
             {0x1.e848p-33f, 0.0f, 0.0f},
-            {allPassWrite[0], allPassWrite[1], allPassWrite[2]}, {allPassRead[0], allPassRead[1], allPassRead[2]},
+            {allPassWrite[0], allPassWrite[1], allPassWrite[2]},
+            {allPassRead[0], allPassRead[1], allPassRead[2]},
             {0x1.9e7662p-19f, 0x1.3651eap-16f, 0x1.06b88cp-11f},
         };
         check_reverb("HandleReverb predelay", r, w);
@@ -468,7 +495,7 @@ void test_reverb() {
 
 } // namespace
 
-void osp_asm::test_musyx() {
+void preburst_asm::test_musyx() {
     test_do_src();
     test_crosstalk();
     test_reverb();

@@ -1,4 +1,4 @@
-// Project OSP's MusyX (sonarlib's docs/kits-and-formats.md, "MusyX"): the decompilation's MusyX headers, as MusyX's
+// pre:burst's MusyX (sonarlib's docs/kits-and-formats.md, "MusyX"): the decompilation's MusyX headers, as MusyX's
 // units include them and compiled as they compile, as C++, checked against the layouts of sonarlib's kits/musyx,
 // which stands in for MusyX's hardware layer, by its layout_check.h. It only builds.
 #include "musyx/runtime/musyx_internal.h"

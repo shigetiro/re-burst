@@ -12,7 +12,7 @@
 
 namespace {
 
-using osp_asm::exact;
+using preburst_asm::exact;
 
 // The stack: three 3x4 matrices of 0x30 bytes, as the console's pushes step through them.
 float stack[3][12];
@@ -52,7 +52,7 @@ const float garbage[12] = {9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9};
 
 void test_identities() {
     set(stack[0], garbage);
-    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx*>(stack[0]);
     identity_current_matrix_ps();
     expect("identity_current_matrix_ps", stack[0], identity);
     expect_top("identity_current_matrix_ps top", stack[0]);
@@ -67,7 +67,7 @@ void test_identities() {
 
 void test_reorders() {
     set(stack[0], counting);
-    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx*>(stack[0]);
     reorder_current_matrix_ps();
     expect("reorder_current_matrix_ps", stack[0], counting_reordered);
     expect_top("reorder_current_matrix_ps top", stack[0]);
@@ -84,7 +84,7 @@ void test_translate() {
     // Each row's m3 becomes (m0 * x + m2 * z) + (m1 * y + m3 * 1): ps_mul, ps_madd, then ps_sum0 adds the lanes.
     // Row 0: (0.5 + 6) + (0.5 + 4) = 11; row 1: (2.5 + 14) + (1.5 + 8) = 26; row 2: (4.5 + 22) + (2.5 + 12) = 41.
     set(stack[0], counting);
-    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx*>(stack[0]);
     translate_current_matrix_ps(0.5f, 0.25f, 2.0f);
     expect("translate_current_matrix_ps", stack[0], {1, 2, 3, 11, 5, 6, 7, 26, 9, 10, 11, 41});
     expect_top("translate_current_matrix_ps top", stack[0]);
@@ -94,8 +94,7 @@ void test_translate() {
     // {2, 0, 0, -1}: (2^25 + 0) + (0 + -1) = 2^25 - 1, a tie between 2^25 - 2 and 2^25, to the even 2^25.
     set(stack[0], {1, 1, 1, 1, 0, 1, 0, 0.5f, 2, 0, 0, -1});
     translate_current_matrix_ps(16777216.0f, 1.0f, 0.0f);
-    expect("translate_current_matrix_ps lanes", stack[0],
-           {1, 1, 1, 16777218.0f, 0, 1, 0, 1.5f, 2, 0, 0, 33554432.0f});
+    expect("translate_current_matrix_ps lanes", stack[0], {1, 1, 1, 16777218.0f, 0, 1, 0, 1.5f, 2, 0, 0, 33554432.0f});
 
     // ps_madd's fused add. Row 0, {1, 0, 1 - 2^-15, 0}, x = 1 + 2^-23, z = 2^-24 * (1 + 2^-15): m2 * z is
     // 2^-24 * (1 - 2^-30) exactly, so (1 + 2^-23) + 2^-24 - 2^-54 lies just under the tie and rounds down to
@@ -122,7 +121,7 @@ void test_sin_cos() {
     // Row 1, (2, 4): (1 + -1.75, -3.5 + -0.5) = (-0.75, -4).
     // Row 2, (-3, 8): (2 + 2.625, -7 + 0.75) = (4.625, -6.25).
     set(stack[0], {7, 1, 0, 9, 3, 2, 4, 5, 6, -3, 8, 10});
-    current_matrix = reinterpret_cast<GC_Mtx *>(stack[0]);
+    current_matrix = reinterpret_cast<GC_Mtx*>(stack[0]);
     rotate_current_matrix_x_ps(0x1234);
     expect("rotate_current_matrix_x_ps", stack[0], {7, -0.875f, -0.25f, 9, 3, -0.75f, -4, 5, 6, 4.625f, -6.25f, 10});
     expect_top("rotate_current_matrix_x_ps top", stack[0]);
@@ -175,7 +174,7 @@ void test_vectors() {
 
 } // namespace
 
-void osp_asm::test_matrix_stack() {
+void preburst_asm::test_matrix_stack() {
     test_identities();
     test_reorders();
     test_translate();

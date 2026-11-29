@@ -2,11 +2,11 @@
 // The rules: one ordered table that decides, for each file of the disc, what the package holds of it. The first row
 // whose pattern matches a file decides; a file no row matches fails the import (import.cpp), and the rules test
 // (tests/import_test.cpp) checks every file of the release (importer/disc.txt) against them.
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <cstring>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -180,4 +180,4 @@ const char* kind_name(Kind kind) {
     return "?";
 }
 
-} // namespace osp_import
+} // namespace preburst_import

@@ -4,9 +4,9 @@
 
     python3 tests/sanitize.py <tree> [<sonarlib>]
 
-./osp sanitize runs it on build-asan/, the asan preset's tree, with the sonarlib checkout the tree builds. Each test
-runs on its own, so each report is the test's that made it, with the sanitizers recovering: a report does not stop the
-run, and a test fails only as it would unsanitized, or where the program crashed. The logs go to
+./preburst sanitize runs it on build-asan/, the asan preset's tree, with the sonarlib checkout the tree builds. Each
+test runs on its own, so each report is the test's that made it, with the sanitizers recovering: a report does not stop
+the run, and a test fails only as it would unsanitized, or where the program crashed. The logs go to
 <tree>/sanitize/<test>/, and <tree>/sanitize.txt lists one line per site and check: the check, the source line, the
 function, the access or the message, how many reports and the tests that made them. A site is the first frame of the
 stack outside the sanitizers' runtime and the host's headers and libraries, so a memset past a block's end names the

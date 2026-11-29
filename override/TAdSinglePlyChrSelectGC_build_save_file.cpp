@@ -5,7 +5,7 @@
 // one base (its data pooling). On the host the records are not neighbors, and the record's offsets read past
 // pso_character_card_filename. Retired, with build_default_save_file's and save_character_file's overrides, when the
 // decompilation names each record where it reads it, if CodeWarrior still pools them from that base. Found by
-// ./osp sanitize as reads past pso_character_card_filename.
+// ./preburst sanitize as reads past pso_character_card_filename.
 void TAdSinglePlyChrSelectGC::build_save_file() {
     CardSaveDescriptor f;
     memset(&f, 0, sizeof(f));

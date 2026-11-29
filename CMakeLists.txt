@@ -1,8 +1,8 @@
-# Project OSP: Phantasy Star Online Episode I & II Plus built natively from the pso-decomp decompilation on
+# pre:burst: Phantasy Star Online Episode I & II Plus built natively from the pso-decomp decompilation on
 # sonarlib (README.md; docs/architecture.md). The decompilation is the submodule decomp/, never edited; sonarlib is
 # fetched at the commit pinned below, or taken from a checkout given as SONARLIB_DIR.
 cmake_minimum_required(VERSION 3.28)
-project(osp LANGUAGES C CXX)
+project(preburst LANGUAGES C CXX)
 # No file of the port is a C++ module. From CMake 3.28 each C++20 file is scanned for one, which costs a step a file and
 # on Ninja 1.13.2 stops the build on an assertion over the scans' dependency files.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
@@ -17,365 +17,395 @@ FetchContent_Declare(sonarlib
     GIT_TAG e00ae2ee7e2c31aa761421994f5ebbbda4632e79
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
-# Where it came from, for the osp script's commands that run sl_port.
-file(REAL_PATH "${sonarlib_SOURCE_DIR}" OSP_SONARLIB_DIR)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${OSP_SONARLIB_DIR}")
+# Where it came from, for the preburst script's commands that run sl_port.
+file(REAL_PATH "${sonarlib_SOURCE_DIR}" PREBURST_SONARLIB_DIR)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${PREBURST_SONARLIB_DIR}")
 
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 # The host64 rewrite pass (sonarlib's tools/port/slport/host64.py): as the build runs, it widens the decompilation's
 # integers that hold addresses, and their casts, to the host's pointers. On by default on a 64-bit host; a 32-bit
-# target leaves it off (./osp build --no-host64 or -DOSP_HOST64=OFF).
+# target leaves it off (./preburst build --no-host64 or -DPREBURST_HOST64=OFF).
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(osp_host64_default ON)
+    set(preburst_host64_default ON)
 else()
-    set(osp_host64_default OFF)
+    set(preburst_host64_default OFF)
 endif()
-option(OSP_HOST64 "Widen the decompilation's 32-bit address slots to the host's pointers as the build runs"
-       ${osp_host64_default})
+option(PREBURST_HOST64 "Widen the decompilation's 32-bit address slots to the host's pointers as the build runs"
+       ${preburst_host64_default})
 # The layout rewrite pass (sonarlib's tools/port/slport/layout.py): it names the field where the decompilation reads a
 # structure at a raw offset of the console's layout, and the record where it allocates a size in the console's bytes,
 # so the host's compiler lays both out. Any host lays out classes apart from the console, so it is on by default
-# everywhere (./osp build --no-layout or -DOSP_LAYOUT=OFF leaves it off).
-option(OSP_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
+# everywhere (./preburst build --no-layout or -DPREBURST_LAYOUT=OFF leaves it off).
+option(PREBURST_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
 # The convert rewrite pass (sonarlib's tools/port/slport/convert.py): it converts each float the decompilation turns
 # into an unsigned 32-bit integer through CodeWarrior's runtime conversion, __cvt_fp2unsigned, and each it turns into a
 # signed or narrow integer through sl_fp_fctiwz_i32, the integer of the console's fctiwz, as the console's code did,
 # where the host's own conversion of a value out of the type's range is undefined. Each function's counts are proven
 # against the console's calls and fctiwz instructions in its object. Any host converts apart from the console, so it is
-# on by default everywhere (./osp build --no-convert or -DOSP_CONVERT=OFF leaves it off).
-option(OSP_CONVERT "Convert the decompilation's floats to integers as the console did" ON)
-set(OSP_REWRITE "")
-if(OSP_HOST64)
-    list(APPEND OSP_REWRITE host64)
+# on by default everywhere (./preburst build --no-convert or -DPREBURST_CONVERT=OFF leaves it off).
+option(PREBURST_CONVERT "Convert the decompilation's floats to integers as the console did" ON)
+set(PREBURST_REWRITE "")
+if(PREBURST_HOST64)
+    list(APPEND PREBURST_REWRITE host64)
 endif()
-if(OSP_LAYOUT)
-    list(APPEND OSP_REWRITE layout)
+if(PREBURST_LAYOUT)
+    list(APPEND PREBURST_REWRITE layout)
 endif()
-if(OSP_CONVERT)
-    list(APPEND OSP_REWRITE convert)
+if(PREBURST_CONVERT)
+    list(APPEND PREBURST_REWRITE convert)
 endif()
-sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
+sonar_port_read(PREFIX PREBURST PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${PREBURST_REWRITE})
 
 # MSL's units the port compiles: its math library, which the game's math calls instead of the host's under
 # sonar/legacy/libm.h's names, and rand.c, which the game's rand calls under sonar/legacy/libc.h's. All build as the
 # math library's units (SONAR_LEGACY_LIBM_UNIT), which changes nothing in rand.c. MSL's own headers come after the
 # game's.
-set(OSP_MSL_UNITS ${OSP_PORT_UNITS})
-list(FILTER OSP_MSL_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
-add_library(osp_msl OBJECT)
-sonar_decomp_add_units(osp_msl PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_MSL_UNITS})
-target_compile_definitions(osp_msl PRIVATE SONAR_LEGACY_LIBM_UNIT)
-target_include_directories(osp_msl PRIVATE ${OSP_PORT_INCLUDE_DIRS}
-                           "${OSP_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
-target_link_libraries(osp_msl PRIVATE sonar::legacy)
+set(PREBURST_MSL_UNITS ${PREBURST_PORT_UNITS})
+list(FILTER PREBURST_MSL_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
+add_library(preburst_msl OBJECT)
+sonar_decomp_add_units(preburst_msl PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_MSL_UNITS})
+target_compile_definitions(preburst_msl PRIVATE SONAR_LEGACY_LIBM_UNIT)
+target_include_directories(preburst_msl PRIVATE ${PREBURST_PORT_INCLUDE_DIRS}
+                           "${PREBURST_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
+target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
 # network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
 # keeping the copy clear the frame's seam reads and the viewport and projection their getters give back.
-add_library(osp_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
-target_include_directories(osp_seam PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_seam PRIVATE sonar::legacy)
-# The seams the game's overrides call (seam/osp_seam.h): the game's frame on the render module, its screen's draws on
-# the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
-# operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs
-# the game's main and records the phases it enters, and MusyX's sound groups, converted through kits/musyx before
-# MusyX's push. They call the game's main and MusyX's runtime, so they link only with the game.
-add_library(osp_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/new_delete.cpp
+add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
+target_include_directories(preburst_seam PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_seam PRIVATE sonar::legacy)
+# The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its screen's draws
+# on the Ninja kit and the textures they read through formats/gx's texture cache, the heap each block of the game's
+# operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which runs the
+# game's main and records the phases it enters, and MusyX's sound groups, converted through kits/musyx before MusyX's
+# push. They call the game's main and MusyX's runtime, so they link only with the game.
+add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/texture.c seam/heap.c seam/new_delete.cpp
             seam/boot.cpp seam/musyx.c)
-target_link_libraries(osp_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
+target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
-set(OSP_GAME_UNITS ${OSP_PORT_UNITS})
-list(FILTER OSP_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
-add_library(osp_game OBJECT)
-sonar_decomp_add_units(osp_game PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_GAME_UNITS})
-# seam/ for osp_seam.h, which the overrides of the seams' calls include.
-target_include_directories(osp_game PRIVATE ${OSP_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+set(PREBURST_GAME_UNITS ${PREBURST_PORT_UNITS})
+list(FILTER PREBURST_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
+add_library(preburst_game OBJECT)
+sonar_decomp_add_units(preburst_game PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_GAME_UNITS})
+# seam/ for preburst_seam.h, which the overrides of the seams' calls include.
+target_include_directories(preburst_game PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 # The Dolphin SDK's functions under their own names, from sonarlib's glue, MusyX's hardware layer under MusyX's, from
 # sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp (sonarlib's docs/kits-and-formats.md, "MusyX"
 # and "AVE-TCP").
-target_link_libraries(osp_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
+target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
 # own for the port's entry to call. Its header declares it too, so every game unit takes the name.
-target_compile_definitions(osp_game PRIVATE main=osp_game_main)
+target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
-# The program (adapter/osp_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits, mounts the
-# package ./osp import writes, and runs the game's main on a game thread. ./osp play runs it on the player's package.
-add_executable(osp_port adapter/osp_port.c)
-target_include_directories(osp_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(osp_port PRIVATE osp_game osp_seam osp_boot osp_msl sonar::legacy sonar::kit_dolphin_sdk
+# The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
+# mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
+# player's package.
+add_executable(preburst_port adapter/preburst_port.c)
+target_include_directories(preburst_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
+                      sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp)
-# The boot and the window's path run the package ./osp import writes (README.md), and are skipped without it, when
-# their scripts say so. The boot: osp_port --headless twice past the title, with tests/boot_input.txt's presses, the
-# same line both times. The window's path: osp_port --virtual, with the user directories under the build tree, on
-# SDL's offscreen video driver and dummy audio driver, through lavapipe's Vulkan, so nothing opens on the desktop and
+# The boot and the window's path run the package ./preburst import writes (README.md), and are skipped without it, when
+# their scripts say so. The boot: preburst_port --headless twice past the title, with tests/boot_input.txt's presses,
+# the same line both times. The window's path: preburst_port --virtual, with the user directories under the build tree,
+# on SDL's offscreen video driver and dummy audio driver, through lavapipe's Vulkan, so nothing opens on the desktop and
 # nothing plays; skipped without lavapipe too.
-set(OSP_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/osp.pkg" CACHE FILEPATH "The package the boot and window tests run")
-add_test(NAME osp_boot
-         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+set(PREBURST_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/preburst.pkg" CACHE FILEPATH
+    "The package the boot and window tests run")
+add_test(NAME preburst_boot
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
-set_tests_properties(osp_boot PROPERTIES SKIP_REGULAR_EXPRESSION "osp_boot: skipped, " TIMEOUT 1800)
-# The character maker: osp_port --headless twice through the maker to a character saved, with tests/menus_input.txt's
-# presses, the same line and card both times; and once to tick 3040, before the confirmation's press at retrace 6100,
-# whose card's PSO_CHARACTER the save then changed.
-add_test(NAME osp_maker
-         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+set_tests_properties(preburst_boot PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_boot: skipped, " TIMEOUT 1800)
+# The character maker: preburst_port --headless twice through the maker to a character saved, with
+# tests/menus_input.txt's presses, the same line and card both times; and once to tick 3040, before the confirmation's
+# press at retrace 6100, whose card's PSO_CHARACTER the save then changed.
+add_test(NAME preburst_maker
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=3200 -DBEFORE=3040
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/maker_test.cmake")
-set_tests_properties(osp_maker PROPERTIES SKIP_REGULAR_EXPRESSION "osp_maker: skipped, " TIMEOUT 1800)
-find_file(OSP_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
-if(NOT OSP_LAVAPIPE_ICD)
-    set(OSP_LAVAPIPE_ICD "")
+set_tests_properties(preburst_maker PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_maker: skipped, " TIMEOUT 1800)
+find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
+if(NOT PREBURST_LAVAPIPE_ICD)
+    set(PREBURST_LAVAPIPE_ICD "")
 endif()
-add_test(NAME osp_window
-         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
-                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/window" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}" -DTICKS=600
+add_test(NAME preburst_window
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/window" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DTICKS=600
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/window_test.cmake")
-set_tests_properties(osp_window PROPERTIES SKIP_REGULAR_EXPRESSION "osp_window: skipped, " TIMEOUT 900)
-# The title's goldens: osp_port --headless --goldens twice past the title, with tests/boot_input.txt's presses, on the
-# GPU sink through SDL's offscreen video driver and lavapipe's Vulkan: tests/goldens.scenes's logos, agreement, time
+set_tests_properties(preburst_window PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_window: skipped, " TIMEOUT 900)
+# The title's goldens: preburst_port --headless --goldens twice past the title, with tests/boot_input.txt's presses, on
+# the GPU sink through SDL's offscreen video driver and lavapipe's Vulkan: tests/goldens.scenes's logos, agreement, time
 # set and title, each picture the same both times and not the clear alone; skipped without the package or lavapipe.
-add_test(NAME osp_goldens
-         COMMAND "${CMAKE_COMMAND}" "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+add_test(NAME preburst_goldens
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens.scenes"
-                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
-set_tests_properties(osp_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "osp_goldens: skipped, " TIMEOUT 1800)
+set_tests_properties(preburst_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_goldens: skipped, " TIMEOUT 1800)
 # The menus' goldens: the same, with tests/menus_input.txt's presses past the title through the character maker:
 # tests/menus.scenes's title menu, game mode, character select, the maker's pages, its confirmation and the episode
 # select.
-add_test(NAME osp_menus
-         COMMAND "${CMAKE_COMMAND}" -DNAME=osp_menus "-DOSP_PORT=$<TARGET_FILE:osp_port>" "-DPACKAGE=${OSP_PACKAGE}"
+add_test(NAME preburst_menus
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_menus "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                 "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus_input.txt" -DTICKS=3200
                  "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus.scenes"
-                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/menus" "-DLAVAPIPE_ICD=${OSP_LAVAPIPE_ICD}"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/menus" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
-set_tests_properties(osp_menus PROPERTIES SKIP_REGULAR_EXPRESSION "osp_menus: skipped, " TIMEOUT 1800)
+set_tests_properties(preburst_menus PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_menus: skipped, " TIMEOUT 1800)
 
 enable_testing()
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
-set(OSP_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
-add_test(NAME osp_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" check)
-add_test(NAME osp_status COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" status)
+set(PREBURST_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
+add_test(NAME preburst_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
+         check)
+add_test(NAME preburst_status COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
+         status)
 # Each unit the port compiles preprocesses with its build command and reaches none of the decompilation's stand-ins
 # for the host's headers.
-add_test(NAME osp_headers COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" headers
+add_test(NAME preburst_headers COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
+         "${CMAKE_CURRENT_SOURCE_DIR}" headers
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
 # With the host64 pass, no unit, as it compiles from the build's tree, still converts an address through a 32-bit
 # integer (sonarlib's docs/porting.md, The host64 pass). Without it, the test is there but disabled.
-add_test(NAME osp_host64 COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" rewrite
+add_test(NAME preburst_host64 COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
+         rewrite
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" --pass host64 --check
          "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
-if(NOT OSP_HOST64)
-    set_tests_properties(osp_host64 PROPERTIES DISABLED TRUE)
+if(NOT PREBURST_HOST64)
+    set_tests_properties(preburst_host64 PROPERTIES DISABLED TRUE)
 endif()
 # With the layout pass, no cast of a variable's address to a larger type reads past the variable, but those port.toml's
 # [rewrite.layout] in_bounds names (sonarlib's docs/porting.md, The layout pass). With the convert pass, each function's
 # conversions found are the console's calls, but those [rewrite.convert] reviewed names (The convert pass). It reads the
 # build's rewrite cache, so after a build it parses nothing. Without either pass, the test is there but disabled.
-set(osp_rewrite_passes "")
-foreach(pass IN LISTS OSP_REWRITE)
-    list(APPEND osp_rewrite_passes --pass ${pass})
+set(preburst_rewrite_passes "")
+foreach(pass IN LISTS PREBURST_REWRITE)
+    list(APPEND preburst_rewrite_passes --pass ${pass})
 endforeach()
-add_test(NAME osp_rewrite_faults COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
-         rewrite --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" ${osp_rewrite_passes} --faults
+add_test(NAME preburst_rewrite_faults COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
+         "${CMAKE_CURRENT_SOURCE_DIR}"
+         rewrite --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" ${preburst_rewrite_passes} --faults
          "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
-if(NOT OSP_LAYOUT AND NOT OSP_CONVERT)
-    set_tests_properties(osp_rewrite_faults PROPERTIES DISABLED TRUE)
+if(NOT PREBURST_LAYOUT AND NOT PREBURST_CONVERT)
+    set_tests_properties(preburst_rewrite_faults PROPERTIES DISABLED TRUE)
 endif()
 # No object of MSL's the port compiles calls the host's math library.
-add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
-         "$<TARGET_OBJECTS:osp_msl>" COMMAND_EXPAND_LISTS)
-# The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run
-# as it starts; its functions whose results depend on the CPU's byte order give the console's
-# (tests/game_byte_order.cpp); those that format numbers through the host's C library give MSL's text
-# (tests/game_formats.cpp); its expressions whose order C leaves open take the console's (tests/game_order.cpp); its
-# operator new and delete take each block from the heap the seam picks and give it back there (tests/game_heap.cpp);
-# CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did (tests/game_adx.cpp); and the
-# game's PRS decoder, through the window the port gives each thread, reads what formats/prs reads and writes
-# (tests/game_prs.cpp). Each checks streams written by the test, and with the player's disc in decomp/orig/GPOE8P, the
-# disc's own files, read through formats/disc (tests/disc_image.cpp): three for ADX (osp_adx_disc) and all 53 PRS
-# files (osp_prs_disc), each skipped without it. With the disc too, the game's two Ninja relocators, with the port's
-# overrides, read each BML the importer converts as the console's bytes read (tests/game_ninja.cpp,
-# osp_ninja_bml_disc), and relocate_data_block_pointers each class's shape samples (osp_ninja_shapes_disc); formats/afs
-# writes each AFS archive of the disc again to its bytes, and read_ninja_chunk reads the maker's preview samples from
-# the archive the importer converts as the console's bytes read (osp_ninja_afs_disc).
-add_executable(osp_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp tests/game_order.cpp
+add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
+         "${CMAKE_CURRENT_SOURCE_DIR}" libm
+         "$<TARGET_OBJECTS:preburst_msl>" COMMAND_EXPAND_LISTS)
+# The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run as
+# it starts; its functions whose results depend on the CPU's byte order give the console's (tests/game_byte_order.cpp);
+# those that format numbers through the host's C library give MSL's text (tests/game_formats.cpp); its expressions whose
+# order C leaves open take the console's (tests/game_order.cpp); its operator new and delete take each block from the
+# heap the seam picks and give it back there (tests/game_heap.cpp); CRI's ADX middleware reads ADX streams and ACX
+# tables, big-endian, as the console did (tests/game_adx.cpp); and the game's PRS decoder, through the window the port
+# gives each thread, reads what formats/prs reads and writes (tests/game_prs.cpp). Each checks streams written by the
+# test, and with the player's disc in decomp/orig/GPOE8P, the disc's own files, read through formats/disc
+# (tests/disc_image.cpp): three for ADX (preburst_adx_disc) and all 53 PRS files (preburst_prs_disc), each skipped
+# without it. With the disc too, the game's two Ninja relocators, with the port's overrides, read each BML the importer
+# converts as the console's bytes read (tests/game_ninja.cpp, preburst_ninja_bml_disc), and relocate_data_block_pointers
+# each class's shape samples (preburst_ninja_shapes_disc); formats/afs writes each AFS archive of the disc again to its
+# bytes, and read_ninja_chunk reads the maker's preview samples from the archive the importer converts as the console's
+# bytes read (preburst_ninja_afs_disc).
+add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
+               tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/disc_image.cpp)
-target_include_directories(osp_game_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_game_test PRIVATE osp_game osp_seam osp_boot osp_msl sonar::legacy sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs osp_import_lib)
-add_test(NAME osp_link COMMAND osp_game_test)
-add_test(NAME osp_byte_order COMMAND osp_game_test byte_order)
-add_test(NAME osp_formats COMMAND osp_game_test formats)
-add_test(NAME osp_order COMMAND osp_game_test order)
-add_test(NAME osp_heap COMMAND osp_game_test heap)
-add_test(NAME osp_adx COMMAND osp_game_test adx)
-add_test(NAME osp_adx_disc COMMAND osp_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-set_tests_properties(osp_adx PROPERTIES TIMEOUT 60)
-add_test(NAME osp_prs COMMAND osp_game_test prs)
-add_test(NAME osp_prs_disc COMMAND osp_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-add_test(NAME osp_ninja_bml_disc COMMAND osp_game_test ninja_bml_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-add_test(NAME osp_ninja_shapes_disc COMMAND osp_game_test ninja_shapes_disc
+target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
+                      sonar::kit_dolphin_sdk
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
+                          preburst_import_lib)
+add_test(NAME preburst_link COMMAND preburst_game_test)
+add_test(NAME preburst_byte_order COMMAND preburst_game_test byte_order)
+add_test(NAME preburst_formats COMMAND preburst_game_test formats)
+add_test(NAME preburst_order COMMAND preburst_game_test order)
+add_test(NAME preburst_heap COMMAND preburst_game_test heap)
+add_test(NAME preburst_adx COMMAND preburst_game_test adx)
+add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
+add_test(NAME preburst_prs COMMAND preburst_game_test prs)
+add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_ninja_shapes_disc COMMAND preburst_game_test ninja_shapes_disc
                                             "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-add_test(NAME osp_ninja_afs_disc COMMAND osp_game_test ninja_afs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-set_tests_properties(osp_adx_disc osp_prs_disc osp_ninja_bml_disc osp_ninja_shapes_disc osp_ninja_afs_disc
+add_test(NAME preburst_ninja_afs_disc COMMAND preburst_game_test ninja_afs_disc
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
+                     preburst_ninja_afs_disc
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
-add_executable(osp_math tests/math_test.cpp)
-target_include_directories(osp_math PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_math PRIVATE osp_msl sonar::legacy)
-add_test(NAME osp_math COMMAND osp_math)
+add_executable(preburst_math tests/math_test.cpp)
+target_include_directories(preburst_math PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_math PRIVATE preburst_msl sonar::legacy)
+add_test(NAME preburst_math COMMAND preburst_math)
 # The Dolphin SDK on sonarlib's glue. The decompilation's SDK headers in one C unit with the glue's layout_check.h,
 # compiled by the test, so a layout that differs fails it.
-add_library(osp_sdk_layout OBJECT EXCLUDE_FROM_ALL tests/sdk_layout.c)
-target_include_directories(osp_sdk_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_sdk_layout PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
-add_test(NAME osp_sdk_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_sdk_layout)
+add_library(preburst_sdk_layout OBJECT EXCLUDE_FROM_ALL tests/sdk_layout.c)
+target_include_directories(preburst_sdk_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_sdk_layout PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+add_test(NAME preburst_sdk_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target preburst_sdk_layout)
 # The SDK's functions the game calls, through the decompilation's headers, linked against the glue and run.
-add_executable(osp_sdk_calls tests/sdk_calls.cpp)
-target_include_directories(osp_sdk_calls PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_compile_definitions(osp_sdk_calls PRIVATE OSP_SDK_CALLS_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_sdk_calls")
-target_link_libraries(osp_sdk_calls PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
-add_test(NAME osp_sdk_calls COMMAND osp_sdk_calls)
+add_executable(preburst_sdk_calls tests/sdk_calls.cpp)
+target_include_directories(preburst_sdk_calls PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_compile_definitions(preburst_sdk_calls PRIVATE
+                           PREBURST_SDK_CALLS_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_sdk_calls")
+target_link_libraries(preburst_sdk_calls PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+add_test(NAME preburst_sdk_calls COMMAND preburst_sdk_calls)
 # Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
-add_test(NAME osp_sdk_census COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" sdk
+add_test(NAME preburst_sdk_census COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
+         "${CMAKE_CURRENT_SOURCE_DIR}" sdk
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
 # MusyX on sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX"). The decompilation's MusyX headers in
 # one unit, compiled as MusyX's units are, as C++, with the kit's layout_check.h, so a layout that differs fails it.
-add_library(osp_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
-target_include_directories(osp_musyx_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_musyx_layout PRIVATE sonar::legacy sonar::kit_musyx)
-add_test(NAME osp_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_musyx_layout)
+add_library(preburst_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
+target_include_directories(preburst_musyx_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_musyx_layout PRIVATE sonar::legacy sonar::kit_musyx)
+add_test(NAME preburst_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
+         preburst_musyx_layout)
 # The network on sonarlib's kits/avetcp (sonarlib's docs/kits-and-formats.md, "AVE-TCP"). The decompilation's network
 # headers in one unit, compiled as the game's sockets are, as C++, with the kit's layout_check.h, so a layout that
 # differs fails it.
-add_library(osp_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
-target_include_directories(osp_avetcp_layout PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
-add_test(NAME osp_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target osp_avetcp_layout)
+add_library(preburst_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
+target_include_directories(preburst_avetcp_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
+add_test(NAME preburst_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
+         preburst_avetcp_layout)
 # The layout tests build in the build's own tree, which takes one build at a time.
-set_tests_properties(osp_sdk_layout osp_musyx_layout osp_avetcp_layout PROPERTIES RESOURCE_LOCK osp_build_tree)
+set_tests_properties(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_layout PROPERTIES RESOURCE_LOCK
+                     preburst_build_tree)
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
 # tests/net_rest_of_game.cpp stands in for the rest of the game they call.
-set(OSP_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
+set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
-add_library(osp_net_units OBJECT)
-sonar_decomp_add_units(osp_net_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_NET_UNITS})
-target_include_directories(osp_net_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
-add_executable(osp_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
-target_include_directories(osp_net PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_net PRIVATE osp_net_units sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
-add_test(NAME osp_net COMMAND osp_net)
+add_library(preburst_net_units OBJECT)
+sonar_decomp_add_units(preburst_net_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_NET_UNITS})
+target_include_directories(preburst_net_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
+add_executable(preburst_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
+target_include_directories(preburst_net PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_net PRIVATE preburst_net_units sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
+add_test(NAME preburst_net COMMAND preburst_net)
 # A host with no IPv4 address of its own has no network for the kit; the test says so and is skipped.
-set_tests_properties(osp_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+set_tests_properties(preburst_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
-set(OSP_MUSYX_UNITS ${OSP_PORT_UNITS})
-list(FILTER OSP_MUSYX_UNITS INCLUDE REGEX "^psov3/musyx/runtime/[^/]+$")
-add_library(osp_musyx_units OBJECT)
-sonar_decomp_add_units(osp_musyx_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_MUSYX_UNITS})
-target_include_directories(osp_musyx_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_musyx_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
-add_executable(osp_musyx tests/musyx_calls.cpp)
-target_include_directories(osp_musyx PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_musyx PRIVATE osp_musyx_units osp_msl sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
-add_test(NAME osp_musyx COMMAND osp_musyx)
+set(PREBURST_MUSYX_UNITS ${PREBURST_PORT_UNITS})
+list(FILTER PREBURST_MUSYX_UNITS INCLUDE REGEX "^psov3/musyx/runtime/[^/]+$")
+add_library(preburst_musyx_units OBJECT)
+sonar_decomp_add_units(preburst_musyx_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS
+                       ${PREBURST_MUSYX_UNITS})
+target_include_directories(preburst_musyx_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_musyx_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
+add_executable(preburst_musyx tests/musyx_calls.cpp)
+target_include_directories(preburst_musyx PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl sonar::legacy sonar::kit_dolphin_sdk
+                      sonar::kit_musyx)
+add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
 # modes, and a stub that logs once.
-add_executable(osp_gx_stubs tests/gx_stubs_test.cpp)
-target_include_directories(osp_gx_stubs PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_gx_stubs PRIVATE osp_seam sonar::legacy)
-add_test(NAME osp_gx_stubs COMMAND osp_gx_stubs)
+add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
+target_include_directories(preburst_gx_stubs PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam sonar::legacy)
+add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
-# section of its own, which osp_game cannot give without building all of it, linked with the unused sections dropped,
-# and each fallback called. Their overrides include the seams' header, whose functions only dropped sections call.
-set(OSP_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
+# section of its own, which preburst_game cannot give without building all of it, linked with the unused sections
+# dropped, and each fallback called. Their overrides include the seams' header, whose functions only dropped sections
+# call.
+set(PREBURST_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
     psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
     psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont
     psov3/pso/math/MatrixTranslate psov3/pso/system/MatrixStack psov3/pso/render/ChunkModelDraw
     psov3/pso/render/SceneFog psov3/pso/system/LaunchDol)
-add_library(osp_asm_units OBJECT)
-sonar_decomp_add_units(osp_asm_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_ASM_UNITS})
-target_include_directories(osp_asm_units PRIVATE ${OSP_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(osp_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
-target_compile_definitions(osp_asm_units PRIVATE main=osp_game_main)
-target_compile_options(osp_asm_units PRIVATE -ffunction-sections -fdata-sections)
-add_executable(osp_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp
+add_library(preburst_asm_units OBJECT)
+sonar_decomp_add_units(preburst_asm_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_ASM_UNITS})
+target_include_directories(preburst_asm_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_link_libraries(preburst_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+target_compile_definitions(preburst_asm_units PRIVATE main=preburst_game_main)
+target_compile_options(preburst_asm_units PRIVATE -ffunction-sections -fdata-sections)
+add_executable(preburst_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp
                tests/asm/matrix_node.cpp tests/asm/chunk.cpp)
-target_include_directories(osp_asm PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_asm PRIVATE osp_asm_units sonar::legacy sonar::kit_dolphin_sdk)
-target_link_options(osp_asm PRIVATE -Wl,--gc-sections)
-add_test(NAME osp_asm COMMAND osp_asm)
+target_include_directories(preburst_asm PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_asm PRIVATE preburst_asm_units sonar::legacy sonar::kit_dolphin_sdk)
+target_link_options(preburst_asm PRIVATE -Wl,--gc-sections)
+add_test(NAME preburst_asm COMMAND preburst_asm)
 
-# osp-import, the port's importer (importer/; docs/architecture.md, The importer): the player's disc into the package
-# the game reads, through sonar::import, in a library the tests link too. The release it reads, importer/disc.txt, is
-# in the program as text.
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt" osp_release_text)
+# preburst-import, the port's importer (importer/; docs/architecture.md, The importer): the player's disc into the
+# package the game reads, through sonar::import, in a library the tests link too. The release it reads,
+# importer/disc.txt, is in the program as text.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt" preburst_release_text)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp"
-     CONTENT "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace osp_import {\nextern const char release_text[];\nconst char release_text[] = R\"osp(@osp_release_text@)osp\";\n} // namespace osp_import\n"
+     CONTENT
+         "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace preburst_import {\nextern const char release_text[];\nconst char release_text[] = R\"preburst(@preburst_release_text@)preburst\";\n} // namespace preburst_import\n"
      @ONLY)
-add_library(osp_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp importer/cipher.cpp
+add_library(preburst_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp
+            importer/cipher.cpp
             importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/ninja.cpp importer/bml.cpp
             importer/afs.cpp importer/integrity.cpp importer/import.cpp
             "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
-target_include_directories(osp_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
-target_include_directories(osp_import_lib PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_compile_features(osp_import_lib PUBLIC cxx_std_20)
-target_link_libraries(osp_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja sonar::core)
+target_include_directories(preburst_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
+target_include_directories(preburst_import_lib PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_compile_features(preburst_import_lib PUBLIC cxx_std_20)
+target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja
+                      sonar::core)
 # The console layouts of the structures it converts, against the game's own types, which the decompilation's headers
 # declare, and the roots the game reads as untyped pointers (importer/walk_roots.h).
-sonar_add_schema(osp_import_lib importer/osp.schema PREFIX osp LANGUAGE CXX
+sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LANGUAGE CXX
                  INCLUDES pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
                           pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
                           pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h pso/render/GinjaMaterialState.h
                           walk_roots.h)
 # The headers come from the rewritten tree when a rewrite pass is on.
-if(TARGET OSP_rewrite)
-    add_dependencies(osp_import_lib OSP_rewrite)
+if(TARGET PREBURST_rewrite)
+    add_dependencies(preburst_import_lib PREBURST_rewrite)
 endif()
-add_executable(osp-import importer/main.cpp)
-target_link_libraries(osp-import PRIVATE osp_import_lib)
-# The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled as
-# the game's are, each function in a section of its own, and linked with those the tests do not call dropped.
-set(OSP_IMPORT_UNITS psov3/pso/system/SubtractiveRng psov3/pso/ui/frontend/OpeningMovie)
-add_library(osp_import_units OBJECT)
-sonar_decomp_add_units(osp_import_units PREFIX OSP ROOT "${OSP_DECOMP_ROOT}" UNITS ${OSP_IMPORT_UNITS})
-target_include_directories(osp_import_units PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_import_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
-target_compile_definitions(osp_import_units PRIVATE main=osp_game_main)
-target_compile_options(osp_import_units PRIVATE -ffunction-sections -fdata-sections)
-add_executable(osp_import_test tests/import_test.cpp tests/import_game.cpp)
-target_include_directories(osp_import_test PRIVATE ${OSP_PORT_INCLUDE_DIRS})
-target_link_libraries(osp_import_test PRIVATE osp_import_lib osp_import_units sonar::legacy sonar::kit_dolphin_sdk)
-target_link_options(osp_import_test PRIVATE -Wl,--gc-sections)
+add_executable(preburst-import importer/main.cpp)
+target_link_libraries(preburst-import PRIVATE preburst_import_lib)
+# The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled
+# as the game's are, each function in a section of its own, and linked with those the tests do not call dropped.
+set(PREBURST_IMPORT_UNITS psov3/pso/system/SubtractiveRng psov3/pso/ui/frontend/OpeningMovie)
+add_library(preburst_import_units OBJECT)
+sonar_decomp_add_units(preburst_import_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS
+                       ${PREBURST_IMPORT_UNITS})
+target_include_directories(preburst_import_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_import_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
+target_compile_definitions(preburst_import_units PRIVATE main=preburst_game_main)
+target_compile_options(preburst_import_units PRIVATE -ffunction-sections -fdata-sections)
+add_executable(preburst_import_test tests/import_test.cpp tests/import_game.cpp)
+target_include_directories(preburst_import_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+target_link_libraries(preburst_import_test PRIVATE preburst_import_lib preburst_import_units sonar::legacy
+                      sonar::kit_dolphin_sdk)
+target_link_options(preburst_import_test PRIVATE -Wl,--gc-sections)
 # Rule matching, each converter and layer on inputs built by the test, and the import's refusals on discs it builds.
-add_test(NAME osp_import_units COMMAND osp_import_test units "${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_import_units")
+add_test(NAME preburst_import_units COMMAND preburst_import_test units
+         "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_import_units")
 # Every file of the release decided by a row and every row deciding one, and the integrity list the game's table.
-add_test(NAME osp_import_rules COMMAND osp_import_test rules)
+add_test(NAME preburst_import_rules COMMAND preburst_import_test rules)
 # The importer's cipher against the game's SubtractiveRng.
-add_test(NAME osp_import_cipher COMMAND osp_import_test cipher)
+add_test(NAME preburst_import_cipher COMMAND preburst_import_test cipher)
 # The player's disc imported twice into packages in the build's tree, and the packages read back; skipped (77) when
 # decomp/orig/GPOE8P holds no image.
-add_test(NAME osp_import_disc COMMAND osp_import_test disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P"
-         "${CMAKE_CURRENT_BINARY_DIR}/tmp/osp_import_disc")
-set_tests_properties(osp_import_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
+add_test(NAME preburst_import_disc COMMAND preburst_import_test disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P"
+         "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_import_disc")
+set_tests_properties(preburst_import_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 # The disc's Ninja and Ginja models, relocated as the game's loaders relocate them, the .rel files by the importer's
 # reader, compiled by sonarlib's Ninja kit, with what each compile leaves out printed (tests/ninja_disc.cpp); skipped
 # (77) when decomp/orig/GPOE8P holds no image.
-add_executable(osp_ninja_disc tests/ninja_disc.cpp tests/disc_image.cpp)
-target_link_libraries(osp_ninja_disc PRIVATE osp_import_lib sonar::kit_ninja sonar::fmt_disc)
-add_test(NAME osp_ninja_disc COMMAND osp_ninja_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
-set_tests_properties(osp_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
-add_test(NAME osp_import_help COMMAND osp-import --help)
-set_tests_properties(osp_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: osp-import")
+add_executable(preburst_ninja_disc tests/ninja_disc.cpp tests/disc_image.cpp)
+target_link_libraries(preburst_ninja_disc PRIVATE preburst_import_lib sonar::kit_ninja sonar::fmt_disc)
+add_test(NAME preburst_ninja_disc COMMAND preburst_ninja_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+set_tests_properties(preburst_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+add_test(NAME preburst_import_help COMMAND preburst-import --help)
+set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
-sonar_add_schema_check(osp_import_schema importer/osp.schema TARGET osp_import_test)
+sonar_add_schema_check(preburst_import_schema importer/preburst.schema TARGET preburst_import_test)

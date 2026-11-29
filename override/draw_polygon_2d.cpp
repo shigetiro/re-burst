@@ -2,7 +2,7 @@
 // A 2D polygon, filled as a fan or outlined: the game's lines, its vertices drawn on the screen's seam (seam/screen.c).
 // The console reads each point's color word, and for a textured fan its texture coordinate from the same word, its
 // high half then its low half; the seam reads them by value, as the game wrote the word.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void draw_polygon_2d(NJS_POINT2COL *poly, s32 count, u32 flags, f32 depth) {
     ColorLineList tmp;
@@ -12,7 +12,7 @@ void draw_polygon_2d(NJS_POINT2COL *poly, s32 count, u32 flags, f32 depth) {
     NJS_POINT2 *pts;
     s32 i;
     NJS_COLOR *cols;
-    osp_screen_vertex *out;
+    preburst_screen_vertex *out;
     if (!(flags & 2)) {
         tmp.verts = v;
         tmp.colors = c;
@@ -39,16 +39,16 @@ void draw_polygon_2d(NJS_POINT2COL *poly, s32 count, u32 flags, f32 depth) {
     } else {
         setup_opaque_color_draw();
     }
-    out = osp_screen_begin(GX_TRIANGLEFAN, count);
+    out = preburst_screen_begin(GX_TRIANGLEFAN, count);
     pts = poly->p;
     cols = poly->col;
     for (i = 0; out != NULL && i < count; pts++, cols++, out++, i++) {
-        osp_screen_put(out, pts->x * depth, pts->y * depth, depth, cols->color, 0.0f, 0.0f);
+        preburst_screen_put(out, pts->x * depth, pts->y * depth, depth, cols->color, 0.0f, 0.0f);
         if (tex) {
             out->uv[0] = (f32)(s16)(cols->color >> 16) / 255.0f;
             out->uv[1] = (f32)(s16)cols->color / 255.0f;
         }
     }
-    osp_screen_end();
+    preburst_screen_end();
     draw_2d_stub();
 }

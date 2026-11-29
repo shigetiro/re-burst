@@ -1,4 +1,4 @@
-// Project OSP's math: the game's own MSL, osp_libm, through the SDK's <libc/math.h> as the game's code includes it,
+// pre:burst's math: the game's own MSL, preburst_libm, through the SDK's <libc/math.h> as the game's code includes it,
 // with sonar/legacy/libm.h forced in by sonar::legacy. The host's long double functions, which the header does not
 // rename, give the results to compare with.
 #include <libc/math.h>
@@ -41,7 +41,8 @@ void exact(const char* what, float got, float want) {
 }
 
 // Within 2 units in the last place of the host's long double result, rounded.
-template <typename T> void close_to(const char* what, T got, long double want) {
+template <typename T>
+void close_to(const char* what, T got, long double want) {
     const T rounded = static_cast<T>(want);
     const auto a = static_cast<int64_t>(bits_of(got));
     const auto b = static_cast<int64_t>(bits_of(rounded));
@@ -115,9 +116,9 @@ int main() {
     }
 
     if (failures != 0) {
-        std::printf("osp_math: %d failed\n", failures);
+        std::printf("preburst_math: %d failed\n", failures);
         return 1;
     }
-    std::printf("osp_math: passed\n");
+    std::printf("preburst_math: passed\n");
     return 0;
 }

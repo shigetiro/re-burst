@@ -2,12 +2,12 @@
 // The textured stages: one, the texture times the vertex color (GX_MODULATE), recorded for the draws (seam/screen.c).
 // No caller passes another count (pso-15's census): the game's lines for them stay on GX's stubs, which log when
 // reached, until step 17 draws a second stage.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void set_tev_stage_mode(s32 count) {
     s32 stages = count;
     if (stages == 1) {
-        osp_draw_textured(GX_TRUE);
+        preburst_draw_textured(GX_TRUE);
         return;
     }
     GXSetNumTevStages(stages);

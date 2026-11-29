@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The integrity record, osp/integrity.txt: what the game's integrity check (verify_game_file_integrity,
+// The integrity record, preburst/integrity.txt: what the game's integrity check (verify_game_file_integrity,
 // pso/ui/frontend/OpeningMovie.cpp:56) would have found on the player's disc, for the port's check to compare with
 // file_integrity_table as the game did. The package holds three of the files it checks by CRC not at all (rules.cpp,
 // later) and the fourth converted, so the record keeps their console sizes and CRCs.
@@ -10,13 +10,14 @@
 // the console's bytes, whose size is the console's: the seven movies, which are copies, so the import reads none of
 // them. crc is the CRC-32 the check computes, eight lower-case hexadecimal digits, for a file of at most 1,000,000
 // bytes, and "-" for the others, which the check sizes only.
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <cinttypes>
 
-namespace osp_import {
+namespace preburst_import {
 
-// file_integrity_table (OpeningMovie.cpp:35-47); osp_import_rules checks it against the game's, linked into the test.
+// file_integrity_table (OpeningMovie.cpp:35-47); preburst_import_rules checks it against the game's, linked into the
+// test.
 const IntegrityFile integrity_files[integrity_file_count] = {
     {"ending_normal.sfd", 0x75C7800, 0},
     {"psogc_j.sfd", 0x35FC7D8, 0},
@@ -47,7 +48,7 @@ uint32_t integrity_crc(const uint8_t* data, size_t size) {
 sl_result convert_integrity(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     std::string text =
         "# What the game's integrity check (verify_game_file_integrity) would find on the disc:\n"
-        "# file, console size or \"package\", and CRC-32 or \"-\" (osp-import, importer/integrity.cpp).\n";
+        "# file, console size or \"package\", and CRC-32 or \"-\" (preburst-import, importer/integrity.cpp).\n";
     size_t input = 0;
     for (const IntegrityFile& file : integrity_files) {
         char line[96];
@@ -65,4 +66,4 @@ sl_result convert_integrity(void* user, const void* const* inputs, const size_t*
     return sl_import_write(out, text.data(), text.size());
 }
 
-} // namespace osp_import
+} // namespace preburst_import

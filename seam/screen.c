@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The game's screen draws on sonarlib's Ninja kit (kits/ninja/screen.h): the 2D the game draws straight to GX, its
 // sprites, fades, windows, text and lines. The overrides of the game's draws keep the game's arithmetic and hand the
-// vertices they wrote to GX here (osp_screen_begin and osp_screen_end), and the overrides of its GX state calls hand
-// the state (osp_draw_*). This is the only file that calls the kit.
+// vertices they wrote to GX here (preburst_screen_begin and preburst_screen_end), and the overrides of its GX state
+// calls hand the state (preburst_draw_*). This is the only file that calls the kit.
 //
 // The kit's object and the textures' cache live until the program ends, by _Exit, with the render module, which never
 // stops before it.
-#include "osp_seam.h"
-#include "osp_seam_internal.h"
+#include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include <sonar/fmt/gx/material.h>
 #include <sonar/kit/ninja/screen.h>
@@ -19,14 +19,15 @@
 #include <string.h>
 
 // The game writes the kit's vertices.
-_Static_assert(sizeof(osp_screen_vertex) == sizeof(sl_ninja_screen_vertex), "a vertex is the kit's");
-_Static_assert(offsetof(osp_screen_vertex, color) == offsetof(sl_ninja_screen_vertex, color), "a vertex is the kit's");
-_Static_assert(offsetof(osp_screen_vertex, uv) == offsetof(sl_ninja_screen_vertex, uv), "a vertex is the kit's");
+_Static_assert(sizeof(preburst_screen_vertex) == sizeof(sl_ninja_screen_vertex), "a vertex is the kit's");
+_Static_assert(offsetof(preburst_screen_vertex, color) == offsetof(sl_ninja_screen_vertex, color),
+               "a vertex is the kit's");
+_Static_assert(offsetof(preburst_screen_vertex, uv) == offsetof(sl_ninja_screen_vertex, uv), "a vertex is the kit's");
 
 // The game's EFB, 640 x 480 in each render mode it sets.
 enum { frame_width = 640, frame_height = 480 };
 
-// The draws' state, GXInit's until the game sets it (osp_seam.h).
+// The draws' state, GXInit's until the game sets it (preburst_seam.h).
 static sl_ninja_screen_state state = {
     SL_SIZE(sl_ninja_screen_state),
     .position = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}},
@@ -58,22 +59,23 @@ static uint64_t dropped, untextured;
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 
-void osp_draw_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op) {
+void preburst_draw_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op) {
     state.blend_mode = (uint8_t)mode;
     state.blend_source = (uint8_t)source;
     state.blend_destination = (uint8_t)destination;
     state.logic_op = (uint8_t)logic_op;
 }
 
-void osp_draw_depth(int32_t test, int32_t compare, int32_t write) {
+void preburst_draw_depth(int32_t test, int32_t compare, int32_t write) {
     state.depth_test = test != 0;
     state.depth_compare = (uint8_t)compare;
     state.depth_write = write != 0;
 }
 
-void osp_draw_early_depth(int32_t early) { state.early_depth = early != 0; }
+void preburst_draw_early_depth(int32_t early) { state.early_depth = early != 0; }
 
-void osp_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1, int32_t reference1) {
+void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
+                                 int32_t reference1) {
     state.alpha_compare[0] = (uint8_t)compare0;
     state.alpha_reference[0] = (uint8_t)reference0;
     state.alpha_op = (uint8_t)op;
@@ -81,29 +83,31 @@ void osp_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, in
     state.alpha_reference[1] = (uint8_t)reference1;
 }
 
-void osp_draw_cull(int32_t mode) { state.cull = (uint8_t)mode; }
+void preburst_draw_cull(int32_t mode) { state.cull = (uint8_t)mode; }
 
-void osp_draw_viewport(float left, float top, float width, float height, float near_z, float far_z) {
+void preburst_draw_viewport(float left, float top, float width, float height, float near_z, float far_z) {
     state.viewport = (sl_viewport){left, top, width, height, near_z, far_z};
 }
 
-void osp_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height) {
+void preburst_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height) {
     state.scissor = (sl_rect){(int32_t)left, (int32_t)top, width, height};
 }
 
-void osp_draw_scissor_offset(int32_t x, int32_t y) {
+void preburst_draw_scissor_offset(int32_t x, int32_t y) {
     state.scissor_offset_x = x;
     state.scissor_offset_y = y;
 }
 
-void osp_draw_position_matrix(const float matrix[3][4]) { memcpy(state.position.m, matrix, sizeof state.position.m); }
+void preburst_draw_position_matrix(const float matrix[3][4]) {
+    memcpy(state.position.m, matrix, sizeof state.position.m);
+}
 
-void osp_draw_projection(const float matrix[4][4], int32_t orthographic) {
+void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     memcpy(state.projection.m, matrix, sizeof state.projection.m);
     state.orthographic = orthographic != 0;
 }
 
-void osp_draw_textured(int32_t on) { textured = on != 0; }
+void preburst_draw_textured(int32_t on) { textured = on != 0; }
 
 // --- The draws ----------------------------------------------------------------------------------------------------
 
@@ -120,21 +124,21 @@ static int primitive_of(int32_t gx) {
     }
 }
 
-osp_screen_vertex* osp_screen_begin(int32_t gx_primitive, uint32_t count) {
+preburst_screen_vertex* preburst_screen_begin(int32_t gx_primitive, uint32_t count) {
     open_count = 0;
     if (count == 0)
         return NULL;
     // A draw after the copy goes to the next frame, as GX's goes to the EFB the copy cleared, which the next copy
     // shows.
-    osp_frame_begin();
+    preburst_frame_begin();
     const int primitive = primitive_of(gx_primitive);
-    const char* why = primitive < 0              ? "a primitive GX does not take"
-                      : count > 65535            ? "more than 65535 vertices"
-                      : osp_frame_open() == NULL ? "the render module gave no frame"
-                                                 : NULL;
+    const char* why = primitive < 0                   ? "a primitive GX does not take"
+                      : count > 65535                 ? "more than 65535 vertices"
+                      : preburst_frame_open() == NULL ? "the render module gave no frame"
+                                                      : NULL;
     if (why != NULL) {
         if (dropped++ == 0)
-            SL_WARN("osp.screen", "a draw of %u vertices of primitive 0x%02x is dropped: %s", count,
+            SL_WARN("preburst.screen", "a draw of %u vertices of primitive 0x%02x is dropped: %s", count,
                     (unsigned)gx_primitive, why);
         return NULL;
     }
@@ -153,13 +157,13 @@ osp_screen_vertex* osp_screen_begin(int32_t gx_primitive, uint32_t count) {
     memset(vertices, 0, count * sizeof *vertices);
     open_count = count;
     open_primitive = (sl_ninja_screen_primitive)primitive;
-    return (osp_screen_vertex*)vertices;
+    return (preburst_screen_vertex*)vertices;
 }
 
-void osp_screen_end(void) {
+void preburst_screen_end(void) {
     const uint32_t count = open_count;
     open_count = 0;
-    sl_frame* frame = osp_frame_open();
+    sl_frame* frame = preburst_frame_open();
     if (count == 0 || frame == NULL)
         return;
     if (screen == NULL) {
@@ -172,28 +176,28 @@ void osp_screen_end(void) {
     }
     state.texture = (sl_texture){0};
     memset(&state.sampler, 0, sizeof state.sampler);
-    if (textured && (state.texture = osp_texture_bound(0, &state.sampler)).id == 0)
+    if (textured && (state.texture = preburst_texture_bound(0, &state.sampler)).id == 0)
         untextured++;
     const sl_result result = sl_ninja_screen_draw(screen, frame, &state, open_primitive, vertices, count);
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
-            SL_WARN("osp.screen", "a draw of %u vertices is dropped: %s", count, sl_result_string(result));
+            SL_WARN("preburst.screen", "a draw of %u vertices is dropped: %s", count, sl_result_string(result));
     }
 }
 
-void osp_screen_frame_end(void) {
+void preburst_screen_frame_end(void) {
     sl_ninja_screen_end_frame(screen);
-    osp_texture_frame_end();
+    preburst_texture_frame_end();
 }
 
-void osp_screen_get_counts(osp_screen_counts* out) {
+void preburst_screen_get_counts(preburst_screen_counts* out) {
     sl_ninja_screen_stats stats = {SL_SIZE(sl_ninja_screen_stats)};
     (void)sl_ninja_screen_get_stats(screen, &stats);
-    *out = (osp_screen_counts){.draws = stats.draws,
-                               .dropped = dropped,
-                               .refused = stats.refused,
-                               .runs = stats.runs,
-                               .views = stats.views,
-                               .untextured = untextured,
-                               .stale = osp_texture_stale()};
+    *out = (preburst_screen_counts){.draws = stats.draws,
+                                    .dropped = dropped,
+                                    .refused = stats.refused,
+                                    .runs = stats.runs,
+                                    .views = stats.views,
+                                    .untextured = untextured,
+                                    .stale = preburst_texture_stale()};
 }

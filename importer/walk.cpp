@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The converters of the game's relocatable trees: a file's data and relocation table read into slots, the tree laid out
-// again at the host's sizes by sonarlib's schema walker (sonar/import_walk.h) with the structures importer/osp.schema
-// describes, and the copy written in the game's own form in the host's order. Each pointer of the copy is then a
-// pointer-wide offset, and its slot a step of the same table, which the game's relocators add the base to
-// (MallocLoadFilePrc.cpp:1307-1339). Each file then holds what the game's code reads in place, as its own types lay
-// it out on the host.
-#include "osp_import.hpp"
+// again at the host's sizes by sonarlib's schema walker (sonar/import_walk.h) with the structures
+// importer/preburst.schema describes, and the copy written in the game's own form in the host's order. Each pointer of
+// the copy is then a pointer-wide offset, and its slot a step of the same table, which the game's relocators add the
+// base to (MallocLoadFilePrc.cpp:1307-1339). Each file then holds what the game's code reads in place, as its own types
+// lay it out on the host.
+#include "preburst_import.hpp"
 
-#include "osp.schema.h"
+#include "preburst.schema.h"
 
 #include <sonar/import_walk.h>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -98,16 +98,18 @@ constexpr sl_schema_target constant(sl_schema_target_kind kind, const sl_schema_
 }
 
 // PlyLevelTbl.cpt's root: a pointer to the 12 classes' pointers, each to the rows of 200 levels, as
-// get_ply_level_table_row reads it (PlayerClassParams.cpp:279-282; osp.schema, PlayerLevelTableRow).
-constexpr sl_schema_target level_rows = constant(SL_SCHEMA_TARGET_STRUCT, &osp_PlayerLevelTableRow_type, 200, nullptr);
+// get_ply_level_table_row reads it (PlayerClassParams.cpp:279-282; preburst.schema, PlayerLevelTableRow).
+constexpr sl_schema_target level_rows =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_PlayerLevelTableRow_type, 200, nullptr);
 constexpr sl_schema_target level_classes = constant(SL_SCHEMA_TARGET_PTR, nullptr, 12, &level_rows);
 constexpr sl_schema_target level_table = constant(SL_SCHEMA_TARGET_PTR, nullptr, 1, &level_classes);
 
-// A text pair's root, which load_text_resource_pair returns (osp.schema, TextResourceRoot).
-constexpr sl_schema_target text_root = constant(SL_SCHEMA_TARGET_STRUCT, &osp_TextResourceRoot_type, 1, nullptr);
+// A text pair's root, which load_text_resource_pair returns (preburst.schema, TextResourceRoot).
+constexpr sl_schema_target text_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextResourceRoot_type, 1, nullptr);
 
-// AdDrawLineTask.prs's root: its 24 line groups (osp.schema, DrawLineGroup).
-constexpr sl_schema_target draw_line_groups = constant(SL_SCHEMA_TARGET_STRUCT, &osp_DrawLineGroup_type, 24, nullptr);
+// AdDrawLineTask.prs's root: its 24 line groups (preburst.schema, DrawLineGroup).
+constexpr sl_schema_target draw_line_groups =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_DrawLineGroup_type, 24, nullptr);
 
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
@@ -196,4 +198,4 @@ sl_result convert_draw_line_groups(void* user, const void* const* inputs, const 
     return sl_import_write(out, encoded.data(), encoded.size());
 }
 
-} // namespace osp_import
+} // namespace preburst_import

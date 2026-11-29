@@ -11,7 +11,7 @@ namespace {
 
 int failures = 0;
 
-void check(bool ok, const char *what, int line) {
+void check(bool ok, const char* what, int line) {
     if (!ok) {
         ++failures;
         std::printf("game_formats.cpp:%d: %s\n", line, what);
@@ -19,7 +19,7 @@ void check(bool ok, const char *what, int line) {
 }
 #define CHECK(x) check((x), #x, __LINE__)
 
-bool is(const char *text, const char *want) { return std::strcmp(text, want) == 0; }
+bool is(const char* text, const char* want) { return std::strcmp(text, want) == 0; }
 
 // The typed decimal in eight hex digits; a number past 32 bits wraps, as MSL's scanf wraps it.
 void typed_serial() {
@@ -46,10 +46,10 @@ void saved_serial() {
 
 } // namespace
 
-int osp_check_formats() {
+int preburst_check_formats() {
     typed_serial();
     saved_serial();
     if (failures != 0)
-        std::printf("osp_formats: %d failed\n", failures);
+        std::printf("preburst_formats: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

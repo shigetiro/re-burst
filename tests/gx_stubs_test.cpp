@@ -1,4 +1,4 @@
-// Project OSP's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
+// pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
 // arithmetic against values worked by hand from its tiling, copy scaling, overscan and projection; the state its
 // getters give back; the render modes; and a stub that logs once.
 #include <dolphin/gx.h>
@@ -41,7 +41,7 @@ struct Records {
 
 void capture(void* user, const sl_log_record* record) {
     auto* records = static_cast<Records*>(user);
-    if (record->module == nullptr || std::strcmp(record->module, "osp.gx") != 0)
+    if (record->module == nullptr || std::strcmp(record->module, "preburst.gx") != 0)
         return;
     if (records->gx++ == 0)
         std::snprintf(records->first, sizeof records->first, "%s", record->message);
@@ -64,7 +64,7 @@ void logs_once() {
     GXGetTexBufferSize(8, 8, GX_TF_I8, GX_FALSE, 0);
     sl_log_set_console(1);
     sl_log_remove_sink(sink);
-    equal("records from osp.gx", (unsigned long)records.gx, 1ul);
+    equal("records from preburst.gx", (unsigned long)records.gx, 1ul);
     if (std::strstr(records.first, "GXSetCullMode") == nullptr) {
         ++failures;
         std::printf("the record does not name GXSetCullMode: %s\n", records.first);
@@ -75,8 +75,8 @@ void logs_once() {
 
 void tex_buffer_size() {
     // Without levels: whole tiles of 32 bytes, 64 for RGBA8.
-    equal("I4 30x20", GXGetTexBufferSize(30, 20, GX_TF_I4, GX_FALSE, 0), 4ul * 3 * 32);    // 8x8 tiles
-    equal("I8 30x10", GXGetTexBufferSize(30, 10, GX_TF_I8, GX_FALSE, 0), 4ul * 3 * 32);    // 8x4 tiles
+    equal("I4 30x20", GXGetTexBufferSize(30, 20, GX_TF_I4, GX_FALSE, 0), 4ul * 3 * 32);       // 8x8 tiles
+    equal("I8 30x10", GXGetTexBufferSize(30, 10, GX_TF_I8, GX_FALSE, 0), 4ul * 3 * 32);       // 8x4 tiles
     equal("RGB565 10x6", GXGetTexBufferSize(10, 6, GX_TF_RGB565, GX_FALSE, 0), 3ul * 2 * 32); // 4x4 tiles
     equal("RGBA8 10x6", GXGetTexBufferSize(10, 6, GX_TF_RGBA8, GX_FALSE, 0), 3ul * 2 * 64);
     equal("CMPR 64x64", GXGetTexBufferSize(64, 64, GX_TF_CMPR, GX_FALSE, 0), 8ul * 8 * 32);
@@ -111,8 +111,7 @@ void y_scale() {
 void check_mode(const char* what, const GXRenderModeObj& m, unsigned fb, unsigned efb, unsigned xfb, unsigned x,
                 unsigned y, unsigned w, unsigned h) {
     char name[96];
-    const unsigned long got[] = {m.fbWidth, m.efbHeight, m.xfbHeight, m.viXOrigin, m.viYOrigin, m.viWidth,
-                                 m.viHeight};
+    const unsigned long got[] = {m.fbWidth, m.efbHeight, m.xfbHeight, m.viXOrigin, m.viYOrigin, m.viWidth, m.viHeight};
     const unsigned long want[] = {fb, efb, xfb, x, y, w, h};
     const char* fields[] = {"fbWidth", "efbHeight", "xfbHeight", "viXOrigin", "viYOrigin", "viWidth", "viHeight"};
     for (int i = 0; i < 7; i++) {
@@ -262,6 +261,6 @@ int main() {
     render_modes();
     kept_state();
     if (failures == 0)
-        std::printf("osp_gx_stubs: passed\n");
+        std::printf("preburst_gx_stubs: passed\n");
     return failures != 0;
 }

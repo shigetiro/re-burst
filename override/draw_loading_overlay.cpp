@@ -4,7 +4,7 @@
 // order the console's linker placed them, as CodeWarrior's code reaches them from that one base (its data pooling): the
 // title at title_pulse_color_table, the icons at lobby_pulse_color_table and its element 4. On the host the tables are
 // not neighbors, and the record's offsets read past loading_texture_names. Retired when the decompilation names each
-// table where it draws it, if CodeWarrior still pools them from that base. Found by ./osp sanitize as reads past
+// table where it draws it, if CodeWarrior still pools them from that base. Found by ./preburst sanitize as reads past
 // loading_texture_names in draw_projected_quads and draw_projected_textured_strip.
 void draw_loading_overlay(void) {
     TCameraCtrl::restore_full_screen_view();

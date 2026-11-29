@@ -1,7 +1,7 @@
-# Runs osp_port's window from the package with its user directories under OUT_DIR/user, then with bad assignments and
-# options:
-#   cmake -DOSP_PORT=<osp_port> -DPACKAGE=<osp.pkg> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD> -DTICKS=<n>
-#         -P window_test.cmake
+# Runs preburst_port's window from the package with its user directories under OUT_DIR/user, then with bad assignments
+# and options:
+#   cmake -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD>
+#         -DTICKS=<n> -P window_test.cmake
 # Each run is a virtual window (--virtual), which shows nowhere, on SDL's offscreen video driver, through lavapipe's
 # Vulkan, with SDL's dummy audio driver: nothing opens on the desktop, the game's sound is mixed but not heard, and
 # --user-dir keeps the settings under OUT_DIR/user, never in the player's directories.
@@ -22,17 +22,17 @@
 # SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
-foreach(variable IN ITEMS OSP_PORT PACKAGE OUT_DIR TICKS)
+foreach(variable IN ITEMS PREBURST_PORT PACKAGE OUT_DIR TICKS)
     if("${${variable}}" STREQUAL "")
-        message(FATAL_ERROR "osp_window: ${variable} is not set")
+        message(FATAL_ERROR "preburst_window: ${variable} is not set")
     endif()
 endforeach()
 if(NOT EXISTS "${PACKAGE}")
-    message("osp_window: skipped, no package at ${PACKAGE}: ./osp import writes it")
+    message("preburst_window: skipped, no package at ${PACKAGE}: ./preburst import writes it")
     return()
 endif()
 if("${LAVAPIPE_ICD}" STREQUAL "")
-    message("osp_window: skipped, no lavapipe ICD for the offscreen driver's Vulkan")
+    message("preburst_window: skipped, no lavapipe ICD for the offscreen driver's Vulkan")
     return()
 endif()
 
@@ -40,11 +40,11 @@ set(user "${OUT_DIR}/user")
 set(settings "${user}/config/settings.toml")
 set(environment SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy "VK_DRIVER_FILES=${LAVAPIPE_ICD}")
 
-# Runs osp_port with the arguments given, setting result, output, errors (their last 4000 bytes), the settings line,
-# the end lines and their count, ticks and frames, and seconds, the run's time.
+# Runs preburst_port with the arguments given, setting result, output, errors (their last 4000 bytes), the settings
+# line, the end lines and their count, ticks and frames, and seconds, the run's time.
 macro(run_port)
     string(TIMESTAMP started "%s")
-    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${environment} "${OSP_PORT}" --package "${PACKAGE}" ${ARGN}
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${environment} "${PREBURST_PORT}" --package "${PACKAGE}" ${ARGN}
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 600)
     string(TIMESTAMP ended "%s")
     math(EXPR seconds "${ended} - ${started}")
@@ -53,12 +53,12 @@ macro(run_port)
         math(EXPR from "${length} - 4000")
         string(SUBSTRING "${errors}" ${from} -1 errors)
     endif()
-    string(REGEX MATCH "osp_port: settings [^\n]*" settings_line "${output}")
-    string(REGEX MATCHALL "osp: [^\n]*" line "${output}")
+    string(REGEX MATCH "preburst_port: settings [^\n]*" settings_line "${output}")
+    string(REGEX MATCHALL "preburst: [^\n]*" line "${output}")
     list(LENGTH line count)
     set(ticks "")
     set(frames "")
-    if(line MATCHES "^osp: ticks ([0-9]+) frames ([0-9]+) ")
+    if(line MATCHES "^preburst: ticks ([0-9]+) frames ([0-9]+) ")
         set(ticks "${CMAKE_MATCH_1}")
         set(frames "${CMAKE_MATCH_2}")
     endif()
@@ -73,33 +73,33 @@ file(SHA256 "${settings}" before)
 run_port(--virtual --ticks ${TICKS} --user-dir "${user}" --set sonar.video.render_scale=1)
 message("round trip: exit ${result}, ${seconds} s:\n${settings_line}\n${line}")
 if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR ticks STREQUAL "")
-    message(FATAL_ERROR "osp_window: the run did not exit 0 with one line:\n${output}${errors}")
+    message(FATAL_ERROR "preburst_window: the run did not exit 0 with one line:\n${output}${errors}")
 endif()
-if(NOT settings_line STREQUAL "osp_port: settings ${settings}")
-    message(FATAL_ERROR "osp_window: the settings line does not name ${settings}:\n${settings_line}")
+if(NOT settings_line STREQUAL "preburst_port: settings ${settings}")
+    message(FATAL_ERROR "preburst_window: the settings line does not name ${settings}:\n${settings_line}")
 endif()
 if(ticks LESS TICKS OR NOT frames GREATER 0)
-    message(FATAL_ERROR "osp_window: the line has fewer ticks than the limit or no frame submitted:\n${line}")
+    message(FATAL_ERROR "preburst_window: the line has fewer ticks than the limit or no frame submitted:\n${line}")
 endif()
-string(FIND "${errors}" "osp_port: cannot save the settings" at)
+string(FIND "${errors}" "preburst_port: cannot save the settings" at)
 if(NOT at EQUAL -1)
-    message(FATAL_ERROR "osp_window: a save of the settings failed:\n${errors}")
+    message(FATAL_ERROR "preburst_window: a save of the settings failed:\n${errors}")
 endif()
 file(SHA256 "${settings}" after)
 file(READ "${settings}" kept_text)
 message("unchanged settings: ${settings} sha256 ${before} before, ${after} after")
 if(NOT after STREQUAL before OR NOT kept_text STREQUAL written)
-    message(FATAL_ERROR "osp_window: a run that changed no setting rewrote the settings file:\n${kept_text}")
+    message(FATAL_ERROR "preburst_window: a run that changed no setting rewrote the settings file:\n${kept_text}")
 endif()
 
 # Bad assignments.
 file(REMOVE "${settings}")
 foreach(assignment IN ITEMS sonar.audio.volum=30 sonar.audio.volume=500)
     run_port(--virtual --ticks 60 --user-dir "${user}" --set ${assignment})
-    string(REGEX MATCH "osp_port: --set [^\n]*" named "${errors}")
+    string(REGEX MATCH "preburst_port: --set [^\n]*" named "${errors}")
     message("bad assignment: exit ${result}: ${named}")
-    if(NOT result EQUAL 2 OR NOT named MATCHES "^osp_port: --set ${assignment}: " OR NOT count EQUAL 0)
-        message(FATAL_ERROR "osp_window: --set ${assignment} did not exit 2 naming it:\n${output}${errors}")
+    if(NOT result EQUAL 2 OR NOT named MATCHES "^preburst_port: --set ${assignment}: " OR NOT count EQUAL 0)
+        message(FATAL_ERROR "preburst_window: --set ${assignment} did not exit 2 naming it:\n${output}${errors}")
     endif()
 endforeach()
 
@@ -108,11 +108,11 @@ foreach(options IN ITEMS "--headless;--ticks;60;--virtual" "--headless;--ticks;6
                          "--headless;--ticks;60;--set;sonar.audio.volume=30" "--headless"
                          "--virtual;--ticks;60;--input-script;${OUT_DIR}/input.txt")
     run_port(${options})
-    string(FIND "${errors}" "usage: osp_port" at)
+    string(FIND "${errors}" "usage: preburst_port" at)
     string(REPLACE "${OUT_DIR}/" "" named "${options}")
     string(REPLACE ";" " " named "${named}")
     message("bad options: exit ${result}: ${named}")
     if(NOT result EQUAL 2 OR at EQUAL -1)
-        message(FATAL_ERROR "osp_window: ${named} did not exit 2 with the usage:\n${errors}")
+        message(FATAL_ERROR "preburst_window: ${named} did not exit 2 with the usage:\n${errors}")
     endif()
 endforeach()

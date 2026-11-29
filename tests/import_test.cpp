@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// osp-import's tests (CMakeLists.txt), one program in four modes:
+// preburst-import's tests (CMakeLists.txt), one program in four modes:
 //   units <work>          the rules' matching, the converters' registry, each converter and layer on inputs built
 //                         here, the converters run through sonar::import on discs built here, and the import's refusals
 //   rules                 the rules against the release's every file (importer/disc.txt), and the importer's integrity
@@ -9,7 +9,7 @@
 //                         exits 77 when <source> holds no image
 // <work> is a directory in the build's tree, emptied at the start and removed when the mode passes.
 #include "import_game.hpp"
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <sonar/endian.h>
 #include <sonar/fs.h>
@@ -26,7 +26,7 @@
 #include <utility>
 
 namespace fs = std::filesystem;
-using namespace osp_import;
+using namespace preburst_import;
 
 namespace {
 
@@ -191,7 +191,7 @@ bool start_fs(const fs::path& work) {
     desc.flags = SL_FS_INIT_NO_USER_MOUNT;
     const sl_result r = sl_fs_init(&desc);
     if (r != SL_OK)
-        std::printf("osp_import_test: sl_fs_init: %s\n", sl_result_string(r));
+        std::printf("preburst_import_test: sl_fs_init: %s\n", sl_result_string(r));
     return r == SL_OK;
 }
 
@@ -958,7 +958,7 @@ void text_pair_converters(const fs::path& work) {
     };
     pointer(page_table_at, pages_at);
     pointer(page_table_at + 4, pages_at + page_size);
-    data[keyboard_at] = 2; // page_count
+    data[keyboard_at] = 2;     // page_count
     data[keyboard_at + 1] = 5; // tab_width
     pointer(keyboard_at + 4, page_table_at);
     pointer(group0_at, 0);
@@ -1104,7 +1104,7 @@ void integrity_record(const fs::path& work) {
     std::vector<std::string> inputs;
     std::string want =
         "# What the game's integrity check (verify_game_file_integrity) would find on the disc:\n"
-        "# file, console size or \"package\", and CRC-32 or \"-\" (osp-import, importer/integrity.cpp).\n";
+        "# file, console size or \"package\", and CRC-32 or \"-\" (preburst-import, importer/integrity.cpp).\n";
     uint32_t seed = 20;
     for (const IntegrityFile& file : integrity_files) {
         if (file.size > integrity_crc_limit) {
@@ -1149,7 +1149,7 @@ void import_refusals(const fs::path& work) {
     const Files executables = {{"sys/main.dol", pattern(100, 1)}, {"PsoV3.dol", pattern(100, 2)}};
     std::string log = refused(work, "id", make_disc(work / "id-disc", "GPOJ8P", 0, 2, executables));
     CHECK(contains(log, "is the disc GPOJ8P, disc 0, revision 2; the importer reads GPOE8P, disc 0, revision 2"));
-    CHECK(contains(log, "osp-import: nothing written"));
+    CHECK(contains(log, "preburst-import: nothing written"));
     log = refused(work, "revision", make_disc(work / "revision-disc", "GPOE8P", 0, 1, executables));
     CHECK(contains(log, "is the disc GPOE8P, disc 0, revision 1;"));
     log = refused(work, "number", make_disc(work / "number-disc", "GPOE8P", 1, 2, executables));
@@ -1167,17 +1167,17 @@ void import_refusals(const fs::path& work) {
     files.emplace_back("particleentryzz.dat", pattern(0x98, 4));
     files.emplace_back("ADVR.adx", pattern(10, 5));
     log = refused(work, "hashes", make_disc(work / "hashes-disc", "GPOE8P", 0, 2, files));
-    CHECK(contains(log, "osp-import: sys/main.dol has the SHA-1 "));
+    CHECK(contains(log, "preburst-import: sys/main.dol has the SHA-1 "));
     CHECK(contains(log, ", not 5f74659ed8968974ad3d334c4f22843800357dfe, GPOE8P revision 2's"));
-    CHECK(contains(log, "osp-import: PsoV3.dol has the SHA-1 "));
-    CHECK(contains(log, "osp-import: particleentry.dat has the SHA-1 "));
-    CHECK(contains(log, "osp-import: particleentryzz.dat, SHA-1 "));
+    CHECK(contains(log, "preburst-import: PsoV3.dol has the SHA-1 "));
+    CHECK(contains(log, "preburst-import: particleentry.dat has the SHA-1 "));
+    CHECK(contains(log, "preburst-import: particleentryzz.dat, SHA-1 "));
     CHECK(contains(log, "is not a file of GPOE8P revision 2's, which the importer reads; it knows no such file"));
     CHECK(!contains(log, "ADVR.adx"));
     CHECK(contains(log, "nothing written"));
 
     log = refused(work, "missing", work / "no-such-disc");
-    CHECK(contains(log, "osp-import: cannot read the disc at "));
+    CHECK(contains(log, "preburst-import: cannot read the disc at "));
     fs::create_directories(work / "no-boot-disc/files");
     log = refused(work, "no-boot", work / "no-boot-disc");
     CHECK(contains(log, "cannot read the disc at "));
@@ -1193,7 +1193,7 @@ void import_refusals(const fs::path& work) {
     options.source = "x";
     options.package = "y";
     CHECK(!run_import(options).ok);
-    CHECK(contains(null_log.text(), "osp-import: a source, package and cache"));
+    CHECK(contains(null_log.text(), "preburst-import: a source, package and cache"));
 }
 
 int units(const fs::path& work) {
@@ -1299,9 +1299,9 @@ int rules_mode() {
     CHECK(never_read_rel == 79);
 
     // The importer's integrity list is the game's table, row by row.
-    REQUIRE_RET(osp_import_game::integrity_row_count() == integrity_file_count);
+    REQUIRE_RET(preburst_import_game::integrity_row_count() == integrity_file_count);
     for (size_t i = 0; i < integrity_file_count; ++i) {
-        const osp_import_game::IntegrityRow game = osp_import_game::integrity_row(i);
+        const preburst_import_game::IntegrityRow game = preburst_import_game::integrity_row(i);
         const IntegrityFile& own = integrity_files[i];
         CHECK(std::strcmp(game.file, own.file) == 0 && game.size == own.size && game.crc == own.crc);
         // The release's file has the table's size, so the disc passes the game's size check; one over the limit,
@@ -1351,7 +1351,7 @@ int cipher_mode() {
     for (uint32_t seed : seeds) {
         // Past four refills of the table, 55 samples each.
         uint32_t game[300];
-        osp_import_game::rng_samples(seed, game, 300);
+        preburst_import_game::rng_samples(seed, game, 300);
         Rng rng(seed);
         size_t differ = 0;
         for (uint32_t sample : game)
@@ -1361,7 +1361,7 @@ int cipher_mode() {
             Bytes own = pattern(size, seed);
             Bytes theirs = own;
             xor_words(own.data(), own.size(), seed);
-            osp_import_game::rng_xor(seed, theirs.data(), static_cast<int32_t>(theirs.size()));
+            preburst_import_game::rng_xor(seed, theirs.data(), static_cast<int32_t>(theirs.size()));
             CHECK(own == theirs);
         }
     }
@@ -1543,7 +1543,7 @@ void integrity(const Package& package, const Source& source) {
     }
     REQUIRE(lines.size() == integrity_file_count);
     for (size_t i = 0; i < integrity_file_count; ++i) {
-        const osp_import_game::IntegrityRow game = osp_import_game::integrity_row(i);
+        const preburst_import_game::IntegrityRow game = preburst_import_game::integrity_row(i);
         char want[96];
         if (game.size > integrity_crc_limit)
             std::snprintf(want, sizeof want, "%s package -", game.file);
@@ -1562,14 +1562,14 @@ void integrity(const Package& package, const Source& source) {
     // The game's own check on the disc's files finds nothing changed; a file of another CRC, or of another size, it
     // finds changed. A load that fails, it takes for no change, as the console's did.
     GameDisc disc{&source};
-    const osp_import_game::DiscReader reader{&GameDisc::size, &GameDisc::load, &disc};
+    const preburst_import_game::DiscReader reader{&GameDisc::size, &GameDisc::load, &disc};
     int32_t flag = -1;
-    CHECK(osp_import_game::verify_integrity(reader, &flag) == 0 && flag == 0);
+    CHECK(preburst_import_game::verify_integrity(reader, &flag) == 0 && flag == 0);
     disc.change_crc_of = "itemrt.gsl";
-    CHECK(osp_import_game::verify_integrity(reader, &flag) == 1 && flag == 1);
+    CHECK(preburst_import_game::verify_integrity(reader, &flag) == 1 && flag == 1);
     disc.change_crc_of = nullptr;
     disc.load_fails = true;
-    CHECK(osp_import_game::verify_integrity(reader, &flag) == 0 && flag == 0);
+    CHECK(preburst_import_game::verify_integrity(reader, &flag) == 0 && flag == 0);
     struct Shorter {
         static int32_t size(void* user, const char* file) {
             const int32_t size = GameDisc::size(user, file);
@@ -1577,8 +1577,8 @@ void integrity(const Package& package, const Source& source) {
         }
     };
     disc.load_fails = false;
-    const osp_import_game::DiscReader shorter{&Shorter::size, &GameDisc::load, &disc};
-    CHECK(osp_import_game::verify_integrity(shorter, &flag) == 1 && flag == 1);
+    const preburst_import_game::DiscReader shorter{&Shorter::size, &GameDisc::load, &disc};
+    CHECK(preburst_import_game::verify_integrity(shorter, &flag) == 1 && flag == 1);
 }
 
 // The layers under the relocatable files' converters, on the disc's files: each deciphers and decodes, its relocations
@@ -1719,7 +1719,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
     std::string why;
     const fs::path image = find_image(source_arg, why);
     if (image.empty()) {
-        std::printf("osp_import_disc: no disc to import (%s); skipped\n", why.c_str());
+        std::printf("preburst_import_disc: no disc to import (%s); skipped\n", why.c_str());
         return 77;
     }
     if (!start_fs(work))
@@ -1728,7 +1728,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
     {
         const Source source(image, work);
         if (source.result() != SL_OK) {
-            std::printf("osp_import_disc: cannot read %s: %s\n", image_path.c_str(), sl_result_string(source.result()));
+            std::printf("preburst_import_disc: cannot read %s: %s\n", image_path.c_str(),
+                        sl_result_string(source.result()));
             sl_fs_shutdown();
             return 1;
         }
@@ -1750,9 +1751,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 if (converter.convert == nullptr)
                     CHECK(contains(text, std::string("its converter, ") + converter.recipe + ", is not written yet"));
             }
-            CHECK(contains(text, "osp-import: Effect_nt.rel: its converter, rel.njs_object, is not written yet; it "
-                                 "waits for step 17, which compiles Ninja's models into core models at import "
-                                 "(--leave-out-unconverted"));
+            CHECK(contains(text,
+                           "preburst-import: Effect_nt.rel: its converter, rel.njs_object, is not written yet; it "
+                           "waits for step 17, which compiles Ninja's models into core models at import "
+                           "(--leave-out-unconverted"));
             CHECK(!fs::exists(refused_package));
         }
 
@@ -1841,11 +1843,11 @@ int main(int argc, char** argv) {
         fs::create_directories(work);
         result = disc_mode(argv[2], work);
     } else {
-        std::fprintf(stderr, "usage: osp_import_test units <work> | rules | cipher | disc <source> <work>\n");
+        std::fprintf(stderr, "usage: preburst_import_test units <work> | rules | cipher | disc <source> <work>\n");
         return 2;
     }
     if (result == 0 && failures != 0) {
-        std::printf("osp_import_test %s: %d failed\n", mode.c_str(), failures);
+        std::printf("preburst_import_test %s: %d failed\n", mode.c_str(), failures);
         result = 1;
     }
     // A mode that passes leaves nothing behind it; one that fails keeps its work for a look.

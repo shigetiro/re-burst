@@ -1,9 +1,9 @@
-# Project OSP's manifest: Phantasy Star Online Episode I & II Plus from the decompilation in decomp/, which the port
+# pre:burst's manifest: Phantasy Star Online Episode I & II Plus from the decompilation in decomp/, which the port
 # never edits, built on sonarlib (sonarlib's docs/porting-model.md, Where a port lives; docs/architecture.md here).
 
 [port]
-name = "osp"
-prefix = "OSP"
+name = "preburst"
+prefix = "PREBURST"
 
 [decomp]
 path = "decomp"
@@ -80,13 +80,13 @@ units = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "psov3/
          "psov3/odenotstub/*", "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*"]
 later = ["psov3/gx/*"]
 
-# The host64 rewrite pass's address types (OSP_HOST64): pso-decomp's own names, which include/types.h declares as the
-# host's uintptr_t and intptr_t.
+# The host64 rewrite pass's address types (PREBURST_HOST64): pso-decomp's own names, which include/types.h declares as
+# the host's uintptr_t and intptr_t.
 [rewrite.host64]
 unsigned = "uaddr"
 signed = "saddr"
 
-# The layout rewrite pass's allocators (OSP_LAYOUT), beside C++'s and CodeWarrior's runtime ones: the game's heaps,
+# The layout rewrite pass's allocators (PREBURST_LAYOUT), beside C++'s and CodeWarrior's runtime ones: the game's heaps,
 # which its boot, constructors and packets take in the console's bytes. Each takes one argument, the size.
 [rewrite.layout]
 allocators = ["alloc", "alloc_from_heap", "sys_alloc", "xmalloc"]
@@ -95,7 +95,8 @@ allocators = ["alloc", "alloc_from_heap", "sys_alloc", "xmalloc"]
 in_bounds = [
     # copy_pair, overridden, copies a ModelFadeEntry: the local's 0x10 bytes.
     "src/pso/boss/darkfalz/TBoss4Type3.cpp TBoss4Type3::draw_faded_models a",
-    # bswap_6xAD_subordinate_action swaps the header's client ID and sends the header's size, 0x11 words: the 0x44 bytes.
+    # bswap_6xAD_subordinate_action swaps the header's client ID and sends the header's size, 0x11 words: the 0x44
+    # bytes.
     "src/pso/effect/item/TItemEffOrgaFlowShot.cpp send_6xAD_olga_flow_subordinate_boss_actions b",
     # bswap_vec3 swaps three words: the TLobbyHdr2's 0xc bytes.
     "src/pso/map/MapSetData.cpp select_event_shuffle_table hdr",
@@ -107,7 +108,7 @@ in_bounds = [
     "src/pso/player/TPlayerBattleCtrl.cpp send_6x7D_set_battle_mode_data msg",
 ]
 
-# The convert rewrite pass (OSP_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
+# The convert rewrite pass (PREBURST_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
 # __cvt_fp2unsigned, and each to a signed or narrow one through sl_fp_fctiwz_i32, as the console's fctiwz did; each
 # function's counts are the console's calls and fctiwz instructions in its object. The functions whose count a review
 # found the console makes another way, which `rewrite --faults` passes (sonarlib's docs/porting.md, The convert pass),
@@ -141,6 +142,6 @@ fctiwz_reviewed = [
     "src/pso/ui/frontend/TAdLdQuestPrtGC.cpp run_task__15TAdLdQuestPrtGCFv 7",
 ]
 
-# The tests by the default compiler, then by Clang (osp, gate).
+# The tests by the default compiler, then by Clang (preburst, gate).
 [gate]
-command = ["./osp", "gate"]
+command = ["./preburst", "gate"]

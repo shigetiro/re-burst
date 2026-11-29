@@ -1,6 +1,6 @@
 # Architecture
 
-Project OSP compiles Phantasy Star Online Episode I & II Plus's own code for PC and runs it on sonarlib. The code
+pre:burst compiles Phantasy Star Online Episode I & II Plus's own code for PC and runs it on sonarlib. The code
 comes from the decompilation, which the port never edits. sonarlib replaces the console under it. The rules come
 from [sonarlib's porting guide](https://github.com/zeroz41/sonarlib/blob/master/docs/porting.md). This page says how
 they apply here.
@@ -27,11 +27,11 @@ The developer set these goals on 2026-11-28. Every step works toward them:
   interpolation at any frame rate, any resolution and aspect, the post chain, texture packs, the effects and lighting,
   the overlay's pages and replays. Each has an off switch that gives the original.
 - **64-bit as an optional pass, 32-bit kept open.** `host64` is an optional Python rewrite pass that the build runs for
-  modern 64-bit hosts. `./osp build --no-host64` leaves it out. A 32-bit build stays possible, for a later port to the
-  Sega Dreamcast or another 32-bit host.
+  modern 64-bit hosts. `./preburst build --no-host64` leaves it out. A 32-bit build stays possible, for a later port to
+  the Sega Dreamcast or another 32-bit host.
 - **Only the overrides that are needed, and pso-decomp's updates easy to take.** Each override is here because the
   decompilation, as it is, cannot run on the host, and it goes once pso-decomp fixes the cause (What the overrides are,
-  below). The port never edits the decompilation, so `./osp update` takes pso-decomp's new work cleanly.
+  below). The port never edits the decompilation, so `./preburst update` takes pso-decomp's new work cleanly.
 - **Clean engineering.** Each step is specified before it starts and built in order. Each change is gated on GCC and
   Clang and committed in small commits. Generic work goes into sonarlib and game work stays here.
 - **On zkit.** The work on the decompilation's code and on the port uses zkit's tools and follows its rules.
@@ -43,10 +43,10 @@ decomp/          the game's code, as pso-decomp has it; never edited
 include/         headers the port shadows, each at the include path of the one it replaces
 override/        functions the port overrides, one a file, found by their address
 seam/            the port's own units: the few names of MSL's that the game uses, in place of MSL's units, and
-                 until step 17, GX's stubs (osp_seam); the frame, the screen's draws and their textures, the heap
-                 and the boot (osp_boot)
-adapter/         the program's main (osp_port): it starts sonarlib and the kits and runs the game's main
-importer/        osp-import, which reads the player's disc and writes the package the game reads its files from
+                 until step 17, GX's stubs (preburst_seam); the frame, the screen's draws and their textures, the heap
+                 and the boot (preburst_boot)
+adapter/         the program's main (preburst_port): it starts sonarlib and the kits and runs the game's main
+importer/        preburst-import, which reads the player's disc and writes the package the game reads its files from
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
                  kits (one for each SDK module or middleware, for any game that uses it)
 ```
@@ -56,18 +56,18 @@ kits define those names on its core, and the seam files the few that no kit has.
 sonarlib, and nothing in sonarlib knows about this game.
 
 The game's `main` returns nothing, and C++ on the host would take it for the program's. The build compiles every game
-unit with `main=osp_game_main`, so the game's `main` has a name of its own, which the adapter calls.
+unit with `main=preburst_game_main`, so the game's `main` has a name of its own, which the adapter calls.
 
 ## The adapter
 
-`adapter/osp_port.c` is the program's `main`, and the only file of the port that is not the game's, a seam's or an
+`adapter/preburst_port.c` is the program's `main`, and the only file of the port that is not the game's, a seam's or an
 override's. Its options are in [README.md](../README.md), Playing. It starts sonarlib in the order Animal Crossing's
 port does:
 
 1. sonarlib; in a window, the file system with the player's directories, the settings from `settings.toml` with each
    `--set` over them for the run, and the window system;
 2. the renderer, on the GPU in a window and on the null sink headless; the package mounted as `game:`, from the
-   importer `osp` at its version, which refuses a package from another; input; os, deterministic headless;
+   importer `preburst` at its version, which refuses a package from another; input; os, deterministic headless;
 3. the memory card's slots, `card-a` in slot A unless the settings name another, which the SDK kit's `CARDInit` puts
    in, kept with the player's saves in a window and in memory headless; audio, on the main thread, with MusyX's frame
    of 160 samples at 32,029 Hz, so the kit's `hwInit` finds it started;
@@ -77,7 +77,7 @@ port does:
 6. in a window, the network kit, `kits/avetcp`, and the broadband adapter's type at EXI channel 0, device 2. Headless,
    and on a host without sockets, the game finds no adapter;
 7. the game thread `main`, which starts the runtime at fixed ticks and runs the game's `main` (`seam/boot.cpp`,
-   `osp_game_run`). The main thread presents the frames the game submits until the window closes.
+   `preburst_game_run`). The main thread presents the frames the game submits until the window closes.
 
 The run ends at `--ticks`'s limit or when the window closes, and prints one line: the ticks, the frames, the audio
 frames mixed and those loud, the phases the game's main loop entered, and the last frame's hash headless.
@@ -88,28 +88,28 @@ The seams the adapter's run reaches, through overrides:
   (`copy_efb_to_framebuffer`) and its present interval (`set_present_interval`) begin one of sonarlib's frames,
   cleared to the game's copy clear color, submit it, and pace the ticks at one a game frame. A draw after the copy
   opens the next frame, as GX's goes to the EFB the copy cleared.
-- **The screen**, `seam/screen.c`. The game's 2D, the logos, the agreement, the time set, the title, its fades and
-  its debug text, is drawn on sonarlib's Ninja kit (`kits/ninja/screen.h`) on core, with no GX call and no TEV
-  stage interpreted: the overrides of the functions that drew it with `GXBegin` hand the screen their vertices, and
-  those of the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices and its one TEV
-  stage's two modes, hand it their state. They still set GX's projection and viewport, which the game reads back
+- **The screen**, `seam/screen.c`. The game's 2D, the logos, the agreement, the time set, the title, its fades and its
+  debug text, is drawn on sonarlib's Ninja kit (`kits/ninja/screen.h`) on core, with no GX call and no TEV stage
+  interpreted: the overrides of the functions that drew it with `GXBegin` hand the screen their vertices, and those of
+  the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices and its one TEV stage's two
+  modes, hand it their state. They still set GX's projection and viewport, which the game reads back
   (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
-  `osp_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `osp_goldens` checks six of
-  the frames on lavapipe, and `osp_menus` five more, from the title's menu to the character select.
+  `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
+  six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
 - **The textures**, `seam/texture.c`. The overrides of the game's texture and palette binds (`load_list_texture`,
   `load_context_texture_obj`, `init_and_load_tlut`) hand their texels, format and palette to the seam, which makes
   core's texture from them through sonarlib's `formats/gx` and keeps it by its texels' hash. The overrides of the
   functions that write or free texels the game has drawn with (`copy_texture_data_and_flush`, `upload_font_glyph`,
   `free_texture_pixels`) tell it, so a texture is made again only when its texels change. `--check-texels` hashes
-  every bind again and counts the stale ones; `osp_boot` runs with it and wants none.
+  every bind again and counts the stale ones; `preburst_boot` runs with it and wants none.
 - **The heap**, `seam/heap.c`. The game's global `operator new` and `delete`, and their array forms, replace the
-  process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not
-  the game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap.
-  Every block goes back to the heap it lies in, whichever thread frees it. `osp_heap` checks them. The forms C++ adds,
-  the sized and the nothrow, go through the game's (`seam/new_delete.cpp`), so a sanitizer's runtime, which defines
-  each form itself, takes no block from one heap that another gives back.
+  process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not the
+  game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap. Every
+  block goes back to the heap it lies in, whichever thread frees it. `preburst_heap` checks them. The forms C++ adds,
+  the sized and the nothrow, go through the game's (`seam/new_delete.cpp`), so a sanitizer's runtime, which defines each
+  form itself, takes no block from one heap that another gives back.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
-  the run's line. `osp_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
+  the run's line. `preburst_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
 - **MusyX's groups**, `seam/musyx.c`. The game's push of a sound group (`SoundControlState::update_sound_bank_load`)
   hands MusyX its project, pool and sample directory converted to the host's order by `kits/musyx`, and its pop
@@ -119,7 +119,7 @@ The seams the adapter's run reaches, through overrides:
 
 ## The rules
 
-- **The decompilation is never edited.** `./osp check` proves this at every configure.
+- **The decompilation is never edited.** `./preburst check` proves this at every configure.
   - A change that keeps the match goes upstream to pso-decomp.
   - The fields and records read at the console's raw offsets and sizes are named by sonarlib's `layout` rewrite
     pass, as the build runs, in the build directory.
@@ -151,23 +151,23 @@ The seams the adapter's run reaches, through overrides:
   It never names a path inside sonarlib's sources. Today the build pins one sonarlib commit. From sonarlib 1.0 it
   pins a release, whose API and C ABI stay stable across a major version (sonarlib's D50). Moving to a new release
   then changes no code here.
-- **Simple to use.** `./osp` is the one entry point. Nothing needs more than one command.
+- **Simple to use.** `./preburst` is the one entry point. Nothing needs more than one command.
 
 ## Keeping up with the decompilation
 
 pso-decomp keeps changing after it is matched: cleaner sources, folded units, renamed functions. The port takes all
-of it with `./osp update`:
+of it with `./preburst update`:
 
 - each override is found again by its function's address, so a rename or a move does not lose it;
 - each original that changed is merged into the port's copy three ways;
 - the gate runs;
 - if anything fails, nothing changes.
 
-A conflict is left in `.sl_port/update/`. Resolve it there and run `./osp update --resolved .sl_port/update`.
+A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst update --resolved .sl_port/update`.
 
 ### What the overrides are
 
-There are 138 overrides, and each is there because nothing else can do its job yet. `./osp status` counts them by
+There are 138 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -188,10 +188,10 @@ kind; by cause they are:
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 One shadowed header is there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
-decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`. `osp_rewrite_faults` runs the layout
-pass's census (`rewrite --faults`, sonarlib's docs/porting.md). It fails when a unit casts a variable's address to a
-larger type and reads past the variable, unless the site is in `port.toml`'s `in_bounds`, where each entry says why its
-reads stay in the variable's bytes. The same test runs the convert pass's proof beside it.
+decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`. `preburst_rewrite_faults` runs the
+layout pass's census (`rewrite --faults`, sonarlib's docs/porting.md). It fails when a unit casts a variable's address
+to a larger type and reads past the variable, unless the site is in `port.toml`'s `in_bounds`, where each entry says why
+its reads stay in the variable's bytes. The same test runs the convert pass's proof beside it.
 
 The decompilation-side fixes that keep the match and would retire overrides are reported to pso-decomp, never made
 here.
@@ -201,64 +201,60 @@ here.
 The game was written for a 32-bit big-endian PowerPC. The port is not a patch on the decompilation. It is this
 repository's own files, in this order of preference:
 
-1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit:
-   - the decompilation's type headers, `include/types.h` and the SDK's `dolphin/types.h`, are shadowed onto
-     sonarlib's `sonar/legacy/types.h`, so `u32` is 32 bits on every host; `include/types.h` also defines the
-     console's layout checks (`LAYOUT_ASSERT`) and parameter alignments (`ATTRIBUTE_ALIGN_PARAM`) empty;
-   - the host's C and C++ libraries replace the stand-ins that the decompilation, MSL and the SDK provide. `port.toml`
-     lists them under `stand_ins`, and `osp_headers` proves that no unit reaches one;
-   - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy/compiler.h`, which the target
-     `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior;
-   - the game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as
-     `osp_msl`, and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's
-     math library computes none of it. `osp_libm_check` proves no object of `osp_msl` calls the host's, and
-     `osp_math` checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`,
-     which declares MSL's character classes and upper-case map for the units that read them directly;
-   - so are the game's random numbers: MSL's `rand.c` builds in `osp_msl` too, and sonarlib's `sonar/legacy/libc.h`
-     gives it and the game's calls names of their own, so the game draws MSL's sequence, 0 to 32767, never the host's.
-     The same header makes the game's `memcpy` the host's `memmove`, which moves overlapping bytes as the console's
-     `memcpy` did;
-   - MSL's other names the game uses come from `seam/`, whose units replace MSL's: `msl_ctype.c` defines those two
-     tables once, as MSL's `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`, which `include/stdlib.h`
-     declares beside the host's `<stdlib.h>`, shadowing the decompilation's `clib/stdlib.h`. The host's C library
-     stands in for the rest of both units;
-   - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
-     initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`;
-   - GX's functions and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c`. Each that draws
-     or sets state draws nothing and logs its first call once, in the module `osp.gx`; the getters give back what
-     their setters stored, and the SDK's arithmetic that sizes the game's buffers and places its labels
-     (`GXGetTexBufferSize`, `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is computed as the SDK computes
-     it. `osp_gx_stubs` checks them. The file is scaffolding: step 15 moved the screen's draws, their textures and
-     their state to the seams, step 17 moves every other file that calls GX to a seam on the kits, as the port never
-     links a GX front end, and the file goes with the last call;
-   - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's `docs/kits-and-formats.md`, AVE-TCP).
-     `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own network code, its sockets, its
-     set-up, its protocol and its sessions, compiles as it is and calls the kit under AVE-TCP's names. No adapter is
-     emulated and no packet is built: the host's sockets carry the connections. `seam/launch_dol_context.cpp` gives
-     `get_launch_dol_context`, which the stack's units defined, its block in place of the console's memory at
-     `0x80003100`. The adapter calls `sl_avetcp_init` in a window and gives EXI channel 0, device 2 the adapter's
-     type. `osp_avetcp_layout` checks the decompilation's network records against the kit's, and `osp_net` makes the
-     game's own calls on the loopback;
+1. **The types, the C library and the compiler's intrinsics.** Each is fixed once, for every unit: - the decompilation's
+   type headers, `include/types.h` and the SDK's `dolphin/types.h`, are shadowed onto sonarlib's `sonar/legacy/types.h`,
+   so `u32` is 32 bits on every host; `include/types.h` also defines the console's layout checks (`LAYOUT_ASSERT`) and
+   parameter alignments (`ATTRIBUTE_ALIGN_PARAM`) empty; - the host's C and C++ libraries replace the stand-ins that the
+   decompilation, MSL and the SDK provide. `port.toml` lists them under `stand_ins`, and `preburst_headers` proves that
+   no unit reaches one; - CodeWarrior's extensions and intrinsics come from sonarlib's `sonar/legacy/compiler.h`, which
+   the target `sonar::legacy` forces into each unit with the flags that keep the original compiler's behavior; - the
+   game's math is the console's: MSL's math units, which `port.toml` keeps from `leave_out`, build as `preburst_msl`,
+   and sonarlib's `sonar/legacy/libm.h` gives them and the game's calls names of their own, so the host's math library
+   computes none of it. `preburst_libm_check` proves no object of `preburst_msl` calls the host's, and `preburst_math`
+   checks the results. The SDK's `libc/math.h` is shadowed for the host, and so is its `libc/ctype.h`, which declares
+   MSL's character classes and upper-case map for the units that read them directly; - so are the game's random numbers:
+   MSL's `rand.c` builds in `preburst_msl` too, and sonarlib's `sonar/legacy/libc.h` gives it and the game's calls names
+   of their own, so the game draws MSL's sequence, 0 to 32767, never the host's. The same header makes the game's
+   `memcpy` the host's `memmove`, which moves overlapping bytes as the console's `memcpy` did; - MSL's other names the
+   game uses come from `seam/`, whose units replace MSL's: `msl_ctype.c` defines those two tables once, as MSL's
+   `ctype.c` does, and `msl_ansi_fp.c` defines `ansi_fp_abs`, which `include/stdlib.h` declares beside the host's
+   `<stdlib.h>`, shadowing the decompilation's `clib/stdlib.h`. The host's C library stands in for the rest of both
+   units; - CodeWarrior's runtime helpers, such as `__construct_array`, come with `sonar::legacy`, and each static
+   initializer that the game registers in `.ctors` runs before `main`, by the overlay's `SL_CW_CTOR`; - GX's functions
+   and render modes, which the game's drawing calls, are stubs in `seam/gx_stubs.c`. Each that draws or sets state draws
+   nothing and logs its first call once, in the module `preburst.gx`; the getters give back what their setters stored,
+   and the SDK's arithmetic that sizes the game's buffers and places its labels (`GXGetTexBufferSize`,
+   `GXGetYScaleFactor`, `GXAdjustForOverscan`, `GXProject`) is computed as the SDK computes it. `preburst_gx_stubs`
+   checks them. The file is scaffolding: step 15 moved the screen's draws, their textures and their state to the seams,
+   step 17 moves every other file that calls GX to a seam on the kits, as the port never links a GX front end, and the
+   file goes with the last call; - the network is sonarlib's `kits/avetcp`, on core's network (sonarlib's
+   `docs/kits-and-formats.md`, AVE-TCP). `port.toml` leaves the 47 units of the AVE-TCP stack out, and the game's own
+   network code, its sockets, its set-up, its protocol and its sessions, compiles as it is and calls the kit under
+   AVE-TCP's names. No adapter is emulated and no packet is built: the host's sockets carry the connections.
+   `seam/launch_dol_context.cpp` gives `get_launch_dol_context`, which the stack's units defined, its block in place of
+   the console's memory at `0x80003100`. The adapter calls `sl_avetcp_init` in a window and gives EXI channel 0, device
+   2 the adapter's type. `preburst_avetcp_layout` checks the decompilation's network records against the kit's, and
+   `preburst_net` makes the game's own calls on the loopback;
 2. **The address types, and the `host64` pass.** pso-decomp's `uaddr` and `saddr` are `u32` and `s32` on the
    console, which keeps the match, and `include/types.h` widens them here to `uintptr_t` and `intptr_t`. On a 64-bit
-   host, the option `OSP_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its
+   host, the option `PREBURST_HOST64`, on by default there, runs sonarlib's `host64` rewrite pass as the build runs (its
    specification is sonarlib's `docs/porting.md`, The host64 pass). It types every integer of the decompilation that
    holds an address as `uaddr` or `saddr`, in each declaration, and spells each cast between a pointer and a 32-bit
    integer through them. Its edits are written into the build directory, never into this repository, so upstream's
-   changes need no merge. `./osp build --no-host64` leaves it out, as a 32-bit target would.
+   changes need no merge. `./preburst build --no-host64` leaves it out, as a 32-bit target would.
    - `build/sl_port/rewrite/host64.txt` lists its edits by kind and the sites it leaves: those in macros and in the
      port's own files, the address read out of raw bytes, which waits for the importer's layouts, and the casts from
      a 32-bit integer to a pointer.
-   - `osp_host64` checks that no unit, as it compiles, still converts an address through a 32-bit integer.
-   - The option `OSP_LAYOUT`, on by default on every host, runs sonarlib's `layout` pass beside it (sonarlib's
+   - `preburst_host64` checks that no unit, as it compiles, still converts an address through a 32-bit integer.
+   - The option `PREBURST_LAYOUT`, on by default on every host, runs sonarlib's `layout` pass beside it (sonarlib's
      `docs/porting.md`, The layout pass). It lays out each record as CodeWarrior did and names the field at each raw
      offset the decompilation reads or writes, `__builtin_offsetof(T, field)`, and the record at each allocation of its
      console size, `sizeof(T)`, so the code finds its fields once `host64` and the host's alignment move them.
      `port.toml`'s `[rewrite.layout] allocators` adds the game's heaps, `alloc`, `alloc_from_heap`, `sys_alloc` and
      `xmalloc`, to C++'s and CodeWarrior's allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves,
      flagged to pso-decomp: inside a field, at the vtable pointer, or beyond a record declared short.
-     `./osp build --no-layout` leaves it out.
-   - The option `OSP_CONVERT`, on by default on every host, runs sonarlib's `convert` pass (sonarlib's
+     `./preburst build --no-layout` leaves it out.
+   - The option `PREBURST_CONVERT`, on by default on every host, runs sonarlib's `convert` pass (sonarlib's
      `docs/porting.md`, The convert pass). It wraps each conversion of a float to an unsigned 32-bit integer in
      `__cvt_fp2unsigned`, sonarlib's copy of CodeWarrior's runtime conversion, so a negative value gives 0, a NaN or one
      from 2^32 up 0xFFFFFFFF, as on the console, where the host's conversion is undefined. It wraps each conversion to
@@ -271,7 +267,7 @@ repository's own files, in this order of preference:
      `fctiwz` the console's optimizer made once for a value spelled more than once, as many times as it unrolled a
      loop, or not at all in dead code, each with its addresses.
      `build/sl_port/rewrite/convert.txt` lists the edits, the functions proven and the overrides' counts, and
-     `osp_rewrite_faults` fails on a count no review explains. `./osp build --no-convert` leaves it out.
+     `preburst_rewrite_faults` fails on a count no review explains. `./preburst build --no-convert` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
    (sonarlib's `docs/porting.md`, 64-bit and endianness):
    - `bswap_16` and `bswap_32` turn little-endian data in memory to and from the CPU's order: the wire's packets,
@@ -314,8 +310,9 @@ repository's own files, in this order of preference:
 
 ## The importer
 
-`osp-import <source> <package> <cache>`, which `./osp import` runs, writes the package the game reads its files from,
-on sonarlib's `sonar::import`. Only it and the tests read the disc. It runs in this order (`importer/import.cpp`):
+`preburst-import <source> <package> <cache>`, which `./preburst import` runs, writes the package the game reads its
+files from, on sonarlib's `sonar::import`. Only it and the tests read the disc. It runs in this order
+(`importer/import.cpp`):
 
 1. **The disc.** The source is an ISO or GCM image, or a directory with the disc's `sys/` and `files/`. Its header
    must say `GPOE8P`, disc 0, revision 2, and `sys/main.dol`, `PsoV3.dol` and every file it converts must have the
@@ -324,20 +321,20 @@ on sonarlib's `sonar::import`. Only it and the tests read the disc. It runs in t
 2. **The rules.** `importer/rules.cpp` is one ordered table, and the first of its rows whose pattern matches a file
    decides what the package holds of it: `convert` by a recipe, `copy` as it is, `later` for the step that converts
    it, copied until then only where the boot reads the file as bytes, or `leave` with its reason. A file that no row
-   matches stops the import. Each row names the step it comes from. `osp_import_rules` checks that each file of the
+   matches stops the import. Each row names the step it comes from. `preburst_import_rules` checks that each file of the
    release has a row and each row decides a file.
 3. **The package.** Each file copied or converted is at `files/<path>`, the disc's header at `sys/boot.bin`, and
-   `osp/integrity.txt` records the console sizes and CRC-32s that the game's own integrity check reads
+   `preburst/integrity.txt` records the console sizes and CRC-32s that the game's own integrity check reads
    (`importer/integrity.cpp`). The converters (`importer/converters.cpp`) give the game's records in the host's
-   layouts and byte order: for `particleentry*.dat` and `screen.bin` through `importer/osp.schema`, whose records
+   layouts and byte order: for `particleentry*.dat` and `screen.bin` through `importer/preburst.schema`, whose records
    `sonar_add_schema` writes in C++ against the game's own types.
 
 The relocatable files' converters (`importer/walk.cpp`), those of `PlyLevelTbl.cpt`, the language texts' `.pr2` and
-`.pr3` and `AdDrawLineTask.prs`, decipher or decode each file, read its relocation table, lay its tree out again at
-the host's sizes with sonarlib's schema walker and the structures of `importer/osp.schema`, and write it in the game's
-own form, enciphered or compressed again, in the host's order. The layers under them are the game's cipher in
-big-endian words (`importer/cipher.cpp`), PRS, the relocation tables (`importer/relocs.cpp`) and the BML container
-(`importer/bml.cpp`). `osp_import_units` checks each converter on files it writes in the console's form.
+`.pr3` and `AdDrawLineTask.prs`, decipher or decode each file, read its relocation table, lay its tree out again at the
+host's sizes with sonarlib's schema walker and the structures of `importer/preburst.schema`, and write it in the game's
+own form, enciphered or compressed again, in the host's order. The layers under them are the game's cipher in big-endian
+words (`importer/cipher.cpp`), PRS, the relocation tables (`importer/relocs.cpp`) and the BML container
+(`importer/bml.cpp`). `preburst_import_units` checks each converter on files it writes in the console's form.
 
 Ninja's resources, in the BMLs, the shape samples' `.rel` files and the AFS archives, are converted chunk by chunk
 (`importer/ninja.cpp`): each chunk's body laid out at the host's sizes by the schema walker, its chunk and vertex
@@ -354,14 +351,14 @@ and runs the character maker without it: it draws the effects only in a battle.
 
 | Path | What it is |
 |---|---|
-| `osp` | The commands. |
+| `preburst` | The commands. |
 | `port.toml` | The manifest. It names the decompilation's config, configure steps, include roots and stand-ins for the host's headers, the units replaced or left out, and the gate. |
-| `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./osp`, never by hand. |
+| `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./preburst`, never by hand. |
 | `decomp/` | The decompilation, a submodule. |
 | `include/`, `override/`, `seam/` | The edits, as above. |
-| `adapter/` | `osp_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
-| `importer/` | `osp-import`, as above: the rules, the release's files and SHA-1s (`disc.txt`), the converters and the layers under them, and `osp.schema`. |
-| `tests/` | `osp_game_test`, the whole game in one program: `osp_link`, that it links and its static constructors run; `osp_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `osp_adx` and `osp_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `osp_prs` and `osp_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `osp_math`'s checks of the game's math, `osp_asm`'s of the C fallbacks of its assembly, `osp_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `osp_musyx`'s of MusyX's runtime on `kits/musyx`, `osp_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `osp_heap`'s of the game's global `new` and `delete`; `osp_import_test`'s of the importer: `osp_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `osp_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `osp_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `osp_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `osp_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; `osp_ninja_bml_disc`, `osp_ninja_shapes_disc` and `osp_ninja_afs_disc`, the character maker's BMLs, shape samples and AFS archive as the importer converts them, read by the game's own relocators and types and checked against the console's bytes, skipped without the disc; with the package, `osp_boot`, the boot to the title headless twice, with no draw dropped, untextured or stale and no function the screen's seam takes reaching GX's stubs, `osp_window`, the window's path with its settings, `osp_goldens`, six of the title's frames drawn on lavapipe, the same on two runs (`tests/goldens.scenes`), `osp_maker`, the menus and the character maker headless to a character saved on the card in memory, twice with the same line and card, and once before the save, whose card the save changes, and `osp_menus`, twelve frames of the menus past the title through the maker to the episode select, the same way as `osp_goldens` (`tests/menus.scenes`). Planned: replays, the frame-rate sweep, GPU and CPU profiles, and the goldens compared with the original running in Dolphin. |
+| `adapter/` | `preburst_port.c`, the program's `main` (The adapter, above). Planned: this game's kit settings and its interpolation hooks. |
+| `importer/` | `preburst-import`, as above: the rules, the release's files and SHA-1s (`disc.txt`), the converters and the layers under them, and `preburst.schema`. |
+| `tests/` | `preburst_game_test`, the whole game in one program: `preburst_link`, that it links and its static constructors run; `preburst_byte_order`, that its functions whose results depend on the CPU's byte order give the console's, `preburst_adx` and `preburst_adx_disc`, that CRI's ADX middleware reads ADX streams and ACX tables as the console did, and `preburst_prs` and `preburst_prs_disc`, that the game's PRS decoder reads what sonarlib's `formats/prs` reads and writes, each second one from your disc's own files and skipped without it; `preburst_math`'s checks of the game's math, `preburst_asm`'s of the C fallbacks of its assembly, `preburst_sdk_calls`' of the game's SDK calls on `kits/dolphin_sdk`, `preburst_musyx`'s of MusyX's runtime on `kits/musyx`, `preburst_net`'s of the game's own network calls on `kits/avetcp`, on the loopback (`net_rest_of_game.cpp` stands in for the rest of the game), and the layout checks of the SDK's, MusyX's and the network's headers; `preburst_heap`'s of the game's global `new` and `delete`; `preburst_import_test`'s of the importer: `preburst_import_units` (its rules, layers and converters on inputs it builds, and its refusals), `preburst_import_rules` (every file of the release against the rules, and the integrity record's files against the game's `file_integrity_table`), `preburst_import_cipher` (its cipher against the game's `SubtractiveRng`, linked in) and `preburst_import_disc` (the disc in `decomp/orig/GPOE8P` imported, and the package read back, skipped without one); `preburst_ninja_disc`, the disc's Ninja and Ginja models relocated as the game loads them and compiled by sonarlib's Ninja kit, with what each compile leaves out printed, skipped without the disc; `preburst_ninja_bml_disc`, `preburst_ninja_shapes_disc` and `preburst_ninja_afs_disc`, the character maker's BMLs, shape samples and AFS archive as the importer converts them, read by the game's own relocators and types and checked against the console's bytes, skipped without the disc; with the package, `preburst_boot`, the boot to the title headless twice, with no draw dropped, untextured or stale and no function the screen's seam takes reaching GX's stubs, `preburst_window`, the window's path with its settings, `preburst_goldens`, six of the title's frames drawn on lavapipe, the same on two runs (`tests/goldens.scenes`), `preburst_maker`, the menus and the character maker headless to a character saved on the card in memory, twice with the same line and card, and once before the save, whose card the save changes, and `preburst_menus`, twelve frames of the menus past the title through the maker to the episode select, the same way as `preburst_goldens` (`tests/menus.scenes`). Planned: replays, the frame-rate sweep, GPU and CPU profiles, and the goldens compared with the original running in Dolphin. |
 
 ## Steps
 
@@ -372,8 +369,8 @@ porting rules live. Each step's generic work lands in sonarlib and its game-spec
 |---|---|
 | 1 to 8 (done) | The repository; the host's headers; the console's math; the Dolphin SDK on `kits/dolphin_sdk`; C for the game's assembly; the `host64` and `layout` rewrite passes; CodeWarrior's runtime; GX stubbed. Every unit compiles and the whole game links. |
 | 9 to 12 (done) | The middleware's kits: MusyX on `kits/musyx`, weighted skinning in core, Ninja's and Ginja's models and textures on `kits/ninja`, and AVE-TCP on `kits/avetcp` with core's network. |
-| 13 (done) | The importer, `osp-import`, which writes `osp.pkg` from the player's disc: the files the boot and the title read, each converted, copied or left out by a rule, their relocatable trees laid out again at the host's sizes. |
-| 14 (done) | The boot: `osp_port` runs the game's `main` from the package, in a window or headless, through its logos, agreement and time set to the title and its opening movie, with its sound and the pad. |
+| 13 (done) | The importer, `preburst-import`, which writes `preburst.pkg` from the player's disc: the files the boot and the title read, each converted, copied or left out by a rule, their relocatable trees laid out again at the host's sizes. |
+| 14 (done) | The boot: `preburst_port` runs the game's `main` from the package, in a window or headless, through its logos, agreement and time set to the title and its opening movie, with its sound and the pad. |
 | 15 (done) | The title's draws: the logos' and the title's screen draws moved to seams on `kits/ninja`, so the window shows the game. |
 | 16 | The rest of the disc: every other file the game reads, its scenes, archives, tables, BMLs and motions, converted or copied. |
 | 17 | The draws: every other unit that calls GX moved to a seam on `kits/ninja` and core, with no translation layer and nothing interpreted, the stubs deleted with the last call, and Ninja's and Ginja's models compiled at import into core models in the package. With them, the measures Animal Crossing's port has: `--measure` from a pipeline list at 144 and 360 Hz, state hashes along a replay, the GPU's own time by timestamps, the instructions a tick, the profile-guided build's training, and the seam audit. |

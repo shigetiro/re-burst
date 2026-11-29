@@ -1,17 +1,17 @@
-# Project OSP
+# pre:burst
 
 A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GPOE8P`). It compiles the game's own
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-The game boots to its title, and past it through the menus and the character maker to a character saved on the
-card. `./osp play` opens a window and runs the game's own `main` from the package `./osp import` writes from your disc.
-The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the window
-shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws, the
-2D of the logos, the agreement, the title, the menus and the maker, reach sonarlib's renderer through seams on its
+The game boots to its title, and past it through the menus and the character maker to a character saved on the card.
+`./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` writes from your
+disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
+window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
+the 2D of the logos, the agreement, the title, the menus and the maker, reach sonarlib's renderer through seams on its
 Ninja kit, with no GX translation and no TEV interpretation. The game's 3D, the maker's characters among it, waits for
-step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under
-Goals and Steps.
+step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under Goals and
+Steps.
 
 ## Getting it
 
@@ -34,9 +34,9 @@ You need:
 ## Building
 
 ```sh
-./osp build
-./osp test
-./osp gate
+./preburst build
+./preburst test
+./preburst gate
 ```
 
 `build` fetches what is missing and builds:
@@ -46,26 +46,26 @@ You need:
 
 On a 64-bit host the build runs sonarlib's `host64` rewrite pass. As the build runs, it widens the decompilation's
 integers that hold addresses, and their casts, to the host's pointers, in the build directory, so the port carries no
-edit for them. `./osp build --no-host64` leaves it out, as a 32-bit target such as the Dreamcast would, and
-`./osp build --host64` turns it back on.
+edit for them. `./preburst build --no-host64` leaves it out, as a 32-bit target such as the Dreamcast would, and
+`./preburst build --host64` turns it back on.
 
 On every host the build also runs sonarlib's `layout` rewrite pass. Where the decompilation reads or writes a record
 at the console's raw offset, `*(u32 *)((u8 *)this + 0x10)`, it names the field there, and where it allocates a record
 by the console's size, it names the record's `sizeof`, so the code still finds its fields once they move on the host.
-`./osp build --no-layout` leaves it out and `--layout` turns it back on.
+`./preburst build --no-layout` leaves it out and `--layout` turns it back on.
 
 On every host the build runs sonarlib's `convert` rewrite pass as well. Where the decompilation converts a float to an
 unsigned 32-bit integer, it calls `__cvt_fp2unsigned`, CodeWarrior's runtime conversion, and where it converts one to
 a signed or narrow integer, `sl_fp_fctiwz_i32`, the integer of the console's `fctiwz`, as the console's code did: the
-host's own conversion of a value out of the type's range is undefined. `./osp build --no-convert` leaves it out and
+host's own conversion of a value out of the type's range is undefined. `./preburst build --no-convert` leaves it out and
 `--convert` turns it back on. Each choice stays until it is changed, and `test` and `gate` take the same
 options.
 
-`./osp build --clang` and `./osp test --clang` build with Clang, in `build-clang/`, beside the default compiler's
-`build/`.
+`./preburst build --clang` and `./preburst test --clang` build with Clang, in `build-clang/`, beside the default
+compiler's `build/`.
 
-`./osp sanitize` builds with Clang under AddressSanitizer and UndefinedBehaviorSanitizer, in `build-asan/`, and runs
-each test on it, going on past each report. It finds by class what the console let pass and the host does not:
+`./preburst sanitize` builds with Clang under AddressSanitizer and UndefinedBehaviorSanitizer, in `build-asan/`, and
+runs each test on it, going on past each report. It finds by class what the console let pass and the host does not:
 
 - a read or write past a block, as where the game sizes a buffer in the console's bytes for records the host lays out
   larger (sonarlib's SDK kit poisons the bytes of its heaps that no block was asked for);
@@ -100,7 +100,7 @@ define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `s
 - the C fallbacks of the game's assembly give the assembly's results, and the drawing stubs answer as they should;
 - the game's global `new` and `delete` take the game's heap or the host's, by the thread and the time, and give each
   block back to the heap it came from;
-- with `osp.pkg`, the game boots through its agreement and time set to the title and its opening movie the same way
+- with `preburst.pkg`, the game boots through its agreement and time set to the title and its opening movie the same way
   on two runs, with its sound and its draws, none dropped, none left untextured and no texture stale, and no function
   the screen's seam takes reaching GX's stubs; six of its frames, the logos, the agreement, the time set and the
   title, are drawn on the GPU with no window, on Mesa's lavapipe, the same on two runs and none a single color; and
@@ -114,44 +114,44 @@ define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `s
 - with your disc, the character maker's BMLs, shape samples and AFS archive, as the importer converts them, read by
   the game's own relocators and types as the console's bytes read, and each AFS archive of the disc written again to
   its bytes;
-- with `osp.pkg`, the game goes through the menus and the character maker to a character saved on the card in
+- with `preburst.pkg`, the game goes through the menus and the character maker to a character saved on the card in
   memory, never yours, the same way on two runs, with the save changing only the character's file; and twelve frames
   of the menus and the maker are drawn on lavapipe, the same on two runs.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
-`./osp` alone lists every command.
+`./preburst` alone lists every command.
 
-To build against your own sonarlib checkout, set it for one command: `SONARLIB_DIR=~/src/sonarlib ./osp build`.
+To build against your own sonarlib checkout, set it for one command: `SONARLIB_DIR=~/src/sonarlib ./preburst build`.
 
 ## Importing the disc
 
 ```sh
-./osp import
+./preburst import
 ```
 
-The game reads its files from a package, `osp.pkg`, which `import` writes from your disc. It checks that the disc
+The game reads its files from a package, `preburst.pkg`, which `import` writes from your disc. It checks that the disc
 is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, and that each file it converts is the
 release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
 as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
-file, so the next import converts only what changed. `osp.pkg` and `import-cache/` are never committed.
+file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed.
 
-`./osp import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
-`./osp build` imports again, as that import did, whenever the importer it builds is newer than `osp.pkg`.
+`./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
+`./preburst build` imports again, as that import did, whenever the importer it builds is newer than `preburst.pkg`.
 
-One of the importer's converters waits for a later step: that of `Effect_nt.rel`, the effects' Ninja models, for
-step 17, which compiles Ninja's models at import. Until it is written, `import` fails on that file and names it.
-`./osp import --leave-out-unconverted` leaves it out of the package instead. The game boots to the title and runs the
-character maker without it: it draws the effects only in a battle.
+One of the importer's converters waits for a later step: that of `Effect_nt.rel`, the effects' Ninja models, for step
+17, which compiles Ninja's models at import. Until it is written, `import` fails on that file and names it. `./preburst
+import --leave-out-unconverted` leaves it out of the package instead. The game boots to the title and runs the character
+maker without it: it draws the effects only in a battle.
 
 ## Playing
 
 ```sh
-./osp import --leave-out-unconverted
-./osp play
+./preburst import --leave-out-unconverted
+./preburst play
 ```
 
-`import` writes `osp.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the file whose converter
+`import` writes `preburst.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the file whose converter
 waits for a later step. `play` builds, then runs the game in a window from it. It prints where your settings file
 is, `settings.toml`, which keeps what you change in the overlay. `play` takes these options:
 
@@ -182,7 +182,7 @@ themselves, and the game's other GX calls no seam takes, wait for step 17.
 ## Taking the decompilation's new work
 
 ```sh
-./osp update
+./preburst update
 ```
 
 `update` moves the decompilation to the head of the branch `port.toml` names. It merges each of the port's edits
@@ -194,11 +194,11 @@ keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port wit
 does not: `host64` makes it as the port builds, however upstream's code changes, and `layout` does the same for a
 raw offset at a field.
 
-A `git pull` of this repository can bring a new pin and leaves `decomp` where it was; the next `./osp` command
+A `git pull` of this repository can bring a new pin and leaves `decomp` where it was; the next `./preburst` command
 moves it to the pin, unless it holds changes of its own.
 
-`./osp update <commit>` moves to a commit of another of pso-decomp's branches, one not merged yet. Until `master` has
-that commit, `./osp update` alone refuses to move back to `master`'s older head.
+`./preburst update <commit>` moves to a commit of another of pso-decomp's branches, one not merged yet. Until `master`
+has that commit, `./preburst update` alone refuses to move back to `master`'s older head.
 
 ## How it is made
 

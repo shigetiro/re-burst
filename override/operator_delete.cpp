@@ -4,10 +4,10 @@
 // in the console's memory, so it goes to the host's free, which does nothing with it, as C++ asks of every delete.
 #include <cstdlib>
 
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void operator delete(void *p) throw() {
-    if (osp_heap_owns(p)) {
+    if (preburst_heap_owns(p)) {
         xfree(p);
     } else {
         std::free(p);

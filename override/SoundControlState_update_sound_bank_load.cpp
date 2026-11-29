@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x8023FCC0 seam
-// The group's push hands MusyX its project, pool and sample directory in the host's order: osp_musyx_push converts
+// The group's push hands MusyX its project, pool and sample directory in the host's order: preburst_musyx_push converts
 // them (seam/musyx.c), with each file's size from the game's own table. Everything else is the game's.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void SoundControlState::update_sound_bank_load() {
     s32 i;
@@ -65,7 +65,7 @@ void SoundControlState::update_sound_bank_load() {
             return;
         }
     }
-    osp_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]], sound_bank_group_ids[id],
+    preburst_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]], sound_bank_group_ids[id],
                    ents[id].file_data[3], musyx_sdir_buffers[ents[id].file_index[2] / 4],
                    sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
                    ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);

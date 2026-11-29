@@ -13,11 +13,11 @@
 
 namespace {
 
-using osp_asm::exact;
-using osp_asm::near;
+using preburst_asm::exact;
+using preburst_asm::near;
 
 // How far current_matrix is past p, in bytes.
-int64_t top_offset(const void *p) {
+int64_t top_offset(const void* p) {
     return static_cast<int64_t>(reinterpret_cast<uintptr_t>(current_matrix) - reinterpret_cast<uintptr_t>(p));
 }
 
@@ -27,7 +27,7 @@ float from_bits(uint32_t bits) {
     return f;
 }
 
-void exact_matrix(const char *what, const float *got, const float (&want)[12]) {
+void exact_matrix(const char* what, const float* got, const float (&want)[12]) {
     char name[96];
     for (int i = 0; i < 12; ++i) {
         std::snprintf(name, sizeof name, "%s [%d][%d]", what, i / 4, i % 4);
@@ -52,7 +52,7 @@ void test_push_matrix() {
         0x40e00000, 0x41000000, 0x80400000, 0x41400000, // 7, 8, a negative denormal, 12
     };
     std::memcpy(stack, top, sizeof top);
-    current_matrix = reinterpret_cast<GC_Mtx *>(stack);
+    current_matrix = reinterpret_cast<GC_Mtx*>(stack);
 
     exact("push_matrix result", static_cast<int64_t>(push_matrix()), 1);
     exact("push_matrix current_matrix", top_offset(stack), 0x30);
@@ -62,7 +62,8 @@ void test_push_matrix() {
     };
     exact_matrix("push_matrix copy", stack + 12, copy);
     for (int i = 0; i < 12; ++i)
-        exact("push_matrix source", static_cast<int64_t>(osp_asm::bits_of(stack[i])), static_cast<int64_t>(top[i]));
+        exact("push_matrix source", static_cast<int64_t>(preburst_asm::bits_of(stack[i])),
+              static_cast<int64_t>(top[i]));
     for (int i = 24; i < 36; ++i)
         exact("push_matrix above", stack[i], 0.0f);
 
@@ -76,7 +77,7 @@ void test_transforms() {
     float m[12];
     Vec out;
     std::memcpy(m, kCounting, sizeof m);
-    current_matrix = reinterpret_cast<GC_Mtx *>(m);
+    current_matrix = reinterpret_cast<GC_Mtx*>(m);
 
     // (1, 2, 3, 1): 1 + 4 + 9 + 4 = 18, 5 + 12 + 21 + 8 = 46, 9 + 20 + 33 + 12 = 74.
     const f32 point[3] = {1, 2, 3};
@@ -110,7 +111,7 @@ void test_transforms() {
 void test_translations() {
     float m[12];
     std::memcpy(m, kCounting, sizeof m);
-    current_matrix = reinterpret_cast<GC_Mtx *>(m);
+    current_matrix = reinterpret_cast<GC_Mtx*>(m);
 
     // The translation column becomes each row times (1, 2, 3, 1); the rest is kept.
     const float translated[12] = {1, 2, 3, 18, 5, 6, 7, 46, 9, 10, 11, 74};
@@ -137,7 +138,7 @@ void test_translations() {
 void test_scale() {
     float m[12];
     std::memcpy(m, kCounting, sizeof m);
-    current_matrix = reinterpret_cast<GC_Mtx *>(m);
+    current_matrix = reinterpret_cast<GC_Mtx*>(m);
 
     // Columns 0, 1 and 2 times 2, 3 and 4; the translation is kept.
     const f32 s[3] = {2, 3, 4};
@@ -152,8 +153,7 @@ void test_scale() {
     const f32 t[3] = {0x1.001p0f, 0x1.001p0f, 0x1.001p0f};
     scale_current_matrix(t);
     const float rounded[12] = {
-        0x1.002004p0f, 0x1.002004p0f, 0x1.002002p0f, 7,
-        0x1.001p0f,    0x1.001p0f,    0x1.001p0f,    8,
+        0x1.002004p0f, 0x1.002004p0f, 0x1.002002p0f, 7,  0x1.001p0f, 0x1.001p0f, 0x1.001p0f, 8,
         0x1.2012p3f,   0x1.4014p3f,   0x1.6016p3f,   12, // 9, 10 and 11 times 1 + 2^-12, exact
     };
     exact_matrix("scale_current_matrix rounding", m, rounded);
@@ -172,7 +172,7 @@ void test_rotate() {
     };
     sin_cos_table = table;
     float m[12];
-    current_matrix = reinterpret_cast<GC_Mtx *>(m);
+    current_matrix = reinterpret_cast<GC_Mtx*>(m);
 
     // Entries 3, 2 and 1, the high halves ignored.
     const s32 ang[3] = {0x00030003, static_cast<s32>(0xffff0002), 0x7fff0001};
@@ -215,8 +215,8 @@ void test_normalize() {
 
 } // namespace
 
-void osp_asm::test_matrix_node() {
-    GC_Mtx *const saved = current_matrix;
+void preburst_asm::test_matrix_node() {
+    GC_Mtx* const saved = current_matrix;
     test_push_matrix();
     test_transforms();
     test_translations();

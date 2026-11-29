@@ -1,12 +1,12 @@
 // The game's own code the importer's tests check it against (tests/import_game.cpp): SubtractiveRng, as the port
-// overrides its xor_buffer, and OpeningMovie's integrity check and table, linked into osp_import_test from
-// osp_import_units. In the host's plain types, so the tests' other files need none of the game's headers.
+// overrides its xor_buffer, and OpeningMovie's integrity check and table, linked into preburst_import_test from
+// preburst_import_units. In the host's plain types, so the tests' other files need none of the game's headers.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
-namespace osp_import_game {
+namespace preburst_import_game {
 
 // count samples of SubtractiveRng(seed)'s next.
 void rng_samples(uint32_t seed, uint32_t* out, size_t count);
@@ -32,4 +32,4 @@ struct DiscReader {
 // verify_game_file_integrity on reader's files: its result, and game_files_modified_flag into *flag.
 int32_t verify_integrity(const DiscReader& reader, int32_t* flag);
 
-} // namespace osp_import_game
+} // namespace preburst_import_game

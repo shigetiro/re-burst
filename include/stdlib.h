@@ -3,8 +3,8 @@
 // <stdlib.h>, and MSL's ansi_fp_abs, which TAdLdQuestPrtGC.cpp calls and seam/msl_ansi_fp.c defines.
 #include_next <stdlib.h>
 
-#ifndef OSP_SHADOW_STDLIB_H
-#define OSP_SHADOW_STDLIB_H
+#ifndef PREBURST_SHADOW_STDLIB_H
+#define PREBURST_SHADOW_STDLIB_H
 
 #ifdef __cplusplus
 extern "C" {

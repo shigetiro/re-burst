@@ -1,8 +1,8 @@
-# The console layouts of the structures osp-import converts: first the plain records it converts one by one
+# The console layouts of the structures preburst-import converts: first the plain records it converts one by one
 # (importer/table.cpp, importer/bml.cpp), then the trees of structures that sonarlib's schema walker lays out again at
 # the host's sizes (importer/walk.cpp). The port's type of each is the decompilation's, but for a root the game reads
 # as untyped pointers (importer/walk_roots.h). A structure marked `same` has the console's layout on every host, which
-# its generated code checks; sonar_add_schema_check (osp_import_schema) checks that every member of each is named.
+# its generated code checks; sonar_add_schema_check (preburst_import_schema) checks that every member of each is named.
 # Each field names the code that reads or writes it. A union of the decompilation's is named by one arm, its others the
 # same type at the same offset. Padding the game never reads is copied as bytes.
 

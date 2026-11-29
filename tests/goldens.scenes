@@ -1,4 +1,4 @@
-# The title's goldens (tests/goldens_test.cmake; sonarlib docs/roadmap.md, Project OSP step 15): each scene is the
+# The title's goldens (tests/goldens_test.cmake; sonarlib docs/roadmap.md, pre:burst step 15): each scene is the
 # first frame whose keys hold every value its line gives, in hex. phase is the main loop's phase the frame was drawn
 # in (1 the logos, a the boot's scenes: the agreement, the time set and the title), frame the frame's number from 1.
 # The frames are tests/boot_input.txt's, whose presses the agreement and the time set's first message wait for.

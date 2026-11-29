@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E20B0 seam
 // The screen's position matrix, from the scene's projection: the game's lines, the matrix recorded for the draws
 // (seam/screen.c).
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void load_screen_space_matrix() {
     Mtx34 m;
@@ -15,5 +15,5 @@ void load_screen_space_matrix() {
     m[0][2] = s * ((0.5f * (f32)active_gx_render_mode->fbWidth) * z);
     m[1][1] = z;
     m[1][2] = (0.5f * (f32)(-active_gx_render_mode->efbHeight)) * z;
-    osp_draw_position_matrix(m);
+    preburst_draw_position_matrix(m);
 }

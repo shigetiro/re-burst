@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803D676C seam
 // The scene's perspective: the game's lines, its projection recorded for the draws (seam/screen.c) as well as in
 // GX's state, which GXGetProjectionv reads.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void set_perspective_projection_from_fov(s32 fov, f32 aspect, f32 near_z, f32 far_z) {
     s32 half;
@@ -17,7 +17,7 @@ void set_perspective_projection_from_fov(s32 fov, f32 aspect, f32 near_z, f32 fa
     r = atan((sin_table_lookup(half) / c) / aspect);
     C_MTXPerspective(scene_projection_state.matrix, angle_to_degrees * ((s32)(radians_to_angle * r) * 2), aspect, near_z, far_z);
     GXSetProjection(scene_projection_state.matrix, GX_PERSPECTIVE);
-    osp_draw_projection(scene_projection_state.matrix, GX_FALSE);
+    preburst_draw_projection(scene_projection_state.matrix, GX_FALSE);
     scene_projection_state.type = 0;
     scene_projection_state.near_z = near_z;
     scene_projection_state.far_z = far_z;

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The textures the game's draws read, on sonarlib's GX formats (formats/gx): the texels each texture map was bound to
-// (osp_draw_texture), the palette each name was loaded with (osp_draw_tlut), and core's textures made from them through
-// formats/gx's texture cache.
+// (preburst_draw_texture), the palette each name was loaded with (preburst_draw_tlut), and core's textures made from
+// them through formats/gx's texture cache.
 //
 // A level's texels are hashed when first drawn, and the hash is kept, by their address, until the game writes or frees
-// them (osp_draw_texels_changed): a draw of texels the game holds unchanged hashes nothing. Each function that writes
-// or frees texels after they are drawn has an override that says so; osp_texture_check proves it, by hashing every
-// drawn texture again. A mipmapped texture is hashed whole each time it is made, through sl_gx_texture_cache_get.
-#include "osp_seam.h"
-#include "osp_seam_internal.h"
+// them (preburst_draw_texels_changed): a draw of texels the game holds unchanged hashes nothing. Each function that
+// writes or frees texels after they are drawn has an override that says so; preburst_texture_check proves it, by
+// hashing every drawn texture again. A mipmapped texture is hashed whole each time it is made, through
+// sl_gx_texture_cache_get.
+#include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include <sonar/fmt/gx/texture.h>
 #include <sonar/fmt/gx/texture_cache.h>
@@ -52,8 +53,8 @@ typedef struct kept {
     uint8_t valid;
 } kept;
 
-static map maps[OSP_TEXTURE_MAPS];
-static palette palettes[OSP_TLUT_NAMES];
+static map maps[PREBURST_TEXTURE_MAPS];
+static palette palettes[PREBURST_TLUT_NAMES];
 static kept* kept_table; // open addressing on the address, linear probing, a power of two of slots
 static uint32_t kept_slots, kept_used;
 static sl_gx_texture_cache* cache;
@@ -114,7 +115,8 @@ static uint64_t kept_hash(const void* texels, size_t size) {
             const uint64_t hash = sl_hash_xxh3(texels, size, 0);
             if (hash != slot->hash) {
                 stale_binds++;
-                SL_WARN("osp.texture", "the texels at %p changed with their hash kept: a write the seams miss", texels);
+                SL_WARN("preburst.texture", "the texels at %p changed with their hash kept: a write the seams miss",
+                        texels);
                 slot->hash = hash;
             }
         }
@@ -175,7 +177,7 @@ static void make(map* m) {
         return;
     const palette* p = NULL;
     if (is_ci(b->format)) {
-        if (b->tlut < 0 || b->tlut >= OSP_TLUT_NAMES || palettes[b->tlut].count == 0)
+        if (b->tlut < 0 || b->tlut >= PREBURST_TLUT_NAMES || palettes[b->tlut].count == 0)
             return; // a CI texture without its palette decodes to nothing
         p = &palettes[b->tlut];
     }
@@ -203,9 +205,9 @@ static void make(map* m) {
     sl_gx_sampler(&texmap, &m->sampler);
 }
 
-void osp_draw_texture(int32_t index, const void* texels, uint32_t width, uint32_t height, int32_t format,
-                      int32_t wrap_s, int32_t wrap_t, int32_t mipmap, int32_t tlut) {
-    if (index < 0 || index >= OSP_TEXTURE_MAPS)
+void preburst_draw_texture(int32_t index, const void* texels, uint32_t width, uint32_t height, int32_t format,
+                           int32_t wrap_s, int32_t wrap_t, int32_t mipmap, int32_t tlut) {
+    if (index < 0 || index >= PREBURST_TEXTURE_MAPS)
         return;
     bind b = {.texels = texels,
               .width = width,
@@ -238,9 +240,9 @@ void osp_draw_texture(int32_t index, const void* texels, uint32_t width, uint32_
     }
 }
 
-void osp_draw_texture_lod(int32_t index, int32_t min_filter, int32_t mag_filter, float min_lod, float max_lod,
-                          float lod_bias) {
-    if (index < 0 || index >= OSP_TEXTURE_MAPS)
+void preburst_draw_texture_lod(int32_t index, int32_t min_filter, int32_t mag_filter, float min_lod, float max_lod,
+                               float lod_bias) {
+    if (index < 0 || index >= PREBURST_TEXTURE_MAPS)
         return;
     bind* b = &maps[index].bind;
     if (b->min_filter == (uint8_t)min_filter && b->mag_filter == (uint8_t)mag_filter && b->min_lod == min_lod &&
@@ -254,8 +256,8 @@ void osp_draw_texture_lod(int32_t index, int32_t min_filter, int32_t mag_filter,
     maps[index].stale = 1;
 }
 
-void osp_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* entries) {
-    if (name >= OSP_TLUT_NAMES)
+void preburst_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* entries) {
+    if (name >= PREBURST_TLUT_NAMES)
         return;
     palette* p = &palettes[name];
     if (count > SL_GX_TLUT_MAX_ENTRIES)
@@ -263,7 +265,7 @@ void osp_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* en
     if (count > p->capacity) {
         uint16_t* grown = realloc(p->entries, count * sizeof *grown);
         if (grown == NULL) {
-            SL_ERROR("osp.texture", "out of memory for palette %u's %u entries", name, count);
+            SL_ERROR("preburst.texture", "out of memory for palette %u's %u entries", name, count);
             return;
         }
         p->entries = grown;
@@ -273,26 +275,26 @@ void osp_draw_tlut(uint32_t name, int32_t format, uint32_t count, const void* en
         memcpy(p->entries, entries, count * sizeof *p->entries);
     p->count = entries != NULL ? count : 0;
     p->format = (uint8_t)format;
-    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++)
+    for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
         if (maps[i].bind.tlut == (int32_t)name)
             maps[i].stale = 1;
 }
 
-void osp_draw_texels_changed(const void* texels, uint32_t size) {
+void preburst_draw_texels_changed(const void* texels, uint32_t size) {
     const uintptr_t begin = (uintptr_t)texels, end = begin + size;
     for (uint32_t i = 0; i < kept_slots; i++)
         if (kept_table[i].texels != 0 && kept_table[i].texels < end &&
             kept_table[i].texels + kept_table[i].size > begin)
             kept_table[i].valid = 0;
-    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++) {
+    for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++) {
         const uintptr_t at = (uintptr_t)maps[i].bind.texels;
         if (at != 0 && at < end && at + maps[i].bind.size > begin)
             maps[i].stale = 1;
     }
 }
 
-sl_texture osp_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
-    if (index >= OSP_TEXTURE_MAPS) {
+sl_texture preburst_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
+    if (index >= PREBURST_TEXTURE_MAPS) {
         memset(sampler, 0, sizeof *sampler);
         return (sl_texture){0};
     }
@@ -303,12 +305,12 @@ sl_texture osp_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
     return m->texture;
 }
 
-void osp_texture_frame_end(void) {
+void preburst_texture_frame_end(void) {
     sl_gx_texture_cache_frame(cache);
-    for (uint32_t i = 0; i < OSP_TEXTURE_MAPS; i++)
+    for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
         maps[i].stale = 1;
 }
 
-uint64_t osp_texture_stale(void) { return stale_binds; }
+uint64_t preburst_texture_stale(void) { return stale_binds; }
 
-void osp_texture_check(int32_t on) { checking = on != 0; }
+void preburst_texture_check(int32_t on) { checking = on != 0; }

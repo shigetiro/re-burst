@@ -2,13 +2,13 @@
 // The release the importer supports: importer/disc.txt, which the build puts in the program as release_text
 // (CMakeLists.txt). Each line is a path, its size in bytes, and its SHA-1 or "-"; a line that begins with '#' is a
 // comment.
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-namespace osp_import {
+namespace preburst_import {
 
 extern const char release_text[];
 
@@ -30,7 +30,7 @@ std::vector<ReleaseFile> parse() {
         const size_t a = text.find(' ');
         const size_t b = a == std::string::npos ? a : text.find(' ', a + 1);
         if (b == std::string::npos || text.find(' ', b + 1) != std::string::npos) {
-            std::fprintf(stderr, "osp-import: importer/disc.txt:%d: not a path, a size and a SHA-1\n", line);
+            std::fprintf(stderr, "preburst-import: importer/disc.txt:%d: not a path, a size and a SHA-1\n", line);
             std::abort();
         }
         ReleaseFile file;
@@ -41,7 +41,7 @@ std::vector<ReleaseFile> parse() {
         const std::string sha1 = text.substr(b + 1);
         if (size.empty() || *size_end != '\0' || (sha1 != "-" && sha1.size() != 40) ||
             (!files.empty() && !(files.back().path < file.path))) {
-            std::fprintf(stderr, "osp-import: importer/disc.txt:%d: a bad size or SHA-1, or out of order\n", line);
+            std::fprintf(stderr, "preburst-import: importer/disc.txt:%d: a bad size or SHA-1, or out of order\n", line);
             std::abort();
         }
         if (sha1 != "-")
@@ -76,4 +76,4 @@ const ReleaseFile* find_release_file(const char* path) {
     return nullptr;
 }
 
-} // namespace osp_import
+} // namespace preburst_import

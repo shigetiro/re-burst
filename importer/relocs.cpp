@@ -4,9 +4,9 @@
 // before, the first from the data's start. The trailer ends the file in the inline form (cpt files and the .rel data
 // files, apply_rel_relocations, MallocLoadFilePrc.cpp:1320) and begins the table in the split form (a text pair's
 // .pr3, apply_pointer_relocations, MallocLoadFilePrc.cpp:1306).
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -161,4 +161,4 @@ bool write_split(const std::vector<uint64_t>& slots, uint64_t root, const RelTra
     return true;
 }
 
-} // namespace osp_import
+} // namespace preburst_import

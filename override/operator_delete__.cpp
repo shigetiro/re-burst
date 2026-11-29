@@ -3,11 +3,11 @@
 // for null.
 #include <cstdlib>
 
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void operator delete[](void *allocation) throw() {
     if (allocation != NULL) {
-        if (osp_heap_owns(allocation)) {
+        if (preburst_heap_owns(allocation)) {
             xfree(allocation);
         } else {
             std::free(allocation);

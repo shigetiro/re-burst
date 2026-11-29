@@ -5,7 +5,7 @@
 // game keeps for each file. A push converts the group through kits/musyx and gives MusyX the kit's copies, which the
 // runtime then reads and writes as it did the console's buffers. The copies are kept on a stack beside MusyX's own
 // and freed when their group is popped.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 #include <sonar/kit/musyx/musyx.h>
 #include <sonar/log.h>
@@ -30,10 +30,10 @@ typedef struct push {
 static push pushes[PUSHES_KEPT];
 static uint32_t depth;
 
-uint32_t osp_musyx_push(void* project, uint32_t project_size, uint16_t gid, void* samples, void* sdir,
-                        uint32_t sdir_size, void* pool, uint32_t pool_size) {
+uint32_t preburst_musyx_push(void* project, uint32_t project_size, uint16_t gid, void* samples, void* sdir,
+                             uint32_t sdir_size, void* pool, uint32_t pool_size) {
     if (depth == PUSHES_KEPT) {
-        SL_ERROR("osp.musyx", "group %u not pushed: %u groups are pushed already", (unsigned)gid, (unsigned)depth);
+        SL_ERROR("preburst.musyx", "group %u not pushed: %u groups are pushed already", (unsigned)gid, (unsigned)depth);
         return 0;
     }
     sl_musyx_group* group = NULL;
@@ -42,7 +42,7 @@ uint32_t osp_musyx_push(void* project, uint32_t project_size, uint16_t gid, void
         sl_musyx_group_to_host(project, project_size, gid, samples, sdir, sdir_size, pool, pool_bytes, &group);
     push* entry = &pushes[depth++];
     if (result != SL_OK) {
-        SL_ERROR("osp.musyx", "group %u not pushed: its data does not convert (%s)", (unsigned)gid,
+        SL_ERROR("preburst.musyx", "group %u not pushed: its data does not convert (%s)", (unsigned)gid,
                  sl_result_string(result));
         entry->group = NULL;
         entry->reached = 0;
@@ -59,7 +59,7 @@ uint32_t osp_musyx_push(void* project, uint32_t project_size, uint16_t gid, void
     return taken;
 }
 
-uint32_t osp_musyx_pop(void) {
+uint32_t preburst_musyx_pop(void) {
     if (depth == 0)
         return sndPopGroup();
     push* entry = &pushes[--depth];

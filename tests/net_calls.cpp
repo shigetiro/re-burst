@@ -1,4 +1,4 @@
-// Project OSP's network: the game's own network calls, compiled as the game's units are with the port's overrides, on
+// pre:burst's network: the game's own network calls, compiled as the game's units are with the port's overrides, on
 // sonarlib's kits/avetcp and core's network, on the loopback, against a server in the test. The game starts its stack
 // and sets up its interface by DHCP (init_network_and_connect), looks a name up and reads a numeric one
 // (TSocket::resolve_domain), opens a TCP connection to the server, sends to it plain and under its cipher and receives
@@ -114,7 +114,7 @@ void connect() {
 
 void names() {
     TTcpSocket socket(nullptr);
-    CHECK(socket.resolve_domain("osp-test.invalid") == 0);
+    CHECK(socket.resolve_domain("preburst-test.invalid") == 0);
     CHECK(socket.m_dst_addr.addr_bytes[0] == 10 && socket.m_dst_addr.addr_bytes[1] == 1 &&
           socket.m_dst_addr.addr_bytes[2] == 2 && socket.m_dst_addr.addr_bytes[3] == 3);
     CHECK(socket.resolve_domain("127.0.0.1") == 0);
@@ -146,11 +146,11 @@ void tcp() {
     CHECK(tcp_socket_table[fd] == socket);
 
     // Plain: the server gets the game's bytes.
-    u8 hello[8] = {'O', 'S', 'P', ' ', 'T', 'C', 'P', '!'};
+    u8 hello[8] = {'P', 'R', 'E', ' ', 'T', 'C', 'P', '!'};
     CHECK(socket->send(hello, sizeof(hello)) == 0);
     u8 got[64] = {};
     CHECK(receive_all(server, got, sizeof(hello)) == sizeof(hello));
-    CHECK(std::memcmp(got, "OSP TCP!", 8) == 0);
+    CHECK(std::memcmp(got, "PRE TCP!", 8) == 0);
 
     // Under the cipher: the console's wire bytes.
     const u32 seed = 0x12345678;
@@ -220,7 +220,7 @@ void udp() {
     CHECK(size == sizeof(ping));
     CHECK(std::memcmp(got, ping, sizeof(ping)) == 0);
 
-    const char pong[] = "OSP UDP pong";
+    const char pong[] = "pre:burst UDP pong";
     callbacks = 0;
     CHECK(sl_net_send_to(peer, &from, pong, sizeof(pong)) == SL_OK);
     CHECK(wait_for_packet(socket) == sizeof(pong));
@@ -237,20 +237,20 @@ void udp() {
 
 int main() {
     sl_init_desc init{};
-    init.app_name = "osp-net";
+    init.app_name = "preburst-net";
     init.log_level = SL_LOG_ERROR;
     init.flags = SL_INIT_NO_LOG_FILE;
     CHECK(sl_init(&init) == SL_OK);
     sl_os_desc os{};
     CHECK(sl_os_start(&os) == SL_OK);
     sl_os_thread_desc main_thread{};
-    main_thread.name = "osp-main";
+    main_thread.name = "preburst-main";
     sl_os_thread self{};
     CHECK(sl_os_thread_attach(&main_thread, &self) == SL_OK);
 
     CHECK(sl_avetcp_init(nullptr) == SL_OK);
     CHECK(sl_net_settings_bind() == SL_OK);
-    CHECK(sl_settings_set_string(sl_settings_find("sonar.net.hosts"), "osp-test.invalid=10.1.2.3") == SL_OK);
+    CHECK(sl_settings_set_string(sl_settings_find("sonar.net.hosts"), "preburst-test.invalid=10.1.2.3") == SL_OK);
 
     // The game's heaps and task tree, as its boot makes them.
     global_allocator = &host_heap;
@@ -260,7 +260,7 @@ int main() {
     sl_net_addr host{};
     const bool online = sl_net_local_address(SL_NET_IPV4, &host) == SL_OK;
     if (!online)
-        std::printf("osp_net: the host has no IPv4 address of its own, skipped\n");
+        std::printf("preburst_net: the host has no IPv4 address of its own, skipped\n");
     if (online && failures == 0) {
         connect();
         if (failures == 0) {
@@ -277,7 +277,7 @@ int main() {
     sl_os_stop();
     sl_shutdown();
     if (failures != 0)
-        std::printf("osp_net: %d failed\n", failures);
+        std::printf("preburst_net: %d failed\n", failures);
     if (!online && failures == 0)
         return 77;
     return failures == 0 ? 0 : 1;

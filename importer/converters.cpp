@@ -5,11 +5,11 @@
 // is told to leave them out (Options::leave_out_unconverted, `--leave-out-unconverted`). The game boots to the title
 // and runs the character maker without them: it opens Effect_nt.rel at the boot but draws it only in a battle
 // (TEffClitical.cpp:53).
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <cstring>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -43,4 +43,4 @@ const Converter* find_converter(const char* recipe) {
     return nullptr;
 }
 
-} // namespace osp_import
+} // namespace preburst_import

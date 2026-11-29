@@ -4,14 +4,14 @@
 // (TChCrLoadAfs.cpp:65-78), and load_preview_models reads its NJTL and then its NJCM from it with read_ninja_chunk
 // (TChCrLoadReq.cpp:293-311). ADXF finds a member at the first member's sector plus the sectors of those before it,
 // so the archive is written again packed, as the disc's tools wrote it.
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <sonar/fmt/afs/afs.h>
 #include <sonar/sonar.h>
 
 #include <cstdint>
 
-namespace osp_import {
+namespace preburst_import {
 
 bool host_afs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
     sl_afs_archive archive{};
@@ -66,4 +66,4 @@ sl_result convert_afs_ninja(void* user, const void* const* inputs, const size_t*
     return sl_import_write(out, host.data(), host.size());
 }
 
-} // namespace osp_import
+} // namespace preburst_import

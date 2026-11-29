@@ -8,7 +8,7 @@
 // caller's array: where the console read a part, this reads the same part, and past the three arrays it reads NULL,
 // the padding's value. apply_character_appearance, the only caller, replaces the node stored with the chosen head's
 // whenever that part is present, as an android's always is. No change to the decompilation retires it: the
-// decompilation matches the console's code, which reads memory it does not own. Found by ./osp sanitize as a read
+// decompilation matches the console's code, which reads memory it does not own. Found by ./preburst sanitize as a read
 // past creation_head_model_parts.
 s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, CreationModelPart *parts,
                                  s32 part, s32 model_index) {

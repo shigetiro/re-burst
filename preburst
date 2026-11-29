@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# osp: Project OSP's short commands (README.md). It runs from any folder, on the checkout it is in; `./osp` alone
-# lists the commands.
+# preburst: pre:burst's short commands (README.md). It runs from any folder, on the checkout it is in; `./preburst`
+# alone lists the commands.
 set -euo pipefail
 
 top=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
@@ -11,7 +11,7 @@ build=$top/build
 preset=default
 tree=$build
 
-say() { printf 'osp: %s\n' "$*" >&2; }
+say() { printf 'preburst: %s\n' "$*" >&2; }
 die() {
     say "$*"
     exit 1
@@ -19,25 +19,24 @@ die() {
 
 usage() {
     cat <<'EOF'
-usage: ./osp <command> [arguments]
+usage: ./preburst <command> [arguments]
 
-  play [<option>...]             builds, then runs the game in a window from osp.pkg: osp_port's options, as
+  play [<option>...]             builds, then runs the game in a window from preburst.pkg: preburst_port's options, as
                                  README.md lists them (--ticks <n>, --virtual, --user-dir <dir>,
                                  --set <key>=<value>, --headless)
-  build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
-                                 widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
-                                 names the fields it reads at the console's offsets, --no-convert the one that
-                                 converts its floats to unsigned as the console's runtime did; --host64, --layout
-                                 and --convert turn each back on; --clang builds with Clang, in build-clang/. When
-                                 osp.pkg is there and the osp-import built is newer, it imports again, as the last
-                                 import did
+  build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that widens
+                                 the decompilation's addresses to a 64-bit host's, --no-layout the one that names the
+                                 fields it reads at the console's offsets, --no-convert the one that converts its floats
+                                 to unsigned as the console's runtime did; --host64, --layout and --convert turn each
+                                 back on; --clang builds with Clang, in build-clang/. When preburst.pkg is there and the
+                                 preburst-import built is newer, it imports again, as the last import did
   test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
   import [<option>...] [<source>]
-                                 builds osp-import and writes osp.pkg, the package the port reads, from the disc
-                                 image in decomp/orig/GPOE8P, or from <source>, an image or a directory with its sys/
-                                 and files/, keeping each converted file in import-cache/ for the next import;
+                                 builds preburst-import and writes preburst.pkg, the package the port reads, from the
+                                 disc image in decomp/orig/GPOE8P, or from <source>, an image or a directory with its
+                                 sys/ and files/, keeping each converted file in import-cache/ for the next import;
                                  --leave-out-unconverted leaves out the files whose converters are not written yet,
-                                 instead of failing (osp-import --help); --clang builds osp-import with Clang
+                                 instead of failing (preburst-import --help); --clang builds preburst-import with Clang
   gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
                                  then by Clang; with SONARLIB_DIR, that checkout must be the pinned commit, clean
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
@@ -91,14 +90,14 @@ build_options() {
     local option
     for option in "$@"; do
         case "$option" in
-            --host64) printf '%s\n' -DOSP_HOST64=ON ;;
-            --no-host64) printf '%s\n' -DOSP_HOST64=OFF ;;
-            --layout) printf '%s\n' -DOSP_LAYOUT=ON ;;
-            --no-layout) printf '%s\n' -DOSP_LAYOUT=OFF ;;
-            --convert) printf '%s\n' -DOSP_CONVERT=ON ;;
-            --no-convert) printf '%s\n' -DOSP_CONVERT=OFF ;;
+            --host64) printf '%s\n' -DPREBURST_HOST64=ON ;;
+            --no-host64) printf '%s\n' -DPREBURST_HOST64=OFF ;;
+            --layout) printf '%s\n' -DPREBURST_LAYOUT=ON ;;
+            --no-layout) printf '%s\n' -DPREBURST_LAYOUT=OFF ;;
+            --convert) printf '%s\n' -DPREBURST_CONVERT=ON ;;
+            --no-convert) printf '%s\n' -DPREBURST_CONVERT=OFF ;;
             --clang) ;;
-            *) die "unknown option $option (./osp lists the commands)" ;;
+            *) die "unknown option $option (./preburst lists the commands)" ;;
         esac
     done
 }
@@ -141,9 +140,9 @@ sl_port() {
     python3 "$dir/tools/port/sl_port.py" --port "$top" "$@"
 }
 
-package=$top/osp.pkg
+package=$top/preburst.pkg
 import_cache=$top/import-cache
-# The last import's arguments to osp-import, one a line, which build's import gives it again.
+# The last import's arguments to preburst-import, one a line, which build's import gives it again.
 import_options=$import_cache/options
 
 # The disc image in decomp/orig/GPOE8P: the one .iso or .gcm there.
@@ -153,16 +152,17 @@ disc_image() {
     case ${#images[@]} in
         1) printf '%s\n' "${images[0]}" ;;
         0) die "decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it)," \
-            "or name the source, ./osp import <source>" ;;
-        *) die "decomp/orig/GPOE8P has ${#images[@]} disc images; name the one to import: ./osp import <source>" ;;
+            "or name the source, ./preburst import <source>" ;;
+        *) die "decomp/orig/GPOE8P has ${#images[@]} disc images; name the one to import: ./preburst import <source>" ;;
     esac
 }
 
-# Runs the tree's osp-import with its arguments, its options and then the source, into osp.pkg and import-cache/,
-# and records them for build's import.
+# Runs the tree's preburst-import with its arguments, its options and then the source, into preburst.pkg and
+# import-cache/, and records them for build's import.
 run_import() {
     mkdir -p "$import_cache"
-    "$tree/osp-import" "$@" "$package" "$import_cache" || die "the import failed (above); osp.pkg is as it was"
+    "$tree/preburst-import" "$@" "$package" "$import_cache" ||
+        die "the import failed (above); preburst.pkg is as it was"
     printf '%s\n' "$@" >"$import_options"
 }
 
@@ -183,7 +183,7 @@ case "$command" in
         cmake --build --preset "$preset" || die "the build failed (above)"
         if [ "$command" = test ]; then
             ctest --preset "$preset" || die "the tests failed (above)"
-        elif [ -f "$package" ] && [ "$tree/osp-import" -nt "$package" ]; then
+        elif [ -f "$package" ] && [ "$tree/preburst-import" -nt "$package" ]; then
             # The package is imported again, with the last import's arguments, when the importer has changed
             # since; the cache gives back each file whose recipe is the same. A package with no record of its
             # import is imported again from the disc image.
@@ -192,7 +192,7 @@ case "$command" in
             else
                 last=("$(disc_image)")
             fi
-            say "osp-import is newer than osp.pkg; importing again"
+            say "preburst-import is newer than preburst.pkg; importing again"
             run_import "${last[@]}"
         fi
         ;;
@@ -206,7 +206,7 @@ case "$command" in
                     tree=$top/build-clang
                     ;;
                 --leave-out-unconverted) flags+=("$option") ;;
-                -*) die "unknown option $option (./osp lists the commands)" ;;
+                -*) die "unknown option $option (./preburst lists the commands)" ;;
                 *)
                     [ -z "$from" ] || die "one source to import"
                     from=$(realpath -m "$option")
@@ -214,7 +214,7 @@ case "$command" in
             esac
         done
         configure
-        cmake --build --preset "$preset" --target osp-import || die "building osp-import failed (above)"
+        cmake --build --preset "$preset" --target preburst-import || die "building preburst-import failed (above)"
         [ -n "$from" ] || from=$(disc_image)
         run_import "${flags[@]}" -- "$from"
         ;;
@@ -223,12 +223,12 @@ case "$command" in
             [ "$option" != --clang ] || die "gate builds by both compilers already"
         done
         pinned_sonarlib
-        "$top/osp" test "$@"
-        "$top/osp" test --clang "$@"
+        "$top/preburst" test "$@"
+        "$top/preburst" test --clang "$@"
         ;;
     sanitize)
         [ $# -eq 0 ] || die "sanitize takes no options"
-        [ -f "$package" ] || die "no osp.pkg: ./osp import writes it from your disc"
+        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
         preset=asan
         tree=$top/build-asan
         configure
@@ -236,10 +236,11 @@ case "$command" in
         exec python3 "$top/tests/sanitize.py" "$tree" "$(cat "$tree/sonarlib-dir")"
         ;;
     play)
-        # osp_port's options are its own, so the build takes none: it is the default compiler's, as configured last.
-        "$top/osp" build
-        [ -f "$top/osp.pkg" ] || die "no osp.pkg: ./osp import writes it from your disc"
-        exec "$build/osp_port" --package "$top/osp.pkg" "$@"
+        # preburst_port's options are its own, so the build takes none: it is the default compiler's, as configured
+        # last.
+        "$top/preburst" build
+        [ -f "$top/preburst.pkg" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
+        exec "$build/preburst_port" --package "$top/preburst.pkg" "$@"
         ;;
     status | check | update) sl_port "$command" "$@" ;;
     show | new) sl_port "$command" "$module" "$@" ;;

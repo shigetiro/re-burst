@@ -41,9 +41,9 @@ double floor(double x);
 
 #ifdef __cplusplus
 }
-#define OSP_MATH_INLINE inline
+#define PREBURST_MATH_INLINE inline
 #else
-#define OSP_MATH_INLINE static inline
+#define PREBURST_MATH_INLINE static inline
 #endif
 
 #ifdef PSO_SDK_COMPACT_MATH
@@ -52,7 +52,7 @@ double floor(double x);
 #define PSO_MATH_LOCAL_CONST static const
 #endif
 
-OSP_MATH_INLINE float sqrtf(float x)
+PREBURST_MATH_INLINE float sqrtf(float x)
 {
     PSO_MATH_LOCAL_CONST double _half = .5;
     PSO_MATH_LOCAL_CONST double _three = 3.0;
@@ -77,7 +77,7 @@ OSP_MATH_INLINE float sqrtf(float x)
 #pragma GCC diagnostic ignored "-Wbuiltin-declaration-mismatch"
 #endif
 #endif
-OSP_MATH_INLINE float sqrt(float x)
+PREBURST_MATH_INLINE float sqrt(float x)
 {
     PSO_MATH_LOCAL_CONST double _half = .5;
     PSO_MATH_LOCAL_CONST double _three = 3.0;
@@ -129,7 +129,7 @@ int __fpclassifyd(double x);
 #define fpclassify(x) (sizeof(x) == sizeof(float) ? __fpclassifyf((float)(x)) : __fpclassifyd((double)(x)))
 #define isfinite(x) ((fpclassify(x) > FP_INFINITE))
 
-OSP_MATH_INLINE float fmodf(float x, float m)
+PREBURST_MATH_INLINE float fmodf(float x, float m)
 {
     float a = fabsf(m);
     float b = fabsf(x);
@@ -142,6 +142,6 @@ OSP_MATH_INLINE float fmodf(float x, float m)
     }
 }
 
-#undef OSP_MATH_INLINE
+#undef PREBURST_MATH_INLINE
 
 #endif

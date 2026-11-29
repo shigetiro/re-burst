@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// osp_port --package <file> --headless --ticks <n> [--input-script <script>] [--goldens <scenes> <dir>]
+// preburst_port --package <file> --headless --ticks <n> [--input-script <script>] [--goldens <scenes> <dir>]
 //          [--check-texels]
-// osp_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
+// preburst_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
-// Crossing's port does, mounts the package `./osp import` wrote as game:, sets up the kits the game's SDK, MusyX and
-// AVE-TCP calls run on, and creates the game thread "main", which starts the runtime and runs the game's main
+// Crossing's port does, mounts the package `./preburst import` wrote as game:, sets up the kits the game's SDK, MusyX
+// and AVE-TCP calls run on, and creates the game thread "main", which starts the runtime and runs the game's main
 // (seam/boot.cpp), which never returns.
 //
 // - The player's window, the default: in real time, on the GPU sink, with the game's pads on the keyboard and
@@ -22,25 +22,25 @@
 // - --goldens, headless: the same run, but on the GPU sink with no window, writing the frames the scenes file names
 //   into the directory (sonar/dev/goldens.h). Each frame's keys are `phase`, the main loop's phase it was drawn in,
 //   and `frame`, its number from 1 (seam/frame.c). The main thread serves the captures until every scene is written,
-//   prints "osp_port: goldens scenes <S>", the scenes written, and the run ends, exit 0. When the limit comes first,
-//   the captures stop, the log names the scenes left, and the run ends, exit 1.
+//   prints "preburst_port: goldens scenes <S>", the scenes written, and the run ends, exit 0. When the limit comes
+//   first, the captures stop, the log names the scenes left, and the run ends, exit 1.
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
-//   texels changed without the seam hearing of it counts as stale (osp_seam.h, osp_texture_check).
+//   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
 //
-// A headless run and a window's end by printing one line on stdout, "osp: ticks <T> frames <F> audio <A> loud <L>
+// A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> dropped <X> refused <R> untextured <U> stale <S> phases <P> hash <H>": the ticks the runtime began, the
 // frames the game submitted, the audio frames mixed and those of them with a sample at or above 1/256 of full scale
 // (sonar/dev/audio.h), the screen's draws the Ninja kit took, those dropped for want of a frame, a primitive or
 // memory, the runs core refused, the textured draws drawn untextured as their texels made no texture, and the stale
-// binds --check-texels found (osp_seam.h, osp_screen_counts), the phases of main_phase_table the game's main loop
-// entered, in order ("-" for none, and "+<n>" for those past the OSP_PHASES_KEPT it keeps), and the last frame's hash
-// as 16 hex digits, 0 in a window. A headless run without --goldens then prints the card in slot A, which is in memory
-// headless, as "osp_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its name, its
-// bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16
-// hex digits; "osp_card: -" for an empty card, and "osp_card: busy" when a call of the game's on the slot is still
-// pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read or a call failed,
-// or 2 on a usage error.
-#include "osp_seam.h"
+// binds --check-texels found (preburst_seam.h, preburst_screen_counts), the phases of main_phase_table the game's main
+// loop entered, in order ("-" for none, and "+<n>" for those past the PREBURST_PHASES_KEPT it keeps), and the last
+// frame's hash as 16 hex digits, 0 in a window. A headless run without --goldens then prints the card in slot A, which
+// is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by
+// its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
+// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
+// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read
+// or a call failed, or 2 on a usage error.
+#include "preburst_seam.h"
 
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
@@ -70,24 +70,24 @@
 
 // The disc's game ID: the game's code, P O E, and Sega's maker code, 8P. Sonarlib's texture packs are in a folder of
 // that name (sonarlib's docs/rendering.md, Texture replacement).
-#define OSP_GAME_ID "GPOE8P"
+#define PREBURST_GAME_ID "GPOE8P"
 // The importer that writes the package (importer/), by its ID and version: the mount refuses a package another version
 // wrote.
-#define OSP_IMPORTER_ID "osp"
-#define OSP_IMPORTER_VERSION 1u
+#define PREBURST_IMPORTER_ID "preburst"
+#define PREBURST_IMPORTER_VERSION 1u
 // The console's main memory for the game: the SDK kit's largest, as the game's structures take more room at the
 // host's sizes than at the console's.
-#define OSP_MAIN_MEMORY (64u * 1024u * 1024u)
+#define PREBURST_MAIN_MEMORY (64u * 1024u * 1024u)
 // The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
 // console's 32,029 Hz, 5 ms. The voices: the most the kit sorts, as its own audio start asks for, past the 255 that
 // sndInit's 8-bit count allows; the game asks for 48.
-#define OSP_AUDIO_RATE 32029u
-#define OSP_AUDIO_FRAME 160u
-#define OSP_AUDIO_VOICES 256u
+#define PREBURST_AUDIO_RATE 32029u
+#define PREBURST_AUDIO_FRAME 160u
+#define PREBURST_AUDIO_VOICES 256u
 // EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
 // stands in for, or the type a game takes for no adapter.
-#define OSP_EXI_BROADBAND 0x04020200u
-#define OSP_EXI_NONE 0xFFFFFFFFu
+#define PREBURST_EXI_BROADBAND 0x04020200u
+#define PREBURST_EXI_NONE 0xFFFFFFFFu
 
 static int headless;                // --headless
 static int ticks_given;             // --ticks
@@ -106,7 +106,7 @@ static int settings_broken;         // the file did not load, so it is never sav
 static atomic_int settings_changed; // a setting's value in effect changed since the last save
 
 static int usage_error(void) {
-    fputs("usage: osp_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
+    fputs("usage: preburst_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
           "                                  [--goldens <scenes> <dir>]\n"
           "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
           "                                [--check-texels]\n",
@@ -115,7 +115,7 @@ static int usage_error(void) {
 }
 
 static int failed(const char* call, sl_result result) {
-    fprintf(stderr, "osp_port: %s: %s\n", call, sl_result_string(result));
+    fprintf(stderr, "preburst_port: %s: %s\n", call, sl_result_string(result));
     return 1;
 }
 
@@ -152,7 +152,7 @@ static int load_input_script(void) {
     if (file != NULL)
         fclose(file);
     if (text == NULL) {
-        fprintf(stderr, "osp_port: %s: cannot be read\n", input_script);
+        fprintf(stderr, "preburst_port: %s: cannot be read\n", input_script);
         return 1;
     }
     memset(&desc, 0, sizeof desc);
@@ -165,10 +165,10 @@ static int load_input_script(void) {
     if (result == SL_OK)
         return 0;
     if (error.line != 0)
-        fprintf(stderr, "osp_port: %s:%" PRIu32 ": %s\n", input_script, error.line,
+        fprintf(stderr, "preburst_port: %s:%" PRIu32 ": %s\n", input_script, error.line,
                 error.message != NULL ? error.message : sl_result_string(result));
     else
-        fprintf(stderr, "osp_port: %s: %s\n", input_script,
+        fprintf(stderr, "preburst_port: %s: %s\n", input_script,
                 error.message != NULL ? error.message : sl_result_string(result));
     return 1;
 }
@@ -176,17 +176,17 @@ static int load_input_script(void) {
 // Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the
 // render module logged, else 0. Any thread: the game thread's retrace headless, the main thread in a window.
 static int report(void) {
-    int32_t phases[OSP_PHASES_KEPT];
+    int32_t phases[PREBURST_PHASES_KEPT];
     sl_render_stats stats = {SL_SIZE(sl_render_stats)};
     sl_audio_mix_stats audio;
-    osp_screen_counts screen;
-    const uint32_t entered = osp_phases(phases, OSP_PHASES_KEPT);
-    const uint32_t kept = entered < OSP_PHASES_KEPT ? entered : OSP_PHASES_KEPT;
+    preburst_screen_counts screen;
+    const uint32_t entered = preburst_phases(phases, PREBURST_PHASES_KEPT);
+    const uint32_t kept = entered < PREBURST_PHASES_KEPT ? entered : PREBURST_PHASES_KEPT;
     (void)sl_render_get_stats(&stats);
     memset(&audio, 0, sizeof audio);
     sl_audio_get_mix_stats(&audio);
-    osp_screen_get_counts(&screen);
-    printf("osp: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " draws %" PRIu64
+    preburst_screen_get_counts(&screen);
+    printf("preburst: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " draws %" PRIu64
            " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64 " phases",
            sl_tick_count(), stats.frames_submitted, audio.frames, audio.loud_frames, screen.draws, screen.dropped,
            screen.refused, screen.untextured, screen.stale);
@@ -200,7 +200,8 @@ static int report(void) {
     fflush(stdout);
     if (stats.frames_invalid == 0)
         return 0;
-    fprintf(stderr, "osp_port: %" PRIu64 " of the frames had problems, which the log names\n", stats.frames_invalid);
+    fprintf(stderr, "preburst_port: %" PRIu64 " of the frames had problems, which the log names\n",
+            stats.frames_invalid);
     return 1;
 }
 
@@ -212,15 +213,15 @@ static int report_card(void) {
     int listed = 0;
     sl_memcard_result result = sl_memcard_mount(slot, NULL, NULL, NULL, NULL);
     if (result == SL_MEMCARD_BUSY) {
-        puts("osp_card: busy");
+        puts("preburst_card: busy");
         fflush(stdout);
         return 0;
     }
     if (result != SL_MEMCARD_READY) {
-        fprintf(stderr, "osp_port: sl_memcard_mount: %s\n", sl_memcard_result_string(result));
+        fprintf(stderr, "preburst_port: sl_memcard_mount: %s\n", sl_memcard_result_string(result));
         return 1;
     }
-    fputs("osp_card:", stdout);
+    fputs("preburst_card:", stdout);
     for (uint32_t file_no = 0; file_no < SL_CARD_MAX_FILES; file_no++) {
         sl_memcard_file file;
         sl_card_dir_entry entry;
@@ -237,7 +238,8 @@ static int report_card(void) {
             free(bytes);
             fputs("\n", stdout);
             fflush(stdout);
-            fprintf(stderr, "osp_port: the card's file %" PRIu32 ": %s\n", file_no, sl_memcard_result_string(result));
+            fprintf(stderr, "preburst_port: the card's file %" PRIu32 ": %s\n", file_no,
+                    sl_memcard_result_string(result));
             return 1;
         }
         for (uint32_t i = 0; i < file.length; i++)
@@ -293,18 +295,18 @@ static uint32_t scenes_written(void) {
 static void serve(void) {
     const sl_result result = sl_goldens_serve();
     if (result != SL_OK) {
-        fprintf(stderr, "osp_port: sl_goldens_serve: %s\n", sl_result_string(result));
+        fprintf(stderr, "preburst_port: sl_goldens_serve: %s\n", sl_result_string(result));
         fflush(stderr);
         _Exit(1);
     }
     sl_goldens_close();
-    printf("osp_port: goldens scenes %" PRIu32 "\n", scenes_written());
+    printf("preburst_port: goldens scenes %" PRIu32 "\n", scenes_written());
     fflush(stdout);
     _Exit(0);
 }
 
 // The game thread "main": the runtime, at fixed ticks at the video rate, NTSC (the rates' zeros), deterministic
-// headless, then the game's main, which the console's reset ends (osp_seam.h, osp_game_run).
+// headless, then the game's main, which the console's reset ends (preburst_seam.h, preburst_game_run).
 static void* game_main(void* arg) {
     sl_runtime_desc desc = {SL_SIZE(sl_runtime_desc)};
     sl_result result;
@@ -319,8 +321,8 @@ static void* game_main(void* arg) {
         if (result != SL_OK)
             _Exit(failed("sl_retrace_add_callback", result));
     }
-    osp_game_run();
-    fputs("osp_port: the game's main returned: the console's reset failed\n", stderr);
+    preburst_game_run();
+    fputs("preburst_port: the game's main returned: the console's reset failed\n", stderr);
     _Exit(1);
 }
 
@@ -340,13 +342,13 @@ static sl_result start_audio(void) {
     desc.sink = headless ? SL_AUDIO_SINK_NULL : SL_AUDIO_SINK_DEVICE;
     desc.tier = SL_AUDIO_TIER_EXACT;
     desc.pacing = SL_AUDIO_PACE_ALARM;
-    desc.console_rate = OSP_AUDIO_RATE;
-    desc.frame_samples = OSP_AUDIO_FRAME;
-    desc.max_voices = OSP_AUDIO_VOICES;
+    desc.console_rate = PREBURST_AUDIO_RATE;
+    desc.frame_samples = PREBURST_AUDIO_FRAME;
+    desc.max_voices = PREBURST_AUDIO_VOICES;
     desc.frame_fn = audio_frame;
     result = sl_audio_init(&desc);
     if (result != SL_OK && desc.sink == SL_AUDIO_SINK_DEVICE) {
-        fprintf(stderr, "osp_port: no audio device (%s); the game plays unheard\n", sl_result_string(result));
+        fprintf(stderr, "preburst_port: no audio device (%s); the game plays unheard\n", sl_result_string(result));
         desc.sink = SL_AUDIO_SINK_NULL;
         result = sl_audio_init(&desc);
     }
@@ -373,7 +375,7 @@ static void save_settings(void) {
     atomic_store(&settings_changed, 0);
     result = sl_settings_save_file(NULL);
     if (result != SL_OK)
-        fprintf(stderr, "osp_port: cannot save the settings: %s\n", sl_result_string(result));
+        fprintf(stderr, "preburst_port: cannot save the settings: %s\n", sl_result_string(result));
 }
 
 // A window mounts user: and config:, the player's directories or every one under --user-dir's, for the settings file,
@@ -382,11 +384,11 @@ static void save_settings(void) {
 static sl_result start_fs(void) {
     sl_fs_desc desc = {SL_SIZE(sl_fs_desc)};
     if (headless) {
-        desc.app_name = "osp_port";
+        desc.app_name = "preburst_port";
         desc.flags = SL_FS_INIT_NO_USER_MOUNT;
     } else {
         desc.org_name = "sonarlib";
-        desc.app_name = "osp";
+        desc.app_name = "preburst";
         desc.user_root = user_dir;
     }
     return sl_fs_init(&desc);
@@ -399,7 +401,7 @@ static int override_assignments(void) {
     for (int i = 0; i < assignment_count; i++) {
         const sl_result result = sl_settings_override(assignments[i]);
         if (result == SL_ERROR_INVALID_ARGUMENT) {
-            fprintf(stderr, "osp_port: --set %s: malformed\n", assignments[i]);
+            fprintf(stderr, "preburst_port: --set %s: malformed\n", assignments[i]);
             return usage_error();
         }
         if (result != SL_OK)
@@ -425,7 +427,7 @@ static int start_settings(void) {
     result = sl_fs_user_dir(SL_USER_DIR_DATA, user_path, sizeof user_path, NULL);
     if (result != SL_OK)
         return failed("sl_fs_user_dir", result);
-    printf("osp_port: settings %s\n", settings_path);
+    printf("preburst_port: settings %s\n", settings_path);
     fflush(stdout);
     memset(&error, 0, sizeof error);
     result = sl_settings_load_file(NULL, &error);
@@ -433,10 +435,10 @@ static int start_settings(void) {
         const char* message = error.message != NULL ? error.message : sl_result_string(result);
         settings_broken = 1;
         if (error.line != 0)
-            fprintf(stderr, "osp_port: %s:%" PRIu32 ":%" PRIu32 ": %s; it is left as it is\n", settings_path,
+            fprintf(stderr, "preburst_port: %s:%" PRIu32 ":%" PRIu32 ": %s; it is left as it is\n", settings_path,
                     error.line, error.column, message);
         else
-            fprintf(stderr, "osp_port: %s: %s; it is left as it is\n", settings_path, message);
+            fprintf(stderr, "preburst_port: %s: %s; it is left as it is\n", settings_path, message);
     }
     code = override_assignments();
     if (code != 0)
@@ -473,11 +475,11 @@ static int check_assignments(void) {
         key[end - begin] = '\0';
         setting = sl_settings_find(key);
         if (setting.id == 0) {
-            fprintf(stderr, "osp_port: --set %s: no setting has the key \"%s\"\n", text, key);
+            fprintf(stderr, "preburst_port: --set %s: no setting has the key \"%s\"\n", text, key);
             return usage_error();
         }
         if (!sl_settings_is_overridden(setting)) {
-            fprintf(stderr, "osp_port: --set %s: the setting refused the value\n", text);
+            fprintf(stderr, "preburst_port: --set %s: the setting refused the value\n", text);
             return usage_error();
         }
     }
@@ -602,8 +604,8 @@ int main(int argc, char** argv) {
 
     {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
-        desc.app_name = "osp_port";
-        desc.game_id = OSP_GAME_ID;
+        desc.app_name = "preburst_port";
+        desc.game_id = PREBURST_GAME_ID;
         desc.flags = SL_INIT_NO_LOG_FILE;
         result = sl_init(&desc);
         if (result != SL_OK)
@@ -628,7 +630,8 @@ int main(int argc, char** argv) {
         // headless on the null sink. Headless, each frame is checked and hashed. The screen kit's draws go into frame
         // meshes, a quad as 6 vertices of 24 bytes: the character maker's class text draws each of its 7 lines with 40
         // faint copies as it fades in (TChCrTagInformationStr::render), and while one class's text fades out under the
-        // next's, the page draws 10,957 quads a frame, 1.58 MB. 4 MiB holds 29,127; core's default, 1 MiB, refuses them.
+        // next's, the page draws 10,957 quads a frame, 1.58 MB. 4 MiB holds 29,127; core's default, 1 MiB, refuses
+        // them.
         sl_render_desc desc = {SL_SIZE(sl_render_desc)};
         desc.sink = headless && goldens == NULL ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
@@ -646,24 +649,25 @@ int main(int argc, char** argv) {
         result = sl_goldens_open(goldens, goldens_dir);
         if (result != SL_OK)
             return failed("sl_goldens_open", result);
-        osp_frame_goldens();
+        preburst_frame_goldens();
     }
-    osp_texture_check(check_texels);
+    preburst_texture_check(check_texels);
     {
         sl_mount_desc desc = {SL_SIZE(sl_mount_desc)};
         sl_mount mount;
         desc.name = "game";
         desc.host_path = package;
         desc.flags = SL_MOUNT_PACKAGE | SL_MOUNT_CASE_INSENSITIVE;
-        desc.importer = OSP_IMPORTER_ID;
-        desc.importer_version = OSP_IMPORTER_VERSION;
+        desc.importer = PREBURST_IMPORTER_ID;
+        desc.importer_version = PREBURST_IMPORTER_VERSION;
         result = sl_fs_mount(&desc, &mount);
         if (result == SL_ERROR_VERSION_MISMATCH) {
-            fprintf(stderr, "osp_port: %s is from another version of the importer; run ./osp import again\n", package);
+            fprintf(stderr, "preburst_port: %s is from another version of the importer; run ./preburst import again\n",
+                    package);
             return 1;
         }
         if (result != SL_OK) {
-            fprintf(stderr, "osp_port: %s: %s\n", package, sl_result_string(result));
+            fprintf(stderr, "preburst_port: %s: %s\n", package, sl_result_string(result));
             return 1;
         }
     }
@@ -744,7 +748,7 @@ int main(int argc, char** argv) {
         // hardware layer on the SDK's ARAM, so the game's ARQ transfers and MusyX's samples are in one memory.
         sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
         sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
-        sdk.main_memory_size = OSP_MAIN_MEMORY;
+        sdk.main_memory_size = PREBURST_MAIN_MEMORY;
         sdk.disc = "game:";
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
@@ -759,13 +763,14 @@ int main(int argc, char** argv) {
     {
         // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window. Headless, and on
         // a host without sockets, the game finds no adapter, as on a console without one.
-        uint32_t type = OSP_EXI_NONE;
+        uint32_t type = PREBURST_EXI_NONE;
         if (!headless) {
             result = sl_avetcp_init(NULL);
             if (result == SL_OK)
-                type = OSP_EXI_BROADBAND;
+                type = PREBURST_EXI_BROADBAND;
             else if (result == SL_ERROR_UNSUPPORTED)
-                fputs("osp_port: the host has no network for the broadband adapter; the game finds none\n", stderr);
+                fputs("preburst_port: the host has no network for the broadband adapter; the game finds none\n",
+                      stderr);
             else
                 return failed("sl_avetcp_init", result);
         }

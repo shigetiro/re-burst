@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x803E224C seam
 // The draw context's texture, bound to map 0 for the draws (seam/texture.c): the game's lines, its texels, format,
 // wraps and palette name handed over as GXInitTexObj or GXInitTexObjCI and GXLoadTexObj took them.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void load_context_texture_obj() {
     GinjaSceneState *context = current_render_context;
@@ -29,6 +29,6 @@ void load_context_texture_obj() {
     } else if (attr & NJD_FLAG_FLIP_V) {
         wrap_t = GX_MIRROR;
     }
-    osp_draw_texture(0, header->pixels, header->width, header->height, header->format, wrap_s, wrap_t, mipmap,
+    preburst_draw_texture(0, header->pixels, header->width, header->height, header->format, wrap_s, wrap_t, mipmap,
                      (flags & 0x8000) ? (s32)context->tlut_name : -1);
 }

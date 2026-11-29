@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// osp-import: the port's importer (docs/architecture.md, The importer). It reads the player's disc of GPOE8P,
+// preburst-import: the port's importer (docs/architecture.md, The importer). It reads the player's disc of GPOE8P,
 // revision 2, and writes the package the game reads through sonar::import: each disc file by the first row of the
 // rules that matches it (rules.cpp), converted by its recipe's converter (converters.cpp), copied as the console's
 // bytes, or left out.
-#ifndef OSP_IMPORT_HPP
-#define OSP_IMPORT_HPP
+#ifndef PREBURST_IMPORT_HPP
+#define PREBURST_IMPORT_HPP
 
 #include <sonar/endian.h>
 #include <sonar/import.h>
@@ -16,10 +16,10 @@
 #include <string>
 #include <vector>
 
-namespace osp_import {
+namespace preburst_import {
 
 // The importer's id and version, which the package records and the port's mount checks.
-inline constexpr char importer_name[] = "osp";
+inline constexpr char importer_name[] = "preburst";
 inline constexpr uint32_t importer_version = 1;
 
 // ---- The rules (rules.cpp) ----
@@ -286,22 +286,22 @@ struct NinjaChunks {
 
 // The chunks of a Ninja resource the game reads, from the first, as LoadBinModelSub steps through a member
 // (BmlResource.cpp:468-490): each with its POF0, while a chunk starts before bound and fewer than most are read.
-// Each body is laid out at the host's sizes with importer/osp.schema's structures: an NJCM's NJS_OBJECT tree, an
+// Each body is laid out at the host's sizes with importer/preburst.schema's structures: an NJCM's NJS_OBJECT tree, an
 // NJTL's NJS_TEXLIST, an NMDM's NJS_MOTION, with its rows' structure and its keys' sizes from the motion's kind. Each
 // chunk list of a model is put in the host's order by the Ninja kit, and each body is written with a POF0 of its
 // host slots, which the game's two readers relocate (ScreenSpriteDraw.cpp:326, TextureLoad.cpp:478). false, with
-// error set, for a chunk that passes the data, one with no POF0 after it, a tag no converter knows yet, a motion of a kind the disc was not found to use, or a body that
-// fails the walk's checks.
+// error set, for a chunk that passes the data, one with no POF0 after it, a tag no converter knows yet, a motion of a
+// kind the disc was not found to use, or a body that fails the walk's checks.
 bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
                        std::string& error);
 
 // rel.shape_samples: a character's shape samples, pl?smp.rel, the relocatable data the maker blends a body and a head
 // between (TCMCharacter.cpp:505-535). Its root is the sample sets, the body's and then each of the class's heads',
-// each 7 NJS_OBJECT trees, read as importer/osp.schema's NjsChunkObject with their chunk lists put in the host's order
-// as host_ninja_chunks puts them, and the file is written in the inline form in the host's order, which the game's
-// relocate_data_block_pointers reads (DataBlockRelocation.cpp:8), into a buffer of its size where it is larger than
-// the console's (override/load_creation_shape_rel.cpp). false, with error set, for a file read_inline
-// refuses, a root of fewer than 2 sets, or a walk that fails its checks.
+// each 7 NJS_OBJECT trees, read as importer/preburst.schema's NjsChunkObject with their chunk lists put in the host's
+// order as host_ninja_chunks puts them, and the file is written in the inline form in the host's order, which the
+// game's relocate_data_block_pointers reads (DataBlockRelocation.cpp:8), into a buffer of its size where it is larger
+// than the console's (override/load_creation_shape_rel.cpp). false, with error set, for a file read_inline refuses, a
+// root of fewer than 2 sets, or a walk that fails its checks.
 sl_result convert_shape_samples(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converter's work: the host's file from the console's.
 bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::string& error);
@@ -364,7 +364,7 @@ inline constexpr uint32_t integrity_crc_limit = 1000000;
 // The CRC-32 verify_game_file_integrity computes: MSB first, polynomial 0x04C11DB7, from 0xFFFFFFFF, inverted.
 uint32_t integrity_crc(const uint8_t* data, size_t size);
 // The record's path in the package.
-inline constexpr char integrity_path[] = "osp/integrity.txt";
+inline constexpr char integrity_path[] = "preburst/integrity.txt";
 // The record, from the files the table checks the CRC of, in its order; inputs[i] and sizes[i] are the i-th.
 sl_result convert_integrity(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 
@@ -393,6 +393,6 @@ struct Result {
 // Imports options.source into options.package. Prints what it does, and why it fails, to options.log.
 Result run_import(const Options& options);
 
-} // namespace osp_import
+} // namespace preburst_import
 
 #endif

@@ -2,12 +2,12 @@
   "version": 6,
   "cmakeMinimumRequired": {"major": 3, "minor": 28, "patch": 0},
   "configurePresets": [
-    {"name": "default", "displayName": "Project OSP", "generator": "Ninja", "binaryDir": "${sourceDir}/build",
+    {"name": "default", "displayName": "pre:burst", "generator": "Ninja", "binaryDir": "${sourceDir}/build",
      "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}},
-    {"name": "clang", "inherits": "default", "displayName": "Project OSP, built by Clang",
+    {"name": "clang", "inherits": "default", "displayName": "pre:burst, built by Clang",
      "binaryDir": "${sourceDir}/build-clang",
      "cacheVariables": {"CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++"}},
-    {"name": "asan", "inherits": "clang", "displayName": "Project OSP, built by Clang with ASan and UBSan",
+    {"name": "asan", "inherits": "clang", "displayName": "pre:burst, built by Clang with ASan and UBSan",
      "binaryDir": "${sourceDir}/build-asan",
      "cacheVariables": {
        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize=alignment,function,signed-integer-overflow -fsanitize-recover=all -fsanitize-address-globals-dead-stripping -fno-omit-frame-pointer",

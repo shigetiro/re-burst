@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The importer's Ninja archives as the game reads them (osp_ninja_bml_disc): each BML of the player's disc that a row
-// converts (importer/rules.cpp), laid out for the host by the importer (host_bml), and each chunk of each member
+// The importer's Ninja archives as the game reads them (preburst_ninja_bml_disc): each BML of the player's disc that a
+// row converts (importer/rules.cpp), laid out for the host by the importer (host_bml), and each chunk of each member
 // relocated by both of the game's relocators, with the port's overrides, as BmlResource::allocate_bml_chunk calls
 // them (BmlResource.cpp:114-124): read_ninja_chunk into an arena, as a resource with one does, and
 // load_nj_chunk_model_resource into a block of xmalloc's, here the host's heap. The game's own types then read each
@@ -21,7 +21,7 @@
 #include "walk_roots.h"
 
 #include "disc_image.hpp"
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
 #include <sonar/fmt/afs/afs.h>
 #include <sonar/kit/ninja/ninja.h>
@@ -39,9 +39,9 @@
 
 namespace {
 
-using osp_import::Bml;
-using osp_import::BmlReader;
-using osp_import::Order;
+using preburst_import::Bml;
+using preburst_import::BmlReader;
+using preburst_import::Order;
 
 int failures = 0;
 
@@ -70,8 +70,8 @@ const AllocatorCallbacks host_heap = {host_allocate, host_release, host_allocate
 // The address the kit is told the console's body starts at: offsets in the body are added to it.
 constexpr uint32_t console_base = 0x80800000u;
 
-uint32_t be32(const uint8_t* p) { return osp_import::load32(p, Order::console); }
-uint16_t be16(const uint8_t* p) { return osp_import::load16(p, Order::console); }
+uint32_t be32(const uint8_t* p) { return preburst_import::load32(p, Order::console); }
+uint16_t be16(const uint8_t* p) { return preburst_import::load16(p, Order::console); }
 
 bool same_bits(float a, float b) { return std::memcmp(&a, &b, sizeof a) == 0; }
 bool same_bits(float a, uint32_t b) { return std::memcmp(&a, &b, sizeof a) == 0; }
@@ -93,7 +93,7 @@ struct Target {
 // One console body and one relocated host copy of it, compared. zeros are the console's slots holding 0 that its
 // relocator makes pointers to the body's first byte: none for a chunk, whose relocators leave them NULL.
 class Compare {
-public:
+  public:
     Compare(const uint8_t* console, uint32_t console_size, const uint8_t* member_end, const void* host,
             uint32_t host_size, std::set<uint32_t> zeros = {})
         : console_(console), console_size_(console_size), host_(static_cast<const uint8_t*>(host)),
@@ -120,9 +120,7 @@ public:
         case 0x4E4D444D: // NMDM
             motion();
             break;
-        default:
-            fail("a chunk of type " + hex(tag) + ", which the test does not read");
-            break;
+        default: fail("a chunk of type " + hex(tag) + ", which the test does not read"); break;
         }
     }
 
@@ -149,7 +147,7 @@ public:
         }
     }
 
-private:
+  private:
     // The console's pointer at a slot of its body.
     Target target_at(uint32_t slot) const {
         const uint32_t word = be32(console_ + slot);
@@ -178,14 +176,12 @@ private:
             return false;
         }
         if (!in_host(host, bytes)) {
-            fail(std::string(what) + ": the host's pointer is not in its body for " + std::to_string(bytes) +
-                 " bytes");
+            fail(std::string(what) + ": the host's pointer is not in its body for " + std::to_string(bytes) + " bytes");
             return false;
         }
         const auto [at, added] = targets_.try_emplace(console, host);
         if (!added && at->second != host) {
-            fail(std::string(what) + ": the console's offset " + hex(console) +
-                 " is two addresses in the host's body");
+            fail(std::string(what) + ": the console's offset " + hex(console) + " is two addresses in the host's body");
             return false;
         }
         return true;
@@ -194,7 +190,7 @@ private:
     // ---- NJCM ----
 
     // The host's bytes of a node the game reads: the files hold none of quat_w, which only evalflags 0x400 reads,
-    // and no node on the disc sets it (importer/osp.schema, NjsChunkObject).
+    // and no node on the disc sets it (importer/preburst.schema, NjsChunkObject).
     static constexpr size_t node_bytes = offsetof(NJS_OBJECT, quat_w);
 
     // The console's pointer in the field at slot that the kit read as address: the kit's address less the base, or
@@ -282,8 +278,9 @@ private:
             return;
         }
         if (std::memcmp(want.data(), host, bytes) != 0)
-            fail(std::string(what) + " at " + hex(offset) + ": the host's differs from the console's in the host's "
-                                                             "order");
+            fail(std::string(what) + " at " + hex(offset) +
+                 ": the host's differs from the console's in the host's "
+                 "order");
         ++totals.lists;
         totals.list_bytes += bytes;
     }
@@ -315,9 +312,9 @@ private:
             const Target name_at = target_at(textures + 12 * i);
             const uint32_t text = name_at.offset;
             const void* host_text = h.filename;
-            const size_t length = text < console_size_ ? strnlen(reinterpret_cast<const char*>(console_ + text),
-                                                                 console_size_ - text)
-                                                       : 0;
+            const size_t length = text < console_size_
+                                      ? strnlen(reinterpret_cast<const char*>(console_ + text), console_size_ - text)
+                                      : 0;
             if (!link(name_at, host_text, length + 1, "a texture's name"))
                 continue;
             if (length == console_size_ - text || std::memcmp(console_ + text, h.filename, length + 1) != 0)
@@ -365,7 +362,7 @@ private:
         const uint32_t row_size = 8 * channels;
         if (!link(rows_at, host.mdata, 0, "the motion's rows"))
             return;
-        // The rows run up to the first keys or the body's end, one a node (importer/osp.schema, NjsMotion2).
+        // The rows run up to the first keys or the body's end, one a node (importer/preburst.schema, NjsMotion2).
         uint32_t limit = console_size_;
         uint32_t rows = 0;
         for (uint32_t at = mdata; at + row_size <= limit; at += row_size, ++rows) {
@@ -440,7 +437,7 @@ uint32_t tag_word(const char tag[4]) {
 // The bound the game's loop reads a model's chunks up to: a compressed archive's stored size for the constructor
 // (BmlResource.cpp:658), else the member's bytes (:667; LoadBmlExec's, :427).
 size_t model_bound(const Bml& bml, size_t member) {
-    const bool compressed = bml.head[8] == osp_import::bml_compressed_prs;
+    const bool compressed = bml.head[8] == preburst_import::bml_compressed_prs;
     return bml.reader == BmlReader::constructor && compressed ? bml.members[member].size
                                                               : bml.members[member].data.size();
 }
@@ -475,8 +472,8 @@ void compare_member(const Bml& console, const Bml& host, size_t index) {
         }
         // A chunk's size is little-endian, as Ninja's tools write it on every platform.
         const uint8_t* at_size = h.data() + offset + 4;
-        const uint32_t size = uint32_t{at_size[0]} | uint32_t{at_size[1]} << 8 | uint32_t{at_size[2]} << 16 |
-                              uint32_t{at_size[3]} << 24;
+        const uint32_t size =
+            uint32_t{at_size[0]} | uint32_t{at_size[1]} << 8 | uint32_t{at_size[2]} << 16 | uint32_t{at_size[3]} << 24;
         // The arena's block, as allocate_bml_chunk's arena gives one: aligned for the host's types.
         std::vector<uint64_t> arena(size / 8 + 1);
         u32 type = 0, type_b = 0, read = 0;
@@ -506,18 +503,18 @@ void compare_member(const Bml& console, const Bml& host, size_t index) {
 
 } // namespace
 
-int osp_check_ninja_bml_disc(const char* dir) {
-    test = "osp_ninja_bml_disc";
-    osp_test::DiscImage disc;
+int preburst_check_ninja_bml_disc(const char* dir) {
+    test = "preburst_ninja_bml_disc";
+    preburst_test::DiscImage disc;
     std::string why;
     if (!disc.open(dir, why)) {
-        std::printf("osp_ninja_bml_disc: %s: skipped\n", why.c_str());
+        std::printf("preburst_ninja_bml_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     const AllocatorCallbacks* game_heap = global_allocator;
     global_allocator = &host_heap;
     for (const std::string& path : disc.files()) {
-        const osp_import::Rule* rule = osp_import::match(path.c_str());
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
         if (rule == nullptr || rule->recipe == nullptr)
             continue;
         BmlReader reader;
@@ -533,15 +530,15 @@ int osp_check_ninja_bml_disc(const char* dir) {
             fail("the disc's file cannot be read");
             continue;
         }
-        osp_import::Bytes host_file;
-        if (!osp_import::host_bml(file.data(), file.size(), reader, host_file, why)) {
+        preburst_import::Bytes host_file;
+        if (!preburst_import::host_bml(file.data(), file.size(), reader, host_file, why)) {
             fail("the importer refuses it: " + why);
             continue;
         }
-        const uint32_t count = osp_import::bml_count(file.data());
+        const uint32_t count = preburst_import::bml_count(file.data());
         Bml console, host;
-        if (!osp_import::read_bml(file.data(), file.size(), count, 0, reader, Order::console, console, why) ||
-            !osp_import::read_bml(host_file.data(), host_file.size(), count, 0, reader, Order::host, host, why)) {
+        if (!preburst_import::read_bml(file.data(), file.size(), count, 0, reader, Order::console, console, why) ||
+            !preburst_import::read_bml(host_file.data(), host_file.size(), count, 0, reader, Order::host, host, why)) {
             fail("an archive read_bml cannot read back: " + why);
             continue;
         }
@@ -561,50 +558,51 @@ int osp_check_ninja_bml_disc(const char* dir) {
         }
     }
     global_allocator = game_heap;
-    std::printf("osp_ninja_bml_disc: %zu archives, %zu members, %zu chunks read by both relocators: %zu objects, %zu "
-                "chunk models, %zu lists of %zu bytes, %zu textures, %zu motions of %zu rows and %zu keys, alike on "
-                "the console and the host\n",
-                totals.archives, totals.members, totals.chunks, totals.nodes, totals.models, totals.lists,
-                totals.list_bytes, totals.textures, totals.motions, totals.rows, totals.keys);
+    std::printf(
+        "preburst_ninja_bml_disc: %zu archives, %zu members, %zu chunks read by both relocators: %zu objects, %zu "
+        "chunk models, %zu lists of %zu bytes, %zu textures, %zu motions of %zu rows and %zu keys, alike on "
+        "the console and the host\n",
+        totals.archives, totals.members, totals.chunks, totals.nodes, totals.models, totals.lists, totals.list_bytes,
+        totals.textures, totals.motions, totals.rows, totals.keys);
     if (totals.archives == 0)
         fail("no archive of the disc is converted by a Ninja BML row");
     if (failures != 0)
-        std::printf("osp_ninja_bml_disc: %d failed\n", failures);
+        std::printf("preburst_ninja_bml_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
 
-// The shape samples of each class the maker builds (osp_ninja_shapes_disc): each pl?smp.rel a row converts by
+// The shape samples of each class the maker builds (preburst_ninja_shapes_disc): each pl?smp.rel a row converts by
 // rel.shape_samples, laid out for the host by the importer (host_shape_samples) and relocated by the port's
 // relocate_data_block_pointers, as apply_character_appearance relocates it (TCMCharacter.cpp:531). Its root's sets,
 // read as bind_body_shape_nodes and bind_head_shape_nodes read them, and each sample's object tree are compared with
 // the console's bytes as the BMLs' chunks are. Skipped (77) without the disc.
-int osp_check_ninja_shapes_disc(const char* dir) {
-    test = "osp_ninja_shapes_disc";
-    osp_test::DiscImage disc;
+int preburst_check_ninja_shapes_disc(const char* dir) {
+    test = "preburst_ninja_shapes_disc";
+    preburst_test::DiscImage disc;
     std::string why;
     if (!disc.open(dir, why)) {
-        std::printf("osp_ninja_shapes_disc: %s: skipped\n", why.c_str());
+        std::printf("preburst_ninja_shapes_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     for (const std::string& path : disc.files()) {
-        const osp_import::Rule* rule = osp_import::match(path.c_str());
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
         if (rule == nullptr || rule->recipe == nullptr || std::strcmp(rule->recipe, "rel.shape_samples") != 0)
             continue;
         where = path;
         std::vector<uint8_t> file;
-        osp_import::Relocatable console;
+        preburst_import::Relocatable console;
         if (!disc.read(path.c_str(), file) ||
-            !osp_import::read_inline(file.data(), file.size(), Order::console, console, why)) {
+            !preburst_import::read_inline(file.data(), file.size(), Order::console, console, why)) {
             fail("the disc's file cannot be read as relocatable data");
             continue;
         }
-        osp_import::Bytes host_file;
-        if (!osp_import::host_shape_samples(file.data(), file.size(), host_file, why)) {
+        preburst_import::Bytes host_file;
+        if (!preburst_import::host_shape_samples(file.data(), file.size(), host_file, why)) {
             fail("the importer refuses it: " + why);
             continue;
         }
-        osp_import::Relocatable host;
-        if (!osp_import::read_inline(host_file.data(), host_file.size(), Order::host, host, why)) {
+        preburst_import::Relocatable host;
+        if (!preburst_import::read_inline(host_file.data(), host_file.size(), Order::host, host, why)) {
             fail("the host's file cannot be read back: " + why);
             continue;
         }
@@ -634,13 +632,13 @@ int osp_check_ninja_shapes_disc(const char* dir) {
             .sample_sets(root, host_sets, sets);
         ++totals.shape_files;
     }
-    std::printf("osp_ninja_shapes_disc: %zu shape files read by relocate_data_block_pointers: %zu samples of %zu "
+    std::printf("preburst_ninja_shapes_disc: %zu shape files read by relocate_data_block_pointers: %zu samples of %zu "
                 "objects, %zu chunk models, %zu lists of %zu bytes, alike on the console and the host\n",
                 totals.shape_files, totals.samples, totals.nodes, totals.models, totals.lists, totals.list_bytes);
     if (totals.shape_files == 0)
         fail("no file of the disc is converted by rel.shape_samples");
     if (failures != 0)
-        std::printf("osp_ninja_shapes_disc: %d failed\n", failures);
+        std::printf("preburst_ninja_shapes_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
 
@@ -715,18 +713,18 @@ void compare_afs_member(const uint8_t* c, size_t c_size, const uint8_t* h, size_
 
 } // namespace
 
-// The character maker's preview samples (osp_ninja_afs_disc). First, each AFS archive of the disc, read by
+// The character maker's preview samples (preburst_ninja_afs_disc). First, each AFS archive of the disc, read by
 // formats/afs and written again with its first member's offset and its name table, is its own bytes, as the disc's
 // tools packed each as ADXF reads it. Then each archive a row converts by afs.ninja, plZsmpnj.afs, laid out for the
 // host by the importer (host_afs_ninja): its table the console's members, first member and names, packed, each name
 // record's size its host member's, and each member's chunks read as the maker reads them, compared with the console's
 // bytes as the BMLs' chunks are, each NJCM passed by the maker's is_node_tree_valid. Skipped (77) without the disc.
-int osp_check_ninja_afs_disc(const char* dir) {
-    test = "osp_ninja_afs_disc";
-    osp_test::DiscImage disc;
+int preburst_check_ninja_afs_disc(const char* dir) {
+    test = "preburst_ninja_afs_disc";
+    preburst_test::DiscImage disc;
     std::string why;
     if (!disc.open(dir, why)) {
-        std::printf("osp_ninja_afs_disc: %s: skipped\n", why.c_str());
+        std::printf("preburst_ninja_afs_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     const AllocatorCallbacks* game_heap = global_allocator;
@@ -750,11 +748,11 @@ int osp_check_ninja_afs_disc(const char* dir) {
             fail("its members are not packed as ADXF reads them");
         if (!written_again(file, console))
             fail("formats/afs does not write it again to its bytes");
-        const osp_import::Rule* rule = osp_import::match(path.c_str());
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
         if (rule == nullptr || rule->recipe == nullptr || std::strcmp(rule->recipe, "afs.ninja") != 0)
             continue;
-        osp_import::Bytes host_file;
-        if (!osp_import::host_afs_ninja(file.data(), file.size(), host_file, why)) {
+        preburst_import::Bytes host_file;
+        if (!preburst_import::host_afs_ninja(file.data(), file.size(), host_file, why)) {
             fail("the importer refuses it: " + why);
             continue;
         }
@@ -788,14 +786,15 @@ int osp_check_ninja_afs_disc(const char* dir) {
         }
     }
     global_allocator = game_heap;
-    std::printf("osp_ninja_afs_disc: %zu AFS archives written again to their bytes; %zu converted, %zu members of %zu "
-                "chunks read by read_ninja_chunk: %zu objects, %zu chunk models, %zu lists of %zu bytes, %zu textures, "
-                "alike on the console and the host\n",
-                totals.afs_files, totals.afs_archives, totals.members, totals.chunks, totals.nodes, totals.models,
-                totals.lists, totals.list_bytes, totals.textures);
+    std::printf(
+        "preburst_ninja_afs_disc: %zu AFS archives written again to their bytes; %zu converted, %zu members of %zu "
+        "chunks read by read_ninja_chunk: %zu objects, %zu chunk models, %zu lists of %zu bytes, %zu textures, "
+        "alike on the console and the host\n",
+        totals.afs_files, totals.afs_archives, totals.members, totals.chunks, totals.nodes, totals.models, totals.lists,
+        totals.list_bytes, totals.textures);
     if (totals.afs_archives == 0)
         fail("no archive of the disc is converted by afs.ninja");
     if (failures != 0)
-        std::printf("osp_ninja_afs_disc: %d failed\n", failures);
+        std::printf("preburst_ninja_afs_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

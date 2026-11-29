@@ -1,4 +1,4 @@
-// Project OSP's MusyX (sonarlib's docs/kits-and-formats.md, "MusyX"): MusyX's runtime, compiled as the game's units
+// pre:burst's MusyX (sonarlib's docs/kits-and-formats.md, "MusyX"): MusyX's runtime, compiled as the game's units
 // are, on sonarlib's kits/musyx, which stands in for its hardware layer. MusyX starts as PSO starts it
 // (init_adx_audio_system), then plays a 16-bit PCM stream as PSO plays its music (GcrnaStream.cpp,
 // GcrnaStreamControl.cpp): allocated inactive, the game flushing it itself (flags 0x30000), filled with the samples
@@ -72,7 +72,7 @@ int main() {
     os.deterministic = 1;
     CHECK(sl_os_start(&os) == SL_OK);
     sl_os_thread_desc main_thread{};
-    main_thread.name = "osp-main";
+    main_thread.name = "preburst-main";
     sl_os_thread self{};
     CHECK(sl_os_thread_attach(&main_thread, &self) == SL_OK);
     sl_dolphin_sdk_desc sdk{};
@@ -116,7 +116,8 @@ int main() {
     static s16 buffer[kSamples];
     for (uint32_t i = 0; i < kSamples; i++)
         buffer[i] = i < kSamples / 2 ? 384 : 768;
-    const u32 stream = sndStreamAllocEx(255, buffer, kSamples, 32000, 127, 64, 0, 0, 0, 0, 0x30000, on_update, 0, nullptr);
+    const u32 stream =
+        sndStreamAllocEx(255, buffer, kSamples, 32000, 127, 64, 0, 0, 0, 0, 0x30000, on_update, 0, nullptr);
     CHECK(stream != 0xFFFFFFFFu);
     sndStreamARAMUpdate(stream, 0, kSamples, 0, 0);
     CHECK(sndStreamActivate(stream) == 1);

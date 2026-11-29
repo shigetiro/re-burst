@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x802405B0 seam
 // Each group's pop frees the host's copies its push made (seam/musyx.c). Everything else is the game's.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 s32 SoundControlState::pop_sound_groups(s32 pop_all) {
     s32 idx;
@@ -16,7 +16,7 @@ s32 SoundControlState::pop_sound_groups(s32 pop_all) {
             if (idx < 4) {
                 break;
             }
-            osp_musyx_pop();
+            preburst_musyx_pop();
             if (ents[idx].file_data[3] != NULL) {
                 xfree(ents[idx].file_data[3]);
                 ents[idx].file_data[3] = NULL;
@@ -39,7 +39,7 @@ s32 SoundControlState::pop_sound_groups(s32 pop_all) {
     } else {
         while ((n = depth) > 0) {
             idx = stack[n];
-            osp_musyx_pop();
+            preburst_musyx_pop();
             if (ents[idx].file_data[3] != NULL) {
                 xfree(ents[idx].file_data[3]);
                 ents[idx].file_data[3] = NULL;

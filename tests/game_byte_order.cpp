@@ -13,13 +13,13 @@
 #include <cstring>
 
 // psoLoadTexture.cpp's, which no header of the decompilation declares.
-extern u8 *language_read_cursor;
+extern u8* language_read_cursor;
 
 namespace {
 
 int failures = 0;
 
-void check(bool ok, const char *what, int line) {
+void check(bool ok, const char* what, int line) {
     if (!ok) {
         ++failures;
         std::printf("game_byte_order.cpp:%d: %s\n", line, what);
@@ -85,12 +85,12 @@ void subtract_cipher() {
 
 } // namespace
 
-int osp_check_byte_order() {
+int preburst_check_byte_order() {
     swaps();
     gvm_header();
     xor_cipher();
     subtract_cipher();
     if (failures != 0)
-        std::printf("osp_byte_order: %d failed\n", failures);
+        std::printf("preburst_byte_order: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

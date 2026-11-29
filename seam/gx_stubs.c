@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // GX's functions and render modes that the game's units call, as stubs until steps 15 and 17 move each file that calls
-// GX to a seam on sonarlib's kits. Project OSP never links a GX front end.
+// GX to a seam on sonarlib's kits. pre:burst never links a GX front end.
 //
-// - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "osp.gx".
+// - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "preburst.gx".
 // - A getter gives back what its setter stored, as the SDK keeps it.
 // - The copy clear is kept for the frame's seam (seam/frame.c), which clears each frame to it.
 // - Arithmetic the game's sizes and positions read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan,
@@ -14,18 +14,18 @@
 
 #include <sonar/log.h>
 
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 // MatrixVector.cpp's declarations: the SDK's headers lack them.
 void GXGetViewportv(f32* vp);
 void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
 
 // The first call of the function it is in logs that it does nothing; later calls log nothing. Any thread.
-#define OSP_GX_STUB()                                                                                                  \
+#define PREBURST_GX_STUB()                                                                                             \
     do {                                                                                                               \
-        static int osp_gx_said;                                                                                        \
-        if (!__atomic_exchange_n(&osp_gx_said, 1, __ATOMIC_RELAXED))                                                   \
-            SL_WARN("osp.gx", "%s does nothing: GX is a stub until the kits replace it", __func__);                    \
+        static int preburst_gx_said;                                                                                   \
+        if (!__atomic_exchange_n(&preburst_gx_said, 1, __ATOMIC_RELAXED))                                              \
+            SL_WARN("preburst.gx", "%s does nothing: GX is a stub until the kits replace it", __func__);               \
     } while (0)
 
 // What the SDK keeps of the state its getters read.
@@ -34,26 +34,27 @@ static struct {
     f32 viewport[6];   // left, top, width, height, near, far
     u32 copy_height;   // GXSetDispCopySrc's height as the register keeps it: (height - 1) & 0x3FF
     GXTlutRegionCallback tlut_region;
-    GXColor copy_clear; // GXSetCopyClear's color and depth, which the frame's seam clears to (osp_gx_copy_clear)
+    GXColor copy_clear; // GXSetCopyClear's color and depth, which the frame's seam clears to (preburst_gx_copy_clear)
     u32 copy_clear_z;
     GXFifoObj fifo;
 } state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
 
 // --- The render modes ---------------------------------------------------------------------------------------------
 
-#define OSP_GX_SAMPLES {{6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}}
+#define PREBURST_GX_SAMPLES                                                                                            \
+    {{6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}}
 
 // clang-format off: the modes' fields line up across the modes.
 GXRenderModeObj GXNtsc480IntDf = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                  OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
+                                  PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 GXRenderModeObj GXNtsc480Int = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                OSP_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
+                                PREBURST_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
 GXRenderModeObj GXNtsc480Prog = {VI_TVMODE_NTSC_PROG, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_SF, 0, 0,
-                                 OSP_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
+                                 PREBURST_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
 GXRenderModeObj GXMpal480IntDf = {VI_TVMODE_MPAL_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                  OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
+                                  PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 GXRenderModeObj GXPal528IntDf = {VI_TVMODE_PAL_INT, 640, 528, 528, 40, 23, 640, 528, VI_XFBMODE_DF, 0, 0,
-                                 OSP_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
+                                 PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 // clang-format on
 
 // --- Arithmetic ---------------------------------------------------------------------------------------------------
@@ -205,7 +206,7 @@ void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f3
 GXFifoObj* GXInit(void* base, u32 size) {
     (void)base;
     (void)size;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     // The SDK's GXInit sets the copy clear to a dark gray and the far depth.
     GXSetCopyClear((GXColor){64, 64, 64, 255}, 0xFFFFFF);
     return &state.fifo;
@@ -217,7 +218,7 @@ void GXSetCopyClear(GXColor clear_clr, u32 clear_z) {
     state.copy_clear_z = clear_z & 0xFFFFFF;
 }
 
-void osp_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
+void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
     if (rgba != NULL) {
         rgba[0] = state.copy_clear.r;
         rgba[1] = state.copy_clear.g;
@@ -229,7 +230,7 @@ void osp_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
 }
 
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     state.projection[0] = (f32)type;
     state.projection[1] = m[0][0];
     state.projection[2] = type == GX_ORTHOGRAPHIC ? m[0][3] : m[0][2];
@@ -245,7 +246,7 @@ void GXGetProjectionv(f32* p) {
 }
 
 void GXSetViewportJitter(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field) {
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     // The lower field's half line, which the SDK keeps.
     if (field == 0)
         top -= 0.5f;
@@ -270,17 +271,17 @@ void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
     (void)left;
     (void)top;
     (void)wd;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     state.copy_height = (u32)(ht - 1) & 0x3FF;
 }
 
 u32 GXSetDispCopyYScale(f32 vscale) {
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     return copy_lines(state.copy_height + 1, (u32)(256.0f / vscale) & 0x1FF);
 }
 
 GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
     const GXTlutRegionCallback before = state.tlut_region;
     state.tlut_region = f;
     return before;
@@ -290,260 +291,260 @@ GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
 
 void GXBegin(GXPrimitive type, GXVtxFmt vtxfmt, u16 nverts) {
     (void)type, (void)vtxfmt, (void)nverts;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXCallDisplayList(void* list, u32 nbytes) {
     (void)list, (void)nbytes;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
-void GXClearVtxDesc(void) { OSP_GX_STUB(); }
+void GXClearVtxDesc(void) { PREBURST_GX_STUB(); }
 void GXCopyDisp(void* dest, GXBool clear) {
     (void)dest, (void)clear;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXCopyTex(void* dest, GXBool clear) {
     (void)dest, (void)clear;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
-void GXDrawDone(void) { OSP_GX_STUB(); }
+void GXDrawDone(void) { PREBURST_GX_STUB(); }
 void GXInitFogAdjTable(GXFogAdjTable* table, u16 width, f32 projmtx[4][4]) {
     (void)table, (void)width, (void)projmtx;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightAttnK(GXLightObj* lt_obj, f32 k0, f32 k1, f32 k2) {
     (void)lt_obj, (void)k0, (void)k1, (void)k2;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightColor(GXLightObj* lt_obj, GXColor color) {
     (void)lt_obj, (void)color;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightDir(GXLightObj* lt_obj, f32 nx, f32 ny, f32 nz) {
     (void)lt_obj, (void)nx, (void)ny, (void)nz;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightDistAttn(GXLightObj* lt_obj, f32 ref_distance, f32 ref_brightness, GXDistAttnFn dist_func) {
     (void)lt_obj, (void)ref_distance, (void)ref_brightness, (void)dist_func;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightPos(GXLightObj* lt_obj, f32 x, f32 y, f32 z) {
     (void)lt_obj, (void)x, (void)y, (void)z;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitLightSpot(GXLightObj* lt_obj, f32 cutoff, GXSpotFn spot_func) {
     (void)lt_obj, (void)cutoff, (void)spot_func;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitTexObj(GXTexObj* obj, void* image_ptr, u16 width, u16 height, GXTexFmt format, GXTexWrapMode wrap_s,
                   GXTexWrapMode wrap_t, u8 mipmap) {
     (void)obj, (void)image_ptr, (void)width, (void)height, (void)format, (void)wrap_s, (void)wrap_t, (void)mipmap;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitTexObjCI(GXTexObj* obj, void* image_ptr, u16 width, u16 height, GXCITexFmt format, GXTexWrapMode wrap_s,
                     GXTexWrapMode wrap_t, u8 mipmap, u32 tlut_name) {
     (void)obj, (void)image_ptr, (void)width, (void)height, (void)format, (void)wrap_s, (void)wrap_t, (void)mipmap;
     (void)tlut_name;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitTexObjLOD(GXTexObj* obj, GXTexFilter min_filt, GXTexFilter mag_filt, f32 min_lod, f32 max_lod, f32 lod_bias,
                      GXBool bias_clamp, GXBool do_edge_lod, GXAnisotropy max_aniso) {
     (void)obj, (void)min_filt, (void)mag_filt, (void)min_lod, (void)max_lod, (void)lod_bias, (void)bias_clamp;
     (void)do_edge_lod, (void)max_aniso;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitTlutObj(GXTlutObj* tlut_obj, void* lut, GXTlutFmt fmt, u16 n_entries) {
     (void)tlut_obj, (void)lut, (void)fmt, (void)n_entries;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXInitTlutRegion(GXTlutRegion* region, u32 tmem_addr, GXTlutSize tlut_size) {
     (void)region, (void)tmem_addr, (void)tlut_size;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
-void GXInvalidateTexAll(void) { OSP_GX_STUB(); }
-void GXInvalidateVtxCache(void) { OSP_GX_STUB(); }
+void GXInvalidateTexAll(void) { PREBURST_GX_STUB(); }
+void GXInvalidateVtxCache(void) { PREBURST_GX_STUB(); }
 void GXLoadLightObjImm(GXLightObj* lt_obj, GXLightID light) {
     (void)lt_obj, (void)light;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXLoadNrmMtxImm(f32 mtx[3][4], u32 id) {
     (void)mtx, (void)id;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXLoadPosMtxImm(f32 mtx[3][4], u32 id) {
     (void)mtx, (void)id;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXLoadTexMtxImm(f32 mtx[][4], u32 id, GXTexMtxType type) {
     (void)mtx, (void)id, (void)type;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXLoadTexObj(GXTexObj* obj, GXTexMapID id) {
     (void)obj, (void)id;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXLoadTlut(GXTlutObj* obj, u32 idx) {
     (void)obj, (void)idx;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
-void GXPixModeSync(void) { OSP_GX_STUB(); }
+void GXPixModeSync(void) { PREBURST_GX_STUB(); }
 void GXSetAlphaCompare(GXCompare comp0, u8 ref0, GXAlphaOp op, GXCompare comp1, u8 ref1) {
     (void)comp0, (void)ref0, (void)op, (void)comp1, (void)ref1;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetArray(GXAttr attr, const void* data, u8 stride) {
     (void)attr, (void)data, (void)stride;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetBlendMode(GXBlendMode type, GXBlendFactor src_factor, GXBlendFactor dst_factor, GXLogicOp op) {
     (void)type, (void)src_factor, (void)dst_factor, (void)op;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetChanAmbColor(GXChannelID chan, GXColor amb_color) {
     (void)chan, (void)amb_color;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetChanCtrl(GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorSrc mat_src, u32 light_mask,
                    GXDiffuseFn diff_fn, GXAttnFn attn_fn) {
     (void)chan, (void)enable, (void)amb_src, (void)mat_src, (void)light_mask, (void)diff_fn, (void)attn_fn;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetChanMatColor(GXChannelID chan, GXColor mat_color) {
     (void)chan, (void)mat_color;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetColorUpdate(GXBool update_enable) {
     (void)update_enable;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetCopyFilter(GXBool aa, const u8 sample_pattern[12][2], GXBool vf, const u8 vfilter[7]) {
     (void)aa, (void)sample_pattern, (void)vf, (void)vfilter;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetCullMode(GXCullMode mode) {
     (void)mode;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetCurrentMtx(u32 id) {
     (void)id;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetDispCopyDst(u16 wd, u16 ht) {
     (void)wd, (void)ht;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetFog(GXFogType type, f32 startz, f32 endz, f32 nearz, f32 farz, GXColor color) {
     (void)type, (void)startz, (void)endz, (void)nearz, (void)farz, (void)color;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetFogRangeAdj(GXBool enable, u16 center, GXFogAdjTable* table) {
     (void)enable, (void)center, (void)table;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetIndTexCoordScale(GXIndTexStageID ind_state, GXIndTexScale scale_s, GXIndTexScale scale_t) {
     (void)ind_state, (void)scale_s, (void)scale_t;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetIndTexMtx(GXIndTexMtxID mtx_sel, f32 offset[2][3], s8 scale_exp) {
     (void)mtx_sel, (void)offset, (void)scale_exp;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetIndTexOrder(GXIndTexStageID ind_stage, GXTexCoordID tex_coord, GXTexMapID tex_map) {
     (void)ind_stage, (void)tex_coord, (void)tex_map;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetLineWidth(u8 width, GXTexOffset texOffsets) {
     (void)width, (void)texOffsets;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetNumChans(u8 nChans) {
     (void)nChans;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetNumIndStages(u8 nIndStages) {
     (void)nIndStages;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetNumTevStages(u8 nStages) {
     (void)nStages;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetNumTexGens(u8 nTexGens) {
     (void)nTexGens;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetPixelFmt(GXPixelFmt pix_fmt, GXZFmt16 z_fmt) {
     (void)pix_fmt, (void)z_fmt;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetScissor(u32 left, u32 top, u32 wd, u32 ht) {
     (void)left, (void)top, (void)wd, (void)ht;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetScissorBoxOffset(s32 x_off, s32 y_off) {
     (void)x_off, (void)y_off;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevColorIn(GXTevStageID stage, GXTevColorArg a, GXTevColorArg b, GXTevColorArg c, GXTevColorArg d) {
     (void)stage, (void)a, (void)b, (void)c, (void)d;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevColorOp(GXTevStageID stage, GXTevOp op, GXTevBias bias, GXTevScale scale, GXBool clamp,
                      GXTevRegID out_reg) {
     (void)stage, (void)op, (void)bias, (void)scale, (void)clamp, (void)out_reg;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevDirect(GXTevStageID tev_stage) {
     (void)tev_stage;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevIndWarp(GXTevStageID tev_stage, GXIndTexStageID ind_stage, GXBool signed_offsets, GXBool replace_mode,
                      GXIndTexMtxID matrix_sel) {
     (void)tev_stage, (void)ind_stage, (void)signed_offsets, (void)replace_mode, (void)matrix_sel;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevOp(GXTevStageID id, GXTevMode mode) {
     (void)id, (void)mode;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevOrder(GXTevStageID stage, GXTexCoordID coord, GXTexMapID map, GXChannelID color) {
     (void)stage, (void)coord, (void)map, (void)color;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevSwapMode(GXTevStageID stage, GXTevSwapSel ras_sel, GXTevSwapSel tex_sel) {
     (void)stage, (void)ras_sel, (void)tex_sel;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTevSwapModeTable(GXTevSwapSel table, GXTevColorChan red, GXTevColorChan green, GXTevColorChan blue,
                            GXTevColorChan alpha) {
     (void)table, (void)red, (void)green, (void)blue, (void)alpha;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTexCoordGen2(GXTexCoordID dst_coord, GXTexGenType func, GXTexGenSrc src_param, u32 mtx, GXBool normalize,
                        u32 postmtx) {
     (void)dst_coord, (void)func, (void)src_param, (void)mtx, (void)normalize, (void)postmtx;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTexCopyDst(u16 wd, u16 ht, GXTexFmt fmt, GXBool mipmap) {
     (void)wd, (void)ht, (void)fmt, (void)mipmap;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetTexCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
     (void)left, (void)top, (void)wd, (void)ht;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetVtxAttrFmt(GXVtxFmt vtxfmt, GXAttr attr, GXCompCnt cnt, GXCompType type, u8 frac) {
     (void)vtxfmt, (void)attr, (void)cnt, (void)type, (void)frac;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetVtxDesc(GXAttr attr, GXAttrType type) {
     (void)attr, (void)type;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetZCompLoc(GXBool before_tex) {
     (void)before_tex;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }
 void GXSetZMode(GXBool compare_enable, GXCompare func, GXBool update_enable) {
     (void)compare_enable, (void)func, (void)update_enable;
-    OSP_GX_STUB();
+    PREBURST_GX_STUB();
 }

@@ -4,7 +4,7 @@
 // argument; its definition takes the proportions (TCharaMaking.cpp). On the console r3 still held point at the call,
 // as the original's code shows, so the check read it; on the host the callee reads whatever the first argument's
 // register holds. The unit's declaration stands, so the call goes through the definition's own type. Found by
-// ./osp sanitize as a SEGV in reset_invalid_proportions.
+// ./preburst sanitize as a SEGV in reset_invalid_proportions.
 void blend_creation_proportion_shapes(f32 *point) {
     s32 samples[3];
     u32 flags;

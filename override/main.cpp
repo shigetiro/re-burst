@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x8000FD54 seam
 // The game's main, which records each phase it enters for the port's end line and the boot test
 // (seam/boot.cpp). Otherwise the game's lines.
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void main(void) {
     MainPhaseCallback fn;
@@ -10,7 +10,7 @@ void main(void) {
     init_game_systems();
     while (main_phase_state.cur != 0) {
         main_phase_state.result = 0;
-        osp_phase_enter(main_phase_state.cur);
+        preburst_phase_enter(main_phase_state.cur);
         fn = main_phase_table[main_phase_state.cur].init;
         if (fn != NULL) {
             fn();

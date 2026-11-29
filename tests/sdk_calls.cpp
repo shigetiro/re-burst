@@ -1,4 +1,4 @@
-// Project OSP's Dolphin SDK: the 182 SDK functions the game calls, declared by the decompilation's own SDK headers as
+// pre:burst's Dolphin SDK: the 182 SDK functions the game calls, declared by the decompilation's own SDK headers as
 // the game's units include them and linked against sonarlib's kits/dolphin_sdk, then a short boot through them: OSInit,
 // a heap, a thread and a message queue, a file read from a fixture disc, a card mounted in memory and a file written
 // and read back, a retrace, a pad read, an ARQ copy and a matrix product. Core os and the runtime run
@@ -59,8 +59,7 @@ void ARQRemoveRequest(ARQRequest* request);
 const DVDDiskID* CARDGetDiskID(s32 chan);
 s32 CARDGetUniqueCode(s32 chan, u64* uniqueCode);
 s32 CARDSetDiskID(s32 chan, const DVDDiskID* diskID);
-void C_MTXLightFrustum(GC_Mtx m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 scaleS, f32 scaleT, f32 transS,
-                       f32 transT);
+void C_MTXLightFrustum(GC_Mtx m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 scaleS, f32 scaleT, f32 transS, f32 transT);
 s32 EXIGetType(s32 chan, u32 dev, u32* type);
 void OSInit(void);
 void OSReport(char* msg, ...);
@@ -83,7 +82,10 @@ void check(bool ok, const char* what, int line) {
 #define CHECK(x) check((x), #x, __LINE__)
 
 using Fn = void (*)();
-template <typename T> Fn fn(T* function) { return reinterpret_cast<Fn>(function); }
+template <typename T>
+Fn fn(T* function) {
+    return reinterpret_cast<Fn>(function);
+}
 
 // Each function the game calls, so that the link fails for any the glue does not define.
 const Fn called[] = {
@@ -343,7 +345,7 @@ void file_read() {
 
 void card() {
     CARDInit();
-    const sl_memcard_card_desc desc{.name = "osp-calls", .size_mbits = 0};
+    const sl_memcard_card_desc desc{.name = "preburst-calls", .size_mbits = 0};
     CHECK(sl_memcard_insert(0, &desc) == SL_OK);
     static u8 work[CARD_WORKAREA_SIZE];
     CHECK(CARDMountAsync(0, work, on_card, on_card) == CARD_RESULT_READY);
@@ -351,7 +353,7 @@ void card() {
     CHECK(card_callbacks == 1 && card_result == CARD_RESULT_READY);
 
     CARDFileInfo file;
-    CHECK(CARDCreate(0, "osp_sdk_calls", 8192, &file) == CARD_RESULT_READY);
+    CHECK(CARDCreate(0, "preburst_sdk_calls", 8192, &file) == CARD_RESULT_READY);
     // The SDK writes whole sectors.
     alignas(32) static u8 data[8192];
     for (int i = 0; i < 8192; i++)
@@ -419,7 +421,7 @@ int main() {
         CHECK(function != nullptr);
 
     // A disc of game GPOE, maker 8P, with one file, and the card kit's cards kept in memory (no user mount).
-    const fs::path dir = fs::path(OSP_SDK_CALLS_DIR);
+    const fs::path dir = fs::path(PREBURST_SDK_CALLS_DIR);
     std::error_code ec;
     fs::remove_all(dir, ec);
     std::vector<u8> boot(0x440, 0);
@@ -444,7 +446,7 @@ int main() {
     os.start_calendar = &start;
     CHECK(sl_os_start(&os) == SL_OK);
     sl_os_thread_desc main_thread{};
-    main_thread.name = "osp-main";
+    main_thread.name = "preburst-main";
     sl_os_thread self{};
     CHECK(sl_os_thread_attach(&main_thread, &self) == SL_OK);
     sl_fs_desc fs_desc{};
@@ -453,7 +455,7 @@ int main() {
     CHECK(sl_fs_init(&fs_desc) == SL_OK);
     const std::string root = dir.string();
     const sl_mount_desc mount{
-        .name = "osptest", .host_path = root.c_str(), .flags = 0, .importer = nullptr, .importer_version = 0};
+        .name = "preburst_test", .host_path = root.c_str(), .flags = 0, .importer = nullptr, .importer_version = 0};
     sl_mount mounted{};
     CHECK(sl_fs_mount(&mount, &mounted) == SL_OK);
 
@@ -472,7 +474,7 @@ int main() {
     CHECK(sl_runtime_start(&runtime) == SL_OK);
 
     sl_dolphin_sdk_desc sdk{};
-    sdk.disc = "osptest:";
+    sdk.disc = "preburst_test:";
     CHECK(sl_dolphin_sdk_init(&sdk) == SL_OK);
     if (failures == 0) {
         OSInit();
@@ -495,6 +497,6 @@ int main() {
     sl_shutdown();
     fs::remove_all(dir, ec);
     if (failures != 0)
-        std::printf("osp_sdk_calls: %d failed\n", failures);
+        std::printf("preburst_sdk_calls: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

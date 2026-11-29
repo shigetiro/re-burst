@@ -2,15 +2,15 @@
 // The cipher of the game's encrypted files, and PRS through sonarlib's formats/prs. The generator is
 // SubtractiveRng's (pso/system/SubtractiveRng.cpp), and the cipher its xor_buffer as the port overrides it
 // (override/SubtractiveRng_xor_buffer.cpp), so the importer reads and writes the bytes the port's game reads; the
-// cipher test (tests/import_test.cpp, osp_import_cipher) checks both against the game's own unit.
-#include "osp_import.hpp"
+// cipher test (tests/import_test.cpp, preburst_import_cipher) checks both against the game's own unit.
+#include "preburst_import.hpp"
 
 #include <sonar/endian.h>
 #include <sonar/fmt/prs/prs.h>
 
 #include <cstring>
 
-namespace osp_import {
+namespace preburst_import {
 
 // SubtractiveRng::set_seed (SubtractiveRng.cpp:91): the 55 words from the seed, in the order 21 * i % 55, then four
 // refills, and the position at the end, so the first sample refills again. The game's words are s32 and wrap; these
@@ -125,4 +125,4 @@ bool encipher(const uint8_t* plain, size_t size, uint32_t seed, Bytes& out, std:
     return true;
 }
 
-} // namespace osp_import
+} // namespace preburst_import

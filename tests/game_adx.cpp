@@ -3,7 +3,7 @@
 // read as the console's big-endian CPU read it (docs/architecture.md, list 3). Headers, footers, ACX tables and
 // frames are written here byte by byte. The decoders' samples are checked against the console's arithmetic, written
 // out here without the game's code; a stream goes through the game's own input, SJ buffers and decoder, as the player
-// runs it. With the player's disc (osp_adx_disc), TITLE.adx, bass.acx and SMPL_MEM.ACX are read from its image
+// runs it. With the player's disc (preburst_adx_disc), TITLE.adx, bass.acx and SMPL_MEM.ACX are read from its image
 // through sonarlib's formats/disc and decoded whole.
 #include "types.h"
 #include "pso/audio/AdxDecode4.h"
@@ -27,7 +27,7 @@ namespace {
 
 int failures = 0;
 
-void check(bool ok, const char *what, int line) {
+void check(bool ok, const char* what, int line) {
     if (!ok) {
         ++failures;
         std::printf("game_adx.cpp:%d: %s\n", line, what);
@@ -36,28 +36,22 @@ void check(bool ok, const char *what, int line) {
 #define CHECK(x) check((x), #x, __LINE__)
 
 // Big-endian stores and loads by shifts, apart from sonar/endian.h, which the overrides use.
-void set16(std::vector<u8> &v, size_t at, u32 x) {
+void set16(std::vector<u8>& v, size_t at, u32 x) {
     v[at] = (u8)(x >> 8);
     v[at + 1] = (u8)x;
 }
-void set32(std::vector<u8> &v, size_t at, u32 x) {
+void set32(std::vector<u8>& v, size_t at, u32 x) {
     set16(v, at, x >> 16);
     set16(v, at + 2, x);
 }
-void put16(std::vector<u8> &v, u32 x) {
+void put16(std::vector<u8>& v, u32 x) {
     v.push_back((u8)(x >> 8));
     v.push_back((u8)x);
 }
-u32 get16(const u8 *p) {
-    return (u32)p[0] << 8 | p[1];
-}
-u32 get32(const u8 *p) {
-    return get16(p) << 16 | get16(p + 2);
-}
+u32 get16(const u8* p) { return (u32)p[0] << 8 | p[1]; }
+u32 get32(const u8* p) { return get16(p) << 16 | get16(p + 2); }
 
-bool within_one(int got, int want) {
-    return got >= want - 1 && got <= want + 1;
-}
+bool within_one(int got, int want) { return got >= want - 1 && got <= want + 1; }
 
 // Bytes that look random, the same on every run.
 struct Bytes {
@@ -73,9 +67,7 @@ int sj_errors = 0;
 
 // The samples that streams through the game's input gave, each checked against the reference, over all channels.
 size_t checked_samples = 0;
-void count_sj_error(void *, s32) {
-    ++sj_errors;
-}
+void count_sj_error(void*, s32) { ++sj_errors; }
 
 // 0x40 bytes of an ADX header, zero but for its fields: the magic number, the header offset, encoding 3 with 18-byte
 // blocks of 4-bit samples, mono, 32000 Hz, 1000 samples, the cutoff at 0x10 and the version at 0x12.
@@ -107,7 +99,7 @@ std::vector<u8> stream_header(u32 hoff, int channels, u32 rate, u32 samples, int
 }
 
 // The loop block: at 0x14 in a header of a version other than 4, at 0x20 in one of version 4.
-void loop_block(std::vector<u8> &h, size_t at, u32 flag, u32 type, u32 count, u32 start_sample, u32 start_byte,
+void loop_block(std::vector<u8>& h, size_t at, u32 flag, u32 type, u32 count, u32 start_sample, u32 start_byte,
                 u32 end_sample, u32 end_byte) {
     set16(h, at, flag);
     set16(h, at + 2, type);
@@ -120,30 +112,30 @@ void loop_block(std::vector<u8> &h, size_t at, u32 flag, u32 type, u32 count, u3
 }
 
 // A version 4 header's four loop points at 0x18, which the decoder takes as its starting delays.
-void loop_points(std::vector<u8> &h, const u32 points[4]) {
+void loop_points(std::vector<u8>& h, const u32 points[4]) {
     for (int i = 0; i < 4; ++i)
         set16(h, 0x18 + 2 * i, points[i]);
 }
 
 // A frame: its scale, big-endian, then 16 bytes of two 4-bit samples each, the high one first.
-void frame(std::vector<u8> &s, u32 scale, Bytes &bytes) {
+void frame(std::vector<u8>& s, u32 scale, Bytes& bytes) {
     put16(s, scale);
     for (int i = 0; i < 16; ++i)
         s.push_back(bytes.next());
 }
-void filled_frame(std::vector<u8> &s, u32 scale, u8 byte) {
+void filled_frame(std::vector<u8>& s, u32 scale, u8 byte) {
     put16(s, scale);
     s.insert(s.end(), 16, byte);
 }
 // A frame of a scale as an encoder writes one, below 0x2000; half of them below 0x100.
-void any_frame(std::vector<u8> &s, Bytes &bytes) {
+void any_frame(std::vector<u8>& s, Bytes& bytes) {
     const u32 high = bytes.next();
     const u32 low = bytes.next();
     const u32 mask = (bytes.next() & 1) != 0 ? 0xFF : 0x1FFF;
     frame(s, (high << 8 | low) & mask, bytes);
 }
 // The footer: 0x8001 and its length less 4, 18 bytes in all, as SMPL_MEM.ACX's streams end.
-void footer(std::vector<u8> &s) {
+void footer(std::vector<u8>& s) {
     put16(s, 0x8001);
     put16(s, 0x000E);
     s.insert(s.end(), 14, 0);
@@ -152,7 +144,7 @@ void footer(std::vector<u8> &s) {
 // The predictor's coefficients for a high-pass cutoff at a rate, in double precision and rounded toward zero; the
 // game computes them in single precision, so its may differ by 1. The build's sonar/legacy/libm.h names MSL's math,
 // the game's own, by sqrt and cos, so the host's are called by their builtins.
-void coefficients(int cutoff, int rate, int *k0, int *k1) {
+void coefficients(int cutoff, int rate, int* k0, int* k1) {
     const double pi = 3.14159265358979323846;
     const double a = __builtin_sqrt(2.0) - __builtin_cos(2.0 * pi * cutoff / rate);
     const double b = __builtin_sqrt(2.0) - 1.0;
@@ -179,15 +171,9 @@ struct History {
         return (int)v;
     }
 };
-int nibble(int n) {
-    return n >= 8 ? n - 16 : n;
-}
-bool frame_ends(const u8 *f) {
-    return (f[0] & 0x80) != 0;
-}
-int frame_scale(const u8 *f) {
-    return (int)(get16(f) & 0x1FFF) + 1;
-}
+int nibble(int n) { return n >= 8 ? n - 16 : n; }
+bool frame_ends(const u8* f) { return (f[0] & 0x80) != 0; }
+int frame_scale(const u8* f) { return (int)(get16(f) & 0x1FFF) + 1; }
 // A stereo downmix's sample: 7/10 of the two channels' sum, rounded toward zero, clipped to 16 bits.
 int mix(int l, int r) {
     const int64_t t = (int64_t)(l + r) * 7;
@@ -207,7 +193,7 @@ struct Reference {
     std::vector<s16> out[2];
     int groups = 0;
 };
-Reference reference(const u8 *data, size_t size, int channels, int k0, int k1, const int start[4], bool downmix) {
+Reference reference(const u8* data, size_t size, int channels, int k0, int k1, const int start[4], bool downmix) {
     Reference r;
     History h[2];
     h[0].h1 = start[0];
@@ -216,7 +202,7 @@ Reference reference(const u8 *data, size_t size, int channels, int k0, int k1, c
     h[1].h2 = start[3];
     size_t at = 0;
     while (at + 18 * (size_t)channels <= size) {
-        const u8 *f = data + at;
+        const u8* f = data + at;
         bool ends = false;
         for (int c = 0; c < channels; ++c)
             ends = ends || frame_ends(f + 18 * c);
@@ -225,7 +211,7 @@ Reference reference(const u8 *data, size_t size, int channels, int k0, int k1, c
         for (int j = 0; j < 16; ++j) {
             int v[2][2] = {};
             for (int c = 0; c < channels; ++c) {
-                const u8 *g = f + 18 * c;
+                const u8* g = f + 18 * c;
                 v[c][0] = h[c].next(nibble(g[2 + j] >> 4), frame_scale(g), k0, k1);
                 v[c][1] = h[c].next(nibble(g[2 + j] & 0xF), frame_scale(g), k0, k1);
             }
@@ -247,7 +233,7 @@ Reference reference(const u8 *data, size_t size, int channels, int k0, int k1, c
 }
 
 // The first n samples of got against the reference's, naming the first that differs.
-bool same(const s16 *got, const std::vector<s16> &want, size_t n, const char *what) {
+bool same(const s16* got, const std::vector<s16>& want, size_t n, const char* what) {
     if (want.size() < n) {
         std::printf("game_adx.cpp: %s: the reference has %zu samples, not %zu\n", what, want.size(), n);
         return false;
@@ -261,7 +247,7 @@ bool same(const s16 *got, const std::vector<s16> &want, size_t n, const char *wh
     return true;
 }
 
-bool all(const s16 *p, size_t n, s16 v) {
+bool all(const s16* p, size_t n, s16 v) {
     for (size_t i = 0; i < n; ++i)
         if (p[i] != v)
             return false;
@@ -352,12 +338,12 @@ struct Loop {
     s32 end_sample = 0x55555555;
     s32 end_byte = 0x55555555;
 };
-s32 parse_loop(std::vector<u8> &h, s32 size, Loop &l) {
+s32 parse_loop(std::vector<u8>& h, s32 size, Loop& l) {
     return adx_parse_header_loop(h.data(), size, &l.enabled, &l.type, &l.count, &l.start_sample, &l.start_byte,
                                  &l.end_sample, &l.end_byte);
 }
 // What an error left: the type zeroed, as the parser zeroes it first, and nothing else written.
-bool only_type_zeroed(const Loop &l) {
+bool only_type_zeroed(const Loop& l) {
     return l.type == 0 && l.enabled == 0x55555555 && l.count == 0x5555 && l.start_sample == 0x55555555 &&
            l.start_byte == 0x55555555 && l.end_sample == 0x55555555 && l.end_byte == 0x55555555;
 }
@@ -464,8 +450,8 @@ void parse_packet() {
 }
 
 // adx_find_end_marker: the first 16-bit 0x8000 at an even byte that ends within count bytes.
-s32 end_marker(const std::vector<u8> &bytes, s32 count, s16 *out) {
-    return adx_find_end_marker((s16 *)const_cast<u8 *>(bytes.data()), count, out);
+s32 end_marker(const std::vector<u8>& bytes, s32 count, s16* out) {
+    return adx_find_end_marker((s16*)const_cast<u8*>(bytes.data()), count, out);
 }
 std::vector<u8> marked(std::initializer_list<int> at, u8 first = 0x80, u8 second = 0x00) {
     std::vector<u8> b(32, 0);
@@ -507,7 +493,7 @@ void predictor_coefficients() {
         int cutoff, rate, k0, k1;
     };
     const Case cases[] = {{500, 32000, 7034, -3020}, {500, 22050, 6569, -2634}, {500, 44100, 7334, -3283}};
-    for (const Case &c : cases) {
+    for (const Case& c : cases) {
         int k0 = 0;
         int k1 = 0;
         coefficients(c.cutoff, c.rate, &k0, &k1);
@@ -523,7 +509,7 @@ void predictor_coefficients() {
 // its cutoff and rate, and a version 4 header's loop points as the starting delays.
 void decode_header() {
     static s16 out[2][0x2060];
-    AdxbDecoder *d = AdxbDecoder::alloc_record(2, (u8 *)out, 0x2000, 0x2060);
+    AdxbDecoder* d = AdxbDecoder::alloc_record(2, (u8*)out, 0x2000, 0x2060);
     CHECK(d != nullptr);
     if (d == nullptr)
         return;
@@ -546,7 +532,7 @@ void decode_header() {
           d->loop_start_byte == 0x00040506 && d->loop_end_sample == 0x00070809 && d->loop_end_byte == 0x000A0B0C);
     // The left channel's delays are the first two points, the right's first the third; the fourth is not read, as
     // adx_decoder_channel_set_delay writes the third delay twice and the fourth never.
-    const AdxDecoderChannel *c = d->channel;
+    const AdxDecoderChannel* c = d->channel;
     CHECK(c->delay_samples[0] == 0x1234 && c->delay_samples[1] == (s16)0xFEDC && c->delay_samples[2] == 0x0042 &&
           c->delay_samples[3] == 0);
     CHECK(within_one(c->coef_k0, 7334) && within_one(c->coef_k1, -3283));
@@ -594,7 +580,7 @@ void mono_decoder() {
 
     std::vector<s16> out(8 * 32, SENTINEL);
     s16 dly[2] = {100, -50};
-    CHECK(decode_adx_mono_blocks((s8 *)s.data(), 6, out.data(), dly, K0, K1) == 6);
+    CHECK(decode_adx_mono_blocks((s8*)s.data(), 6, out.data(), dly, K0, K1) == 6);
     CHECK(same(out.data(), want.out[0], 192, "mono"));
     // The first four by hand: 7 * 0x124 + (7034 * 100 - 3020 * -50) / 4096 rounded down, and so on.
     CHECK(out[0] == 2252 && out[1] == 3501 && out[2] == 2015 && out[3] == 879);
@@ -606,16 +592,16 @@ void mono_decoder() {
     std::fill(out.begin(), out.end(), SENTINEL);
     dly[0] = 100;
     dly[1] = -50;
-    CHECK(decode_adx_mono_blocks((s8 *)s.data(), 7, out.data(), dly, K0, K1) == 6);
+    CHECK(decode_adx_mono_blocks((s8*)s.data(), 7, out.data(), dly, K0, K1) == 6);
     CHECK(same(out.data(), want.out[0], 192, "mono to the footer"));
     CHECK(all(&out[192], 64, SENTINEL) && dly[0] == 100 && dly[1] == -50);
 
     // The footer first: nothing.
     std::fill(out.begin(), out.end(), SENTINEL);
-    CHECK(decode_adx_mono_blocks((s8 *)s.data() + end, 3, out.data(), dly, K0, K1) == 0);
+    CHECK(decode_adx_mono_blocks((s8*)s.data() + end, 3, out.data(), dly, K0, K1) == 0);
     CHECK(all(out.data(), out.size(), SENTINEL) && dly[0] == 100 && dly[1] == -50);
     // No frames: nothing, the delays written back as they were.
-    CHECK(decode_adx_mono_blocks((s8 *)s.data(), 0, out.data(), dly, K0, K1) == 0);
+    CHECK(decode_adx_mono_blocks((s8*)s.data(), 0, out.data(), dly, K0, K1) == 0);
     CHECK(all(out.data(), out.size(), SENTINEL) && dly[0] == 100 && dly[1] == -50);
 }
 
@@ -644,12 +630,12 @@ void stereo_decoder() {
     CHECK(want.groups == 3);
 
     Stereo o;
-    CHECK(decode_adx_stereo((s8 *)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
+    CHECK(decode_adx_stereo((s8*)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
     CHECK(same(o.l.data(), want.out[0], 96, "stereo left") && same(o.r.data(), want.out[1], 96, "stereo right"));
     CHECK(all(&o.l[96], 32, SENTINEL) && all(&o.r[96], 32, SENTINEL));
     CHECK(o.dl[0] == o.l[95] && o.dl[1] == o.l[94] && o.dr[0] == o.r[95] && o.dr[1] == o.r[94]);
     o = Stereo();
-    CHECK(decode_adx_stereo((s8 *)s.data(), 7, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 7);
+    CHECK(decode_adx_stereo((s8*)s.data(), 7, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 7);
     CHECK(same(o.l.data(), want.out[0], 96, "stereo of 7") && same(o.r.data(), want.out[1], 96, "stereo of 7"));
     CHECK(all(&o.l[96], 32, SENTINEL) && all(&o.r[96], 32, SENTINEL));
 
@@ -657,7 +643,7 @@ void stereo_decoder() {
     std::vector<u8> t(s.begin(), s.begin() + 3 * 18);
     footer(t);
     o = Stereo();
-    CHECK(decode_adx_stereo((s8 *)t.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
+    CHECK(decode_adx_stereo((s8*)t.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
     CHECK(same(o.l.data(), want.out[0], 32, "stereo to R") && same(o.r.data(), want.out[1], 32, "stereo to R"));
     CHECK(all(&o.l[32], 96, SENTINEL) && all(&o.r[32], 96, SENTINEL));
     CHECK(o.dl[0] == 100 && o.dl[1] == -50 && o.dr[0] == -300 && o.dr[1] == 200);
@@ -666,24 +652,24 @@ void stereo_decoder() {
     footer(u);
     frame(u, 0x0123, bytes);
     o = Stereo();
-    CHECK(decode_adx_stereo((s8 *)u.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 0);
+    CHECK(decode_adx_stereo((s8*)u.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 0);
     CHECK(all(o.l.data(), o.l.size(), SENTINEL) && all(o.r.data(), o.r.size(), SENTINEL));
     CHECK(o.dl[0] == 100 && o.dr[1] == 200);
     o = Stereo();
-    CHECK(decode_adx_stereo_downmix((s8 *)t.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
+    CHECK(decode_adx_stereo_downmix((s8*)t.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
     CHECK(o.dl[0] == 100 && o.dl[1] == -50 && o.dr[0] == -300 && o.dr[1] == 200);
     o = Stereo();
-    CHECK(decode_adx_stereo_downmix((s8 *)u.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 0);
+    CHECK(decode_adx_stereo_downmix((s8*)u.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 0);
     CHECK(all(o.l.data(), o.l.size(), SENTINEL) && all(o.r.data(), o.r.size(), SENTINEL));
 
     // Through adx_decode_stereo_blocks: separate channels by default, then mixed down.
     o = Stereo();
-    CHECK(adx_decode_stereo_blocks((s8 *)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
+    CHECK(adx_decode_stereo_blocks((s8*)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
     CHECK(same(o.l.data(), want.out[0], 96, "stereo blocks") && same(o.r.data(), want.out[1], 96, "stereo blocks"));
     adx_set_stereo_downmix(1);
     const Reference mixed = reference(s.data(), s.size(), 2, K0, K1, start, true);
     o = Stereo();
-    CHECK(adx_decode_stereo_blocks((s8 *)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
+    CHECK(adx_decode_stereo_blocks((s8*)s.data(), 6, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 6);
     CHECK(same(o.l.data(), mixed.out[0], 96, "downmix left") && same(o.r.data(), mixed.out[1], 96, "downmix right"));
     CHECK(all(&o.l[96], 32, SENTINEL) && all(&o.r[96], 32, SENTINEL));
     // Each channel's history is its own samples, not the mix.
@@ -697,10 +683,10 @@ void stereo_decoder() {
     filled_frame(m, 0x1FFF, 0x77);
     o = Stereo();
     o.dl[0] = o.dl[1] = o.dr[0] = o.dr[1] = 0;
-    CHECK(adx_decode_stereo_blocks((s8 *)m.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
+    CHECK(adx_decode_stereo_blocks((s8*)m.data(), 2, o.l.data(), o.dl, o.r.data(), o.dr, K0, K1) == 2);
     CHECK(all(o.l.data(), 32, 0) && all(o.r.data(), 32, 0));
     CHECK(o.dl[0] == 32767 && o.dl[1] == 32767 && o.dr[0] == -32768 && o.dr[1] == -32768);
-    CHECK(adx_decode_stereo_blocks((s8 *)m.data() + 36, 2, &o.l[32], o.dl, &o.r[32], o.dr, K0, K1) == 2);
+    CHECK(adx_decode_stereo_blocks((s8*)m.data() + 36, 2, &o.l[32], o.dl, &o.r[32], o.dr, K0, K1) == 2);
     CHECK(all(&o.l[32], 32, 32767) && all(&o.r[32], 32, 32767));
     adx_set_stereo_downmix(0);
 }
@@ -710,32 +696,32 @@ struct Output {
     std::vector<s16> samples[2];
     int bad_calls = 0;
 };
-void collect(void *context, s32 channel, u8 *data, s32 bytes) {
-    Output *out = static_cast<Output *>(context);
+void collect(void* context, s32 channel, u8* data, s32 bytes) {
+    Output* out = static_cast<Output*>(context);
     if (channel < 0 || channel > 1 || bytes < 0 || (bytes & 1) != 0 || (bytes > 0 && data == nullptr)) {
         ++out->bad_calls;
         return;
     }
-    const s16 *p = reinterpret_cast<const s16 *>(data);
+    const s16* p = reinterpret_cast<const s16*>(data);
     out->samples[channel].insert(out->samples[channel].end(), p, p + bytes / 2);
 }
 
 // Two output rings as adx_create_stream_player makes them: 0x4000 bytes and 0xC0 more past their end, the second
 // 0x2060 samples after the first, where the decoder writes the right channel.
 s16 ring_memory[2][0x2060];
-void make_rings(SjRingBuffer *rings[2]) {
+void make_rings(SjRingBuffer* rings[2]) {
     for (int i = 0; i < 2; ++i) {
         rings[i] = sj_ring_buffer_create(ring_memory[i], 0x4000, 0xC0);
         if (rings[i] != nullptr)
             sj_ring_buffer_set_error_callback(rings[i], count_sj_error, nullptr);
     }
 }
-void destroy_rings(SjRingBuffer *rings[2]) {
+void destroy_rings(SjRingBuffer* rings[2]) {
     for (int i = 0; i < 2; ++i)
         sj_ring_buffer_destroy(rings[i]);
 }
 // Takes everything the decoder put in the rings, as the player's sound output would.
-void drain(SjRingBuffer *rings[2]) {
+void drain(SjRingBuffer* rings[2]) {
     for (int i = 0; i < 2; ++i) {
         for (;;) {
             SjChunk c;
@@ -747,7 +733,7 @@ void drain(SjRingBuffer *rings[2]) {
     }
 }
 // Runs the stream input until its stream ends (state 3) or cap steps; returns the steps.
-int run(AudioStreamInputState *st, SjRingBuffer *rings[2], int cap) {
+int run(AudioStreamInputState* st, SjRingBuffer* rings[2], int cap) {
     int steps = 0;
     while (steps < cap && audio_stream_get_state(st) != 3) {
         process_audio_stream_input(st);
@@ -766,16 +752,16 @@ struct Result {
     s16 k1 = 0;
     int steps = 0;
 };
-Result stream(std::vector<u8> &bytes, size_t size, int channels, int cap) {
+Result stream(std::vector<u8>& bytes, size_t size, int channels, int cap) {
     Result r;
-    SjRingBuffer *rings[2];
+    SjRingBuffer* rings[2];
     make_rings(rings);
-    SjMemoryBuffer *mem = sj_memory_buffer_create(bytes.data(), (s32)size);
+    SjMemoryBuffer* mem = sj_memory_buffer_create(bytes.data(), (s32)size);
     CHECK(rings[0] != nullptr && rings[1] != nullptr && mem != nullptr);
     if (rings[0] == nullptr || rings[1] == nullptr || mem == nullptr)
         return r;
     sj_memory_buffer_set_error_callback(mem, count_sj_error, nullptr);
-    AudioStreamInputState *st = alloc_audio_stream_state((SjRingBuffer *)mem, channels, rings);
+    AudioStreamInputState* st = alloc_audio_stream_state((SjRingBuffer*)mem, channels, rings);
     CHECK(st != nullptr);
     if (st == nullptr)
         return r;
@@ -795,7 +781,7 @@ Result stream(std::vector<u8> &bytes, size_t size, int channels, int cap) {
 
 // What a stream gave against the reference for the ADX stream at s, which holds size bytes: the samples its header
 // counts, or as many as its frames hold if fewer, for each of its channels, and none for a channel it lacks.
-void check_output(const Output &out, const u8 *s, size_t size, s16 k0, s16 k1, const int start[4], const char *what) {
+void check_output(const Output& out, const u8* s, size_t size, s16 k0, s16 k1, const int start[4], const char* what) {
     const int channels = s[7];
     const size_t data = get16(s + 2) + 4;
     const size_t samples = get32(s + 12);
@@ -873,7 +859,7 @@ void stream_input() {
 // output rings and a stream input on them, its other fields zero.
 struct Player {
     AdxtPlayer p;
-    SjRingBuffer *rings[2] = {nullptr, nullptr};
+    SjRingBuffer* rings[2] = {nullptr, nullptr};
     Output out;
     bool open() {
         std::memset(&p, 0, sizeof p);
@@ -898,25 +884,21 @@ struct Player {
         p.input_state->reset_entry();
         destroy_rings(rings);
     }
-    s16 k0() const {
-        return p.input_state->decoder->channel->coef_k0;
-    }
-    s16 k1() const {
-        return p.input_state->decoder->channel->coef_k1;
-    }
+    s16 k0() const { return p.input_state->decoder->channel->coef_k0; }
+    s16 k1() const { return p.input_state->decoder->channel->coef_k1; }
 };
 
 // Starts stream index of the ACX at table with ADXT_StartMemIdx, as the game does, checks what the start set, and runs
 // the stream until it ends or cap steps. Returns false when the start rejected the index, after checking that it
 // left the player stopped and its source type and sync flag as they were.
-bool play(Player &pl, u8 *table, s32 index, int cap) {
+bool play(Player& pl, u8* table, s32 index, int cap) {
     const int before = failures;
     pl.out = Output();
     const u8 type = pl.p.source_type;
     pl.p.stat = 5;
     pl.p.sync_mode_flag = 3;
     ADXT_StartMemIdx(&pl.p, table, index);
-    SjMemoryBuffer *mem = (SjMemoryBuffer *)pl.p.input_sj;
+    SjMemoryBuffer* mem = (SjMemoryBuffer*)pl.p.input_sj;
     const s32 count = (s32)get32(table + 4);
     bool started = false;
     if (index < 0 || index >= count) {
@@ -941,11 +923,11 @@ bool play(Player &pl, u8 *table, s32 index, int cap) {
 }
 
 // What a played stream left in its memory buffer: all but the stream's header and its frames up to the footer.
-bool read_to_footer(const Player &pl, const u8 *s, size_t size) {
+bool read_to_footer(const Player& pl, const u8* s, size_t size) {
     const int zero[4] = {0, 0, 0, 0};
     const size_t data = get16(s + 2) + 4;
     const Reference want = reference(s + data, size - data, s[7], 0, 0, zero, false);
-    const SjMemoryBuffer *mem = (const SjMemoryBuffer *)pl.p.input_sj;
+    const SjMemoryBuffer* mem = (const SjMemoryBuffer*)pl.p.input_sj;
     return mem != nullptr && mem->readable_bytes == (s32)(0x40000000 - (data + (size_t)want.groups * 18 * s[7]));
 }
 
@@ -992,14 +974,14 @@ void start_mem_idx() {
         check_output(pl.out, acx.data() + off0, e0.size(), pl.k0(), pl.k1(), zero, "ACX stream 0");
         CHECK(pl.out.samples[0].size() == 150 && read_to_footer(pl, acx.data() + off0, e0.size()));
     }
-    SjMemoryBuffer *mem = (SjMemoryBuffer *)pl.p.input_sj;
+    SjMemoryBuffer* mem = (SjMemoryBuffer*)pl.p.input_sj;
     stop_audio_stream(&pl.p);
     CHECK(mem != nullptr && mem->in_use == 0 && pl.p.input_sj == nullptr && pl.p.stat == 0);
     pl.close();
 }
 
 // A file of the disc, followed by 0x2000 zero bytes, as no stream's reads reach.
-bool read_disc_file(const osp_test::DiscImage &disc, const char *name, std::vector<u8> &data, size_t &size) {
+bool read_disc_file(const preburst_test::DiscImage& disc, const char* name, std::vector<u8>& data, size_t& size) {
     if (!disc.read(name, data, 0x2000)) {
         std::printf("game_adx.cpp: the disc has no file %s, or it could not be read\n", name);
         ++failures;
@@ -1011,7 +993,7 @@ bool read_disc_file(const osp_test::DiscImage &disc, const char *name, std::vect
 
 // The frames of the ADX stream at s from its data on, until a frame whose scale has its top bit set: their count, and
 // whether any scale has bit 13 or 14 set, as no encoder writes and as a scale read in the wrong byte order would.
-size_t count_frames(const u8 *s, size_t size, bool &garbage, size_t &end) {
+size_t count_frames(const u8* s, size_t size, bool& garbage, size_t& end) {
     garbage = false;
     size_t at = get16(s + 2) + 4;
     size_t frames = 0;
@@ -1026,7 +1008,7 @@ size_t count_frames(const u8 *s, size_t size, bool &garbage, size_t &end) {
 
 // TITLE.adx: the title's music, one stereo stream with a loop, its fields read as the disc holds them, then decoded
 // start to end through the game's input.
-void title_adx(const osp_test::DiscImage &disc) {
+void title_adx(const preburst_test::DiscImage& disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "TITLE.adx", f, size))
@@ -1034,7 +1016,7 @@ void title_adx(const osp_test::DiscImage &disc) {
     CHECK(size == 4943872);
     if (size != 4943872)
         return;
-    u8 *h = f.data();
+    u8* h = f.data();
     CHECK(get16(h) == 0x8000 && get16(h + 2) == 0x77C && h[4] == 3 && h[5] == 18 && h[6] == 4 && h[7] == 2);
     CHECK(get32(h + 8) == 32000 && get32(h + 12) == 4391591 && get16(h + 0x10) == 500 && h[0x12] == 3);
     u16 cutoff = 0;
@@ -1072,7 +1054,7 @@ struct AcxEntry {
 
 // Each stream of an ACX from the disc, played with ADXT_StartMemIdx and checked against the reference; the index past
 // the last rejected.
-void play_acx(u8 *t, const AcxEntry *entries, u32 count, int channels, int k0, int k1, const char *name) {
+void play_acx(u8* t, const AcxEntry* entries, u32 count, int channels, int k0, int k1, const char* name) {
     const int zero[4] = {0, 0, 0, 0};
     CHECK(get32(t) == 0 && get32(t + 4) == count);
     Player pl;
@@ -1080,9 +1062,9 @@ void play_acx(u8 *t, const AcxEntry *entries, u32 count, int channels, int k0, i
     if (pl.p.input_state == nullptr)
         return;
     for (u32 i = 0; i < count; ++i) {
-        const AcxEntry &e = entries[i];
+        const AcxEntry& e = entries[i];
         CHECK(get32(t + 8 * (i + 1)) == e.offset && get32(t + 8 * (i + 1) + 4) == e.length);
-        u8 *s = t + e.offset;
+        u8* s = t + e.offset;
         CHECK(get16(s) == 0x8000 && s[7] == channels && get32(s + 12) == e.samples);
         bool garbage = true;
         size_t end = 0;
@@ -1104,7 +1086,7 @@ void play_acx(u8 *t, const AcxEntry *entries, u32 count, int channels, int k0, i
 }
 
 // bass.acx: one stereo stream at 32000 Hz.
-void bass_acx(const osp_test::DiscImage &disc) {
+void bass_acx(const preburst_test::DiscImage& disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "bass.acx", f, size))
@@ -1116,7 +1098,7 @@ void bass_acx(const osp_test::DiscImage &disc) {
 
 // SMPL_MEM.ACX: ten mono streams at 22050 Hz, each but the last followed by the next's header, which
 // adx_find_end_marker finds from the stream's end.
-void smpl_mem_acx(const osp_test::DiscImage &disc) {
+void smpl_mem_acx(const preburst_test::DiscImage& disc) {
     std::vector<u8> f;
     size_t size = 0;
     if (!read_disc_file(disc, "SMPL_MEM.ACX", f, size))
@@ -1138,7 +1120,7 @@ void smpl_mem_acx(const osp_test::DiscImage &disc) {
 
 } // namespace
 
-int osp_check_adx() {
+int preburst_check_adx() {
     parse_cutoff();
     parse_loop_points();
     parse_loop_block();
@@ -1151,25 +1133,25 @@ int osp_check_adx() {
     stream_input();
     start_mem_idx();
     CHECK(sj_errors == 0);
-    std::printf("osp_adx: %zu samples of streams checked\n", checked_samples);
+    std::printf("preburst_adx: %zu samples of streams checked\n", checked_samples);
     if (failures != 0)
-        std::printf("osp_adx: %d failed\n", failures);
+        std::printf("preburst_adx: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
 
-int osp_check_adx_disc(const char *dir) {
-    osp_test::DiscImage disc;
+int preburst_check_adx_disc(const char* dir) {
+    preburst_test::DiscImage disc;
     std::string why;
     if (!disc.open(dir, why)) {
-        std::printf("osp_adx_disc: %s: skipped\n", why.c_str());
+        std::printf("preburst_adx_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     title_adx(disc);
     bass_acx(disc);
     smpl_mem_acx(disc);
     CHECK(sj_errors == 0);
-    std::printf("osp_adx_disc: %zu samples of the disc's streams checked\n", checked_samples);
+    std::printf("preburst_adx_disc: %zu samples of the disc's streams checked\n", checked_samples);
     if (failures != 0)
-        std::printf("osp_adx_disc: %d failed\n", failures);
+        std::printf("preburst_adx_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

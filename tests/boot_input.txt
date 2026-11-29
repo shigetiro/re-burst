@@ -1,4 +1,4 @@
-# The player's presses osp_boot's runs need to reach the title, as a device script (sonar/dev/input_script.h), on a
+# The player's presses preburst_boot's runs need to reach the title, as a device script (sonar/dev/input_script.h), on a
 # gamepad added at retrace 0 to port 0. The trial agreement's window opens near retrace 1090: up moves its cursor from
 # the entry it starts on to the one that agrees, and A agrees. The time set's first message, its menu at its default
 # entry, opens near retrace 1280: A takes the entry. The time set then finishes by itself, the card in slot A newly

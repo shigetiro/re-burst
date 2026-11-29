@@ -14,14 +14,14 @@
 extern FileIntegrityEntry file_integrity_table[11];
 
 namespace {
-const osp_import_game::DiscReader* reader;
+const preburst_import_game::DiscReader* reader;
 }
 
 s32 get_disc_file_size(const char* filename) { return reader->size(reader->user, filename); }
 u8* load_disc_file(const char* filename) { return reader->load(reader->user, filename); }
 void safe_free(void* allocation) { std::free(allocation); }
 
-namespace osp_import_game {
+namespace preburst_import_game {
 
 void rng_samples(uint32_t seed, uint32_t* out, size_t count) {
     SubtractiveRng rng(seed);
@@ -50,4 +50,4 @@ int32_t verify_integrity(const DiscReader& disc, int32_t* flag) {
     return result;
 }
 
-} // namespace osp_import_game
+} // namespace preburst_import_game

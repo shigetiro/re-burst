@@ -2,29 +2,29 @@
 
 ## The gate
 
-Every commit passes `./osp gate`: the tests built by the default compiler, then by Clang. Code that one of them
-rejects, or that links under one only, does not go in. When you move the decompilation, `./osp update` runs the gate
-itself.
+Every commit passes `./preburst gate`: the tests built by the default compiler, then by Clang. Code that one of them
+rejects, or that links under one only, does not go in. When you move the decompilation, `./preburst update` runs the
+gate itself.
 
 ## The rules
 
 The reasons are in [docs/architecture.md](docs/architecture.md), The rules.
 
 - **The decompilation is never edited**, in `decomp/` or anywhere else the port builds it. What the port finds
-  wrong there goes to pso-decomp and comes back with `./osp update`.
+  wrong there goes to pso-decomp and comes back with `./preburst update`.
 - **The game's code never calls sonarlib.** It calls the SDK and its middleware by their original names, which
   sonarlib's kits define. Only the port's seams, `seam/`'s files and the overrides of kind `seam`, its adapter, and
   its tests call sonarlib's systems.
-- **One main.** The adapter, `adapter/osp_port.c`, is the program's only `main` and the only code that starts
-  sonarlib and its kits. The game's `main` runs on the game thread as `osp_game_main`, and a test that needs the game
-  running runs `osp_port`.
+- **One main.** The adapter, `adapter/preburst_port.c`, is the program's only `main` and the only code that starts
+  sonarlib and its kits. The game's `main` runs on the game thread as `preburst_game_main`, and a test that needs the
+  game running runs `preburst_port`.
 - **No GX translation and no TEV interpretation.** The game's drawing reaches sonarlib's renderer through kits such
   as `kits/ninja` and through seams, never through a layer that takes the console's GX commands. GX's stubs in
   `seam/` stand in for the GX calls no override has moved to a seam yet, until step 17, and the port never links a
   GX front end.
 - **Assembly is overridden in C.** A function that the decompilation has only in assembly gets an override that
   follows it, written on sonarlib's instructions of the console (`sonar/legacy/fp.h`, `sonar/legacy/math.h`) and
-  checked by `osp_asm`.
+  checked by `preburst_asm`.
 - **Addresses and offsets are the build's.** Never widen an integer that holds an address, or name a raw offset, by
   hand: sonarlib's `host64` and `layout` passes do that as the build runs, and `--no-host64` leaves `host64` out for
   a 32-bit target.
@@ -41,7 +41,7 @@ Put each change in the first of these places that can hold it.
    - a name;
    - a size assert guarded for CodeWarrior.
 
-   The port then picks it up with `./osp update`. A pointer stored in a 32-bit integer needs no change anywhere:
+   The port then picks it up with `./preburst update`. A pointer stored in a 32-bit integer needs no change anywhere:
    sonarlib's `host64` pass widens it as the port builds, and its `layout` pass names a field read at a raw offset
    ([docs/architecture.md](docs/architecture.md)).
 2. **sonarlib.** Behavior that any GameCube game could use goes there, never only here:
@@ -50,8 +50,8 @@ Put each change in the first of these places that can hold it.
    - a file format;
    - an enhancement.
 3. **This repository**, in one of its edit forms ([docs/architecture.md](docs/architecture.md)):
-   - `./osp new <address> <kind>` overrides a function;
-   - `./osp shadow <header> <kind>` shadows a header;
+   - `./preburst new <address> <kind>` overrides a function;
+   - `./preburst shadow <header> <kind>` shadows a header;
    - a unit named in `port.toml`'s `units.replace` is replaced, with its code in `seam/`.
 
 Every edit has one kind:
@@ -64,7 +64,7 @@ Every edit has one kind:
 | `enhancement` | Something new for the player. It has a `sonar.*` setting that turns it off. |
 | `change` | Anything else that alters the game. |
 
-`./osp status` counts the edits by kind. `./osp check` proves that the decompilation is untouched.
+`./preburst status` counts the edits by kind. `./preburst check` proves that the decompilation is untouched.
 
 ## Style
 

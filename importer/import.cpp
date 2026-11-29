@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The import: the disc checked, each of its files given the first row of the rules that matches it, and the package
 // written. The package holds each copied or converted file at files/<path>, the disc's path as the source spells it,
-// sys/boot.bin, and the integrity record, osp/integrity.txt: the layout sonarlib's SDK kit's DVD reads a package in,
-// files/ as the disc's root and sys/boot.bin's first 32 bytes as its ID (kits/dolphin_sdk/src/dvd.c).
-#include "osp_import.hpp"
+// sys/boot.bin, and the integrity record, preburst/integrity.txt: the layout sonarlib's SDK kit's DVD reads a package
+// in, files/ as the disc's root and sys/boot.bin's first 32 bytes as its ID (kits/dolphin_sdk/src/dvd.c).
+#include "preburst_import.hpp"
 
 #include <sonar/sonar.h>
 
 #include <map>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -50,20 +50,20 @@ class Import {
         const sl_import_desc desc{o_.source, o_.package, o_.cache, importer_name, importer_version};
         sl_result r = sl_import_begin(&desc, &imp_);
         if (r != SL_OK) {
-            std::fprintf(log_, "osp-import: cannot read the disc at %s: %s\n", o_.source, sl_result_string(r));
+            std::fprintf(log_, "preburst-import: cannot read the disc at %s: %s\n", o_.source, sl_result_string(r));
             return result_;
         }
         if (check_disc() && list_files() && check_files())
             add_entries();
         if (failed_) {
             sl_import_abort(imp_);
-            std::fprintf(log_, "osp-import: nothing written\n");
+            std::fprintf(log_, "preburst-import: nothing written\n");
             return result_;
         }
         r = sl_import_finish(imp_, &result_.stats);
         imp_ = nullptr;
         if (r != SL_OK) {
-            std::fprintf(log_, "osp-import: cannot write %s: %s\n", o_.package, sl_result_string(r));
+            std::fprintf(log_, "preburst-import: cannot write %s: %s\n", o_.package, sl_result_string(r));
             return result_;
         }
         summary();
@@ -72,9 +72,9 @@ class Import {
     }
 
   private:
-    // Prints "osp-import: " and message, and fails the import.
+    // Prints "preburst-import: " and message, and fails the import.
     bool fail(const std::string& message) {
-        std::fprintf(log_, "osp-import: %s\n", message.c_str());
+        std::fprintf(log_, "preburst-import: %s\n", message.c_str());
         failed_ = true;
         return false;
     }
@@ -260,10 +260,10 @@ class Import {
 
     void summary() {
         const sl_import_stats& s = result_.stats;
-        std::fprintf(log_, "osp-import: wrote %s, %llu bytes: %u entries, %u converted, %u reused, %u copied\n",
+        std::fprintf(log_, "preburst-import: wrote %s, %llu bytes: %u entries, %u converted, %u reused, %u copied\n",
                      o_.package, static_cast<unsigned long long>(s.package_size), s.entries, s.converted, s.reused,
                      result_.copied);
-        std::fprintf(log_, "osp-import: of the disc's %zu files, %u left for later steps and %u left out",
+        std::fprintf(log_, "preburst-import: of the disc's %zu files, %u left for later steps and %u left out",
                      files_.size(), result_.left_later, result_.left);
         if (result_.unconverted != 0)
             std::fprintf(log_, "; %u left out for want of %s (--leave-out-unconverted)", result_.unconverted,
@@ -292,11 +292,11 @@ class Import {
 
 Result run_import(const Options& options) {
     if (options.source == nullptr || options.package == nullptr || options.cache == nullptr) {
-        std::fprintf(options.log != nullptr ? options.log : stderr, "osp-import: a source, package and cache\n");
+        std::fprintf(options.log != nullptr ? options.log : stderr, "preburst-import: a source, package and cache\n");
         return Result{};
     }
     Import import(options);
     return import.run();
 }
 
-} // namespace osp_import
+} // namespace preburst_import

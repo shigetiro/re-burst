@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x803DD080 seam
 // The present interval: the game's lines, then the runtime's ticks set to one a frame (seam/frame.c).
-#include "osp_seam.h"
+#include "preburst_seam.h"
 
 void set_present_interval(GXRenderModeObj *render_mode, s32 interval) {
     if (render_mode != NULL) {
@@ -12,5 +12,5 @@ void set_present_interval(GXRenderModeObj *render_mode, s32 interval) {
     }
     video_present_interval_retraces = interval;
     last_present_retrace_count = VIGetRetraceCount();
-    osp_frame_set_interval(video_present_interval_retraces);
+    preburst_frame_set_interval(video_present_interval_retraces);
 }

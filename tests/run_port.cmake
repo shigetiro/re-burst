@@ -1,32 +1,32 @@
-# A headless run of osp_port, for the tests that check its lines (boot_test.cmake and maker_test.cmake), which include
-# this file after checking OSP_PORT, PACKAGE and SCRIPT.
+# A headless run of preburst_port, for the tests that check its lines (boot_test.cmake and maker_test.cmake), which
+# include this file after checking PREBURST_PORT, PACKAGE and SCRIPT.
 #
-# osp_run_headless(<test> <run> <ticks> <line> <card> <errors>) runs OSP_PORT --headless from PACKAGE to the limit
-# <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the player's presses and
-# with --check-texels, which hashes every texture's texels again each time it is drawn. The run must exit 0 with one
-# run line and one card line (adapter/osp_port.c), else the test fails, naming <test> and <run>. It prints the run
+# preburst_run_headless(<test> <run> <ticks> <line> <card> <errors>) runs PREBURST_PORT --headless from PACKAGE to the
+# limit <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the player's presses
+# and with --check-texels, which hashes every texture's texels again each time it is drawn. The run must exit 0 with one
+# run line and one card line (adapter/preburst_port.c), else the test fails, naming <test> and <run>. It prints the run
 # line, and sets <line> to it, <card> to the card line and <errors> to the run's stderr.
 #
-# OSP_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5 the
-# draws, 6 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake keeps nine, 7 the
+# PREBURST_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5
+# the draws, 6 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake keeps nine, 7 the
 # phases and 8 the hash.
-string(CONCAT OSP_LINE "osp: ticks ([0-9]+) frames ([0-9]+) audio ([0-9]+) loud ([0-9]+) draws ([0-9]+) "
+string(CONCAT PREBURST_LINE "preburst: ticks ([0-9]+) frames ([0-9]+) audio ([0-9]+) loud ([0-9]+) draws ([0-9]+) "
                        "(dropped [0-9]+ refused [0-9]+ untextured [0-9]+ stale [0-9]+) phases ([-+0-9 ]+) "
                        "hash ([0-9a-f]+)")
 
-function(osp_run_headless test run ticks line card errors)
+function(preburst_run_headless test run ticks line card errors)
     string(TIMESTAMP started "%s")
-    execute_process(COMMAND "${OSP_PORT}" --package "${PACKAGE}" --headless --ticks "${ticks}"
+    execute_process(COMMAND "${PREBURST_PORT}" --package "${PACKAGE}" --headless --ticks "${ticks}"
                             --input-script "${SCRIPT}" --check-texels
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE stderr TIMEOUT 900)
     string(TIMESTAMP ended "%s")
     math(EXPR seconds "${ended} - ${started}")
-    string(REGEX MATCHALL "osp: [^\n]*" found "${output}")
-    string(REGEX MATCHALL "osp_card: [^\n]*" cards "${output}")
+    string(REGEX MATCHALL "preburst: [^\n]*" found "${output}")
+    string(REGEX MATCHALL "preburst_card: [^\n]*" cards "${output}")
     list(LENGTH found count)
     list(LENGTH cards card_count)
     message("${run}: exit ${result}, ${seconds} s: ${found}")
-    if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT found MATCHES "^${OSP_LINE}$" OR NOT card_count EQUAL 1)
+    if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT found MATCHES "^${PREBURST_LINE}$" OR NOT card_count EQUAL 1)
         set(shown "${stderr}")
         string(LENGTH "${shown}" length)
         if(length GREATER 4000)
@@ -40,12 +40,12 @@ function(osp_run_headless test run ticks line card errors)
     set(${errors} "${stderr}" PARENT_SCOPE)
 endfunction()
 
-# osp_check_line(<test> <line> <phase>...) fails the test unless the run line <line> shows the game's main loop entering
-# the phases given in that order, others perhaps between them, the game's sound mixing loud frames, and the screen's
-# draws (seam/screen.c) reaching the Ninja kit with none dropped, refused by core, drawn untextured for want of a
-# texture or drawn from stale texels.
-function(osp_check_line test line)
-    string(REGEX MATCH "${OSP_LINE}" matched "${line}")
+# preburst_check_line(<test> <line> <phase>...) fails the test unless the run line <line> shows the game's main loop
+# entering the phases given in that order, others perhaps between them, the game's sound mixing loud frames, and the
+# screen's draws (seam/screen.c) reaching the Ninja kit with none dropped, refused by core, drawn untextured for want of
+# a texture or drawn from stale texels.
+function(preburst_check_line test line)
+    string(REGEX MATCH "${PREBURST_LINE}" matched "${line}")
     set(loud "${CMAKE_MATCH_4}")
     set(draws "${CMAKE_MATCH_5}")
     set(counts "${CMAKE_MATCH_6}")

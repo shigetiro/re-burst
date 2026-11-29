@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The roots of the walked files that the game reads as untyped pointers, as types for importer/osp.schema to name.
+// The roots of the walked files that the game reads as untyped pointers, as types for importer/preburst.schema to name.
 // Each has the layout of the pointers the game reads on any host, so the game's code reads the importer's copy as it
 // read the console's.
-#ifndef OSP_IMPORT_WALK_ROOTS_H
-#define OSP_IMPORT_WALK_ROOTS_H
+#ifndef PREBURST_IMPORT_WALK_ROOTS_H
+#define PREBURST_IMPORT_WALK_ROOTS_H
 
 #include "pso/system/NinjaTypes.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"

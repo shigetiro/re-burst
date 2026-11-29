@@ -5,7 +5,7 @@
 // the index never leaves 0 to the page's count, and render_quest_text_page reads the label up to it (its override
 // passes a terminated copy). On the host the label's neighbor is another variable. No change to the decompilation
 // retires it: the decompilation matches the console's symbols and code, which writes past the label. Found by
-// ./osp sanitize as a write past candidate_number_label.
+// ./preburst sanitize as a write past candidate_number_label.
 s32 quest_download_request_open(saddr *args) {
     u32 i;
     for (i = 0; i < 80; i++) {

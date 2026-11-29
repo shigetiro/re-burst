@@ -129,7 +129,7 @@ void with_the_heap() {
 
 } // namespace
 
-int osp_check_heap() {
+int preburst_check_heap() {
     sl_init_desc init{};
     init.log_level = SL_LOG_OFF;
     init.flags = SL_INIT_NO_LOG_FILE;
@@ -160,6 +160,6 @@ int osp_check_heap() {
     sl_os_stop();
     sl_shutdown();
     if (failures != 0)
-        std::printf("osp_heap: %d failed\n", failures);
+        std::printf("preburst_heap: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

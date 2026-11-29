@@ -3,32 +3,32 @@
 // and LoadBmlExec (:152-358). A header of whole 2,048-byte sectors holds 64 bytes of its own and a record for each
 // model and motion, then the members follow, PRS streams when the header's byte 8 is 0x50. The constructor aligns
 // each to 32 bytes in a small archive and to 2,048 otherwise; LoadBmlExec reads each in whole sectors. The records'
-// fields are importer/osp.schema's BmlArchiveEntry. The converters bml.ninja and bml-sector.ninja lay each member's
-// Ninja chunks out for the host (importer/ninja.cpp) and write the archive again for its reader.
-#include "osp_import.hpp"
+// fields are importer/preburst.schema's BmlArchiveEntry. The converters bml.ninja and bml-sector.ninja lay each
+// member's Ninja chunks out for the host (importer/ninja.cpp) and write the archive again for its reader.
+#include "preburst_import.hpp"
 
-#include "osp.schema.h"
+#include "preburst.schema.h"
 
 #include <algorithm>
 #include <climits>
 #include <cstdint>
 #include <cstring>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
 void read_record(const uint8_t* p, Order order, BmlArchiveEntry& entry) {
-    static_assert(sizeof(BmlArchiveEntry) == OSP_BMLARCHIVEENTRY_CONSOLE_SIZE);
+    static_assert(sizeof(BmlArchiveEntry) == PREBURST_BMLARCHIVEENTRY_CONSOLE_SIZE);
     if (order == Order::console)
-        osp_BmlArchiveEntry_from_console(&entry, p);
+        preburst_BmlArchiveEntry_from_console(&entry, p);
     else
         std::memcpy(&entry, p, sizeof entry);
 }
 
 void write_record(uint8_t* p, const BmlArchiveEntry& entry, Order order) {
     if (order == Order::console)
-        osp_BmlArchiveEntry_to_console(p, &entry);
+        preburst_BmlArchiveEntry_to_console(p, &entry);
     else
         std::memcpy(p, &entry, sizeof entry);
 }
@@ -327,4 +327,4 @@ sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const 
     return convert_bml(user, inputs, sizes, BmlReader::sectors, out);
 }
 
-} // namespace osp_import
+} // namespace preburst_import

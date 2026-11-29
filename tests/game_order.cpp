@@ -21,7 +21,7 @@ namespace {
 
 int failures = 0;
 
-void check(bool ok, const char *what, int line) {
+void check(bool ok, const char* what, int line) {
     if (!ok) {
         ++failures;
         std::printf("game_order.cpp:%d: %s\n", line, what);
@@ -44,7 +44,7 @@ f32 three_registers(s32 a) {
 void scores(s32 a) {
     struct Opcode {
         void (*run)(s32);
-        f32 *score;
+        f32* score;
     };
     const Opcode opcodes[] = {
         {qst_op_ba_meseta_score, &battle_meseta_score},
@@ -57,7 +57,7 @@ void scores(s32 a) {
         {qst_op_ba_player_take_damage_score, &battle_player_take_damage_score},
         {qst_op_ba_player_give_damage_score, &battle_player_give_damage_score},
     };
-    for (const Opcode &opcode : opcodes) {
+    for (const Opcode& opcode : opcodes) {
         f32 want = three_registers(a);
         *opcode.score = 0.0f;
         opcode.run(a);
@@ -76,12 +76,12 @@ void trap_damage(s32 a) {
 // Challenge mode's experience multiplier, which the opcode sets in challenge mode on one screen.
 void exp_multiplication(s32 a) {
     f32 want = three_registers(a);
-    TChallenge *kept_task = challenge_task;
+    TChallenge* kept_task = challenge_task;
     int kept_views = camera_split_screen_selector;
     f32 kept_multiplier = challenge_mode_state.exp_multiplier;
     // is_challenge_mode only compares challenge_task with NULL, so any address stands for a running challenge.
     static u8 running;
-    challenge_task = reinterpret_cast<TChallenge *>(&running);
+    challenge_task = reinterpret_cast<TChallenge*>(&running);
     camera_split_screen_selector = 1;
     challenge_mode_state.exp_multiplier = 0.0f;
     qst_op_exp_multiplication(a);
@@ -93,8 +93,8 @@ void exp_multiplication(s32 a) {
 
 } // namespace
 
-int osp_check_order() {
-    QuestValue *kept = qst_registers;
+int preburst_check_order() {
+    QuestValue* kept = qst_registers;
     qst_registers = registers;
     scores(20);
     scores(254);
@@ -104,6 +104,6 @@ int osp_check_order() {
     exp_multiplication(254);
     qst_registers = kept;
     if (failures != 0)
-        std::printf("osp_order: %d failed\n", failures);
+        std::printf("preburst_order: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

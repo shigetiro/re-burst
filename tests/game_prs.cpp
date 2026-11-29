@@ -2,8 +2,8 @@
 // thread (override/PrsDecoder_prs_decompress.cpp), against sonarlib's formats/prs, which the importer decodes and
 // encodes with. Streams written here bit by bit decode to the bytes they spell in both, a copy from before the output
 // fails in both, sonarlib's encoder writes streams the game reads back, and two threads decode at once, each through
-// its own window. With the player's disc (osp_prs_disc), each of its 53 PRS files, ChatSensor.prs deciphered by the
-// game's own SubtractiveRng first, decodes to the same bytes in both and encodes again to a stream the game reads.
+// its own window. With the player's disc (preburst_prs_disc), each of its 53 PRS files, ChatSensor.prs deciphered by
+// the game's own SubtractiveRng first, decodes to the same bytes in both and encodes again to a stream the game reads.
 #include "types.h"
 #include "pso/system/SubtractiveRng.h"
 #include "pso/system/prs.h"
@@ -26,7 +26,7 @@ namespace {
 
 int failures = 0;
 
-void check(bool ok, const char *what, int line) {
+void check(bool ok, const char* what, int line) {
     if (!ok) {
         ++failures;
         std::printf("game_prs.cpp:%d: %s\n", line, what);
@@ -88,13 +88,13 @@ struct Writer {
 };
 
 // The game's decode of a stream into an output of size bytes and a guard: the size it returns, or -1.
-s32 game_decode(const Bytes &stream, size_t size, Bytes &out) {
+s32 game_decode(const Bytes& stream, size_t size, Bytes& out) {
     out.assign(size + guard, guard_byte);
     Bytes in = stream;
     return (s32)prs_decompress_buffer(in.data(), out.data());
 }
 
-bool guard_intact(const Bytes &out, size_t size) {
+bool guard_intact(const Bytes& out, size_t size) {
     for (size_t i = size; i < out.size(); ++i)
         if (out[i] != guard_byte)
             return false;
@@ -102,7 +102,7 @@ bool guard_intact(const Bytes &out, size_t size) {
 }
 
 // Both decoders on a stream that spells want.
-void decodes_to(const Bytes &stream, const Bytes &want, const char *what) {
+void decodes_to(const Bytes& stream, const Bytes& want, const char* what) {
     size_t decoded = 0, used = 0;
     const bool sized = sl_prs_decoded_size(stream.data(), stream.size(), &decoded, &used) == SL_PRS_OK;
     if (!sized || decoded != want.size() || used != stream.size()) {
@@ -129,7 +129,7 @@ void decodes_to(const Bytes &stream, const Bytes &want, const char *what) {
 }
 
 // sonarlib's stream of data, which the game's decoder reads back.
-void round_trip(const Bytes &data, const char *what) {
+void round_trip(const Bytes& data, const char* what) {
     Bytes stream(sl_prs_encode_bound(data.size()));
     size_t size = 0;
     if (sl_prs_encode(data.data(), data.size(), stream.data(), stream.size(), &size) != SL_PRS_OK) {
@@ -253,7 +253,7 @@ void two_threads() {
     sa.resize(na);
     sb.resize(nb);
     bool ok_a = true, ok_b = true;
-    const auto run = [](const Bytes &stream, const Bytes &want, bool &ok) {
+    const auto run = [](const Bytes& stream, const Bytes& want, bool& ok) {
         for (int i = 0; i < 20 && ok; ++i) {
             Bytes out;
             ok = game_decode(stream, want.size(), out) == (s32)want.size() &&
@@ -269,7 +269,7 @@ void two_threads() {
 
 // A file of the disc's in the PRS form the game decodes: ChatSensor.prs is deciphered first, as
 // load_encrypted_text_archive does (MallocLoadFilePrc.cpp:1204), its header's decompressed size and seed big-endian.
-bool prs_stream_of(const char *path, Bytes &file, size_t &plain_size, bool &sized) {
+bool prs_stream_of(const char* path, Bytes& file, size_t& plain_size, bool& sized) {
     sized = false;
     if (std::strcmp(path, "ChatSensor.prs") != 0)
         return true;
@@ -291,39 +291,39 @@ bool prs_stream_of(const char *path, Bytes &file, size_t &plain_size, bool &size
 
 } // namespace
 
-int osp_check_prs() {
+int preburst_check_prs() {
     by_hand();
     round_trips();
     two_threads();
     if (failures != 0)
-        std::printf("osp_prs: %d failed\n", failures);
+        std::printf("preburst_prs: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
 
-int osp_check_prs_disc(const char *dir) {
-    osp_test::DiscImage disc;
+int preburst_check_prs_disc(const char* dir) {
+    preburst_test::DiscImage disc;
     std::string why;
     if (!disc.open(dir, why)) {
-        std::printf("osp_prs_disc: %s: skipped\n", why.c_str());
+        std::printf("preburst_prs_disc: %s: skipped\n", why.c_str());
         return 77;
     }
     size_t files = 0, decoded_bytes = 0;
-    for (const std::string &path : disc.files()) {
-        if (!osp_test::path_matches("*.prs", path.c_str()))
+    for (const std::string& path : disc.files()) {
+        if (!preburst_test::path_matches("*.prs", path.c_str()))
             continue;
         ++files;
         Bytes file;
         size_t plain_size = 0;
         bool sized = false;
         if (!disc.read(path.c_str(), file) || !prs_stream_of(path.c_str(), file, plain_size, sized)) {
-            std::printf("osp_prs_disc: %s could not be read\n", path.c_str());
+            std::printf("preburst_prs_disc: %s could not be read\n", path.c_str());
             ++failures;
             continue;
         }
         size_t decoded = 0, used = 0;
         if (sl_prs_decoded_size(file.data(), file.size(), &decoded, &used) != SL_PRS_OK ||
             (sized && decoded != plain_size)) {
-            std::printf("osp_prs_disc: %s is not a PRS stream formats/prs reads\n", path.c_str());
+            std::printf("preburst_prs_disc: %s is not a PRS stream formats/prs reads\n", path.c_str());
             ++failures;
             continue;
         }
@@ -336,9 +336,10 @@ int osp_check_prs_disc(const char *dir) {
         decoded_bytes += decoded;
     }
     CHECK(files == 53);
-    std::printf("osp_prs_disc: %zu PRS files, %zu bytes decoded, read alike by the game's decoder and formats/prs\n",
-                files, decoded_bytes);
+    std::printf(
+        "preburst_prs_disc: %zu PRS files, %zu bytes decoded, read alike by the game's decoder and formats/prs\n",
+        files, decoded_bytes);
     if (failures != 0)
-        std::printf("osp_prs_disc: %d failed\n", failures);
+        std::printf("preburst_prs_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

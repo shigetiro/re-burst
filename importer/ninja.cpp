@@ -2,12 +2,12 @@
 // Ninja's resources, as read_ninja_chunk and load_nj_chunk_model_resource read them (ScreenSpriteDraw.cpp:326-453,
 // TextureLoad.cpp:478-595): chunks of a 4-character tag, a little-endian size and a body, each followed by the POF0
 // chunk that lists the body's pointers. Each body is laid out again at the host's sizes by sonarlib's schema walker,
-// with importer/osp.schema's Ninja structures; its chunk lists are put in the host's order by the Ninja kit; and its
-// host slots are written in a new POF0 by the kit. The game's two readers add the body's address to each slot, a
+// with importer/preburst.schema's Ninja structures; its chunk lists are put in the host's order by the Ninja kit; and
+// its host slots are written in a new POF0 by the kit. The game's two readers add the body's address to each slot, a
 // pointer-wide word, and the game then reads the body in place as its own types lay it out on the host.
-#include "osp_import.hpp"
+#include "preburst_import.hpp"
 
-#include "osp.schema.h"
+#include "preburst.schema.h"
 #include "walk_roots.h"
 
 #include <sonar/import_walk.h>
@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <map>
 
-namespace osp_import {
+namespace preburst_import {
 
 namespace {
 
@@ -81,10 +81,10 @@ constexpr sl_schema_target root_of(const sl_schema_type* type) {
     return target_of(SL_SCHEMA_TARGET_STRUCT, type, 1, nullptr);
 }
 
-constexpr sl_schema_target motion2_root = root_of(&osp_NjsMotion2_type);
-constexpr sl_schema_target motion3_root = root_of(&osp_NjsMotion3_type);
-constexpr sl_schema_target object_root = root_of(&osp_NjsChunkObject_type);
-constexpr sl_schema_target texture_list_root = root_of(&osp_NjsTexList_type);
+constexpr sl_schema_target motion2_root = root_of(&preburst_NjsMotion2_type);
+constexpr sl_schema_target motion3_root = root_of(&preburst_NjsMotion3_type);
+constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
+constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
 
 // One of a shape file's sample sets: the 7 shapes of a body or a head the maker blends between (bind_body_shape_nodes,
 // bind_head_shape_nodes, TCMCharacter.cpp:438-453), each an object tree.
@@ -101,7 +101,7 @@ constexpr MotionKind motion_kinds[] = {
 // An NMDM body's kind, from NJS_MOTION's type and inp_fn, whose bits under its interpolation's 0xC0 are the rows'
 // channels (select_motion_sampler, MotionContext.cpp:137-150). nullptr, with error set, for a kind not in the table.
 const MotionKind* motion_kind(const uint8_t* body, uint32_t size, std::string& error) {
-    if (size < OSP_NJSMOTION2_CONSOLE_SIZE) {
+    if (size < PREBURST_NJSMOTION2_CONSOLE_SIZE) {
         error = "an NMDM of " + std::to_string(size) + " bytes, shorter than its NJS_MOTION";
         return nullptr;
     }
@@ -173,8 +173,8 @@ int count_polygon_list(void* user, const sl_schema_call_query* query, uint64_t* 
 int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* count) {
     BodyWalk& walk = *static_cast<BodyWalk*>(user);
     const MotionKind* kind = walk.motion;
-    const bool two = query->holder == &osp_NjsMData2_type;
-    if (kind == nullptr || query->holder_host == nullptr || (!two && query->holder != &osp_NjsMData3_type)) {
+    const bool two = query->holder == &preburst_NjsMData2_type;
+    if (kind == nullptr || query->holder_host == nullptr || (!two && query->holder != &preburst_NjsMData3_type)) {
         walk.why = "motion keys outside a motion's row";
         return 0;
     }
@@ -202,10 +202,11 @@ struct NinjaWalked {
 };
 
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
-// sonarlib's schema walker with importer/osp.schema's Ninja structures: each chunk list and each motion's keys counted
-// for the walk, and each chunk list then put in the host's order by the Ninja kit. slots are the data's pointers, each
-// an offset in it; motion is an NMDM's kind, or nullptr for data without motions; end_alignment is what the data's
-// end is padded to. false, with error set, for a walk that fails its checks or a list that is not one of its objects.
+// sonarlib's schema walker with importer/preburst.schema's Ninja structures: each chunk list and each motion's keys
+// counted for the walk, and each chunk list then put in the host's order by the Ninja kit. slots are the data's
+// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions; end_alignment is what
+// the data's end is padded to. false, with error set, for a walk that fails its checks or a list that is not one of its
+// objects.
 bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& slots, uint32_t root_offset,
                 const sl_schema_target& root, const MotionKind* motion, uint32_t end_alignment, NinjaWalked& out,
                 std::string& error) {
@@ -463,4 +464,4 @@ sl_result convert_shape_samples(void* user, const void* const* inputs, const siz
     return sl_import_write(out, host.data(), host.size());
 }
 
-} // namespace osp_import
+} // namespace preburst_import

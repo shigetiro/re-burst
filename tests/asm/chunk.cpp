@@ -16,16 +16,16 @@
 // ChunkModelDraw.cpp's own, which no header declares.
 struct ChunkPairedMatrix;
 extern "C" {
-void transform_chunk_vertices_weighted(ChunkVertexJob *job, ChunkPairedMatrix *matrix, u32 accumulate);
-void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ChunkPairedMatrix *matrix);
+void transform_chunk_vertices_weighted(ChunkVertexJob* job, ChunkPairedMatrix* matrix, u32 accumulate);
+void transform_chunk_vertices_pos_normal(ChunkVertexJob* job, ChunkPairedMatrix* matrix);
 }
 
 namespace {
 
-using osp_asm::exact;
-using osp_asm::near;
+using preburst_asm::exact;
+using preburst_asm::near;
 
-void exact_byte(const char *what, u8 got, int want) { exact(what, static_cast<int64_t>(got), want); }
+void exact_byte(const char* what, u8 got, int want) { exact(what, static_cast<int64_t>(got), want); }
 
 // GQR1 is 0x08040804, u8 with a scale of 8: a store multiplies by 256, clamps to 0..255 and truncates; a load
 // divides by 256. NJS_ARGB is a, r, g, b; GXColor r, g, b, a.
@@ -40,10 +40,10 @@ void test_colors() {
 
     argb = {-0.5f, 2.0f, 0.1f, 0.4999f};
     convert_color_f32_to_u8(&argb, &rgba);
-    exact_byte("f32_to_u8 r past 255", rgba.r, 255); // 512, clamped
-    exact_byte("f32_to_u8 g truncated", rgba.g, 25); // 0.1f is 0x3DCCCCCD, times 256 25.6000004: truncated
+    exact_byte("f32_to_u8 r past 255", rgba.r, 255);  // 512, clamped
+    exact_byte("f32_to_u8 g truncated", rgba.g, 25);  // 0.1f is 0x3DCCCCCD, times 256 25.6000004: truncated
     exact_byte("f32_to_u8 b truncated", rgba.b, 127); // 0.4999f times 256 is 127.9744: truncated, not rounded
-    exact_byte("f32_to_u8 a negative", rgba.a, 0);   // -128, clamped
+    exact_byte("f32_to_u8 a negative", rgba.a, 0);    // -128, clamped
 
     rgba = {255, 128, 1, 0};
     argb = {9.0f, 9.0f, 9.0f, 9.0f};
@@ -70,14 +70,14 @@ void test_sin_cos() {
         sin_cos_pairs[2 * i + 1] = -static_cast<float>(i) - 0.5f;
     }
     sin_cos_pairs[2 * 5] = -0.0f;
-    sin_cos_table = reinterpret_cast<SinCosPair *>(sin_cos_pairs);
+    sin_cos_table = reinterpret_cast<SinCosPair*>(sin_cos_pairs);
 
     exact("sin 3", sin_table_lookup(3), 3.0f);
     exact("cos 3", cos_table_lookup(3), -3.5f);
-    exact("sin 5", sin_table_lookup(5), -0.0f);                   // the sign kept
-    exact("sin 0x12345", sin_table_lookup(0x12345), 9029.0f);     // the low 16 bits, 0x2345
-    exact("sin 0x10000", sin_table_lookup(0x10000), 0.0f);        // entry 0
-    exact("cos -1", cos_table_lookup(-1), -65535.5f);             // entry 0xFFFF
+    exact("sin 5", sin_table_lookup(5), -0.0f);               // the sign kept
+    exact("sin 0x12345", sin_table_lookup(0x12345), 9029.0f); // the low 16 bits, 0x2345
+    exact("sin 0x10000", sin_table_lookup(0x10000), 0.0f);    // entry 0
+    exact("cos -1", cos_table_lookup(-1), -65535.5f);         // entry 0xFFFF
     exact("cos 0x7FFFFFFF", cos_table_lookup(0x7FFFFFFF), -65535.5f);
 }
 
@@ -132,7 +132,7 @@ void test_vec3() {
 const float reordered[12] = {1, 4, 7, 2, 5, 8, 3, 6, 9, 10, 20, 30};
 
 // An output vertex: position, normal and two pad words, which the transforms leave alone.
-void check_out(const char *what, const float *slot, float x, float y, float z, float nx, float ny, float nz) {
+void check_out(const char* what, const float* slot, float x, float y, float z, float nx, float ny, float nz) {
     const float want[8] = {x, y, z, nx, ny, nz, 99.0f, 99.0f};
     for (int i = 0; i < 8; ++i) {
         char name[64];
@@ -141,7 +141,7 @@ void check_out(const char *what, const float *slot, float x, float y, float z, f
     }
 }
 
-void fill(float *p, int n, float x) {
+void fill(float* p, int n, float x) {
     for (int i = 0; i < n; ++i)
         p[i] = x;
 }
@@ -152,15 +152,13 @@ void fill(float *p, int n, float x) {
 void test_pos_normal() {
     // Three records and the one after, which the pipeline reads.
     float in[4 * 6] = {
-        1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f,
-        0.5f, -1.0f, 2.0f, 0.0f, 1.0f, -1.0f,
-        16777215.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        1.0f,        2.0f, 3.0f, 1.0f, 0.0f, 0.0f, 0.5f, -1.0f, 2.0f, 0.0f, 1.0f, -1.0f,
+        16777215.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f,
     };
     float out[3 * 8];
     fill(out, 3 * 8, 99.0f);
-    ChunkVertexJob job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(in), 3};
-    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix *)reordered);
+    ChunkVertexJob job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(in), 3};
+    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix*)reordered);
     // 1 + 10 + 4 + 9, 4 + 20 + 10 + 18, 7 + 30 + 16 + 27; the normal is column 0.
     check_out("pos_normal 0", out + 0, 24.0f, 52.0f, 80.0f, 1.0f, 4.0f, 7.0f);
     // 0.5 + 10 - 2 + 6, 2 + 20 - 5 + 12, 3.5 + 30 - 8 + 18; the normal is column 1 less column 2.
@@ -170,8 +168,8 @@ void test_pos_normal() {
     // One record: the loop not entered. The origin gives the translation; the normal is column 2.
     float one[2 * 6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     fill(out, 8, 99.0f);
-    job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(one), 1};
-    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix *)reordered);
+    job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(one), 1};
+    transform_chunk_vertices_pos_normal(&job, (ChunkPairedMatrix*)reordered);
     check_out("pos_normal one", out, 10.0f, 20.0f, 30.0f, 3.0f, 6.0f, 9.0f);
 }
 
@@ -189,14 +187,14 @@ void test_weighted() {
 
     // Stored: each transformed vertex times its weight.
     WeightedRecord a[5] = {
-        {{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x100, 2},      // 1.0
-        {{0.5f, -1.0f, 2.0f, 0.0f, 1.0f, -1.0f}, 0x80, 0},     // 0.5
-        {{-8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, -0x40, 3},     // -0.25
+        {{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x100, 2},       // 1.0
+        {{0.5f, -1.0f, 2.0f, 0.0f, 1.0f, -1.0f}, 0x80, 0},      // 0.5
+        {{-8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, -0x40, 3},      // -0.25
         {{16777215.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f}, 0xc0, 4}, // 0.75
-        {},                                                   // read by the pipeline
+        {},                                                     // read by the pipeline
     };
-    ChunkVertexJob job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(a), 4};
-    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 0);
+    ChunkVertexJob job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(a), 4};
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix*)reordered, 0);
     // (14.5, 29, 43.5 | -1, -1, -1) times 0.5.
     check_out("weighted 0", out + 0, 7.25f, 14.5f, 21.75f, -0.5f, -0.5f, -0.5f);
     check_out("weighted 1 untouched", out + 8, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f);
@@ -210,13 +208,13 @@ void test_weighted() {
     // Accumulated: each transformed vertex times its weight plus the output, fused. Twice in a row to slot 0, which
     // the loop stores before it loads.
     WeightedRecord b[4] = {
-        {{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x40, 0},       // 0.25
-        {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, 0x100, 0},      // 1.0
+        {{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x40, 0},        // 0.25
+        {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, 0x100, 0},       // 1.0
         {{16777215.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f}, 0xc0, 3}, // 0.75
         {},
     };
-    job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(b), 3};
-    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 1);
+    job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(b), 3};
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix*)reordered, 1);
     // (7.25, 14.5, 21.75 | -0.5 x3) + (24, 52, 80 | 1, 4, 7) * 0.25 + (10, 20, 30 | 3, 6, 9).
     check_out("accumulated 0", out + 0, 23.25f, 47.5f, 71.75f, 2.75f, 6.5f, 10.25f);
     check_out("accumulated 1 untouched", out + 8, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f, 99.0f);
@@ -228,19 +226,19 @@ void test_weighted() {
 
     // One record each way: the loops not entered.
     WeightedRecord c[2] = {{{1.0f, 2.0f, 3.0f, 1.0f, 0.0f, 0.0f}, 0x100, 1}, {}};
-    job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(c), 1};
-    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 0);
+    job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(c), 1};
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix*)reordered, 0);
     check_out("weighted one", out + 8, 24.0f, 52.0f, 80.0f, 1.0f, 4.0f, 7.0f);
     WeightedRecord d[2] = {{{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}, 0x100, 1}, {}};
-    job = {reinterpret_cast<u8 *>(out), reinterpret_cast<u8 *>(d), 1};
-    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix *)reordered, 1);
+    job = {reinterpret_cast<u8*>(out), reinterpret_cast<u8*>(d), 1};
+    transform_chunk_vertices_weighted(&job, (ChunkPairedMatrix*)reordered, 1);
     // (24, 52, 80 | 1, 4, 7) + (10, 20, 30 | 3, 6, 9).
     check_out("accumulated one", out + 8, 34.0f, 72.0f, 110.0f, 4.0f, 10.0f, 16.0f);
 }
 
 } // namespace
 
-void osp_asm::test_chunk() {
+void preburst_asm::test_chunk() {
     test_colors();
     test_sin_cos();
     test_vec3();

@@ -1,12 +1,12 @@
-// osp_asm's checks: the C fallbacks of the game's assembly, called on fixed inputs. Exact where the result is exact;
-// otherwise against values worked from the assembly by hand.
+// preburst_asm's checks: the C fallbacks of the game's assembly, called on fixed inputs. Exact where the result is
+// exact; otherwise against values worked from the assembly by hand.
 #pragma once
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 
-namespace osp_asm {
+namespace preburst_asm {
 
 extern int failures;
 
@@ -58,4 +58,4 @@ void test_matrix_stack();
 void test_matrix_node();
 void test_chunk();
 
-} // namespace osp_asm
+} // namespace preburst_asm

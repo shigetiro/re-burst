@@ -4,7 +4,7 @@
 // the console the high byte of quest_page_node_index, the variable the console's linker placed next, which is zero,
 // as quest_download_request_open's override says. On the host the label's neighbor is another variable; a copy of the
 // label with its terminator is passed instead. No change to the decompilation retires it: the decompilation matches
-// the console's symbols and code, which reads past the label. Found by ./osp sanitize with
+// the console's symbols and code, which reads past the label. Found by ./preburst sanitize with
 // quest_download_request_open's write.
 #include <string.h>
 void render_quest_text_page(void) {

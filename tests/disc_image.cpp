@@ -7,12 +7,12 @@
 
 #include <sys/types.h>
 
-namespace osp_test {
+namespace preburst_test {
 
 namespace {
 
-const char *format_name(sl_disc_format format) {
-    static const char *const names[] = {"unknown", "GCM", "Wii", "RVZ", "WIA", "GCZ", "CISO", "WBFS", "TGC"};
+const char* format_name(sl_disc_format format) {
+    static const char* const names[] = {"unknown", "GCM", "Wii", "RVZ", "WIA", "GCZ", "CISO", "WBFS", "TGC"};
     return (unsigned)format < sizeof names / sizeof names[0] ? names[format] : "unknown";
 }
 
@@ -27,12 +27,12 @@ DiscImage::~DiscImage() {
         std::fclose(file_);
 }
 
-int DiscImage::read_host(void *user, uint64_t offset, void *buffer, size_t size) {
-    std::FILE *f = static_cast<DiscImage *>(user)->file_;
+int DiscImage::read_host(void* user, uint64_t offset, void* buffer, size_t size) {
+    std::FILE* f = static_cast<DiscImage*>(user)->file_;
     return fseeko(f, (off_t)offset, SEEK_SET) == 0 && std::fread(buffer, 1, size, f) == size;
 }
 
-bool DiscImage::open(const char *dir, std::string &why) {
+bool DiscImage::open(const char* dir, std::string& why) {
     namespace fs = std::filesystem;
     std::error_code ec;
     why = std::string("no GameCube image of GPOE8P in ") + dir;
@@ -65,7 +65,7 @@ bool DiscImage::open(const char *dir, std::string &why) {
     return false;
 }
 
-bool DiscImage::read(const char *path, std::vector<uint8_t> &bytes, size_t padding) const {
+bool DiscImage::read(const char* path, std::vector<uint8_t>& bytes, size_t padding) const {
     uint32_t index = 0;
     sl_disc_entry entry;
     if (disc_ == nullptr || sl_disc_find(disc_, path, &index) != SL_DISC_OK ||
@@ -95,10 +95,10 @@ std::vector<std::string> DiscImage::files() const {
     return paths;
 }
 
-bool path_matches(const char *pattern, const char *path) {
+bool path_matches(const char* pattern, const char* path) {
     for (; *pattern != '\0'; ++pattern, ++path) {
         if (*pattern == '*') {
-            for (const char *rest = path;; ++rest) {
+            for (const char* rest = path;; ++rest) {
                 if (path_matches(pattern + 1, rest))
                     return true;
                 if (*rest == '\0' || *rest == '/')
@@ -111,4 +111,4 @@ bool path_matches(const char *pattern, const char *path) {
     return *path == '\0';
 }
 
-} // namespace osp_test
+} // namespace preburst_test
