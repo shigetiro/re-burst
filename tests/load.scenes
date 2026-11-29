@@ -1,0 +1,8 @@
+# The loads' frames (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys hold
+# every value its line gives, in hex. The frames are tests/city_input.txt's; a frame is two retraces. Phase ffffffff is
+# the boot's loads, whose compass draw_loading_compass draws in the frame's bottom right corner; phase e, 14, from frame
+# cec the floor's load into Pioneer 2, whose warp the particle tree draws over the scene. The particles' frames move
+# with the host's load times, so preburst_load_wide writes these pictures and does not compare them.
+boot_compass phase=ffffffff frame=40
+floor_load phase=e frame=d20
+floor_warp phase=e frame=d80

@@ -2,7 +2,7 @@
 // the decompilation's headers. Frames, drawing and the pad do nothing; the adapter is there and the set-up is DHCP's;
 // the pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp,
 // bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies, and the
-// models' seam, which the heap's free calls, does nothing.
+// models' seam, which the heap's free calls, and the screen's kind, which the particles' draw marks, do nothing.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "pso/network/NetworkInfoEntry.h"
@@ -90,6 +90,10 @@ TTcpSocket::TTcpSocket(TObject* parent) : TSocket(parent) { m_name = TTcpSocket_
 // The models' seam (seam/models.cpp), which the system heap's free tells of each block it frees
 // (override/free_to_sys_heap.cpp): the network loads no models, so nothing is bound to unbind.
 extern "C" void preburst_models_free(const void*, uint32_t) {}
+
+// The screen's seam (seam/screen.c), whose kind TMainTask::render_particle_effects marks around the particles' draw
+// (override/TMainTask_render_particle_effects.cpp): the network draws nothing, so there is no kind to hold.
+extern "C" void preburst_draw_kind(int32_t) {}
 
 // ScreenSpriteDraw.cpp's, with the port's override (override/bswap_32.cpp).
 void bswap_32(u32* val) { *val = sl_load_le32(val); }

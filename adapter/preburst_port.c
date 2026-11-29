@@ -46,13 +46,16 @@
 // "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G>": the scene's views the
 // frames took, those of them opened after a screen draw in their frame, a split screen's tiles, the views core refused,
 // the frames begun in a new phase, and the 3D draws GX's stubs counted (preburst_seam.h, The scene's view). Then
-// "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or "preburst_player: -"
-// with none (preburst_seam.h, The players). A headless
-// run without --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes>
-// <time> <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the
-// card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
-// card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0, or 1
-// when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
+// "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
+// the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
+// (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
+// goldens line. Then "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or
+// "preburst_player: -" with none (preburst_seam.h, The players). A headless run without --goldens then prints the
+// card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files
+// in directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000),
+// and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy"
+// when a call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a
+// problem, the card could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -209,6 +212,14 @@ static int load_input_script(void) {
     return 1;
 }
 
+// Prints the screen's line of anchors and kinds (the file's head).
+static void report_screen(void) {
+    preburst_screen_counts screen;
+    preburst_screen_get_counts(&screen);
+    printf("preburst_screen: left %" PRIu64 " right %" PRIu64 " edges %" PRIu64 " over %" PRIu64 "\n", screen.left,
+           screen.right, screen.edges, screen.over);
+}
+
 // Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the
 // render module logged, else 0. Any thread: the game thread's retrace headless, the main thread in a window.
 static int report(void) {
@@ -241,6 +252,7 @@ static int report(void) {
     printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
            " cuts %" PRIu64 " gx_draws %" PRIu64 "\n",
            view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws());
+    report_screen();
     float position[3];
     if (preburst_player_position(0, position))
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
@@ -352,6 +364,7 @@ static void serve(void) {
     }
     sl_goldens_close();
     printf("preburst_port: goldens scenes %" PRIu32 "\n", scenes_written());
+    report_screen();
     fflush(stdout);
     _Exit(0);
 }

@@ -219,19 +219,36 @@ add_test(NAME preburst_pioneer2
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_pioneer2 PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pioneer2: skipped, " TIMEOUT 1800
                                                   FIXTURES_SETUP preburst_pioneer2_4x3)
+# The loads at 21:9 (1120): tests/city_input.txt's presses through the boot's loads and the floor's load into Pioneer 2,
+# tests/load.scenes's pictures written and not compared, since the particles' frames move with the host's load times.
+# The run's screen line counts the draws anchored right, the boot's loads' compass, and those drawn over the scene, the
+# title's sparkles and the floor's load's warp.
+add_test(NAME preburst_load_wide
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_load_wide "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                 "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
+                 -DTICKS=3700 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/load.scenes"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/load_wide" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                 -DDISPLAY=1120x480 "-DCOUNTS=right over" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+set_tests_properties(preburst_load_wide PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_load_wide: skipped, " TIMEOUT 1800)
 # The same scenes once on a wider display, 480 high: the title's at 16:9 (854), the menus' at 21:9 (1120), each the
-# runs above in its middle within sl-capture compare's threshold of 8, the columns beside it one color, the clear.
+# runs above in its middle within sl-capture compare's threshold of 8, each row of the columns beside it one color, the
+# clear's or a rule's that reaches the display's edge, but in the scenes their lists give sides=any. In the game mode's
+# scene, the rules under the headers, at rows 32 on the right and 43 on the left, are their colors to the display's
+# edges; in the class select's, the wall's right strip at row 240 is within 8 of its color to the display's right edge.
 if(TARGET sl-capture)
     # sonarlib's subdirectory builds its tools only as another target's dependency, so the build makes the one the wide
     # tests run.
     add_custom_target(preburst_test_tools ALL)
     add_dependencies(preburst_test_tools sl-capture)
-    # Each: the 4:3 run it compares with, its name, its display's width, its presses, its ticks, the threshold and a
-    # setting, or "-". At 150 the centered menus are held at 100, so they are the 4:3 run's bytes. Smoothed text
-    # changes the menus' scaled glyphs; text drawn 1:1 reads each texel at its center, where the cubic is the texel.
-    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-" "menus;21x9;1120;menus_input.txt;3200;8;-"
-                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150"
-                          "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true")
+    # Each: the 4:3 run it compares with, its name, its display's width, its presses, its ticks, the threshold, a
+    # setting, or "-", and the rows of rules and strips to the display's edges, or "-". At 150 the centered menus are
+    # held at 100, so they are the 4:3 run's bytes. Smoothed text changes the menus' scaled glyphs; text drawn 1:1 reads
+    # each texel at its center, where the cubic is the texel.
+    set(preburst_menus_edge_rows "game_mode,32,right game_mode,43,left class_select,240,right")
+    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-;-"
+                          "menus;21x9;1120;menus_input.txt;3200;8;-;${preburst_menus_edge_rows}"
+                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150;-"
+                          "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true;-")
         list(GET wide 0 run)
         list(GET wide 1 aspect)
         list(GET wide 2 width)
@@ -239,8 +256,12 @@ if(TARGET sl-capture)
         list(GET wide 4 ticks)
         list(GET wide 5 threshold)
         list(GET wide 6 setting)
+        list(GET wide 7 edge_rows)
         if(setting STREQUAL "-")
             set(setting "")
+        endif()
+        if(edge_rows STREQUAL "-")
+            set(edge_rows "")
         endif()
         add_test(NAME preburst_${run}_${aspect}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_${run}_${aspect} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
@@ -248,7 +269,8 @@ if(TARGET sl-capture)
                          -DTICKS=${ticks} "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/${run}.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/${run}_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=${width}x480 -DTHRESHOLD=${threshold}
-                         "-DSETTINGS=${setting}" "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1"
+                         "-DSETTINGS=${setting}" "-DEDGE_ROWS=${edge_rows}"
+                         "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1"
                          "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
         set_tests_properties(preburst_${run}_${aspect} PROPERTIES
                              SKIP_REGULAR_EXPRESSION "preburst_${run}_${aspect}: skipped, " TIMEOUT 1800
@@ -452,7 +474,7 @@ set_tests_properties(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_l
                      preburst_build_tree)
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
-# tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' seam among it.
+# tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' and the screen's seams among it.
 set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)

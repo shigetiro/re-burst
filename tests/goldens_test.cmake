@@ -11,14 +11,23 @@
 # With -DDISPLAY=<width>x<height> -DREFERENCE=<dir> -DSL_CAPTURE=<sl-capture> it runs once, at a display of that size,
 # 480 high and 640 wide or wider (--display), and each scene's picture, the game's 640 in its middle, must be
 # REFERENCE's, a run at the console's size, within sl-capture compare's threshold on every pixel, and the columns added
-# beside it one color, the frame's clear. The threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns
-# onto a wider frame in floats, which moves an edge's coverage by a few levels, so the middle is not the same byte for
-# byte. At a THRESHOLD of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the
-# run's --set overrides. -DREGIONS=<name>,<x>,<y>,<w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored
-# left, center or right as the game's draws there are, compares only those, each at its anchor's place in the wider
-# frame (sl-capture compare --region), not the middle and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs
-# must be the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the
-# draws. It prints each scene's largest difference.
+# beside it one color along each row (sl-capture compare --uniform-rows), as the frame's clear and a rule the port marks
+# to reach the display's edges are; a scene whose line in SCENES gives sides=any has its middle alone compared. The
+# threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns onto a wider frame in floats, which moves an
+# edge's coverage by a few levels, so the middle is not the same byte for byte. At a THRESHOLD of 0 each picture must be
+# REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the run's --set overrides. -DREGIONS=<name>,<x>,<y>,
+# <w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored left, center or right as the game's draws there
+# are, compares only those, each at its anchor's place in the wider frame (sl-capture compare --region), not the middle
+# and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs must be
+# the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the draws. It
+# prints each scene's largest difference. -DEDGE_ROWS="<scene>,<row>,<side> ..." checks that each such row of the
+# scene's added columns on that side, left or right, is within THRESHOLD on each channel of the color of the game's
+# picture's edge pixel on that side in that row, and that the row's pixel at the display's edge is not the clear, the
+# picture's top left pixel: a rule or a strip from the frame's edge reaches the display's. With DISPLAY and no
+# REFERENCE the pictures are written and checked as above but not compared.
+#
+# Each run prints the screen's line, "preburst_screen: left <L> right <R> edges <E> over <O>" (adapter/preburst_port.c),
+# which the test prints too. -DCOUNTS="<name> ..." names those of its counts that must be above 0 in each run.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -54,11 +63,9 @@ set(width 640)
 set(runs 1 2)
 set(display "")
 if(NOT "${DISPLAY}" STREQUAL "")
-    foreach(variable IN ITEMS REFERENCE SL_CAPTURE)
-        if("${${variable}}" STREQUAL "")
-            message(FATAL_ERROR "${NAME}: DISPLAY needs ${variable}")
-        endif()
-    endforeach()
+    if(NOT "${REFERENCE}" STREQUAL "" AND "${SL_CAPTURE}" STREQUAL "")
+        message(FATAL_ERROR "${NAME}: REFERENCE needs SL_CAPTURE")
+    endif()
     if(NOT DISPLAY MATCHES "^([0-9]+)x480$" OR CMAKE_MATCH_1 LESS 640)
         message(FATAL_ERROR "${NAME}: DISPLAY ${DISPLAY} is not 640 wide or wider and 480 high")
     endif()
@@ -74,8 +81,8 @@ if(NOT "${DISPLAY}" STREQUAL "")
     if("${THRESHOLD}" STREQUAL "")
         set(THRESHOLD 8)
     endif()
-elseif(NOT "${SETTINGS}${REGIONS}" STREQUAL "")
-    message(FATAL_ERROR "${NAME}: SETTINGS and REGIONS need DISPLAY")
+elseif(NOT "${SETTINGS}${REGIONS}${EDGE_ROWS}" STREQUAL "")
+    message(FATAL_ERROR "${NAME}: SETTINGS, REGIONS and EDGE_ROWS need DISPLAY")
 endif()
 
 foreach(run IN LISTS runs)
@@ -99,6 +106,15 @@ foreach(run IN LISTS runs)
     if(NOT result EQUAL 0 OR NOT line STREQUAL "preburst_port: goldens scenes ${wanted}")
         message(FATAL_ERROR "${NAME}: run ${run} did not exit 0 with all ${wanted} scenes:\n${output}${errors}")
     endif()
+    # The screen's counts: each COUNTS names above 0.
+    string(REGEX MATCH "preburst_screen: [^\n]*" screen "${output}")
+    message("run ${run}: ${screen}")
+    string(REPLACE " " ";" counts "${COUNTS}")
+    foreach(count IN LISTS counts)
+        if(NOT screen MATCHES " ${count} ([0-9]+)" OR CMAKE_MATCH_1 EQUAL 0)
+            message(FATAL_ERROR "${NAME}: run ${run}'s screen line has no ${count} above 0: ${screen}")
+        endif()
+    endforeach()
 endforeach()
 
 # Each picture: a P6 PPM <width> x 480, its header "P6\n<width> 480\n255\n", the same in each run and not its first
@@ -137,8 +153,9 @@ foreach(scene IN LISTS scenes)
     message("${scene}: ${hash1}")
 endforeach()
 
-# The wider display's pictures against the console's size's: the middle within the threshold, the sides one color.
-if(NOT "${DISPLAY}" STREQUAL "")
+# The wider display's pictures against the console's size's: the middle within the threshold, each row of the sides
+# one color.
+if(NOT "${DISPLAY}" STREQUAL "" AND NOT "${REFERENCE}" STREQUAL "")
     if(NOT EXISTS "${SL_CAPTURE}")
         message(FATAL_ERROR "${NAME}: ${SL_CAPTURE} is not built")
     endif()
@@ -184,7 +201,7 @@ if(NOT "${DISPLAY}" STREQUAL "")
                 list(APPEND sides --region "${region}")
             endforeach()
         elseif(added GREATER 0)
-            set(sides --added ${added} --uniform-sides)
+            set(sides --added ${added} --uniform-rows)
         endif()
         execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
                                 --scenes "${SCENES}" ${sides} --threshold ${THRESHOLD} --share 0
@@ -193,10 +210,91 @@ if(NOT "${DISPLAY}" STREQUAL "")
         if(NOT result EQUAL 0)
             if("${REGIONS}" STREQUAL "")
                 message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle within "
-                                    "${THRESHOLD}, with sides of one color")
+                                    "${THRESHOLD}, with each row of their sides one color")
             endif()
             message(FATAL_ERROR "${NAME}: the regions at ${DISPLAY} are not ${REFERENCE}'s at their anchors' places "
                                 "within ${THRESHOLD}")
         endif()
     endif()
+endif()
+
+# The rules' rows: each EDGE_ROWS row of the side's added columns within THRESHOLD of the color of the picture's edge
+# pixel in that row, the rule's or the strip's, on each channel, and its pixel at the display's edge not the clear, the
+# picture's top left pixel.
+function(within_threshold a b out)
+    set(near TRUE)
+    foreach(channel IN ITEMS 0 2 4)
+        string(SUBSTRING "${a}" ${channel} 2 x)
+        string(SUBSTRING "${b}" ${channel} 2 y)
+        math(EXPR difference "0x${x} - 0x${y}")
+        if(difference LESS 0)
+            math(EXPR difference "-${difference}")
+        endif()
+        if(difference GREATER edge_threshold)
+            set(near FALSE)
+        endif()
+    endforeach()
+    set(${out} ${near} PARENT_SCOPE)
+endfunction()
+if(NOT "${EDGE_ROWS}" STREQUAL "")
+    math(EXPR left_columns "(${width} - 640) / 2")
+    math(EXPR right_columns "${width} - 640 - ${left_columns}")
+    if(left_columns EQUAL 0)
+        message(FATAL_ERROR "${NAME}: EDGE_ROWS needs a display wider than 640")
+    endif()
+    set(edge_threshold ${THRESHOLD})
+    if(NOT edge_threshold MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "${NAME}: EDGE_ROWS needs a THRESHOLD of 0 to 255, not ${THRESHOLD}")
+    endif()
+    string(REPLACE " " ";" edge_rows "${EDGE_ROWS}")
+    foreach(entry IN LISTS edge_rows)
+        string(REPLACE "," ";" entry "${entry}")
+        list(LENGTH entry fields)
+        if(NOT fields EQUAL 3)
+            message(FATAL_ERROR "${NAME}: EDGE_ROWS' ${entry} is not <scene>,<row>,<side>")
+        endif()
+        list(GET entry 0 scene)
+        list(GET entry 1 row)
+        list(GET entry 2 side)
+        if(side STREQUAL "left")
+            set(first 0)
+            set(count ${left_columns})
+            set(edge ${left_columns})
+            set(outer 0)
+        elseif(side STREQUAL "right")
+            math(EXPR first "${left_columns} + 640")
+            set(count ${right_columns})
+            math(EXPR edge "${first} - 1")
+            math(EXPR outer "${width} - 1")
+        else()
+            message(FATAL_ERROR "${NAME}: EDGE_ROWS' side ${side} is not left or right")
+        endif()
+        set(picture "${OUT_DIR}/run1/${scene}.ppm")
+        math(EXPR row_offset "${header_bytes} + ${row} * ${width} * 3")
+        math(EXPR row_bytes "${width} * 3")
+        file(READ "${picture}" pixels OFFSET ${row_offset} LIMIT ${row_bytes} HEX)
+        file(READ "${picture}" clear OFFSET ${header_bytes} LIMIT 3 HEX)
+        math(EXPR digit "${edge} * 6")
+        string(SUBSTRING "${pixels}" ${digit} 6 rule)
+        math(EXPR digit "${outer} * 6")
+        string(SUBSTRING "${pixels}" ${digit} 6 outer_pixel)
+        set(far "")
+        math(EXPR last "${first} + ${count} - 1")
+        foreach(column RANGE ${first} ${last})
+            math(EXPR digit "${column} * 6")
+            string(SUBSTRING "${pixels}" ${digit} 6 pixel)
+            within_threshold("${pixel}" "${rule}" near)
+            if(NOT near)
+                set(far "${column} is ${pixel}")
+                break()
+            endif()
+        endforeach()
+        if(NOT far STREQUAL "" OR outer_pixel STREQUAL clear)
+            message(FATAL_ERROR "${NAME}: ${scene}'s row ${row} on the ${side} is not within ${THRESHOLD} of its "
+                                "edge's color ${rule} to the display's edge, apart from the clear ${clear}: ${far} "
+                                "${picture}")
+        endif()
+        message("${scene}: row ${row} on the ${side} is within ${THRESHOLD} of its edge's ${rule} to the display's "
+                "edge, ${outer_pixel} there")
+    endforeach()
 endif()

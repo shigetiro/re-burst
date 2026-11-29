@@ -1,8 +1,12 @@
-// sonar-override: psov3 .text:0x80077BC0 portability
+// sonar-override: psov3 .text:0x80077BC0 seam
 // The quests' letterbox bars. Their color's bytes are written by name, red first and alpha last, and handed on as the
 // word; on the host the word holds the bytes in the other order, so the bars' alpha landed in red and they drew with
 // alpha 0. Here the word is built from the same bytes by value, red in its top byte and alpha in its low, the console's
-// RGBA word. Everything else is the game's.
+// RGBA word.
+// The two bars, each the frame's width, are anchored SL_ANCHOR_STRETCH (seam/screen.c, preburst_draw_anchor), so on a
+// display wider than the console's frame they span it. Everything else is the game's.
+#include "preburst_seam.h"
+
 void TCineCtrl::render() {
     NJS_POINT2COL poly;
     NJS_COLOR col[4];
@@ -18,6 +22,7 @@ void TCineCtrl::render() {
         poly.num = 4;
         rgba.a = alpha;
         word = ((u32)rgba.r << 24) | ((u32)rgba.g << 16) | ((u32)rgba.b << 8) | rgba.a;
+        preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
         poly.p[0].x = 0.0f;
         poly.p[0].y = 0.0f;
         poly.col[0].color = word;
@@ -44,6 +49,7 @@ void TCineCtrl::render() {
         poly.p[3].y = 480.0f;
         poly.col[3].color = word;
         draw_polygon_2d(&poly, 4, 0x16, -10.0f);
+        preburst_draw_anchor(0);
         TCameraCtrl::restore_saved_view();
     }
 }

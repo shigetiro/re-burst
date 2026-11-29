@@ -55,7 +55,14 @@ static sl_ninja_screen_vertex* vertices; // the open draw's, and room for the la
 static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
-static uint64_t dropped, untextured, text, left, right;
+static uint64_t dropped, untextured, text, left, right, edges, over;
+
+// The overrides mark their draws with preburst_seam.h's values, which are sonarlib's.
+_Static_assert(PREBURST_ANCHOR_RIGHT == SL_ANCHOR_RIGHT, "the anchors are sonarlib's");
+_Static_assert(PREBURST_ANCHOR_STRETCH == SL_ANCHOR_STRETCH, "the anchors are sonarlib's");
+_Static_assert(PREBURST_ANCHOR_BOTTOM == SL_ANCHOR_BOTTOM, "the anchors are sonarlib's");
+_Static_assert(PREBURST_KIND_OVER_SCENE == SL_NINJA_SCREEN_OVER_SCENE, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_EDGES == SL_NINJA_SCREEN_EDGES, "the kinds are the kit's");
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 
@@ -118,6 +125,8 @@ void preburst_draw_textured(int32_t on) { textured = on != 0; }
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
 
 void preburst_draw_anchor(int32_t anchor) { state.anchor = (uint8_t)anchor; }
+
+void preburst_draw_kind(int32_t kind) { state.kind = (uint8_t)kind; }
 
 void preburst_draw_anchor_window(const float position[2], const float size[2]) {
     preburst_draw_anchor(
@@ -205,6 +214,8 @@ void preburst_screen_end(void) {
         text += state.text != 0;
         left += (state.anchor & 3) == SL_ANCHOR_LEFT;
         right += (state.anchor & 3) == SL_ANCHOR_RIGHT;
+        edges += state.kind == SL_NINJA_SCREEN_EDGES;
+        over += state.kind == SL_NINJA_SCREEN_OVER_SCENE;
     }
 }
 
@@ -225,6 +236,8 @@ void preburst_screen_get_counts(preburst_screen_counts* out) {
                                     .text = text,
                                     .left = left,
                                     .right = right,
+                                    .edges = edges,
+                                    .over = over,
                                     .dropped = dropped,
                                     .refused = stats.refused,
                                     .runs = stats.runs,

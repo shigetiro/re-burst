@@ -87,6 +87,22 @@ void preburst_draw_anchor(int32_t anchor);
 // (sl_anchor_of_rect): a window in a corner keeps to the display's corner. The HUD windows' overrides pass their
 // target_position and target_size, where the window rests, so a window sliding in keeps one anchor.
 void preburst_draw_anchor_window(const float position[2], const float size[2]);
+// What the game draws until the next call is, for a display wider than the console's frame: an sl_ninja_screen_kind
+// (sonarlib's kits/ninja/screen.h), 0 for the game's 2D, the kit's automatic kind. PREBURST_KIND_EDGES for the game's
+// 2D whose content reaches the frame's left or right edge, a rule or a bar with no artwork, which then reaches the
+// display's; PREBURST_KIND_OVER_SCENE for what is drawn over the 3D at the places the game projected it, the particles'
+// sprites. The overrides of the functions that draw them set it around their draws and 0 after.
+void preburst_draw_kind(int32_t kind);
+
+// The marks' values for the overrides, which include none of sonarlib's headers: sonarlib's sl_anchor
+// (sonar/render/frame.h) and sl_ninja_screen_kind, which seam/screen.c checks them against.
+enum {
+    PREBURST_ANCHOR_RIGHT = 2,     // SL_ANCHOR_RIGHT, against the display's right edge
+    PREBURST_ANCHOR_STRETCH = 3,   // SL_ANCHOR_STRETCH, stretched across the display
+    PREBURST_ANCHOR_BOTTOM = 0x20, // SL_ANCHOR_BOTTOM, a row: the UI scale holds the frame's bottom row
+    PREBURST_KIND_OVER_SCENE = 1,  // SL_NINJA_SCREEN_OVER_SCENE
+    PREBURST_KIND_EDGES = 2        // SL_NINJA_SCREEN_EDGES
+};
 
 // --- The textures (seam/texture.c) --------------------------------------------------------------------------------
 
@@ -157,6 +173,8 @@ typedef struct preburst_screen_counts {
     uint64_t text;       // of them, the font's glyphs (preburst_draw_text)
     uint64_t left;       // of them, anchored against the display's left edge (preburst_draw_anchor)
     uint64_t right;      // of them, anchored against its right edge
+    uint64_t edges;      // of them, the game's 2D whose content reaches the frame's edges (preburst_draw_kind)
+    uint64_t over;       // of them, drawn over the scene (preburst_draw_kind)
     uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
     uint64_t refused;    // runs core refused
     uint64_t runs;       // runs the kit recorded
