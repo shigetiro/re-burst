@@ -53,7 +53,26 @@ const std::vector<Rule> table = {
      "their words little-endian as the game's bswap_32 and bswap_16 read them (SymbolChatPreset.cpp:215-232)"},
     {"particleentry*.dat", convert, "table.particle_param", 0, false, 13, "particle parameters, ParticleParam records"},
     {"screen.bin", convert, "table.screen_snapshot", 0, false, 13, "the boss's tunnel picture, a ScreenSnapshot"},
-    // Pioneer 2's scene (step 16b).
+    // Pioneer 2's archives and scene (step 16b). A GSL's members are each decided by these rows too, by the
+    // archive's path, a '/' and the member's name (gsl.cpp); a member no row before the catch-all decides is left for
+    // a later step, as a file is.
+    {"gsl_city.gsl", convert, "gsl", 0, false, 16,
+     "Pioneer 2's archive: its NPCs' and objects' models, their textures and the area's dialogue scripts "
+     "(TGStream.cpp:22)"},
+    {"gsl_set_*.gsl", convert, "gsl", 0, false, 16,
+     "the floors' set files, an archive each of the objects', the enemies' and the events' (MapSetData.cpp:940-948, "
+     "AreaEventSet.cpp:324)"},
+    {"gsl_city.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
+     "an NPC's or an object's models and motions, a BML archive whose models are Ninja or Ginja chunks"},
+    {"gsl_city.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
+     "an NPC's model, relocatable Ninja objects"},
+    {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,
+     "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
+    {"gsl_city.gsl/ChatSensor.prs", later, nullptr, 16, false, 16,
+     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
+    {"gsl_city.gsl/symbolchatcolli.prs", later, nullptr, 16, false, 16, "compressed data, not textures"},
+    {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
+     "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
     {"Scene/map_city00_00n.rel", convert, "rel.scene", 0, false, 16,
      "Pioneer 2's scene, relocatable data of format fmt1 (load_scene_rel_file, TScene.cpp:527-567)"},
     {"Scene/map_city00_00c.rel", convert, "rel.collision", 0, false, 16,

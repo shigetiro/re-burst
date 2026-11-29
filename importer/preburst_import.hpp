@@ -59,12 +59,19 @@ enum class Inputs {
     text_pair, // the .pr2 and the .pr3 of the file's text pair, in that order
 };
 
+using Bytes = std::vector<uint8_t>;
+
+// A converter's work on one file of one input, for an archive whose members it converts one by one (gsl.cpp): the
+// host's bytes from the console's. false, with error set, where convert would fail.
+using HostFn = bool (*)(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
 struct Converter {
     const char* recipe;
     uint32_t version;             // bumped whenever the converter changes what it writes
     sl_import_convert_fn convert; // nullptr while the converter is not written
     Inputs inputs;
     const char* waits_for; // with no convert: what it waits for
+    HostFn host;           // with a convert of Inputs::file: its work, which an archive's member is converted by
 };
 
 const std::vector<Converter>& converters();
@@ -82,10 +89,13 @@ struct ReleaseFile {
 const std::vector<ReleaseFile>& release_files();
 // The release's file at exactly path, or nullptr.
 const ReleaseFile* find_release_file(const char* path);
+// The members of the release's archives that the import converts one by one, each at its archive's path, a '/' and
+// its name, in the byte order of those paths, as importer/members.txt lists them.
+const std::vector<ReleaseFile>& release_members();
+// The member at exactly path, or nullptr.
+const ReleaseFile* find_release_member(const char* path);
 
 // ---- Byte buffers and PRS (cipher.cpp) ----
-
-using Bytes = std::vector<uint8_t>;
 
 // The order of a structure's integers: the console's, big-endian, or the host's.
 enum class Order { console, host };
@@ -266,6 +276,9 @@ sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t*
 sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converters' work: the archive the game reads on the host, laid out from the console's file for reader.
 bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error);
+// bml.ninja's and bml-sector.ninja's work, host_bml for the constructor and for LoadBmlExec.
+bool host_bml_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+bool host_bml_sector_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // The members' count of a BML of at least 8 bytes, the header's big-endian word at byte 4.
 uint32_t bml_count(const uint8_t* file);
 
@@ -319,12 +332,65 @@ sl_result convert_afs_ninja(void* user, const void* const* inputs, const size_t*
 // The converter's work: the host's archive from the console's.
 bool host_afs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
+// ---- GSL archives (gsl.cpp) ----
+
+// One record of a GSL's header (GslArchiveEntry, pso/system/GslArchive.h) and its member.
+struct GslMember {
+    uint8_t name[0x20];   // as stored, the bytes after its NUL included
+    int32_t decoded_size; // 0, or the size of the PRS stream's decoded bytes (TGStream.cpp:171)
+    uint8_t pad_2C[4];
+    Bytes data; // file_size bytes from its sector
+};
+
+struct Gsl {
+    std::vector<GslMember> members; // in the header's order
+};
+
+inline constexpr size_t gsl_header_size = 0x3000; // the six sectors open_gsl_archive reads (TGStream.cpp:255)
+inline constexpr size_t gsl_sector = 0x800;
+inline constexpr size_t gsl_most_members = 254; // a header's records before the one that ends the list
+inline constexpr uint32_t gsl_recipe_version = 1;
+
+// A GSL, its records' fields in the given order. false, with error set, for an archive shorter than its header, a
+// header whose list does not end where the game looks, or a member outside the archive.
+bool read_gsl(const uint8_t* file, size_t size, Order order, Gsl& out, std::string& error);
+// The archive the game reads for gsl: the header with a record for each member, its fields in the given order, then
+// each member in the header's order from the header's end, each in whole sectors padded with zeros. false, with error
+// set, for more members than a header lists or a member too large for a record.
+bool write_gsl(const Gsl& gsl, Order order, Bytes& out, std::string& error);
+// A member's path for the rules: the archive's disc path, a '/' and its name.
+std::string gsl_member_path(const char* archive, const GslMember& member);
+
+// What the package's archive holds of a member, by the first row that matches its path.
+enum class MemberFate {
+    copied,      // copy, and later rows whose files the boot reads
+    converted,   // by its recipe's converter
+    unconverted, // left out for want of its converter, which --leave-out-unconverted allows (import.cpp)
+    later,       // left out until a later step converts it
+    left,        // leave
+};
+// A member's fate, and for converted and unconverted its converter. false, with error set, for a path no row matches,
+// a recipe with no converter, or a written converter that converts no member.
+bool decide_member(const std::string& path, MemberFate& fate, const Converter*& converter, std::string& error);
+
+// gsl: an archive whose members are each decided by the rules: each converted by its recipe's host work, copied, or
+// left out of the host's archive, which is written in the host's order (write_gsl). The archive's path is the user's
+// (ConvertContext::archive), and the entry's version, gsl_version, holds it with every row of the rules and every
+// converter's recipe and version, so the cache's key changes with any of them. false, with error set, for an archive
+// read_gsl refuses, a member importer/members.txt does not list at its size, a compressed member, or a member its
+// converter refuses.
+sl_result convert_gsl(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_gsl(const char* archive, const uint8_t* file, size_t size, Bytes& out, std::string& error);
+uint32_t gsl_version(const char* archive);
+
 // ---- Converting ----
 
 // An entry's user, for the import to say why its convert failed: the convert sets error when user is not null. The
-// cache's key leaves the user out, so nothing a convert writes may depend on it.
+// cache's key leaves the user out, so nothing a convert writes may depend on it, but for a GSL's path, which its
+// entry's version holds (gsl_version).
 struct ConvertContext {
     std::string error;
+    std::string archive; // gsl: the archive's disc path, which its members' paths begin with
 };
 // Sets the context's error, when there is one, and returns result.
 sl_result convert_failed(void* user, sl_result result, const std::string& error);
@@ -421,6 +487,12 @@ struct Result {
     uint32_t left_later = 0;  // later files left out of the package
     uint32_t left = 0;        // leave files
     uint32_t unconverted = 0; // files left out for want of their converter
+    // The members of the archives converted member by member, by their fates (MemberFate).
+    uint32_t members_converted = 0;
+    uint32_t members_copied = 0;
+    uint32_t members_later = 0;
+    uint32_t members_left = 0;
+    uint32_t members_unconverted = 0;
 };
 
 // Imports options.source into options.package. Prints what it does, and why it fails, to options.log.

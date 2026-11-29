@@ -2656,7 +2656,7 @@ gsl_aversus02.gsl 2285568 -
 gsl_cave01.gsl 1906688 -
 gsl_cave02.gsl 1839104 -
 gsl_cave03.gsl 2203648 -
-gsl_city.gsl 2654208 -
+gsl_city.gsl 2654208 f7451b6973e5c4475c7e6ca5aaa602ca8c320381
 gsl_forest01.gsl 1515520 -
 gsl_forest02.gsl 1914880 -
 gsl_jungle01.gsl 2334720 -
@@ -2679,9 +2679,9 @@ gsl_seabed01.gsl 2076672 -
 gsl_seabed01_multi.gsl 2107392 -
 gsl_seabed02.gsl 2084864 -
 gsl_seabed02_multi.gsl 2115584 -
-gsl_set_enemy.gsl 1093632 -
-gsl_set_event.gsl 305152 -
-gsl_set_object.gsl 1683456 -
+gsl_set_enemy.gsl 1093632 eb46e0b8142faef9ecb8a041a51ac60346863552
+gsl_set_event.gsl 305152 4fefcb1d3389f166c4cd9222594c8a12e9c5c4af
+gsl_set_object.gsl 1683456 47e32fbe578cb1d123a5b7b5957e9bfdd304c09f
 gsl_space01.gsl 2334720 -
 gsl_versus01.gsl 2557952 -
 gsl_versus02.gsl 2316288 -

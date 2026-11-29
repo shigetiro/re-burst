@@ -388,17 +388,20 @@ add_test(NAME preburst_asm COMMAND preburst_asm)
 
 # preburst-import, the port's importer (importer/; docs/architecture.md, The importer): the player's disc into the
 # package the game reads, through sonar::import, in a library the tests link too. The release it reads,
-# importer/disc.txt, is in the program as text.
+# importer/disc.txt, and the members of its archives the importer converts one by one, importer/members.txt, are in
+# the program as text.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt" preburst_release_text)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/importer/members.txt" preburst_members_text)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/importer/disc.txt"
+                                                               "${CMAKE_CURRENT_SOURCE_DIR}/importer/members.txt")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp"
      CONTENT
-         "// Written by CMakeLists.txt from importer/disc.txt.\nnamespace preburst_import {\nextern const char release_text[];\nconst char release_text[] = R\"preburst(@preburst_release_text@)preburst\";\n} // namespace preburst_import\n"
+         "// Written by CMakeLists.txt from importer/disc.txt and importer/members.txt.\nnamespace preburst_import {\nextern const char release_text[];\nconst char release_text[] = R\"preburst(@preburst_release_text@)preburst\";\nextern const char members_text[];\nconst char members_text[] = R\"preburst(@preburst_members_text@)preburst\";\n} // namespace preburst_import\n"
      @ONLY)
 add_library(preburst_import_lib STATIC importer/rules.cpp importer/converters.cpp importer/release.cpp
             importer/cipher.cpp
             importer/relocs.cpp importer/table.cpp importer/walk.cpp importer/ninja.cpp importer/bml.cpp
-            importer/afs.cpp importer/integrity.cpp importer/import.cpp
+            importer/afs.cpp importer/gsl.cpp importer/integrity.cpp importer/import.cpp
             "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
 target_include_directories(preburst_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
 target_include_directories(preburst_import_lib PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})

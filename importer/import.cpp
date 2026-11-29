@@ -190,18 +190,65 @@ class Import {
             paths = file.path.back() == '2' ? std::vector<std::string>{file.path, other}
                                             : std::vector<std::string>{other, file.path};
         }
+        ConvertContext context;
+        uint32_t version = converter->version;
+        if (converter->convert == convert_gsl) {
+            if (!decide_members(file))
+                return;
+            context.archive = file.path;
+            version = gsl_version(file.path.c_str());
+        }
         std::vector<sl_import_input> inputs;
         for (const std::string& path : paths)
             inputs.push_back(sl_import_input{path.c_str(), 0, 0});
-        ConvertContext context;
         const std::string path = package_path(file.path);
-        const sl_import_entry entry{path.c_str(),      inputs.data(),      static_cast<uint32_t>(inputs.size()),
-                                    converter->recipe, converter->version, converter->convert,
+        const sl_import_entry entry{path.c_str(),      inputs.data(), static_cast<uint32_t>(inputs.size()),
+                                    converter->recipe, version,       converter->convert,
                                     &context};
         const sl_result r = sl_import_add(imp_, &entry);
         if (r != SL_OK)
             fail("cannot convert " + file.path + " by " + converter->recipe + ": " +
                  (context.error.empty() ? std::string(sl_result_string(r)) : context.error));
+    }
+
+    // Each member of an archive whose members are converted one by one, as importer/members.txt lists them, decided
+    // as convert_gsl decides it: a member whose converter is not written fails the import, as such a file does,
+    // unless the import leaves such members out. The archive's SHA-1, which check_files checked, gives its members.
+    bool decide_members(const File& archive) {
+        const std::string prefix = archive.path + "/";
+        unsigned members = 0;
+        for (const ReleaseFile& member : release_members()) {
+            if (member.path.compare(0, prefix.size(), prefix) != 0)
+                continue;
+            ++members;
+            MemberFate fate;
+            const Converter* converter = nullptr;
+            std::string error;
+            if (!decide_member(member.path, fate, converter, error))
+                return fail(error);
+            const Rule* rule = match(member.path.c_str());
+            ++per_rule_[rule];
+            if (o_.list)
+                std::fprintf(log_, "%-7s %s%s%s\n", kind_name(rule->kind), member.path.c_str(),
+                             rule->recipe != nullptr ? "  " : "", rule->recipe != nullptr ? rule->recipe : "");
+            switch (fate) {
+            case MemberFate::copied: ++result_.members_copied; break;
+            case MemberFate::converted: ++result_.members_converted; break;
+            case MemberFate::later: ++result_.members_later; break;
+            case MemberFate::left: ++result_.members_left; break;
+            case MemberFate::unconverted:
+                if (!o_.leave_out_unconverted)
+                    return fail(member.path + ": its converter, " + converter->recipe +
+                                ", is not written yet; it waits for " + converter->waits_for +
+                                " (--leave-out-unconverted leaves such members out of the archive)");
+                ++result_.members_unconverted;
+                break;
+            }
+        }
+        if (members == 0)
+            return fail(archive.path +
+                        " is converted member by member, but importer/members.txt lists none of its members");
+        return true;
     }
 
     // The integrity record, from the table's files the game checks the CRC of.
@@ -269,6 +316,19 @@ class Import {
             std::fprintf(log_, "; %u left out for want of %s (--leave-out-unconverted)", result_.unconverted,
                          result_.unconverted == 1 ? "its converter" : "their converters");
         std::fprintf(log_, "\n");
+        const unsigned members = result_.members_converted + result_.members_copied + result_.members_later +
+                                 result_.members_left + result_.members_unconverted;
+        if (members != 0) {
+            std::fprintf(log_,
+                         "preburst-import: of their archives' %u members, %u converted, %u copied, %u left for later "
+                         "steps and %u left out",
+                         members, result_.members_converted, result_.members_copied, result_.members_later,
+                         result_.members_left);
+            if (result_.members_unconverted != 0)
+                std::fprintf(log_, "; %u left out for want of their converters (--leave-out-unconverted)",
+                             result_.members_unconverted);
+            std::fprintf(log_, "\n");
+        }
         for (const Rule& rule : rules()) {
             const auto it = per_rule_.find(&rule);
             const unsigned n = it == per_rule_.end() ? 0 : it->second;

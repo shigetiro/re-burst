@@ -373,9 +373,9 @@ void rows_and_registry() {
     std::set<std::string> named;
     for (const Rule& rule : rules()) {
         CHECK(rule.pattern != nullptr && rule.why != nullptr);
-        // Step 13 wrote the table; step 16 adds the character maker's archives, which it converts, and the symbol
-        // chat's presets, which it copies.
-        CHECK(rule.step == 13 || (rule.step == 16 && (rule.kind == Kind::convert || rule.kind == Kind::copy)));
+        // Step 13 wrote the table; step 16 adds the character maker's archives, which it converts, the symbol chat's
+        // presets, which it copies, and Pioneer 2's archives, whose members it converts, copies or leaves for later.
+        CHECK(rule.step == 13 || rule.step == 16);
         CHECK((rule.kind == Kind::convert) == (rule.recipe != nullptr));
         CHECK((rule.kind == Kind::later) == (rule.later_step != 0));
         CHECK(!rule.boot_bytes || rule.kind == Kind::later);
@@ -411,6 +411,12 @@ void rows_and_registry() {
     CHECK(find_converter("bml-sector.ninja")->convert == convert_bml_sector_ninja);
     CHECK(find_converter("rel.shape_samples")->convert == convert_shape_samples);
     CHECK(find_converter("afs.ninja")->convert == convert_afs_ninja);
+    // A converter of files alone converts a GSL's members, by its host function.
+    for (const char* recipe :
+         {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
+          "table.texture_animation", "table.room_visibility", "table.material_info"})
+        CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
+    CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
 
 void release_table() {
@@ -1288,7 +1294,20 @@ int rules_mode() {
         if ((rule->kind == Kind::convert || executable) != !file.sha1.empty())
             note(file.path + "'s SHA-1 is not as its row needs");
     }
-    // Every row decides a file: no row is hidden by those before it or names a file the disc does not have.
+    // Each member of an archive converted member by member is decided by a row, as its archive's path, a '/' and
+    // its name (gsl.cpp): one the archive can hold, a converter of files alone or none.
+    for (const ReleaseFile& member : release_members()) {
+        const Rule* rule = match(member.path.c_str());
+        if (rule != nullptr)
+            ++decides[static_cast<size_t>(rule - rules().data())];
+        MemberFate fate;
+        const Converter* converter = nullptr;
+        std::string error;
+        CHECK(decide_member(member.path, fate, converter, error));
+        if (!error.empty())
+            note(error);
+    }
+    // Every row decides a file or a member: no row is hidden by those before it or names one the disc does not have.
     for (size_t i = 0; i < rules().size(); ++i) {
         CHECK(decides[i] != 0);
         if (decides[i] == 0)
@@ -1771,7 +1790,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 70);
+        CHECK(converts == 220);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         options.leave_out_unconverted = true;
@@ -1781,10 +1800,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 91 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 386 - converts);
         CHECK(a.unconverted == 1);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 91);
+        CHECK(a.stats.entries == copies + 386);
         if (a.stats.converted != converts || a.unconverted != 1 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1799,7 +1818,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 91 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 386 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

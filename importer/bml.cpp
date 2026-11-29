@@ -319,6 +319,14 @@ bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, st
     return write_bml(bml, count, Order::host, out, error);
 }
 
+bool host_bml_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_bml(file, size, BmlReader::constructor, out, error);
+}
+
+bool host_bml_sector_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_bml(file, size, BmlReader::sectors, out, error);
+}
+
 sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     return convert_bml(user, inputs, sizes, BmlReader::constructor, out);
 }
