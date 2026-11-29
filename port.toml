@@ -107,6 +107,18 @@ in_bounds = [
     "src/pso/player/TPlayerBattleCtrl.cpp send_6x7D_set_battle_mode_data msg",
 ]
 
+# The convert rewrite pass (OSP_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
+# __cvt_fp2unsigned, as on the console, and each function's count is the console's calls in its object. The functions
+# whose count a review found the console makes another way, which `rewrite --faults` passes (sonarlib's
+# docs/porting.md, The convert pass), each '<file> <function> <the console's calls>'.
+[rewrite.convert]
+reviewed = [
+    # CodeWarrior's inliner evaluates clip3FFF_S3D's argument at each use of v, its compare and its return, so the
+    # console converts doppler * 8192.0f twice (803BA0F4 and 803BA10C), both from f31: the same value the one call here
+    # converts.
+    "src/musyx/runtime/snd3d.c SetFXParameters 2",
+]
+
 # The tests by the default compiler, then by Clang (osp, gate).
 [gate]
 command = ["./osp", "gate"]

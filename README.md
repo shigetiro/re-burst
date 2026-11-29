@@ -52,8 +52,13 @@ edit for them. `./osp build --no-host64` leaves it out, as a 32-bit target such 
 On every host the build also runs sonarlib's `layout` rewrite pass. Where the decompilation reads or writes a record
 at the console's raw offset, `*(u32 *)((u8 *)this + 0x10)`, it names the field there, and where it allocates a record
 by the console's size, it names the record's `sizeof`, so the code still finds its fields once they move on the host.
-`./osp build --no-layout` leaves it out and `--layout` turns it back on. Each choice stays until it is changed, and
-`test` and `gate` take the same options.
+`./osp build --no-layout` leaves it out and `--layout` turns it back on.
+
+On every host the build runs sonarlib's `convert` rewrite pass as well. Where the decompilation converts a float to an
+unsigned 32-bit integer, it calls `__cvt_fp2unsigned`, CodeWarrior's runtime conversion, as the console's code did:
+the host's own conversion of a negative value, a NaN or one past 2^32 is undefined. `./osp build --no-convert` leaves
+it out and `--convert` turns it back on. Each choice stays until it is changed, and `test` and `gate` take the same
+options.
 
 `./osp build --clang` and `./osp test --clang` build with Clang, in `build-clang/`, beside the default compiler's
 `build/`.

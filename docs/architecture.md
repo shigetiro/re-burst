@@ -188,10 +188,10 @@ kind; by cause they are:
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 One shadowed header is there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
-decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`. `osp_layout_faults` runs the layout
+decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`. `osp_rewrite_faults` runs the layout
 pass's census (`rewrite --faults`, sonarlib's docs/porting.md). It fails when a unit casts a variable's address to a
 larger type and reads past the variable, unless the site is in `port.toml`'s `in_bounds`, where each entry says why its
-reads stay in the variable's bytes.
+reads stay in the variable's bytes. The same test runs the convert pass's proof beside it.
 
 The decompilation-side fixes that keep the match and would retire overrides are reported to pso-decomp, never made
 here.
@@ -258,6 +258,15 @@ repository's own files, in this order of preference:
      `xmalloc`, to C++'s and CodeWarrior's allocators. `build/sl_port/rewrite/layout.txt` lists the offsets it leaves,
      flagged to pso-decomp: inside a field, at the vtable pointer, or beyond a record declared short.
      `./osp build --no-layout` leaves it out.
+   - The option `OSP_CONVERT`, on by default on every host, runs sonarlib's `convert` pass (sonarlib's
+     `docs/porting.md`, The convert pass). It wraps each conversion of a float to an unsigned 32-bit integer in
+     `__cvt_fp2unsigned`, sonarlib's copy of CodeWarrior's runtime conversion, so a negative value gives 0, a NaN or one
+     from 2^32 up 0xFFFFFFFF, as on the console, where the host's conversion is undefined. Each function's count is
+     proven against the console's calls in its split object, by its relocations, crediting the inline helpers the
+     console's code holds inlined. `port.toml`'s `[rewrite.convert] reviewed` names the one function whose count differs
+     by review, MusyX's `SetFXParameters`, which the console's inliner converts twice from one value.
+     `build/sl_port/rewrite/convert.txt` lists the edits, the functions proven and the overrides' counts, and
+     `osp_rewrite_faults` fails on a count no review explains. `./osp build --no-convert` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
    (sonarlib's `docs/porting.md`, 64-bit and endianness):
    - `bswap_16` and `bswap_32` turn little-endian data in memory to and from the CPU's order: the wire's packets,

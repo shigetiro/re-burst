@@ -26,9 +26,11 @@ usage: ./osp <command> [arguments]
                                  --set <key>=<value>, --headless)
   build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that
                                  widens the decompilation's addresses to a 64-bit host's, --no-layout the one that
-                                 names the fields it reads at the console's offsets; --host64 and --layout turn
-                                 each back on; --clang builds with Clang, in build-clang/. When osp.pkg is there
-                                 and the osp-import built is newer, it imports again, as the last import did
+                                 names the fields it reads at the console's offsets, --no-convert the one that
+                                 converts its floats to unsigned as the console's runtime did; --host64, --layout
+                                 and --convert turn each back on; --clang builds with Clang, in build-clang/. When
+                                 osp.pkg is there and the osp-import built is newer, it imports again, as the last
+                                 import did
   test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
   import [<option>...] [<source>]
                                  builds osp-import and writes osp.pkg, the package the port reads, from the disc
@@ -93,6 +95,8 @@ build_options() {
             --no-host64) printf '%s\n' -DOSP_HOST64=OFF ;;
             --layout) printf '%s\n' -DOSP_LAYOUT=ON ;;
             --no-layout) printf '%s\n' -DOSP_LAYOUT=OFF ;;
+            --convert) printf '%s\n' -DOSP_CONVERT=ON ;;
+            --no-convert) printf '%s\n' -DOSP_CONVERT=OFF ;;
             --clang) ;;
             *) die "unknown option $option (./osp lists the commands)" ;;
         esac

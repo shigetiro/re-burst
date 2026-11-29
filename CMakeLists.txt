@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 47f864992337190ff6333f5e5427edc03b9f12ae
+    GIT_TAG a58215f6c05764b8cd78689fcc289e21c5e8f0a0
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -37,12 +37,21 @@ option(OSP_HOST64 "Widen the decompilation's 32-bit address slots to the host's 
 # so the host's compiler lays both out. Any host lays out classes apart from the console, so it is on by default
 # everywhere (./osp build --no-layout or -DOSP_LAYOUT=OFF leaves it off).
 option(OSP_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
+# The convert rewrite pass (sonarlib's tools/port/slport/convert.py): it converts each float the decompilation turns
+# into an unsigned 32-bit integer through CodeWarrior's runtime conversion, __cvt_fp2unsigned, as the console's code
+# did, where the host's own conversion leaves a negative value, a NaN or one past 2^32 undefined. Each function's count
+# is proven against the console's calls in its object. Any host converts apart from the console, so it is on by default
+# everywhere (./osp build --no-convert or -DOSP_CONVERT=OFF leaves it off).
+option(OSP_CONVERT "Convert the decompilation's floats to unsigned integers as the console's runtime did" ON)
 set(OSP_REWRITE "")
 if(OSP_HOST64)
     list(APPEND OSP_REWRITE host64)
 endif()
 if(OSP_LAYOUT)
     list(APPEND OSP_REWRITE layout)
+endif()
+if(OSP_CONVERT)
+    list(APPEND OSP_REWRITE convert)
 endif()
 sonar_port_read(PREFIX OSP PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${OSP_REWRITE})
 
@@ -164,17 +173,18 @@ if(NOT OSP_HOST64)
     set_tests_properties(osp_host64 PROPERTIES DISABLED TRUE)
 endif()
 # With the layout pass, no cast of a variable's address to a larger type reads past the variable, but those port.toml's
-# [rewrite.layout] in_bounds names (sonarlib's docs/porting.md, The layout pass). It reads the build's rewrite cache, so
-# after a build it parses nothing. Without the pass, the test is there but disabled.
+# [rewrite.layout] in_bounds names (sonarlib's docs/porting.md, The layout pass). With the convert pass, each function's
+# conversions found are the console's calls, but those [rewrite.convert] reviewed names (The convert pass). It reads the
+# build's rewrite cache, so after a build it parses nothing. Without either pass, the test is there but disabled.
 set(osp_rewrite_passes "")
 foreach(pass IN LISTS OSP_REWRITE)
     list(APPEND osp_rewrite_passes --pass ${pass})
 endforeach()
-add_test(NAME osp_layout_faults COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
+add_test(NAME osp_rewrite_faults COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
          rewrite --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" ${osp_rewrite_passes} --faults
          "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
-if(NOT OSP_LAYOUT)
-    set_tests_properties(osp_layout_faults PROPERTIES DISABLED TRUE)
+if(NOT OSP_LAYOUT AND NOT OSP_CONVERT)
+    set_tests_properties(osp_rewrite_faults PROPERTIES DISABLED TRUE)
 endif()
 # No object of MSL's the port compiles calls the host's math library.
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm
