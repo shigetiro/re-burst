@@ -502,8 +502,7 @@ the relocator hashes at load (step 17c), each compile's root or model as its hos
 node's `NJS_OBJECT` and model as their host offsets for the importer's pointer width, and each model's bytes from
 `sl_ninja_model_write`, with `sl_ninja_compile_version()` in its header (the layout is in `importer/models.cpp`). Each
 model is compiled, written and released before the next, and the store is the converted file's alone. The import does
-not run the pass yet, and the package holds no store: a package entry found by the hash of the bytes it belongs to is
-for sonarlib's `sonar::import` to give, for any port.
+not run the pass yet, so the package holds no store.
 
 ## Files
 
