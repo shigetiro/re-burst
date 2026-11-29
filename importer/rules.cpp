@@ -70,6 +70,9 @@ const std::vector<Rule> table = {
      "AreaEventSet.cpp:324)"},
     {"gsl_city.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
      "an NPC's or an object's models and motions, a BML archive whose models are Ninja or Ginja chunks"},
+    {"bm_obj_city_board_*.bml", convert, "bml.ninja", 0, false, 16,
+     "the town's notice board and its pillar, a BML archive of Ninja chunks, the season's own or the normal one "
+     "(load_city_season_resources, CitySeasonResources.cpp:248-262)"},
     {"gsl_city.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
      "an NPC's model, relocatable Ninja objects"},
     {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,

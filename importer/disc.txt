@@ -1704,9 +1704,9 @@ bm_obj_boss8_demoroom.bml 35584 -
 bm_obj_boss8_monitor.bml 295264 -
 bm_obj_boss8_piller.bml 11264 -
 bm_obj_city_21.bml 10208 -
-bm_obj_city_board_2001.bml 8736 -
-bm_obj_city_board_normal.bml 9600 -
-bm_obj_city_board_xmas.bml 9408 -
+bm_obj_city_board_2001.bml 8736 59dc324b99612bc2f0f0a8321ef9b5c1d30f4a8f
+bm_obj_city_board_normal.bml 9600 1f54ad5ef450e8003bd845abbb5f258cfc244f1a
+bm_obj_city_board_xmas.bml 9408 2b04609db7db4142e0a45fae43c58b211b807867
 bm_obj_city_common.GVM 166816 -
 bm_obj_city_common.bml 51552 -
 bm_obj_city_easter.bml 14656 -
