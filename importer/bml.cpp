@@ -309,7 +309,8 @@ sl_result convert_bml(void* user, const void* const* inputs, const size_t* sizes
 
 uint32_t bml_count(const uint8_t* file) { return load32(file + 4, Order::console); }
 
-bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error, NinjaMotions motions) {
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error,
+              NinjaMotions motions) {
     if (size < 8) {
         error = "shorter than a BML header's count";
         return false;

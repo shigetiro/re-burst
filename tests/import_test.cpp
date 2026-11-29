@@ -1827,7 +1827,9 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 442);
+        CHECK(converts == 455);
+        if (converts != 455)
+            note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         Options options;
@@ -1838,10 +1840,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 608 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 621 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 608);
+        CHECK(a.stats.entries == copies + 621);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1856,7 +1858,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 608 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 621 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

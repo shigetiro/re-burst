@@ -76,8 +76,7 @@ const std::vector<Rule> table = {
     {"bm_ply_lock_on_cursor.bml", convert, "bml.ninja", 0, false, 16,
      "the cursors the players lock on with, a BML archive of three Ninja models, read by init_player_shared "
      "(load_target_cursor_models, TMainCursor.cpp:84-90 and 230-241)"},
-    {"obj_f_enemy.bml", convert, "bml.ninja", 0, false, 16,
-     "the field's enemy-side objects' models, a BML archive"},
+    {"obj_f_enemy.bml", convert, "bml.ninja", 0, false, 16, "the field's enemy-side objects' models, a BML archive"},
     {"item.bml", convert, "bml.ninja", 0, false, 16,
      "the items' boxes, the gun's bullet and the armour's scan, a BML archive of Ginja models and one motion "
      "(TItemLoad.cpp:26-32), which the scan on entering a field draws (TItemEffArmor.cpp:58, 111)"},
@@ -125,8 +124,7 @@ const std::vector<Rule> table = {
      "Forest 1's scene, relocatable data of format fmt2 (load_scene_rel_file, TScene.cpp:527-567)"},
     {"Scene/map_forest01c.rel", convert, "rel.collision", 0, false, 16,
      "Forest 1's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
-    {"Scene/map_forest01s.gj", convert, "ninja.chunks", 0, false, 16,
-     "Forest 1's sky, Ginja chunks"},
+    {"Scene/map_forest01s.gj", convert, "ninja.chunks", 0, false, 16, "Forest 1's sky, Ginja chunks"},
     {"Scene/map_forest01r.rel", convert, "rel.radar", 0, false, 16,
      "Forest 1's radar map, a relocatable RadarRegionMap of 17 regions and their Ginja models "
      "(load_map_resources, TRaderMapCore.cpp:215-237)"},

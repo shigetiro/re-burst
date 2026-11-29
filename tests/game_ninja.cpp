@@ -68,10 +68,17 @@ std::string hex(uint64_t value) {
     return text;
 }
 
-// The host's heap for xmalloc while the test runs: the relocators' blocks, which the test frees.
-void* host_allocate(u32 size) { return std::malloc(size != 0 ? size : 1); }
+// The host's heap for xmalloc while the test runs: the relocators' blocks, which the test frees. Each is on 32 bytes,
+// as OSAllocFromHeap gives the game's (memory.cpp:52-54), and as GX reads a Ginja model's display lists.
+void* host_allocate(u32 size) { return std::aligned_alloc(32, (size_t{size} + 32) & ~size_t{31}); }
 void host_release(void* block) { std::free(block); }
-void* host_allocate_zeroed(s32 count, s32 size) { return std::calloc(count, size); }
+void* host_allocate_zeroed(s32 count, s32 size) {
+    const size_t bytes = size_t(count) * size_t(size);
+    void* block = host_allocate(static_cast<u32>(bytes));
+    if (block != nullptr)
+        std::memset(block, 0, bytes);
+    return block;
+}
 void* host_reallocate(void* block, u32 size) { return std::realloc(block, size); }
 const AllocatorCallbacks host_heap = {host_allocate, host_release, host_allocate_zeroed, host_reallocate};
 
@@ -592,6 +599,15 @@ uint32_t tag_word(const char tag[4]) {
            uint32_t{static_cast<uint8_t>(tag[2])} << 8 | static_cast<uint8_t>(tag[3]);
 }
 
+// The type read_ninja_chunk gives a chunk of the console's tag: a Ginja chunk, GJCM, GJTL or GMDM, by its Ninja name
+// (ScreenSpriteDraw.cpp:347-383).
+uint32_t read_type(uint32_t console_tag) {
+    return (console_tag >> 24) == 'G' ? (console_tag & 0x00FFFFFFu) | (uint32_t{'N'} << 24) : console_tag;
+}
+
+// The type Compare reads a chunk's body as: a Ginja model's own, else the read type.
+uint32_t body_type(uint32_t console_tag) { return console_tag == 0x474A434D ? console_tag : read_type(console_tag); }
+
 // The bound the game's loop reads a model's chunks up to: a compressed archive's stored size for the constructor
 // (BmlResource.cpp:658), else the member's bytes (:667; LoadBmlExec's, :427).
 size_t model_bound(const Bml& bml, size_t member) {
@@ -632,8 +648,12 @@ void compare_member(const Bml& console, const Bml& host, size_t index) {
         const uint8_t* at_size = h.data() + offset + 4;
         const uint32_t size =
             uint32_t{at_size[0]} | uint32_t{at_size[1]} << 8 | uint32_t{at_size[2]} << 16 | uint32_t{at_size[3]} << 24;
-        // The arena's block, as allocate_bml_chunk's arena gives one: aligned for the host's types.
-        std::vector<uint64_t> arena(size / 8 + 1);
+        // The arena's block, as allocate_bml_chunk's arena gives one: on 32 bytes, as GX reads a Ginja model's
+        // display lists, and its blocks step 32 (BmlResource.cpp:119).
+        struct alignas(32) Block {
+            uint8_t bytes[32];
+        };
+        std::vector<Block> arena(size / 32 + 1);
         u32 type = 0, type_b = 0, read = 0;
         void* a = read_ninja_chunk(h.data(), &offset, &type, arena.data(), &read);
         void* b = load_nj_chunk_model_resource(h.data(), &offset_b, &type_b);
@@ -643,12 +663,12 @@ void compare_member(const Bml& console, const Bml& host, size_t index) {
             std::free(b);
             return;
         }
-        if (type != tag_word(chunk.tag))
+        if (type != read_type(tag_word(chunk.tag)))
             fail("the host's chunk is of type " + hex(type) + ", the console's " + hex(tag_word(chunk.tag)));
         else {
             const uint8_t* body = static_cast<const uint8_t*>(chunk.body);
-            Compare(body, chunk.size, c.data() + c.size(), a, read).chunk(type);
-            Compare(body, chunk.size, c.data() + c.size(), b, read).chunk(type);
+            Compare(body, chunk.size, c.data() + c.size(), a, read).chunk(body_type(tag_word(chunk.tag)));
+            Compare(body, chunk.size, c.data() + c.size(), b, read).chunk(body_type(tag_word(chunk.tag)));
         }
         std::free(b);
         ++totals.chunks;
@@ -709,8 +729,12 @@ int preburst_check_ninja_bml_disc(const char* dir) {
                     std::string(name, strnlen(name, sizeof console.members[i].name));
             if (std::memcmp(console.members[i].name, host.members[i].name, sizeof console.members[i].name) != 0)
                 fail("the host's record names another member");
-            if (host.members[i].raw_size != host.members[i].data.size())
-                fail("the host's rawSize is not its member's size");
+            // A plain archive keeps the console's rawSize: bm_technic.bml's are 0, and the constructor reads only
+            // the record's size (BmlResource.cpp:667).
+            const bool raw_is_size = console.members[i].raw_size == console.members[i].data.size();
+            if (raw_is_size ? host.members[i].raw_size != host.members[i].data.size()
+                            : host.members[i].raw_size != console.members[i].raw_size)
+                fail("the host's rawSize is neither its member's size nor the console's rawSize");
             compare_member(console, host, i);
             ++totals.members;
         }
@@ -853,10 +877,11 @@ void compare_afs_member(const uint8_t* c, size_t c_size, const uint8_t* h, size_
             fail("read_ninja_chunk refuses the host's chunk");
             return;
         }
-        if (type != tag_word(chunk.tag)) {
+        if (type != read_type(tag_word(chunk.tag))) {
             fail("the host's chunk is of type " + hex(type) + ", the console's " + hex(tag_word(chunk.tag)));
         } else {
-            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c + c_size, body, read).chunk(type);
+            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c + c_size, body, read)
+                .chunk(body_type(tag_word(chunk.tag)));
             if (type == 0x4E4A434D && is_node_tree_valid(static_cast<NJS_OBJECT*>(body)) == 0)
                 fail("the maker's is_node_tree_valid refuses the host's tree");
         }
@@ -929,16 +954,13 @@ void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h
             fail("read_ninja_chunk refuses the host's chunk");
             return;
         }
-        // read_ninja_chunk names a Ginja chunk, GJCM, GJTL or GMDM, as its Ninja one (ScreenSpriteDraw.cpp:347-383).
         const uint32_t console_tag = tag_word(chunk.tag);
-        const uint32_t named =
-            (console_tag >> 24) == 'G' ? (console_tag & 0x00FFFFFFu) | (uint32_t{'N'} << 24) : console_tag;
-        if (tag != named) {
+        if (tag != read_type(console_tag)) {
             fail("the host's chunk is of type " + hex(tag) + ", the console's " + hex(console_tag));
         } else {
             Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c.data() + c.size(), body, size)
                 .packed_angles()
-                .chunk(console_tag == 0x474A434D ? console_tag : tag);
+                .chunk(body_type(console_tag));
             if (console_tag == 0x4E4A434D && is_node_tree_valid(static_cast<NJS_OBJECT*>(body)) == 0)
                 fail("the maker's is_node_tree_valid refuses the host's tree");
         }
@@ -1116,10 +1138,11 @@ void compare_part(const uint8_t* c, size_t c_size, const uint8_t* h, size_t h_si
             fail("read_ninja_chunk refuses the host's chunk");
             return;
         }
-        if (type != tag_word(chunk.tag)) {
+        if (type != read_type(tag_word(chunk.tag))) {
             fail("the host's chunk is of type " + hex(type) + ", the console's " + hex(tag_word(chunk.tag)));
         } else {
-            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c + c_size, body, read).chunk(type);
+            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c + c_size, body, read)
+                .chunk(body_type(tag_word(chunk.tag)));
             if (type == 0x4E4A434D && is_node_tree_valid(static_cast<NJS_OBJECT*>(body)) == 0)
                 fail("the maker's is_node_tree_valid refuses the host's tree");
         }

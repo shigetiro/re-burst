@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The tables the town and Forest 1 read, as the game reads them (preburst_table_files). ChatSensor.prs, at the disc's
-// root and in gsl_city.gsl and gsl_forest01.gsl, laid out for the host by the importer (host_chat_sensor), is decoded by the game's
-// QuestDownloadFile::decrypt into a block of its header's size and relocated by its apply_rel_relocations, as
-// load_chat_sensor reads it through load_encrypted_archive_data (TOChatSensor.cpp:79, MallocLoadFilePrc.cpp:1204-1257);
-// the decompilation's ChatSensorTable then reads it, its texts inside the file and its count within it, each text the
-// console's. fogentry.dat, converted by host_fog_entries, is read whole as FogEntry records as init_scene_fog_system
-// reads it (TFogCtrl.cpp:73-76), each field the console's read big-endian. The tables the importer copies are read by
-// the game's types and swapped by the game's own functions, each field the console's read little-endian, the order
-// the game's swaps read on the console: symbolchatcolli.prs, decoded by prs_decompress_buffer into 24 SymbolChatPreset
-// and swapped by bswap_entry (TOSymbolchatColli.cpp:144-159); indinfo.dat, TEffIndirectRecipe records of bytes alone
-// (TEffIndirectCtrl.cpp:48-66); indirect.dat, converted by host_indirect_sources, eight TEffIndirectSource records whose
-// texture_id is the console's read big-endian (TEffIndirectCtrl.cpp:86-141); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
+// root and in gsl_city.gsl and gsl_forest01.gsl, laid out for the host by the importer (host_chat_sensor), is decoded
+// by the game's QuestDownloadFile::decrypt into a block of its header's size and relocated by its
+// apply_rel_relocations, as load_chat_sensor reads it through load_encrypted_archive_data (TOChatSensor.cpp:79,
+// MallocLoadFilePrc.cpp:1204-1257); the decompilation's ChatSensorTable then reads it, its texts inside the file and
+// its count within it, each text the console's. fogentry.dat, converted by host_fog_entries, is read whole as FogEntry
+// records as init_scene_fog_system reads it (TFogCtrl.cpp:73-76), each field the console's read big-endian. The tables
+// the importer copies are read by the game's types and swapped by the game's own functions, each field the console's
+// read little-endian, the order the game's swaps read on the console: symbolchatcolli.prs, decoded by
+// prs_decompress_buffer into 24 SymbolChatPreset and swapped by bswap_entry (TOSymbolchatColli.cpp:144-159);
+// indinfo.dat, TEffIndirectRecipe records of bytes alone (TEffIndirectCtrl.cpp:48-66); indirect.dat, converted by
+// host_indirect_sources, eight TEffIndirectSource records whose texture_id is the console's read big-endian
+// (TEffIndirectCtrl.cpp:86-141); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
 // 278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
 // AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
 // (BattleParamTables.cpp:44-130); ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
@@ -599,7 +600,7 @@ void check(const std::string& path, Kind kind, const std::vector<uint8_t>& bytes
 // What the importer's rules decide for the file, which must be the fate the test reads it by.
 bool decided(const std::string& path, Kind kind) {
     const bool converted = kind == Kind::chat_sensor || kind == Kind::fog || kind == Kind::indirect_sources;
-    const char* const recipe = kind == Kind::chat_sensor       ? "cpt.chat_sensor_table"
+    const char* const recipe = kind == Kind::chat_sensor        ? "cpt.chat_sensor_table"
                                : kind == Kind::indirect_sources ? "table.indirect_source"
                                                                 : "table.fog_entry";
     preburst_import::MemberFate fate{};
@@ -662,7 +663,8 @@ int preburst_check_table_files(const char* dir) {
         }
     }
     where = "the disc";
-    std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl and gsl_forest01.gsl read by their types: %zu "
+    std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl and gsl_forest01.gsl read "
+                "by their types: %zu "
                 "records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
                 root_files, members, totals.records, totals.fields, totals.texts, totals.pointers);
     // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, indirect.dat, lightentry.bin, four

@@ -16,8 +16,8 @@
 // Each SetDataTable*.rel is laid out by host_set_data_table, relocated the same way, and read as update_drop_item and
 // the set loaders read map_set_areas (FloorWaveEvents.cpp:252-269, MapSetData.cpp:756-766): the 36 areas, each
 // area's layouts and each layout's three set file names, checked as the scene is. Forest 1's (step 16c): its scene,
-// whose tag is "fmt2", and the field's camera bank CommonCam.rel, each motion down to its keys and its action; its radar
-// map, each region and its model's tree; and its texture waves, each record's GVR and displacement map as bytes.
+// whose tag is "fmt2", and the field's camera bank CommonCam.rel, each motion down to its keys and its action; its
+// radar map, each region and its model's tree; and its texture waves, each record's GVR and displacement map as bytes.
 // Skipped (77) without the disc.
 #include "types.h"
 #include "pso/map/CsnGeometry.h"
@@ -82,9 +82,8 @@ struct Totals {
            parameters = 0, display_bytes = 0, motions = 0, rows = 0, keys = 0, uvs = 0, cycles = 0, textures = 0,
            groups = 0, vertices = 0, faces = 0, tam_files = 0, uv_records = 0, frame_segments = 0, room_files = 0,
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
-           set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0,
-           camera_motions = 0, camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0,
-           wave_bytes = 0;
+           set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0, camera_motions = 0,
+           camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0;
 };
 Totals totals;
 
@@ -766,8 +765,8 @@ void compare_camera_bank(Tree& tree) {
                 tree.word(host->nb[channel], row + 0x10 + 4 * channel, "a camera row's nb");
                 const uint32_t words = channel < 2 ? 4 : 2;
                 uint32_t keys = 0;
-                if (!tree.link(row + 4 * channel, host->p[channel], 4 * words * host->nb[channel], "a camera row's keys",
-                               keys))
+                if (!tree.link(row + 4 * channel, host->p[channel], 4 * words * host->nb[channel],
+                               "a camera row's keys", keys))
                     continue;
                 const auto* key = static_cast<const uint32_t*>(host->p[channel]);
                 for (uint32_t k = 0; k < words * host->nb[channel]; ++k)
@@ -943,13 +942,14 @@ int preburst_check_scene_files(const char* dir) {
             compare_gsl(path.c_str(), file, host);
         }
     }
-    std::printf("preburst_scene_files: %zu scenes read by SceneMaterialRoot, tag fmt1 or fmt2: %zu sections, %zu objects, %zu "
-                "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
-                "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
-                "textures\n",
-                scenes, totals.sections, totals.statics, totals.animated, totals.nodes, totals.models, totals.arrays,
-                totals.array_bytes, totals.records, totals.parameters, totals.display_bytes, totals.motions,
-                totals.rows, totals.keys, totals.uvs, totals.cycles, totals.textures);
+    std::printf(
+        "preburst_scene_files: %zu scenes read by SceneMaterialRoot, tag fmt1 or fmt2: %zu sections, %zu objects, %zu "
+        "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
+        "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
+        "textures\n",
+        scenes, totals.sections, totals.statics, totals.animated, totals.nodes, totals.models, totals.arrays,
+        totals.array_bytes, totals.records, totals.parameters, totals.display_bytes, totals.motions, totals.rows,
+        totals.keys, totals.uvs, totals.cycles, totals.textures);
     std::printf("preburst_scene_files: %zu collision read by CsnGroup: %zu groups, %zu vertices, %zu faces\n",
                 collisions, totals.groups, totals.vertices, totals.faces);
     std::printf("preburst_scene_files: %zu .tam (%zu UV records, %zu frame segments), %zu room tables (%zu rooms), "
@@ -965,8 +965,8 @@ int preburst_check_scene_files(const char* dir) {
     std::printf("preburst_scene_files: %zu camera banks read by CameraBankDirectory: %zu motions, %zu keys; %zu radar "
                 "maps read by RadarRegionMap: %zu regions; %zu texture wave files read by TextureWaveEntry: %zu "
                 "records, %zu bytes of images and maps\n",
-                totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps,
-                totals.radar_regions, totals.wave_files, totals.waves, totals.wave_bytes);
+                totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps, totals.radar_regions,
+                totals.wave_files, totals.waves, totals.wave_bytes);
     where = "the disc";
     if (totals.camera_banks == 0 || totals.radar_maps == 0 || totals.wave_files == 0)
         fail("a recipe of step 16c converts no file of the disc");
