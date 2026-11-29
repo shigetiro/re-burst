@@ -58,6 +58,21 @@ by the console's size, it names the record's `sizeof`, so the code still finds i
 `./osp build --clang` and `./osp test --clang` build with Clang, in `build-clang/`, beside the default compiler's
 `build/`.
 
+`./osp sanitize` builds with Clang under AddressSanitizer and UndefinedBehaviorSanitizer, in `build-asan/`, and runs
+each test on it, going on past each report. It finds by class what the console let pass and the host does not:
+
+- a read or write past a block, as where the game sizes a buffer in the console's bytes for records the host lays out
+  larger (sonarlib's SDK kit poisons the bytes of its heaps that no block was asked for);
+- a float converted to an integer it does not fit, a division by zero and a shift by the width or more, which the
+  console's CPU gave values for and the host's gives others or stops at;
+- an index past the end of an array;
+- a member call or downcast on an object of another class than the one named.
+
+`build-asan/sanitize.txt` lists one line per site and check, with the tests that reached it, and each test's logs are
+in `build-asan/sanitize/`. Left out are the checks the game breaks by design: unaligned reads, which both CPUs
+allow; calls through a cast function pointer, which both ABIs allow; and signed overflow, which the game's units
+define with `-fwrapv`, as CodeWarrior wrapped. `sanitize` is not part of the gate.
+
 `test` builds and runs the tests. They check that:
 
 - the decompilation is untouched at its pinned commit, and each edit is in place;

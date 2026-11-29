@@ -6,16 +6,24 @@
      "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}},
     {"name": "clang", "inherits": "default", "displayName": "Project OSP, built by Clang",
      "binaryDir": "${sourceDir}/build-clang",
-     "cacheVariables": {"CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++"}}
+     "cacheVariables": {"CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++"}},
+    {"name": "asan", "inherits": "clang", "displayName": "Project OSP, built by Clang with ASan and UBSan",
+     "binaryDir": "${sourceDir}/build-asan",
+     "cacheVariables": {
+       "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize=alignment,function,signed-integer-overflow -fsanitize-recover=all -fsanitize-address-globals-dead-stripping -fno-omit-frame-pointer",
+       "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize=alignment,function,signed-integer-overflow -fsanitize-recover=all -fsanitize-address-globals-dead-stripping -fno-omit-frame-pointer",
+       "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined -Wl,-z,start-stop-gc"}}
   ],
   "buildPresets": [
     {"name": "default", "configurePreset": "default"},
-    {"name": "clang", "configurePreset": "clang"}
+    {"name": "clang", "configurePreset": "clang"},
+    {"name": "asan", "configurePreset": "asan"}
   ],
   "testPresets": [
     {"name": "default", "configurePreset": "default", "output": {"outputOnFailure": true},
      "execution": {"noTestsAction": "error"}},
-    {"name": "clang", "inherits": "default", "configurePreset": "clang"}
+    {"name": "clang", "inherits": "default", "configurePreset": "clang"},
+    {"name": "asan", "inherits": "default", "configurePreset": "asan"}
   ],
   "workflowPresets": [
     {"name": "default", "steps": [
