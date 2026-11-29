@@ -80,6 +80,13 @@ void preburst_draw_textured(int32_t textured);
 // 1 while the game draws a font's glyphs, which the draws then carry as text (SL_DRAW_TEXT), for a sink that draws
 // text its own way; 0 after. Each override of one of the game's functions that draws glyphs sets it around them.
 void preburst_draw_text(int32_t on);
+// The anchor of the game's 2D drawn until the next call, for a display wider than the console's frame: an sl_anchor,
+// 0 for the middle, the kit's own. The overrides of the HUD windows' render set it around their draws and 0 after.
+void preburst_draw_anchor(int32_t anchor);
+// Sets the anchor nearest a window placed at position, of size, on the console's 640 x 480 frame
+// (sl_anchor_of_rect): a window in a corner keeps to the display's corner. The HUD windows' overrides pass their
+// target_position and target_size, where the window rests, so a window sliding in keeps one anchor.
+void preburst_draw_anchor_window(const float position[2], const float size[2]);
 
 // --- The textures (seam/texture.c) --------------------------------------------------------------------------------
 
@@ -148,6 +155,8 @@ void preburst_screen_end(void);
 typedef struct preburst_screen_counts {
     uint64_t draws;      // draws the kit took
     uint64_t text;       // of them, the font's glyphs (preburst_draw_text)
+    uint64_t left;       // of them, anchored against the display's left edge (preburst_draw_anchor)
+    uint64_t right;      // of them, anchored against its right edge
     uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
     uint64_t refused;    // runs core refused
     uint64_t runs;       // runs the kit recorded

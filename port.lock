@@ -790,6 +790,19 @@
       "unit": "psov3/pso/network/TUdpSocket"
     },
     {
+      "address": ".text:0x80243DC0",
+      "begin": 7528,
+      "blob": "87832cadb692f58cad4416446a810341bf98bd58",
+      "end": 7800,
+      "file": "override/TWindowActionPalette_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowActionPalette.cpp",
+      "symbol": "render__20TWindowActionPaletteFv",
+      "text_sha256": "4bbe31d0b7fea207beaeb75ad9fb8f6187cae4dff93f75a5e4aa85ed433e5f1e",
+      "unit": "psov3/pso/ui/window/TWindowActionPalette"
+    },
+    {
       "address": ".text:0x80259A84",
       "begin": 1163,
       "blob": "c0a61121f66f626f155c2433b69ead51a76d224a",
@@ -801,6 +814,32 @@
       "symbol": "render__19TWindowLayoutNumberFP17WindowDrawContext",
       "text_sha256": "81480edbcdc6a92621bd77c6a7dab69f8ac4157f15b61b41a0d1c0d4af1700c2",
       "unit": "psov3/pso/ui/window/TWindowLayoutNumber"
+    },
+    {
+      "address": ".text:0x8030C1BC",
+      "begin": 2104,
+      "blob": "afbcb9d74a88956ce16df267539ad48eba6d0d3e",
+      "end": 2290,
+      "file": "override/TWindowPartyStatus_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowPartyStatus.cpp",
+      "symbol": "render__18TWindowPartyStatusFv",
+      "text_sha256": "663eac47735fdc01eead071001ed02d332a3f85fa63fc72f9ac89eaf8af89f26",
+      "unit": "psov3/pso/ui/window/TWindowPartyStatus"
+    },
+    {
+      "address": ".text:0x80270514",
+      "begin": 14110,
+      "blob": "4e3a147c583fa8a524ab2e46684e112e508127bf",
+      "end": 14297,
+      "file": "override/TWindowSimpleStatus_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSimpleStatus.cpp",
+      "symbol": "render__19TWindowSimpleStatusFv",
+      "text_sha256": "281b55bbe9dfa213030e1c2c554b87c3b4b891e205244285143f88d3fbf32cbd",
+      "unit": "psov3/pso/ui/window/TWindowSimpleStatus"
     },
     {
       "address": ".text:0x803C4A00",

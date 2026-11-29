@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG e16061efbdb631ad3f01d356f1bbff74be3e6ead
+    GIT_TAG 768e9fd8335bb1551638a1ec2cf82817eb936980
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -289,7 +289,7 @@ add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
-foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty)
+foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

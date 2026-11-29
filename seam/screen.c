@@ -55,7 +55,7 @@ static sl_ninja_screen_vertex* vertices; // the open draw's, and room for the la
 static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
-static uint64_t dropped, untextured, text;
+static uint64_t dropped, untextured, text, left, right;
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 
@@ -116,6 +116,13 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
 void preburst_draw_textured(int32_t on) { textured = on != 0; }
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
+
+void preburst_draw_anchor(int32_t anchor) { state.anchor = (uint8_t)anchor; }
+
+void preburst_draw_anchor_window(const float position[2], const float size[2]) {
+    preburst_draw_anchor(
+        (int32_t)sl_anchor_of_rect(position[0], position[1], size[0], size[1], frame_width, frame_height));
+}
 
 const sl_ninja_screen_state* preburst_screen_state(void) { return &state; }
 
@@ -194,8 +201,10 @@ void preburst_screen_end(void) {
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
             SL_WARN("preburst.screen", "a draw of %u vertices is dropped: %s", count, sl_result_string(result));
-    } else if (state.text) {
-        text++;
+    } else {
+        text += state.text != 0;
+        left += (state.anchor & 3) == SL_ANCHOR_LEFT;
+        right += (state.anchor & 3) == SL_ANCHOR_RIGHT;
     }
 }
 
@@ -214,6 +223,8 @@ void preburst_screen_get_counts(preburst_screen_counts* out) {
     (void)sl_ninja_screen_get_stats(screen, &stats);
     *out = (preburst_screen_counts){.draws = stats.draws,
                                     .text = text,
+                                    .left = left,
+                                    .right = right,
                                     .dropped = dropped,
                                     .refused = stats.refused,
                                     .runs = stats.runs,

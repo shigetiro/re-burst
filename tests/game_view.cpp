@@ -4,11 +4,13 @@
 // which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
 // game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
 // seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
-// view_hor_plus and view_no_empty (preburst_view_*).
+// view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/ui/window/WindowLayout.h"
+#include "pso/ui/window/WindowLayoutRecord.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 
@@ -407,4 +409,40 @@ int preburst_check_view_no_empty() {
     preburst_view_get_counts(&counts);
     CHECK(counts.scenes == 1 && counts.refused == 0);
     return finish("view_no_empty");
+}
+
+// The HUD windows' descriptors, which the game's units define and no header declares.
+extern WindowDescriptor simple_status_window_layout;
+extern WindowDescriptor twindow_action_palette_layout;
+extern WindowDescriptor party_status_window_params;
+
+// The HUD's anchors at 21:9, as the HUD windows' overrides set them, from the game's own layout: the player's status
+// at layout point 0x1C (create_status_window) at its window's size, the party's at 0xAB, both to the display's top
+// left, and the action palette at 0x1F to its bottom right. A draw after the mark is cleared is centered. Each window's
+// draws make a 2D view of its anchor, and the screen's counts take them by side.
+int preburst_check_view_hud_anchors() {
+    if (!start(21, 9))
+        return 1;
+    whole_screen();
+    const auto window = [](int32_t layout, const WindowDescriptor& d) {
+        const NJS_POINT2* at = get_window_layout_position(layout);
+        const float position[2] = {at->x, at->y};
+        preburst_draw_anchor_window(position, d.size);
+        draw_2d();
+        preburst_draw_anchor(0);
+    };
+    window(0x1C, simple_status_window_layout);
+    window(0x1F, twindow_action_palette_layout);
+    window(0xAB, party_status_window_params);
+    draw_2d();
+    std::vector<int> anchors;
+    for (const sl_view_desc& v : end_frame())
+        if (is_2d(v))
+            anchors.push_back((int)v.anchor);
+    const int left_top = SL_ANCHOR_LEFT | SL_ANCHOR_TOP, right_bottom = SL_ANCHOR_RIGHT | SL_ANCHOR_BOTTOM;
+    CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, SL_ANCHOR_CENTER}));
+    preburst_screen_counts counts{};
+    preburst_screen_get_counts(&counts);
+    CHECK(counts.left == 2 && counts.right == 1 && counts.draws == 4);
+    return finish("view_hud_anchors");
 }

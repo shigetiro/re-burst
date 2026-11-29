@@ -11,7 +11,8 @@
 // preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts) and motion_files
 // (tests/game_motions.cpp, preburst_motion_files); the checks named _disc, scene_files, set_rows, area_scripts and
 // motion_files are given the player's disc folder; and the scene's views (tests/game_view.cpp): view_clear_stretch,
-// view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus and view_no_empty (preburst_view_*).
+// view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors
+// (preburst_view_*).
 #include "types.h"
 
 #include <cstdio>
@@ -43,6 +44,7 @@ int preburst_check_view_ids_stable();
 int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
+int preburst_check_view_hud_anchors();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -75,6 +77,7 @@ int main(int argc, char** argv) {
         {"view_split_tiles", preburst_check_view_split_tiles},
         {"view_hor_plus", preburst_check_view_hor_plus},
         {"view_no_empty", preburst_check_view_no_empty},
+        {"view_hud_anchors", preburst_check_view_hud_anchors},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)
