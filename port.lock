@@ -358,6 +358,19 @@
       "unit": "psov3/pso/boss/darkfalz/TBoss4Type3"
     },
     {
+      "address": ".text:0x803205C4",
+      "begin": 1548,
+      "blob": "4e919d3ce6bd0dd493203c06cbb8079c9f3871c4",
+      "end": 3867,
+      "file": "override/TBoss6Zanzo_draw_trail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/olgaflow/TBoss6Zanzo.cpp",
+      "symbol": "draw_trail__11TBoss6ZanzoFv",
+      "text_sha256": "f5c377a163d88fbc72139d7db42eee55ade5409ec76286173e2e8e35fb17fdc4",
+      "unit": "psov3/pso/boss/olgaflow/TBoss6Zanzo"
+    },
+    {
       "address": ".text:0x80290634",
       "begin": 14493,
       "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
@@ -436,6 +449,19 @@
       "unit": "psov3/pso/camera/TCameraCtrl"
     },
     {
+      "address": ".text:0x80077BC0",
+      "begin": 342,
+      "blob": "26596adbe887a9e05cf7a39650fa388f510e00bf",
+      "end": 1640,
+      "file": "override/TCineCtrl_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/camera/TCineCtrl.cpp",
+      "symbol": "render__9TCineCtrlFv",
+      "text_sha256": "25c9077c96c5bf4f2244e2762806bc527d46e707ab77e02684f333919faca022",
+      "unit": "psov3/pso/camera/TCineCtrl"
+    },
+    {
       "address": ".text:0x8007F014",
       "begin": 6104,
       "blob": "ff0f6b15ef51f598200051a83c530bd1960b87f1",
@@ -460,6 +486,32 @@
       "symbol": "run_task__14TDeathTintFadeFv",
       "text_sha256": "3470203affafe070d6ed7ca4d8232acf171a12cbdf0308d80956279464f1045c",
       "unit": "psov3/pso/system/TScreenFadeController"
+    },
+    {
+      "address": ".text:0x800812D0",
+      "begin": 2240,
+      "blob": "2d5dd7b893473684f3bc2fe59fe501edbeedbc1b",
+      "end": 9246,
+      "file": "override/TEF_LensFlare_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/effect/TEF_LensFlare.cpp",
+      "symbol": "render__13TEF_LensFlareFv",
+      "text_sha256": "ff8fb55afdd4f56adc955e9022196481135a7b1d89e7ec0006c4b8eee316756a",
+      "unit": "psov3/pso/effect/TEF_LensFlare"
+    },
+    {
+      "address": ".text:0x80084EBC",
+      "begin": 6111,
+      "blob": "9f3aac40b1d6b53f8b97769008482ed7918775ba",
+      "end": 7859,
+      "file": "override/TEffStarLight2D_draw_segment.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffStarLight2D.cpp",
+      "symbol": "draw_segment__15TEffStarLight2DFP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexl",
+      "text_sha256": "d0a08ad14a634607b222d6a105dd5d3fb6a20da6f016f1952bb3b325d5c33b5b",
+      "unit": "psov3/pso/effect/TEffStarLight2D"
     },
     {
       "address": ".text:0x80141140",
@@ -681,6 +733,19 @@
       "symbol": "is_visible__8TObjDoorFff",
       "text_sha256": "f9dec475c8a5274fb69d8461cd2c556f0c3d7be51ca6846031f37bcc66c6f121",
       "unit": "psov3/pso/object/door/TObjDoor"
+    },
+    {
+      "address": ".text:0x800A0210",
+      "begin": 1744,
+      "blob": "0b57553f3482f885a40ac8e9432e397be995699f",
+      "end": 1985,
+      "file": "override/TObjEneMe1Canadin_EffLineFade_run_task.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/canadin/TObjEneMe1Canadin_EffLight.cpp",
+      "symbol": "run_task__29TObjEneMe1Canadin_EffLineFadeFv",
+      "text_sha256": "6d1b7808ded2506ff94d51f5b462783722c27fbe419990bc3d9448632406a165",
+      "unit": "psov3/pso/enemy/canadin/TObjEneMe1Canadin_EffLight"
     },
     {
       "address": ".text:0x800ADEDC",
@@ -1513,6 +1578,19 @@
       "symbol": "draw_color_lines__FP13ColorLineListllf",
       "text_sha256": "6126949376198118fe35edda647baaee905070e4dd77bac6db8163eedda55c0d",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x802B0DCC",
+      "begin": 729,
+      "blob": "ffe4d1a2707919f9351b1a3364bd23c5fd6fc957",
+      "end": 1070,
+      "file": "override/draw_empty_warp_overlay.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/olgaflow/TBoss6EmptyWarp.cpp",
+      "symbol": "draw_empty_warp_overlay__Fv",
+      "text_sha256": "f5ca8647e5385c558bffe410f3d958f4270739cc2bbe5b2599f2cafc9b8bf182",
+      "unit": "psov3/pso/boss/olgaflow/TBoss6EmptyWarp"
     },
     {
       "address": ".text:0x803DC460",
