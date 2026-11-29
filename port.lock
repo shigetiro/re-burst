@@ -575,6 +575,19 @@
       "unit": "psov3/pso/map/MapSetData"
     },
     {
+      "address": ".text:0x8007BA98",
+      "begin": 8812,
+      "blob": "1f533d0922af13d80b233546657edf00a34a4402",
+      "end": 9524,
+      "file": "override/TLobby_run_lobby_load_tables.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby_Session.cpp",
+      "symbol": "run_lobby_load_tables__6TLobbyFv",
+      "text_sha256": "79dab54c9066e6aada82ba124f062d34d773f1b5a34b26bc43ada813adc434a0",
+      "unit": "psov3/pso/network/TLobby_Session"
+    },
+    {
       "address": ".text:0x80144910",
       "begin": 10100,
       "blob": "420653314193b73102e826370749583f8853ad37",
@@ -1951,6 +1964,19 @@
       "symbol": "quest_download_request_open__FPl",
       "text_sha256": "a8fd491c56d9c899f54ffb8312ae7529aa0cf9f5d3265cbfaf0c768ac138af7e",
       "unit": "psov3/pso/quest/QuestDownloadRequests"
+    },
+    {
+      "address": ".text:0x80154B60",
+      "begin": 10399,
+      "blob": "1ae091b1f33c8d572b3e25304277a4550c734e8a",
+      "end": 11417,
+      "file": "override/register_entity_by_id.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/base/TObjCollidable.cpp",
+      "symbol": "register_entity_by_id__FP14TObjCollidable",
+      "text_sha256": "d41e832dfa92615d28997e7d9ea4428155cceecb6814fe11d8a22092f0915cab",
+      "unit": "psov3/pso/object/base/TObjCollidable"
     },
     {
       "address": ".text:0x803D85D8",
