@@ -9,10 +9,12 @@
 # alone, as each scene holds the game's text or pictures.
 #
 # With -DDISPLAY=<width>x<height> -DREFERENCE=<dir> -DSL_CAPTURE=<sl-capture> it runs once, at a display of that size,
-# 480 high and wider than the console's 640 (--display), and each scene's picture, the game's 640 in its middle, must be
-# REFERENCE's, a run at the console's size, within sl-capture compare's threshold of 8 on every pixel, and the columns
-# added beside it one color, the frame's clear: core maps the game's columns onto the wider frame in floats, which
-# moves an edge's coverage by a few levels, so the middle is not the same byte for byte.
+# 480 high and 640 wide or wider (--display), and each scene's picture, the game's 640 in its middle, must be
+# REFERENCE's, a run at the console's size, within sl-capture compare's threshold on every pixel, and the columns added
+# beside it one color, the frame's clear. The threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns
+# onto a wider frame in floats, which moves an edge's coverage by a few levels, so the middle is not the same byte for
+# byte. At a THRESHOLD of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the
+# run's --set overrides.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -53,12 +55,20 @@ if(NOT "${DISPLAY}" STREQUAL "")
             message(FATAL_ERROR "${NAME}: DISPLAY needs ${variable}")
         endif()
     endforeach()
-    if(NOT DISPLAY MATCHES "^([0-9]+)x480$" OR CMAKE_MATCH_1 LESS_EQUAL 640)
-        message(FATAL_ERROR "${NAME}: DISPLAY ${DISPLAY} is not wider than 640 and 480 high")
+    if(NOT DISPLAY MATCHES "^([0-9]+)x480$" OR CMAKE_MATCH_1 LESS 640)
+        message(FATAL_ERROR "${NAME}: DISPLAY ${DISPLAY} is not 640 wide or wider and 480 high")
     endif()
     set(width ${CMAKE_MATCH_1})
     set(runs 1)
     set(display --display "${DISPLAY}")
+    foreach(setting IN LISTS SETTINGS)
+        list(APPEND display --set "${setting}")
+    endforeach()
+    if("${THRESHOLD}" STREQUAL "")
+        set(THRESHOLD 8)
+    endif()
+elseif(NOT "${SETTINGS}" STREQUAL "")
+    message(FATAL_ERROR "${NAME}: SETTINGS needs DISPLAY")
 endif()
 
 foreach(run IN LISTS runs)
@@ -126,12 +136,27 @@ if(NOT "${DISPLAY}" STREQUAL "")
         message(FATAL_ERROR "${NAME}: ${SL_CAPTURE} is not built")
     endif()
     math(EXPR added "${width} - 640")
-    execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1" --scenes
-                            "${SCENES}" --added ${added} --threshold 8 --share 0 --uniform-sides
-                    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
-    message("${output}${errors}")
-    if(NOT result EQUAL 0)
-        message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle, with sides of "
-                            "one color")
+    if(THRESHOLD EQUAL 0 AND added EQUAL 0)
+        foreach(scene IN LISTS scenes)
+            file(SHA256 "${OUT_DIR}/run1/${scene}.ppm" hash)
+            file(SHA256 "${REFERENCE}/${scene}.ppm" reference)
+            if(NOT hash STREQUAL reference)
+                message(FATAL_ERROR "${NAME}: ${scene}'s picture is not ${REFERENCE}'s byte for byte")
+            endif()
+        endforeach()
+        message("${NAME}: every picture is ${REFERENCE}'s byte for byte")
+    else()
+        set(sides "")
+        if(added GREATER 0)
+            set(sides --added ${added} --uniform-sides)
+        endif()
+        execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
+                                --scenes "${SCENES}" ${sides} --threshold ${THRESHOLD} --share 0
+                        RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+        message("${output}${errors}")
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle within "
+                                "${THRESHOLD}, with sides of one color")
+        endif()
     endif()
 endif()

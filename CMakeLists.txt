@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG d22e598109787789f7b6ea9ef74982f10950c21c
+    GIT_TAG 256b1cfcb759874d1c0237e2bb2c4a380c21078d
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -168,20 +168,28 @@ if(TARGET sl-capture)
     # tests run.
     add_custom_target(preburst_test_tools ALL)
     add_dependencies(preburst_test_tools sl-capture)
-    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100" "menus;21x9;1120;menus_input.txt;3200")
+    # Each: the 4:3 run it compares with, its name, its display's width, its presses, its ticks, the threshold and a
+    # setting, or "-". At 150 the centered menus are held at 100, so they are the 4:3 run's bytes.
+    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-" "menus;21x9;1120;menus_input.txt;3200;8;-"
+                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150")
         list(GET wide 0 run)
         list(GET wide 1 aspect)
         list(GET wide 2 width)
         list(GET wide 3 script)
         list(GET wide 4 ticks)
+        list(GET wide 5 threshold)
+        list(GET wide 6 setting)
+        if(setting STREQUAL "-")
+            set(setting "")
+        endif()
         add_test(NAME preburst_${run}_${aspect}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_${run}_${aspect} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                          "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/${script}"
                          -DTICKS=${ticks} "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/${run}.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/${run}_${aspect}"
-                         "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=${width}x480
-                         "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1" "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>"
-                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+                         "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=${width}x480 -DTHRESHOLD=${threshold}
+                         "-DSETTINGS=${setting}" "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1"
+                         "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
         set_tests_properties(preburst_${run}_${aspect} PROPERTIES
                              SKIP_REGULAR_EXPRESSION "preburst_${run}_${aspect}: skipped, " TIMEOUT 1800
                              FIXTURES_REQUIRED preburst_${run}_4x3)
