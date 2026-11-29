@@ -4,7 +4,9 @@
 // whatever is drawn next, a draw with no frame open opens the next one (seam/screen.c), and so does a copy with none
 // open, which shows the cleared frame. Each frame begins with a view of the whole frame, cleared to the copy clear
 // color the game set; the scene's views (seam/view.c) and the screen's draws follow it. With the goldens on,
-// each submitted frame is handed to them with its keys.
+// each submitted frame is handed to them with its keys: the main loop's phase, the frame's number and the game's tick,
+// actor_frame_tick, which the main loop adds one to after each update and which the original's memory holds as well,
+// so a scene Dolphin's run also finds keys on it (sonarlib's sl-capture dolphin --watch).
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -21,6 +23,8 @@ static sl_frame* open_frame;
 // The frames submitted, read by any thread; whether the goldens take them.
 static _Atomic uint64_t submitted;
 static int goldens;
+// The game's tick (player/LocalClientId.cpp).
+extern int32_t actor_frame_tick;
 
 void preburst_frame_begin(void) {
     if (open_frame != NULL)
@@ -60,10 +64,12 @@ void preburst_frame_end(void) {
     (void)sl_frame_submit(frame);
     const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;
     if (goldens) {
-        const sl_goldens_key keys[] = {{"phase", (uint32_t)preburst_phase_current()}, {"frame", (uint32_t)number}};
+        const sl_goldens_key keys[] = {{"phase", (uint32_t)preburst_phase_current()},
+                                       {"frame", (uint32_t)number},
+                                       {"tick", (uint32_t)actor_frame_tick}};
         const sl_goldens_rect shown = {0, 0, 640, 480};
         // A capture that fails stops the captures, and the adapter's serve reports it.
-        (void)sl_goldens_frame(keys, 2, &shown);
+        (void)sl_goldens_frame(keys, 3, &shown);
     }
 }
 
