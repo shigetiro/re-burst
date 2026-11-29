@@ -142,10 +142,8 @@ file, so the next import converts only what changed. `preburst.pkg` and `import-
 `./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
 `./preburst build` imports again, as that import did, whenever the importer it builds is newer than `preburst.pkg`.
 
-One of the importer's converters waits for a later step: that of `Effect_nt.rel`, the effects' Ninja models, for step
-17, which compiles Ninja's models at import. Until it is written, `import` fails on that file and names it. `./preburst
-import --leave-out-unconverted` leaves it out of the package instead. The game boots to the title and runs the character
-maker without it: it draws the effects only in a battle.
+No converter of the importer waits for a later step now. A converter that does fails the import on its files and
+names it; `./preburst import --leave-out-unconverted` leaves them out of the package instead.
 
 ## Playing
 

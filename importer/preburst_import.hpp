@@ -319,6 +319,32 @@ sl_result convert_shape_samples(void* user, const void* const* inputs, const siz
 // The converter's work: the host's file from the console's.
 bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
+// ninja.chunks: a loose Ninja file the game reads whole as a model, such as an in-game player's part pl*.nj, which
+// TChCrLoadReq::request_model_loads reads into the character load buffer's slot chunk by chunk (LoadBinModelCallBack,
+// BmlResource.cpp:414-450). Every chunk to the file's end is laid out for the host (host_ninja_chunks). false, with
+// error set, for an empty file or one host_ninja_chunks refuses, bytes after the last POF0 among them.
+sl_result convert_ninja_file(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converter's work: the host's file from the console's.
+bool host_ninja_file(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+
+// rel.njs_object: relocatable data whose root is a pointer to an NJS_OBJECT tree, read by create_named_object
+// (MallocLoadFilePrc.cpp:1286) and drawn with draw_chunk_object, such as a town NPC's npc_*_data.rel and
+// Effect_nt.rel. The tree is read as importer/preburst.schema's NjsChunkObject with its chunk lists put in the host's
+// order as host_ninja_chunks puts them, from the root's word, the data's last; the texture list before it
+// (leading_texture_list), which no pointer reaches, by a walk of its own over the bytes up to the list's end; and the
+// file is written in the inline form in the host's order, the list's part first. Step 17b compiles the tree it lays
+// out. false, with error set, for a file read_inline refuses, a root that is not a pointer, a pointer from one part
+// into the other, bytes after the root's word, or a walk that fails its checks.
+sl_result convert_njs_object(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converter's work: the host's file from the console's.
+bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// The NJS_TEXLIST the console's tools put before an object file's tree, in its size bytes of data with its slots
+// ascending: the first slot whose word points below it at whole NJS_TEXNAMEs that end at the slot, as many as the
+// word after it counts, each name a slot. 0 for none (no file holds a list at 0, where its names would be). Nothing
+// in the file points at the list: the game draws the objects with a texture list of its own, an NPC's from its GVM
+// (TObjNpcHHM00.cpp:37-48), the effect's its own clitical_texture_list (TEffClitical.cpp:31,49).
+uint32_t leading_texture_list(const uint8_t* data, uint32_t size, const std::vector<uint64_t>& slots);
+
 // ---- AFS archives (afs.cpp) ----
 
 // afs.ninja: an AFS archive each of whose members is Ninja chunks, each followed by its POF0, read from the member's

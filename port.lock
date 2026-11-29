@@ -855,6 +855,19 @@
       "unit": "psov3/pso/ui/window/TWindowStatus"
     },
     {
+      "address": ".text:0x8028D628",
+      "begin": 863,
+      "blob": "dcc6791828d0e4a3b3036ff8b3f50aa1e508934c",
+      "end": 1822,
+      "file": "override/advance_character_load_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "advance_character_load_buffer__Fll",
+      "text_sha256": "502b835926d27cbfe7076e5ef147d31ebb52ed6194592eb904965af1b8e8cf08",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
+    },
+    {
       "address": ".text:0x803C4A00",
       "begin": 3601,
       "blob": "ca2aa8226c2151e9e98bc80e70a50deb0b3d1e9f",
@@ -931,6 +944,32 @@
       "symbol": "adxb_decode_header",
       "text_sha256": "68b8d495f66ab0f12875172727db8729eeaeb974f65057e3442a5bbd88e489eb",
       "unit": "psov3/pso/audio/AdxBsc"
+    },
+    {
+      "address": ".text:0x8028D840",
+      "begin": 3000,
+      "blob": "dcc6791828d0e4a3b3036ff8b3f50aa1e508934c",
+      "end": 3267,
+      "file": "override/alloc_download_server.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "alloc_download_server__Fv",
+      "text_sha256": "c8dccfb6f6b6f5db692a1f07881462b52b3667d177c1677a95c13c86838e84a1",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
+    },
+    {
+      "address": ".text:0x8028D8B8",
+      "begin": 3453,
+      "blob": "dcc6791828d0e4a3b3036ff8b3f50aa1e508934c",
+      "end": 3640,
+      "file": "override/alloc_quest_download_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "alloc_quest_download_buffer__Fv",
+      "text_sha256": "21c67166267ad3178ce8ee71591ffc962ac7587102ea072db046b85c07139845",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
       "address": ".text:0x803DCD38",
@@ -1919,6 +1958,19 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "712598f524e190d3a6363a705de06f29cd02a18fc2e17a7a78f500278757b6e9",
       "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x8028D738",
+      "begin": 1927,
+      "blob": "dcc6791828d0e4a3b3036ff8b3f50aa1e508934c",
+      "end": 2581,
+      "file": "override/reset_character_load_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "reset_character_load_buffer__Fl",
+      "text_sha256": "629ffe4e31b0d25cf74847bae5d5d6a1e6f5dc14a3adbd93ed46eb9f254bd132",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
       "address": ".text:0x8023FBBC",

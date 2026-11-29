@@ -98,6 +98,9 @@ const std::vector<Rule> table = {
      "a chunk at a time into a motion cell (TWindowSnapShot.cpp:28-36, PlayerActionProvider.cpp:54-99)"},
     {"PlyMotionNpcTown.cpt", convert, "cpt.motion_list", 0, false, 16,
      "the town NPCs' motions, an enciphered motion list (TObjNpcBase.cpp:493)"},
+    {"pl*.nj", convert, "ninja.chunks", 0, false, 16,
+     "a player's part, a body, cap, hair or head, Ninja chunks read into a character's load slot "
+     "(TChCrLoadReq::request_model_loads, TChCrLoadReq.cpp:192-240)"},
     // Compressed data that is not textures; the game reads none of it before the title.
     {"ChatSensor.prs", later, nullptr, 16, false, 13,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},

@@ -261,7 +261,10 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # converts as the console's bytes read (tests/game_ninja.cpp, preburst_ninja_bml_disc), and relocate_data_block_pointers
 # each class's shape samples (preburst_ninja_shapes_disc); formats/afs writes each AFS archive of the disc again to its
 # bytes, and read_ninja_chunk reads the maker's preview samples from the archive the importer converts as the console's
-# bytes read (preburst_ninja_afs_disc). Pioneer 2's scene and collision, which the importer converts, are read by
+# bytes read (preburst_ninja_afs_disc). The players' parts pl*.nj, read by read_ninja_chunk into a character's load
+# slot, with what each class's parts take of the slot (preburst_ninja_parts_disc), and the NJS_OBJECT files, relocated
+# by apply_rel_relocations (preburst_ninja_objects_disc), each as the console's bytes read. Pioneer 2's scene and
+# collision, which the importer converts, are read by
 # SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
 # GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). Its set rows, at the
 # console's stride on the disc, are stepped into the host's by the quest package readers and the decoration loader
@@ -299,6 +302,10 @@ add_test(NAME preburst_ninja_shapes_disc COMMAND preburst_game_test ninja_shapes
                                             "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_afs_disc COMMAND preburst_game_test ninja_afs_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_ninja_parts_disc COMMAND preburst_game_test ninja_parts_disc
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_ninja_objects_disc COMMAND preburst_game_test ninja_objects_disc
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_scene_files COMMAND preburst_game_test scene_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_set_rows COMMAND preburst_game_test set_rows "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
@@ -307,8 +314,8 @@ add_test(NAME preburst_area_scripts COMMAND preburst_game_test area_scripts
 add_test(NAME preburst_motion_files COMMAND preburst_game_test motion_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
-                     preburst_ninja_afs_disc preburst_scene_files preburst_set_rows preburst_area_scripts
-                     preburst_motion_files
+                     preburst_ninja_afs_disc preburst_ninja_parts_disc preburst_ninja_objects_disc
+                     preburst_scene_files preburst_set_rows preburst_area_scripts preburst_motion_files
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)

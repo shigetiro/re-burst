@@ -5,9 +5,10 @@
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, preburst_byte_order), formats (tests/game_formats.cpp,
 // preburst_formats), order (tests/game_order.cpp, preburst_order), heap, the game's operator new and delete on the heap
 // seam (tests/game_heap.cpp, preburst_heap), adx and adx_disc (tests/game_adx.cpp, preburst_adx and preburst_adx_disc),
-// prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc, ninja_shapes_disc and
-// ninja_afs_disc (tests/game_ninja.cpp, preburst_ninja_bml_disc, preburst_ninja_shapes_disc and
-// preburst_ninja_afs_disc), scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows (tests/game_sets.cpp,
+// prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc, ninja_shapes_disc,
+// ninja_afs_disc, ninja_parts_disc and ninja_objects_disc (tests/game_ninja.cpp, preburst_ninja_bml_disc,
+// preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and preburst_ninja_objects_disc),
+// scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows (tests/game_sets.cpp,
 // preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts) and motion_files
 // (tests/game_motions.cpp, preburst_motion_files); the checks named _disc, scene_files, set_rows, area_scripts and
 // motion_files are given the player's disc folder; and the scene's views (tests/game_view.cpp): view_clear_stretch,
@@ -37,6 +38,8 @@ int preburst_check_prs_disc(const char* dir);
 int preburst_check_ninja_bml_disc(const char* dir);
 int preburst_check_ninja_shapes_disc(const char* dir);
 int preburst_check_ninja_afs_disc(const char* dir);
+int preburst_check_ninja_parts_disc(const char* dir);
+int preburst_check_ninja_objects_disc(const char* dir);
 int preburst_check_scene_files(const char* dir);
 int preburst_check_view_clear_stretch();
 int preburst_check_view_scene_before_2d();
@@ -92,6 +95,8 @@ int main(int argc, char** argv) {
         {"ninja_bml_disc", preburst_check_ninja_bml_disc},
         {"ninja_shapes_disc", preburst_check_ninja_shapes_disc},
         {"ninja_afs_disc", preburst_check_ninja_afs_disc},
+        {"ninja_parts_disc", preburst_check_ninja_parts_disc},
+        {"ninja_objects_disc", preburst_check_ninja_objects_disc},
         {"scene_files", preburst_check_scene_files},
         {"set_rows", preburst_check_set_rows},
         {"area_scripts", preburst_check_area_scripts},

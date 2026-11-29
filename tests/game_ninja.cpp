@@ -13,12 +13,16 @@
 #include "types.h"
 #include "pso/render/GinjaMaterialState.h"
 #include "pso/render/TextureLoad.h"
+#include "pso/item/TRelDataFile.h"
 #include "pso/system/AllocatorCallbacks.h"
 #include "pso/system/DataBlockRelocation.h"
+#include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaChunk.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/ui/charcreate/CharacterAppearanceTables.h"
 #include "pso/ui/charcreate/TChCrLoadReq.h"
 #include "walk_roots.h"
+#include "preburst_seam.h"
 
 #include "disc_image.hpp"
 #include "preburst_import.hpp"
@@ -26,6 +30,7 @@
 #include <sonar/fmt/afs/afs.h>
 #include <sonar/kit/ninja/ninja.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -79,7 +84,8 @@ bool same_bits(float a, uint32_t b) { return std::memcmp(&a, &b, sizeof a) == 0;
 // What the whole run read.
 struct Totals {
     size_t archives = 0, members = 0, chunks = 0, nodes = 0, models = 0, lists = 0, list_bytes = 0, textures = 0,
-           motions = 0, rows = 0, keys = 0, shape_files = 0, samples = 0, afs_files = 0, afs_archives = 0;
+           motions = 0, rows = 0, keys = 0, shape_files = 0, samples = 0, afs_files = 0, afs_archives = 0,
+           part_files = 0, object_files = 0;
 };
 Totals totals;
 
@@ -145,6 +151,14 @@ class Compare {
                     object_tree(sample.offset, object, 0);
             }
         }
+    }
+
+    // A relocatable file's root word at the console's offset root, and the host's NJS_OBJECT * read from the host's:
+    // the tree compared.
+    void root_object(uint32_t root, const NJS_OBJECT* host) {
+        const Target object = target_at(root);
+        if (link(object, host, node_bytes, "the root's object"))
+            object_tree(object.offset, host, 0);
     }
 
   private:
@@ -292,9 +306,18 @@ class Compare {
             fail("an NJTL shorter than its NJS_TEXLIST");
             return;
         }
-        const auto& host = *reinterpret_cast<const NJS_TEXLIST*>(host_);
-        const Target list = target_at(0);
-        const uint32_t textures = list.offset, count = be32(console_ + 4);
+        texture_list_at(0, *reinterpret_cast<const NJS_TEXLIST*>(host_));
+    }
+
+  public:
+    // The NJS_TEXLIST at the console's offset at and the host's.
+    void texture_list_at(uint32_t at, const NJS_TEXLIST& host) {
+        if (at > console_size_ || console_size_ - at < 8 || !in_host(&host, sizeof host)) {
+            fail("a texture list past the console's or the host's body");
+            return;
+        }
+        const Target list = target_at(at);
+        const uint32_t textures = list.offset, count = be32(console_ + at + 4);
         if (host.nbTexture != count)
             fail("nbTexture " + std::to_string(host.nbTexture) + ", the console's " + std::to_string(count));
         if (!link(list, host.textures, sizeof(NJS_TEXNAME) * count, "the textures"))
@@ -322,6 +345,7 @@ class Compare {
         }
     }
 
+  private:
     // ---- NMDM ----
 
     void motion() {
@@ -796,5 +820,313 @@ int preburst_check_ninja_afs_disc(const char* dir) {
         fail("no archive of the disc is converted by afs.ninja");
     if (failures != 0)
         std::printf("preburst_ninja_afs_disc: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+namespace {
+
+// The bytes a part takes of a character's load slot: each chunk's size rounded as allocate_bml_chunk advances the
+// arena, ((size >> 5) + 1) << 5 (BmlResource.cpp:119), which advance_character_load_buffer adds to the slot
+// (TChCrLoadGmNjReq.cpp:44, CharacterLoadBuffer.cpp:31-58).
+struct PartBytes {
+    uint32_t console = 0, host = 0;
+};
+
+std::string folded(const char* name) {
+    std::string out(name);
+    for (char& c : out)
+        c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    return out;
+}
+
+// A loose Ninja file as LoadBinModelCallBack reads it (BmlResource.cpp:414-450) into a character's load slot: the
+// console's chunks stepped through by the kit; the host's by read_ninja_chunk from the file's start into the arena,
+// as allocate_bml_chunk reads each (BmlResource.cpp:114-121), while a chunk starts before the file's size; compared
+// one by one, each NJCM passed by the maker's is_node_tree_valid. The slot bytes of each are summed into bytes.
+void compare_part(const uint8_t* c, size_t c_size, const uint8_t* h, size_t h_size, PartBytes& bytes) {
+    // The file as create_named_entry reads it into lobby_download_buffer, alloc(0x40000) (BmlResource.cpp:373, :824).
+    if (h_size > 0x40000)
+        fail("the host's file is " + std::to_string(h_size) + " bytes, past lobby_download_buffer's 0x40000");
+    std::vector<uint64_t> file(h_size / 8 + 1);
+    std::memcpy(file.data(), h, h_size);
+    // The slot, aligned on 32 bytes as alloc's blocks are; twice the console's slot, so an overrun is measured, not
+    // made.
+    std::vector<uint64_t> arena(2 * 0xA000 / 8);
+    const auto* member = reinterpret_cast<const u8*>(file.data());
+    size_t at = 0;
+    u32 offset = 0, arena_offset = 0;
+    while (offset < h_size) {
+        sl_ninja_chunk chunk{}, pof0{};
+        if (at >= c_size || !sl_ninja_chunk_at(c, c_size, at, &chunk) ||
+            !sl_ninja_chunk_at(c, c_size, chunk.next, &pof0)) {
+            fail("the host's file holds a chunk at " + hex(offset) + " past the console's chunks");
+            return;
+        }
+        u32 type = 0, read = 0;
+        if (arena_offset >= 0xA000) {
+            fail("the chunks pass twice the console's slot");
+            return;
+        }
+        void* body =
+            read_ninja_chunk(member, &offset, &type, reinterpret_cast<u8*>(arena.data()) + arena_offset, &read);
+        if (body == nullptr) {
+            fail("read_ninja_chunk refuses the host's chunk");
+            return;
+        }
+        if (type != tag_word(chunk.tag)) {
+            fail("the host's chunk is of type " + hex(type) + ", the console's " + hex(tag_word(chunk.tag)));
+        } else {
+            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c + c_size, body, read).chunk(type);
+            if (type == 0x4E4A434D && is_node_tree_valid(static_cast<NJS_OBJECT*>(body)) == 0)
+                fail("the maker's is_node_tree_valid refuses the host's tree");
+        }
+        arena_offset += ((read >> 5) + 1) << 5;
+        bytes.console += ((chunk.size >> 5) + 1) << 5;
+        ++totals.chunks;
+        at = pof0.next;
+    }
+    bytes.host = arena_offset;
+    if (at != c_size)
+        fail("the console's file holds chunks past the host's, from " + hex(at));
+}
+
+} // namespace
+
+// The players' parts (preburst_ninja_parts_disc): each pl*.nj a row converts by ninja.chunks, laid out for the host by
+// the importer (host_ninja_file) and read as TChCrLoadReq::request_model_loads reads it (TChCrLoadReq.cpp:192-240),
+// compared with the console's bytes as the BMLs' chunks are. Then E6: for each class of class_appearance_table, the
+// most of its slot the parts take, its body, the cap and hair of one index (appearance->hair, both), and its largest
+// head, the indices as bind_model_parts bounds them, counts[4] and counts[3] with 0 taken as 1
+// (TCMCharacter.cpp:320-336). Every advance_character_load_buffer must stay inside the slot of 0xA000
+// (CharacterLoadBuffer.cpp:31-58): an advance whose end reaches the slot's end is refused, and the next part read over
+// the last. Skipped (77) without the disc.
+int preburst_check_ninja_parts_disc(const char* dir) {
+    test = "preburst_ninja_parts_disc";
+    preburst_test::DiscImage disc;
+    std::string why;
+    if (!disc.open(dir, why)) {
+        std::printf("preburst_ninja_parts_disc: %s: skipped\n", why.c_str());
+        return 77;
+    }
+    const AllocatorCallbacks* game_heap = global_allocator;
+    global_allocator = &host_heap;
+    std::map<std::string, PartBytes> parts;
+    for (const std::string& path : disc.files()) {
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
+        if (rule == nullptr || rule->recipe == nullptr || std::strcmp(rule->recipe, "ninja.chunks") != 0)
+            continue;
+        where = path;
+        std::vector<uint8_t> file;
+        if (!disc.read(path.c_str(), file)) {
+            fail("the disc's file cannot be read");
+            continue;
+        }
+        preburst_import::Bytes host_file;
+        if (!preburst_import::host_ninja_file(file.data(), file.size(), host_file, why)) {
+            fail("the importer refuses it: " + why);
+            continue;
+        }
+        PartBytes bytes;
+        compare_part(file.data(), file.size(), host_file.data(), host_file.size(), bytes);
+        parts[folded(path.c_str())] = bytes;
+        ++totals.part_files;
+    }
+    global_allocator = game_heap;
+    // E6, by class.
+    std::set<std::string> reached;
+    const auto part = [&](const char* name, PartBytes& into) {
+        if (name == nullptr)
+            return true;
+        const auto at = parts.find(folded(name));
+        if (at == parts.end()) {
+            fail(std::string("the class names ") + name + ", which no ninja.chunks row converts");
+            return false;
+        }
+        reached.insert(at->first);
+        into.console += at->second.console;
+        into.host += at->second.host;
+        return true;
+    };
+    uint32_t most_console = 0, most_host = 0;
+    for (size_t row = 0; row < sizeof class_appearance_table / sizeof class_appearance_table[0]; ++row) {
+        const CharacterClassAppearance& c = class_appearance_table[row];
+        where = std::string("class ") + std::to_string(row) + " (" + (c.bodyModel != nullptr ? c.bodyModel : "?") + ")";
+        PartBytes body;
+        if (!part(c.bodyModel, body))
+            continue;
+        const s32 hairs = c.counts[4] != 0 ? c.counts[4] : 1;
+        const s32 heads = c.counts[3] != 0 ? c.counts[3] : 1;
+        PartBytes most_pair, most_head;
+        for (s32 i = 0; i < hairs; ++i) {
+            PartBytes pair;
+            part(c.capModels != nullptr ? c.capModels[i] : nullptr, pair);
+            part(c.hairModels != nullptr ? c.hairModels[i] : nullptr, pair);
+            most_pair.console = std::max(most_pair.console, pair.console);
+            most_pair.host = std::max(most_pair.host, pair.host);
+        }
+        for (s32 i = 0; i < heads; ++i) {
+            PartBytes head;
+            part(c.headModels[i], head);
+            most_head.console = std::max(most_head.console, head.console);
+            most_head.host = std::max(most_head.host, head.host);
+        }
+        const uint32_t console = body.console + most_pair.console + most_head.console;
+        const uint32_t host = body.host + most_pair.host + most_head.host;
+        std::printf("preburst_ninja_parts_disc: %s: at most %u bytes of the console's slot of 40960, %u of the "
+                    "host's of %d\n",
+                    where.c_str(), console, host, PREBURST_CHARACTER_SLOT_BYTES);
+        most_console = std::max(most_console, console);
+        most_host = std::max(most_host, host);
+        if (console >= 0xA000)
+            fail("the parts take " + std::to_string(console) + " bytes of the console's slot of 0xA000");
+        if (host >= PREBURST_CHARACTER_SLOT_BYTES)
+            fail("the parts take " + std::to_string(host) + " bytes of the host's slot, PREBURST_CHARACTER_SLOT_BYTES");
+    }
+    where = "the disc";
+    for (const auto& [name, bytes] : parts) {
+        if (reached.count(name) == 0)
+            std::printf("preburst_ninja_parts_disc: %s: no class of class_appearance_table names it\n", name.c_str());
+    }
+    std::printf(
+        "preburst_ninja_parts_disc: %zu parts read by read_ninja_chunk: %zu objects, %zu chunk models, %zu lists "
+        "of %zu bytes, alike on the console and the host; a class's parts take at most %u bytes of a slot on "
+        "the console, of 40960, and %u on the host, of %d\n",
+        totals.part_files, totals.nodes, totals.models, totals.lists, totals.list_bytes, most_console, most_host,
+        PREBURST_CHARACTER_SLOT_BYTES);
+    if (totals.part_files == 0)
+        fail("no file of the disc is converted by ninja.chunks");
+    if (failures != 0)
+        std::printf("preburst_ninja_parts_disc: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+namespace {
+
+// One relocatable NJS_OBJECT file, the console's and the importer's for it: the host's relocated by the game's
+// apply_rel_relocations, as create_named_object relocates it (MallocLoadFilePrc.cpp:1286-1299), into a block of its
+// size aligned as alloc's are, and the root's tree compared with the console's bytes as the BMLs' chunks are.
+void compare_object_file(const std::vector<uint8_t>& file) {
+    preburst_import::Relocatable console;
+    std::string why;
+    if (!preburst_import::read_inline(file.data(), file.size(), Order::console, console, why)) {
+        fail("the console's file cannot be read as relocatable data: " + why);
+        return;
+    }
+    preburst_import::Bytes host_file;
+    if (!preburst_import::host_njs_object(file.data(), file.size(), host_file, why)) {
+        fail("the importer refuses it: " + why);
+        return;
+    }
+    preburst_import::Relocatable host;
+    if (!preburst_import::read_inline(host_file.data(), host_file.size(), Order::host, host, why)) {
+        fail("the host's file cannot be read back: " + why);
+        return;
+    }
+    std::set<uint32_t> zeros;
+    for (const uint64_t slot : console.slots) {
+        if (be32(file.data() + slot) == 0)
+            zeros.insert(static_cast<uint32_t>(slot));
+    }
+    std::vector<uint64_t> buffer(host_file.size() / 8 + 1);
+    std::memcpy(buffer.data(), host_file.data(), host_file.size());
+    TRelDataFile loaded;
+    loaded.data = reinterpret_cast<u8*>(buffer.data());
+    loaded.size = static_cast<s32>(host_file.size());
+    void* root = apply_rel_relocations(&loaded);
+    if (root != loaded.data + host.trailer.root_offset) {
+        fail("apply_rel_relocations's root is not the host trailer's");
+        return;
+    }
+    const auto* object = *static_cast<NJS_OBJECT* const*>(root);
+    Compare compare(file.data(), console.trailer.reloc_offset, file.data() + console.trailer.reloc_offset,
+                    buffer.data(), host.trailer.reloc_offset, std::move(zeros));
+    compare.root_object(console.trailer.root_offset, object);
+    // The texture list no pointer reaches: the console's where the importer finds it, and the host's the first slot
+    // that points below it at whole NJS_TEXNAMEs ending at it, as many as its nbTexture counts.
+    const uint32_t list =
+        preburst_import::leading_texture_list(file.data(), console.trailer.reloc_offset, console.slots);
+    if (list == 0) {
+        fail("no texture list before the tree");
+    } else {
+        const auto* base = reinterpret_cast<const uint8_t*>(buffer.data());
+        const NJS_TEXLIST* found = nullptr;
+        for (const uint64_t slot : host.slots) {
+            if (slot + sizeof(NJS_TEXLIST) > host.trailer.reloc_offset)
+                break;
+            const auto& candidate = *reinterpret_cast<const NJS_TEXLIST*>(base + slot);
+            const auto* names = reinterpret_cast<const uint8_t*>(candidate.textures);
+            if (names >= base && names < base + slot &&
+                static_cast<size_t>(base + slot - names) == sizeof(NJS_TEXNAME) * candidate.nbTexture) {
+                found = &candidate;
+                break;
+            }
+        }
+        if (found == nullptr)
+            fail("no texture list in the host's file");
+        else
+            compare.texture_list_at(list, *found);
+    }
+    ++totals.object_files;
+}
+
+} // namespace
+
+// The relocatable NJS_OBJECT files (preburst_ninja_objects_disc): each file and each GSL member a row converts by
+// rel.njs_object, Effect_nt.rel and the town NPCs' npc_*_data.rel in gsl_city.gsl, laid out for the host by the
+// importer (host_njs_object), relocated as create_named_object relocates it, and its root's tree, which
+// draw_chunk_object draws (TEffClitical.cpp:53, TObjNpcBase.cpp:419), compared with the console's bytes. Skipped (77)
+// without the disc.
+int preburst_check_ninja_objects_disc(const char* dir) {
+    test = "preburst_ninja_objects_disc";
+    preburst_test::DiscImage disc;
+    std::string why;
+    if (!disc.open(dir, why)) {
+        std::printf("preburst_ninja_objects_disc: %s: skipped\n", why.c_str());
+        return 77;
+    }
+    const auto converts = [](const std::string& path) {
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
+        return rule != nullptr && rule->kind == preburst_import::Kind::convert && rule->recipe != nullptr &&
+               std::strcmp(rule->recipe, "rel.njs_object") == 0;
+    };
+    size_t members = 0;
+    for (const std::string& path : disc.files()) {
+        const bool archive = path.size() > 4 && folded(path.c_str()).compare(path.size() - 4, 4, ".gsl") == 0;
+        if (!archive && !converts(path))
+            continue;
+        where = path;
+        std::vector<uint8_t> file;
+        if (!disc.read(path.c_str(), file)) {
+            fail("the disc's file cannot be read");
+            continue;
+        }
+        if (!archive) {
+            compare_object_file(file);
+            continue;
+        }
+        preburst_import::Gsl gsl;
+        if (!preburst_import::read_gsl(file.data(), file.size(), Order::console, gsl, why)) {
+            fail("the disc's archive cannot be read: " + why);
+            continue;
+        }
+        for (const preburst_import::GslMember& member : gsl.members) {
+            const std::string member_path = preburst_import::gsl_member_path(path.c_str(), member);
+            if (!converts(member_path))
+                continue;
+            where = member_path;
+            compare_object_file(member.data);
+            ++members;
+        }
+    }
+    where = "the disc";
+    std::printf("preburst_ninja_objects_disc: %zu files, %zu of them GSL members, read by apply_rel_relocations: %zu "
+                "objects, %zu chunk models, %zu lists of %zu bytes and %zu textures, alike on the console and the "
+                "host\n",
+                totals.object_files, members, totals.nodes, totals.models, totals.lists, totals.list_bytes,
+                totals.textures);
+    if (totals.object_files == 0 || members == 0)
+        fail("no file or GSL member of the disc is converted by rel.njs_object");
+    if (failures != 0)
+        std::printf("preburst_ninja_objects_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

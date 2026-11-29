@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The converters, by recipe: each convert row of the rules (rules.cpp) names one, and each lands as a source file of
-// its own, which sets its convert here. One waits for a later step: the Ninja objects for step 17, which compiles
-// Ninja's models into core models at import. Until then an import fails on its files, naming the converter, unless it
-// is told to leave them out (Options::leave_out_unconverted, `--leave-out-unconverted`). The game boots to the title
-// and runs the character maker without them: it opens Effect_nt.rel at the boot but draws it only in a battle
-// (TEffClitical.cpp:53).
+// its own, which sets its convert here. A converter may wait for a later step, with no convert and what it waits for
+// named; an import then fails on its files, naming the converter, unless it is told to leave them out
+// (Options::leave_out_unconverted, `--leave-out-unconverted`). None waits now: rel.njs_object lays out its trees for
+// the host, and step 17b adds the compile of the models it lays out.
 #include "preburst_import.hpp"
 
 #include <cstring>
@@ -13,10 +12,9 @@ namespace preburst_import {
 
 namespace {
 
-constexpr char ninja_models[] = "step 17, which compiles Ninja's models into core models at import";
-
 const std::vector<Converter> table = {
-    {"rel.njs_object", 1, nullptr, Inputs::file, ninja_models, nullptr},
+    {"rel.njs_object", 1, convert_njs_object, Inputs::file, nullptr, host_njs_object},
+    {"ninja.chunks", 1, convert_ninja_file, Inputs::file, nullptr, host_ninja_file},
     {"cpt.player_level_table", 1, convert_player_level_table, Inputs::file, nullptr, nullptr},
     {"text.pr2", 1, convert_text_data, Inputs::text_pair, nullptr, nullptr},
     {"text.pr3", 1, convert_text_table, Inputs::text_pair, nullptr, nullptr},

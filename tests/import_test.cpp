@@ -403,21 +403,23 @@ void rows_and_registry() {
     CHECK(find_converter("text.pr2")->inputs == Inputs::text_pair);
     CHECK(find_converter("text.pr3")->inputs == Inputs::text_pair);
     CHECK(find_converter("table.particle_param")->inputs == Inputs::file);
-    // The converter that waits for a later step: the Ninja objects of a .rel.
+    // No converter waits for a later step: rel.njs_object lays out its trees, and step 17b compiles them.
     std::set<std::string> waiting;
     for (const Converter& converter : converters()) {
         if (converter.convert == nullptr)
             waiting.insert(converter.recipe);
     }
-    CHECK(waiting == std::set<std::string>({"rel.njs_object"}));
+    CHECK(waiting.empty());
+    CHECK(find_converter("rel.njs_object")->convert == convert_njs_object);
+    CHECK(find_converter("ninja.chunks")->convert == convert_ninja_file);
     CHECK(find_converter("bml.ninja")->convert == convert_bml_ninja);
     CHECK(find_converter("bml-sector.ninja")->convert == convert_bml_sector_ninja);
     CHECK(find_converter("rel.shape_samples")->convert == convert_shape_samples);
     CHECK(find_converter("afs.ninja")->convert == convert_afs_ninja);
     // A converter of files alone converts a GSL's members, by its host function.
-    for (const char* recipe :
-         {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
-          "table.texture_animation", "table.room_visibility", "table.material_info", "rel.set_data_table"})
+    for (const char* recipe : {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene",
+                               "rel.collision", "table.texture_animation", "table.room_visibility",
+                               "table.material_info", "rel.set_data_table", "rel.njs_object", "ninja.chunks"})
         CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
     CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
@@ -1319,8 +1321,8 @@ const char* const boot_and_title[] = {
     "*_eng.prs",
     "title.adx",
     "sys/boot.bin",
+    "Effect_nt.rel",
 };
-const char* const waiting_for_later_steps[] = {"Effect_nt.rel"};
 
 // Whether the package holds a file the row decides.
 bool in_package(const Rule& rule) {
@@ -1394,7 +1396,7 @@ int rules_mode() {
         CHECK((own.crc == 0) == (own.size > integrity_crc_limit));
     }
 
-    // The boot's and the title's files are in the package, but the two that wait for later steps.
+    // The boot's and the title's files are in the package.
     for (const char* pattern : boot_and_title) {
         size_t found = 0;
         for (const ReleaseFile& file : files) {
@@ -1410,17 +1412,6 @@ int rules_mode() {
         if (found == 0)
             note(std::string(pattern) + " names no file of the release");
     }
-    size_t waiting = 0;
-    for (const char* pattern : waiting_for_later_steps) {
-        for (const ReleaseFile& file : files) {
-            if (!glob_match(pattern, file.path.c_str()))
-                continue;
-            ++waiting;
-            const Rule* rule = match(file.path.c_str());
-            CHECK(rule != nullptr && rule->kind == Kind::convert && !in_package(*rule));
-        }
-    }
-    CHECK(waiting == 1);
     return 0;
 }
 
@@ -1581,12 +1572,6 @@ void boot_and_title_files(const Package& package) {
         }
     }
     CHECK(package.has(integrity_path));
-    for (const char* pattern : waiting_for_later_steps) {
-        for (const ReleaseFile& file : release_files()) {
-            if (glob_match(pattern, file.path.c_str()))
-                CHECK(!package.has(package_path(file.path)));
-        }
-    }
 }
 
 void converted_tables(const Package& package, const Source& source) {
@@ -1816,32 +1801,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         }
         listing_is_release(source);
 
-        // Without the option, the import fails on each file whose converter waits, naming its recipe.
-        const std::string refused_package = (work / "refused.pkg").string();
-        const std::string refused_cache = (work / "refused-cache").string();
-        Options options;
-        options.source = image_path.c_str();
-        options.package = refused_package.c_str();
-        options.cache = refused_cache.c_str();
-        {
-            Log log(work / "refused.log");
-            options.log = log.file();
-            CHECK(!run_import(options).ok);
-            const std::string text = log.text();
-            for (const Converter& converter : converters()) {
-                if (converter.convert == nullptr)
-                    CHECK(contains(text, std::string("its converter, ") + converter.recipe + ", is not written yet"));
-            }
-            CHECK(contains(text,
-                           "preburst-import: Effect_nt.rel: its converter, rel.njs_object, is not written yet; it "
-                           "waits for step 17, which compiles Ninja's models into core models at import "
-                           "(--leave-out-unconverted"));
-            CHECK(!fs::exists(refused_package));
-        }
-
-        // With it, twice: the second run converts nothing and writes the same bytes. The first converts each
-        // recipe's distinct inputs once, as sonar::import keys its cache by a conversion's recipe and bytes, not its
-        // path: 20 of the particleentry*.dat files are one file's bytes and three another's.
+        // Twice, without --leave-out-unconverted, as no converter waits: the second run converts nothing and writes
+        // the same bytes. The first converts each recipe's distinct inputs once, as sonar::import keys its cache by a
+        // conversion's recipe and bytes, not its path: 20 of the particleentry*.dat files are one file's bytes and
+        // three another's.
         size_t copies = 0;
         std::set<std::pair<std::string, std::string>> distinct;
         for (const ReleaseFile& file : release_files()) {
@@ -1852,26 +1815,27 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 227);
+        CHECK(converts == 426);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
-        options.leave_out_unconverted = true;
+        Options options;
+        options.source = image_path.c_str();
         options.cache = cache.c_str();
         options.package = first.c_str();
         Log first_log(work / "first.log");
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 393 - converts);
-        CHECK(a.unconverted == 1);
+        CHECK(a.stats.converted == converts && a.stats.reused == 592 - converts);
+        CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 393);
-        if (a.stats.converted != converts || a.unconverted != 1 || a.copied != copies)
+        CHECK(a.stats.entries == copies + 592);
+        if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
                  std::to_string(a.copied) + " copied of " + std::to_string(copies) + ", " +
                  std::to_string(a.stats.entries) + " entries");
-        CHECK(contains(first_log.text(), "1 left out for want of its converter (--leave-out-unconverted)"));
+        CHECK(!contains(first_log.text(), "--leave-out-unconverted"));
         if (!a.ok)
             note(first_log.text());
         options.package = second.c_str();
@@ -1880,7 +1844,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 393 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 592 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

@@ -243,6 +243,7 @@ struct NinjaWalked {
     Bytes data;
     std::vector<uint64_t> slots;
     uint64_t root = 0;
+    size_t align = 1; // the largest alignment of its objects
 };
 
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
@@ -292,6 +293,7 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
     out.data.assign(host, host + walked.host_size);
     out.slots.assign(walked.slots, walked.slots + walked.slot_count);
     out.root = walked.root;
+    out.align = walked.host_align;
     // The walker swapped each list's words as words of one size. The kit puts each chunk in the host's order by its
     // own layout instead, from the console's bytes, as the game's dispatchers and the maker's blend read them.
     uint64_t end = 0;
@@ -507,6 +509,141 @@ bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::strin
                         out, error);
 }
 
+bool host_ninja_file(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    // LoadBinModelCallBack reads chunks from the file's start while one starts before its size (BmlResource.cpp:
+    // 414-450), so every chunk to the file's end is laid out, and a file with bytes after its last POF0 is refused by
+    // host_chunk.
+    NinjaChunks chunks;
+    if (size == 0) {
+        error = "an empty file, where the game reads a model";
+        return false;
+    }
+    if (!host_ninja_chunks(file, size, size, SIZE_MAX, chunks, error))
+        return false;
+    out = std::move(chunks.data);
+    return true;
+}
+
+uint32_t leading_texture_list(const uint8_t* data, uint32_t size, const std::vector<uint64_t>& slots) {
+    const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
+    for (const uint64_t slot : slots) {
+        if (slot + 8 > size)
+            break;
+        const uint32_t names = load32(data + slot, Order::console);
+        const uint32_t count = load32(data + slot + 4, Order::console);
+        if (names >= slot || (slot - names) % 0xC != 0 || (slot - names) / 0xC != count)
+            continue;
+        bool named = true;
+        for (uint32_t i = 0; i < count && named; ++i)
+            named = listed(names + uint64_t{i} * 0xC);
+        if (named)
+            return static_cast<uint32_t>(slot);
+    }
+    return 0;
+}
+
+namespace {
+
+// The console's data from `from` to `to` as a region of its own: each slot between them and each of their words less
+// `from`, which every one of them points at or past. false, with error set, for a slot that points below it.
+bool cut_region(const uint8_t* data, uint32_t from, uint32_t to, const std::vector<uint64_t>& slots, Bytes& region,
+                std::vector<uint32_t>& region_slots, std::string& error) {
+    region.assign(data + from, data + to);
+    region_slots.clear();
+    for (const uint64_t slot : slots) {
+        if (slot < from || slot >= to)
+            continue;
+        const uint32_t word = load32(data + slot, Order::console);
+        if (word < from || word >= to) {
+            error = "the pointer at " + hex(slot) + " points at " + hex(word) + ", outside its part " + hex(from) +
+                    " to " + hex(to);
+            return false;
+        }
+        store32(region.data() + (slot - from), word - from, Order::console);
+        region_slots.push_back(static_cast<uint32_t>(slot - from));
+    }
+    return true;
+}
+
+// A host walk's bytes appended to `to` at the walk's alignment: its slots and the pointers in them moved by where it
+// lands. Returns its offset in `to`.
+uint64_t append_walked(NinjaWalked& to, const NinjaWalked& part) {
+    const size_t at = (to.data.size() + part.align - 1) / part.align * part.align;
+    to.data.resize(at, 0);
+    to.data.insert(to.data.end(), part.data.begin(), part.data.end());
+    to.align = std::max(to.align, part.align);
+    for (const uint64_t slot : part.slots) {
+        uintptr_t pointer;
+        std::memcpy(&pointer, to.data.data() + at + slot, sizeof pointer);
+        pointer += at;
+        std::memcpy(to.data.data() + at + slot, &pointer, sizeof pointer);
+        to.slots.push_back(at + slot);
+    }
+    return at;
+}
+
+} // namespace
+
+bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    Relocatable table;
+    if (!read_inline(file, size, Order::console, table, error))
+        return false;
+    // The root is the word create_named_object's caller reads as its NJS_OBJECT* (TObjNpcHHM00, `model =
+    // *model_object`; TEffClitical.cpp:53, `draw_chunk_object(*effect_rel)`).
+    const uint32_t root = table.trailer.root_offset;
+    const uint32_t data_size = table.trailer.reloc_offset;
+    if (!std::binary_search(table.slots.begin(), table.slots.end(), uint64_t{root})) {
+        error = "a root at " + hex(root) + " that is not a pointer, where the game reads an NJS_OBJECT*";
+        return false;
+    }
+    constexpr sl_schema_target object_pointer = target_of(SL_SCHEMA_TARGET_PTR, nullptr, 1, &object_root);
+    // Every file on the disc holds a texture list no pointer reaches before its tree: the list and its names are laid
+    // out by a walk of their own, from the list, and the tree by a second from the root, each over its own part.
+    const uint32_t list = leading_texture_list(file, data_size, table.slots);
+    const uint32_t split = list == 0 ? 0 : list + 8;
+    if (split > root) {
+        error = "a texture list at " + hex(list) + " that does not end before the root at " + hex(root);
+        return false;
+    }
+    NinjaWalked walked;
+    std::string why;
+    if (split != 0) {
+        Bytes part;
+        std::vector<uint32_t> slots;
+        if (!cut_region(file, 0, split, table.slots, part, slots, error))
+            return false;
+        if (!ninja_walk(part.data(), part.size(), slots, list, texture_list_root, nullptr, false, 0, walked, why)) {
+            error = "the texture list's " + why;
+            return false;
+        }
+    }
+    // The tree's part ends with the root's word, zeros to the data's end after it (the table's 32 bytes), as a part
+    // that starts past 0 cannot pad to.
+    for (uint32_t at = root + 4; at < data_size; ++at) {
+        if (file[at] != 0) {
+            error = "bytes after the root's word at " + hex(root);
+            return false;
+        }
+    }
+    if (table.slots.back() > root) {
+        error = "a pointer at " + hex(table.slots.back()) + ", after the root's word at " + hex(root);
+        return false;
+    }
+    Bytes part;
+    std::vector<uint32_t> slots;
+    if (!cut_region(file, split, root + 4, table.slots, part, slots, error))
+        return false;
+    NinjaWalked tree;
+    if (!ninja_walk(part.data(), part.size(), slots, root - split, object_pointer, nullptr, false, 0, tree, why)) {
+        error = "the object's " + why;
+        return false;
+    }
+    walked.root = append_walked(walked, tree) + tree.root;
+    // create_named_object reads the file into a buffer of its size (MallocLoadFilePrc.cpp:1286).
+    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                        out, error);
+}
+
 namespace {
 
 // The checks the walk cannot make on a scene, on its console bytes before it: an "fmt1" root, the only format a floor
@@ -712,6 +849,22 @@ sl_result convert_shape_samples(void* user, const void* const* inputs, const siz
     Bytes host;
     std::string error;
     if (!host_shape_samples(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+sl_result convert_ninja_file(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_ninja_file(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+sl_result convert_njs_object(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_njs_object(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

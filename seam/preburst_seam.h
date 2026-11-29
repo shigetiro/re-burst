@@ -219,6 +219,14 @@ void preburst_set_rows_step(void* host, const void* console, int32_t count, int3
 // (importer/walk.cpp, host_set_data_table): the largest of the release's five is 12,256 bytes (preburst_scene_files).
 #define PREBURST_SET_DATA_TABLE_BYTES 0x3000
 
+// --- The character arena (override/advance_character_load_buffer.cpp and three more) ---------------------------------
+
+// The bytes of each of the character arena's slots, the console's 0xA000 (CharacterLoadBuffer.cpp:37-117) widened for
+// the host's in-game parts, pl*.nj, whose pointers the importer widens (importer/ninja.cpp, host_ninja_file): the
+// most a class's body, cap, hair and head take on the host is 41,568 bytes, plK's, past the console's 40,960
+// (preburst_ninja_parts_disc, step 16b's E6).
+#define PREBURST_CHARACTER_SLOT_BYTES 0xB000
+
 // --- MusyX's sound groups (seam/musyx.c) --------------------------------------------------------------------------
 
 // The game's sndPushGroup of a group in the console's form, with the sizes of its project, sample directory and pool:
