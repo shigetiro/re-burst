@@ -66,6 +66,12 @@
       "original": "include/pso/system/scene/TScene.h"
     },
     {
+      "base": "f72da193b2b0dd8dbe50cd534bb9d9cb37c16227",
+      "file": "include/pso/ui/window/TWindowFukidasi.h",
+      "kind": "portability",
+      "original": "include/pso/ui/window/TWindowFukidasi.h"
+    },
+    {
       "base": "e109afd32bbe57090cbbdbbdae748105115797d0",
       "file": "include/pso/ui/window/WindowLayoutRecord.h",
       "kind": "portability",
