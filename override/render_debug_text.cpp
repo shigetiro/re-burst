@@ -1,8 +1,8 @@
 // sonar-override: psov3 .text:0x803D85D8 seam
 // The debug text, drawn for the draws (seam/screen.c): the game's font, projection, matrix, stage and blend handed
 // over as it sets them in GX, the projection kept in GX's state as well, which GXGetProjectionv reads, and each
-// record's quads as it writes them. Its texture matrix scales the coordinates' halves (GX_S16 with one fraction bit)
-// by 1/128, so a coordinate is the game's over 256.
+// record's quads as it writes them, marked as text (preburst_draw_text). Its texture matrix scales the coordinates'
+// halves (GX_S16 with one fraction bit) by 1/128, so a coordinate is the game's over 256.
 #include "preburst_seam.h"
 
 void render_debug_text(u32 enabled) {
@@ -20,6 +20,7 @@ void render_debug_text(u32 enabled) {
     preburst_draw_textured(GX_TRUE);
     preburst_draw_blend(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     if (enabled == 1) {
+        preburst_draw_text(1);
         for (r = debug_text_records; r != debug_text_record_cursor; r++) {
             u32 color;
             s32 len;
@@ -49,6 +50,7 @@ void render_debug_text(u32 enabled) {
             }
             preburst_screen_end();
         }
+        preburst_draw_text(0);
     }
     debug_text_record_cursor = debug_text_records;
     debug_text_pool_cursor = debug_text_pool;

@@ -55,7 +55,7 @@ static sl_ninja_screen_vertex* vertices; // the open draw's, and room for the la
 static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
-static uint64_t dropped, untextured;
+static uint64_t dropped, untextured, text;
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 
@@ -108,6 +108,8 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
 }
 
 void preburst_draw_textured(int32_t on) { textured = on != 0; }
+
+void preburst_draw_text(int32_t on) { state.text = on != 0; }
 
 // --- The draws ----------------------------------------------------------------------------------------------------
 
@@ -182,6 +184,8 @@ void preburst_screen_end(void) {
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
             SL_WARN("preburst.screen", "a draw of %u vertices is dropped: %s", count, sl_result_string(result));
+    } else if (state.text) {
+        text++;
     }
 }
 
@@ -194,6 +198,7 @@ void preburst_screen_get_counts(preburst_screen_counts* out) {
     sl_ninja_screen_stats stats = {SL_SIZE(sl_ninja_screen_stats)};
     (void)sl_ninja_screen_get_stats(screen, &stats);
     *out = (preburst_screen_counts){.draws = stats.draws,
+                                    .text = text,
                                     .dropped = dropped,
                                     .refused = stats.refused,
                                     .runs = stats.runs,

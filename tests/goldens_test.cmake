@@ -8,6 +8,12 @@
 # and each scene's picture must be the same in both runs, byte for byte, and must not be one color, the frame's clear
 # alone, as each scene holds the game's text or pictures.
 #
+# With -DDISPLAY=<width>x<height> -DREFERENCE=<dir> -DSL_CAPTURE=<sl-capture> it runs once, at a display of that size,
+# 480 high and wider than the console's 640 (--display), and each scene's picture, the game's 640 in its middle, must be
+# REFERENCE's, a run at the console's size, within sl-capture compare's threshold of 8 on every pixel, and the columns
+# added beside it one color, the frame's clear: core maps the game's columns onto the wider frame in floats, which
+# moves an edge's coverage by a few levels, so the middle is not the same byte for byte.
+#
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
@@ -38,14 +44,31 @@ foreach(line IN LISTS lines)
 endforeach()
 list(LENGTH scenes wanted)
 
-foreach(run IN ITEMS 1 2)
+set(width 640)
+set(runs 1 2)
+set(display "")
+if(NOT "${DISPLAY}" STREQUAL "")
+    foreach(variable IN ITEMS REFERENCE SL_CAPTURE)
+        if("${${variable}}" STREQUAL "")
+            message(FATAL_ERROR "${NAME}: DISPLAY needs ${variable}")
+        endif()
+    endforeach()
+    if(NOT DISPLAY MATCHES "^([0-9]+)x480$" OR CMAKE_MATCH_1 LESS_EQUAL 640)
+        message(FATAL_ERROR "${NAME}: DISPLAY ${DISPLAY} is not wider than 640 and 480 high")
+    endif()
+    set(width ${CMAKE_MATCH_1})
+    set(runs 1)
+    set(display --display "${DISPLAY}")
+endif()
+
+foreach(run IN LISTS runs)
     set(dir "${OUT_DIR}/run${run}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}")
     string(TIMESTAMP started "%s")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy
                             "VK_DRIVER_FILES=${LAVAPIPE_ICD}" "${PREBURST_PORT}" --package "${PACKAGE}" --headless
-                            --ticks "${TICKS}" --input-script "${SCRIPT}" --goldens "${SCENES}" "${dir}"
+                            --ticks "${TICKS}" --input-script "${SCRIPT}" --goldens "${SCENES}" "${dir}" ${display}
                     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 900)
     string(TIMESTAMP ended "%s")
     math(EXPR seconds "${ended} - ${started}")
@@ -61,30 +84,54 @@ foreach(run IN ITEMS 1 2)
     endif()
 endforeach()
 
-# Each picture: a P6 640 x 480 PPM, whose 15-byte header is "P6\n640 480\n255\n", the same in both runs and not its
-# first pixel's color throughout.
+# Each picture: a P6 PPM <width> x 480, its header "P6\n<width> 480\n255\n", the same in each run and not its first
+# pixel's color throughout.
+string(HEX "P6\n${width} 480\n255\n" header_wanted)
+string(LENGTH "${header_wanted}" header_digits)
+math(EXPR header_bytes "${header_digits} / 2")
+math(EXPR pixel_count "${width} * 480")
 foreach(scene IN LISTS scenes)
-    set(first "${OUT_DIR}/run1/${scene}.ppm")
-    set(second "${OUT_DIR}/run2/${scene}.ppm")
-    foreach(picture IN ITEMS "${first}" "${second}")
+    set(pictures "")
+    foreach(run IN LISTS runs)
+        set(picture "${OUT_DIR}/run${run}/${scene}.ppm")
         if(NOT EXISTS "${picture}")
             message(FATAL_ERROR "${NAME}: no picture at ${picture}")
         endif()
+        list(APPEND pictures "${picture}")
     endforeach()
+    list(GET pictures 0 first)
     file(SHA256 "${first}" hash1)
-    file(SHA256 "${second}" hash2)
-    if(NOT hash1 STREQUAL hash2)
-        message(FATAL_ERROR "${NAME}: ${scene}'s pictures differ between the runs:\n${first}\n${second}")
+    foreach(picture IN LISTS pictures)
+        file(SHA256 "${picture}" hash)
+        if(NOT hash STREQUAL hash1)
+            message(FATAL_ERROR "${NAME}: ${scene}'s pictures differ between the runs:\n${first}\n${picture}")
+        endif()
+    endforeach()
+    file(READ "${first}" header LIMIT ${header_bytes} HEX)
+    if(NOT header STREQUAL header_wanted)
+        message(FATAL_ERROR "${NAME}: ${scene}'s picture is not a ${width} x 480 P6 PPM: ${first}")
     endif()
-    file(READ "${first}" header LIMIT 15 HEX)
-    if(NOT header STREQUAL "50360a363430203438300a3235350a")
-        message(FATAL_ERROR "${NAME}: ${scene}'s picture is not a 640 x 480 P6 PPM: ${first}")
-    endif()
-    file(READ "${first}" pixels OFFSET 15 HEX)
+    file(READ "${first}" pixels OFFSET ${header_bytes} HEX)
     string(SUBSTRING "${pixels}" 0 6 pixel)
-    string(REPEAT "${pixel}" 307200 cleared)
+    string(REPEAT "${pixel}" ${pixel_count} cleared)
     if(pixels STREQUAL cleared)
         message(FATAL_ERROR "${NAME}: ${scene}'s picture is one color, ${pixel}, the clear alone: ${first}")
     endif()
     message("${scene}: ${hash1}")
 endforeach()
+
+# The wider display's pictures against the console's size's: the middle within the threshold, the sides one color.
+if(NOT "${DISPLAY}" STREQUAL "")
+    if(NOT EXISTS "${SL_CAPTURE}")
+        message(FATAL_ERROR "${NAME}: ${SL_CAPTURE} is not built")
+    endif()
+    math(EXPR added "${width} - 640")
+    execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1" --scenes
+                            "${SCENES}" --added ${added} --threshold 8 --share 0 --uniform-sides
+                    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+    message("${output}${errors}")
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "${NAME}: the pictures at ${DISPLAY} are not ${REFERENCE}'s in their middle, with sides of "
+                            "one color")
+    endif()
+endif()

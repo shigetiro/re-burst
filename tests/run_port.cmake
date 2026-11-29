@@ -8,10 +8,10 @@
 # line, and sets <line> to it, <card> to the card line and <errors> to the run's stderr.
 #
 # PREBURST_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5
-# the draws, 6 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake keeps nine, 7 the
-# phases and 8 the hash.
+# the draws, 6 the text draws, 7 the counts "dropped <n> refused <n> untextured <n> stale <n>" as one group, since CMake
+# keeps nine, 8 the phases and 9 the hash.
 string(CONCAT PREBURST_LINE "preburst: ticks ([0-9]+) frames ([0-9]+) audio ([0-9]+) loud ([0-9]+) draws ([0-9]+) "
-                       "(dropped [0-9]+ refused [0-9]+ untextured [0-9]+ stale [0-9]+) phases ([-+0-9 ]+) "
+                       "text ([0-9]+) (dropped [0-9]+ refused [0-9]+ untextured [0-9]+ stale [0-9]+) phases ([-+0-9 ]+) "
                        "hash ([0-9a-f]+)")
 
 function(preburst_run_headless test run ticks line card errors)
@@ -48,8 +48,8 @@ function(preburst_check_line test line)
     string(REGEX MATCH "${PREBURST_LINE}" matched "${line}")
     set(loud "${CMAKE_MATCH_4}")
     set(draws "${CMAKE_MATCH_5}")
-    set(counts "${CMAKE_MATCH_6}")
-    string(REPLACE " " ";" phases "${CMAKE_MATCH_7}")
+    set(counts "${CMAKE_MATCH_7}")
+    string(REPLACE " " ";" phases "${CMAKE_MATCH_8}")
     set(wanted ${ARGN})
     foreach(phase IN LISTS phases)
         list(LENGTH wanted left)

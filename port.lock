@@ -1037,6 +1037,32 @@
       "unit": "psov3/pso/ui/LoadingInfoIcon"
     },
     {
+      "address": ".text:0x8014556C",
+      "begin": 10607,
+      "blob": "d5db03c963884317bb45c4ee951bee8729529e12",
+      "end": 11882,
+      "file": "override/draw_menu_font_string.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/font/TNECFontEORFunction.cpp",
+      "symbol": "draw_menu_font_string__FPCclUlfff",
+      "text_sha256": "4c115cf575f146c2d72d4a547d71b0d07b27bbd6b7f06f14bc83ef302b508459",
+      "unit": "psov3/pso/ui/font/TNECFontEORFunction"
+    },
+    {
+      "address": ".text:0x800FBEA8",
+      "begin": 1606,
+      "blob": "001ee1159d8d2a9c69ae730310622871dd82600f",
+      "end": 2260,
+      "file": "override/draw_number_digits.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/SmallFontText.cpp",
+      "symbol": "draw_number_digits__FUlsUsfff",
+      "text_sha256": "0d767f2f6b950721bf30e1c130f21dbe1f8c6e4d86ae892acbc24e508e6afa0b",
+      "unit": "psov3/pso/ui/window/SmallFontText"
+    },
+    {
       "address": ".text:0x801E35C4",
       "begin": 6574,
       "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
@@ -1115,6 +1141,32 @@
       "unit": "psov3/pso/render/TexturedVertexDraw"
     },
     {
+      "address": ".text:0x8024FBB0",
+      "begin": 924,
+      "blob": "a9492d42d0a5d368598264d1b7ea74782c290f99",
+      "end": 2330,
+      "file": "override/draw_small_font_string_clipped.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowTextDraw.cpp",
+      "symbol": "draw_small_font_string_clipped__FPfPCcUlf",
+      "text_sha256": "c2a19bd2f72c86ff4c39e863c45f6015ea3d6c1fe3270134ce0f921587c1b051",
+      "unit": "psov3/pso/ui/window/WindowTextDraw"
+    },
+    {
+      "address": ".text:0x800FBFD8",
+      "begin": 2262,
+      "blob": "001ee1159d8d2a9c69ae730310622871dd82600f",
+      "end": 2865,
+      "file": "override/draw_small_font_text.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/SmallFontText.cpp",
+      "symbol": "draw_small_font_text__FUlPCcfff",
+      "text_sha256": "6c8682e1d5263e9ae8f86965718fd014aee3657f7622de4e06364352a290085b",
+      "unit": "psov3/pso/ui/window/SmallFontText"
+    },
+    {
       "address": ".text:0x803DEECC",
       "begin": 946,
       "blob": "9bdb7789115db27aedbba69219185df500768874",
@@ -1126,6 +1178,19 @@
       "symbol": "draw_textured_quad_at_depth",
       "text_sha256": "93305b895f34425c1fdcc9f98166a588b0533eaa9a4ddb7473a684e9fab4a5d5",
       "unit": "psov3/pso/ui/window/ScreenQuadDraw"
+    },
+    {
+      "address": ".text:0x8024FD8C",
+      "begin": 2332,
+      "blob": "a9492d42d0a5d368598264d1b7ea74782c290f99",
+      "end": 5107,
+      "file": "override/draw_window_text.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowTextDraw.cpp",
+      "symbol": "draw_window_text__FPfPCcllf",
+      "text_sha256": "cf5a7a4c6186ab2d6dd6880087d891799561fb214424576121590492eb00751f",
+      "unit": "psov3/pso/ui/window/WindowTextDraw"
     },
     {
       "address": ".text:0x803D9C98",

@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 76fd35a3ad53c6346d3ffdbd0d8d50024d93fda1
+    GIT_TAG d22e598109787789f7b6ea9ef74982f10950c21c
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -147,7 +147,8 @@ add_test(NAME preburst_goldens
                  "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens.scenes"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/goldens" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
-set_tests_properties(preburst_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_goldens: skipped, " TIMEOUT 1800)
+set_tests_properties(preburst_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_goldens: skipped, " TIMEOUT 1800
+                                                 FIXTURES_SETUP preburst_goldens_4x3)
 # The menus' goldens: the same, with tests/menus_input.txt's presses past the title through the character maker:
 # tests/menus.scenes's title menu, game mode, character select, the maker's pages, its confirmation and the episode
 # select.
@@ -158,9 +159,40 @@ add_test(NAME preburst_menus
                  "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/menus.scenes"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/menus" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
-set_tests_properties(preburst_menus PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_menus: skipped, " TIMEOUT 1800)
+set_tests_properties(preburst_menus PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_menus: skipped, " TIMEOUT 1800
+                                               FIXTURES_SETUP preburst_menus_4x3)
+# The same scenes once on a wider display, 480 high: the title's at 16:9 (854), the menus' at 21:9 (1120), each the
+# runs above in its middle within sl-capture compare's threshold of 8, the columns beside it one color, the clear.
+if(TARGET sl-capture)
+    # sonarlib's subdirectory builds its tools only as another target's dependency, so the build makes the one the wide
+    # tests run.
+    add_custom_target(preburst_test_tools ALL)
+    add_dependencies(preburst_test_tools sl-capture)
+    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100" "menus;21x9;1120;menus_input.txt;3200")
+        list(GET wide 0 run)
+        list(GET wide 1 aspect)
+        list(GET wide 2 width)
+        list(GET wide 3 script)
+        list(GET wide 4 ticks)
+        add_test(NAME preburst_${run}_${aspect}
+                 COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_${run}_${aspect} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/${script}"
+                         -DTICKS=${ticks} "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/${run}.scenes"
+                         "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/${run}_${aspect}"
+                         "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=${width}x480
+                         "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1" "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>"
+                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+        set_tests_properties(preburst_${run}_${aspect} PROPERTIES
+                             SKIP_REGULAR_EXPRESSION "preburst_${run}_${aspect}: skipped, " TIMEOUT 1800
+                             FIXTURES_REQUIRED preburst_${run}_4x3)
+    endforeach()
+endif()
 
 enable_testing()
+# The port's own sources are as clang-format writes them, by .clang-format: the adapter, the seams, the importer and the
+# tests. The decompilation, the overrides of its functions, which keep its layout, and its headers are left out. With
+# no clang-format of sonarlib's pinned version, there is no test.
+sonar_add_format_test(preburst_format EXCLUDE "^decomp/" "^override/" "^include/")
 find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 set(PREBURST_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
 add_test(NAME preburst_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"

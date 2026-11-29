@@ -8,10 +8,10 @@
 # order: the logos; the boot's scenes and the title's menus; the main menu's scene, where the character select and the
 # maker run (update_main_menu_scene); and the episode select (init_story_select_phase), which the game opens once the
 # character is saved. As preburst_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja
-# kit with none dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash
-# included, and so must their card lines. A third run ends at BEFORE, between the class's confirmation and the
-# character's: its card's PSO_CHARACTER must have other bytes and an earlier time than the first run's, and every other
-# file must be the same, so the character's confirmation saved it.
+# kit with none dropped, refused, untextured or stale, and some of them, the menus' strings, marked as text. The two
+# runs' lines must be the same, the last frame's hash included, and so must their card lines. A third run ends at
+# BEFORE, between the class's confirmation and the character's: its card's PSO_CHARACTER must have other bytes and an
+# earlier time than the first run's, and every other file must be the same, so the character's confirmation saved it.
 #
 # The models' draws reach GX's stubs until step 17 compiles them, so unlike preburst_boot this test does not look for
 # the stubs' lines. It prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it
@@ -35,6 +35,11 @@ preburst_run_headless(preburst_maker "the run to ${BEFORE}" "${BEFORE}" before b
 message("${first_card}\n${before_card}")
 
 preburst_check_line(preburst_maker "${first}" 1 10 5 6)
+# The menus' strings reach the kit marked as text (preburst_draw_text).
+string(REGEX MATCH "${PREBURST_LINE}" matched "${first}")
+if(NOT CMAKE_MATCH_6 GREATER 0)
+    message(FATAL_ERROR "preburst_maker: no draw reached the Ninja kit marked as text:\n${first}")
+endif()
 if(NOT first STREQUAL second)
     message(FATAL_ERROR
             "preburst_maker: the two runs' lines differ, so the run is not deterministic:\n${first}\n${second}")

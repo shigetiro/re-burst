@@ -35,8 +35,10 @@ void preburst_frame_begin(void) {
     view.target = SL_TARGET_MAIN;
     view.camera.view = sl_mat34_identity();
     view.camera.projection = sl_mat44_identity();
-    // A zero viewport and scissor are the whole frame, at depths 0 to 1.
+    // A zero viewport and scissor are the whole frame, at depths 0 to 1. Stretched, so a display wider than the
+    // console's has its added columns cleared to the game's color, as the jsys kit's display clears them.
     view.flags = SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH;
+    view.anchor = SL_ANCHOR_STRETCH;
     // The game's copy clears the EFB's color with alpha, which the display never shows: the window's frame is opaque.
     view.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
     view.clear_depth = (float)depth / 16777215.0f;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// preburst_port --package <file> --headless --ticks <n> [--input-script <script>] [--goldens <scenes> <dir>]
-//          [--check-texels]
+// preburst_port --package <file> --headless --ticks <n> [--input-script <script>]
+//          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
 // preburst_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
@@ -24,22 +24,25 @@
 //   and `frame`, its number from 1 (seam/frame.c). The main thread serves the captures until every scene is written,
 //   prints "preburst_port: goldens scenes <S>", the scenes written, and the run ends, exit 0. When the limit comes
 //   first, the captures stop, the log names the scenes left, and the run ends, exit 1.
+// - --display, with --goldens: the goldens' display, of that size in pixels, a virtual window the goldens make and
+//   bind to the video settings (sl_goldens_display), so the frames are those a player's window of that shape shows,
+//   with the columns a wider display adds. Each --set overrides a setting for the run; no settings file is read.
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
 //   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
-// draws <D> dropped <X> refused <R> untextured <U> stale <S> phases <P> hash <H>": the ticks the runtime began, the
-// frames the game submitted, the audio frames mixed and those of them with a sample at or above 1/256 of full scale
-// (sonar/dev/audio.h), the screen's draws the Ninja kit took, those dropped for want of a frame, a primitive or
-// memory, the runs core refused, the textured draws drawn untextured as their texels made no texture, and the stale
-// binds --check-texels found (preburst_seam.h, preburst_screen_counts), the phases of main_phase_table the game's main
-// loop entered, in order ("-" for none, and "+<n>" for those past the PREBURST_PHASES_KEPT it keeps), and the last
-// frame's hash as 16 hex digits, 0 in a window. A headless run without --goldens then prints the card in slot A, which
-// is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by
-// its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
-// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
-// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read
-// or a call failed, or 2 on a usage error.
+// draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> phases <P> hash <H>": the ticks the runtime
+// began, the frames the game submitted, the audio frames mixed and those of them with a sample at or above 1/256 of
+// full scale (sonar/dev/audio.h), the screen's draws the Ninja kit took and those of them that were a font's glyphs,
+// those dropped for want of a frame, a primitive or memory, the runs core refused, the textured draws drawn untextured
+// as their texels made no texture, and the stale binds --check-texels found (preburst_seam.h, preburst_screen_counts),
+// the phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
+// PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A headless run without
+// --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time>
+// <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the card
+// keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
+// card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0, or 1
+// when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -89,12 +92,15 @@
 #define PREBURST_EXI_BROADBAND 0x04020200u
 #define PREBURST_EXI_NONE 0xFFFFFFFFu
 
-static int headless;                // --headless
-static int ticks_given;             // --ticks
-static uint64_t tick_limit;         // and its limit
-static const char* input_script;    // --input-script
-static const char* goldens;         // --goldens's scenes file
-static const char* goldens_dir;     // and its directory
+static int headless;             // --headless
+static int ticks_given;          // --ticks
+static uint64_t tick_limit;      // and its limit
+static const char* input_script; // --input-script
+static const char* goldens;      // --goldens's scenes file
+static const char* goldens_dir;  // and its directory
+static int display_given;        // --display: the goldens' display
+static uint32_t display_width;   // and its size in pixels
+static uint32_t display_height;
 static int check_texels;            // --check-texels
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
@@ -107,7 +113,8 @@ static atomic_int settings_changed; // a setting's value in effect changed since
 
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
-          "                                  [--goldens <scenes> <dir>]\n"
+          "                                  [--goldens <scenes> <dir>\n"
+          "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
           "                                [--check-texels]\n",
           stderr);
@@ -130,6 +137,24 @@ static int parse_ticks(const char* text, uint64_t* ticks) {
     if (errno != 0 || *end != '\0' || value == 0)
         return 0;
     *ticks = (uint64_t)value;
+    return 1;
+}
+
+// --display's size, <width>x<height>: each a whole number from 1 to 16384.
+static int parse_size(const char* text, uint32_t* width, uint32_t* height) {
+    uint32_t* const sides[2] = {width, height};
+    for (int side = 0; side < 2; side++) {
+        char* end = NULL;
+        unsigned long long value;
+        if (text[0] < '0' || text[0] > '9')
+            return 0;
+        errno = 0;
+        value = strtoull(text, &end, 10);
+        if (errno != 0 || value < 1 || value > 16384 || *end != (side == 0 ? 'x' : '\0'))
+            return 0;
+        *sides[side] = (uint32_t)value;
+        text = end + 1;
+    }
     return 1;
 }
 
@@ -187,9 +212,9 @@ static int report(void) {
     sl_audio_get_mix_stats(&audio);
     preburst_screen_get_counts(&screen);
     printf("preburst: ticks %" PRIu64 " frames %" PRIu64 " audio %" PRIu64 " loud %" PRIu64 " draws %" PRIu64
-           " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64 " phases",
-           sl_tick_count(), stats.frames_submitted, audio.frames, audio.loud_frames, screen.draws, screen.dropped,
-           screen.refused, screen.untextured, screen.stale);
+           " text %" PRIu64 " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 " stale %" PRIu64 " phases",
+           sl_tick_count(), stats.frames_submitted, audio.frames, audio.loud_frames, screen.draws, screen.text,
+           screen.dropped, screen.refused, screen.untextured, screen.stale);
     if (entered == 0)
         printf(" -");
     for (uint32_t i = 0; i < kept; i++)
@@ -583,6 +608,10 @@ int main(int argc, char** argv) {
         } else if (strcmp(argv[i], "--goldens") == 0 && i + 2 < argc && goldens == NULL) {
             goldens = argv[++i];
             goldens_dir = argv[++i];
+        } else if (strcmp(argv[i], "--display") == 0 && i + 1 < argc && !display_given) {
+            if (!parse_size(argv[++i], &display_width, &display_height))
+                return usage_error();
+            display_given = 1;
         } else if (strcmp(argv[i], "--check-texels") == 0) {
             check_texels = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
@@ -597,8 +626,12 @@ int main(int argc, char** argv) {
     }
     if (package == NULL)
         return usage_error();
-    if (headless && (!ticks_given || virtual_window || user_dir != NULL || assignment_count != 0))
-        return usage_error(); // a headless run ends at its limit, and has no window, user directory or settings
+    if (headless && (!ticks_given || virtual_window || user_dir != NULL))
+        return usage_error(); // a headless run ends at its limit, and has no window or user directory
+    if (display_given && goldens == NULL)
+        return usage_error(); // the display is the goldens'
+    if (headless && assignment_count != 0 && !display_given)
+        return usage_error(); // headless, only the goldens' display binds a setting a --set can name
     if (!headless && (input_script != NULL || goldens != NULL))
         return usage_error(); // a script and the goldens need a deterministic run; a window's is step 18's replay
 
@@ -621,6 +654,12 @@ int main(int argc, char** argv) {
         code = start_settings();
         if (code != 0)
             return code;
+        result = sl_window_init(NULL);
+        if (result != SL_OK)
+            return failed("sl_window_init", result);
+    } else if (display_given) {
+        // The window system before the render module, as in a window: --display's window is virtual, and shows
+        // nowhere.
         result = sl_window_init(NULL);
         if (result != SL_OK)
             return failed("sl_window_init", result);
@@ -650,6 +689,18 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_goldens_open", result);
         preburst_frame_goldens();
+    }
+    if (display_given) {
+        // The goldens' display, whose bind registers the video settings: each --set overrides one for the run, and the
+        // main target follows the display through them from the first capture, as it follows a player's window. No
+        // settings file is read and none is written. The --sets are checked once the card's bind has registered its
+        // settings too.
+        const int code = override_assignments();
+        if (code != 0)
+            return code;
+        result = sl_goldens_display(display_width, display_height);
+        if (result != SL_OK)
+            return failed("sl_goldens_display", result);
     }
     preburst_texture_check(check_texels);
     {
@@ -711,6 +762,11 @@ int main(int argc, char** argv) {
     result = sl_memcard_settings_bind("card-a", NULL);
     if (result != SL_OK)
         return failed("sl_memcard_settings_bind", result);
+    if (display_given) {
+        const int code = check_assignments(); // every setting --set can name headless is registered now
+        if (code != 0)
+            return code;
+    }
     result = start_audio();
     if (result != SL_OK)
         return failed("sl_audio_init", result);

@@ -165,6 +165,8 @@ is, `settings.toml`, which keeps what you change in the overlay. `play` takes th
 - `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, each frame hashed, for the tests;
 - `--headless --ticks <n> --goldens <scenes> <dir>`: the same run on the GPU with no window, writing the frames the
   scenes file names as pictures into `<dir>`, as `tests/goldens.scenes` names the boot's;
+- `--display <width>x<height>`, with `--goldens`: the run's frames as a window of that size shows them, the game's 4:3
+  picture in its middle, with `--set` taking the video settings, as the wide tests run it;
 - `--check-texels`: each texture the game draws has its texels hashed again at each bind, and the run's line counts a
   bind whose texels changed without the port hearing of it as stale.
 

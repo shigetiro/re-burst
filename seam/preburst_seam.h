@@ -73,6 +73,9 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
 // vertex color alone (GX_PASSCLR).
 void preburst_draw_textured(int32_t textured);
+// 1 while the game draws a font's glyphs, which the draws then carry as text (SL_DRAW_TEXT), for a sink that draws
+// text its own way; 0 after. Each override of one of the game's functions that draws glyphs sets it around them.
+void preburst_draw_text(int32_t on);
 
 // --- The textures (seam/texture.c) --------------------------------------------------------------------------------
 
@@ -140,6 +143,7 @@ void preburst_screen_end(void);
 // The screen's counts since the start, for the port's report.
 typedef struct preburst_screen_counts {
     uint64_t draws;      // draws the kit took
+    uint64_t text;       // of them, the font's glyphs (preburst_draw_text)
     uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
     uint64_t refused;    // runs core refused
     uint64_t runs;       // runs the kit recorded
