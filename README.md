@@ -4,14 +4,15 @@ A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GP
 code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
 [sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
 
-The game boots to its title, and past it through the menus and the character maker to a character saved on the card.
+The game boots to its title, and past it through the menus and the character maker to a character saved on the card,
+then into Pioneer 2 offline, where the character walks.
 `./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` writes from your
 disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
 window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
-the 2D of the logos, the agreement, the title, the menus and the maker, reach sonarlib's renderer through seams on its
-Ninja kit, with no GX translation and no TEV interpretation. The game's 3D, the maker's characters among it, waits for
-step 17. The port's goals and what comes next are in [docs/architecture.md](docs/architecture.md), under Goals and
-Steps.
+the 2D of the logos, the agreement, the title, the menus, the maker and the town's HUD, reach sonarlib's renderer
+through seams on its Ninja kit, with no GX translation and no TEV interpretation. The game's 3D, the characters and the
+town among it, waits for step 17. The port's goals and what comes next are in
+[docs/architecture.md](docs/architecture.md), under Goals and Steps.
 
 ## Getting it
 
@@ -119,7 +120,20 @@ define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `s
   its bytes;
 - with `preburst.pkg`, the game goes through the menus and the character maker to a character saved on the card in
   memory, never yours, the same way on two runs, with the save changing only the character's file; and twelve frames
-  of the menus and the maker are drawn on lavapipe, the same on two runs.
+  of the menus and the maker are drawn on lavapipe, the same on two runs;
+- with `preburst.pkg`, the game goes on from the maker into Pioneer 2 offline and walks there, the same way on two
+  runs, the character standing elsewhere after the walk than before it, and one frame of the town is drawn on
+  lavapipe, the same on two runs;
+- the boot's and the menus' frames drawn as a 16:9 or a 21:9 window shows them, the game's picture in the middle the
+  4:3 run's within a small threshold and the added columns one color; the menus with the UI scale at 150 the 4:3 run's
+  byte for byte, as the centered menus are held at 100, and with smooth text on the same on two runs and differing from
+  the 4:3 run; and the town's status window at a 21:9 window's left edge, the 4:3 run's byte for byte;
+- the scene's views, from the game's own camera, viewport and split screen functions: the clear and the 3D stretched
+  across a wide window, the 3D before the 2D drawn after it, and the HUD's windows anchored to their corners;
+- with your disc, Pioneer 2's scene, collision and visibility files, its set rows, dialogue scripts, motions,
+  players' parts, items, tables and word select, as the importer converts them, read back through the game's own
+  types as the console's bytes read, and each converted file checked against the release on the importer's record;
+- the port's own code, its adapter, seams, importer and tests, is as `clang-format` writes it.
 
 `gate` is the gate that every change passes, and the one `update` runs: `test` by the default compiler, then by Clang.
 
@@ -148,13 +162,13 @@ names it; `./preburst import --leave-out-unconverted` leaves them out of the pac
 ## Playing
 
 ```sh
-./preburst import --leave-out-unconverted
+./preburst import
 ./preburst play
 ```
 
-`import` writes `preburst.pkg` from your disc in `decomp/orig/GPOE8P/`, as above, leaving out the file whose converter
-waits for a later step. `play` builds, then runs the game in a window from it. It prints where your settings file
-is, `settings.toml`, which keeps what you change in the overlay. `play` takes these options:
+`import` writes `preburst.pkg` from your disc in `decomp/orig/GPOE8P/`, as above. `play` builds, then runs the game in
+a window from it. It prints where your settings file is, `settings.toml`, which keeps what you change in the overlay.
+`play` takes these options:
 
 - `--ticks <n>`: ends the run after the game's first n frames;
 - `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
@@ -179,7 +193,9 @@ its background, rings, logo and PRESS START. Left to wait, the title plays its o
 step 19 reads the game's movies, and goes back to the logos. `tests/boot_input.txt` times each press as the boot test
 makes them. Past the title, Start, OFFLINE GAME and SINGLE MODE lead to the character select, and an empty slot to the
 character maker, whose classes, pages and soft keyboard show, and whose confirmation saves the character to the card
-and opens the episode select; `tests/menus_input.txt` times each press as the maker's test makes them. The characters
+and opens the episode select; `tests/menus_input.txt` times each press as the maker's test makes them. The episode
+select leads to the principal's opening message and then Pioneer 2, where the status window shows at the top left;
+`tests/city_input.txt` times each press, and the walk, as the town's test makes them. The characters and the town
 themselves, and the game's other GX calls no seam takes, wait for step 17.
 
 ## Taking the decompilation's new work
