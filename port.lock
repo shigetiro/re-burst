@@ -712,6 +712,19 @@
       "unit": "psov3/pso/player/TObjPlayer"
     },
     {
+      "address": ".text:0x801D6B3C",
+      "begin": 105,
+      "blob": "9b7d1e0c9bf8b584146be579bc2046c09cf93625",
+      "end": 376,
+      "file": "override/TParticleCtrl_validate_ctrl.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/ParticleCtrlHandle.cpp",
+      "symbol": "validate_ctrl__13TParticleCtrlFv",
+      "text_sha256": "40dcdf231eee4da11171a11cb16edfe610f07e76fc57002fee9ba87fa22b09b9",
+      "unit": "psov3/pso/effect/particle/ParticleCtrlHandle"
+    },
+    {
       "address": ".text:0x801F624C",
       "begin": 5833,
       "blob": "4e448041753b98b304f6f1107881faaf2f5b467e",
