@@ -41,9 +41,9 @@ void fail(const std::string& what) {
 }
 
 // The recipes whose converters lay out models (importer/converters.cpp), and gsl, whose members' converters do.
-constexpr const char* model_recipes[] = {"rel.njs_object",   "ninja.chunks",      "bml.ninja",
-                                         "bml-sector.ninja", "rel.shape_samples", "afs.ninja",
-                                         "afs-prs.ninja",    "rel.scene",         "gsl"};
+constexpr const char* model_recipes[] = {"rel.njs_object",   "ninja.chunks",      "bml.ninja",        "bml-packed.ninja",
+                                         "bml-sector.ninja", "rel.shape_samples", "afs.ninja",        "afs-prs.ninja",
+                                         "rel.scene",        "rel.radar",         "gsl"};
 
 // The compiles whose bad parameters or unset vertex state the console's draw has too, each by its ModelNote::what:
 // none on the disc.

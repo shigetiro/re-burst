@@ -938,8 +938,12 @@ bool host_radar(const uint8_t* file, size_t size, Bytes& out, std::string& error
         error = "the radar map's " + why;
         return false;
     }
-    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
-                        out, error);
+    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                      out, error))
+        return false;
+    if (ModelSink* sink = model_sink())
+        sink->unit(ModelUnit{UnitKind::rel, file, table.trailer.reloc_offset, &slots, &walked.objects, &out});
+    return true;
 }
 
 sl_result convert_radar(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
