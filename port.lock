@@ -719,6 +719,19 @@
       "unit": "psov3/pso/render/gjSystem"
     },
     {
+      "address": ".text:0x8028F2A0",
+      "begin": 31045,
+      "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
+      "end": 35849,
+      "file": "override/blend_creation_proportion_shapes.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TCMCharacter.cpp",
+      "symbol": "blend_creation_proportion_shapes__FPf",
+      "text_sha256": "6df28269dc19e8ff104b0c2aef48b8520b9e200d1dd3b2ebfc41d58e315f05ad",
+      "unit": "psov3/pso/ui/charcreate/TCMCharacter"
+    },
+    {
       "address": ".text:0x803DDCE8",
       "begin": 6627,
       "blob": "410874ba402264ecb2dc6514a9476a4ded437dc0",
@@ -1081,6 +1094,19 @@
       "symbol": "free_texture_pixels__FP18GinjaTextureHeader",
       "text_sha256": "15348e5d4255e0cb0b3b839b7d5dcf7ef13db0ec00a6a39fa82b9c0ed696665c",
       "unit": "psov3/pso/render/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x8028FAEC",
+      "begin": 26113,
+      "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
+      "end": 26591,
+      "file": "override/get_sorted_character_proportion_samples.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TCMCharacter.cpp",
+      "symbol": "get_sorted_character_proportion_samples__FPCfPl",
+      "text_sha256": "c4d50647f3a1d1d9c0766f5abfa5bf02419157324fb9f8bc1a9aeec39cc03f93",
+      "unit": "psov3/pso/ui/charcreate/TCMCharacter"
     },
     {
       "address": ".text:0x801E3F44",
