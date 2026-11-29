@@ -55,6 +55,14 @@ if(PREBURST_CONVERT)
     list(APPEND PREBURST_REWRITE convert)
 endif()
 sonar_port_read(PREFIX PREBURST PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${PREBURST_REWRITE})
+# A target that includes the port's headers, with any more directories after it. The headers come from the rewritten
+# tree when a rewrite pass is on, so the target builds once the tree is written.
+function(preburst_port_includes target)
+    target_include_directories(${target} PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} ${ARGN})
+    if(TARGET PREBURST_rewrite)
+        add_dependencies(${target} PREBURST_rewrite)
+    endif()
+endfunction()
 
 # MSL's units the port compiles: its math library, which the game's math calls instead of the host's under
 # sonar/legacy/libm.h's names, and rand.c, which the game's rand calls under sonar/legacy/libc.h's. All build as the
@@ -65,8 +73,7 @@ list(FILTER PREBURST_MSL_UNITS INCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(preburst_msl OBJECT)
 sonar_decomp_add_units(preburst_msl PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_MSL_UNITS})
 target_compile_definitions(preburst_msl PRIVATE SONAR_LEGACY_LIBM_UNIT)
-target_include_directories(preburst_msl PRIVATE ${PREBURST_PORT_INCLUDE_DIRS}
-                           "${PREBURST_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
+preburst_port_includes(preburst_msl "${PREBURST_DECOMP_ROOT}/libs/PowerPC_EABI_Support/include")
 target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
@@ -74,7 +81,7 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 # network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
 # keeping the copy clear the frame's seam reads and the viewport and projection their getters give back.
 add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
-target_include_directories(preburst_seam PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_seam)
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
 # in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap
@@ -94,7 +101,7 @@ list(FILTER PREBURST_GAME_UNITS EXCLUDE REGEX "^psov3/PowerPC_EABI_Support/")
 add_library(preburst_game OBJECT)
 sonar_decomp_add_units(preburst_game PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_GAME_UNITS})
 # seam/ for preburst_seam.h, which the overrides of the seams' calls include.
-target_include_directories(preburst_game PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+preburst_port_includes(preburst_game "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 # The Dolphin SDK's functions under their own names, from sonarlib's glue, MusyX's hardware layer under MusyX's, from
 # sonarlib's kits/musyx, and AVE-TCP's API under its own, from kits/avetcp (sonarlib's docs/kits-and-formats.md, "MusyX"
 # and "AVE-TCP").
@@ -106,7 +113,7 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
 # (seam/player.cpp). It reads the game's data, so it links only with the game.
 add_library(preburst_players OBJECT seam/player.cpp)
-target_include_directories(preburst_players PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_players)
 target_link_libraries(preburst_players PRIVATE sonar::legacy)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
@@ -327,7 +334,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_integrity.cpp tests/disc_image.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
-target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
@@ -375,18 +382,18 @@ set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc
                      TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
-target_include_directories(preburst_math PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_math)
 target_link_libraries(preburst_math PRIVATE preburst_msl sonar::legacy)
 add_test(NAME preburst_math COMMAND preburst_math)
 # The Dolphin SDK on sonarlib's glue. The decompilation's SDK headers in one C unit with the glue's layout_check.h,
 # compiled by the test, so a layout that differs fails it.
 add_library(preburst_sdk_layout OBJECT EXCLUDE_FROM_ALL tests/sdk_layout.c)
-target_include_directories(preburst_sdk_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_sdk_layout)
 target_link_libraries(preburst_sdk_layout PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 add_test(NAME preburst_sdk_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target preburst_sdk_layout)
 # The SDK's functions the game calls, through the decompilation's headers, linked against the glue and run.
 add_executable(preburst_sdk_calls tests/sdk_calls.cpp)
-target_include_directories(preburst_sdk_calls PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_sdk_calls)
 target_compile_definitions(preburst_sdk_calls PRIVATE
                            PREBURST_SDK_CALLS_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_sdk_calls")
 target_link_libraries(preburst_sdk_calls PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
@@ -398,7 +405,7 @@ add_test(NAME preburst_sdk_census COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # MusyX on sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX"). The decompilation's MusyX headers in
 # one unit, compiled as MusyX's units are, as C++, with the kit's layout_check.h, so a layout that differs fails it.
 add_library(preburst_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
-target_include_directories(preburst_musyx_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_musyx_layout)
 target_link_libraries(preburst_musyx_layout PRIVATE sonar::legacy sonar::kit_musyx)
 add_test(NAME preburst_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
          preburst_musyx_layout)
@@ -406,7 +413,7 @@ add_test(NAME preburst_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_
 # headers in one unit, compiled as the game's sockets are, as C++, with the kit's layout_check.h, so a layout that
 # differs fails it.
 add_library(preburst_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
-target_include_directories(preburst_avetcp_layout PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_avetcp_layout)
 target_link_libraries(preburst_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
 add_test(NAME preburst_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
          preburst_avetcp_layout)
@@ -421,10 +428,10 @@ set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket
     psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
 add_library(preburst_net_units OBJECT)
 sonar_decomp_add_units(preburst_net_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_NET_UNITS})
-target_include_directories(preburst_net_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_net_units)
 target_link_libraries(preburst_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
 add_executable(preburst_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
-target_include_directories(preburst_net PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_net)
 target_link_libraries(preburst_net PRIVATE preburst_net_units sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
 add_test(NAME preburst_net COMMAND preburst_net)
 # A host with no IPv4 address of its own has no network for the kit; the test says so and is skipped.
@@ -436,17 +443,17 @@ list(FILTER PREBURST_MUSYX_UNITS INCLUDE REGEX "^psov3/musyx/runtime/[^/]+$")
 add_library(preburst_musyx_units OBJECT)
 sonar_decomp_add_units(preburst_musyx_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS
                        ${PREBURST_MUSYX_UNITS})
-target_include_directories(preburst_musyx_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_musyx_units)
 target_link_libraries(preburst_musyx_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx)
 add_executable(preburst_musyx tests/musyx_calls.cpp)
-target_include_directories(preburst_musyx PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_musyx)
 target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
 # modes, and a stub that logs once.
 add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
-target_include_directories(preburst_gx_stubs PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_gx_stubs)
 target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam sonar::legacy)
 add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
@@ -460,13 +467,13 @@ set(PREBURST_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/
     psov3/pso/render/SceneFog psov3/pso/system/LaunchDol)
 add_library(preburst_asm_units OBJECT)
 sonar_decomp_add_units(preburst_asm_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_ASM_UNITS})
-target_include_directories(preburst_asm_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+preburst_port_includes(preburst_asm_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(preburst_asm_units PRIVATE main=preburst_game_main)
 target_compile_options(preburst_asm_units PRIVATE -ffunction-sections -fdata-sections)
 add_executable(preburst_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp
                tests/asm/matrix_node.cpp tests/asm/chunk.cpp)
-target_include_directories(preburst_asm PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_asm)
 target_link_libraries(preburst_asm PRIVATE preburst_asm_units sonar::legacy sonar::kit_dolphin_sdk)
 target_link_options(preburst_asm PRIVATE -Wl,--gc-sections)
 add_test(NAME preburst_asm COMMAND preburst_asm)
@@ -490,7 +497,7 @@ add_library(preburst_import_lib STATIC importer/rules.cpp importer/converters.cp
             importer/models.cpp
             "${CMAKE_CURRENT_BINARY_DIR}/importer/release_text.cpp")
 target_include_directories(preburst_import_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
-target_include_directories(preburst_import_lib PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_import_lib)
 target_compile_features(preburst_import_lib PUBLIC cxx_std_20)
 target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs sonar::fmt_afs sonar::kit_ninja
                       sonar::core)
@@ -508,10 +515,6 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h
                           pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h
                           pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h walk_roots.h)
-# The headers come from the rewritten tree when a rewrite pass is on.
-if(TARGET PREBURST_rewrite)
-    add_dependencies(preburst_import_lib PREBURST_rewrite)
-endif()
 add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)
 # The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled
@@ -525,12 +528,12 @@ block(SCOPE_FOR VARIABLES)
     sonar_decomp_add_units(preburst_import_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS
                            ${PREBURST_IMPORT_UNITS})
 endblock()
-target_include_directories(preburst_import_units PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_import_units)
 target_link_libraries(preburst_import_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(preburst_import_units PRIVATE main=preburst_game_main)
 target_compile_options(preburst_import_units PRIVATE -ffunction-sections -fdata-sections)
 add_executable(preburst_import_test tests/import_test.cpp tests/import_game.cpp)
-target_include_directories(preburst_import_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
+preburst_port_includes(preburst_import_test)
 target_link_libraries(preburst_import_test PRIVATE preburst_import_lib preburst_import_units sonar::legacy
                       sonar::kit_dolphin_sdk)
 target_link_options(preburst_import_test PRIVATE -Wl,--gc-sections)
