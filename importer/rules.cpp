@@ -120,6 +120,10 @@ const std::vector<Rule> table = {
     {"ItemMagEdit.prs", convert, "prs-rel.mag_edit", 0, false, 16,
      "the mags' motion, oscillation and color tables, PRS-compressed relocatable data whose root is MagEditData "
      "(TItemMag::load_data_files, TItemMag.cpp:438)"},
+    {"ItemMagMotion.dat", copy, nullptr, 0, false, 16,
+     "the mags' 90 follow motions, read with the game's resources: 0x64 bytes each with no pointers, laid out alike "
+     "on the host, their words little-endian as the game's bswap_32 reads them (TItemMag::load_data_files, "
+     "TItemMag.cpp:415-436)"},
     {"itempt.gsl/ItemPT*.rel", convert, "rel.item_drop", 0, false, 16,
      "a section ID's and difficulty's drop table, relocatable data whose root is ItemDropTable "
      "(TItemDrop.cpp:329-340)"},

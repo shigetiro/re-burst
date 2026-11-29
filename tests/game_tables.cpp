@@ -10,14 +10,16 @@
 // the game's swaps read on the console: symbolchatcolli.prs, decoded by prs_decompress_buffer into 24 SymbolChatPreset
 // and swapped by bswap_entry (TOSymbolchatColli.cpp:144-159); indinfo.dat, TEffIndirectRecipe records of bytes alone
 // (TEffIndirectCtrl.cpp:48-66); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
-// 278-310); and BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
+// 278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
 // AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
-// (BattleParamTables.cpp:44-130). Each copied file's values must also be plausible read in the order taken and not
+// (BattleParamTables.cpp:44-130); and ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
+// bswap_32 (TItemMag.cpp:415-436). Each copied file's values must also be plausible read in the order taken and not
 // in the other, which is how its order was checked. Skipped (77) without the disc.
 #include "types.h"
 #include "pso/effect/TEffIndirectCtrl.h"
 #include "pso/enemy/BattleParameters.h"
 #include "pso/item/TRelDataFile.h"
+#include "pso/item/mag/TItemMagSub.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
 #include "pso/object/switch/TOChatSensor.h"
 #include "pso/player/PlayerAttackParams.h"
@@ -403,7 +405,69 @@ void check_battle(const std::vector<uint8_t>& file) {
         fail("the floats do not read as little-endian words");
 }
 
-enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, lights, battle };
+// ItemMagMotion.dat, copied: the mags' 90 follow motions as TItemMag::load_data_files reads them, every word but the
+// bytes at 4 and 12 swapped by the game's bswap_32 (TItemMag.cpp:415-436).
+void check_mag_motion(const std::vector<uint8_t>& file) {
+    constexpr size_t motions = 90;
+    static_assert(sizeof(MagFollowParameters) == 0x64, "MagFollowParameters is the console's 0x64 bytes on the host");
+    if (file.size() != motions * sizeof(MagFollowParameters)) {
+        fail("the file is not 90 MagFollowParameters");
+        return;
+    }
+    std::vector<MagFollowParameters> entries(motions);
+    std::memcpy(entries.data(), file.data(), file.size());
+    size_t joints_be = 0, floats = 0, plausible_le = 0;
+    for (size_t i = 0; i < motions; ++i) {
+        MagFollowParameters& motion = entries[i];
+        bswap_32(reinterpret_cast<u32*>(&motion.joint_index));
+        bswap_32(reinterpret_cast<u32*>(&motion.follow_scale));
+        for (size_t k = 0; k < 3; ++k) {
+            bswap_32(reinterpret_cast<u32*>(&motion.drift_amplitude[k]));
+            bswap_32(reinterpret_cast<u32*>(&motion.base_rotation[k]));
+            bswap_32(reinterpret_cast<u32*>(&motion.drift_velocity[k]));
+        }
+        for (MagAxisOscillationParameters& axis : motion.translation) {
+            bswap_32(reinterpret_cast<u32*>(&axis.amplitude));
+            bswap_32(&axis.pad_04);
+            bswap_32(reinterpret_cast<u32*>(&axis.phase_offset));
+            bswap_32(reinterpret_cast<u32*>(&axis.phase_velocity));
+        }
+        const uint8_t* const record = file.data() + i * sizeof(MagFollowParameters);
+        uint32_t host[sizeof(MagFollowParameters) / 4];
+        std::memcpy(host, &motion, sizeof motion);
+        ++totals.records;
+        for (size_t k = 0; k < sizeof(MagFollowParameters) / 4; ++k)
+            if (k != 1 && k != 3)
+                same(host[k], le32(record + 4 * k), "a word", i);
+        ++totals.fields;
+        if (std::memcmp(&motion.pad_04, record + 4, 4) != 0 || std::memcmp(&motion.moving_pitch, record + 12, 4) != 0)
+            fail("the bytes at 4 and 12 of motion " + std::to_string(i) + " are not the console's");
+        if (motion.joint_index < -1 || motion.joint_index > 127)
+            fail("motion " + std::to_string(i) + "'s joint is not -1 or a node's index read little-endian");
+        // A joint of -1 reads alike in either order, so only the others tell the order.
+        const int32_t joint_be = static_cast<int32_t>(be32(record));
+        joints_be += joint_be != motion.joint_index && joint_be >= -1 && joint_be <= 127;
+        const float values[] = {motion.follow_scale,
+                                motion.drift_amplitude[0],
+                                motion.drift_amplitude[1],
+                                motion.drift_amplitude[2],
+                                motion.translation[0].amplitude,
+                                motion.translation[1].amplitude,
+                                motion.translation[2].amplitude};
+        for (const float value : values) {
+            floats += value != 0;
+            plausible_le += value != 0 && plausible(value) && finite(value);
+        }
+    }
+    ++totals.files;
+    std::printf("preburst_table_files: %s: 90 mag motions; of their joints not alike in both orders, %zu are of -1 to "
+                "127 read big-endian; of their %zu floats not zero, %zu are of 1e-6 to 1e6 read little-endian\n",
+                where.c_str(), joints_be, floats, plausible_le);
+    if (joints_be != 0 || floats == 0 || plausible_le != floats)
+        fail("the motions do not read as little-endian words");
+}
+
+enum class Kind { none, chat_sensor, symbol_chat, fog, indirect, lights, battle, mag_motion };
 
 Kind kind_of(const std::string& path) {
     const std::string name = folded(path.substr(path.find_last_of('/') + 1));
@@ -419,6 +483,8 @@ Kind kind_of(const std::string& path) {
         return Kind::lights;
     if (preburst_test::path_matches("battleparamentry*.dat", name.c_str()))
         return Kind::battle;
+    if (name == "itemmagmotion.dat")
+        return Kind::mag_motion;
     return Kind::none;
 }
 
@@ -432,6 +498,7 @@ void check(const std::string& path, Kind kind, const std::vector<uint8_t>& bytes
     case Kind::indirect: check_indirect(bytes); break;
     case Kind::lights: check_lights(bytes); break;
     case Kind::battle: check_battle(bytes); break;
+    case Kind::mag_motion: check_mag_motion(bytes); break;
     case Kind::none: break;
     }
 }
@@ -503,9 +570,9 @@ int preburst_check_table_files(const char* dir) {
     std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl read by their types: %zu "
                 "records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
                 root_files, members, totals.records, totals.fields, totals.texts, totals.pointers);
-    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, lightentry.bin and four BattleParamEntry files,
-    // and gsl_city.gsl's ChatSensor.prs and symbolchatcolli.prs.
-    if (root_files != 9 || members != 2)
+    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, lightentry.bin, four BattleParamEntry files
+    // and ItemMagMotion.dat, and gsl_city.gsl's ChatSensor.prs and symbolchatcolli.prs.
+    if (root_files != 10 || members != 2)
         fail("not every table of the disc is read");
     if (failures != 0)
         std::printf("preburst_table_files: %d failed\n", failures);
