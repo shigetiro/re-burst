@@ -182,7 +182,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 194 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 195 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -202,15 +202,17 @@ kind; by cause they are:
 | 2 | Locals declared smaller than what the callee fills, where the console's frame had room: the guard's position and the marker's offset | Each when pso-decomp declares the local as its type |
 | 4 | Objects read or written through another type's fields at the console's offsets: the character select's plates, the Dark Falz fade entries, the battle score's particle handle, whose second word `TParticleCtrl::validate_ctrl` reads as `TObject`'s `m_flags`, and the chat balloon's window, opened on five `u32`s that `TWindowBase`'s constructor reads as a `WindowDescriptor`, whose layout pointer is at 0x10 on the host, where the words hold the flags (`TWindowFukidasi`'s constructor) | Each when pso-decomp reads or writes it through its own type |
 | 2 | Calls with no argument to a function the unit declares with none and defines with one: the character maker's `reset_invalid_proportions`, which read the proportions from r3 on the console | When pso-decomp declares it with its parameter |
+| 1 | A pointer kept in an `int`: the script's `pushs`, `qst_op_arg_pushs`, which the opcode table calls with the address of the string the script names and which stored it as an `int`, its low 32 bits on the host, so the balloon's text pointed outside the game; taking a `char *` as the shadowed `pso/quest/QuestOpcodeTables.h` declares it. GCC's LTO link does not find it, as the unit's declaration and definition agree | When pso-decomp declares and defines it with a `char *` |
 | 11 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5); the reads of `is_challenge_task_running`'s and `is_trap_stock_empty`'s results as words, defined as a byte and a `bool` (4); a call of `get_small_font_glyph_width` with no glyph (1); and the weapon's read of `srank_weapon_model_ids`, words, as bytes (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
 | 9 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
-Two shadowed headers are there for a layout as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs the
-decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`; and `pso/system/scene/TScene.h`,
+Shadowed headers are there for a layout or a type as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle
+IDs the decompilation declares `saddr`, which is 8 bytes on the host, in tables of `s32`; `pso/system/scene/TScene.h`,
 whose `SceneNameIndex` declares its `idx` `s32` where the floors' map sets, pairs of names, hold the scene files' base
 name, so `load_current_floor` and `load_floor_scene` kept the low 32 bits of its address: as `saddr`, `host64` types
-the local they read it into as one. `preburst_rewrite_faults` runs the
+the local they read it into as one; and `pso/quest/QuestOpcodeTables.h`, which declares `qst_op_arg_pushs` with the
+`char *` its override takes. `preburst_rewrite_faults` runs the
 layout pass's census (`rewrite --faults`, sonarlib's docs/porting.md). It fails when a unit casts a variable's address
 to a larger type and reads past the variable, unless the site is in `port.toml`'s `in_bounds`, where each entry says why
 its reads stay in the variable's bytes. The same test runs the convert pass's proof beside it.

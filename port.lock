@@ -42,6 +42,12 @@
       "original": "include/pso/boss/dragon/TBoss1Dragon.h"
     },
     {
+      "base": "5de9c728cb33d0b557ce7ecfedb7441907188434",
+      "file": "include/pso/quest/QuestOpcodeTables.h",
+      "kind": "portability",
+      "original": "include/pso/quest/QuestOpcodeTables.h"
+    },
+    {
       "base": "bcc4fca4c576568d55065fd2ebe87902e0fc78da",
       "file": "include/pso/system/NinjaTypes.h",
       "kind": "portability",
@@ -1964,6 +1970,19 @@
       "symbol": "push_reordered_matrix_ps",
       "text_sha256": "b0243fa94ef285e09e7119a071ee4095a83b6d90a11d1d65167a0b7a4f42ce2c",
       "unit": "psov3/pso/render/GinjaDrawUtil"
+    },
+    {
+      "address": ".text:0x801E6F78",
+      "begin": 17812,
+      "blob": "6386a1943b54c481a340fce40aace01ff4f4b794",
+      "end": 17917,
+      "file": "override/qst_op_arg_pushs.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "qst_op_arg_pushs__Fi",
+      "text_sha256": "b79590a6d242e6178e9ff0423f2be885f8b77e3628704eef57bb6570bc48119f",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
     },
     {
       "address": ".text:0x803E5B94",
