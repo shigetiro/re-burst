@@ -673,6 +673,58 @@
       "unit": "psov3/pso/player/TObjPlayer"
     },
     {
+      "address": ".text:0x801F624C",
+      "begin": 5833,
+      "blob": "4e448041753b98b304f6f1107881faaf2f5b467e",
+      "end": 6299,
+      "file": "override/TQuestManager_TQuestManager_1.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/TQuestThread.cpp",
+      "symbol": "__ct__13TQuestManagerFP7TObjectPvl",
+      "text_sha256": "ad70317fcfcb06bbd26a2ac2475e41f5a934250d83596a7614edef95180c6fab",
+      "unit": "psov3/pso/quest/TQuestThread"
+    },
+    {
+      "address": ".text:0x801F62E0",
+      "begin": 4702,
+      "blob": "4e448041753b98b304f6f1107881faaf2f5b467e",
+      "end": 5831,
+      "file": "override/TQuestManager_TQuestManager_2.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/TQuestThread.cpp",
+      "symbol": "__ct__13TQuestManagerFP7TObjectPCcl",
+      "text_sha256": "4552b50dc8a2c5e96c645f59aee47229475b4e66d257e0d2e3d9f4a0bc13d8a6",
+      "unit": "psov3/pso/quest/TQuestThread"
+    },
+    {
+      "address": ".text:0x801F6418",
+      "begin": 4179,
+      "blob": "4e448041753b98b304f6f1107881faaf2f5b467e",
+      "end": 4700,
+      "file": "override/TQuestManager_TQuestManager_3.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/TQuestThread.cpp",
+      "symbol": "__ct__13TQuestManagerFP7TObjectPCc",
+      "text_sha256": "247793667461e34435cbacd53329ca45f1c1f5c88877780f66d69068842e5486",
+      "unit": "psov3/pso/quest/TQuestThread"
+    },
+    {
+      "address": ".text:0x801F5DD0",
+      "begin": 10131,
+      "blob": "4e448041753b98b304f6f1107881faaf2f5b467e",
+      "end": 10278,
+      "file": "override/TQuestThread_clear_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/TQuestThread.cpp",
+      "symbol": "clear_buffer__12TQuestThreadFP13TQuestManager",
+      "text_sha256": "49d4559120307b239fed34576657df4547e9ac63edcb500205b67aec787de03f",
+      "unit": "psov3/pso/quest/TQuestThread"
+    },
+    {
       "address": ".text:0x800F88D8",
       "begin": 881,
       "blob": "9fe28b38568d16e68fb61276ab812dd74c513a5a",
@@ -1386,6 +1438,19 @@
       "symbol": "init_quest_floor_enemies__FlP14EnemySetRecordUl",
       "text_sha256": "bd6d46fdf572d8347742e261cef933b34a1567d08882ac7a5d796c4e3a7d7173",
       "unit": "psov3/pso/map/TSetManager"
+    },
+    {
+      "address": ".text:0x801F3124",
+      "begin": 149333,
+      "blob": "6386a1943b54c481a340fce40aace01ff4f4b794",
+      "end": 150620,
+      "file": "override/init_quest_script_context.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "init_quest_script_context__FP14QuestBinHeaderP14QuestVmContext",
+      "text_sha256": "f321442bca6ec14342177c39af1002cec7e144aec71118faf0476e13f05e150f",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
     },
     {
       "address": ".text:0x8020AB50",

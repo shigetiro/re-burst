@@ -265,13 +265,14 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
 # GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). Its set rows, at the
 # console's stride on the disc, are stepped into the host's by the quest package readers and the decoration loader
-# with the counts and fields the console's had (tests/game_sets.cpp, preburst_set_rows). The scene's views
-# (seam/view.c) on the null sink, through the game's camera seams and the draws' (tests/game_view.cpp,
-# preburst_view_*), each check in a process of its own.
+# with the counts and fields the console's had (tests/game_sets.cpp, preburst_set_rows). Its dialogue scripts are read
+# by init_quest_script_context with a register file of 256 of the host's QuestValues (tests/game_quest.cpp,
+# preburst_area_scripts). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
+# draws' (tests/game_view.cpp, preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
-               tests/game_sets.cpp tests/game_view.cpp tests/disc_image.cpp)
+               tests/game_sets.cpp tests/game_quest.cpp tests/game_view.cpp tests/disc_image.cpp)
 target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
@@ -299,8 +300,10 @@ add_test(NAME preburst_ninja_afs_disc COMMAND preburst_game_test ninja_afs_disc
 add_test(NAME preburst_scene_files COMMAND preburst_game_test scene_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_set_rows COMMAND preburst_game_test set_rows "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_area_scripts COMMAND preburst_game_test area_scripts
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
-                     preburst_ninja_afs_disc preburst_scene_files preburst_set_rows
+                     preburst_ninja_afs_disc preburst_scene_files preburst_set_rows preburst_area_scripts
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
