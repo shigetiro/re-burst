@@ -36,6 +36,12 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
+      "base": "4e01ca0086818f024629a2d24b86eb9e66cbebba",
+      "file": "include/pso/boss/dragon/TBoss1Dragon.h",
+      "kind": "portability",
+      "original": "include/pso/boss/dragon/TBoss1Dragon.h"
+    },
+    {
       "base": "bcc4fca4c576568d55065fd2ebe87902e0fc78da",
       "file": "include/pso/system/NinjaTypes.h",
       "kind": "portability",
@@ -132,6 +138,19 @@
       "symbol": "GCRNA_SetPlaySw",
       "text_sha256": "3e0d5a30310be51aebf6c3a61eb3fe5a5baeb7b5708f2eaeaeaeb72da6db026c",
       "unit": "psov3/pso/audio/GcrnaStream"
+    },
+    {
+      "address": ".text:0x803A5A78",
+      "begin": 34750,
+      "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
+      "end": 39285,
+      "file": "override/HandleEvent.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/musyx/runtime/seq.c",
+      "symbol": "HandleEvent",
+      "text_sha256": "a42a25eb4945f5a5be5446bb1e77fed083585fdcfc49aeec70990d7ffdc294a2",
+      "unit": "psov3/musyx/runtime/seq"
     },
     {
       "address": ".text:0x803BEEFC",
@@ -303,6 +322,32 @@
       "unit": "psov3/pso/ui/frontend/TAdPlyChrSelPlateGC"
     },
     {
+      "address": ".text:0x80200998",
+      "begin": 84049,
+      "blob": "e628b63a9dba4397efa4d0b02a321d7c4cdc593e",
+      "end": 84727,
+      "file": "override/TAdSinglePlyChrSelectGC_build_default_save_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "build_default_save_file__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "b0982542e6e1fd867f7626cc1533d16be1849dbbf569446040764e21ee068681",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x802008E8",
+      "begin": 83365,
+      "blob": "e628b63a9dba4397efa4d0b02a321d7c4cdc593e",
+      "end": 84047,
+      "file": "override/TAdSinglePlyChrSelectGC_build_save_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "build_save_file__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "f3f79dc908f49ba53b38cf33ba44279c5f6fe4c5cd6b7d970a5f97056f8d0d4f",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
       "address": ".text:0x802012AC",
       "begin": 95143,
       "blob": "e628b63a9dba4397efa4d0b02a321d7c4cdc593e",
@@ -314,6 +359,45 @@
       "symbol": "reset_save_header__23TAdSinglePlyChrSelectGCFv",
       "text_sha256": "32f2412f46c03b382413af6414ba328d827c8d9aeee5437a0c6a436552ee3c36",
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x80200A44",
+      "begin": 84729,
+      "blob": "e628b63a9dba4397efa4d0b02a321d7c4cdc593e",
+      "end": 85763,
+      "file": "override/TAdSinglePlyChrSelectGC_save_character_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "save_character_file__23TAdSinglePlyChrSelectGCFi",
+      "text_sha256": "876c1c9c7dc174f0005262593d84383447a98b5c34647972ef36e7dcd0e8e6e8",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x8005A4E0",
+      "begin": 18242,
+      "blob": "d8c4476268d3c05f8793a8a6e8a18385e6c2ca08",
+      "end": 18383,
+      "file": "override/TBoss4Type3_copy_pair.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/darkfalz/TBoss4Type3.cpp",
+      "symbol": "copy_pair__11TBoss4Type3FPv",
+      "text_sha256": "5ab9fd23b7b38c1e3c0627289c07443cfbddd4b9fe7207dfde42079f65caf927",
+      "unit": "psov3/pso/boss/darkfalz/TBoss4Type3"
+    },
+    {
+      "address": ".text:0x80290634",
+      "begin": 14493,
+      "blob": "914fcf1164db348b4fe7178bb3b9f16d7a9241b7",
+      "end": 15432,
+      "file": "override/TCMCharacter_bind_model_parts.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TCMCharacter.cpp",
+      "symbol": "bind_model_parts__12TCMCharacterFPP10NJS_OBJECTPPCcP17CreationModelPartll",
+      "text_sha256": "df6175d7fae6ceb6fa0ea64b896bff87600832764c30e188ad12bd03b63ce0a9",
+      "unit": "psov3/pso/ui/charcreate/TCMCharacter"
     },
     {
       "address": ".text:0x8006835C",
@@ -496,6 +580,19 @@
       "symbol": "draw_chunk_vertices_cached__FPv",
       "text_sha256": "aba3e57ed27ade3c048ebd63db2790ee244762f6b983867ee63ee5e06f312b65",
       "unit": "psov3/pso/render/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x801B95C8",
+      "begin": 63872,
+      "blob": "d139a2bab6d3c98fdbaaf42c859c3d6411adb5bc",
+      "end": 64164,
+      "file": "override/TObjPlayer_use_current_item.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "use_current_item__10TObjPlayerFv",
+      "text_sha256": "e3e6d35fa6dfedeb2cad366faadced67ec3e13bd16e9d8ca92bf52f03e2e7e50",
+      "unit": "psov3/pso/player/TObjPlayer"
     },
     {
       "address": ".text:0x80311FA0",
@@ -977,6 +1074,19 @@
       "symbol": "draw_ginja_model_lists__FPv",
       "text_sha256": "f0182f74971b8c6998a12af1aea9cca3171bc495c02b6693d9c39145bafb3d7a",
       "unit": "psov3/pso/render/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x80338534",
+      "begin": 5555,
+      "blob": "9ccc3775377c6a37294df13e6b688037c3ce9633",
+      "end": 6624,
+      "file": "override/draw_loading_overlay.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/LoadingInfoIcon.cpp",
+      "symbol": "draw_loading_overlay__Fv",
+      "text_sha256": "1dba6c3cd4f416dce21b0e5daaee720dc8befd48c2d7a336befe3b04c62c3407",
+      "unit": "psov3/pso/ui/LoadingInfoIcon"
     },
     {
       "address": ".text:0x801E35C4",
@@ -1473,6 +1583,32 @@
       "unit": "psov3/pso/render/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x801EFE24",
+      "begin": 112402,
+      "blob": "a4759b5759c8499df950f77fc3e821faff29b529",
+      "end": 112600,
+      "file": "override/qst_op_gettime.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "qst_op_gettime__FUc",
+      "text_sha256": "f9d709231ca78951ccab28cd8f67560014bf55f714270e1081abfbaaa7a776ef",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
+      "address": ".text:0x803E5B94",
+      "begin": 8797,
+      "blob": "54b60c7fc67c86bf04bfd4e9fdc7ccfaac53bac8",
+      "end": 9988,
+      "file": "override/quest_download_request_open.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestDownloadRequests.cpp",
+      "symbol": "quest_download_request_open__FPl",
+      "text_sha256": "cd9a84dc2567811b92e8a6d0febeaf36bfb98419d628be7864b1b93074d98593",
+      "unit": "psov3/pso/quest/QuestDownloadRequests"
+    },
+    {
       "address": ".text:0x801E38A0",
       "begin": 9014,
       "blob": "657f99a0babc6fcd56bc1ee5c70a5451f22ce111",
@@ -1510,6 +1646,32 @@
       "symbol": "render_debug_text__FUl",
       "text_sha256": "ed0c0a5c0502f235a7326fdb3e3037286c7cf110acfcd5e7f1d28d2c7073c449",
       "unit": "psov3/pso/render/DebugFont"
+    },
+    {
+      "address": ".text:0x8013B56C",
+      "begin": 40159,
+      "blob": "4363cca1bf1e2e8b7837ec2a32db76a9ab021d3e",
+      "end": 41172,
+      "file": "override/render_marker.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TMainCursor.cpp",
+      "symbol": "render_marker__FP11TMainCursor",
+      "text_sha256": "48e75e8c1a8cd0b9e8e9396fea35d194b91bbd3d3942cd895d7784c88c128a78",
+      "unit": "psov3/pso/ui/hud/TMainCursor"
+    },
+    {
+      "address": ".text:0x803EB4D4",
+      "begin": 7035,
+      "blob": "2158486a8189ee0289ae8d075820398c62ff618a",
+      "end": 8570,
+      "file": "override/render_quest_text_page.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/AskDicConvert.cpp",
+      "symbol": "render_quest_text_page__Fv",
+      "text_sha256": "833f5e4ae98de4077f275a623e37d3dfcbb88aabcd65e8a8eb6f41ab15116242",
+      "unit": "psov3/pso/quest/AskDicConvert"
     },
     {
       "address": ".text:0x801E3DA0",
@@ -1640,6 +1802,45 @@
       "symbol": "scale_current_matrix",
       "text_sha256": "855c01bc39a4490ffef2f307a76d3b2bd0330ab1b720b456ff3e23ae54465a11",
       "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x803A5214",
+      "begin": 25046,
+      "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
+      "end": 28310,
+      "file": "override/seqCrossFade.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/musyx/runtime/seq.c",
+      "symbol": "seqCrossFade",
+      "text_sha256": "7a181e7b20ab43e62bb7ee544e00ae25565be1fa216ac24230ed28ef18262192",
+      "unit": "psov3/musyx/runtime/seq"
+    },
+    {
+      "address": ".text:0x803A4FC4",
+      "begin": 22098,
+      "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
+      "end": 22683,
+      "file": "override/seqMute.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/musyx/runtime/seq.c",
+      "symbol": "seqMute",
+      "text_sha256": "d854be4c3db5b3d16eef935aa5ae04a3484ddd259c9467065ca8b54ea3e98ccd",
+      "unit": "psov3/musyx/runtime/seq"
+    },
+    {
+      "address": ".text:0x803A4DDC",
+      "begin": 19621,
+      "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
+      "end": 21156,
+      "file": "override/seqSpeed.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/musyx/runtime/seq.c",
+      "symbol": "seqSpeed",
+      "text_sha256": "bd65b4118dca13b7e972ab8abc6a7b72d32f550a15848b95ab5854ba804e50f4",
+      "unit": "psov3/musyx/runtime/seq"
     },
     {
       "address": ".text:0x80141598",

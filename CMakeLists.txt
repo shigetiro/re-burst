@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 8c79788a488d97c58af1accebde892d233d765d1
+    GIT_TAG 2104ed3be0cde75665016aa327cb009f62189bd7
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -162,6 +162,19 @@ add_test(NAME osp_host64 COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port
          "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
 if(NOT OSP_HOST64)
     set_tests_properties(osp_host64 PROPERTIES DISABLED TRUE)
+endif()
+# With the layout pass, no cast of a variable's address to a larger type reads past the variable, but those port.toml's
+# [rewrite.layout] in_bounds names (sonarlib's docs/porting.md, The layout pass). It reads the build's rewrite cache, so
+# after a build it parses nothing. Without the pass, the test is there but disabled.
+set(osp_rewrite_passes "")
+foreach(pass IN LISTS OSP_REWRITE)
+    list(APPEND osp_rewrite_passes --pass ${pass})
+endforeach()
+add_test(NAME osp_layout_faults COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
+         rewrite --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" ${osp_rewrite_passes} --faults
+         "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
+if(NOT OSP_LAYOUT)
+    set_tests_properties(osp_layout_faults PROPERTIES DISABLED TRUE)
 endif()
 # No object of MSL's the port compiles calls the host's math library.
 add_test(NAME osp_libm_check COMMAND "${Python3_EXECUTABLE}" "${OSP_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}" libm

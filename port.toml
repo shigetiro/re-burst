@@ -90,6 +90,22 @@ signed = "saddr"
 # which its boot, constructors and packets take in the console's bytes. Each takes one argument, the size.
 [rewrite.layout]
 allocators = ["alloc", "alloc_from_heap", "sys_alloc", "xmalloc"]
+# The casts of a variable's address to a larger type that stay in the variable's bytes, which `rewrite --faults`
+# passes (sonarlib's docs/porting.md, the layout pass). Each is a method called on a local, cast to the method's class.
+in_bounds = [
+    # copy_pair, overridden, copies a ModelFadeEntry: the local's 0x10 bytes.
+    "src/pso/boss/darkfalz/TBoss4Type3.cpp TBoss4Type3::draw_faded_models a",
+    # bswap_6xAD_subordinate_action swaps the header's client ID and sends the header's size, 0x11 words: the 0x44 bytes.
+    "src/pso/effect/item/TItemEffOrgaFlowShot.cpp send_6xAD_olga_flow_subordinate_boss_actions b",
+    # bswap_vec3 swaps three words: the TLobbyHdr2's 0xc bytes.
+    "src/pso/map/MapSetData.cpp select_event_shuffle_table hdr",
+    # copy_record_entry copies an AppendRecord's five floats and six halves: its 0x20 bytes.
+    "src/pso/map/MapSetData.cpp bsearch_record t",
+    # send_to_client sends and dispatches the header's size, one word: the G_ClientIDHeader's 4 bytes.
+    "src/pso/network/TLobby.cpp TLobby::send_6x71_to_player packet",
+    # send sends the header's size, 6 words: the G_SetBattleModeData_6x7D's 0x18 bytes.
+    "src/pso/player/TPlayerBattleCtrl.cpp send_6x7D_set_battle_mode_data msg",
+]
 
 # The tests by the default compiler, then by Clang (osp, gate).
 [gate]
