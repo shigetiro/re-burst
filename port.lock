@@ -631,6 +631,19 @@
       "unit": "psov3/pso/system/movie/TMovie"
     },
     {
+      "address": ".text:0x8018EA2C",
+      "begin": 7928,
+      "blob": "0ef173447184a7cb39209a8389c7c994c4dc33f0",
+      "end": 8380,
+      "file": "override/TObjDoor_is_visible.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/door/TObjDoor.cpp",
+      "symbol": "is_visible__8TObjDoorFff",
+      "text_sha256": "f9dec475c8a5274fb69d8461cd2c556f0c3d7be51ca6846031f37bcc66c6f121",
+      "unit": "psov3/pso/object/door/TObjDoor"
+    },
+    {
       "address": ".text:0x800ADEDC",
       "begin": 26475,
       "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
@@ -1942,6 +1955,19 @@
       "symbol": "normalize_vector",
       "text_sha256": "1e617df280a685fa5698b762f650ceccfe8986d6e57aa9a600f426eb6e7fddea",
       "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x801E3E24",
+      "begin": 13262,
+      "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
+      "end": 13794,
+      "file": "override/open_afs_file_wait_input.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "open_afs_file_wait_input__FlPCcPvl",
+      "text_sha256": "47f810b811e259b06067dc5616bb2cdbb81badaf4702a3d6fe043438e47c9095",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
       "address": ".text:0x8007EB74",
