@@ -1,0 +1,765 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pioneer 2's scene and archives as the game reads them (preburst_scene_files). Each of the floor's relocatable trees
+// that a row converts (importer/rules.cpp), its scene, n.rel, and its collision, c.rel, is laid out for the host by
+// the importer (host_scene, host_collision) and relocated by the port's relocate_data_block_pointers, as
+// load_relocatable_file relocates them (TScene.cpp:490-560). The decompilation's own types then read each host tree,
+// SceneMaterialRoot down to each Ginja model's vertex arrays and display lists and each motion's keys, and CsnGroup
+// down to each face, and every value they read is checked against the console's bytes, read big-endian: the counts,
+// every element and so the first and the last. Each pointer must land in its data, one console offset must become one
+// host address wherever it is pointed at, and a display list must sit on 32 bytes for GXCallDisplayList. The root's
+// tag, "fmt1", must survive as its bytes, as TScene's strncmp reads it (TScene.cpp:563,801). The scene's tables, every
+// .tam, b.bin, bm.bin, i.bin and im.bin of the disc, are read as the game's readers step them (find_uv_animation,
+// load_texture_sequence_frame, update_room_visibility_from_camera and find_material_entry_by_id) and checked the same
+// way. Each GSL a row converts, gsl_city.gsl and the floors' set files, is read back as open_gsl_archive and
+// find_gsl_entry read its header (TGStream.cpp:208-268): its records in the host's order, each member on its sector in
+// the header's order, the members each row copies or converts present and alike, and those left for later absent.
+// Skipped (77) without the disc.
+#include "types.h"
+#include "pso/map/CsnGeometry.h"
+#include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaModel.h"
+#include "pso/system/DataBlockRelocation.h"
+#include "pso/system/GslArchive.h"
+#include "pso/system/NinjaTypes.h"
+#include "pso/system/scene/TScene.h"
+#include "pso/system/scene/TSceneMaterial.h"
+#include "walk_roots.h"
+
+#include "disc_image.hpp"
+#include "preburst_import.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+// The scene's tables as the game holds them (TScene.cpp:105-114), which its readers step.
+extern void* texture_animation_buffer;
+
+namespace {
+
+using preburst_import::Order;
+
+int failures = 0;
+std::string where;
+
+void fail(const std::string& what) {
+    if (++failures <= 50)
+        std::printf("preburst_scene_files: %s: %s\n", where.c_str(), what.c_str());
+}
+
+std::string hex(uint64_t value) {
+    char text[24];
+    std::snprintf(text, sizeof text, "0x%llX", static_cast<unsigned long long>(value));
+    return text;
+}
+
+uint32_t be32(const uint8_t* p) { return preburst_import::load32(p, Order::console); }
+uint16_t be16(const uint8_t* p) { return preburst_import::load16(p, Order::console); }
+
+bool same(uint32_t host, uint32_t console) { return host == console; }
+bool same(int32_t host, uint32_t console) { return static_cast<uint32_t>(host) == console; }
+bool same(float host, uint32_t console) { return std::memcmp(&host, &console, sizeof host) == 0; }
+
+// What the run read.
+struct Totals {
+    size_t sections = 0, statics = 0, animated = 0, nodes = 0, models = 0, arrays = 0, array_bytes = 0, records = 0,
+           parameters = 0, display_bytes = 0, motions = 0, rows = 0, keys = 0, uvs = 0, cycles = 0, textures = 0,
+           groups = 0, vertices = 0, faces = 0, tam_files = 0, uv_records = 0, frame_segments = 0, room_files = 0,
+           rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0;
+};
+Totals totals;
+
+// A relocated host copy of a console tree, read back by its types and compared with the console's bytes.
+class Tree {
+  public:
+    // The disc's file and the importer's for it; false, with a failure, when either cannot be read or relocated.
+    bool load(const std::vector<uint8_t>& file, const preburst_import::Bytes& host_file) {
+        std::string why;
+        if (!preburst_import::read_inline(file.data(), file.size(), Order::console, console_, why)) {
+            fail("the disc's file cannot be read as relocatable data: " + why);
+            return false;
+        }
+        preburst_import::Relocatable host;
+        if (!preburst_import::read_inline(host_file.data(), host_file.size(), Order::host, host, why)) {
+            fail("the host's file cannot be read back: " + why);
+            return false;
+        }
+        console_bytes_ = file.data();
+        console_size_ = console_.trailer.reloc_offset;
+        slots_.insert(console_.slots.begin(), console_.slots.end());
+        // A load buffer, aligned as alloc's blocks are and on 32 bytes for the display lists, relocated in place.
+        host_size_ = host.trailer.reloc_offset;
+        buffer_ = static_cast<uint8_t*>(std::aligned_alloc(32, (host_file.size() + 31) / 32 * 32));
+        std::memcpy(buffer_, host_file.data(), host_file.size());
+        const uaddr base = reinterpret_cast<uaddr>(buffer_);
+        root_ = reinterpret_cast<const void*>(relocate_data_block_pointers(base, static_cast<u32>(host_file.size())));
+        if (reinterpret_cast<uaddr>(root_) != base + host.trailer.root_offset) {
+            fail("the relocator's root is not the host trailer's");
+            return false;
+        }
+        return true;
+    }
+
+    ~Tree() { std::free(buffer_); }
+
+    uint32_t root() const { return console_.trailer.root_offset; }
+    const void* host_root() const { return root_; }
+    const uint8_t* at(uint32_t offset) const { return console_bytes_ + offset; }
+
+    // The console's pointer at offset: whether its table lists it, and the offset of its data it points at.
+    bool target(uint32_t offset, uint32_t& to) const {
+        if (slots_.count(offset) == 0)
+            return false;
+        to = be32(at(offset));
+        return true;
+    }
+
+    // Whether a host pointer is the console's at offset: NULL for one the table does not list, in the host's data
+    // for one it does, the same host address for every pointer at one console offset, and size console bytes there.
+    // to is the console's offset when it points.
+    bool link(uint32_t offset, const void* host, uint32_t size, const char* what, uint32_t& to) {
+        if (!target(offset, to)) {
+            if (host != nullptr)
+                fail(std::string(what) + " at " + hex(offset) + " points where the console's does not");
+            return false;
+        }
+        const auto* p = static_cast<const uint8_t*>(host);
+        if (to > console_size_ || console_size_ - to < size) {
+            fail(std::string(what) + " at " + hex(offset) + " points past the console's data");
+            return false;
+        }
+        if (p < buffer_ || p >= buffer_ + host_size_) {
+            fail(std::string(what) + " at " + hex(offset) + " does not point into the host's data");
+            return false;
+        }
+        const auto [known, added] = addresses_.try_emplace(to, p);
+        if (!added && known->second != p) {
+            fail(std::string(what) + " at " + hex(offset) + " points at console " + hex(to) +
+                 ", which another pointer makes another host address");
+            return false;
+        }
+        return true;
+    }
+
+    // Whether this is the first time the console's offset is read, for trees that share nodes.
+    bool first_visit(uint32_t offset) { return visited_.insert(offset).second; }
+
+    void word(uint32_t host, uint32_t offset, const char* what) {
+        if (!same(host, be32(at(offset))))
+            fail(std::string(what) + " at " + hex(offset) + " is " + hex(host) + ", not the console's " +
+                 hex(be32(at(offset))));
+    }
+    void word(int32_t host, uint32_t offset, const char* what) { word(static_cast<uint32_t>(host), offset, what); }
+    void word(float host, uint32_t offset, const char* what) {
+        uint32_t bits;
+        std::memcpy(&bits, &host, sizeof bits);
+        word(bits, offset, what);
+    }
+    void half(uint32_t host, uint32_t offset, const char* what) {
+        if (host != be16(at(offset)))
+            fail(std::string(what) + " at " + hex(offset) + " is " + hex(host) + ", not the console's " +
+                 hex(be16(at(offset))));
+    }
+    void bytes(const void* host, uint32_t offset, size_t size, const char* what) {
+        if (std::memcmp(host, at(offset), size) != 0)
+            fail(std::string(what) + " at " + hex(offset) + " differs from the console's bytes");
+    }
+
+  private:
+    preburst_import::Relocatable console_;
+    const uint8_t* console_bytes_ = nullptr;
+    uint32_t console_size_ = 0;
+    std::set<uint64_t> slots_;
+    uint8_t* buffer_ = nullptr;
+    uint32_t host_size_ = 0;
+    const void* root_ = nullptr;
+    std::map<uint32_t, const uint8_t*> addresses_;
+    std::set<uint32_t> visited_;
+};
+
+// ---- The scene ----
+
+void compare_model(Tree& tree, uint32_t at, const SceneModel* model) {
+    if (!tree.first_visit(at))
+        return;
+    ++totals.models;
+    uint32_t arrays = 0;
+    if (tree.link(at + 0x00, model->model.vertices, 0x10, "a model's vertex arrays", arrays)) {
+        for (uint32_t i = 0;; ++i) {
+            const uint32_t c = arrays + 0x10 * i;
+            const GinjaVertexArray& array = model->model.vertices[i];
+            if (array.attribute != tree.at(c)[0] || array.stride != tree.at(c)[1])
+                fail("the vertex array at " + hex(c) + " has another attribute or stride");
+            tree.half(array.count, c + 2, "a vertex array's count");
+            tree.bytes(array.pad_04, c + 4, 4, "a vertex array's pad_04");
+            tree.word(array.pad_0C, c + 0xC, "a vertex array's pad_0C");
+            if (array.attribute == 0xFF)
+                break;
+            ++totals.arrays;
+            const uint32_t size = uint32_t{array.stride} * array.count;
+            uint32_t data = 0;
+            if (tree.link(c + 8, array.data, size, "a vertex array's data", data)) {
+                tree.bytes(array.data, data, size, "a vertex array's data, GX's stream in the console's order,");
+                totals.array_bytes += size;
+            }
+        }
+    }
+    tree.word(model->model.reserved04, at + 4, "a model's reserved04");
+    tree.half(model->model.primary_count, at + 0x10, "a model's primary_count");
+    tree.half(model->model.secondary_count, at + 0x12, "a model's secondary_count");
+    const struct {
+        uint32_t pointer;
+        const GinjaDrawRecord* records;
+        uint16_t count;
+    } passes[] = {{0x08, model->model.primary, model->model.primary_count},
+                  {0x0C, model->model.secondary, model->model.secondary_count}};
+    for (const auto& pass : passes) {
+        uint32_t records = 0;
+        if (!tree.link(at + pass.pointer, pass.records, 0x10u * pass.count, "a model's draw records", records))
+            continue;
+        for (uint32_t i = 0; i < pass.count; ++i) {
+            const uint32_t c = records + 0x10 * i;
+            const GinjaDrawRecord& record = pass.records[i];
+            ++totals.records;
+            tree.word(record.parameter_count, c + 4, "a draw record's parameter_count");
+            tree.word(record.display_list_size, c + 0xC, "a draw record's display_list_size");
+            uint32_t parameters = 0;
+            if (tree.link(c, record.parameters, 8 * record.parameter_count, "a draw record's parameters", parameters)) {
+                for (uint32_t j = 0; j < record.parameter_count; ++j) {
+                    const GinjaParameter& parameter = record.parameters[j];
+                    if (parameter.kind != tree.at(parameters + 8 * j)[0])
+                        fail("the parameter at " + hex(parameters + 8 * j) + " has another kind");
+                    tree.bytes(parameter.reserved, parameters + 8 * j + 1, 3, "a parameter's reserved bytes");
+                    tree.word(parameter.value, parameters + 8 * j + 4, "a parameter's value");
+                    ++totals.parameters;
+                }
+            }
+            uint32_t list = 0;
+            if (tree.link(c + 8, record.display_list, record.display_list_size, "a draw record's display list", list)) {
+                if (reinterpret_cast<uintptr_t>(record.display_list) % 32 != 0)
+                    fail("the display list for console " + hex(list) + " is not on 32 bytes");
+                tree.bytes(record.display_list, list, record.display_list_size,
+                           "a display list, GX's stream in the console's order,");
+                totals.display_bytes += record.display_list_size;
+            }
+        }
+    }
+    for (uint32_t i = 0; i < 3; ++i)
+        tree.word(model->center[i], at + 0x14 + 4 * i, "a model's center");
+    tree.word(model->radius, at + 0x20, "a model's radius");
+}
+
+// The nodes of a tree, a motion row each, in the order the motion steps them: a node, its children, its siblings.
+size_t count_nodes(const NJS_OBJECT* node) {
+    return node == nullptr ? 0 : 1 + count_nodes(node->child) + count_nodes(node->sibling);
+}
+
+void compare_node(Tree& tree, uint32_t at, const NJS_OBJECT* node) {
+    if (!tree.first_visit(at))
+        return;
+    ++totals.nodes;
+    tree.word(node->evalflags, at, "a node's evalflags");
+    for (uint32_t i = 0; i < 3; ++i) {
+        tree.word(node->pos[i], at + 0x08 + 4 * i, "a node's pos");
+        tree.word(node->ang[i], at + 0x14 + 4 * i, "a node's ang");
+        tree.word(node->scl[i], at + 0x20 + 4 * i, "a node's scl");
+    }
+    tree.word(node->quat_w, at + 0x34, "a node's quat_w");
+    uint32_t to = 0;
+    if (tree.link(at + 0x04, node->ginja_model, 0x24, "a node's model", to))
+        compare_model(tree, to, reinterpret_cast<const SceneModel*>(node->ginja_model));
+    if (tree.link(at + 0x2C, node->child, 0x38, "a node's child", to))
+        compare_node(tree, to, node->child);
+    if (tree.link(at + 0x30, node->sibling, 0x38, "a node's sibling", to))
+        compare_node(tree, to, node->sibling);
+}
+
+// A motion of type 3 or 7, its rows a node each of the object's tree, as play_scene_motion steps them.
+void compare_motion(Tree& tree, uint32_t at, const NJS_MOTION* motion, size_t nodes) {
+    if (!tree.first_visit(at))
+        return;
+    ++totals.motions;
+    tree.word(motion->nbFrame, at + 4, "a motion's nbFrame");
+    tree.half(motion->type, at + 8, "a motion's type");
+    tree.half(motion->inp_fn, at + 0xA, "a motion's inp_fn");
+    const uint32_t channels = motion->inp_fn & ~0xC0u;
+    if (!((motion->type == 3 && channels == 2) || (motion->type == 7 && channels == 3))) {
+        fail("the motion at " + hex(at) + " is of type " + std::to_string(motion->type));
+        return;
+    }
+    const uint32_t row_size = channels * 8;
+    const size_t host_row = channels == 2 ? sizeof(NJS_MDATA2) : sizeof(NJS_MDATA3);
+    uint32_t rows = 0;
+    if (!tree.link(at, motion->mdata, static_cast<uint32_t>(row_size * nodes), "a motion's rows", rows))
+        return;
+    for (size_t node = 0; node < nodes; ++node) {
+        const uint32_t c = rows + static_cast<uint32_t>(row_size * node);
+        const auto* host = static_cast<const uint8_t*>(motion->mdata) + host_row * node;
+        void* const* p = reinterpret_cast<void* const*>(host);
+        const u32* nb = reinterpret_cast<const u32*>(host + channels * sizeof(void*));
+        ++totals.rows;
+        for (uint32_t channel = 0; channel < channels; ++channel) {
+            tree.word(nb[channel], c + 4 * channels + 4 * channel, "a row's nb");
+            uint32_t keys = 0;
+            if (!tree.link(c + 4 * channel, p[channel], 16 * nb[channel], "a row's keys", keys))
+                continue;
+            // A key of each channel of 3 and 7 is a frame and three words (NJS_MKEY_F, NJS_MKEY_A).
+            const auto* words = static_cast<const uint32_t*>(p[channel]);
+            for (uint32_t k = 0; k < 4 * nb[channel]; ++k)
+                tree.word(words[k], keys + 4 * k, "a key's word");
+            totals.keys += nb[channel];
+        }
+    }
+}
+
+void compare_uv(Tree& tree, uint32_t offset, const SceneMaterialUv* uv) {
+    uint32_t at = 0;
+    if (!tree.link(offset, uv, 0x14, "an object's UVs", at) || !tree.first_visit(at))
+        return;
+    ++totals.uvs;
+    tree.half(uv->id, at, "a UV's id");
+    tree.half(uv->texture, at + 2, "a UV's texture");
+    tree.word(uv->u, at + 4, "a UV's u");
+    tree.word(uv->v, at + 8, "a UV's v");
+    tree.word(uv->du, at + 0xC, "a UV's du");
+    tree.word(uv->dv, at + 0x10, "a UV's dv");
+    // The console's record ends before buffer, which an fmt1 scene's code never reads: the host's is NULL.
+    if (uv->buffer != nullptr)
+        fail("the UV at " + hex(at) + " has a buffer");
+}
+
+void compare_cycle(Tree& tree, uint32_t offset, const SceneMaterialCycle* cycle) {
+    uint32_t at = 0;
+    if (!tree.link(offset, cycle, 0xC, "an object's cycle", at) || !tree.first_visit(at))
+        return;
+    ++totals.cycles;
+    tree.half(cycle->id, at, "a cycle's id");
+    tree.half(cycle->reserved, at + 2, "a cycle's reserved");
+    tree.half(cycle->texture, at + 4, "a cycle's texture");
+    tree.half(static_cast<uint16_t>(cycle->index), at + 6, "a cycle's index");
+    tree.word(cycle->timer, at + 8, "a cycle's timer");
+}
+
+void compare_scene(Tree& tree) {
+    const auto* root = static_cast<const SceneMaterialRoot*>(tree.host_root());
+    const uint32_t r = tree.root();
+    if (std::memcmp(&root->format, "fmt1", 4) != 0)
+        fail("the root's tag is not the bytes fmt1");
+    tree.word(root->flags, r + 4, "the root's flags");
+    tree.half(static_cast<uint16_t>(root->count), r + 8, "the root's count");
+    tree.half(static_cast<uint16_t>(root->reserved), r + 0xA, "the root's reserved");
+    tree.word(root->radius, r + 0xC, "the root's radius");
+    uint32_t to = 0;
+    if (tree.link(r + 0x14, root->texlist, 8, "the root's texlist", to)) {
+        tree.word(root->texlist->nbTexture, to + 4, "the texlist's nbTexture");
+        uint32_t names = 0;
+        if (tree.link(to, root->texlist->textures, 0xC * root->texlist->nbTexture, "the texlist's textures", names)) {
+            for (uint32_t i = 0; i < root->texlist->nbTexture; ++i) {
+                const NJS_TEXNAME& name = root->texlist->textures[i];
+                const uint32_t c = names + 0xC * i;
+                uint32_t text = 0;
+                if (tree.link(c, name.filename, 1, "a texture's name", text) &&
+                    std::strcmp(name.filename, reinterpret_cast<const char*>(tree.at(text))) != 0)
+                    fail("the texture name at " + hex(text) + " differs");
+                tree.word(name.attr, c + 4, "a texture's attr");
+                tree.word(static_cast<uint32_t>(name.texaddr), c + 8, "a texture's texaddr");
+                ++totals.textures;
+            }
+        }
+    }
+    uint32_t sections = 0;
+    if (!tree.link(r + 0x10, root->sections, 0x34u * root->count, "the root's sections", sections))
+        return;
+    for (s16 i = 0; i < root->count; ++i) {
+        const SceneMaterialSection& section = root->sections[i];
+        const uint32_t s = sections + 0x34 * i;
+        ++totals.sections;
+        tree.word(section.id, s, "a section's id");
+        tree.word(section.position.x, s + 4, "a section's position");
+        tree.word(section.position.y, s + 8, "a section's position");
+        tree.word(section.position.z, s + 0xC, "a section's position");
+        for (uint32_t j = 0; j < 3; ++j)
+            tree.word(section.angles[j], s + 0x10 + 4 * j, "a section's angles");
+        tree.word(section.radius, s + 0x1C, "a section's radius");
+        tree.word(section.count, s + 0x28, "a section's count");
+        tree.word(section.animatedCount, s + 0x2C, "a section's animatedCount");
+        tree.word(section.flags, s + 0x30, "a section's flags");
+        uint32_t objects = 0;
+        if (tree.link(s + 0x20, section.objects, 0x10u * section.count, "a section's objects", objects)) {
+            for (s32 j = 0; j < section.count; ++j) {
+                const SceneMaterialStatic& object = section.objects[j];
+                const uint32_t c = objects + 0x10 * j;
+                ++totals.statics;
+                tree.word(object.flags, c + 0xC, "an object's flags");
+                if (tree.link(c, object.node, 0x38, "an object's node", to))
+                    compare_node(tree, to, object.node);
+                compare_uv(tree, c + 4, object.uv);
+                compare_cycle(tree, c + 8, object.cycle);
+            }
+        }
+        uint32_t animated = 0;
+        if (tree.link(s + 0x24, section.animated, 0x20u * section.animatedCount, "a section's animated", animated)) {
+            for (s32 j = 0; j < section.animatedCount; ++j) {
+                const SceneMaterialAnimated& object = section.animated[j];
+                const uint32_t c = animated + 0x20 * j;
+                ++totals.animated;
+                tree.word(object.flags, c + 0x1C, "an animated object's flags");
+                tree.word(object.unknown, c + 8, "an animated object's unknown");
+                tree.word(object.frame, c + 0xC, "an animated object's frame");
+                tree.word(object.speed, c + 0x10, "an animated object's speed");
+                if (tree.link(c, object.node, 0x38, "an animated object's node", to))
+                    compare_node(tree, to, object.node);
+                if (tree.link(c + 4, object.motion, 0xC, "an animated object's motion", to))
+                    compare_motion(tree, to, object.motion, count_nodes(object.node));
+                compare_uv(tree, c + 0x14, object.uv);
+                compare_cycle(tree, c + 0x18, object.cycle);
+            }
+        }
+    }
+}
+
+// ---- The collision ----
+
+void compare_collision(Tree& tree) {
+    const auto* const* groups = static_cast<CsnGroup* const*>(tree.host_root());
+    uint32_t at = 0;
+    if (!tree.link(tree.root(), *groups, 0x18, "the root's groups", at))
+        return;
+    // set_groups steps the rows up to the one whose model is NULL (TMapCsnCtrl.cpp:48-54).
+    for (const CsnGroup* group = *groups;; ++group, at += 0x18) {
+        uint32_t model = 0;
+        const bool has_model = tree.link(at, group->model, 0x10, "a group's model", model);
+        tree.word(group->center.x, at + 4, "a group's center");
+        tree.word(group->center.y, at + 8, "a group's center");
+        tree.word(group->center.z, at + 0xC, "a group's center");
+        tree.word(group->radius, at + 0x10, "a group's radius");
+        tree.word(group->flags, at + 0x14, "a group's flags");
+        if (!has_model) {
+            if (be32(tree.at(at)) != 0)
+                fail("the group at " + hex(at) + " has a model the table does not list");
+            break;
+        }
+        ++totals.groups;
+        const CsnModel& m = *group->model;
+        tree.word(m.vertex_count, model, "a model's vertex_count");
+        tree.word(m.face_count, model + 8, "a model's face_count");
+        uint32_t vertices = 0;
+        if (tree.link(model + 4, m.vertices, 0xCu * m.vertex_count, "a model's vertices", vertices)) {
+            for (s32 i = 0; i < m.vertex_count; ++i) {
+                tree.word(m.vertices[i].x, vertices + 0xC * i, "a vertex");
+                tree.word(m.vertices[i].y, vertices + 0xC * i + 4, "a vertex");
+                tree.word(m.vertices[i].z, vertices + 0xC * i + 8, "a vertex");
+            }
+            totals.vertices += m.vertex_count;
+        }
+        uint32_t faces = 0;
+        if (tree.link(model + 0xC, m.faces, 0x24u * m.face_count, "a model's faces", faces)) {
+            for (s32 i = 0; i < m.face_count; ++i) {
+                const CsnFace& face = m.faces[i];
+                const uint32_t c = faces + 0x24 * i;
+                for (uint32_t j = 0; j < 3; ++j)
+                    tree.half(face.vertex[j], c + 2 * j, "a face's vertex");
+                tree.half(face.flags, c + 6, "a face's flags");
+                const float words[] = {face.normal.x, face.normal.y, face.normal.z, face.center.x,
+                                       face.center.y, face.center.z, face.radius};
+                for (uint32_t j = 0; j < 7; ++j)
+                    tree.word(words[j], c + 8 + 4 * j, "a face's normal, center or radius");
+            }
+            totals.faces += m.face_count;
+        }
+    }
+}
+
+// ---- The tables ----
+
+int16_t be16s(const std::vector<uint8_t>& file, size_t at) { return static_cast<int16_t>(be16(file.data() + at)); }
+
+// A .tam stepped as find_uv_animation and load_texture_sequence_frame step it (TScene.cpp:996-1045), the host's
+// natively and the console's big-endian, each segment's fields and records compared, and each cycle's frames read
+// by load_texture_sequence_frame itself.
+void compare_tam(const std::vector<uint8_t>& file, const preburst_import::Bytes& host) {
+    if (host.size() != file.size()) {
+        fail("the host's file is " + std::to_string(host.size()) + " bytes, not the console's " +
+             std::to_string(file.size()));
+        return;
+    }
+    // The game's buffer is alloc's, aligned for its s32 and f32 reads.
+    std::vector<uint32_t> buffer(host.size() / 4 + 2, 0xFFFFFFFFu);
+    std::memcpy(buffer.data(), host.data(), host.size());
+    const auto* p = reinterpret_cast<const s16*>(buffer.data());
+    size_t at = 0;
+    while (at + 2 <= file.size() && p[0] != -1) {
+        if (p[0] != be16s(file, at)) {
+            fail("the segment at " + hex(at) + " has another kind");
+            return;
+        }
+        if ((p[0] & 3) == 0)
+            break; // where both readers stop
+        if (at + 8 > file.size() || p[1] != be16s(file, at + 2) || p[2] != be16s(file, at + 4) ||
+            p[3] != be16s(file, at + 6)) {
+            fail("the segment at " + hex(at) + " has another header");
+            return;
+        }
+        if (p[0] & 1) {
+            const auto* records = reinterpret_cast<const TextureUvAnimation*>(p + 4);
+            for (s16 i = 0; i < p[2]; ++i) {
+                const size_t c = at + 8 + 0x14 * i;
+                const TextureUvAnimation& record = records[i];
+                if (c + 0x14 > file.size() || record.id != be16(file.data() + c) ||
+                    record.texture != be16(file.data() + c + 2) || !same(record.u, be32(file.data() + c + 4)) ||
+                    !same(record.v, be32(file.data() + c + 8)) || !same(record.du, be32(file.data() + c + 0xC)) ||
+                    !same(record.dv, be32(file.data() + c + 0x10)))
+                    fail("the UV record at " + hex(c) + " differs");
+                ++totals.uv_records;
+            }
+        } else {
+            ++totals.frame_segments;
+            texture_animation_buffer = buffer.data();
+            for (s16 i = 0; i < p[3]; ++i) {
+                SceneMaterialCycle cycle{static_cast<u16>(p[2]), 0, 0, i, 0};
+                const size_t c = at + 8 + 4 * i;
+                if (load_texture_sequence_frame(nullptr, &cycle) != 1 || c + 4 > file.size() ||
+                    cycle.texture != be16(file.data() + c) ||
+                    cycle.timer != static_cast<s32>(static_cast<s16>(be16(file.data() + c + 2))))
+                    fail("frame " + std::to_string(i) + " of the segment at " + hex(at) + " differs");
+            }
+            texture_animation_buffer = nullptr;
+        }
+        at += 4 + static_cast<size_t>(p[1] / 2) * 2;
+        p += p[1] / 2 + 2;
+    }
+    ++totals.tam_files;
+}
+
+// A b.bin or bm.bin read as update_room_visibility_from_camera reads it (TScene.cpp:1737-1775).
+void compare_rooms(const std::vector<uint8_t>& file, const preburst_import::Bytes& host) {
+    std::vector<uint32_t> buffer(host.size() / 4 + 1);
+    std::memcpy(buffer.data(), host.data(), host.size());
+    const auto* table = reinterpret_cast<const RoomVisibilityTable*>(buffer.data());
+    if (host.size() != file.size() || host.size() < 8 || std::memcmp(host.data(), file.data(), 4) != 0 ||
+        !same(table->count, be32(file.data() + 4))) {
+        fail("the table's header differs");
+        return;
+    }
+    const auto* ids = reinterpret_cast<const s16*>(
+        reinterpret_cast<const RoomVisibilityTable*>(reinterpret_cast<const u8*>(table) +
+                                                     table->count * sizeof(RoomVisibilityEntry))
+            ->entries);
+    const size_t ids_at = 8 + 0xC * static_cast<size_t>(table->count);
+    for (s32 i = 0; i < table->count; ++i) {
+        const RoomVisibilityEntry& entry = table->entries[i];
+        const size_t c = 8 + 0xC * i;
+        if (!same(entry.id, be32(file.data() + c)) || !same(entry.count, be32(file.data() + c + 4)) ||
+            !same(entry.start, be32(file.data() + c + 8))) {
+            fail("room " + std::to_string(i) + " differs");
+            continue;
+        }
+        for (s32 j = 0; j < entry.count; ++j) {
+            const size_t id = ids_at + 2 * (static_cast<size_t>(entry.start) + j);
+            if (id + 2 > file.size() || ids[entry.start + j] != be16s(file, id))
+                fail("room " + std::to_string(i) + "'s id " + std::to_string(j) + " differs");
+        }
+        ++totals.rooms;
+    }
+    ++totals.room_files;
+}
+
+// An i.bin or im.bin read as find_material_entry_by_id reads it (TScene.cpp:1114-1125).
+void compare_infos(const std::vector<uint8_t>& file, const preburst_import::Bytes& host) {
+    std::vector<uint32_t> buffer(host.size() / 4 + 1);
+    std::memcpy(buffer.data(), host.data(), host.size());
+    const auto* table = reinterpret_cast<const SceneMaterialInfoFile*>(buffer.data());
+    if (host.size() != file.size() || host.size() < 8 || std::memcmp(host.data(), file.data(), 4) != 0 ||
+        !same(table->count, be32(file.data() + 4))) {
+        fail("the table's header differs");
+        return;
+    }
+    for (s32 i = 0; i < table->count; ++i) {
+        const SceneMaterialInfo& info = table->entries[i];
+        const size_t c = 8 + 8 * i;
+        if (c + 8 > file.size() || info.id != be16(file.data() + c) || info.texture_index != file[c + 2] ||
+            info.scale_index != file[c + 3] || info.effect_id != file[c + 4] ||
+            std::memcmp(info.pad_05, file.data() + c + 5, 3) != 0)
+            fail("entry " + std::to_string(i) + " differs");
+        ++totals.infos;
+    }
+    ++totals.info_files;
+}
+
+// ---- The archives ----
+
+// A GSL's host archive read back as open_gsl_archive and find_gsl_entry read it, against the console's.
+void compare_gsl(const char* archive, const std::vector<uint8_t>& file, const preburst_import::Bytes& host) {
+    preburst_import::Gsl console;
+    std::string why;
+    if (!preburst_import::read_gsl(file.data(), file.size(), Order::console, console, why)) {
+        fail("the disc's archive cannot be read: " + why);
+        return;
+    }
+    if (host.size() < sizeof gsl_archive_entries || host.size() % preburst_import::gsl_sector != 0) {
+        fail("the host's archive is not whole sectors after a header");
+        return;
+    }
+    // The header as ADXF_ReadNw reads its six sectors into gsl_archive_entries (TGStream.cpp:245-249).
+    GslArchiveEntry entries[256];
+    std::memcpy(entries, host.data(), sizeof entries);
+    s32 count = 0;
+    while (count < 0xFF && static_cast<s8>(entries[count].name[0]) != 0)
+        ++count;
+    size_t next = sizeof entries;
+    s32 listed = 0;
+    for (const preburst_import::GslMember& member : console.members) {
+        const std::string path = preburst_import::gsl_member_path(archive, member);
+        where = path;
+        ++totals.members;
+        preburst_import::MemberFate fate;
+        const preburst_import::Converter* converter = nullptr;
+        if (!preburst_import::decide_member(path, fate, converter, why)) {
+            fail("no fate: " + why);
+            continue;
+        }
+        const GslArchiveEntry* entry = nullptr;
+        for (s32 i = 0; i < count && entry == nullptr; ++i) {
+            if (std::strncmp(entries[i].name, reinterpret_cast<const char*>(member.name), 0x20) == 0)
+                entry = &entries[i];
+        }
+        if (fate != preburst_import::MemberFate::copied && fate != preburst_import::MemberFate::converted) {
+            if (entry != nullptr)
+                fail("a member no row copies or converts is in the host's archive");
+            ++totals.absent;
+            continue;
+        }
+        if (entry == nullptr || entry != &entries[listed]) {
+            fail("the member is not the host's record " + std::to_string(listed));
+            continue;
+        }
+        ++listed;
+        if (static_cast<size_t>(entry->archive_offset) * preburst_import::gsl_sector != next || entry->file_size < 0 ||
+            entry->decoded_size != member.decoded_size ||
+            std::memcmp(entry->pad_2C, member.pad_2C, sizeof entry->pad_2C) != 0 ||
+            next + static_cast<size_t>(entry->file_size) > host.size()) {
+            fail("its record does not place it on the sector after the member before it");
+            continue;
+        }
+        const uint8_t* data = host.data() + next;
+        next = (next + entry->file_size + preburst_import::gsl_sector - 1) / preburst_import::gsl_sector *
+               preburst_import::gsl_sector;
+        preburst_import::Bytes expected = member.data;
+        if (fate == preburst_import::MemberFate::converted) {
+            if (!converter->host(member.data.data(), member.data.size(), expected, why)) {
+                fail("its converter refuses it: " + why);
+                continue;
+            }
+            ++totals.converted;
+        }
+        if (static_cast<size_t>(entry->file_size) != expected.size() ||
+            std::memcmp(data, expected.data(), expected.size()) != 0)
+            fail("the host's member is not the " + std::string(fate == preburst_import::MemberFate::converted
+                                                                   ? "converter's output"
+                                                                   : "console's bytes"));
+    }
+    where = archive;
+    if (count != listed)
+        fail("the host's header lists " + std::to_string(count) + " members, not " + std::to_string(listed));
+    if (next != host.size())
+        fail("the host's archive holds bytes after its last member's sectors");
+    ++totals.archives;
+}
+
+const char* recipe_of(const std::string& path) {
+    const preburst_import::Rule* rule = preburst_import::match(path.c_str());
+    return rule != nullptr && rule->kind == preburst_import::Kind::convert ? rule->recipe : nullptr;
+}
+
+bool is(const char* recipe, const char* name) { return recipe != nullptr && std::strcmp(recipe, name) == 0; }
+
+} // namespace
+
+int preburst_check_scene_files(const char* dir) {
+    preburst_test::DiscImage disc;
+    std::string why;
+    if (!disc.open(dir, why)) {
+        std::printf("preburst_scene_files: %s: skipped\n", why.c_str());
+        return 77;
+    }
+    size_t scenes = 0, collisions = 0;
+    for (const std::string& path : disc.files()) {
+        const char* recipe = recipe_of(path);
+        if (recipe == nullptr)
+            continue;
+        where = path;
+        std::vector<uint8_t> file;
+        if (!disc.read(path.c_str(), file)) {
+            fail("the disc's file cannot be read");
+            continue;
+        }
+        preburst_import::Bytes host;
+        bool converted = true;
+        if (is(recipe, "rel.scene"))
+            converted = preburst_import::host_scene(file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.collision"))
+            converted = preburst_import::host_collision(file.data(), file.size(), host, why);
+        else if (is(recipe, "table.texture_animation"))
+            converted = preburst_import::host_texture_animation(file.data(), file.size(), host, why);
+        else if (is(recipe, "table.room_visibility"))
+            converted = preburst_import::host_room_visibility(file.data(), file.size(), host, why);
+        else if (is(recipe, "table.material_info"))
+            converted = preburst_import::host_material_info(file.data(), file.size(), host, why);
+        else if (is(recipe, "gsl"))
+            converted = preburst_import::host_gsl(path.c_str(), file.data(), file.size(), host, why);
+        else
+            continue;
+        if (!converted) {
+            fail(std::string("the importer's ") + recipe + " refuses it: " + why);
+            continue;
+        }
+        if (is(recipe, "rel.scene") || is(recipe, "rel.collision")) {
+            Tree tree;
+            if (!tree.load(file, host))
+                continue;
+            if (is(recipe, "rel.scene")) {
+                compare_scene(tree);
+                ++scenes;
+            } else {
+                compare_collision(tree);
+                ++collisions;
+            }
+        } else if (is(recipe, "table.texture_animation")) {
+            compare_tam(file, host);
+        } else if (is(recipe, "table.room_visibility")) {
+            compare_rooms(file, host);
+        } else if (is(recipe, "table.material_info")) {
+            compare_infos(file, host);
+        } else {
+            compare_gsl(path.c_str(), file, host);
+        }
+    }
+    std::printf("preburst_scene_files: %zu scene read by SceneMaterialRoot, tag fmt1: %zu sections, %zu objects, %zu "
+                "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
+                "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
+                "textures\n",
+                scenes, totals.sections, totals.statics, totals.animated, totals.nodes, totals.models, totals.arrays,
+                totals.array_bytes, totals.records, totals.parameters, totals.display_bytes, totals.motions,
+                totals.rows, totals.keys, totals.uvs, totals.cycles, totals.textures);
+    std::printf("preburst_scene_files: %zu collision read by CsnGroup: %zu groups, %zu vertices, %zu faces\n",
+                collisions, totals.groups, totals.vertices, totals.faces);
+    std::printf("preburst_scene_files: %zu .tam (%zu UV records, %zu frame segments), %zu room tables (%zu rooms), "
+                "%zu material tables (%zu entries)\n",
+                totals.tam_files, totals.uv_records, totals.frame_segments, totals.room_files, totals.rooms,
+                totals.info_files, totals.infos);
+    std::printf("preburst_scene_files: %zu GSLs read by GslArchiveEntry: %zu members, %zu converted, %zu left out\n",
+                totals.archives, totals.members, totals.converted, totals.absent);
+    where = "the disc";
+    if (scenes == 0 || collisions == 0 || totals.tam_files == 0 || totals.room_files == 0 || totals.info_files == 0 ||
+        totals.archives == 0)
+        fail("a recipe of step 16b converts no file of the disc");
+    if (failures != 0)
+        std::printf("preburst_scene_files: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}

@@ -260,10 +260,13 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # converts as the console's bytes read (tests/game_ninja.cpp, preburst_ninja_bml_disc), and relocate_data_block_pointers
 # each class's shape samples (preburst_ninja_shapes_disc); formats/afs writes each AFS archive of the disc again to its
 # bytes, and read_ninja_chunk reads the maker's preview samples from the archive the importer converts as the console's
-# bytes read (preburst_ninja_afs_disc).
+# bytes read (preburst_ninja_afs_disc). Pioneer 2's scene and collision, which the importer converts, are read by
+# SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
+# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
-               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/disc_image.cpp)
+               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
+               tests/disc_image.cpp)
 target_include_directories(preburst_game_test PRIVATE ${PREBURST_PORT_INCLUDE_DIRS})
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
@@ -285,8 +288,10 @@ add_test(NAME preburst_ninja_shapes_disc COMMAND preburst_game_test ninja_shapes
                                             "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_afs_disc COMMAND preburst_game_test ninja_afs_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_scene_files COMMAND preburst_game_test scene_files
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
-                     preburst_ninja_afs_disc
+                     preburst_ninja_afs_disc preburst_scene_files
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
