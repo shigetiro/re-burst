@@ -342,7 +342,11 @@ repository's own files, in this order of preference:
      the overrides build it by value from the same bytes: `TScreenFade::render`, the fade's, `TDeathTintFade::run_task`,
      the death tint's, and `draw_screen_sprite`, a tinted sprite's (`TLobbySpriteColor`), whose host word drew every
      sprite tinted below full alpha opaque and without its blue: the character maker's hex tiles, which veil its menu at
-     a fifth of full alpha, came out solid green over it.
+     a fifth of full alpha, came out solid green over it. `NJS_COLOR`'s bytes are the other way round: the port's
+     `NinjaTypes.h` names them in the host's order, so a byte written by name lands where the console's did, and four
+     bytes copied in whole land reversed. The character select's plates copied their layout's color in whole; their
+     constructor's override (counted with the objects written through another type's fields) builds the word by value,
+     and the plates draw the layout's orange, not blue.
    - CRI's ADX middleware reads ADX streams and ACX tables in place, big-endian, as the importer copies them from the
      disc; unlike the formats of point 4, they are never converted. Eleven overrides read their 16- and 32-bit
      fields big-endian: the magic number `adxb_decode_header` tests; the header's cutoff, loop points and loop block
