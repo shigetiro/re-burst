@@ -1541,6 +1541,19 @@
       "unit": "psov3/pso/render/ScreenPrimitiveDraw"
     },
     {
+      "address": ".text:0x80228154",
+      "begin": 1013,
+      "blob": "7ae7f5d7ef7f7a93fdb47f3225f12386cfe43346",
+      "end": 3262,
+      "file": "override/draw_screen_sprite.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/map/FloorTransition.cpp",
+      "symbol": "draw_screen_sprite__FP10NJS_SPRITEllf",
+      "text_sha256": "e40bdbf5bcd5ce2ef171fae1c2d060e589afa625a7d36a9c122db6c7f23a427d",
+      "unit": "psov3/pso/map/FloorTransition"
+    },
+    {
       "address": ".text:0x803E2810",
       "begin": 318,
       "blob": "b1afaf671e9b8b4b988c984fe9232666f342e4ac",

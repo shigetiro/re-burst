@@ -190,7 +190,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 201 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 202 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -199,6 +199,7 @@ kind; by cause they are:
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |
+| 3 | Colors built from their bytes and read as a word: the screen's fade, the death tint's and a tinted sprite's (`TScreenFade::render`, `TDeathTintFade::run_task`, `draw_screen_sprite`) | Each when pso-decomp builds the word by value |
 | 9 | Textures, palettes, the font and the language file read in place, in the console's formats, and the texture waves' GVRs, whose size and index halfwords and RGB5A3 texels `TTextureWave::init_image_buffer` and `distort_image` read and write big-endian (2) | The textures' may become seams on `kits/ninja` in step 17; the waves' when pso-decomp reads the halfwords big-endian; the rest never |
 | 2 | The console's locked cache at a literal address: the matrix stack and the PRS decoder's window | The matrix stack's when pso-decomp names its address, as it names the window's; the window's never, as the host's threads decode at once |
 | 13 | Sizes and strides in the console's bytes that the host's layouts pass: Ninja's motion rows, the character maker's buffer for a class's shape samples (2), the character arena's slot of 0xA000 bytes, which a class's in-game parts pass on the host, widened to `PREBURST_CHARACTER_SLOT_BYTES` in the four functions that size and step it (4, step 16b's E6), the item loader's twelve model slots of 0x2C00 bytes, which `ItemModel.afs`'s largest member passes on the host, widened to `PREBURST_ITEM_MODEL_SLOT_BYTES` in the two functions that size and step them (2), and `ItemKT.afs`'s partition record of 0x40C bytes, the console's record of its 379 members, sized `ADXF_CALC_PTINFO_SIZE(0x17B)` (1, step 16b's E5), and two tables of pointers sized by the console's 4 bytes a pointer: the entity table's move of the actors after one put in at its place by its id, 4 bytes an actor, which on the host moved half of them and left a NULL the next insert read (`register_entity_by_id`, made a `memmove` of the pointers' size, as the console's `memcpy` copies an overlapping move from its end), and the session's and the field's load tables, given as 0xE8 and 0x20 bytes, which ran 14 of the session's 29 loads on the host (`TLobby::run_lobby_load_tables`) (2), and the window layouts' walk, which steps past a text record by its console size of 0x1C bytes, 0x20 on the host, and made 3 of the field's status window's 15 entries (`init_window_layout_entries`, with its records packed in the shadowed `pso/ui/window/WindowLayoutRecord.h`) (1), and the file loader's context for a read's callback, eight 4-byte words, which held four of a model's six fields on the host, so the player's body and head never loaded and the player could not move in Pioneer 2 (`create_named_entry`, copying each context by its type into the params the shadowed `pso/system/AsyncFileRead.h` widens) (1) | The motion rows' when pso-decomp pads a row to a pointer; the arena's and the item slots' become those names set for the host once pso-decomp names each slot's size in `CharacterLoadBuffer.h` and `TItemLoad.h`; `ItemKT.afs`'s when pso-decomp writes it as `ADXF_CALC_PTINFO_SIZE(0x17B)`; the entity table's, the load tables', the layouts' walk and the loader's context when pso-decomp sizes each by `sizeof`; the shape samples' never |
@@ -213,7 +214,7 @@ kind; by cause they are:
 | 2 | Calls with no argument to a function the unit declares with none and defines with one: the character maker's `reset_invalid_proportions`, which read the proportions from r3 on the console | When pso-decomp declares it with its parameter |
 | 1 | A pointer kept in an `int`: the script's `pushs`, `qst_op_arg_pushs`, which the opcode table calls with the address of the string the script names and which stored it as an `int`, its low 32 bits on the host, so the balloon's text pointed outside the game; taking a `char *` as the shadowed `pso/quest/QuestOpcodeTables.h` declares it. GCC's LTO link does not find it, as the unit's declaration and definition agree | When pso-decomp declares and defines it with a `char *` |
 | 11 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5); the reads of `is_challenge_task_running`'s and `is_trap_stock_empty`'s results as words, defined as a byte and a `bool` (4); a call of `get_small_font_glyph_width` with no glyph (1); and the weapon's read of `srank_weapon_model_ids`, words, as bytes (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
-| 9 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
+| 7 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 Shadowed headers are there for a layout or a type as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs
@@ -336,6 +337,12 @@ repository's own files, in this order of preference:
      console's result.
    - `TUdpSocket`'s `open` and its two `send`s keep their swaps of the ports, through `sl_bswap16`: the stack reads the
      port, not the CPU, and the console gave it swapped.
+   - A color the game writes a byte at a time, through a union of a word and its bytes, and hands on as the word, is
+     another word on the host, which holds the bytes in the other order. The screen's seams read the word by value, so
+     the overrides build it by value from the same bytes: `TScreenFade::render`, the fade's, `TDeathTintFade::run_task`,
+     the death tint's, and `draw_screen_sprite`, a tinted sprite's (`TLobbySpriteColor`), whose host word drew every
+     sprite tinted below full alpha opaque and without its blue: the character maker's hex tiles, which veil its menu at
+     a fifth of full alpha, came out solid green over it.
    - CRI's ADX middleware reads ADX streams and ACX tables in place, big-endian, as the importer copies them from the
      disc; unlike the formats of point 4, they are never converted. Eleven overrides read their 16- and 32-bit
      fields big-endian: the magic number `adxb_decode_header` tests; the header's cutoff, loop points and loop block
