@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG a6932d419be38d7b617677e49bebfb153d71078b
+    GIT_TAG d32879a449b87b05fce7b259a454b75fc26619d3
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -135,6 +135,14 @@ add_test(NAME preburst_boot
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
 set_tests_properties(preburst_boot PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_boot: skipped, " TIMEOUT 1800)
+# The calendar: preburst_port --headless once, answering YES to the time set's first message with
+# tests/calendar_input.txt's presses, which returns to the console's menu: the program ends cleanly, once, and does not
+# launch the game again into the same message (tests/calendar_test.cmake).
+add_test(NAME preburst_calendar
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/calendar_input.txt" -DTICKS=2100
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/calendar_test.cmake")
+set_tests_properties(preburst_calendar PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_calendar: skipped, " TIMEOUT 900)
 # The character maker: preburst_port --headless twice through the maker to a character saved, with
 # tests/menus_input.txt's presses, the same line and card both times; and once to tick 3040, before the confirmation's
 # press at retrace 6100, whose card's PSO_CHARACTER the save then changed.

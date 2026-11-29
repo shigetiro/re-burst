@@ -1,0 +1,13 @@
+# The player's presses preburst_calendar's run needs to answer YES to the time set's first message, which asks whether
+# to return to the console's calendar, as a device script (sonar/dev/input_script.h), on a gamepad added at retrace 0
+# to port 0. The agreement's presses are boot_input.txt's. The message's menu opens near retrace 1280 at NO: up moves
+# its cursor to YES, and A takes it.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1300 0 press dpad-up
+1308 0 release dpad-up
+1320 0 press south
+1330 0 release south
