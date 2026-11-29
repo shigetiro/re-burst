@@ -353,7 +353,7 @@ end
 
 # ---- The scene (importer/ninja.cpp) ----
 # A floor's n.rel or nm.rel, its root a SceneMaterialRoot (pso/system/scene/TSceneMaterial.h) that load_scene_rel_file
-# relocates in place (TScene.cpp:527-560). The game reads its first word only as the bytes "fmt1" (strncmp,
+# relocates in place (TScene.cpp:527-560). The game reads its first word only as the bytes "fmt1" or "fmt2" (strncmp,
 # TScene.cpp:563,801), so the root is read as SceneMaterialFile (importer/walk_roots.h), the tag kept as bytes.
 
 # A texture's scrolling UVs, whose first 0x14 bytes find_uv_animation fills as a TextureUvAnimation (TScene.cpp:884,
@@ -447,7 +447,7 @@ end
 
 # The scene's root.
 struct SceneMaterialFile size 0x18 type "SceneMaterialFile"
-    u8   format[4]          0x00 bytes  # "fmt1", TScene.cpp:563,801
+    u8   format[4]          0x00 bytes  # "fmt1" or "fmt2", TScene.cpp:563,801
     u32  flags              0x04        # reset_root_flags, TScene.cpp:1129
     s16  count              0x08        # TScene.cpp:1069
     s16  reserved           0x0A        # never read
@@ -574,6 +574,24 @@ end
 # the files put the keys first and the rows after them.
 struct PackedMotion size 0xC type "PackedMotion"
     ptr  mdata              0x00 -> NjsMData2Packed [extent]       # MotionContext.cpp:144
+    u32  nbFrame            0x04        # MotionContext.cpp:145
+    u16  type               0x08        # MotionContext.cpp:146
+    u16  inp_fn             0x0A        # MotionContext.cpp:143,149
+end
+
+# The photon blasts' type 7 motions in pm_mdl.bml, a position, an angle and a scale, which their draws sample with
+# packed rotation too (TPhotonPilla.cpp:200 and the others; bml-packed.ninja): position and scale keys NJS_MKEY_F,
+# angle keys NJS_MKEY_SA (PackedMotionRow3, importer/walk_roots.h). The game reads nb keys of a channel; each channel's
+# keys run up to the next object the walk finds, as NjsMData2Packed's.
+struct NjsMData3Packed size 0x18 type "PackedMotionRow3"
+    u32  nb[3]              0x0C        # MotionSampling.cpp:85
+    ptr  positions          0x00 -> u32 [extent]       # MotionSampling.cpp:82-92
+    ptr  angles             0x04 -> u16 [extent]       # MotionSampling.cpp:106-116
+    ptr  scales             0x08 -> u32 [extent]       # MotionSampling.cpp:82-92
+end
+
+struct PackedMotion3 size 0xC type "PackedMotion3"
+    ptr  mdata              0x00 -> NjsMData3Packed [extent]       # MotionContext.cpp:144
     u32  nbFrame            0x04        # MotionContext.cpp:145
     u16  type               0x08        # MotionContext.cpp:146
     u16  inp_fn             0x0A        # MotionContext.cpp:143,149

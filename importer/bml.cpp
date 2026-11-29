@@ -151,6 +151,8 @@ bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::st
         } else {
             stored = m.data;
         }
+        if (stored.size() < m.stored_min)
+            stored.resize(m.stored_min, 0);
         if (stored.size() > INT32_MAX || m.data.size() > INT32_MAX || m.texture.size() > INT32_MAX) {
             error = "member " + std::to_string(i) + " is larger than a record's sizes hold";
             return false;
@@ -192,8 +194,8 @@ std::string member_text(const BmlMember& m, size_t index) {
 }
 
 // A member's chunks laid out for the host, which reader reads alike: its m.data replaced, and the stored size checked
-// against the buffer the reader reads it into.
-bool host_member(const Bml& bml, size_t index, BmlMember& m, std::string& error) {
+// against the buffer the reader reads it into. A motion is read as motions says its reader samples it.
+bool host_member(const Bml& bml, size_t index, BmlMember& m, NinjaMotions motions, std::string& error) {
     const bool prs = compressed(bml.head);
     const std::string who = member_text(m, index);
     NinjaChunks chunks;
@@ -210,7 +212,7 @@ bool host_member(const Bml& bml, size_t index, BmlMember& m, std::string& error)
             error = who + " a motion, has textures after it, which BmlResource's constructor never reads";
             return false;
         }
-        if (!host_ninja_chunks(m.data.data(), m.data.size(), m.data.size(), 1, chunks, why)) {
+        if (!host_ninja_chunks(m.data.data(), m.data.size(), m.data.size(), 1, chunks, why, motions)) {
             error = who + " " + why;
             return false;
         }
@@ -252,11 +254,14 @@ bool host_member(const Bml& bml, size_t index, BmlMember& m, std::string& error)
                 error = who + " " + why;
                 return false;
             }
+            // One that compresses to no further than its last chunk's start is stored padded to past it (write_bml).
             const size_t last = chunks.chunks.back().host;
-            if (stored.size() <= last || stored.size() > chunks.data.size()) {
-                error = who + " compresses to " + std::to_string(stored.size()) + " bytes on the host, so the " +
-                        "constructor would not read its " + std::to_string(chunks.chunks.size()) + " chunks, " +
-                        std::to_string(chunks.data.size()) + " bytes with the last at byte " + std::to_string(last);
+            if (stored.size() <= last)
+                m.stored_min = static_cast<uint32_t>(last + 1);
+            if (stored.size() > chunks.data.size()) {
+                error = who + " compresses to " + std::to_string(stored.size()) + " bytes on the host, more than " +
+                        "its " + std::to_string(chunks.chunks.size()) + " chunks' " +
+                        std::to_string(chunks.data.size()) + ", so the constructor would read past them";
                 return false;
             }
         }
@@ -292,10 +297,10 @@ bool host_member(const Bml& bml, size_t index, BmlMember& m, std::string& error)
 }
 
 sl_result convert_bml(void* user, const void* const* inputs, const size_t* sizes, BmlReader reader,
-                      sl_import_output* out) {
+                      sl_import_output* out, NinjaMotions motions = NinjaMotions::full) {
     std::string error;
     Bytes host;
-    if (!host_bml(static_cast<const uint8_t*>(inputs[0]), sizes[0], reader, host, error))
+    if (!host_bml(static_cast<const uint8_t*>(inputs[0]), sizes[0], reader, host, error, motions))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }
@@ -304,7 +309,7 @@ sl_result convert_bml(void* user, const void* const* inputs, const size_t* sizes
 
 uint32_t bml_count(const uint8_t* file) { return load32(file + 4, Order::console); }
 
-bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error) {
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error, NinjaMotions motions) {
     if (size < 8) {
         error = "shorter than a BML header's count";
         return false;
@@ -314,7 +319,7 @@ bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, st
     if (!read_bml(file, size, count, 0, reader, Order::console, bml, error))
         return false;
     for (size_t i = 0; i < bml.members.size(); ++i)
-        if (!host_member(bml, i, bml.members[i], error))
+        if (!host_member(bml, i, bml.members[i], motions, error))
             return false;
     return write_bml(bml, count, Order::host, out, error);
 }
@@ -329,6 +334,14 @@ bool host_bml_sector_ninja(const uint8_t* file, size_t size, Bytes& out, std::st
 
 sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     return convert_bml(user, inputs, sizes, BmlReader::constructor, out);
+}
+
+bool host_bml_packed_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_bml(file, size, BmlReader::constructor, out, error, NinjaMotions::packed);
+}
+
+sl_result convert_bml_packed_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_bml(user, inputs, sizes, BmlReader::constructor, out, NinjaMotions::packed);
 }
 
 sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {

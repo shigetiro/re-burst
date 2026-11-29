@@ -15,7 +15,10 @@
 // the header's order, the members each row copies or converts present and alike, and those left for later absent.
 // Each SetDataTable*.rel is laid out by host_set_data_table, relocated the same way, and read as update_drop_item and
 // the set loaders read map_set_areas (FloorWaveEvents.cpp:252-269, MapSetData.cpp:756-766): the 36 areas, each
-// area's layouts and each layout's three set file names, checked as the scene is. Skipped (77) without the disc.
+// area's layouts and each layout's three set file names, checked as the scene is. Forest 1's (step 16c): its scene,
+// whose tag is "fmt2", and the field's camera bank CommonCam.rel, each motion down to its keys and its action; its radar
+// map, each region and its model's tree; and its texture waves, each record's GVR and displacement map as bytes.
+// Skipped (77) without the disc.
 #include "types.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/map/MapSetArchive.h"
@@ -355,8 +358,8 @@ void compare_cycle(Tree& tree, uint32_t offset, const SceneMaterialCycle* cycle)
 void compare_scene(Tree& tree) {
     const auto* root = static_cast<const SceneMaterialRoot*>(tree.host_root());
     const uint32_t r = tree.root();
-    if (std::memcmp(&root->format, "fmt1", 4) != 0)
-        fail("the root's tag is not the bytes fmt1");
+    if (std::memcmp(&root->format, "fmt1", 4) != 0 && std::memcmp(&root->format, "fmt2", 4) != 0)
+        fail("the root's tag is not the bytes fmt1 or fmt2");
     tree.word(root->flags, r + 4, "the root's flags");
     tree.half(static_cast<uint16_t>(root->count), r + 8, "the root's count");
     tree.half(static_cast<uint16_t>(root->reserved), r + 0xA, "the root's reserved");
@@ -805,7 +808,7 @@ int preburst_check_scene_files(const char* dir) {
             compare_gsl(path.c_str(), file, host);
         }
     }
-    std::printf("preburst_scene_files: %zu scene read by SceneMaterialRoot, tag fmt1: %zu sections, %zu objects, %zu "
+    std::printf("preburst_scene_files: %zu scenes read by SceneMaterialRoot, tag fmt1 or fmt2: %zu sections, %zu objects, %zu "
                 "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
                 "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
                 "textures\n",

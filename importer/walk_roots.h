@@ -41,7 +41,7 @@ static_assert(sizeof(NJS_MDATA3) ==
               "set_motion_row_stride steps a row of three channels as three pointers and three counts");
 
 // A scene's root, which the game reads as SceneMaterialRoot (pso/system/scene/TSceneMaterial.h) but whose first word
-// it reads only as the bytes "fmt1" (strncmp, TScene.cpp:563,801): the bytes are the console's in any order.
+// it reads only as the bytes "fmt1" or "fmt2" (strncmp, TScene.cpp:563,801): the bytes are the console's in any order.
 struct SceneMaterialFile {
     char format[4];
     u32 flags;
@@ -105,6 +105,35 @@ static_assert(sizeof(PackedMotion) == sizeof(NJS_MOTION) && alignof(PackedMotion
                   offsetof(PackedMotion, nbFrame) == offsetof(NJS_MOTION, nbFrame) &&
                   offsetof(PackedMotion, type) == offsetof(NJS_MOTION, type) &&
                   offsetof(PackedMotion, inp_fn) == offsetof(NJS_MOTION, inp_fn),
+              "the game reads a packed motion as NJS_MOTION");
+
+// A packed motion's row of three channels, a position, an angle and a scale: the photon blasts' type 7 motions
+// (bml-packed.ninja). The game reads it as NJS_MDATA3.
+struct PackedMotionRow3 {
+    void* positions; // NJS_MKEY_F
+    void* angles;    // NJS_MKEY_SA
+    void* scales;    // NJS_MKEY_F
+    u32 nb[3];       // their counts
+};
+static_assert(sizeof(PackedMotionRow3) == sizeof(NJS_MDATA3) && alignof(PackedMotionRow3) == alignof(NJS_MDATA3) &&
+                  offsetof(PackedMotionRow3, positions) == offsetof(NJS_MDATA3, p[0]) &&
+                  offsetof(PackedMotionRow3, angles) == offsetof(NJS_MDATA3, p[1]) &&
+                  offsetof(PackedMotionRow3, scales) == offsetof(NJS_MDATA3, p[2]) &&
+                  offsetof(PackedMotionRow3, nb) == offsetof(NJS_MDATA3, nb),
+              "the game reads a packed motion's row of three channels as NJS_MDATA3");
+
+// A packed motion of type 7.
+struct PackedMotion3 {
+    PackedMotionRow3* mdata;
+    u32 nbFrame;
+    u16 type;
+    u16 inp_fn;
+};
+static_assert(sizeof(PackedMotion3) == sizeof(NJS_MOTION) && alignof(PackedMotion3) == alignof(NJS_MOTION) &&
+                  offsetof(PackedMotion3, mdata) == offsetof(NJS_MOTION, mdata) &&
+                  offsetof(PackedMotion3, nbFrame) == offsetof(NJS_MOTION, nbFrame) &&
+                  offsetof(PackedMotion3, type) == offsetof(NJS_MOTION, type) &&
+                  offsetof(PackedMotion3, inp_fn) == offsetof(NJS_MOTION, inp_fn),
               "the game reads a packed motion as NJS_MOTION");
 
 // 32 bytes of a Ginja display list, which GXCallDisplayList reads from a 32-byte boundary (GinjaMaterial.cpp:478):

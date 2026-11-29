@@ -85,6 +85,7 @@ constexpr sl_schema_target root_of(const sl_schema_type* type) {
 constexpr sl_schema_target motion2_root = root_of(&preburst_NjsMotion2_type);
 constexpr sl_schema_target motion3_root = root_of(&preburst_NjsMotion3_type);
 constexpr sl_schema_target packed_motion_root = root_of(&preburst_PackedMotion_type);
+constexpr sl_schema_target packed_motion3_root = root_of(&preburst_PackedMotion3_type);
 constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
 constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
 constexpr sl_schema_target ginja_object_root = root_of(&preburst_GinjaObject_type);
@@ -352,13 +353,14 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
             return false;
         root = motion->root;
         if (motions == NinjaMotions::packed) {
-            if (motion != &motion_kinds[0]) {
-                error =
-                    "a motion of type " + hex(motion->type) + " where its reader samples packed rotation, of type 3";
+            if (motion != &motion_kinds[0] && motion != &motion_kinds[1]) {
+                error = "a motion of type " + hex(motion->type) +
+                        " where its reader samples packed rotation, of type 3 or 7";
                 return false;
             }
-            // The rows' keys run up to the next object the walk finds, as a motion list's do (PackedMotion).
-            root = &packed_motion_root;
+            // The rows' keys run up to the next object the walk finds, as a motion list's do (PackedMotion,
+            // PackedMotion3).
+            root = motion == &motion_kinds[0] ? &packed_motion_root : &packed_motion3_root;
             motion = nullptr;
         }
     } else if (tag_is(tag, "GJCM")) {
@@ -683,10 +685,12 @@ bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& 
 
 namespace {
 
-// The checks the walk cannot make on a scene, on its console bytes before it: an "fmt1" root, the only format a floor
-// on the disc holds, and each object whose flags hold 0x200, whose node word is an indirect record instead
-// (TScene.cpp:1071-1080), or whose motion is of a kind other than 3 and 7 or counts other channels than its type, all
-// refused. data holds size bytes, slots its pointers ascending.
+// The checks the walk cannot make on a scene, on its console bytes before it: an "fmt1" or "fmt2" root, the two formats
+// the game knows (scene_format_dispatch_tables, TScene.cpp:61-65; the disc's floors hold 30 fmt1 scenes and 128 fmt2),
+// and each object whose flags hold 0x200, whose node word is an indirect record instead (TScene.cpp:1071-1080), or
+// whose motion is of a kind other than 3 and 7 or counts other channels than its type, all refused. An fmt2 scene's
+// code keeps a UvScrollBuffer in each scroll's buffer word, which it reads (TScene.cpp:910-917,284), so an fmt2 object
+// with a scroll is refused too: Forest 1's has none. data holds size bytes, slots its pointers ascending.
 bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint32_t root,
                   std::string& error) {
     const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
@@ -695,9 +699,10 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
         error = "a root at " + hex(root) + " that passes the data's end";
         return false;
     }
-    if (std::memcmp(data + root, "fmt1", 4) != 0) {
+    const bool fmt2 = std::memcmp(data + root, "fmt2", 4) == 0;
+    if (!fmt2 && std::memcmp(data + root, "fmt1", 4) != 0) {
         error = "a scene of format " + tag_text(reinterpret_cast<const char*>(data + root)) +
-                ", where the disc's floors hold fmt1";
+                ", where the game knows fmt1 and fmt2";
         return false;
     }
     const auto sections = static_cast<int16_t>(load16(data + root + 8, Order::console));
@@ -713,9 +718,9 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
     for (int16_t i = 0; i < sections; ++i) {
         const uint64_t section = first + uint64_t(i) * 0x34;
         struct Run {
-            uint64_t pointer, count, stride, flags, motion;
+            uint64_t pointer, count, stride, flags, motion, uv;
         };
-        const Run runs[] = {{0x20, 0x28, 0x10, 0x0C, 0}, {0x24, 0x2C, 0x20, 0x1C, 0x04}};
+        const Run runs[] = {{0x20, 0x28, 0x10, 0x0C, 0, 0x04}, {0x24, 0x2C, 0x20, 0x1C, 0x04, 0x14}};
         for (const Run& run : runs) {
             const auto count = static_cast<int32_t>(word(section + run.count));
             if (count <= 0 || !listed(section + run.pointer))
@@ -730,6 +735,11 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
                 if ((word(object + run.flags) & 0x200) != 0) {
                     error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
                             " is an indirect record, flags 0x200, which no converted scene holds yet";
+                    return false;
+                }
+                if (fmt2 && listed(object + run.uv)) {
+                    error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
+                            " of an fmt2 scene has a scroll, whose buffer word no converted scene holds yet";
                     return false;
                 }
                 if (run.motion == 0 || !listed(object + run.motion))

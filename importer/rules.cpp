@@ -76,6 +76,16 @@ const std::vector<Rule> table = {
     {"bm_ply_lock_on_cursor.bml", convert, "bml.ninja", 0, false, 16,
      "the cursors the players lock on with, a BML archive of three Ninja models, read by init_player_shared "
      "(load_target_cursor_models, TMainCursor.cpp:84-90 and 230-241)"},
+    {"obj_f_enemy.bml", convert, "bml.ninja", 0, false, 16,
+     "the field's enemy-side objects' models, a BML archive"},
+    {"item.bml", convert, "bml.ninja", 0, false, 16,
+     "the items' boxes, the gun's bullet and the armour's scan, a BML archive of Ginja models and one motion "
+     "(TItemLoad.cpp:26-32), which the scan on entering a field draws (TItemEffArmor.cpp:58, 111)"},
+    {"bm_tec_regurar.bml", convert, "bml.ninja", 0, false, 16, "the techniques' models, a BML archive"},
+    {"bm_technic.bml", convert, "bml.ninja", 0, false, 16, "the techniques' models, a BML archive"},
+    {"pm_mdl.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "the photon blasts' models and motions, a BML archive whose motions every reader samples with packed rotation "
+     "(TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43)"},
     {"gsl_city.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
      "an NPC's model, relocatable Ninja objects"},
     {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,
@@ -83,6 +93,21 @@ const std::vector<Rule> table = {
     {"gsl_city.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
     {"gsl_city.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
+    // Forest 1's archive (step 16c).
+    {"gsl_forest01.gsl", convert, "gsl", 0, false, 16,
+     "Forest 1's archive: its enemies' and objects' models, their textures and the area's dialogue scripts "
+     "(TGStream.cpp:22)"},
+    {"gsl_forest01.gsl/bm_ene_*.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "an enemy's models and motions, a BML archive whose motions TObjMotion::draw samples with packed rotation "
+     "(TObjMotion.cpp:261-262): their angle keys are NJS_MKEY_SA, 8 bytes a key"},
+    {"gsl_forest01.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
+     "an object's models and motions, a BML archive whose models are Ninja or Ginja chunks and whose motions' keys "
+     "are 16 bytes a key, or which hold no angle keys"},
+    {"gsl_forest01.gsl/map_forest_*.bin", copy, nullptr, 0, false, 16,
+     "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
+    {"gsl_forest01.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
+     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
+    {"gsl_forest01.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
     {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
      "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
     {"map_*d.dat", copy, nullptr, 0, false, 16,
@@ -95,6 +120,13 @@ const std::vector<Rule> table = {
      "Pioneer 2's scene, relocatable data of format fmt1 (load_scene_rel_file, TScene.cpp:527-567)"},
     {"Scene/map_city00_00c.rel", convert, "rel.collision", 0, false, 16,
      "Pioneer 2's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
+    // Forest 1's scene (step 16c).
+    {"Scene/map_forest01n.rel", convert, "rel.scene", 0, false, 16,
+     "Forest 1's scene, relocatable data of format fmt2 (load_scene_rel_file, TScene.cpp:527-567)"},
+    {"Scene/map_forest01c.rel", convert, "rel.collision", 0, false, 16,
+     "Forest 1's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
+    {"Scene/map_forest01s.gj", convert, "ninja.chunks", 0, false, 16,
+     "Forest 1's sky, Ginja chunks"},
     {"Scene/*.tam", convert, "table.texture_animation", 0, false, 16,
      "a scene's texture animations, UV scrolls and frame cycles (TScene.cpp:997-1045)"},
     {"Scene/*bm.bin", convert, "table.room_visibility", 0, false, 16,

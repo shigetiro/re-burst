@@ -223,6 +223,10 @@ struct BmlMember {
     // The record's size as read: the member's bytes in the archive, compressed when the archive is. write_bml writes
     // the size of the bytes it stores.
     uint32_t size;
+    // The fewest bytes write_bml stores, zeros after the PRS stream's end marker, or 0: BmlResource's constructor reads
+    // the chunks that start before a compressed member's stored size (BmlResource.cpp:475), so a host member that
+    // compresses to no further than its last chunk's start is stored to just past it.
+    uint32_t stored_min = 0;
     Bytes data;    // the member, decompressed when the archive is compressed
     Bytes texture; // a small archive's model's textures, as the disc holds them, PRS-compressed GVM; may be empty
 };
@@ -277,11 +281,20 @@ bool write_bml(const Bml& bml, uint32_t models, Order order, Bytes& out, std::st
 // that no longer fits the buffer its reader reads it into.
 sl_result convert_bml_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
-// The converters' work: the archive the game reads on the host, laid out from the console's file for reader.
-bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error);
+// bml-packed.ninja: bml.ninja for an archive whose every motion its readers sample with set_motion_packed_rotation,
+// the photon blasts' pm_mdl.bml (TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43 and the other photon blasts' draws),
+// each NMDM read as NinjaMotions::packed says.
+sl_result convert_bml_packed_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converters' work: the archive the game reads on the host, laid out from the console's file for reader, its
+// motions read as motions says.
+// How a reader samples a Ninja motion (host_ninja_chunks, below).
+enum class NinjaMotions { full, packed };
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error,
+              NinjaMotions motions = NinjaMotions::full);
 // bml.ninja's and bml-sector.ninja's work, host_bml for the constructor and for LoadBmlExec.
 bool host_bml_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 bool host_bml_sector_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+bool host_bml_packed_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // The members' count of a BML of at least 8 bytes, the header's big-endian word at byte 4.
 uint32_t bml_count(const uint8_t* file);
 
@@ -310,7 +323,6 @@ struct NinjaChunks {
 // kind the disc was not found to use, or a body that fails the walk's checks. With NinjaMotions::packed, each NMDM is
 // read as its reader samples it with set_motion_packed_rotation, a PackedMotion of NJS_MKEY_F position keys and
 // NJS_MKEY_SA angle keys (MotionContext.cpp:151-152), and refused unless it is of type 3, a position and an angle.
-enum class NinjaMotions { full, packed };
 bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
                        std::string& error, NinjaMotions motions = NinjaMotions::full);
 

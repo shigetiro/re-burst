@@ -959,11 +959,11 @@ Scene/map_darkfalz00n.rel 315328 -
 Scene/map_darkfalz00r.rel 4288 -
 Scene/map_forest01.GVM 1340208 -
 Scene/map_forest01bm.bin 400 74c7bd7b9a957f86019233cdf6c28b65e78919dc
-Scene/map_forest01c.rel 72096 -
-Scene/map_forest01n.rel 728768 -
+Scene/map_forest01c.rel 72096 2f89f3080c6166efca7b88a21d6fd476838f8392
+Scene/map_forest01n.rel 728768 dcc18bdfb2ae0b6b3802d326b2a4d323d9f20caa
 Scene/map_forest01r.rel 12896 -
 Scene/map_forest01s.GVM 8288 -
-Scene/map_forest01s.gj 1944 -
+Scene/map_forest01s.gj 1944 05b3c5c713185024ee8e5bddd20fe0ea57abbb1e
 Scene/map_forest01t.rel 8416 -
 Scene/map_forest02.gvm 1432080 -
 Scene/map_forest02.tam 158 322496cbd8cb5df4e0fd9e9b46b555503525af84
@@ -1763,8 +1763,8 @@ bm_ply_lock_on_cursor.bml 2688 ab9947addfb7c3b721570dc1b2c6871b512b8a42
 bm_ply_photon_chair.bml 5632 -
 bm_sakana_obj.bml 10528 -
 bm_sakana_obj_lobby.bml 5664 -
-bm_tec_regurar.bml 8096 -
-bm_technic.bml 124928 -
+bm_tec_regurar.bml 8096 0a166031f4285c1074161ea6791bb88ecb80a33c
+bm_technic.bml 124928 5f6e9ee4ad86980bb312efc88082e49abd250591
 bo07opcam.rel 4448 -
 bom_ball.GVM 2144 -
 boss06_plotfalz_dat.bml 2165632 -
@@ -2657,7 +2657,7 @@ gsl_cave01.gsl 1906688 -
 gsl_cave02.gsl 1839104 -
 gsl_cave03.gsl 2203648 -
 gsl_city.gsl 2654208 f7451b6973e5c4475c7e6ca5aaa602ca8c320381
-gsl_forest01.gsl 1515520 -
+gsl_forest01.gsl 1515520 858bd5d0c63000267806f047abd5369be4d3926a
 gsl_forest02.gsl 1914880 -
 gsl_jungle01.gsl 2334720 -
 gsl_jungle01_multi.gsl 2273280 -
@@ -2691,7 +2691,7 @@ hhm_aa_w_body.GVM 36960 -
 indinfo.dat 512 -
 indirect.dat 33024 -
 indtex.gvr 8224 -
-item.bml 18880 -
+item.bml 18880 bd694b35bc194340dc8a69b47d4fa1491c74b4ea
 itempt.gsl 667648 b1cfc35d414a1035cc6abe659db1ca5cf1fae35d
 itemrt.gsl 258048 a6cdfa0de28f8983e2a3cf98c51ecb4bb734c4eb
 iwanaga.dol 3817920 -
@@ -3085,7 +3085,7 @@ obj_boss7_common.GVM 1305200 -
 obj_containerido.GVM 19744 -
 obj_door_ruins_green.GVM 33424 -
 obj_door_space_green.GVM 35520 -
-obj_f_enemy.bml 3648 -
+obj_f_enemy.bml 3648 66864e0e3c3fc30075c5c5d8e1a165070d967d7e
 obj_jungle_bird.GVM 4240 -
 obj_jungle_ebi.GVM 2144 -
 obj_jungle_kamome.GVM 4240 -
@@ -3402,7 +3402,7 @@ player00.gvm 32864 -
 player01.GVM 32384 -
 player02.gvm 32384 -
 player_footstamp.GVM 4240 -
-pm_mdl.bml 620096 -
+pm_mdl.bml 620096 715b07118b0c4768696566c7825774ff8d4b51fc
 proto1.adx 5351424 -
 proto2.adx 6334464 -
 pso_bana_cap.tp 6144 -
