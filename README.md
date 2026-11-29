@@ -86,6 +86,9 @@ define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `s
 - with `host64`, no unit, as it compiles, still converts an address through a 32-bit integer;
 - the game's math library, MSL's, compiles and calls none of the host's math functions;
 - the whole game links, with every name it uses defined, and its static constructors run;
+- by GCC, the game's units agree on each name they declare, as its LTO link reads them, but for the
+  disagreements `tests/declarations.toml` lists, each with its reason and the overrides that fix it when it changes a
+  value;
 - the game's functions whose results depend on the CPU's byte order give the console's results;
 - CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did: their headers, footers,
   tables and frames, written by the test, and with your disc in `decomp/orig/GPOE8P/`, its `TITLE.adx`, `bass.acx`

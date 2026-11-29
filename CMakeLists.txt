@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG e00ae2ee7e2c31aa761421994f5ebbbda4632e79
+    GIT_TAG 76fd35a3ad53c6346d3ffdbd0d8d50024d93fda1
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -196,6 +196,11 @@ add_test(NAME preburst_rewrite_faults COMMAND "${Python3_EXECUTABLE}" "${PREBURS
 if(NOT PREBURST_LAYOUT AND NOT PREBURST_CONVERT)
     set_tests_properties(preburst_rewrite_faults PROPERTIES DISABLED TRUE)
 endif()
+# The game's declarations agree from unit to unit, but those tests/declarations.toml lists, each with its reason: GCC's
+# LTO joins the game's, MSL's and the seams' bytecode and warns of each name declared with two types and each class
+# defined two ways (sonarlib's docs/porting.md, Declarations that disagree). By Clang, the test is skipped.
+sonar_port_declarations(NAME preburst_declarations TARGETS preburst_game preburst_msl preburst_seam preburst_boot
+                        REVIEWED "${CMAKE_CURRENT_SOURCE_DIR}/tests/declarations.toml")
 # No object of MSL's the port compiles calls the host's math library.
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
          "${CMAKE_CURRENT_SOURCE_DIR}" libm

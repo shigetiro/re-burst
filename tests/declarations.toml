@@ -1,0 +1,501 @@
+# The declarations that disagree from one unit to another, as GCC's LTO link of the game finds them
+# (-Wlto-type-mismatch, -Wodr), each read: its reason, and fixed_by, the port's files that give the host the
+# original's value, when the disagreement changes one. Each is flagged to pso-decomp; once the decompilation
+# agrees with itself, its warning goes and its entry leaves the list. sonarlib's docs/porting.md, "Declarations
+# that disagree", has the check and the keys.
+
+[[reviewed]]
+warning = "odr"
+name = "struct DrawLineRecord"
+files = ["decomp/include/pso/ui/frontend/TAdDrawLineTask.h", "decomp/src/pso/item/RelocatedFileRoot.cpp"]
+reason = """
+RelocatedFileRoot.cpp defines its own DrawLineRecord with other field names (two four-word ends where the
+header names x0, y0 and so on); the layouts are the same 44 bytes, s32, two of four s32, f32, f32, so a record
+means the same in either unit."""
+
+[[reviewed]]
+warning = "odr"
+name = "struct TMenuList"
+files = ["decomp/include/pso/ui/TMenuList.h", "decomp/src/pso/network/protocol/packet_classes.cpp"]
+count = 3
+reason = """
+packet_classes.cpp defines its own specializations of TMenuList for the packets, their entries as bytes where
+the header has the records; the offsets and sizes are the header's, and the packet code only copies and
+byte-swaps them as the records' words. No value changes."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "sin_cos_table"
+files = ["decomp/include/pso/math/AngleLookup.h"]
+reason = """
+host64 types the table's slot as uaddr, a pointer's width, where the header declares the table's pointer
+(AngleLookup.h); the slot holds the pointer gjSystem.c writes, the same bits either way on the host. The C
+unit's declaration has no note: GCC names only the header."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "sin_cos_table"
+files = ["decomp/include/pso/math/AngleLookup.h", "decomp/src/pso/render/RenderSbssGlobals.cpp"]
+reason = """
+host64 types the table's slot as uaddr, a pointer's width, where the header declares the table's pointer
+(AngleLookup.h); the slot holds the pointer gjSystem.c writes, the same bits either way on the host. The C
+unit's declaration has no note: GCC names only the header."""
+
+[[reviewed]]
+warning = "odr"
+name = "seqStartPlay"
+files = ["decomp/src/musyx/runtime/musyx_internal.h", "decomp/src/musyx/runtime/seq.c"]
+reason = """
+The definition takes the studio as u8 (seq.c), the header as s32 (musyx_internal.h); the callers pass studios
+0 to 7, the same value as either type."""
+
+[[reviewed]]
+warning = "odr"
+name = "draw_creation_sprite_offset"
+files = ["decomp/src/pso/ui/UISprite.cpp", "decomp/src/pso/ui/charcreate/TChCrEffTagStr.cpp"]
+reason = """
+The unit declares an s32 return and three more floats (TChCrEffTagStr.cpp) than the definition's void and two
+(UISprite.cpp); the return is never read, and the extra floats go in float registers after those the
+definition reads."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "creation_motion_group"
+files = ["decomp/src/pso/ui/charcreate/CreationMotion.cpp", "decomp/src/pso/ui/charcreate/TCMCharacter.cpp"]
+reason = """
+The unit passes the character (TCMCharacter.cpp) to a definition that takes nothing (CreationMotion.cpp); the
+definition never reads it, so the value is the same."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "reset_invalid_proportions"
+files = ["decomp/src/pso/ui/charcreate/TCMCharacter.cpp", "decomp/src/pso/ui/charcreate/TCharaMaking.cpp"]
+reason = """
+The unit declares no parameter (TCMCharacter.cpp) and calls the function with none, where the definition reads
+the proportions (TCharaMaking.cpp): on the host the callee read a register's leftover. The callers go through
+the definition's type."""
+fixed_by = [
+    "override/blend_creation_proportion_shapes.cpp",
+    "override/get_sorted_character_proportion_samples.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "sndFXCtrl"
+files = ["decomp/src/musyx/runtime/snd_synthapi.c", "decomp/src/pso/audio/SoundRequestVoice.cpp"]
+reason = """
+The caller declares three ints (SoundRequestVoice.cpp) for the definition's u32, u8 and u8 (snd_synthapi.c);
+the controllers passed are 7, 10, 91 and 0x83 and the values 0 to 127, in range of the definition's types."""
+
+[[reviewed]]
+warning = "odr"
+name = "quest_list_online_quest_list_buffer"
+files = ["decomp/include/pso/quest/OnlineQuestMenuRecords.h", "decomp/src/pso/ui/city/THunterGuildSeqOnline.cpp"]
+reason = """
+THunterGuildSeqOnline.cpp's OnlineQuestMenu is the header's with its records as bytes; the same size and
+offsets, read as the records' fields in both. No value changes."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "is_challenge_task_running"
+files = [
+    "decomp/src/pso/quest/challenge/ChallengeTaskQuery.cpp",
+    "decomp/src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+]
+reason = """
+The unit reads an s32 (TAdSinglePlyChrSelectGC_CardSequence.cpp) where the definition returns u8
+(ChallengeTaskQuery.cpp): on the host the word's upper bits are undefined. The three callers go through the
+definition's type."""
+fixed_by = [
+    "override/TAdSinglePlyChrSelectGC_init.cpp",
+    "override/TAdSinglePlyChrSelectGC_load_character_from_card.cpp",
+    "override/TAdSinglePlyChrSelectGC_load_character_from_card_file.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "is_trap_stock_empty"
+files = ["decomp/src/pso/player/TObjPlayer.cpp", "decomp/src/pso/player/TPlyDispConfigSmth.cpp"]
+reason = """
+The unit reads an s32 (TPlyDispConfigSmth.cpp) where the definition returns bool (TObjPlayer.cpp): on the host
+the word's upper bits are undefined. The caller goes through the definition's type."""
+fixed_by = [
+    "override/TObjPlayer_can_use_palette_action.cpp",
+]
+
+[[reviewed]]
+warning = "odr"
+name = "draw_menu_font_string_white"
+files = ["decomp/src/pso/ui/font/TNECFontEORFunction.cpp", "decomp/src/pso/ui/frontend/TAdGuideButtonGC.cpp"]
+reason = """
+The unit declares an s32 return and a fourth float (TAdGuideButtonGC.cpp) for the definition's void and two
+floats (TNECFontEORFunction.cpp); the return is never read, and the extra float goes in a register the
+definition does not read."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_rotation"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "odr"
+name = "debug_draw_uniform_scaled"
+files = ["decomp/src/pso/object/quest/TObjQuestCol.cpp", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The unit passes a collision body before the size (TObjQuestCol.cpp) that the definition has no parameter for
+(render_util.cpp); the body goes in an integer register the callee never reads and the size in the float
+register it reads, as on the console."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "cursor_float_zero"
+files = ["decomp/src/pso/network/TPlyJoinLobbySdata2.cpp", "decomp/src/pso/ui/hud/TMainCursor.cpp"]
+reason = """
+Defined as a word holding a float's bits (TPlyJoinLobbySdata2.cpp) and read as a const f32 (TMainCursor.cpp):
+the same four bytes on the host. No value changes."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "lock_on_max_target_dist"
+files = ["decomp/src/pso/network/TPlyJoinLobbySdata2.cpp", "decomp/src/pso/ui/hud/TMainCursor.cpp"]
+reason = """
+Defined as a word holding a float's bits (TPlyJoinLobbySdata2.cpp) and read as a const f32 (TMainCursor.cpp):
+the same four bytes on the host. No value changes."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "reflect_matrix_in_plane"
+files = ["decomp/src/pso/math/MatrixReflect.cpp", "decomp/src/pso/weapon/TItemWeaponFist.cpp"]
+reason = """
+The unit declares an s32 return (TItemWeaponFist.cpp) for the definition's void (MatrixReflect.cpp) and never
+reads it; it passes 0 for the matrix pointer, which the compilers write as a whole register's zero."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "srank_weapon_model_ids"
+files = [
+    "decomp/include/pso/weapon/TItemWeapon.h",
+    "decomp/src/pso/weapon/TItemWeapon.cpp",
+    "decomp/src/pso/weapon/WeaponAttackActionData.cpp",
+]
+reason = """
+Defined as four u32 (WeaponAttackActionData.cpp) and read as a struct's bytes by motion type
+(TItemWeapon.cpp): on the little-endian host the bytes are each word's the other way round. The reader takes
+the console's byte from the words."""
+fixed_by = [
+    "override/TItemWeapon_request_equipped_model.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "weapon_light_direction"
+files = ["decomp/include/pso/weapon/WeaponAttackActions.h", "decomp/src/pso/weapon/WeaponAttackActionData.cpp"]
+reason = """
+Defined as words holding floats' bits (WeaponAttackActionData.cpp) and read as a Vec (WeaponAttackActions.h):
+the same bytes on the host."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "weapon_light_color"
+files = ["decomp/include/pso/weapon/WeaponAttackActions.h", "decomp/src/pso/weapon/WeaponAttackActionData.cpp"]
+reason = """
+Defined as words holding floats' bits (WeaponAttackActionData.cpp) and read as an NJS_ARGB
+(WeaponAttackActions.h): the same bytes on the host."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "resolve_hittable_target"
+files = ["decomp/src/pso/item/TItemEquipBase.cpp", "decomp/src/pso/object/base/TObjCollidable.cpp"]
+reason = """
+TItemEquipBase.cpp declares the collider as s32 for the definition's s16 (TObjCollidable.cpp); its caller
+passes an s16, widened with its sign, the value the definition reads."""
+
+[[reviewed]]
+warning = "odr"
+name = "resolve_hittable_target"
+files = ["decomp/src/pso/object/base/TObjCollidable.cpp", "decomp/src/pso/weapon/TItemWeapon.cpp"]
+reason = """
+TItemWeapon.cpp declares two s32 for the definition's u16 and s16 (TObjCollidable.cpp); its caller passes a
+u16 id and an s16 collider index, widened as the definition's types read them, and its other callers cast to
+the definition's type."""
+
+[[reviewed]]
+warning = "odr"
+name = "build_small_font_glyph_quad"
+files = [
+    "decomp/include/pso/ui/font/TFontSmallTask.h",
+    "decomp/include/pso/ui/window/WindowDrawContext.h",
+    "decomp/src/pso/ui/window/SmallFontText.cpp",
+]
+reason = """
+TFontSmallTask.h names the quad GlyphQuad where SmallFontText.cpp's definition takes a TexturedQuad
+(WindowDrawContext.h): both are eight floats in the same order."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "build_small_font_glyph_quad"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
+reason = """
+WindowTextDraw.cpp passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a character cut to
+u8, so 0 to 255 either way."""
+
+[[reviewed]]
+warning = "odr"
+name = "build_small_font_glyph_quad"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/TWindowLayoutNumber.cpp"]
+reason = """
+TWindowLayoutNumber.cpp declares an s32 return and an s32 glyph for the definition's void and u8
+(SmallFontText.cpp); the return is never read, and the glyph is a digit's, 0x30 to 0x39."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "calc_plain_glyph_quad"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
+reason = """
+WindowTextDraw.cpp passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a character cut to
+u8, so 0 to 255 either way."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "get_small_font_glyph_id"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextEntry.cpp"]
+reason = """
+WindowTextEntry.cpp passes a u8 for the definition's s32 (SmallFontText.cpp); the console's caller cut the
+character to a byte as well (clrlwi before the call), so the value is the same."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "get_small_font_glyph_width"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
+reason = """
+WindowTextDraw.cpp reads a u8 where the definition returns s32 (SmallFontText.cpp): the low byte of the width,
+as the console's caller read it, and the widths are under 256."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "get_small_font_glyph_width"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/TWindowLayoutNumber.cpp"]
+reason = """
+TWindowLayoutNumber.cpp declares no parameter and calls the function with no glyph, where the definition
+indexes the font's metrics with it (SmallFontText.cpp): on the host the callee read a register's leftover. The
+caller goes through the definition's type with the glyph the console's r3 held."""
+fixed_by = [
+    "override/TWindowLayoutNumber_render.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "get_small_font_glyph_width"
+files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextEntry.cpp"]
+reason = """
+WindowTextEntry.cpp reads a u8 where the definition returns s32 (SmallFontText.cpp): the low byte of the
+width, as the console's caller read it, and the widths are under 256."""
+
+[[reviewed]]
+warning = "odr"
+name = "enemy_dd_attack_param_block"
+files = [
+    "decomp/include/pso/boss/DragonAttackParams.h",
+    "decomp/include/pso/enemy/flower/TObjEneRe2FlowerShared.h",
+    "decomp/src/pso/enemy/flower/FlowerRe2Data.cpp",
+]
+reason = """
+Defined const in read-only data (FlowerRe2Data.cpp) and declared without const (TObjEneRe2FlowerShared.h); no
+unit writes it, so the values are the definition's."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "re2_flower_movement_params"
+files = [
+    "decomp/include/pso/enemy/BattleParameters.h",
+    "decomp/src/pso/enemy/flower/TObjEneRe2Flower.cpp",
+    "decomp/src/pso/enemy/flower/TObjEneRe2Flower_Render.cpp",
+]
+reason = """
+The definition is a pointer to the flower's movement parameters (TObjEneRe2Flower.cpp), the render unit's
+declaration a pointer to floats (TObjEneRe2Flower_Render.cpp): the same pointer, set by the constructor and
+read through either type."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "re2_flower_demo_shadow_scale"
+files = ["decomp/src/pso/enemy/flower/FlowerRe2Data.cpp", "decomp/src/pso/enemy/flower/TObjEneRe2Flower_Render.cpp"]
+reason = """
+Defined as four f32 (FlowerRe2Data.cpp) and read as a Vec (TObjEneRe2Flower_Render.cpp): the same floats in
+the same order."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_vec3"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_vec4"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_vec2"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_vec5"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "odr"
+name = "project_world_to_screen"
+files = ["decomp/include/pso/system/MatrixStack.h", "decomp/src/pso/math/MatrixVector.cpp"]
+reason = """
+The header takes a Vec * (MatrixStack.h) and the definition a const Vec * (MatrixVector.cpp); GCC reports the
+pointee's const as Vec itself differing, and there is one Vec. No value changes."""
+
+[[reviewed]]
+warning = "odr"
+name = "copy_draw_line_record"
+files = [
+    "decomp/include/pso/ui/frontend/TAdDrawLineTask.h",
+    "decomp/src/pso/item/RelocatedFileRoot.cpp",
+    "decomp/src/pso/ui/frontend/TAdDrawLineCtrl.cpp",
+]
+reason = """
+The record is RelocatedFileRoot.cpp's DrawLineRecord, the same 44 bytes as TAdDrawLineTask.h's (that entry),
+copied whole. No value changes."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "dispatch_weapon_special_effect"
+files = ["decomp/src/pso/player/TObjPlayerActions.cpp", "decomp/src/pso/player/WeaponSpecialEffects.cpp"]
+reason = """
+The unit declares an s32 return (TObjPlayerActions.cpp) for the definition's void (WeaponSpecialEffects.cpp)
+and never reads it; it passes 0 for the pointers, which the compilers write as whole registers' zero."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "rotate_matrix_x"
+files = ["decomp/include/pso/system/MatrixOps.h", "decomp/src/pso/system/MatrixStack.cpp"]
+reason = """
+The header takes an MtxP (MatrixOps.h) and the definition a Matrix34 * (MatrixStack.cpp): both point at the
+same three rows of four floats."""
+
+[[reviewed]]
+warning = "odr"
+name = "find_entity_by_id"
+files = ["decomp/src/pso/object/base/TObjCollidable.cpp", "decomp/src/pso/weapon/TItemWeaponSRankPunch.cpp"]
+reason = """
+s_rank_punch_hit_effect passes an s32 id for the definition's u16 (TObjCollidable.cpp); it is a weapon's hit
+callback, whose one caller passes the target's u16 entity id, so the id is 0 to 0xFFFF either way."""
+
+[[reviewed]]
+warning = "odr"
+name = "find_entity_by_id"
+files = [
+    "decomp/include/pso/object/base/TObjCollidable.h",
+    "decomp/include/pso/weapon/TItemWeaponRocketPunchTypes.h",
+    "decomp/src/pso/object/base/TObjCollidable.cpp",
+    "decomp/src/pso/weapon/TItemWeaponRocketPunch.cpp",
+]
+reason = """
+rocket_punch_target_impact declares a u32 id and a TargetEntityManager return for the definition's u16 and
+TObjCollidable (TObjCollidable.cpp); it is a weapon's hit callback, whose one caller passes the target's u16
+entity id, and the pointer returned is the same."""
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "find_entity_by_id"
+files = ["decomp/src/pso/object/base/TObjCollidable.cpp", "decomp/src/pso/weapon/TItemWeaponRappysFan.cpp"]
+reason = """
+spawn_particle_at_entity_slot passes an s32 id for the definition's u16 (TObjCollidable.cpp); it is a weapon's
+hit callback, whose one caller passes the target's u16 entity id, so the id is 0 to 0xFFFF either way."""
+
+[[reviewed]]
+warning = "odr"
+name = "enemy_move_toward"
+files = ["decomp/src/pso/enemy/saver/TObjEneSaver.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+reason = """
+The Saver passes its parameters' pointer before the speed (TObjEneSaver.cpp), which the definition has no
+parameter for (TObjChara.cpp); the pointer goes in an integer register the callee never reads and the speed in
+the float register it reads, as on the console."""
+
+[[reviewed]]
+warning = "odr"
+name = "enemy_pursue_point"
+files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+reason = """
+The Moja declares the point as a Vec * and a parameters' pointer (TObjEneMoja.cpp) where the definition takes
+the Vec by value (TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The
+caller goes through the definition's type."""
+fixed_by = [
+    "override/TObjEneMoja_update_approach_state.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "scratch_vec"
+files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
+reason = """
+The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
+the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
+No value changes; -fno-strict-aliasing covers GCC's note."""
+
+[[reviewed]]
+warning = "odr"
+name = "select_enemy_destination"
+files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+reason = """
+The Moja declares the destination as a Vec * (TObjEneMoja.cpp) where the definition takes the Vec by value
+(TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The callers go
+through the definition's type."""
+fixed_by = [
+    "override/TObjEneMoja_update_idle_state.cpp",
+    "override/TObjEneMoja_update_approach_state.cpp",
+    "override/TObjEneMoja_is_target_in_attack_range.cpp",
+    "override/TObjEneMoja_update_technique_state.cpp",
+    "override/TObjEneMoja_update_attack_jump.cpp",
+]
+
+[[reviewed]]
+warning = "lto-type-mismatch"
+name = "copy_position_if_valid"
+files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+reason = """
+The Moja declares the position as a saddr (TObjEneMoja.cpp) where the definition takes the Vec by value
+(TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The callers go
+through the definition's type."""
+fixed_by = [
+    "override/TObjEneMoja_update_idle_state.cpp",
+    "override/TObjEneMoja_update_approach_state.cpp",
+    "override/TObjEneMoja_is_target_in_attack_range.cpp",
+    "override/TObjEneMoja_update_technique_state.cpp",
+    "override/TObjEneMoja_update_attack_jump.cpp",
+]
+
+[[reviewed]]
+warning = "odr"
+name = "tl_07"
+files = ["decomp/src/pso/system/task/TObject.cpp", "decomp/src/pso/weapon/shoot/TItemShoot.cpp"]
+reason = """
+TItemShoot.cpp declares the task list's pointer const (the decompilation's comment says the match needs it),
+TObject.cpp defines it without; it is set once at the game's start, before the shot code reads it."""
