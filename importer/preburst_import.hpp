@@ -721,6 +721,17 @@ bool host_collision(const uint8_t* file, size_t size, Bytes& out, std::string& e
 // (update_drop_item, FloorWaveEvents.cpp:252-269), each area's layouts and each layout's set file names.
 sl_result convert_set_data_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_set_data_table(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// rel.camera_bank: a camera bank, CommonCam.rel, inline data whose root is the CameraMotionDirectory of its motions
+// (load_camera_banks, TCameraScripted.cpp:127-155), each with its row of four channels and the NJS_CACTION after it.
+// rel.radar: a floor's r.rel, whose root is a RadarRegionMap (load_map_resources, TRaderMapCore.cpp:215-237), its
+// regions and their Ginja models. rel.texture_wave: a floor's t.rel, whose root points to its TextureWaveEntry
+// records (load_supplementary_t_rel, TScene.cpp:571-585), each with its GVR and its displacement map kept as bytes.
+sl_result convert_camera_bank(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_camera_bank(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_radar(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_radar(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_texture_wave(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_texture_wave(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // prs-rel.item_pmt: ItemPMT.prs, PRS-compressed inline data whose root is ItemPmt (load_item_pmt,
 // item_pmt.cpp:506-511), and prs-rel.mag_edit: ItemMagEdit.prs, whose root is MagEditData (TItemMag::load_data_files,
 // TItemMag.cpp:438), each compressed again. The copy leaves out the bytes before the lowest object a pointer or the

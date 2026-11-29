@@ -920,4 +920,34 @@ sl_result convert_njs_object(void* user, const void* const* inputs, const size_t
     return sl_import_write(out, host.data(), host.size());
 }
 
+// rel.radar: a floor's radar map, its RadarRegionMap's regions and their Ginja models (preburst.schema,
+// RadarRegionMap), walked as a scene's models are, so their display lists and vertex data are put in the host's order.
+bool host_radar(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    static constexpr sl_schema_target radar_root = root_of(&preburst_RadarRegionMap_type);
+    Relocatable table;
+    if (!read_inline(file, size, Order::console, table, error))
+        return false;
+    std::vector<uint32_t> slots;
+    slots.reserve(table.slots.size());
+    for (const uint64_t slot : table.slots)
+        slots.push_back(static_cast<uint32_t>(slot));
+    NinjaWalked walked;
+    std::string why;
+    if (!ninja_walk(file, table.trailer.reloc_offset, slots, table.trailer.root_offset, radar_root, nullptr, false,
+                    rel_end_alignment, walked, why)) {
+        error = "the radar map's " + why;
+        return false;
+    }
+    return write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                        out, error);
+}
+
+sl_result convert_radar(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_radar(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
 } // namespace preburst_import

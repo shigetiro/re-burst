@@ -29,6 +29,8 @@
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"
+#include "pso/camera/TCameraScripted.h"
+#include "pso/ui/hud/RadarMapData.h"
 #include "walk_roots.h"
 
 #include "disc_image.hpp"
@@ -80,7 +82,9 @@ struct Totals {
            parameters = 0, display_bytes = 0, motions = 0, rows = 0, keys = 0, uvs = 0, cycles = 0, textures = 0,
            groups = 0, vertices = 0, faces = 0, tam_files = 0, uv_records = 0, frame_segments = 0, room_files = 0,
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
-           set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0;
+           set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0,
+           camera_motions = 0, camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0,
+           wave_bytes = 0;
 };
 Totals totals;
 
@@ -729,6 +733,121 @@ void compare_gsl(const char* archive, const std::vector<uint8_t>& file, const pr
     ++totals.archives;
 }
 
+// ---- Forest 1's camera banks, radar map and texture waves ----
+
+// A camera bank as the scripted camera reads it: CameraMotionDirectory's motions by index (CameraHelpers.cpp:118),
+// each an NJS_MOTION of type 0x1C1 whose one row holds four channels, the position's and the target's keys four words
+// each (NJS_MKEY_F) and the roll's and the angle's two (MotionSampling.cpp:12-121), and the NJS_CACTION after it.
+void compare_camera_bank(Tree& tree) {
+    const auto* root = static_cast<const CameraMotionDirectory*>(tree.host_root());
+    const uint32_t r = tree.root();
+    const uint32_t count = be16(tree.at(r + 4));
+    tree.half(static_cast<const CameraBankDirectory*>(tree.host_root())->count, r + 4, "the bank's count");
+    uint32_t list = 0;
+    if (!tree.link(r, root->motions, 4 * count, "the bank's motions", list))
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t at = 0;
+        const NJS_MOTION* motion = root->motions[i];
+        if (!tree.link(list + 4 * i, motion, 0x14, "a bank's motion", at) || !tree.first_visit(at))
+            continue;
+        ++totals.camera_motions;
+        tree.word(motion->nbFrame, at + 4, "a camera motion's nbFrame");
+        tree.half(motion->type, at + 8, "a camera motion's type");
+        tree.half(motion->inp_fn, at + 0xA, "a camera motion's inp_fn");
+        if (motion->type != 0x1C1 || (motion->inp_fn & ~0xC0u) != 4) {
+            fail("the camera motion at " + hex(at) + " is not of type 0x1C1 with four channels");
+            continue;
+        }
+        uint32_t row = 0;
+        if (tree.link(at, motion->mdata, 0x20, "a camera motion's row", row)) {
+            const auto* host = static_cast<const CameraMotionRow*>(motion->mdata);
+            for (uint32_t channel = 0; channel < 4; ++channel) {
+                tree.word(host->nb[channel], row + 0x10 + 4 * channel, "a camera row's nb");
+                const uint32_t words = channel < 2 ? 4 : 2;
+                uint32_t keys = 0;
+                if (!tree.link(row + 4 * channel, host->p[channel], 4 * words * host->nb[channel], "a camera row's keys",
+                               keys))
+                    continue;
+                const auto* key = static_cast<const uint32_t*>(host->p[channel]);
+                for (uint32_t k = 0; k < words * host->nb[channel]; ++k)
+                    tree.word(key[k], keys + 4 * k, "a camera key's word");
+                totals.camera_keys += host->nb[channel];
+            }
+        }
+        const auto* bank = reinterpret_cast<const CameraBankMotion*>(motion);
+        uint32_t camera = 0;
+        if (tree.link(at + 0xC, bank->action.camera, 0x40, "an action's camera", camera)) {
+            const auto* words = reinterpret_cast<const uint32_t*>(bank->action.camera);
+            for (uint32_t k = 0; k < 0x10; ++k)
+                tree.word(words[k], camera + 4 * k, "an action's camera word");
+        }
+        uint32_t back = 0;
+        if (tree.link(at + 0x10, bank->action.motion, 0x14, "an action's motion", back) && back != at)
+            fail("the action at " + hex(at + 0xC) + " points at another motion");
+    }
+}
+
+// A radar map as the radar reads it: RadarRegionMap's count and regions (TRaderMapCore.cpp:950-968,1200,1240), each
+// region's words and its model, an NJS_OBJECT tree of Ginja models read as the scene's are.
+void compare_radar(Tree& tree) {
+    const auto* root = static_cast<const RadarRegionMap*>(tree.host_root());
+    const uint32_t r = tree.root();
+    tree.word(root->count, r + 8, "the map's count");
+    uint32_t to = 0;
+    tree.link(r + 4, root->textures, 8, "the map's textures", to);
+    uint32_t regions = 0;
+    if (!tree.link(r, root->regions, 0x28u * static_cast<uint32_t>(root->count), "the map's regions", regions))
+        return;
+    for (int32_t i = 0; i < root->count; ++i) {
+        const uint32_t at = regions + 0x28 * static_cast<uint32_t>(i);
+        const RadarRegion& region = root->regions[i];
+        ++totals.radar_regions;
+        tree.half(static_cast<uint16_t>(region.id), at, "a region's id");
+        tree.half(static_cast<uint16_t>(region.flags), at + 2, "a region's flags");
+        tree.word(region.x, at + 4, "a region's x");
+        tree.word(region.y, at + 8, "a region's y");
+        tree.word(region.z, at + 0xC, "a region's z");
+        for (uint32_t k = 0; k < 3; ++k)
+            tree.word(region.angles[k], at + 0x10 + 4 * k, "a region's angles");
+        tree.word(region.fade, at + 0x1C, "a region's fade");
+        tree.word(region.radius, at + 0x20, "a region's radius");
+        if (tree.link(at + 0x24, region.model, 0x38, "a region's model", to))
+            compare_node(tree, to, static_cast<const NJS_OBJECT*>(region.model));
+    }
+}
+
+// A t.rel as create_texture_wave_tasks reads it (TScene.cpp:1049-1055): TextureWaveEntry records up to a negative
+// texture_index, each a GVR's bytes, its 0x20 bytes of header and the width times the height texels, read as
+// init_image_buffer reads them, and its displacement map, the width times the height bytes of x and of y, read by
+// distort_image (psoLoadTexture.cpp:215-255) through size.
+void compare_texture_wave(Tree& tree) {
+    const auto* root = static_cast<TextureWaveEntry* const*>(tree.host_root());
+    uint32_t entries = 0;
+    if (!tree.link(tree.root(), *root, 0xC, "the root's records", entries))
+        return;
+    for (uint32_t i = 0;; ++i) {
+        const uint32_t at = entries + 0xC * i;
+        const TextureWaveEntry& entry = (*root)[i];
+        tree.half(static_cast<uint16_t>(entry.texture_index), at, "a record's texture_index");
+        if (entry.texture_index < 0)
+            break;
+        ++totals.waves;
+        uint32_t image = 0;
+        if (!tree.link(at + 4, entry.image, 0x20, "a record's image", image))
+            continue;
+        const uint32_t width = be16(tree.at(image + 0x1C)), height = be16(tree.at(image + 0x1E));
+        const uint32_t texels = 0x20 + 2 * width * height;
+        uint32_t map = 0;
+        if (tree.link(at + 4, entry.image, texels, "a record's image", image))
+            tree.bytes(entry.image, image, texels, "a GVR, its bytes as the console's,");
+        if (tree.link(at + 8, reinterpret_cast<const void*>(entry.size), 2 * width * height,
+                      "a record's displacement map", map))
+            tree.bytes(reinterpret_cast<const void*>(entry.size), map, 2 * width * height, "a displacement map");
+        totals.wave_bytes += texels + 2 * width * height;
+    }
+}
+
 const char* recipe_of(const std::string& path) {
     const preburst_import::Rule* rule = preburst_import::match(path.c_str());
     return rule != nullptr && rule->kind == preburst_import::Kind::convert ? rule->recipe : nullptr;
@@ -772,17 +891,33 @@ int preburst_check_scene_files(const char* dir) {
             converted = preburst_import::host_gsl(path.c_str(), file.data(), file.size(), host, why);
         else if (is(recipe, "rel.set_data_table"))
             converted = preburst_import::host_set_data_table(file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.camera_bank"))
+            converted = preburst_import::host_camera_bank(file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.radar"))
+            converted = preburst_import::host_radar(file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.texture_wave"))
+            converted = preburst_import::host_texture_wave(file.data(), file.size(), host, why);
         else
             continue;
         if (!converted) {
             fail(std::string("the importer's ") + recipe + " refuses it: " + why);
             continue;
         }
-        if (is(recipe, "rel.scene") || is(recipe, "rel.collision") || is(recipe, "rel.set_data_table")) {
+        if (is(recipe, "rel.scene") || is(recipe, "rel.collision") || is(recipe, "rel.set_data_table") ||
+            is(recipe, "rel.camera_bank") || is(recipe, "rel.radar") || is(recipe, "rel.texture_wave")) {
             Tree tree;
             if (!tree.load(file, host))
                 continue;
-            if (is(recipe, "rel.scene")) {
+            if (is(recipe, "rel.camera_bank")) {
+                compare_camera_bank(tree);
+                ++totals.camera_banks;
+            } else if (is(recipe, "rel.radar")) {
+                compare_radar(tree);
+                ++totals.radar_maps;
+            } else if (is(recipe, "rel.texture_wave")) {
+                compare_texture_wave(tree);
+                ++totals.wave_files;
+            } else if (is(recipe, "rel.scene")) {
                 compare_scene(tree);
                 ++scenes;
             } else if (is(recipe, "rel.set_data_table")) {
@@ -827,7 +962,14 @@ int preburst_check_scene_files(const char* dir) {
                 "the largest %zu bytes on the host, of the host buffer's %d (the console's 9400)\n",
                 totals.set_tables, totals.set_areas, totals.set_layouts, totals.set_entries, totals.set_table_most,
                 PREBURST_SET_DATA_TABLE_BYTES);
+    std::printf("preburst_scene_files: %zu camera banks read by CameraBankDirectory: %zu motions, %zu keys; %zu radar "
+                "maps read by RadarRegionMap: %zu regions; %zu texture wave files read by TextureWaveEntry: %zu "
+                "records, %zu bytes of images and maps\n",
+                totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps,
+                totals.radar_regions, totals.wave_files, totals.waves, totals.wave_bytes);
     where = "the disc";
+    if (totals.camera_banks == 0 || totals.radar_maps == 0 || totals.wave_files == 0)
+        fail("a recipe of step 16c converts no file of the disc");
     if (scenes == 0 || collisions == 0 || totals.tam_files == 0 || totals.room_files == 0 || totals.info_files == 0 ||
         totals.archives == 0 || totals.set_tables == 0)
         fail("a recipe of step 16b converts no file of the disc");

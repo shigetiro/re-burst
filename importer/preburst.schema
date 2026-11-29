@@ -938,3 +938,88 @@ struct ItemDropRareTable size 0x10 type "ItemDropRareTable"
     ptr  box_areas          0x08 -> s8 [by box_count]
     ptr  box_items          0x0C -> ItemDropRareEntry [by box_count]
 end
+
+# ---- Forest 1's camera banks, radar map and texture waves (importer/walk.cpp) ----
+# A camera bank, CommonCam.rel and the bosses' (load_camera_banks, TCameraScripted.cpp:127-155), whose root is a
+# CameraMotionDirectory (pso/camera/TCameraScripted.h): its motions, which the scripted camera reads by index
+# (CameraHelpers.cpp:118) and samples with sample_camera_motion (MotionSampling.cpp:12-86). Each motion of the disc's
+# banks is of type 0x1C1, a position, a target, a roll and an angle, its inp_fn 4: one row of four channels, whose
+# keys are 32-bit words, NJS_MKEY_F for the position and the target and a frame and a word for the roll and the angle
+# (sample_motion_vector_channel, sample_motion_value_channel). Each motion is followed by an NJS_CACTION's two
+# pointers, to a camera and back to the motion, which no code reads: CameraBankMotion (importer/walk_roots.h) keeps
+# them, so every pointer of the file is laid out.
+struct CameraMotionRow size 0x20 type "CameraMotionRow"
+    u32  nb[4]              0x10        # MotionSampling.cpp:85
+    ptr  p[4]               0x00 -> u32 [extent]       # MotionSampling.cpp:82-121
+end
+
+# The camera an NJS_CACTION points to: an NJS_CAMERA and 0x18 bytes of zeros, never read.
+struct CameraBankCamera size 0x40 type "CameraBankCamera" same
+    f32  camera.px          0x00        # never read
+    f32  camera.py          0x04
+    f32  camera.pz          0x08
+    f32  camera.vx          0x0C
+    f32  camera.vy          0x10
+    f32  camera.vz          0x14
+    s32  camera.roll        0x18
+    s32  camera.ang         0x1C
+    f32  camera.n_clip      0x20
+    f32  camera.f_clip      0x24
+    u32  tail[6]            0x28        # never read; zeros
+end
+
+struct CameraBankMotion size 0x14 type "CameraBankMotion"
+    ptr  motion.mdata       0x00 -> CameraMotionRow                # MotionContext.cpp:144
+    u32  motion.nbFrame     0x04        # MotionContext.cpp:145
+    u16  motion.type        0x08        # MotionContext.cpp:146; MotionSampling.cpp:24
+    u16  motion.inp_fn      0x0A        # MotionContext.cpp:143,149
+    ptr  action.camera      0x0C -> CameraBankCamera              # never read
+    ptr  action.motion      0x10 -> CameraBankMotion              # never read
+end
+
+# The directory's motions run up to the root, which follows them. The root is a CameraMotionDirectory and then a
+# halfword, the number of its motions in every bank of the disc, which no code reads (CameraBankDirectory,
+# importer/walk_roots.h).
+struct CameraBankDirectory size 8 type "CameraBankDirectory"
+    ptr  motions            0x00 -> ptr [extent] -> CameraBankMotion  # CameraHelpers.cpp:118
+    u16  count              0x04        # never read
+    u8   pad_06[2]          0x06 bytes  # never read
+end
+
+# A floor's radar map, its r.rel, which load_map_resources loads (TRaderMapCore.cpp:215-237): a RadarRegionMap
+# (pso/ui/hud/RadarMapData.h), its regions, an optional texture list and their count. The radar reads the regions as
+# RadarRegion, RadarPieceInit, RadarModelRegion and RadarBackdropRecord, and their models as NJS_OBJECT trees of Ginja
+# models.
+struct RadarRegion size 0x28 type "RadarRegion"
+    s16  id                 0x00        # TRaderMapCore.cpp:512-560
+    s16  flags              0x02        # TRaderMapCore.cpp:952,1200,1240-1246
+    f32  x                  0x04        # TRaderMapCore.cpp:954-960
+    f32  y                  0x08
+    f32  z                  0x0C
+    u32  angles[3]          0x10        # RadarBackdropRecord's rx, ry and rz
+    f32  fade               0x1C        # TRaderMapCore.cpp:964
+    f32  radius             0x20        # TRaderMapCore.cpp:962
+    ptr  model              0x24 -> GinjaObject                   # TRaderMapCore.cpp:954; RadarMeshModel
+end
+
+struct RadarRegionMap size 0xC type "RadarRegionMap"
+    s32  count              0x08        # TRaderMapCore.cpp:951,1200,1240
+    ptr  regions            0x00 -> RadarRegion [by count]        # TRaderMapCore.cpp:950
+    ptr  textures           0x04 -> NjsTexList                    # TRaderMapCore.cpp:225-227
+end
+
+# Forest 1's texture waves, its t.rel, which load_supplementary_t_rel loads and create_texture_wave_tasks reads
+# (TScene.cpp:571-585,1049-1055): the root points to TextureWaveEntry records (pso/system/scene/TScene.h), up to one
+# whose texture_index is negative, which precedes the root. Each points to a GVR, kept as its bytes, and to its
+# displacement map, the width times the height bytes of x and then of y (distort_image, psoLoadTexture.cpp:215-255),
+# whose address size holds (include/pso/system/scene/TScene.h; TextureWaveRecord, importer/walk_roots.h).
+struct TextureWaveEntry size 0xC type "TextureWaveRecord"
+    s16  texture_index      0x00        # TScene.cpp:1052,1054
+    u8   pad_02[2]          0x02 bytes  # never read
+    ptr  image              0x04 -> u8 [extent]                   # TTextureWave.cpp:33
+    ptr  size               0x08 -> u8 [extent]                   # psoLoadTexture.cpp:225
+end
+
+struct TextureWaveTable size 4 type "TextureWaveTable"
+    ptr  entries            0x00 -> TextureWaveEntry [extent]     # TScene.cpp:1050
+end

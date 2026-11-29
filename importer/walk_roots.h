@@ -5,13 +5,16 @@
 #ifndef PREBURST_IMPORT_WALK_ROOTS_H
 #define PREBURST_IMPORT_WALK_ROOTS_H
 
+#include "pso/camera/TCameraScripted.h"
 #include "pso/item/TItemData.h"
 #include "pso/item/armor/TItemProArmor.h"
 #include "pso/item/mag/TItemMag.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/render/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"
+#include "pso/ui/hud/RadarMapData.h"
 #include "pso/ui/window/TWindowDD.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
 #include "pso/weapon/TItemWeapon.h"
@@ -273,5 +276,67 @@ static_assert(offsetof(WordSelectDataES, base) == offsetof(WordSelectDataEU, bas
                       offsetof(WordSelectDataEU, spanish_prefix_categories) &&
                   offsetof(WordSelectDataES, tail) == sizeof(WordSelectDataEU),
               "the game reads the Spanish root as WordSelectDataEU");
+
+// A camera bank's motion row, its four channels' keys and counts, as sample_camera_motion steps it through
+// set_motion_row_stride (MotionSampling.cpp:12-86; MotionContext.cpp:115-134): a position, a target, a roll and an
+// angle.
+struct CameraMotionRow {
+    void* p[4]; // the channels' keys
+    u32 nb[4];  // their counts
+};
+static_assert(sizeof(CameraMotionRow) ==
+                  (4 * sizeof(void*) + 4 * sizeof(u32) + alignof(void*) - 1) / alignof(void*) * alignof(void*),
+              "set_motion_row_stride steps a row of four channels as four pointers and four counts");
+
+// The camera of a camera bank's NJS_CACTION: an NJS_CAMERA and the zeros after it, never read.
+struct CameraBankCamera {
+    NJS_CAMERA camera;
+    u32 tail[6];
+};
+
+// A camera bank's motion, which the directory points to and the game reads as NJS_MOTION, and the NJS_CACTION the
+// file holds after it, its camera and a pointer back to the motion, never read.
+struct CameraBankMotion;
+struct CameraBankAction {
+    CameraBankCamera* camera;
+    CameraBankMotion* motion;
+};
+struct CameraBankMotion {
+    NJS_MOTION motion;
+    CameraBankAction action;
+};
+static_assert(offsetof(CameraBankMotion, motion) == 0, "the game reads a bank's motion as NJS_MOTION");
+
+// A texture wave record as the walk lays it out: TextureWaveEntry (pso/system/scene/TScene.h), whose size the walk
+// A camera bank's root as the walk lays it out: CameraMotionDirectory (pso/camera/TCameraScripted.h) and the number
+// of its motions after it, which no code reads.
+struct CameraBankDirectory {
+    CameraBankMotion** motions;
+    u16 count;
+    u8 pad_06[2];
+};
+static_assert(offsetof(CameraBankDirectory, motions) == offsetof(CameraMotionDirectory, motions) &&
+                  sizeof(CameraBankDirectory::motions) == sizeof(CameraMotionDirectory::motions),
+              "the game reads a bank's root as CameraMotionDirectory");
+
+// fills with its displacement map's address, through a pointer of the entry's size.
+struct TextureWaveRecord {
+    s16 texture_index;
+    u8 pad_02[2];
+    u8* image;
+    u8* size;
+};
+static_assert(sizeof(TextureWaveRecord) == sizeof(TextureWaveEntry) &&
+                  alignof(TextureWaveRecord) == alignof(TextureWaveEntry) &&
+                  offsetof(TextureWaveRecord, image) == offsetof(TextureWaveEntry, image) &&
+                  offsetof(TextureWaveRecord, size) == offsetof(TextureWaveEntry, size) &&
+                  sizeof(TextureWaveRecord::size) == sizeof(TextureWaveEntry::size),
+              "the game reads a texture wave record as TextureWaveEntry, its size an address");
+
+// A texture wave table's root, the pointer to its records that create_texture_wave_tasks reads (TScene.cpp:1050).
+struct TextureWaveTable {
+    TextureWaveRecord* entries;
+};
+static_assert(sizeof(TextureWaveTable) == sizeof(TextureWaveEntry*), "the game reads the root as TextureWaveEntry**");
 
 #endif

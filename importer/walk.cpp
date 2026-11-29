@@ -136,6 +136,14 @@ constexpr sl_schema_target collision_root =
 // A SetDataTable*.rel's root: the MapSetModule whose areas update_drop_item reads (preburst.schema, MapSetModule).
 constexpr sl_schema_target set_data_module = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_MapSetModule_type, 1, nullptr);
 
+// Forest 1's tables (step 16c): a camera bank's root, the directory of its motions; a t.rel's, the pointer to its
+// texture wave records (preburst.schema, CameraBankDirectory and TextureWaveTable). A radar map's models are walked
+// as a scene's are (ninja.cpp, host_radar).
+constexpr sl_schema_target camera_bank_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_CameraBankDirectory_type, 1, nullptr);
+constexpr sl_schema_target texture_wave_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextureWaveTable_type, 1, nullptr);
+
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
 // neither.
@@ -431,6 +439,30 @@ sl_result convert_item_rare_drop(void* user, const void* const* inputs, const si
     Bytes host;
     std::string error;
     if (!host_item_rare_drop(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_camera_bank(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), camera_bank_root, out, error);
+}
+
+sl_result convert_camera_bank(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_camera_bank(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_texture_wave(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), texture_wave_root, out, error);
+}
+
+sl_result convert_texture_wave(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_texture_wave(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

@@ -1,12 +1,14 @@
 // sonar-shadow: portability
-// pso-decomp's pso/system/scene/TScene.h, with one change: SceneNameIndex's idx is saddr, an address's size. Beside
+// pso-decomp's pso/system/scene/TScene.h, with two changes. SceneNameIndex's idx is saddr, an address's size. Beside
 // the scene format tags, whose idx is an index, load_current_floor and load_floor_scene read a floor's map set
 // through it (get_floor_scene_table), pairs of names (FloorWaveEvents.cpp:34-85, floor_map_set_city00 and the
 // others), so idx is the second name's address, the scene files' base name, which load_scene_rel_file,
 // load_scene_map_file and load_scene_collision_file take as an saddr. Declared s32, it kept the low 32 bits of the
 // host's pointer, and replace_file_extension crashed on it. As saddr, host64 types the local it is read into as one.
-// The rest is the original's. Retired by the decompilation declaring idx saddr, or reading the map sets through a
-// type of their own.
+// TextureWaveEntry's size is saddr too: the t.rel's relocation table lists it as a pointer, to the record's
+// displacement map, which distort_image reads through TTextureWave::displacement (psoLoadTexture.cpp:225), so declared
+// s32 it would keep the low 32 bits of the host's address. The rest is the original's. Retired by the decompilation
+// declaring idx and size saddr, or reading the map sets through a type of their own and size as a u8 pointer.
 #ifndef PSO_SYSTEM_SCENE_TSCENE_H
 #define PSO_SYSTEM_SCENE_TSCENE_H
 
@@ -48,7 +50,7 @@ struct TextureWaveEntry {
     s16 texture_index;
     u8 pad_02[2];
     u8 *image;
-    s32 size;
+    saddr size;
 };
 
 // A name and the index it selects: a scene format tag (scene_format_dispatch_tables) or a floor's

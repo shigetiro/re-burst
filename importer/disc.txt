@@ -35,7 +35,7 @@ CUBE_OPENING_LALA.adx 5344614 -
 Chao.gba 182840 -
 CharaMakingMot.bml 158720 64fa50550afee068befdc1334d4f6b26bd10afae
 ChatSensor.prs 61 b69843227919a62211f5ca58563fa037df577791
-CommonCam.rel 22048 -
+CommonCam.rel 22048 2a82e01f47f037d79a264231cba087d75dd74c66
 DELO.adx 2603008 -
 DRAGON.adx 2746368 -
 DRAGON2.adx 3694592 -
@@ -961,10 +961,10 @@ Scene/map_forest01.GVM 1340208 -
 Scene/map_forest01bm.bin 400 74c7bd7b9a957f86019233cdf6c28b65e78919dc
 Scene/map_forest01c.rel 72096 2f89f3080c6166efca7b88a21d6fd476838f8392
 Scene/map_forest01n.rel 728768 dcc18bdfb2ae0b6b3802d326b2a4d323d9f20caa
-Scene/map_forest01r.rel 12896 -
+Scene/map_forest01r.rel 12896 2bf794aaf95a5f9e7f3c39b9d6807f20d0551971
 Scene/map_forest01s.GVM 8288 -
 Scene/map_forest01s.gj 1944 05b3c5c713185024ee8e5bddd20fe0ea57abbb1e
-Scene/map_forest01t.rel 8416 -
+Scene/map_forest01t.rel 8416 e92accbc9736793d3d9bdcb56bf757a00cdc95dd
 Scene/map_forest02.gvm 1432080 -
 Scene/map_forest02.tam 158 322496cbd8cb5df4e0fd9e9b46b555503525af84
 Scene/map_forest02bm.bin 400 74c7bd7b9a957f86019233cdf6c28b65e78919dc

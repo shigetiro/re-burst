@@ -127,6 +127,15 @@ const std::vector<Rule> table = {
      "Forest 1's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
     {"Scene/map_forest01s.gj", convert, "ninja.chunks", 0, false, 16,
      "Forest 1's sky, Ginja chunks"},
+    {"Scene/map_forest01r.rel", convert, "rel.radar", 0, false, 16,
+     "Forest 1's radar map, a relocatable RadarRegionMap of 17 regions and their Ginja models "
+     "(load_map_resources, TRaderMapCore.cpp:215-237)"},
+    {"Scene/map_forest01t.rel", convert, "rel.texture_wave", 0, false, 16,
+     "Forest 1's texture waves, relocatable TextureWaveEntry records, each a GVR and its displacement map "
+     "(load_supplementary_t_rel, TScene.cpp:571-585)"},
+    {"CommonCam.rel", convert, "rel.camera_bank", 0, false, 16,
+     "the field's camera bank, relocatable camera motions of a CameraBankDirectory (load_camera_banks, "
+     "TCameraScripted.cpp:127-155)"},
     {"Scene/*.tam", convert, "table.texture_animation", 0, false, 16,
      "a scene's texture animations, UV scrolls and frame cycles (TScene.cpp:997-1045)"},
     {"Scene/*bm.bin", convert, "table.room_visibility", 0, false, 16,

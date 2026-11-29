@@ -48,6 +48,12 @@
       "original": "include/pso/quest/QuestOpcodeTables.h"
     },
     {
+      "base": "c7ce131ec810830dd689e41da48737150d858354",
+      "file": "include/pso/render/TTextureWave.h",
+      "kind": "portability",
+      "original": "include/pso/render/TTextureWave.h"
+    },
+    {
       "base": "d248ace5def8b131724a1ee5a45a013fa16b88f5",
       "file": "include/pso/system/AsyncFileRead.h",
       "kind": "portability",
@@ -844,6 +850,32 @@
       "symbol": "set_ip_address__7TSocketFUl",
       "text_sha256": "fce1713055af1378e8a28daf51eaa518227984fb4934d6a71d06774dacdd6d9a",
       "unit": "psov3/pso/network/TTcpSocket"
+    },
+    {
+      "address": ".text:0x801E4BCC",
+      "begin": 5943,
+      "blob": "23f73d2d6f83b4cbe4d4cd510c83a3e1a4ffcfeb",
+      "end": 6983,
+      "file": "override/TTextureWave_distort_image.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/psoLoadTexture.cpp",
+      "symbol": "distort_image__12TTextureWaveFv",
+      "text_sha256": "83fb9391210bf13edb139a2a72184cf87f516709fd4b727a8840a047f660e126",
+      "unit": "psov3/pso/render/psoLoadTexture"
+    },
+    {
+      "address": ".text:0x801E4D78",
+      "begin": 731,
+      "blob": "94ef141683b772ec7ec95d49cf7b888bf9960df3",
+      "end": 1590,
+      "file": "override/TTextureWave_init_image_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/TTextureWave.cpp",
+      "symbol": "init_image_buffer__12TTextureWaveFPUcl",
+      "text_sha256": "8b33d2629efcfdf1a736d4a53adc82f1a9f19756f6215f94421f207ad4b8eaf2",
+      "unit": "psov3/pso/render/TTextureWave"
     },
     {
       "address": ".text:0x800782B8",
