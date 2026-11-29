@@ -48,6 +48,12 @@
       "original": "include/pso/quest/QuestOpcodeTables.h"
     },
     {
+      "base": "d248ace5def8b131724a1ee5a45a013fa16b88f5",
+      "file": "include/pso/system/AsyncFileRead.h",
+      "kind": "portability",
+      "original": "include/pso/system/AsyncFileRead.h"
+    },
+    {
       "base": "bcc4fca4c576568d55065fd2ebe87902e0fc78da",
       "file": "include/pso/system/NinjaTypes.h",
       "kind": "portability",
@@ -1261,6 +1267,19 @@
       "symbol": "cos_table_lookup",
       "text_sha256": "f82c8d9a52ac1dabdced5075c409c1630f2867eda56e0b2e53556ef6e3c15129",
       "unit": "psov3/pso/math/SinCosTable"
+    },
+    {
+      "address": ".text:0x800FA2A0",
+      "begin": 3526,
+      "blob": "b782e03aad70b53b7b1c6c84c4667a2ba230e2e5",
+      "end": 4461,
+      "file": "override/create_named_entry.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/AsyncFileRead.cpp",
+      "symbol": "create_named_entry__FPCcPvPFPv_vPCvPPv",
+      "text_sha256": "1fb8a54743b1e31c8f0e86e23081a60bf7c031a405d8cda54c9b7591d29b4127",
+      "unit": "psov3/pso/system/AsyncFileRead"
     },
     {
       "address": ".text:0x803C512C",
