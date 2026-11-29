@@ -167,7 +167,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 138 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 149 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -184,6 +184,7 @@ kind; by cause they are:
 | 2 | Locals declared smaller than what the callee fills, where the console's frame had room: the guard's position and the marker's offset | Each when pso-decomp declares the local as its type |
 | 2 | Objects written through another type's fields at the console's offsets: the character select's plates and the Dark Falz fade entries | Each when pso-decomp writes it through its own type |
 | 2 | Calls with no argument to a function the unit declares with none and defines with one: the character maker's `reset_invalid_proportions`, which read the proportions from r3 on the console | When pso-decomp declares it with its parameter |
+| 11 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5); the reads of `is_challenge_task_running`'s and `is_trap_stock_empty`'s results as words, defined as a byte and a `bool` (4); a call of `get_small_font_glyph_width` with no glyph (1); and the weapon's read of `srank_weapon_model_ids`, words, as bytes (1). GCC's LTO link finds them | Each when pso-decomp declares the name as it defines it |
 | 9 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, two colors built by value, MSL's lone `%`, the sound banks' console offsets, and `LaunchDol` | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 

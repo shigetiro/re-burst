@@ -231,6 +231,45 @@
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
+      "address": ".text:0x801FF464",
+      "begin": 63879,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 64508,
+      "file": "override/TAdSinglePlyChrSelectGC_init.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "init__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "42ecfb389cd6445f529693851b67b4fb405bd6e54c13a50cf311aec2042e023c",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801FD21C",
+      "begin": 28230,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 34072,
+      "file": "override/TAdSinglePlyChrSelectGC_load_character_from_card.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "load_character_from_card__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "8162a43f2bc72b4246e96fb510af051b2a46930a7cd5617d69e0216f0b2ce171",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801FF5E4",
+      "begin": 65627,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 73621,
+      "file": "override/TAdSinglePlyChrSelectGC_load_character_from_card_file.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "load_character_from_card__23TAdSinglePlyChrSelectGCFi",
+      "text_sha256": "6e8e2494cfe1979c4d8c4d830d5054a58e006628630ca3e51c135a3abd956ca7",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
       "address": ".text:0x80200A44",
       "begin": 84729,
       "blob": "1909030b60bc322d199763c09038756259ad6762",
@@ -361,6 +400,19 @@
       "unit": "psov3/pso/item/mag/TItemMagSub"
     },
     {
+      "address": ".text:0x80120C5C",
+      "begin": 36424,
+      "blob": "69f81d9ae387d256663ca3ee49723d8d0e073651",
+      "end": 36889,
+      "file": "override/TItemWeapon_request_equipped_model.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/weapon/TItemWeapon.cpp",
+      "symbol": "request_equipped_model__11TItemWeaponFv",
+      "text_sha256": "89df0701779d0fcdc3c8d0dc2b8dfe714cfcaff12fe3896c07c3382761665c44",
+      "unit": "psov3/pso/weapon/TItemWeapon"
+    },
+    {
       "address": ".text:0x801A5694",
       "begin": 401,
       "blob": "39ae6a83a64548a6b372e562aeacc0ef1538e363",
@@ -413,6 +465,71 @@
       "unit": "psov3/pso/system/movie/TMovie"
     },
     {
+      "address": ".text:0x800ADEDC",
+      "begin": 26475,
+      "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
+      "end": 29199,
+      "file": "override/TObjEneMoja_is_target_in_attack_range.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "is_target_in_attack_range__11TObjEneMojaFv",
+      "text_sha256": "05f4c6854f64f90912c96d0c6f708a70dee1802fd7457797697891fc938cf4be",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
+      "address": ".text:0x800AE18C",
+      "begin": 24690,
+      "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
+      "end": 26473,
+      "file": "override/TObjEneMoja_update_approach_state.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "update_approach_state__11TObjEneMojaFv",
+      "text_sha256": "885b82adb2cc7011ed95fb37b65f3f9cab712fff3cb02c672dc66a67a248dea8",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
+      "address": ".text:0x800ACFE8",
+      "begin": 38883,
+      "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
+      "end": 41776,
+      "file": "override/TObjEneMoja_update_attack_jump.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "update_attack_jump__11TObjEneMojaFv",
+      "text_sha256": "b49da6d5d467f491c2f400e4af65fa5967a771e714343a3d5785b9f347294066",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
+      "address": ".text:0x800AEBB8",
+      "begin": 17910,
+      "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
+      "end": 18572,
+      "file": "override/TObjEneMoja_update_idle_state.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "update_idle_state__11TObjEneMojaFv",
+      "text_sha256": "bbb46bacfc1d137ae4f8ac6c22f18bfb71ea1b693832c4a6c94dc37764dfcb9e",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
+      "address": ".text:0x800AD3D8",
+      "begin": 32704,
+      "blob": "488b68579dffa27ecbdf64685dc7fb19f5a9df49",
+      "end": 38869,
+      "file": "override/TObjEneMoja_update_technique_state.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "update_technique_state__11TObjEneMojaFv",
+      "text_sha256": "3b8251bbb82557aeb6984c398ccf84dce00cb336bc192d1a5034cabaedc3efed",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2753,
       "blob": "e78062a589c683b284be51ae2912d5813703591c",
@@ -437,6 +554,19 @@
       "symbol": "identity_current_matrix_ps",
       "text_sha256": "4325f17c6102cad02152aab7ffad163ea600e65edcd8b8b1a2a3026cbe8cb737",
       "unit": "psov3/pso/render/SceneFog"
+    },
+    {
+      "address": ".text:0x801D8044",
+      "begin": 5417,
+      "blob": "30eaf192b372a7091a88cfe5e059d72d6e1184ca",
+      "end": 9773,
+      "file": "override/TObjPlayer_can_use_palette_action.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/TPlyDispConfigSmth.cpp",
+      "symbol": "can_use_palette_action__10TObjPlayerFUcUc",
+      "text_sha256": "f42886e92a2d9fc898b0aa699adf9bd94fac66efafffca3ccef974f82032b6ff",
+      "unit": "psov3/pso/player/TPlyDispConfigSmth"
     },
     {
       "address": ".text:0x803E44D4",
@@ -528,6 +658,19 @@
       "symbol": "send__10TUdpSocketFPUcUl",
       "text_sha256": "87e2ca875cf30c4a4d229e638a7da2705a2c05b6726ebbf955e2160493dd7f81",
       "unit": "psov3/pso/network/TUdpSocket"
+    },
+    {
+      "address": ".text:0x80259A84",
+      "begin": 1163,
+      "blob": "c0a61121f66f626f155c2433b69ead51a76d224a",
+      "end": 2724,
+      "file": "override/TWindowLayoutNumber_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowLayoutNumber.cpp",
+      "symbol": "render__19TWindowLayoutNumberFP17WindowDrawContext",
+      "text_sha256": "81480edbcdc6a92621bd77c6a7dab69f8ac4157f15b61b41a0d1c0d4af1700c2",
+      "unit": "psov3/pso/ui/window/TWindowLayoutNumber"
     },
     {
       "address": ".text:0x803C4A00",
