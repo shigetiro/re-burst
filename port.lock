@@ -60,6 +60,12 @@
       "original": "include/pso/system/scene/TScene.h"
     },
     {
+      "base": "e109afd32bbe57090cbbdbbdae748105115797d0",
+      "file": "include/pso/ui/window/WindowLayoutRecord.h",
+      "kind": "portability",
+      "original": "include/pso/ui/window/WindowLayoutRecord.h"
+    },
+    {
       "base": "695189898d567cd310db49e3d855880b37204897",
       "file": "include/stdlib.h",
       "kind": "portability",
@@ -1632,6 +1638,19 @@
       "symbol": "init_quest_script_context__FP14QuestBinHeaderP14QuestVmContext",
       "text_sha256": "f321442bca6ec14342177c39af1002cec7e144aec71118faf0476e13f05e150f",
       "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
+      "address": ".text:0x80257D44",
+      "begin": 2553,
+      "blob": "8d84f284c29b7bd65e430c15cc3f0354af559ae7",
+      "end": 9494,
+      "file": "override/init_window_layout_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowLayoutEntries.cpp",
+      "symbol": "init_window_layout_entries__FP19WindowLayoutEntriesPCvl",
+      "text_sha256": "89fa722036891df7f9743d877bed981430f4b511a52e481006bbb6066a209904",
+      "unit": "psov3/pso/ui/window/WindowLayoutEntries"
     },
     {
       "address": ".text:0x8020AB50",
