@@ -261,10 +261,15 @@ repository's own files, in this order of preference:
    - The option `OSP_CONVERT`, on by default on every host, runs sonarlib's `convert` pass (sonarlib's
      `docs/porting.md`, The convert pass). It wraps each conversion of a float to an unsigned 32-bit integer in
      `__cvt_fp2unsigned`, sonarlib's copy of CodeWarrior's runtime conversion, so a negative value gives 0, a NaN or one
-     from 2^32 up 0xFFFFFFFF, as on the console, where the host's conversion is undefined. Each function's count is
-     proven against the console's calls in its split object, by its relocations, crediting the inline helpers the
-     console's code holds inlined. `port.toml`'s `[rewrite.convert] reviewed` names the one function whose count differs
-     by review, MusyX's `SetFXParameters`, which the console's inliner converts twice from one value.
+     from 2^32 up 0xFFFFFFFF, as on the console, where the host's conversion is undefined. It wraps each conversion to
+     a signed integer of 32 bits or fewer, or an unsigned one of 8 or 16 bits, in `sl_fp_fctiwz_i32`, the integer the
+     console's `fctiwz` gave, saturated at the signed 32-bit range, whose low bits the type keeps. Each function's
+     counts are proven against the console's calls in its split object, by its relocations, and its `fctiwz`
+     instructions, crediting the inline helpers the console's code holds inlined. `port.toml`'s
+     `[rewrite.convert] reviewed` names the one function whose count of calls differs by review, MusyX's
+     `SetFXParameters`, which the console's inliner converts twice from one value, and `fctiwz_reviewed` the seven whose
+     `fctiwz` the console's optimizer made once for a value spelled more than once, as many times as it unrolled a
+     loop, or not at all in dead code, each with its addresses.
      `build/sl_port/rewrite/convert.txt` lists the edits, the functions proven and the overrides' counts, and
      `osp_rewrite_faults` fails on a count no review explains. `./osp build --no-convert` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order

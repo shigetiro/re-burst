@@ -108,15 +108,37 @@ in_bounds = [
 ]
 
 # The convert rewrite pass (OSP_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
-# __cvt_fp2unsigned, as on the console, and each function's count is the console's calls in its object. The functions
-# whose count a review found the console makes another way, which `rewrite --faults` passes (sonarlib's
-# docs/porting.md, The convert pass), each '<file> <function> <the console's calls>'.
+# __cvt_fp2unsigned, and each to a signed or narrow one through sl_fp_fctiwz_i32, as the console's fctiwz did; each
+# function's counts are the console's calls and fctiwz instructions in its object. The functions whose count a review
+# found the console makes another way, which `rewrite --faults` passes (sonarlib's docs/porting.md, The convert pass),
+# each '<file> <function> <the console's count>'.
 [rewrite.convert]
 reviewed = [
     # CodeWarrior's inliner evaluates clip3FFF_S3D's argument at each use of v, its compare and its return, so the
     # console converts doppler * 8192.0f twice (803BA0F4 and 803BA10C), both from f31: the same value the one call here
     # converts.
     "src/musyx/runtime/snd3d.c SetFXParameters 2",
+]
+fctiwz_reviewed = [
+    # The loop of two at line 125 is unrolled: its (int)(z) is converted twice (803A0DE0 and 803A0E08), beside n's at
+    # line 84 (803A0C6C).
+    "libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/e_rem_pio2.c __ieee754_rem_pio2 3",
+    # The loop at line 59 is unrolled: its two conversions are made three times (803A1240 to 803A12F8), beside the
+    # five of lines 67, 139, 140, 143 and 145 (803A1334, 803A1778 to 803A17BC).
+    "libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/k_rem_pio2.c __kernel_rem_pio2 11",
+    # The second substate assignment follows `return; return;`, which the console's compiler drops: its one conversion
+    # is the first's (800D015C). A pso-decomp change that removes the dead code retires this entry.
+    "src/pso/enemy/gibon/TObjEneBm5GibonU.cpp alerted_state__16TObjEneBm5GibonUFl 1",
+    # CLAMP expands (s16)parameters[0] three times, which the console converts once (800C1E3C) and keeps in f0 for
+    # each; the other is idle_timer's (800C1F60).
+    "src/pso/enemy/lappy/TObjEneLappy.cpp __ct__12TObjEneLappyFP7TObjectP14EnemyPlacement 2",
+    # (s32)scale.z of the two else-ifs is converted once (80195504), beside the two of scale.x (80195484, 8019549C).
+    "src/pso/object/TObjParticle.cpp __ct__12TObjParticleFP7TObjectP13ObjectSetData 3",
+    # (s32)dir of the two else-ifs is converted once (80369938), beside kind's (803698C4).
+    "src/pso/object/lobby/TObjParticleLobby.cpp setup_emitter__17TObjParticleLobbyFv 2",
+    # (s32)(182.04445f * -dy), which angle_speed[0].z and angle_speed[2].x both take, is converted once: the console's
+    # seven (80322C5C to 80322D60) are the eight casts less one.
+    "src/pso/ui/frontend/TAdLdQuestPrtGC.cpp run_task__15TAdLdQuestPrtGCFv 7",
 ]
 
 # The tests by the default compiler, then by Clang (osp, gate).

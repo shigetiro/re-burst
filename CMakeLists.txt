@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG a58215f6c05764b8cd78689fcc289e21c5e8f0a0
+    GIT_TAG e00ae2ee7e2c31aa761421994f5ebbbda4632e79
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the osp script's commands that run sl_port.
@@ -38,11 +38,12 @@ option(OSP_HOST64 "Widen the decompilation's 32-bit address slots to the host's 
 # everywhere (./osp build --no-layout or -DOSP_LAYOUT=OFF leaves it off).
 option(OSP_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
 # The convert rewrite pass (sonarlib's tools/port/slport/convert.py): it converts each float the decompilation turns
-# into an unsigned 32-bit integer through CodeWarrior's runtime conversion, __cvt_fp2unsigned, as the console's code
-# did, where the host's own conversion leaves a negative value, a NaN or one past 2^32 undefined. Each function's count
-# is proven against the console's calls in its object. Any host converts apart from the console, so it is on by default
-# everywhere (./osp build --no-convert or -DOSP_CONVERT=OFF leaves it off).
-option(OSP_CONVERT "Convert the decompilation's floats to unsigned integers as the console's runtime did" ON)
+# into an unsigned 32-bit integer through CodeWarrior's runtime conversion, __cvt_fp2unsigned, and each it turns into a
+# signed or narrow integer through sl_fp_fctiwz_i32, the integer of the console's fctiwz, as the console's code did,
+# where the host's own conversion of a value out of the type's range is undefined. Each function's counts are proven
+# against the console's calls and fctiwz instructions in its object. Any host converts apart from the console, so it is
+# on by default everywhere (./osp build --no-convert or -DOSP_CONVERT=OFF leaves it off).
+option(OSP_CONVERT "Convert the decompilation's floats to integers as the console did" ON)
 set(OSP_REWRITE "")
 if(OSP_HOST64)
     list(APPEND OSP_REWRITE host64)
