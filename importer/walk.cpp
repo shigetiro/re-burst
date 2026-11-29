@@ -9,7 +9,10 @@
 
 #include "preburst.schema.h"
 
+#include <sonar/endian.h>
 #include <sonar/import_walk.h>
+
+#include <algorithm>
 
 namespace preburst_import {
 
@@ -123,6 +126,105 @@ constexpr sl_schema_target set_data_module = constant(SL_SCHEMA_TARGET_STRUCT, &
 // neither.
 constexpr size_t draw_line_buffer = 0x4800;
 
+// ItemPMT.prs's and ItemMagEdit.prs's roots (preburst.schema, ItemPmt and MagEditData).
+constexpr sl_schema_target item_pmt_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ItemPmt_type, 1, nullptr);
+constexpr sl_schema_target mag_edit_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_MagEditData_type, 1, nullptr);
+
+// A drop table's roots, an ItemPT*.rel's and an ItemRT*.rel's (preburst.schema, ItemDropTable and ItemDropRareTable).
+constexpr sl_schema_target item_drop_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ItemDropTable_type, 1, nullptr);
+constexpr sl_schema_target item_rare_drop_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ItemDropRareTable_type, 1, nullptr);
+
+// The bytes RelocatedFile is given for ItemPMT.prs and ItemMagEdit.prs, both for the file and for what it decodes
+// into (load_item_pmt, item_pmt.cpp:507; TItemMag::load_data_files, TItemMag.cpp:438; RelocatedFile::RelocatedFile,
+// TItemLoad.cpp:286-304), and the bytes of each of the drop tables' buffers, into which load_relocatable_file reads
+// a member whole (TItemDrop.cpp:333,337,884-885).
+constexpr size_t item_pmt_buffer = 0x10000;
+constexpr size_t mag_edit_buffer = 0x1000;
+constexpr size_t item_drop_buffer = 0xC00;
+
+// The inline form of a relocatable file's plain bytes laid out from root, as host_inline does, for a file whose data
+// begins with bytes that no pointer and not the root reach, which the console's tools left there: ItemPMT.prs holds
+// 0x40 and ItemMagEdit.prs 0x1C. No reader can reach them, as every one reads forward from a pointer of the file, so
+// the copy begins at the lowest object a pointer or the root reaches, and every pointer and the root move down by
+// as much. The root must be the data's last object, with zeros after it to the table: the console's tools ended the
+// data on 32 bytes of the file's start, which the cut moves. false, with error set, for a file that is not so.
+bool host_inline_from_lowest(const Bytes& plain, const sl_schema_target& root, Bytes& out, std::string& error) {
+    Relocatable table;
+    if (!read_inline(plain.data(), plain.size(), Order::console, table, error))
+        return false;
+    const uint64_t data_size = table.trailer.reloc_offset;
+    const uint64_t root_offset = table.trailer.root_offset;
+    const uint64_t root_end = root_offset + root.type->console_size;
+    uint64_t lowest = root_offset;
+    for (const uint64_t slot : table.slots) {
+        const uint32_t target = sl_load_be32(plain.data() + slot);
+        if (target >= data_size) {
+            error = "the pointer at " + hex(slot) + " points past the data";
+            return false;
+        }
+        lowest = std::min<uint64_t>(lowest, target);
+    }
+    if (lowest % object_alignment != 0) {
+        error = "the lowest object, at " + hex(lowest) + ", is not on a word";
+        return false;
+    }
+    if (root_end > data_size) {
+        error = "the root runs past the data";
+        return false;
+    }
+    for (uint64_t i = root_end; i < data_size; ++i) {
+        if (plain[i] != 0) {
+            error = "the byte at " + hex(i) + ", after the root, is not zero";
+            return false;
+        }
+    }
+    Bytes data(plain.begin() + static_cast<std::ptrdiff_t>(lowest),
+               plain.begin() + static_cast<std::ptrdiff_t>(root_end));
+    for (uint64_t& slot : table.slots) {
+        if (slot < lowest || slot + 4 > root_end) {
+            error = "the pointer at " + hex(slot) + " lies outside the objects the pointers reach";
+            return false;
+        }
+        slot -= lowest;
+        sl_store_be32(data.data() + slot, sl_load_be32(data.data() + slot) - static_cast<uint32_t>(lowest));
+    }
+    table.trailer.root_offset = static_cast<uint32_t>(root_offset - lowest);
+    Walked walked;
+    return walk(data.data(), data.size(), table, root, walked, error) &&
+           write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
+                        out, error);
+}
+
+// A PRS-compressed relocatable file laid out from root for the host (host_inline_from_lowest) and compressed again,
+// checked against the bytes RelocatedFile reads it into.
+bool host_prs_from_lowest(const uint8_t* file, size_t size, const sl_schema_target& root, size_t buffer, Bytes& out,
+                          std::string& error) {
+    Bytes plain;
+    Bytes host;
+    if (!prs_decode(file, size, plain, error) || !host_inline_from_lowest(plain, root, host, error) ||
+        !prs_encode(host.data(), host.size(), out, error))
+        return false;
+    if (host.size() > buffer || out.size() > buffer) {
+        error = "the host's copy takes " + std::to_string(host.size()) + " bytes, " + std::to_string(out.size()) +
+                " compressed, more than the " + std::to_string(buffer) + " the game reads it into";
+        return false;
+    }
+    return true;
+}
+
+// A drop table laid out from root for the host, checked against its buffer.
+bool host_drop_table(const uint8_t* file, size_t size, const sl_schema_target& root, Bytes& out, std::string& error) {
+    if (!host_inline(Bytes(file, file + size), root, out, error))
+        return false;
+    if (out.size() > item_drop_buffer) {
+        error = "the host's table takes " + std::to_string(out.size()) + " bytes, more than its buffer's " +
+                std::to_string(item_drop_buffer);
+        return false;
+    }
+    return true;
+}
+
 // Both halves of a text pair laid out for the host: the .pr2's data and seed, and the .pr3's trailer and seed.
 struct TextPair {
     Walked walked;
@@ -225,6 +327,54 @@ sl_result convert_set_data_table(void* user, const void* const* inputs, const si
     Bytes host;
     std::string error;
     if (!host_set_data_table(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_item_pmt(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_prs_from_lowest(file, size, item_pmt_root, item_pmt_buffer, out, error);
+}
+
+sl_result convert_item_pmt(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_item_pmt(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_mag_edit(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_prs_from_lowest(file, size, mag_edit_root, mag_edit_buffer, out, error);
+}
+
+sl_result convert_mag_edit(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_mag_edit(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_item_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_drop_table(file, size, item_drop_root, out, error);
+}
+
+sl_result convert_item_drop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_item_drop(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_item_rare_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_drop_table(file, size, item_rare_drop_root, out, error);
+}
+
+sl_result convert_item_rare_drop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_item_rare_drop(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

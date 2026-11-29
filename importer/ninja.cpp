@@ -84,6 +84,7 @@ constexpr sl_schema_target root_of(const sl_schema_type* type) {
 
 constexpr sl_schema_target motion2_root = root_of(&preburst_NjsMotion2_type);
 constexpr sl_schema_target motion3_root = root_of(&preburst_NjsMotion3_type);
+constexpr sl_schema_target packed_motion_root = root_of(&preburst_PackedMotion_type);
 constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
 constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
 constexpr sl_schema_target ginja_object_root = root_of(&preburst_GinjaObject_type);
@@ -333,8 +334,8 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
 }
 
 // The host's body for one chunk: its tag, its console body and its console slots.
-bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std::vector<uint32_t>& slots, Bytes& out,
-               std::vector<uint32_t>& host_slots, std::string& error) {
+bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std::vector<uint32_t>& slots,
+               NinjaMotions motions, Bytes& out, std::vector<uint32_t>& host_slots, std::string& error) {
     const sl_schema_target* root = nullptr;
     const MotionKind* motion = nullptr;
     if (tag_is(tag, "NJCM")) {
@@ -346,6 +347,16 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
         if (motion == nullptr)
             return false;
         root = motion->root;
+        if (motions == NinjaMotions::packed) {
+            if (motion != &motion_kinds[0]) {
+                error =
+                    "a motion of type " + hex(motion->type) + " where its reader samples packed rotation, of type 3";
+                return false;
+            }
+            // The rows' keys run up to the next object the walk finds, as a motion list's do (PackedMotion).
+            root = &packed_motion_root;
+            motion = nullptr;
+        }
     } else if (tag_is(tag, "GJCM")) {
         // The readers take a GJCM as an NJCM and a GJTL as an NJTL (ScreenSpriteDraw.cpp:351-361,
         // TextureLoad.cpp:502-512).
@@ -391,7 +402,8 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
 
 // The chunk at offset in data and the POF0 after it, read and laid out for the host onto out. false, with error set,
 // for a chunk that passes the data's end, one with no POF0 after it, or a body that fails its walk.
-bool host_chunk(const uint8_t* data, size_t size, size_t offset, Bytes& out, NinjaChunk& chunk, std::string& error) {
+bool host_chunk(const uint8_t* data, size_t size, size_t offset, NinjaMotions motions, Bytes& out, NinjaChunk& chunk,
+                std::string& error) {
     sl_ninja_chunk read;
     if (!sl_ninja_chunk_at(data, size, offset, &read)) {
         error = "the chunk at " + hex(offset) + " passes the data's end, " + hex(size);
@@ -428,7 +440,7 @@ bool host_chunk(const uint8_t* data, size_t size, size_t offset, Bytes& out, Nin
     Bytes host;
     std::vector<uint32_t> host_slots;
     std::string why;
-    if (!host_body(read.tag, body, read.size, slots, host, host_slots, why)) {
+    if (!host_body(read.tag, body, read.size, slots, motions, host, host_slots, why)) {
         error = "the chunk at " + hex(offset) + ": " + why;
         return false;
     }
@@ -464,11 +476,11 @@ constexpr uint32_t rel_end_alignment = 32;
 } // namespace
 
 bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
-                       std::string& error) {
+                       std::string& error, NinjaMotions motions) {
     out = NinjaChunks{};
     for (size_t at = 0; at < bound && out.chunks.size() < most;) {
         NinjaChunk chunk;
-        if (!host_chunk(data, size, at, out.data, chunk, error))
+        if (!host_chunk(data, size, at, motions, out.data, chunk, error))
             return false;
         out.chunks.push_back(chunk);
         at = chunk.console_end;

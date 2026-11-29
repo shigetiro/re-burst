@@ -5,11 +5,15 @@
 #ifndef PREBURST_IMPORT_WALK_ROOTS_H
 #define PREBURST_IMPORT_WALK_ROOTS_H
 
+#include "pso/item/TItemData.h"
+#include "pso/item/armor/TItemProArmor.h"
+#include "pso/item/mag/TItemMag.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/render/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TSceneMaterial.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
+#include "pso/weapon/TItemWeapon.h"
 
 #include <cstddef>
 
@@ -113,5 +117,73 @@ struct CsnCollisionRoot {
     CsnGroup* groups;
 };
 static_assert(sizeof(CsnCollisionRoot) == sizeof(CsnGroup*), "the game reads a collision root as CsnGroup**");
+
+// A weapon's record of ItemPMT.prs, which the game reads as WeaponParams (pso/weapon/TItemWeapon.h), whose first 8
+// bytes it names pad_0 but reads as ItemPmtHeader (lookup_item_pmt_record, TItemData.cpp), and whose byte at 0x1A it
+// names pad_1a but reads as the index of its stat boost (get_item_stat_boost_record, item_pmt.cpp:175-190).
+struct ItemPmtWeaponRecord {
+    ItemPmtHeader header;
+    u16 class_flags, atp_min, atp_max, atp_required, mst_required, ata_required, mst;
+    u8 max_grind, photon_color, special, ata;
+    u8 stat_boost;
+    u8 gun_point_joint;
+    u8 trail_joints[4];
+    u8 color_node;
+    u8 effect_nodes[3];
+    u8 pad_24[2];
+    u8 technique_boost, flags;
+};
+static_assert(sizeof(ItemPmtWeaponRecord) == 0x28 && sizeof(WeaponParams) == sizeof(ItemPmtWeaponRecord) &&
+                  offsetof(ItemPmtWeaponRecord, class_flags) == offsetof(WeaponParams, class_flags) &&
+                  offsetof(ItemPmtWeaponRecord, mst) == offsetof(WeaponParams, mst) &&
+                  offsetof(ItemPmtWeaponRecord, max_grind) == offsetof(WeaponParams, max_grind) &&
+                  offsetof(ItemPmtWeaponRecord, ata) == offsetof(WeaponParams, ata) &&
+                  offsetof(ItemPmtWeaponRecord, stat_boost) == offsetof(WeaponParams, pad_1a) &&
+                  offsetof(ItemPmtWeaponRecord, gun_point_joint) == offsetof(WeaponParams, gun_point_joint) &&
+                  offsetof(ItemPmtWeaponRecord, effect_nodes) == offsetof(WeaponParams, effect_nodes) &&
+                  offsetof(ItemPmtWeaponRecord, technique_boost) == offsetof(WeaponParams, technique_boost) &&
+                  offsetof(ItemPmtWeaponRecord, flags) == offsetof(WeaponParams, flags),
+              "the game reads a weapon's record as WeaponParams, 0x28 bytes a record");
+
+// An armor's or a shield's record, which the game reads as ArmorPmtEntry (pso/item/armor/TItemProArmor.h), its first
+// 8 bytes as ItemPmtHeader and its byte at 0x18, of pad_18, as the index of its stat boost
+// (get_item_stat_boost_record, item_pmt.cpp:175-190).
+struct ItemPmtArmorRecord {
+    ItemPmtHeader header;
+    s16 dfp, evp;
+    u8 block_particle;
+    s8 block_effect;
+    u16 class_flags;
+    u8 required_level;
+    s8 efr, eth, eic, edk, elt;
+    u8 dfp_range, evp_range;
+    u8 stat_boost;
+    u8 pad_19;
+    u8 model_type;
+};
+static_assert(sizeof(ItemPmtArmorRecord) == 0x1C && sizeof(ArmorPmtEntry) == sizeof(ItemPmtArmorRecord) &&
+                  offsetof(ItemPmtArmorRecord, dfp) == offsetof(ArmorPmtEntry, dfp) &&
+                  offsetof(ItemPmtArmorRecord, class_flags) == offsetof(ArmorPmtEntry, class_flags) &&
+                  offsetof(ItemPmtArmorRecord, elt) == offsetof(ArmorPmtEntry, elt) &&
+                  offsetof(ItemPmtArmorRecord, evp_range) == offsetof(ArmorPmtEntry, evp_range) &&
+                  offsetof(ItemPmtArmorRecord, stat_boost) == offsetof(ArmorPmtEntry, pad_18) &&
+                  offsetof(ItemPmtArmorRecord, model_type) == offsetof(ArmorPmtEntry, model_type),
+              "the game reads an armor's record as ArmorPmtEntry, 0x1C bytes a record");
+
+// A mag's record, which the game reads as MagPmtRecord (pso/item/mag/TItemMag.h), its first 8 bytes as
+// ItemPmtHeader. The console steps the records 0x18 bytes apart (get_pmt_record), the 2 after class_flags padding.
+struct ItemPmtMagRecord {
+    ItemPmtHeader header;
+    s16 feed_table;
+    u8 photon_blast, activation_rate;
+    u8 trigger_actions[4], trigger_modes[4];
+    u16 class_flags;
+};
+static_assert(sizeof(ItemPmtMagRecord) == 0x18 &&
+                  offsetof(ItemPmtMagRecord, feed_table) == offsetof(MagPmtRecord, feed_table) &&
+                  offsetof(ItemPmtMagRecord, activation_rate) == offsetof(MagPmtRecord, activation_rate) &&
+                  offsetof(ItemPmtMagRecord, trigger_modes) == offsetof(MagPmtRecord, trigger_modes) &&
+                  offsetof(ItemPmtMagRecord, class_flags) == offsetof(MagPmtRecord, class_flags),
+              "the game reads a mag's record as MagPmtRecord, 0x18 bytes a record");
 
 #endif

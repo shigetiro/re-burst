@@ -23,6 +23,7 @@ const std::vector<Converter> table = {
     {"bml-sector.ninja", 1, convert_bml_sector_ninja, Inputs::file, nullptr, host_bml_sector_ninja},
     {"rel.shape_samples", 1, convert_shape_samples, Inputs::file, nullptr, host_shape_samples},
     {"afs.ninja", 1, convert_afs_ninja, Inputs::file, nullptr, host_afs_ninja},
+    {"afs-prs.ninja", 1, convert_afs_prs_ninja, Inputs::file, nullptr, host_afs_prs_ninja},
     {"table.particle_param", 1, convert_particle_table, Inputs::file, nullptr, nullptr},
     {"table.screen_snapshot", 1, convert_screen_snapshot, Inputs::file, nullptr, nullptr},
     // A GSL's member that is a GSL is refused: no host work.
@@ -35,6 +36,10 @@ const std::vector<Converter> table = {
     {"rel.set_data_table", 1, convert_set_data_table, Inputs::file, nullptr, host_set_data_table},
     {"rlc.motion_list", 1, convert_rlc_motions, Inputs::file, nullptr, host_rlc_motions},
     {"cpt.motion_list", 1, convert_cpt_motions, Inputs::file, nullptr, host_cpt_motions},
+    {"prs-rel.item_pmt", 1, convert_item_pmt, Inputs::file, nullptr, host_item_pmt},
+    {"prs-rel.mag_edit", 1, convert_mag_edit, Inputs::file, nullptr, host_mag_edit},
+    {"rel.item_drop", 1, convert_item_drop, Inputs::file, nullptr, host_item_drop},
+    {"rel.item_rare_drop", 1, convert_item_rare_drop, Inputs::file, nullptr, host_item_rare_drop},
 };
 
 } // namespace

@@ -342,7 +342,8 @@ void first_match() {
     CHECK(kind_of("sys/BI2.BIN") == "leave");
     CHECK(kind_of("switcher.prs") == "leave");
     CHECK(kind_of("SWITCHER.PRS") == "leave");
-    CHECK(kind_of("ItemPMT.prs") == "later");
+    CHECK(kind_of("ItemPMT.prs") == "convert");
+    CHECK(kind_of("ChatSensor.prs") == "later");
     CHECK(kind_of("Logo_e.prs") == "copy");
     CHECK(kind_of("movie.rel") == "leave");
     CHECK(kind_of("Quest/x/y.scc") == "leave");
@@ -1815,7 +1816,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 426);
+        CHECK(converts == 431);
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
         Options options;
@@ -1826,10 +1827,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 592 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 597 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
-        CHECK(a.stats.entries == copies + 592);
+        CHECK(a.stats.entries == copies + 597);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -1844,7 +1845,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 592 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 597 && b.stats.entries == a.stats.entries);
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
         const std::string listed = second_log.text();

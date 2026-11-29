@@ -508,3 +508,336 @@ struct BmlMotionEntry size 8 type "BmlMotionEntry"
     u32  unknown            0x00        # never read; copied by operator=, PlayerActionProvider.cpp:104
     ptr  motion             0x04 -> PackedMotion                  # TObjMotion.cpp:418-426
 end
+
+# ---- The items (importer/walk.cpp) ----
+# ItemPMT.prs, the item parameter table, which load_item_pmt decodes with RelocatedFile and reads in place as ItemPmt
+# (item_pmt.cpp:506-511; pso/item/item_pmt.h). Its lists hold their records' counts; the rest the file gives no count
+# for, and their readers bound them by the item's code (item_pmt.cpp:335-491), so they run up to the next object.
+# When an index is out of range, get_item_pmt_record and get_pmt_record_by_type_id read the weapons' and the tools'
+# last list (170 and 24), and get_pmt_record_by_index, get_pmt_record and get_armor_pmt_record return the record one
+# past a list's last (item_pmt.cpp:434-484). On the console that is the next list's first record, of another type:
+# the shields' list is followed by the units' records, the units' by the mags', the mags' by the tools'. The copy keeps
+# the console's order with no gap, so those readers return the host's address of that same next object, laid out for
+# its own type (preburst_item_files checks the address); what a caller reads there as the wrong type is the game's.
+
+struct ItemPmtHeader size 8 type "ItemPmtHeader" same
+    u32  id                 0x00        # find_tool_pmt_base_id, item_pmt.cpp:117
+    s16  model              0x04        # ItemModel.afs's member (TItemLoad.cpp)
+    s16  texture            0x06        # ItemTexture.afs's member (TItemLoad.cpp)
+end
+
+struct ItemPmtWeaponRecord size 0x28 type "ItemPmtWeaponRecord" same
+    ItemPmtHeader header    0x00
+    u16  class_flags        0x08        # check_class_equip_permission
+    u16  atp_min            0x0A
+    u16  atp_max            0x0C
+    u16  atp_required       0x0E
+    u16  mst_required       0x10
+    u16  ata_required       0x12
+    u16  mst                0x14
+    u8   max_grind          0x16
+    u8   photon_color       0x17
+    u8   special            0x18
+    u8   ata                0x19
+    u8   stat_boost         0x1A        # item_pmt.cpp:183
+    u8   gun_point_joint    0x1B
+    u8   trail_joints[4]    0x1C
+    u8   color_node         0x20
+    u8   effect_nodes[3]    0x21
+    u8   pad_24[2]          0x24 bytes  # never read
+    u8   technique_boost    0x26        # get_shield_pmt_entry's index
+    u8   flags              0x27
+end
+
+struct ItemPmtArmorRecord size 0x1C type "ItemPmtArmorRecord" same
+    ItemPmtHeader header    0x00
+    s16  dfp                0x08
+    s16  evp                0x0A
+    u8   block_particle     0x0C
+    s8   block_effect       0x0D
+    u16  class_flags        0x0E        # check_class_equip_permission
+    u8   required_level     0x10
+    s8   efr                0x11
+    s8   eth                0x12
+    s8   eic                0x13
+    s8   edk                0x14
+    s8   elt                0x15
+    u8   dfp_range          0x16
+    u8   evp_range          0x17
+    u8   stat_boost         0x18        # item_pmt.cpp:192
+    u8   pad_19             0x19        # never read
+    u8   model_type         0x1A
+end
+
+struct UnitPmtEntry size 0x10 type "UnitPmtEntry" same
+    u32  id                 0x00
+    u16  type               0x04
+    u16  skin               0x06
+    s16  stat               0x08
+    s16  stat_amount        0x0A
+    s16  modifier_amount    0x0C
+end
+
+struct ItemToolPmt size 0x14 type "ItemToolPmt" same
+    u32  id                 0x00        # item_pmt.cpp:117
+    s16  type               0x04
+    s16  skin               0x06
+    u16  amount             0x08
+    s16  technique          0x0A
+    s32  cost               0x0C
+    u32  flags              0x10
+end
+
+struct ItemPmtMagRecord size 0x18 type "ItemPmtMagRecord" same
+    ItemPmtHeader header    0x00
+    s16  feed_table         0x08        # get_mag_feed_result's table
+    u8   photon_blast       0x0A
+    u8   activation_rate    0x0B
+    u8   trigger_actions[4] 0x0C
+    u8   trigger_modes[4]   0x10
+    u16  class_flags        0x14        # check_class_equip_permission
+end
+
+# The record lists, ItemPmtList for all but the tools' (item_pmt.cpp:434-484): its count and its records, whose size
+# the list's kind gives.
+struct ItemPmtWeaponList size 8 type "ItemPmtList"
+    s32  count              0x00
+    ptr  records            0x04 -> ItemPmtWeaponRecord [by count]
+end
+
+struct ItemPmtArmorList size 8 type "ItemPmtList"
+    s32  count              0x00
+    ptr  records            0x04 -> ItemPmtArmorRecord [by count]
+end
+
+struct ItemPmtUnitList size 8 type "ItemPmtList"
+    s32  count              0x00
+    ptr  records            0x04 -> UnitPmtEntry [by count]
+end
+
+struct ItemPmtMagList size 8 type "ItemPmtList"
+    s32  count              0x00
+    ptr  records            0x04 -> ItemPmtMagRecord [by count]
+end
+
+struct ItemPmtToolList size 8 type "ItemPmtToolList"
+    s32  count              0x00        # item_pmt.cpp:115
+    ptr  records            0x04 -> ItemToolPmt [by count]  # item_pmt.cpp:116
+end
+
+struct NJS_ARGB size 0x10 type "NJS_ARGB" same
+    f32  a                  0x00
+    f32  r                  0x04
+    f32  g                  0x08
+    f32  b                  0x0C
+end
+
+# A photon color, 0x24 bytes a record (get_photon_color_record, item_pmt.cpp:486-491).
+struct WeaponColorDescriptor size 0x24 type "WeaponColorDescriptor" same
+    s32  mode               0x00
+    NJS_ARGB first          0x04
+    NJS_ARGB second         0x14
+end
+
+struct WeaponRangeRecord size 0x14 type "WeaponRangeRecord" same
+    f32  reach              0x00
+    f32  apex_offset        0x04
+    s32  horizontal_angle   0x08
+    s32  vertical_angle     0x0C
+    s32  max_targets        0x10
+end
+
+struct WeaponSpecialParam size 4 type "WeaponSpecialParam" same
+    s16  type               0x00
+    s16  amount             0x02
+end
+
+struct ItemSoundCue size 8 type "ItemSoundCue" same
+    s32  key                0x00
+    s32  pitch              0x04
+end
+
+struct WeaponSoundSet size 0x20 type "WeaponSoundSet" same
+    ItemSoundCue owner[2]   0x00
+    ItemSoundCue target[2]  0x10
+end
+
+# A stat boost; the game reads its stat and amount (TItemData.cpp:132-200), and the disc's records hold other bytes
+# between them, which are copied.
+struct ItemStatBoost size 6 type "ItemStatBoost" same
+    u8   stat               0x00
+    u8   pad_1              0x01        # never read
+    s16  amount             0x02
+    u8   pad_4[2]           0x04 bytes  # never read
+end
+
+struct ItemCombination size 0x10 type "ItemCombination" same
+    u8   use_item[3]        0x00        # item_pmt.cpp:81-83
+    u8   equipped_item[3]   0x03        # item_pmt.cpp:84-86
+    u8   result_item[3]     0x06
+    u8   mag_level          0x09
+    u8   grind              0x0A
+    u8   level              0x0B
+    u8   section_id         0x0C
+    u8   pad_D[3]           0x0D bytes  # never read
+end
+
+struct ItemCombinationList size 8 type "ItemCombinationList"
+    s32  count              0x00        # item_pmt.cpp:79
+    ptr  recipes            0x04 -> ItemCombination [by count]  # item_pmt.cpp:78
+end
+
+struct ItemSoundRemap size 0xC type "ItemSoundRemap"
+    s32  key                0x00
+    ptr  by_target_type     0x04 -> s32 [extent]
+    ptr  by_class           0x08 -> s32 [extent]
+end
+
+struct ItemSoundRemapList size 8 type "ItemSoundRemapList"
+    s32  count              0x00
+    ptr  entries            0x04 -> ItemSoundRemap [by count]
+end
+
+# A technique boost, three a shield's set (get_shield_pmt_entry, item_pmt.cpp:65-70).
+struct TechniqueBoostParam size 8 type "TechniqueBoostParam" same
+    s8   technique          0x00
+    u8   flags              0x01
+    f32  amount             0x04
+end
+
+struct ItemChoice size 4 type "ItemChoice" same
+    u8   code[3]            0x00
+    u8   weight             0x03
+end
+
+struct ItemChoiceList size 8 type "ItemChoiceList"
+    s32  count              0x00
+    ptr  choices            0x04 -> ItemChoice [by count]
+end
+
+struct ItemChoiceListTable size 8 type "ItemChoiceListTable"
+    s32  count              0x00        # item_pmt.cpp:46
+    ptr  lists              0x04 -> ItemChoiceList [by count]  # item_pmt.cpp:47
+end
+
+struct ItemPmtCode size 4 type "ItemPmtCode" same
+    u8   code[3]            0x00        # item_pmt.cpp:57
+    u8   pad_3              0x03        # never read
+end
+
+struct ItemPmtCodeList size 8 type "ItemPmtCodeList"
+    s32  count              0x00        # item_pmt.cpp:53
+    ptr  codes              0x04 -> ItemPmtCode [by count]  # item_pmt.cpp:54
+end
+
+struct WeaponRangeRule size 4 type "WeaponRangeRule" same
+    u8   group              0x00        # item_pmt.cpp:420
+    u8   index              0x01
+    u8   record             0x02
+    u8   mode               0x03
+end
+
+struct WeaponRangeRuleList size 8 type "WeaponRangeRuleList"
+    s32  count              0x00        # item_pmt.cpp:419
+    ptr  rules              0x04 -> WeaponRangeRule [by count]  # item_pmt.cpp:416
+end
+
+# ItemPMT.prs's root (item_pmt.h, ItemPmt). The weapons' lists are 170 and the fallback, the tools' 24 and the
+# fallback, the armors' two, armors then shields (get_armor_pmt_record), and the units' and the mags' one each; the
+# photon colors are WeaponColorDescriptor records, the weapon ranges the groups' and then the specials', the mag feed
+# tables 8 of 11 results of 8 bytes, and the technique boosts TechniqueBoostParam sets of three.
+struct ItemPmt size 0x5C type "ItemPmt"
+    ptr  weapons            0x00 -> ItemPmtWeaponList [extent]      # item_pmt.cpp:442-454
+    ptr  armors             0x04 -> ItemPmtArmorList [extent]       # item_pmt.cpp:475-484
+    ptr  units              0x08 -> ItemPmtUnitList                 # item_pmt.cpp:467-473
+    ptr  tools              0x0C -> ItemPmtToolList [extent]        # item_pmt.cpp:456-465
+    ptr  mags               0x10 -> ItemPmtMagList                  # item_pmt.cpp:434-440
+    ptr  weapon_motion_types 0x14 -> u8 [extent]                    # item_pmt.cpp:393-398
+    ptr  photon_colors      0x18 -> WeaponColorDescriptor [extent]  # item_pmt.cpp:486-491
+    ptr  weapon_ranges      0x1C -> WeaponRangeRecord [extent]      # item_pmt.cpp:411-431
+    ptr  weapon_price_coefficients 0x20 -> f32 [extent]             # item_pmt.cpp:375-391
+    ptr  price_coefficients 0x24 -> f32 [extent]                    # item_pmt.cpp:375-391
+    ptr  mag_feed_tables    0x28 -> ptr [extent] -> s8 [extent]     # item_pmt.cpp:342-347
+    ptr  star_counts        0x2C -> u8 [extent]                     # item_pmt.cpp:335-340
+    ptr  weapon_specials    0x30 -> WeaponSpecialParam [extent]     # get_weapon_special_type_amount
+    ptr  weapon_sounds      0x34 -> WeaponSoundSet [extent]         # play_weapon_owner_sounds
+    ptr  stat_boosts        0x38 -> ItemStatBoost [extent]          # item_pmt.cpp:199
+    ptr  shield_sounds      0x3C -> ItemSoundCue [extent]           # play_shield_sound_cue
+    ptr  technique_limits   0x40 -> u8 [extent]                     # item_pmt.cpp:96-98
+    ptr  combinations       0x44 -> ItemCombinationList             # item_pmt.cpp:72-94
+    ptr  sound_remaps       0x48 -> ItemSoundRemapList              # play_weapon_hit_sound
+    ptr  technique_boosts   0x4C -> TechniqueBoostParam [extent]    # item_pmt.cpp:65-70
+    ptr  random_items       0x50 -> ItemChoiceListTable             # item_pmt.cpp:43-49
+    ptr  unsealable_items   0x54 -> ItemPmtCodeList                 # item_pmt.cpp:51-62
+    ptr  weapon_range_rules 0x58 -> WeaponRangeRuleList             # item_pmt.cpp:411-431
+end
+
+# ItemMagEdit.prs, the mags' model tables, which TItemMag::load_data_files decodes with RelocatedFile and reads in
+# place as MagEditData (TItemMag.cpp:438; pso/item/mag/TItemMag.h), each table indexed by the mag's group. Neither
+# the file nor the code gives the tables' lengths, so each runs up to the next object.
+struct MagNodeOscillationState size 8 type "MagNodeOscillationState" same
+    s8   flags              0x00
+    s8   speed              0x01
+    s16  value              0x02
+    s16  minimum            0x04
+    s16  maximum            0x06
+end
+
+struct MagEditData size 0x18 type "MagEditData"
+    ptr  motion_tables      0x00 -> ptr [extent] -> s8 [extent]
+    ptr  oscillation_ids    0x04 -> s8 [extent]
+    ptr  oscillations       0x08 -> MagNodeOscillationState [extent]
+    ptr  material_nodes     0x0C -> u8 [extent]
+    ptr  colors             0x10 -> NJS_ARGB [extent]
+    ptr  evolution_stages   0x14 -> s8 [extent]
+end
+
+# The drop tables: each ItemPT*.rel of itempt.gsl and ItemRT*.rel of itemrt.gsl, which TItemDrop::load_drop_tables
+# loads into a buffer of 0xC00 bytes each and reads in place (TItemDrop.cpp:326-339,884-885;
+# pso/item/drop/TItemDrop.h). The code bounds each array by the enemy's type or the area; the file gives no count, so
+# each runs up to the next object.
+struct ItemDropMesetaRange size 4 type "ItemDropMesetaRange" same
+    u16  lo                 0x00
+    u16  hi                 0x02
+end
+
+struct ItemDropLevelRange size 2 type "ItemDropLevelRange" same
+    u8   lo                 0x00
+    u8   hi                 0x01
+end
+
+struct ItemDropTable size 0x54 type "ItemDropTable"
+    ptr  weapon_kind_weights 0x00 -> u8 [extent]
+    ptr  weapon_tier_bases  0x04 -> s8 [extent]
+    ptr  weapon_tier_lengths 0x08 -> s8 [extent]
+    ptr  grind_weights      0x0C -> u8 [extent]
+    ptr  armor_level_weights 0x10 -> u8 [extent]
+    ptr  slot_count_weights 0x14 -> u8 [extent]
+    ptr  enemy_meseta       0x18 -> ItemDropMesetaRange [extent]
+    ptr  enemy_drop_chance  0x1C -> u8 [extent]
+    ptr  enemy_drop_kind    0x20 -> u8 [extent]
+    ptr  box_meseta         0x24 -> ItemDropMesetaRange [extent]
+    ptr  attribute_value_weights 0x28 -> u16 [extent]
+    ptr  attribute_rows     0x2C -> s8 [extent]
+    ptr  attribute_kind_weights 0x30 -> u8 [extent]
+    ptr  special_stars      0x34 -> u8 [extent]
+    ptr  special_chance     0x38 -> u8 [extent]
+    ptr  tool_weights       0x3C -> u16 [extent]
+    ptr  technique_weights  0x40 -> u8 [extent]
+    ptr  technique_levels   0x44 -> ItemDropLevelRange [extent]
+    u8   armor_level_bias   0x48
+    ptr  unit_max_stars     0x4C -> u8 [extent]
+    ptr  box_kind_weights   0x50 -> u8 [extent]
+end
+
+struct ItemDropRareEntry size 4 type "ItemDropRareEntry" same
+    u8   chance             0x00
+    u8   type[3]            0x01
+end
+
+struct ItemDropRareTable size 0x10 type "ItemDropRareTable"
+    ptr  enemy_items        0x00 -> ItemDropRareEntry [extent]
+    s32  box_count          0x04
+    ptr  box_areas          0x08 -> s8 [by box_count]
+    ptr  box_items          0x0C -> ItemDropRareEntry [by box_count]
+end

@@ -12,6 +12,7 @@
 // without the disc.
 #include "types.h"
 #include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaModel.h"
 #include "pso/render/TextureLoad.h"
 #include "pso/item/TRelDataFile.h"
 #include "pso/system/AllocatorCallbacks.h"
@@ -19,6 +20,8 @@
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaChunk.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/system/prs.h"
+#include "pso/system/scene/TSceneMaterial.h"
 #include "pso/ui/charcreate/CharacterAppearanceTables.h"
 #include "pso/ui/charcreate/TChCrLoadReq.h"
 #include "walk_roots.h"
@@ -85,7 +88,7 @@ bool same_bits(float a, uint32_t b) { return std::memcmp(&a, &b, sizeof a) == 0;
 struct Totals {
     size_t archives = 0, members = 0, chunks = 0, nodes = 0, models = 0, lists = 0, list_bytes = 0, textures = 0,
            motions = 0, rows = 0, keys = 0, shape_files = 0, samples = 0, afs_files = 0, afs_archives = 0,
-           part_files = 0, object_files = 0;
+           part_files = 0, object_files = 0, prs_members = 0;
 };
 Totals totals;
 
@@ -112,6 +115,13 @@ class Compare {
         source_.pointer_base = console_base;
     }
 
+    // A motion's angle keys read as NJS_MKEY_SA, three 16-bit angles at a 16-bit frame, as the mags' are
+    // (set_motion_packed_rotation, MotionContext.cpp:151-152), not as NJS_MKEY_A.
+    Compare& packed_angles() {
+        packed_ = true;
+        return *this;
+    }
+
     void chunk(uint32_t tag) {
         switch (tag) {
         case 0x4E4A434D: // NJCM: the root at the body's start, where no pointer can point (0 is none)
@@ -119,6 +129,14 @@ class Compare {
                 fail("an NJCM shorter than its root object");
             else
                 object_tree(0, reinterpret_cast<const NJS_OBJECT*>(host_), 0);
+            break;
+        case 0x474A434D: // GJCM: an NJCM whose nodes hold Ginja models (importer/preburst.schema, GinjaObject)
+            if (console_size_ < 0x34 || host_size_ < node_bytes) {
+                fail("a GJCM shorter than its root object");
+            } else {
+                ginja_ = true;
+                object_tree(0, reinterpret_cast<const NJS_OBJECT*>(host_), 0);
+            }
             break;
         case 0x4E4A544C: // NJTL
             texture_list();
@@ -242,8 +260,12 @@ class Compare {
             }
             // The console's NJS_OBJECT holds its model at 4, its child at 0x2C and its sibling at 0x30.
             const Target model = pointer_of(offset + 4, o.model);
-            if (link(model, host->chunk_model, sizeof(NJS_CNK_MODEL), "a chunk model"))
+            if (ginja_) {
+                if (link(model, host->ginja_model, 0x24, "a Ginja model"))
+                    ginja_model(model.offset, *reinterpret_cast<const SceneModel*>(host->ginja_model));
+            } else if (link(model, host->chunk_model, sizeof(NJS_CNK_MODEL), "a chunk model")) {
                 chunk_model(model.offset, *host->chunk_model);
+            }
             const Target child = pointer_of(offset + 0x2C, o.child);
             if (link(child, host->child, node_bytes, "a child"))
                 object_tree(child.offset, host->child, depth + 1);
@@ -270,6 +292,104 @@ class Compare {
             fail("the chunk model at " + hex(offset) + ": its radius differs");
         list(target_at(offset), host.vertex_list, SL_NINJA_LIST_VERTEX, "a vertex list");
         list(target_at(offset + 4), host.polygon_list, SL_NINJA_LIST_POLYGON, "a polygon list");
+    }
+
+    // A Ginja model as draw_ginja_model reads it (GinjaMaterial.cpp:430-500), then the center and radius the files
+    // hold after it (importer/preburst.schema, GinjaSceneModel): its vertex arrays up to the one of attribute 0xFF,
+    // each array's data and each draw record's display list GX's own streams in the console's order, as
+    // preburst_scene_files compares the scene's.
+    void ginja_model(uint32_t offset, const SceneModel& host) {
+        if (console_size_ - offset < 0x24) {
+            fail("a Ginja model at " + hex(offset) + " passes the console's body");
+            return;
+        }
+        ++totals.models;
+        const uint8_t* model = console_ + offset;
+        const GinjaModel& m = host.model;
+        if (m.reserved04 != be32(model + 4) || m.primary_count != be16(model + 0x10) ||
+            m.secondary_count != be16(model + 0x12))
+            fail("the Ginja model at " + hex(offset) + ": its words differ from the console's");
+        for (int i = 0; i < 3; ++i) {
+            if (!same_bits(host.center[i], be32(model + 0x14 + 4 * i)))
+                fail("the Ginja model at " + hex(offset) + ": its center differs in axis " + std::to_string(i));
+        }
+        if (!same_bits(host.radius, be32(model + 0x20)))
+            fail("the Ginja model at " + hex(offset) + ": its radius differs");
+        const Target arrays = target_at(offset);
+        if (link(arrays, m.vertices, sizeof(GinjaVertexArray), "a Ginja model's vertex arrays")) {
+            for (uint32_t i = 0;; ++i) {
+                const uint32_t c = arrays.offset + 0x10 * i;
+                if (console_size_ - c < 0x10 || !in_host(m.vertices + i, sizeof(GinjaVertexArray))) {
+                    fail("the vertex arrays at " + hex(arrays.offset) + " pass the body before attribute 0xFF");
+                    break;
+                }
+                const GinjaVertexArray& array = m.vertices[i];
+                if (array.attribute != console_[c] || array.stride != console_[c + 1] ||
+                    array.count != be16(console_ + c + 2) || std::memcmp(array.pad_04, console_ + c + 4, 4) != 0 ||
+                    array.pad_0C != be32(console_ + c + 0xC))
+                    fail("the vertex array at " + hex(c) + " differs from the console's");
+                if (array.attribute == 0xFF)
+                    break;
+                stream(target_at(c + 8), array.data, size_t{array.stride} * array.count, false,
+                       "a vertex array's data");
+            }
+        }
+        const struct {
+            uint32_t pointer;
+            const GinjaDrawRecord* records;
+            uint16_t count;
+        } passes[] = {{0x08, m.primary, m.primary_count}, {0x0C, m.secondary, m.secondary_count}};
+        for (const auto& pass : passes) {
+            const Target records = target_at(offset + pass.pointer);
+            if (pass.count == 0 && !records.points)
+                continue;
+            if (!link(records, pass.records, 0x10u * pass.count, "a Ginja model's draw records"))
+                continue;
+            if (console_size_ - records.offset < 0x10u * pass.count) {
+                fail("the draw records at " + hex(records.offset) + " pass the console's body");
+                continue;
+            }
+            for (uint32_t i = 0; i < pass.count; ++i) {
+                const uint32_t c = records.offset + 0x10 * i;
+                const GinjaDrawRecord& record = pass.records[i];
+                if (record.parameter_count != be32(console_ + c + 4) ||
+                    record.display_list_size != be32(console_ + c + 0xC)) {
+                    fail("the draw record at " + hex(c) + ": its counts differ from the console's");
+                    continue;
+                }
+                const Target parameters = target_at(c);
+                if (link(parameters, record.parameters, 8 * record.parameter_count, "a draw record's parameters")) {
+                    if (console_size_ - parameters.offset < 8 * record.parameter_count) {
+                        fail("the parameters at " + hex(parameters.offset) + " pass the console's body");
+                    } else {
+                        for (uint32_t j = 0; j < record.parameter_count; ++j) {
+                            const GinjaParameter& p = record.parameters[j];
+                            const uint8_t* q = console_ + parameters.offset + 8 * j;
+                            if (p.kind != q[0] || std::memcmp(p.reserved, q + 1, 3) != 0 || p.value != be32(q + 4))
+                                fail("the parameter at " + hex(parameters.offset + 8 * j) + " differs");
+                        }
+                    }
+                }
+                stream(target_at(c + 8), record.display_list, record.display_list_size, true,
+                       "a draw record's display list");
+            }
+        }
+    }
+
+    // GX's stream of bytes a Ginja model points at, as the console holds it; a display list on 32 bytes.
+    void stream(Target target, const void* host, size_t bytes, bool display_list, const char* what) {
+        if (!link(target, host, bytes, what))
+            return;
+        if (console_size_ - target.offset < bytes) {
+            fail(std::string(what) + " at " + hex(target.offset) + " passes the console's body");
+            return;
+        }
+        if (display_list && reinterpret_cast<uintptr_t>(host) % 32 != 0)
+            fail(std::string(what) + " for console " + hex(target.offset) + " is not on 32 bytes");
+        if (std::memcmp(host, console_ + target.offset, bytes) != 0)
+            fail(std::string(what) + " at " + hex(target.offset) + " differs from the console's bytes");
+        ++totals.lists;
+        totals.list_bytes += bytes;
     }
 
     void list(Target target, const void* host, sl_ninja_list kind, const char* what) {
@@ -372,7 +492,7 @@ class Compare {
         if ((type & NJD_MTYPE_POS_0) != 0)
             key_size[kinds++] = sizeof(NJS_MKEY_F);
         if ((type & NJD_MTYPE_ANG_1) != 0)
-            key_size[kinds++] = sizeof(NJS_MKEY_A);
+            key_size[kinds++] = packed_ ? sizeof(NJS_MKEY_SA) : sizeof(NJS_MKEY_A);
         else if ((type & NJD_MTYPE_QUAT_1) != 0)
             key_size[kinds++] = sizeof(NJS_MKEY_QUAT);
         if ((type & NJD_MTYPE_SCL_2) != 0)
@@ -425,6 +545,18 @@ class Compare {
                          ": its keys pass the console's body");
                     continue;
                 }
+                if (key_size[c] == sizeof(NJS_MKEY_SA)) {
+                    const auto* halves = static_cast<const uint16_t*>(pointers[c]);
+                    for (size_t w = 0; w < bytes / 2; ++w) {
+                        if (halves[w] != be16(console_ + keys + 2 * w)) {
+                            fail("row " + std::to_string(rows) + " channel " + std::to_string(c) + ": key half " +
+                                 std::to_string(w) + " differs");
+                            break;
+                        }
+                    }
+                    totals.keys += nb;
+                    continue;
+                }
                 const auto* words = static_cast<const uint32_t*>(pointers[c]);
                 for (size_t w = 0; w < bytes / 4; ++w) {
                     if (words[w] != be32(console_ + keys + 4 * w)) {
@@ -448,6 +580,8 @@ class Compare {
     sl_ninja_buffer buffer_{};
     sl_ninja_source source_{};
     std::set<uint32_t> zeros_;
+    bool packed_ = false;
+    bool ginja_ = false;
     std::map<uint32_t, const void*> targets_;
     std::set<uint32_t> objects_;
 };
@@ -735,6 +869,95 @@ void compare_afs_member(const uint8_t* c, size_t c_size, const uint8_t* h, size_
         fail("the host's member holds bytes past the console's chunks, from " + hex(offset));
 }
 
+// What the item models take: the most of a model slot and of the compressed work buffer a member takes.
+struct ItemModelBytes {
+    uint32_t console_slot = 0, host_slot = 0, console_sectors = 0, host_sectors = 0;
+};
+ItemModelBytes item_model_bytes;
+
+// An item model as ItemModelChunkLoader reads it (TItemLoad.cpp:338-349, :456-499): the member read in whole sectors
+// into the compressed work buffer, new u8[0x6000] (:311); decompressed by prs_decompress_buffer into tmp_buf's block
+// (lobby_download_buffer, alloc(0x40000), BmlResource.cpp:98-104, :373); and each chunk read by read_ninja_chunk into
+// the model's slot of item_load_model_buffer, the console's 0x2C00 bytes a slot (:513-517, :562) and the host's
+// PREBURST_ITEM_MODEL_SLOT_BYTES (override/TItemLoad_alloc_all_models.cpp), dst stepped by
+// (size + 0x20) & ~0x1F, while a chunk starts before the decompressed size. The console's member is decoded by the
+// importer's PRS and its chunks stepped through by the kit; each pair is compared as the BMLs' chunks are, a motion's
+// angle keys as the packed keys the mags read.
+void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h_member, size_t h_size) {
+    const uint32_t c_sectors = static_cast<uint32_t>((c_size + 0x7FF) / 0x800 * 0x800);
+    const uint32_t h_sectors = static_cast<uint32_t>((h_size + 0x7FF) / 0x800 * 0x800);
+    item_model_bytes.console_sectors = std::max(item_model_bytes.console_sectors, c_sectors);
+    item_model_bytes.host_sectors = std::max(item_model_bytes.host_sectors, h_sectors);
+    if (h_sectors > 0x6000)
+        fail("the host's member takes " + hex(h_sectors) + " bytes of sectors, past the work buffer's 0x6000");
+    preburst_import::Bytes c;
+    std::string why;
+    if (!preburst_import::prs_decode(c_member, c_size, c, why)) {
+        fail("the console's member cannot be decoded: " + why);
+        return;
+    }
+    std::vector<uint64_t> work(0x6000 / 8);
+    std::memcpy(work.data(), h_member, std::min<size_t>(h_size, 0x6000));
+    std::vector<uint64_t> tmp(0x40000 / 8);
+    const u32 total = prs_decompress_buffer(work.data(), tmp.data());
+    if (total > 0x40000) {
+        fail("the host's member decompresses to " + hex(total) + " bytes, past tmp_buf's 0x40000");
+        return;
+    }
+    // The slot, aligned on 32 bytes as new's blocks are; twice the console's, so an overrun is measured, not made.
+    struct alignas(32) Block {
+        uint8_t bytes[32];
+    };
+    std::vector<Block> slot(2 * PREBURST_ITEM_MODEL_SLOT_BYTES / sizeof(Block));
+    const auto* data = reinterpret_cast<const u8*>(tmp.data());
+    size_t at = 0;
+    u32 pos = 0, dst = 0, console_dst = 0;
+    while (pos < total) {
+        sl_ninja_chunk chunk{}, pof0{};
+        if (at >= c.size() || !sl_ninja_chunk_at(c.data(), c.size(), at, &chunk) ||
+            !sl_ninja_chunk_at(c.data(), c.size(), chunk.next, &pof0)) {
+            fail("the host's member holds a chunk at " + hex(pos) + " past the console's chunks");
+            return;
+        }
+        if (dst >= PREBURST_ITEM_MODEL_SLOT_BYTES) {
+            fail("the chunks pass the host's slot");
+            return;
+        }
+        u32 tag = 0, size = 0;
+        void* body = read_ninja_chunk(data, &pos, &tag, reinterpret_cast<u8*>(slot.data()) + dst, &size);
+        if (body == nullptr) {
+            fail("read_ninja_chunk refuses the host's chunk");
+            return;
+        }
+        // read_ninja_chunk names a Ginja chunk, GJCM, GJTL or GMDM, as its Ninja one (ScreenSpriteDraw.cpp:347-383).
+        const uint32_t console_tag = tag_word(chunk.tag);
+        const uint32_t named =
+            (console_tag >> 24) == 'G' ? (console_tag & 0x00FFFFFFu) | (uint32_t{'N'} << 24) : console_tag;
+        if (tag != named) {
+            fail("the host's chunk is of type " + hex(tag) + ", the console's " + hex(console_tag));
+        } else {
+            Compare(static_cast<const uint8_t*>(chunk.body), chunk.size, c.data() + c.size(), body, size)
+                .packed_angles()
+                .chunk(console_tag == 0x474A434D ? console_tag : tag);
+            if (console_tag == 0x4E4A434D && is_node_tree_valid(static_cast<NJS_OBJECT*>(body)) == 0)
+                fail("the maker's is_node_tree_valid refuses the host's tree");
+        }
+        dst += (size + 0x20) & ~0x1Fu;
+        console_dst += (chunk.size + 0x20) & ~0x1Fu;
+        ++totals.chunks;
+        at = pof0.next;
+    }
+    if (at != c.size())
+        fail("the console's member holds chunks past the host's, from " + hex(at));
+    item_model_bytes.console_slot = std::max(item_model_bytes.console_slot, console_dst);
+    item_model_bytes.host_slot = std::max(item_model_bytes.host_slot, dst);
+    if (console_dst > 0x2C00)
+        fail("the console's chunks take " + hex(console_dst) + " bytes of the slot's 0x2C00");
+    if (dst > PREBURST_ITEM_MODEL_SLOT_BYTES)
+        fail("the host's chunks take " + hex(dst) + " bytes of the host's slot of " +
+             hex(PREBURST_ITEM_MODEL_SLOT_BYTES));
+}
+
 } // namespace
 
 // The character maker's preview samples (preburst_ninja_afs_disc). First, each AFS archive of the disc, read by
@@ -742,7 +965,11 @@ void compare_afs_member(const uint8_t* c, size_t c_size, const uint8_t* h, size_
 // tools packed each as ADXF reads it. Then each archive a row converts by afs.ninja, plZsmpnj.afs, laid out for the
 // host by the importer (host_afs_ninja): its table the console's members, first member and names, packed, each name
 // record's size its host member's, and each member's chunks read as the maker reads them, compared with the console's
-// bytes as the BMLs' chunks are, each NJCM passed by the maker's is_node_tree_valid. Skipped (77) without the disc.
+// bytes as the BMLs' chunks are, each NJCM passed by the maker's is_node_tree_valid. Each archive a row converts by
+// afs-prs.ninja, ItemModel.afs, is laid out by host_afs_prs_ninja and checked the same way, each member read as the
+// item loader reads it (compare_item_model), each GJCM's Ginja models as preburst_scene_files reads the scene's: its
+// sectors must fit the compressed work buffer of 0x6000 bytes, its chunks the host's model slot,
+// PREBURST_ITEM_MODEL_SLOT_BYTES, and the console's the console's 0x2C00. Skipped (77) without the disc.
 int preburst_check_ninja_afs_disc(const char* dir) {
     test = "preburst_ninja_afs_disc";
     preburst_test::DiscImage disc;
@@ -773,10 +1000,14 @@ int preburst_check_ninja_afs_disc(const char* dir) {
         if (!written_again(file, console))
             fail("formats/afs does not write it again to its bytes");
         const preburst_import::Rule* rule = preburst_import::match(path.c_str());
-        if (rule == nullptr || rule->recipe == nullptr || std::strcmp(rule->recipe, "afs.ninja") != 0)
+        if (rule == nullptr || rule->recipe == nullptr)
+            continue;
+        const bool prs = std::strcmp(rule->recipe, "afs-prs.ninja") == 0;
+        if (!prs && std::strcmp(rule->recipe, "afs.ninja") != 0)
             continue;
         preburst_import::Bytes host_file;
-        if (!preburst_import::host_afs_ninja(file.data(), file.size(), host_file, why)) {
+        if (!(prs ? preburst_import::host_afs_prs_ninja : preburst_import::host_afs_ninja)(file.data(), file.size(),
+                                                                                           host_file, why)) {
             fail("the importer refuses it: " + why);
             continue;
         }
@@ -805,7 +1036,12 @@ int preburst_check_ninja_afs_disc(const char* dir) {
                     std::memcmp(c_name.time, h_name.time, sizeof c_name.time) != 0 || h_name.size != h.size)
                     fail("the host's name record is not the console's name and time with its member's size");
             }
-            compare_afs_member(file.data() + c.offset, c.size, host_file.data() + h.offset, h.size);
+            if (prs) {
+                compare_item_model(file.data() + c.offset, c.size, host_file.data() + h.offset, h.size);
+                ++totals.prs_members;
+            } else {
+                compare_afs_member(file.data() + c.offset, c.size, host_file.data() + h.offset, h.size);
+            }
             ++totals.members;
         }
     }
@@ -816,8 +1052,15 @@ int preburst_check_ninja_afs_disc(const char* dir) {
         "alike on the console and the host\n",
         totals.afs_files, totals.afs_archives, totals.members, totals.chunks, totals.nodes, totals.models, totals.lists,
         totals.list_bytes, totals.textures);
+    std::printf("preburst_ninja_afs_disc: %zu of the members are item models compressed by PRS: the largest takes "
+                "%u bytes of sectors of the work buffer's 24576 on the console, %u on the host, and %u bytes of the "
+                "console's model slot of 11264, %u of the host's of %u\n",
+                totals.prs_members, item_model_bytes.console_sectors, item_model_bytes.host_sectors,
+                item_model_bytes.console_slot, item_model_bytes.host_slot, unsigned{PREBURST_ITEM_MODEL_SLOT_BYTES});
     if (totals.afs_archives == 0)
         fail("no archive of the disc is converted by afs.ninja");
+    if (totals.prs_members == 0)
+        fail("no archive of the disc is converted by afs-prs.ninja");
     if (failures != 0)
         std::printf("preburst_ninja_afs_disc: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
@@ -864,7 +1107,7 @@ void compare_part(const uint8_t* c, size_t c_size, const uint8_t* h, size_t h_si
         }
         u32 type = 0, read = 0;
         if (arena_offset >= 0xA000) {
-            fail("the chunks pass twice the console's slot");
+            fail("the chunks pass the host's slot");
             return;
         }
         void* body =

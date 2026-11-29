@@ -304,9 +304,12 @@ struct NinjaChunks {
 // chunk list of a model is put in the host's order by the Ninja kit, and each body is written with a POF0 of its
 // host slots, which the game's two readers relocate (ScreenSpriteDraw.cpp:326, TextureLoad.cpp:478). false, with
 // error set, for a chunk that passes the data, one with no POF0 after it, a tag no converter knows yet, a motion of a
-// kind the disc was not found to use, or a body that fails the walk's checks.
+// kind the disc was not found to use, or a body that fails the walk's checks. With NinjaMotions::packed, each NMDM is
+// read as its reader samples it with set_motion_packed_rotation, a PackedMotion of NJS_MKEY_F position keys and
+// NJS_MKEY_SA angle keys (MotionContext.cpp:151-152), and refused unless it is of type 3, a position and an angle.
+enum class NinjaMotions { full, packed };
 bool host_ninja_chunks(const uint8_t* data, size_t size, size_t bound, size_t most, NinjaChunks& out,
-                       std::string& error);
+                       std::string& error, NinjaMotions motions = NinjaMotions::full);
 
 // rel.shape_samples: a character's shape samples, pl?smp.rel, the relocatable data the maker blends a body and a head
 // between (TCMCharacter.cpp:505-535). Its root is the sample sets, the body's and then each of the class's heads',
@@ -357,6 +360,15 @@ uint32_t leading_texture_list(const uint8_t* data, uint32_t size, const std::vec
 sl_result convert_afs_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converter's work: the host's archive from the console's.
 bool host_afs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// afs-prs.ninja: an AFS archive each of whose members is PRS-compressed Ninja chunks, such as ItemModel.afs, the
+// items' models, which ItemModelChunkLoader::on_loaded decompresses and reads with read_ninja_chunk
+// (TItemLoad.cpp:456-497). Each member is decompressed, its chunks laid out for the host as afs.ninja's are, and
+// compressed again; the archive is written again packed as afs.ninja's is. false, with error set, as afs.ninja, for
+// a member that does not decompress, or one whose host sectors pass item_load_compressed_work_buffer's 0x6000 bytes
+// (TItemLoad.cpp:311, :346-349).
+sl_result convert_afs_prs_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// The converter's work: the host's archive from the console's.
+bool host_afs_prs_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- GSL archives (gsl.cpp) ----
 
@@ -528,6 +540,22 @@ bool host_collision(const uint8_t* file, size_t size, Bytes& out, std::string& e
 // (update_drop_item, FloorWaveEvents.cpp:252-269), each area's layouts and each layout's set file names.
 sl_result convert_set_data_table(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_set_data_table(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// prs-rel.item_pmt: ItemPMT.prs, PRS-compressed inline data whose root is ItemPmt (load_item_pmt,
+// item_pmt.cpp:506-511), and prs-rel.mag_edit: ItemMagEdit.prs, whose root is MagEditData (TItemMag::load_data_files,
+// TItemMag.cpp:438), each compressed again. The copy leaves out the bytes before the lowest object a pointer or the
+// root reaches, which no reader reaches. false, with error set, when the copy or its compressed form takes more bytes
+// than RelocatedFile is given for it, 0x10000 and 0x1000.
+sl_result convert_item_pmt(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_item_pmt(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_mag_edit(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_mag_edit(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// rel.item_drop: an ItemPT*.rel of itempt.gsl, inline data whose root is ItemDropTable, and rel.item_rare_drop: an
+// ItemRT*.rel of itemrt.gsl, whose root is ItemDropRareTable (TItemDrop::load_drop_tables, TItemDrop.cpp:326-339).
+// false, with error set, when the copy takes more than the 0xC00 bytes of its buffer (TItemDrop.cpp:884-885).
+sl_result convert_item_drop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_item_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_item_rare_drop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_item_rare_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- The integrity record (integrity.cpp) ----
 

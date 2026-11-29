@@ -227,6 +227,30 @@ void preburst_set_rows_step(void* host, const void* console, int32_t count, int3
 // (preburst_ninja_parts_disc, step 16b's E6).
 #define PREBURST_CHARACTER_SLOT_BYTES 0xB000
 
+// --- The item models' slots (override/TItemLoad_alloc_all_models.cpp, TItemModelLoadTask_run_task.cpp) -------------
+
+// The bytes of each of the item loader's 12 model slots, the console's 0x2C00 (TItemLoad.cpp:516, :562) widened for
+// ItemModel.afs's members, whose pointers the importer widens (importer/afs.cpp, host_afs_prs_ninja): the most a
+// member's chunks take on the host is 11,552 bytes, past the console's 11,264, where the console's most is 10,528
+// (preburst_ninja_afs_disc). 0x3000 leaves the host the console's margin of 736 bytes.
+#define PREBURST_ITEM_MODEL_SLOT_BYTES 0x3000
+#define PREBURST_ITEM_MODEL_SLOTS 12
+
+// --- The integrity record (seam/integrity.c) ----------------------------------------------------------------------
+
+// The record the importer writes of what the game's integrity check would have found on the player's disc
+// (importer/integrity.cpp), and the folder of the disc's files, in the package the adapter mounts as game:.
+#define PREBURST_INTEGRITY_RECORD "game:preburst/integrity.txt"
+#define PREBURST_INTEGRITY_FILES "game:files/"
+// What preburst_integrity_file found of a file.
+#define PREBURST_INTEGRITY_MISSING 0 // no line for it, a line that does not read, or no record
+#define PREBURST_INTEGRITY_SIZED 1   // its console size; the check reads no CRC of it
+#define PREBURST_INTEGRITY_CHECKED 2 // its console size and CRC-32
+// The record's line for the disc file `name`, one of file_integrity_table's: its console size into *size and its CRC-32
+// by the check's algorithm into *crc, 0 when it has none. A line that gives the size as "package" names a file the
+// package holds as the console's bytes, so *size is that file's size in the package. The game's thread.
+int preburst_integrity_file(const char* name, uint32_t* size, uint32_t* crc);
+
 // --- MusyX's sound groups (seam/musyx.c) --------------------------------------------------------------------------
 
 // The game's sndPushGroup of a group in the console's form, with the sizes of its project, sample directory and pool:

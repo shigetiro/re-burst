@@ -101,11 +101,31 @@ const std::vector<Rule> table = {
     {"pl*.nj", convert, "ninja.chunks", 0, false, 16,
      "a player's part, a body, cap, hair or head, Ninja chunks read into a character's load slot "
      "(TChCrLoadReq::request_model_loads, TChCrLoadReq.cpp:192-240)"},
+    // The items' tables, models and textures.
+    {"ItemPMT.prs", convert, "prs-rel.item_pmt", 0, false, 16,
+     "the item parameter table, PRS-compressed relocatable data whose root is ItemPmt (load_item_pmt, "
+     "item_pmt.cpp:506-511)"},
+    {"ItemMagEdit.prs", convert, "prs-rel.mag_edit", 0, false, 16,
+     "the mags' motion, oscillation and color tables, PRS-compressed relocatable data whose root is MagEditData "
+     "(TItemMag::load_data_files, TItemMag.cpp:438)"},
+    {"itempt.gsl/ItemPT*.rel", convert, "rel.item_drop", 0, false, 16,
+     "a section ID's and difficulty's drop table, relocatable data whose root is ItemDropTable "
+     "(TItemDrop.cpp:329-340)"},
+    {"itemrt.gsl/ItemRT*.rel", convert, "rel.item_rare_drop", 0, false, 16,
+     "a section ID's and difficulty's rare drops, relocatable data whose root is ItemDropRareTable "
+     "(TItemDrop.cpp:329-340)"},
+    {"itempt.gsl", convert, "gsl", 0, false, 16, "the drop tables, an archive (TItemDrop.cpp:331)"},
+    {"itemrt.gsl", convert, "gsl", 0, false, 16, "the rare drop tables, an archive (TItemDrop.cpp:335)"},
+    {"ItemModel.afs", convert, "afs-prs.ninja", 0, false, 16,
+     "the items' models, an AFS of PRS-compressed Ninja and Ginja chunks (ItemModelChunkLoader::on_loaded, "
+     "TItemLoad.cpp:456-497)"},
+    {"ItemTexture.afs", copy, nullptr, 0, false, 16,
+     "the items' textures, an AFS of PRS-compressed GVM archives (ItemTextureArchiveLoader, TItemLoad.cpp:425-436)"},
+    {"ItemKT.afs", copy, nullptr, 0, false, 16,
+     "the items' icons, an AFS of PRS-compressed GVM archives (TItemTexLoad.cpp:19-58)"},
     // Compressed data that is not textures; the game reads none of it before the title.
     {"ChatSensor.prs", later, nullptr, 16, false, 13,
      "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
-    {"ItemMagEdit.prs", later, nullptr, 16, false, 13, "compressed data, not textures"},
-    {"ItemPMT.prs", later, nullptr, 16, false, 13, "the item parameter table, compressed data"},
     {"symbolchatcolli.prs", later, nullptr, 16, false, 13, "compressed data, not textures"},
     {"switcher.prs", leave, nullptr, 0, false, 13,
      "native code: a compressed DOL, which no code names (switcher.dol is the launched one)"},

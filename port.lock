@@ -413,6 +413,32 @@
       "unit": "psov3/pso/item/mag/TItemMagSub"
     },
     {
+      "address": ".text:0x8010F5A0",
+      "begin": 14558,
+      "blob": "743d0d3b239bcfb95a4d61a0d7a631c45b3be4a6",
+      "end": 14840,
+      "file": "override/TItemLoad_alloc_all_models.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemLoad.cpp",
+      "symbol": "alloc_all_models__9TItemLoadFv",
+      "text_sha256": "c5d6cfeaa9a33a2533a0fe2494ef1446dd0904b8de393eedf4abeaf08823049b",
+      "unit": "psov3/pso/item/TItemLoad"
+    },
+    {
+      "address": ".text:0x8010F2AC",
+      "begin": 15933,
+      "blob": "743d0d3b239bcfb95a4d61a0d7a631c45b3be4a6",
+      "end": 17009,
+      "file": "override/TItemModelLoadTask_run_task.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemLoad.cpp",
+      "symbol": "run_task__18TItemModelLoadTaskFv",
+      "text_sha256": "a365883c51749a59a0f045dffd28696c87aa58f426d7676e7a84b56207f2f640",
+      "unit": "psov3/pso/item/TItemLoad"
+    },
+    {
       "address": ".text:0x80120C5C",
       "begin": 36424,
       "blob": "69f81d9ae387d256663ca3ee49723d8d0e073651",
@@ -1648,6 +1674,19 @@
       "unit": "psov3/pso/map/FloorWaveEvents"
     },
     {
+      "address": ".text:0x8011D3B8",
+      "begin": 3994,
+      "blob": "7a2d1c3b6878d8a0daf7377e76e76e087c37b152",
+      "end": 4307,
+      "file": "override/load_item_kt_afs.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemTexLoad.cpp",
+      "symbol": "load_item_kt_afs__Fv",
+      "text_sha256": "af1f1713db44389741d2210a3030c2a901e49c00936ed997c50a633748cb1a60",
+      "unit": "psov3/pso/item/TItemTexLoad"
+    },
+    {
       "address": ".text:0x803E1D90",
       "begin": 3316,
       "blob": "e78062a589c683b284be51ae2912d5813703591c",
@@ -2465,6 +2504,19 @@
       "symbol": "vector_length",
       "text_sha256": "b7ffdb585504ed19afd5351518604e082f35d81a1552e323534eea11de67232c",
       "unit": "psov3/pso/math/MatrixVector"
+    },
+    {
+      "address": ".text:0x802A1020",
+      "begin": 1982,
+      "blob": "7527d4be6092e067c625411da3f0cf8a4447eeb6",
+      "end": 3206,
+      "file": "override/verify_game_file_integrity.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/OpeningMovie.cpp",
+      "symbol": "verify_game_file_integrity__Fv",
+      "text_sha256": "a464faf4911ebac9ec78e01ef4d76c96619b3c68ee0de9b618fcb25f9448a157",
+      "unit": "psov3/pso/ui/frontend/OpeningMovie"
     }
   ]
 }

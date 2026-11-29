@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The integrity record, preburst/integrity.txt: what the game's integrity check (verify_game_file_integrity,
 // pso/ui/frontend/OpeningMovie.cpp:56) would have found on the player's disc, for the port's check to compare with
-// file_integrity_table as the game did. The package holds three of the files it checks by CRC not at all (rules.cpp,
-// later) and the fourth converted, so the record keeps their console sizes and CRCs.
+// file_integrity_table as the game did (override/verify_game_file_integrity.cpp, through seam/integrity.c). The package
+// holds the four files it checks by CRC converted, so the record keeps their console sizes and CRCs.
 //
 // The record is text: comment lines that begin with '#', then a line for each row of the table, in its order:
 //   <file> <size> <crc>

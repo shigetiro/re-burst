@@ -59,10 +59,10 @@ HALL.adx 1925120 -
 HALLOWEEN.adx 6881280 -
 InfoIcon.GVM 4240 -
 ItemKT.afs 1566720 -
-ItemMagEdit.prs 743 -
+ItemMagEdit.prs 743 71530a973e741e328ae39ae3ec31a6586200832c
 ItemMagMotion.dat 9000 -
-ItemModel.afs 1005568 -
-ItemPMT.prs 15673 -
+ItemModel.afs 1005568 711148b64fc7e1c93c5e669b9c1d330c242615e9
+ItemPMT.prs 15673 4733e01f8536f285d5ca2f869cdb2bb644d19cae
 ItemRTT.prs 420996 -
 ItemShieldEntry.dat 2200 -
 ItemTexture.afs 1695744 -
@@ -2692,8 +2692,8 @@ indinfo.dat 512 -
 indirect.dat 33024 -
 indtex.gvr 8224 -
 item.bml 18880 -
-itempt.gsl 667648 -
-itemrt.gsl 258048 -
+itempt.gsl 667648 b1cfc35d414a1035cc6abe659db1ca5cf1fae35d
+itemrt.gsl 258048 a6cdfa0de28f8983e2a3cf98c51ecb4bb734c4eb
 iwanaga.dol 3817920 -
 iwanagaD.dol 3938432 -
 j_kantei.adx 36558 -
