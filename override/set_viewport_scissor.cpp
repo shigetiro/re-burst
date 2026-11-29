@@ -1,10 +1,15 @@
 // sonar-override: psov3 .text:0x801E317C seam
 // The scissor of a tile's rectangle or of the whole frame: the game's lines, the scissor recorded for the draws
-// (seam/screen.c).
+// (seam/screen.c). Each value converts to unsigned as the console's code converts it, through CodeWarrior's runtime: a
+// left edge before the frame's, below 0, is 0, where the host's own conversion is undefined and gives -140 for -140.8.
+// With the screen's centre above the frame's, as before a view is applied, the original leaves adj unset; it then held
+// its caller's f31, which the port cannot know, so here it is 0, which moves nothing. Found by ./osp sanitize.
 #include "osp_seam.h"
 
+#include <sonar/legacy/runtime.h>
+
 void set_viewport_scissor(int mode, const TileRect *r) {
-    f32 adj;
+    f32 adj = 0.0f;
     f32 x;
     f32 y;
     f32 ox;
@@ -28,7 +33,8 @@ void set_viewport_scissor(int mode, const TileRect *r) {
             adj = -oy;
             oy = 0.0f;
         }
-        osp_draw_scissor(x - ox, y + adj, w, h - oy);
+        osp_draw_scissor(__cvt_fp2unsigned(x - ox), __cvt_fp2unsigned(y + adj), __cvt_fp2unsigned(w),
+                         __cvt_fp2unsigned(h - oy));
     } else {
         osp_draw_scissor(0, 0, 640, 480);
     }
