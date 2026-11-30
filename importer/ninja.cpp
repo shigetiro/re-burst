@@ -141,6 +141,7 @@ struct BodyWalk {
     const MotionKind* motion = nullptr; // an NMDM's kind
     bool kind_by_rows = false;          // a scene's: each motion's kind by its rows', 3, 7 or 0x2001 (SceneMotion)
     std::map<uint64_t, List> lists;     // by console offset
+    std::vector<uint64_t> displays;     // each Ginja display list's console offset, as the walk counts them
     std::string why;                    // why a count failed
 };
 
@@ -221,6 +222,7 @@ int count_ginja_display_list(void* user, const sl_schema_call_query* query, uint
         return 0;
     }
     *count = size / sizeof(GinjaDisplayBlock);
+    walk.displays.push_back(query->target_offset);
     return 1;
 }
 
@@ -260,12 +262,17 @@ struct NinjaWalked {
 // pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions or, with kind_by_rows,
 // a scene's, whose motions are each of kind 3 or 7 by their rows; end_alignment is what the data's end is padded to.
 // false, with error set, for a walk that fails its checks or a list that is not one of its objects.
+//
+// The console's tools put each Ginja display list on 32 bytes, as GXCallDisplayList reads one, and leave the bytes
+// before it, after the object before, as their buffer held them: fe_obj_sekigai4m_moto.gj has 74 0B 00 00 07 00 00 80
+// in the 20 bytes between its last parameters and its first display list (bm_obj_jungle_nokogiri.bml). The game never
+// reads those bytes, which no pointer reaches. When the walk refuses bytes no object covers that start less than 32
+// bytes before a display list on 32 bytes, they are zeroed up to it, in a copy, for the walk, which takes only zeros as
+// padding, and the walk is made again; bytes that one of its objects then covers are refused as they were.
 bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& slots, uint32_t root_offset,
                 const sl_schema_target& root, const MotionKind* motion, bool kind_by_rows, uint32_t end_alignment,
                 NinjaWalked& out, std::string& error) {
     BodyWalk state;
-    state.motion = motion;
-    state.kind_by_rows = kind_by_rows;
     const sl_schema_call calls[] = {
         {"ninja_vertex_list", count_vertex_list, &state},
         {"ninja_polygon_list", count_polygon_list, &state},
@@ -284,8 +291,33 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
     desc.call_count = sizeof calls / sizeof calls[0];
     desc.alignment = body_alignment;
     desc.end_alignment = end_alignment;
+    Bytes cleared;                                    // data with each display list's slack zeroed, once one is
+    std::vector<std::pair<uint64_t, uint64_t>> slack; // the ranges zeroed, [from, to)
+    constexpr uint64_t display_alignment = alignof(GinjaDisplayBlock);
     sl_schema_walk_out walked{};
-    const sl_schema_walk_result result = sl_schema_walk(&desc, &walked);
+    sl_schema_walk_result result = SL_SCHEMA_WALK_OK;
+    for (;;) {
+        state = BodyWalk{};
+        state.motion = motion;
+        state.kind_by_rows = kind_by_rows;
+        result = sl_schema_walk(&desc, &walked);
+        if (result != SL_SCHEMA_WALK_UNCOVERED_BYTE)
+            break;
+        const uint64_t from = walked.error_offset;
+        uint64_t to = UINT64_MAX;
+        for (const uint64_t display : state.displays)
+            if (display > from && display < to)
+                to = display;
+        if (to == UINT64_MAX || to - from >= display_alignment || to % display_alignment != 0 ||
+            (!slack.empty() && slack.back().second >= to))
+            break;
+        if (cleared.empty()) {
+            cleared.assign(data, data + size);
+            desc.console = cleared.data();
+        }
+        std::memset(cleared.data() + from, 0, to - from);
+        slack.emplace_back(from, to);
+    }
     if (result != SL_SCHEMA_WALK_OK) {
         error = std::string("schema walk fails: ") + sl_schema_walk_result_string(result) + ", at byte " +
                 hex(walked.error_offset);
@@ -297,6 +329,15 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
             error += ": " + state.why;
         return false;
     }
+    for (const auto& [from, to] : slack)
+        for (size_t i = 0; i < walked.object_count; ++i)
+            if (walked.objects[i].console < to && walked.objects[i].console + walked.objects[i].console_size > from) {
+                error = "schema walk fails: the slack before the display list at " + hex(to) + ", from " + hex(from) +
+                        ", holds bytes of the object at " + hex(walked.objects[i].console);
+                sl_schema_walk_free(&walked);
+                return false;
+            }
+    data = desc.console;
     const auto* host = static_cast<const uint8_t*>(walked.host);
     out.data.assign(host, host + walked.host_size);
     out.slots.assign(walked.slots, walked.slots + walked.slot_count);
@@ -394,7 +435,9 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
             return false;
         }
         std::memcpy(&value, out.data() + slot, sizeof value);
-        if (value == 0 || value >= out.size()) {
+        // The body's end is an offset in it too: an empty list's pointer, past its last element, as
+        // fe_obj_monitor_dai.gj's GJTL of no textures points at its body's end (bm_obj_boss8_monitor.bml).
+        if (value == 0 || value > out.size()) {
             error = "the host's pointer at " + hex(slot) + " holds " + hex(value) + ", not an offset in its body";
             return false;
         }

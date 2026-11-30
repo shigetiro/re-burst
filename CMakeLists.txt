@@ -440,7 +440,7 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # cipher into the cell it decodes them into and relocate as the console's bytes read (tests/game_motions.cpp,
 # preburst_motion_files). The item files, which the importer converts, are read by the game's item types and readers,
 # each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files). The tables the
-# town reads, converted or copied, are read by the game's types and swaps, each field the console's
+# areas read, converted or copied, are read by the game's types and swaps, each field the console's
 # (tests/game_tables.cpp, preburst_table_files). The word select data, which the importer converts, is read by the
 # game's WordSelectDataUS and WordSelectDataEU, each pointer inside its file and each count within it
 # (tests/game_words.cpp, preburst_word_files). The integrity check reads the importer's record, on a disc the test

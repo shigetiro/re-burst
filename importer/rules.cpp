@@ -33,6 +33,28 @@ constexpr const char* orphan_scene =
     "a map's scene that holds objects no pointer from its root reaches, which the game never reads and the walk "
     "refuses: left until step 16d's open decision on such bytes";
 
+// A BML archive that holds a shape motion, whose keys move the model's vertices and normals (NSSM, drawn by
+// draw_chunk_model_with_shape_motion: TOKurage.cpp:298, TODoorVoShip.cpp:74, TObjEneSlimeOne.cpp:99-108).
+constexpr const char* nssm_motion =
+    "a BML archive one of whose motions is a shape motion (NSSM), whose vertex and normal keys neither BML recipe "
+    "walks: left for the step that converts shape motions";
+
+// A BML archive whose motions mix 16-byte angle keys, packed ones and quaternions under one reader.
+constexpr const char* mixed_motion =
+    "the dolphin's models and motions (TObjPathObj.cpp:43), a BML archive whose motions mix 16-byte angle keys, "
+    "packed ones and quaternions, which neither BML recipe takes whole: left for the step that reads each motion "
+    "by its own key size";
+
+// The lobby's archives, online only (pso-16.md's E11).
+constexpr const char* lobby_bml =
+    "the online lobby's models and motions, a BML archive the lobby's objects read (TObjLobbyMain.cpp:64, "
+    "TObjButterflyLobby.cpp:26, TObjFish.cpp:445, LobbyGoGoBall.cpp:83-87): left for the step that converts the lobby "
+    "(E11)";
+
+// The BML archives at the disc's root no code names.
+constexpr const char* unnamed_bml =
+    "never read: no string of the game's executable and no source of the decompilation names it";
+
 const std::vector<Rule> table = {
     // The system areas. The SDK kit's DVD gives the disc's ID from the header's first 32 bytes (sonarlib's
     // kits/dolphin_sdk/src/dvd.c), so the package keeps it; the console's own boot reads the rest.
@@ -64,17 +86,40 @@ const std::vector<Rule> table = {
      "their words little-endian as the game's bswap_32 and bswap_16 read them (SymbolChatPreset.cpp:215-232)"},
     {"particleentry*.dat", convert, "table.particle_param", 0, false, 13, "particle parameters, ParticleParam records"},
     {"screen.bin", convert, "table.screen_snapshot", 0, false, 13, "the boss's tunnel picture, a ScreenSnapshot"},
-    // Pioneer 2's archives and scene (step 16b). A GSL's members are each decided by these rows too, by the
-    // archive's path, a '/' and the member's name (gsl.cpp); a member no row before the catch-all decides is left for
-    // a later step, as a file is.
-    {"gsl_city.gsl", convert, "gsl", 0, false, 16,
-     "Pioneer 2's archive: its NPCs' and objects' models, their textures and the area's dialogue scripts "
-     "(TGStream.cpp:22)"},
+    // The areas' archives (steps 16b to 16d). A GSL's members are each decided by these rows too, by the archive's
+    // path, a '/' and the member's name (gsl.cpp); a member no row decides is left for a later step, as a file is.
     {"gsl_set_*.gsl", convert, "gsl", 0, false, 16,
      "the floors' set files, an archive each of the objects', the enemies' and the events' (MapSetData.cpp:940-948, "
      "AreaEventSet.cpp:324)"},
-    {"gsl_city.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
-     "an NPC's or an object's models and motions, a BML archive whose models are Ninja or Ginja chunks"},
+    {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
+     "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
+    {"gsl_*.gsl", convert, "gsl", 0, false, 16,
+     "an area's archive: its NPCs', enemies' and objects' models, their textures and the area's dialogue scripts, "
+     "named by the area tables of either episode, normal, ultimate and the multi-player jungle and seabed "
+     "(TGStream.cpp:22-74, area_gsl_filename_table and its three siblings)"},
+    {"gsl_*.gsl/bm_fs_obj_kurage.bml", later, nullptr, 16, false, 16, nssm_motion},
+    {"gsl_*.gsl/bm4_ps_ma_body.bml", later, nullptr, 16, false, 16, nssm_motion},
+    {"gsl_*.gsl/bm_obj_seabed_dolphin.bml", later, nullptr, 16, false, 16, mixed_motion},
+    {"gsl_*.gsl/bm_ene_*.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "an enemy's models and motions, a BML archive whose motions TObjMotion::draw samples with packed rotation "
+     "(TObjMotion.cpp:261-262): their angle keys are NJS_MKEY_SA, 8 bytes a key"},
+    {"gsl_*.gsl/bm7_s_paa_body.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "Pan Arms' models and motions, an enemy's BML archive by another name (TObjEnePanarms.cpp:94), its motions "
+     "sampled with packed rotation as every enemy's"},
+    {"gsl_*.gsl/bm_sakana_obj_*.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "a school of fish's models and motions, a BML archive whose motions TObjFish samples with packed rotation "
+     "(TObjFish.cpp:75-103 and 178)"},
+    {"gsl_*.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
+     "an NPC's or an object's models and motions, a BML archive whose models are Ninja or Ginja chunks and whose "
+     "motions' keys are 16 bytes a key, are quaternions, or hold no angle keys"},
+    {"gsl_*.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16, "an NPC's model, relocatable Ninja objects"},
+    {"gsl_*.gsl/map_*.bin", copy, nullptr, 0, false, 16,
+     "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
+    {"gsl_*.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
+     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
+    {"gsl_*.gsl/PlyMotionNpcTown.cpt", convert, "cpt.motion_list", 0, false, 16,
+     "the NPCs' motions an area's archive carries, enciphered relocatable data (TObjNpcBase.cpp:493)"},
+    {"gsl_*.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
     {"bm_obj_city_board_*.bml", convert, "bml.ninja", 0, false, 16,
      "the town's notice board and its pillar, a BML archive of Ninja chunks, the season's own or the normal one "
      "(load_city_season_resources, CitySeasonResources.cpp:248-262)"},
@@ -90,30 +135,41 @@ const std::vector<Rule> table = {
     {"pm_mdl.bml", convert, "bml-packed.ninja", 0, false, 16,
      "the photon blasts' models and motions, a BML archive whose motions every reader samples with packed rotation "
      "(TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43)"},
-    {"gsl_city.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
-     "an NPC's model, relocatable Ninja objects"},
-    {"gsl_city.gsl/map_city_*.bin", copy, nullptr, 0, false, 16,
-     "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
-    {"gsl_city.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
-     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
-    {"gsl_city.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
-    // Forest 1's archive (step 16c).
-    {"gsl_forest01.gsl", convert, "gsl", 0, false, 16,
-     "Forest 1's archive: its enemies' and objects' models, their textures and the area's dialogue scripts "
-     "(TGStream.cpp:22)"},
-    {"gsl_forest01.gsl/bm_ene_*.bml", convert, "bml-packed.ninja", 0, false, 16,
+    // The other BML archives at the disc's root (step 16d), each read by the name its reader's resource descriptor
+    // gives (BmlResource.cpp), and decided by its motions' keys as the archives' members above are.
+    {"bm_obj_lobby_*.bml", later, nullptr, 16, false, 16, lobby_bml},
+    {"bm_butterfly_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
+    {"bm_sakana_obj_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
+    {"biri_ball.bml", later, nullptr, 16, false, 16, lobby_bml},
+    {"bm_o_door_vo_ship.bml", later, nullptr, 16, false, 16, nssm_motion},
+    {"bm_fs_obj_kurage.bml", later, nullptr, 16, false, 16, nssm_motion},
+    {"bm_obj_seabed_dolphin.bml", later, nullptr, 16, false, 16, mixed_motion},
+    {"ad_f_moyouring.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"bm_eff_freeze.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"bm_gee_needle_body.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"bm_sakana_obj.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"fe_obj_hira_kage.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"rico_body.bml", leave, nullptr, 0, false, 16, unnamed_bml},
+    {"bm_ene_*.bml", convert, "bml-packed.ninja", 0, false, 16,
      "an enemy's models and motions, a BML archive whose motions TObjMotion::draw samples with packed rotation "
      "(TObjMotion.cpp:261-262): their angle keys are NJS_MKEY_SA, 8 bytes a key"},
-    {"gsl_forest01.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
-     "an object's models and motions, a BML archive whose models are Ninja or Ginja chunks and whose motions' keys "
-     "are 16 bytes a key, or which hold no angle keys"},
-    {"gsl_forest01.gsl/map_forest_*.bin", copy, nullptr, 0, false, 16,
-     "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
-    {"gsl_forest01.gsl/ChatSensor.prs", convert, "cpt.chat_sensor_table", 0, false, 16,
-     "the chat sensors' table, enciphered relocatable data (TOChatSensor.cpp:79)"},
-    {"gsl_forest01.gsl/symbolchatcolli.prs", copy, nullptr, 0, false, 16, symbol_chat_colli},
-    {"gsl_set_*.gsl/*", copy, nullptr, 0, false, 16,
-     "a floor's set rows, which the game's readers step from the console's rows into the host's (step 16b's E3)"},
+    {"bm_boss*.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "a boss's models and motions, a BML archive whose motions are sampled with packed rotation as an enemy's"},
+    {"bm_obj_boss7_common.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "the parts Barba Ray's fight shares, a BML archive whose motions are sampled with packed rotation as an "
+     "enemy's (Boss7CommonResource.cpp:45-51)"},
+    {"boss06_plotfalz_dat.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "Olga Flow's models and motions, a BML archive whose motions are sampled with packed rotation as an enemy's "
+     "(TBoss6PlotFalz.cpp:210)"},
+    {"darkfalz_dat.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "Dark Falz's models and motions, a BML archive whose motions are sampled with packed rotation as an enemy's "
+     "(TBoss4DarkFalz.cpp:177)"},
+    {"bm_eff_ice.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "the ice a frozen enemy wears, a BML archive whose one motion is sampled with packed rotation as the enemy's "
+     "(TObjFreezeShell.cpp:41)"},
+    {"*.bml", convert, "bml.ninja", 0, false, 16,
+     "an object's, an effect's or a player's models and motions, a BML archive whose models are Ninja or Ginja "
+     "chunks and whose motions' keys are 16 bytes a key, are quaternions, or hold no angle keys"},
     {"map_*d.dat", copy, nullptr, 0, false, 16,
      "a room's decoration rows, which load_map_decoration_rows steps from the console's rows into the host's "
      "(TSetManager.cpp:1223-1257, step 16b's E3)"},
@@ -294,8 +350,10 @@ constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_W
                         hud = SL_DRAW_CLASS_HUD;
 
 // The classes of the models of the files the rules convert (step 17f), by the files the game reads them from: the maps
-// WORLD, the skies SKY, the players', the NPCs' and the enemies' CHARACTER, the effects EFFECT, and the radar's and the
-// cursors' HUD. A file whose models are of several classes is UNKNOWN, which core finds draw by draw.
+// and the objects WORLD, the skies SKY, the players', the NPCs', the enemies' and the bosses' CHARACTER, the effects
+// EFFECT, and the radar's and the cursors' HUD. A file whose models are of several classes is UNKNOWN, which core finds
+// draw by draw. The rows by name hold in every area's archive and at the disc's root alike (step 16d), as a unit two
+// files share takes one class.
 const std::vector<ClassRule> class_table = {
     // The scenes, by the suffixes the executable's scene names end in (load_scene_rel_file, TScene.cpp:527-567).
     {"Scene/*n.rel", world, "a scene's rooms, the map's ground, walls and fixtures"},
@@ -311,18 +369,41 @@ const std::vector<ClassRule> class_table = {
     {"pl?smp.rel", character, "a class's shape samples, the maker's bodies and heads (TCMCharacter.cpp:465-535)"},
     {"plZsmpnj.afs", character, "the maker's preview samples (TChCrLoadReq.cpp:274-311)"},
     {"CharaMakingMot.bml", character, "the character maker's figures' motions"},
-    // Pioneer 2's NPCs and objects.
-    {"gsl_city.gsl/npc_*_data.rel", character, "an NPC's model"},
-    {"gsl_city.gsl/bm_n_*.bml", character, "an NPC's models and motions"},
-    {"gsl_city.gsl/bm_npc_*.bml", character, "an NPC's models and motions"},
-    {"gsl_city.gsl/*.bml", world, "an object of the town: its warps and its common objects"},
-    {"bm_obj_city_board_*.bml", world, "the town's notice board and its pillar (CitySeasonResources.cpp:248-262)"},
-    // Forest 1's enemies and objects.
-    {"gsl_forest01.gsl/bm_ene_common_all.bml", effect,
+    // The NPCs, by the names their resource descriptors give (pso/npc), in the areas' archives and at the disc's root.
+    {"**/npc_*_data.rel", character, "an NPC's model"},
+    {"**/bm_n_*.bml", character, "an NPC's models and motions"},
+    {"**/bm_nc*_body.bml", character, "a citizen's models (TObjNpcNgcBase.cpp:37-48)"},
+    {"**/bm_npc_*.bml", character, "an NPC's models and motions"},
+    {"bm_gunsinei_body.bml", character, "a guard's model (TObjNpcNgcBase.cpp:31-33)"},
+    {"bm_kenkyuw2_body.bml", character, "a researcher's model (TObjNpcNgcBase.cpp:34-36)"},
+    {"**/rico_body.bml", character, "Rico's model, which no code names"},
+    // The enemies and the bosses.
+    {"**/bm_ene_common_all.bml", effect,
      "the mark an enemy's corpse leaves (corpse_mark_resource_descriptor, EnemyEffectHelpers.cpp:23-25)"},
-    {"gsl_forest01.gsl/bm_ene_*.bml", character, "an enemy's models and motions, the Chao's among them"},
-    {"gsl_forest01.gsl/*.bml", world,
-     "an object of the field: its doors, boxes, traps and warps, its butterflies among them"},
+    {"**/bm_ene_*.bml", character, "an enemy's models and motions, the Chao's among them"},
+    {"**/bm7_s_paa_body.bml", character, "Pan Arms' models and motions (TObjEnePanarms.cpp:60-94)"},
+    {"bm_boss3_volopt*.bml", unknown,
+     "Vol Opt's room, its monitors, ceiling and pillars, beside the boss's own parts (TBoss3Volopt.cpp:63-168)"},
+    {"bm_boss*.bml", character, "a boss's models and motions, the pieces of its shell and helm among them"},
+    {"boss06_plotfalz_dat.bml", character,
+     "Olga Flow's models and motions, its laser and mines among them (TBoss6PlotFalz.cpp:128-210)"},
+    {"darkfalz_dat.bml", unknown,
+     "Dark Falz's bodies beside its room's tower, flowers and face and Rico's ring (TBoss4DarkFalz.cpp:59-177)"},
+    {"onlineending_dat.bml", unknown,
+     "the online ending's model and its 25 motions, of no class its names show (TObjOnlineEnding.cpp:40-73)"},
+    {"bm_eff_ice.bml", effect, "the ice a frozen enemy wears (TObjFreezeShell.cpp:39-41)"},
+    {"bm_modelparticle_gryphon.bml", effect, "the rocks Gal Gryphon's fight throws up (TBoss5Gryphon.cpp:102-110)"},
+    // The objects of the town, the fields and the bosses' rooms, by the obj or o in their names.
+    {"**/bm_fe_obj_komo.bml", effect, "the light through the forest's leaves (TKomorebi.cpp:31-33)"},
+    {"**/*obj*.bml", world,
+     "an object of the town, a field or a boss's room: its doors, boxes, traps and warps, its butterflies, birds and "
+     "fish among them"},
+    {"**/bm_o_*.bml", world, "an object of a field or a boss's room"},
+    {"boss06_rock_dat.bml", world, "the rocks of Olga Flow's room (TBoss6Rock.cpp:38-44)"},
+    {"boss06_tube_dat.bml", world, "the lights and tube of Olga Flow's room (TBoss6Tube.cpp:25-27)"},
+    {"re_b_mark_base.bml", world, "a tombstone's base (TObjTombstone.cpp:52-55)"},
+    {"rico_ring.bml", world, "Rico's ring in the title's demo (TAdRicoRingCtrl.cpp:35-38)"},
+    {"bm_ply_photon_chair.bml", world, "the chairs the players sit on (TPlyPhotonChair.cpp:32-34)"},
     // The effects.
     {"Effect_nt.rel", effect, "the boot's effect models"},
     {"bm_tec_regurar.bml", effect, "the techniques' models"},

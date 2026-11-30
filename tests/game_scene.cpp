@@ -10,7 +10,7 @@
 // tag, "fmt1", must survive as its bytes, as TScene's strncmp reads it (TScene.cpp:563,801). The scene's tables, every
 // .tam, b.bin, bm.bin, i.bin and im.bin of the disc, are read as the game's readers step them (find_uv_animation,
 // load_texture_sequence_frame, update_room_visibility_from_camera and find_material_entry_by_id) and checked the same
-// way. Each GSL a row converts, gsl_city.gsl and the floors' set files, is read back as open_gsl_archive and
+// way. Each GSL a row converts, each area's and the floors' set files, is read back as open_gsl_archive and
 // find_gsl_entry read its header (TGStream.cpp:208-268): its records in the host's order, each member on its sector in
 // the header's order, the members each row copies or converts present and alike, and those left for later absent.
 // Each SetDataTable*.rel is laid out by host_set_data_table, relocated the same way, and read as update_drop_item and
@@ -726,18 +726,23 @@ void compare_gsl(const char* archive, const std::vector<uint8_t>& file, const pr
             fail("no fate: " + why);
             continue;
         }
-        const GslArchiveEntry* entry = nullptr;
-        for (s32 i = 0; i < count && entry == nullptr; ++i) {
+        // The record find_gsl_entry finds by the member's name, the first of it. A name the console's archive holds
+        // more than once, as gsl_ancient01.gsl holds each fence's textures four times, is kept each time at its place
+        // in the header's order, and the game reads the first.
+        const GslArchiveEntry* found = nullptr;
+        for (s32 i = 0; i < count && found == nullptr; ++i) {
             if (std::strncmp(entries[i].name, reinterpret_cast<const char*>(member.name), 0x20) == 0)
-                entry = &entries[i];
+                found = &entries[i];
         }
         if (fate != preburst_import::MemberFate::copied && fate != preburst_import::MemberFate::converted) {
-            if (entry != nullptr)
+            if (found != nullptr)
                 fail("a member no row copies or converts is in the host's archive");
             ++totals.absent;
             continue;
         }
-        if (entry == nullptr || entry != &entries[listed]) {
+        const GslArchiveEntry* entry = listed < count ? &entries[listed] : nullptr;
+        if (found == nullptr || entry == nullptr || found > entry ||
+            std::strncmp(entry->name, reinterpret_cast<const char*>(member.name), 0x20) != 0) {
             fail("the member is not the host's record " + std::to_string(listed));
             continue;
         }

@@ -212,7 +212,8 @@ class Compare {
         }
         if (!target.points)
             return false;
-        if (console >= console_size_) {
+        // The body's end, for nothing there: an empty list's pointer, as an NJTL of no textures may hold.
+        if (console > console_size_ || (console == console_size_ && bytes != 0)) {
             fail(std::string(what) + " at " + hex(console) + ", past the console's body");
             return false;
         }

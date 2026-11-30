@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The tables the town and Forest 1 read, as the game reads them (preburst_table_files). ChatSensor.prs, at the disc's
-// root and in gsl_city.gsl and gsl_forest01.gsl, laid out for the host by the importer (host_chat_sensor), is decoded
-// by the game's QuestDownloadFile::decrypt into a block of its header's size and relocated by its
+// The tables the areas read, as the game reads them (preburst_table_files). ChatSensor.prs, at the disc's root and in
+// each area's archive, gsl_*.gsl but the floors' set files, laid out for the host by the importer (host_chat_sensor),
+// is decoded by the game's QuestDownloadFile::decrypt into a block of its header's size and relocated by its
 // apply_rel_relocations, as load_chat_sensor reads it through load_encrypted_archive_data (TOChatSensor.cpp:79,
 // MallocLoadFilePrc.cpp:1204-1257); the decompilation's ChatSensorTable then reads it, its texts inside the file and
 // its count within it, each text the console's. fogentry.dat, converted by host_fog_entries, is read whole as FogEntry
@@ -628,11 +628,14 @@ int preburst_check_table_files(const char* dir) {
         std::printf("preburst_table_files: %s: skipped\n", why.c_str());
         return 77;
     }
-    size_t root_files = 0, members = 0;
+    size_t root_files = 0, members = 0, archives = 0;
     for (const std::string& path : disc.files()) {
         where = path;
         const Kind kind = kind_of(path);
-        const bool gsl = folded(path) == "gsl_city.gsl" || folded(path) == "gsl_forest01.gsl";
+        const std::string name = folded(path);
+        const bool gsl = preburst_test::path_matches("gsl_*.gsl", name.c_str()) &&
+                         !preburst_test::path_matches("gsl_set_*.gsl", name.c_str());
+        archives += gsl;
         if (kind == Kind::none && !gsl)
             continue;
         std::vector<uint8_t> file;
@@ -663,14 +666,14 @@ int preburst_check_table_files(const char* dir) {
         }
     }
     where = "the disc";
-    std::printf("preburst_table_files: %zu files at the root and %zu members of gsl_city.gsl and gsl_forest01.gsl read "
-                "by their types: %zu "
-                "records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
-                root_files, members, totals.records, totals.fields, totals.texts, totals.pointers);
+    std::printf(
+        "preburst_table_files: %zu files at the root and %zu members of %zu areas' archives read by their types: "
+        "%zu records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
+        root_files, members, archives, totals.records, totals.fields, totals.texts, totals.pointers);
     // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, indirect.dat, lightentry.bin, four
-    // BattleParamEntry files, ItemMagMotion.dat and ItemShieldEntry.dat, and gsl_city.gsl's and gsl_forest01.gsl's
-    // ChatSensor.prs and symbolchatcolli.prs.
-    if (root_files != 12 || members != 4)
+    // BattleParamEntry files, ItemMagMotion.dat and ItemShieldEntry.dat, and the ChatSensor.prs and symbolchatcolli.prs
+    // members of the 46 areas' archives, 30 and 26 of them.
+    if (root_files != 12 || archives != 46 || members != 56)
         fail("not every table of the disc is read");
     if (failures != 0)
         std::printf("preburst_table_files: %d failed\n", failures);

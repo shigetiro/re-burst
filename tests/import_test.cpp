@@ -837,6 +837,110 @@ void bml_layer() {
     CHECK(contains(error, "member 0's textures"));
 }
 
+// A Ninja chunk of tag and body, big-endian as the console's tools wrote it, and its POF0 of slots after it.
+Bytes ninja_chunk(const char tag[4], const Bytes& body, const std::vector<uint32_t>& slots) {
+    Bytes out(tag, tag + 4);
+    out.resize(8);
+    sl_store_le32(out.data() + 4, static_cast<uint32_t>(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    size_t size = 0;
+    if (sl_ninja_pof0_write(slots.data(), static_cast<uint32_t>(slots.size()), nullptr, 0, &size) != SL_OK)
+        return {};
+    const size_t at = out.size();
+    out.resize(at + size);
+    if (sl_ninja_pof0_write(slots.data(), static_cast<uint32_t>(slots.size()), out.data() + at, size, &size) != SL_OK)
+        return {};
+    return out;
+}
+
+// host_ninja_chunks on two quirks of the disc's chunks. An NJTL of no textures whose pointer is its body's end, as
+// fe_obj_monitor_dai.gj's GJTL holds (bm_obj_boss8_monitor.bml): the host's points at its own body's end. And a GJCM
+// whose display list on 32 bytes has the tools' stale bytes before it, after the parameters before it, as
+// fe_obj_sekigai4m_moto.gj's has (bm_obj_jungle_nokogiri.bml): the walk takes them as padding, and the display list's
+// bytes reach the host; but stale bytes before no display list, or before an object in the slack, are refused.
+void ninja_chunk_quirks() {
+    std::string error;
+    NinjaChunks out;
+    {
+        Bytes body(8, 0);
+        sl_store_be32(body.data(), 8);
+        const Bytes chunk = ninja_chunk("GJTL", body, {0});
+        REQUIRE(!chunk.empty());
+        CHECK(host_ninja_chunks(chunk.data(), chunk.size(), chunk.size(), SIZE_MAX, out, error, NinjaMotions::full));
+        REQUIRE(out.chunks.size() == 1);
+        const uint32_t host_size = sl_load_le32(out.data.data() + 4);
+        uintptr_t textures = 0;
+        std::memcpy(&textures, out.data.data() + 8, sizeof textures);
+        // NJS_TEXLIST: the pointer, then the count, padded to the pointer's size.
+        CHECK(host_size == 2 * sizeof(void*) && textures == host_size);
+        CHECK(load32(out.data.data() + 8 + sizeof(void*), Order::host) == 0);
+    }
+    // A node (GinjaObject) whose model at 0x38 draws one record at 0x5C: its one parameter at params, and its display
+    // list of 32 bytes at 0x80, GX_TRIANGLES of no vertices, then NOPs.
+    const auto ginja = [](size_t size, uint32_t params) {
+        Bytes body(size, 0);
+        uint8_t* b = body.data();
+        sl_store_be32(b + 0x04, 0x38); // ginja_model
+        sl_store_be32(b + 0x40, 0x5C); // model.primary, of model.primary_count records
+        sl_store_be16(b + 0x48, 1);
+        sl_store_be32(b + 0x5C, params);
+        sl_store_be32(b + 0x60, 1);
+        sl_store_be32(b + 0x64, 0x80);
+        sl_store_be32(b + 0x68, 0x20);
+        b[params] = 2; // a GinjaParameter's kind, and its word at 4
+        sl_store_be32(b + params + 4, 0x10101);
+        b[0x80] = 0x90;
+        return body;
+    };
+    const auto host = [&](const Bytes& body, const std::vector<uint32_t>& slots) {
+        const Bytes chunk = ninja_chunk("GJCM", body, slots);
+        return !chunk.empty() &&
+               host_ninja_chunks(chunk.data(), chunk.size(), chunk.size(), SIZE_MAX, out, error, NinjaMotions::full);
+    };
+    const std::vector<uint32_t> slots = {0x04, 0x40, 0x5C, 0x64};
+    // The parameter at 0x6C, then 74 0B 00 00 from 0x74, before the display list.
+    Bytes body = ginja(0xA0, 0x6C);
+    sl_store_be32(body.data() + 0x74, 0x740B0000);
+    CHECK(host(body, slots));
+    const uint8_t list[4] = {0x90, 0, 0, 0};
+    CHECK(std::search(out.data.begin(), out.data.end(), list, list + 4) != out.data.end());
+    // Stale bytes with no display list after them: here, after the last one.
+    Bytes tail = body;
+    tail.insert(tail.end(), {1, 0, 0, 0});
+    CHECK(!host(tail, slots));
+    CHECK(contains(error, "bytes no object covers that are not zero padding, at byte 0xA0"));
+    // A second record, in the model's secondary list at 0xA0, whose parameter lies in the slack at 0x78: the bytes
+    // before it are no padding once zeroed, and the walk refuses them.
+    Bytes second = ginja(0xB0, 0x6C);
+    uint8_t* b = second.data();
+    sl_store_be32(b + 0x74, 0x740B0000);
+    sl_store_be32(b + 0x44, 0xA0);
+    sl_store_be16(b + 0x4A, 1);
+    b[0x78] = 8;
+    sl_store_be32(b + 0x7C, 3);
+    sl_store_be32(b + 0xA0, 0x78);
+    sl_store_be32(b + 0xA4, 1);
+    sl_store_be32(b + 0xA8, 0x80);
+    sl_store_be32(b + 0xAC, 0x20);
+    CHECK(!host(second, {0x04, 0x40, 0x44, 0x5C, 0x64, 0xA0, 0xA8}));
+    CHECK(contains(error, "bytes no object covers that are not zero padding, at byte 0x74"));
+    // 7 bytes of vertex data from 0x6C, a stale byte at 0x73, and the parameter at 0x74, in the slack: zeroed, the
+    // byte at 0x73 pads the parameter, which the slack would take, and the walk's objects refuse it. The model's
+    // vertex arrays at 0xA0: one of stride 7 and one vertex, then the one of attribute 0xFF that ends them.
+    Bytes vertices = ginja(0xC0, 0x74);
+    b = vertices.data();
+    sl_store_be32(b + 0x38, 0xA0);
+    b[0x73] = 0x55;
+    b[0xA0] = 9;
+    b[0xA1] = 7;
+    sl_store_be16(b + 0xA2, 1);
+    sl_store_be32(b + 0xA8, 0x6C);
+    sl_store_be32(b + 0xAC, 7);
+    b[0xB0] = 0xFF;
+    CHECK(!host(vertices, {0x04, 0x38, 0x40, 0x5C, 0x64, 0xA8}));
+    CHECK(contains(error, "the slack before the display list at 0x80, from 0x73, holds bytes of the object at 0x74"));
+}
+
 // read_rlc and write_rlc on an archive built here: each chunk on 32 bytes, the file padded to 32, written back to the
 // same bytes; and the refusals: a short header, a directory or a chunk outside the archive, chunks over each other.
 void rlc_layer() {
@@ -1370,6 +1474,7 @@ int units(const fs::path& work) {
     cipher_layer();
     relocation_layer();
     bml_layer();
+    ninja_chunk_quirks();
     rlc_layer();
     if (!start_fs(work))
         return 1;
@@ -1704,9 +1809,14 @@ void package_holds(const Package& package, const Source& source) {
     CHECK(compared > 100);
 }
 
-// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 1490 they lay out, 343
-// repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs.
-constexpr size_t disc_model_units = 1147;
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6028 they lay out,
+// 4173 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, or an area's
+// archive's models again in another area's.
+constexpr size_t disc_model_units = 1855;
+
+// The outputs the import writes by a converter: one for each file and each archive's member a row converts, and the
+// integrity record, converted from 973 distinct inputs.
+constexpr size_t disc_outputs = 1327;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -1751,6 +1861,7 @@ void model_tallies(const Result& result) {
         for (const std::string& failure : tally.failures)
             note(recipe + ": " + failure);
     }
+    std::printf("preburst_import_disc: %zu model units laid out\n", units);
     CHECK(units >= disc_model_units);
     CHECK(result.model_notes.empty());
     for (const ModelNote& n : result.model_notes)
@@ -2008,8 +2119,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 681);
-        if (converts != 681)
+        CHECK(converts == 973);
+        if (converts != 973)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
@@ -2021,12 +2132,14 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 1035 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == disc_outputs - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
         model_tallies(a);
-        CHECK(a.stats.entries == copies + 1035 + disc_model_units);
-        if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
+        CHECK(a.stats.entries == copies + disc_outputs + disc_model_units);
+        if (a.stats.converted != converts || a.stats.reused != disc_outputs - converts || a.unconverted != 0 ||
+            a.members_unconverted != 0 || a.copied != copies ||
+            a.stats.entries != copies + disc_outputs + disc_model_units)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
                  std::to_string(a.copied) + " copied of " + std::to_string(copies) + ", " +
@@ -2040,7 +2153,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 1035 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == disc_outputs && b.stats.entries == a.stats.entries);
         CHECK(b.models.empty()); // the cache gives the models' entries with the outputs, compiling nothing
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));
