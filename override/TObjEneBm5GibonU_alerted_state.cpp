@@ -1,8 +1,9 @@
 // sonar-override: psov3 .text:0x800D00F0 portability
 // On waking the enemy asks for its action 4, written to this + 0xB8, its requested_action at the console's
 // offsets; on the host the members before it hold pointers of eight bytes, so the write would land in another
-// member. It is written as requested_action. Retired when the decomp writes the member
-// (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// member. It is written as requested_action. The second substate assignment follows `return; return;`, which the
+// console's compiler drops: its one conversion is the first's (800D015C), and on the host the dead one is never run.
+// Retired when the decomp writes the member (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 
 void TObjEneBm5GibonU::alerted_state(s32 msg) {
   switch (msg)

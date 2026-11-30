@@ -127,9 +127,6 @@ fctiwz_reviewed = [
     # The loop at line 59 is unrolled: its two conversions are made three times (803A1240 to 803A12F8), beside the
     # five of lines 67, 139, 140, 143 and 145 (803A1334, 803A1778 to 803A17BC).
     "libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/k_rem_pio2.c __kernel_rem_pio2 11",
-    # The second substate assignment follows `return; return;`, which the console's compiler drops: its one conversion
-    # is the first's (800D015C). A pso-decomp change that removes the dead code retires this entry.
-    "src/pso/enemy/gibon/TObjEneBm5GibonU.cpp alerted_state__16TObjEneBm5GibonUFl 1",
     # CLAMP expands (s16)parameters[0] three times, which the console converts once (800C1E3C) and keeps in f0 for
     # each; the other is idle_timer's (800C1F60).
     "src/pso/enemy/lappy/TObjEneLappy.cpp __ct__12TObjEneLappyFP7TObjectP14EnemyPlacement 2",

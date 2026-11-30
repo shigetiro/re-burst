@@ -377,9 +377,9 @@ repository's own files, in this order of preference:
      counts are proven against the console's calls in its split object, by its relocations, and its `fctiwz`
      instructions, crediting the inline helpers the console's code holds inlined. `port.toml`'s
      `[rewrite.convert] reviewed` names the one function whose count of calls differs by review, MusyX's
-     `SetFXParameters`, which the console's inliner converts twice from one value, and `fctiwz_reviewed` the seven whose
-     `fctiwz` the console's optimizer made once for a value spelled more than once, as many times as it unrolled a
-     loop, or not at all in dead code, each with its addresses.
+     `SetFXParameters`, which the console's inliner converts twice from one value, and `fctiwz_reviewed` the six whose
+     `fctiwz` the console's optimizer made once for a value spelled more than once, or as many times as it unrolled a
+     loop, each with its addresses.
      `build/sl_port/rewrite/convert.txt` lists the edits, the functions proven and the overrides' counts, and
      `preburst_rewrite_faults` fails on a count no review explains. `./preburst build --no-convert` leaves it out.
 3. **Overrides of kind `portability`.** Whatever is left, one function at a time. Among them, the byte order
