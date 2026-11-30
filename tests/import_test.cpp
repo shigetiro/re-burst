@@ -386,6 +386,17 @@ void first_match() {
     CHECK(std::strcmp(match("particleentrya07.dat")->recipe, "table.particle_param") == 0);
     CHECK(kind_of("map_city00d.dat") == "copy" && kind_of("map_forest01_00ad.dat") == "copy");
     CHECK(std::strcmp(match("SetDataTableOnUlti.rel")->recipe, "rel.set_data_table") == 0);
+    // The maps' scene files by their suffix, but the lobby's, the scenes with objects their root does not reach, and
+    // the boss room's files no code names.
+    CHECK(std::strcmp(match("Scene/map_forest02n.rel")->recipe, "rel.scene") == 0);
+    CHECK(std::strcmp(match("Scene/map_jungle02_00nm.rel")->recipe, "rel.scene") == 0);
+    CHECK(std::strcmp(match("Scene/map_cave01_00c.rel")->recipe, "rel.collision") == 0);
+    CHECK(std::strcmp(match("Scene/map_labo00_00r.rel")->recipe, "rel.radar") == 0);
+    CHECK(std::strcmp(match("Scene/map_forest02s.gj")->recipe, "ninja.chunks") == 0);
+    CHECK(kind_of("Scene/map_lobby_01n.rel") == "later" && kind_of("Scene/map_soccer11c.rel") == "later");
+    CHECK(kind_of("Scene/map_cave01_00n.rel") == "later" && kind_of("Scene/map_jungle02_00n.rel") == "later");
+    CHECK(kind_of("Scene/map_machine01_00nm.rel") == "later" && kind_of("Scene/map_vs01_00n.rel") == "convert");
+    CHECK(kind_of("Scene/map_boss01swn.rel") == "leave" && kind_of("Scene/map_boss01n.rel") == "convert");
     // A file no other row names reaches the last row, the rest of the disc, read after the title.
     REQUIRE(match("Scene/map_xyz.unknown") != nullptr);
     CHECK(std::strcmp(match("Scene/map_xyz.unknown")->pattern, "**") == 0);
@@ -1693,9 +1704,9 @@ void package_holds(const Package& package, const Source& source) {
     CHECK(compared > 100);
 }
 
-// The units the disc's model converters lay out, each kept once by its host bytes' hash: 205 of them are in more than
-// one file, such as a character's parts loose as .nj and again in a .bml or .afs.
-constexpr size_t disc_model_units = 1016;
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 1490 they lay out, 343
+// repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs.
+constexpr size_t disc_model_units = 1147;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -1997,8 +2008,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 455);
-        if (converts != 455)
+        CHECK(converts == 681);
+        if (converts != 681)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();
@@ -2010,11 +2021,11 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = first_log.file();
         const Result a = run_import(options);
         CHECK(a.ok);
-        CHECK(a.stats.converted == converts && a.stats.reused == 621 - converts);
+        CHECK(a.stats.converted == converts && a.stats.reused == 1035 - converts);
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
         model_tallies(a);
-        CHECK(a.stats.entries == copies + 621 + disc_model_units);
+        CHECK(a.stats.entries == copies + 1035 + disc_model_units);
         if (a.stats.converted != converts || a.unconverted != 0 || a.members_unconverted != 0 || a.copied != copies)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
@@ -2029,7 +2040,7 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         options.log = second_log.file();
         const Result b = run_import(options);
         CHECK(b.ok);
-        CHECK(b.stats.converted == 0 && b.stats.reused == 621 && b.stats.entries == a.stats.entries);
+        CHECK(b.stats.converted == 0 && b.stats.reused == 1035 && b.stats.entries == a.stats.entries);
         CHECK(b.models.empty()); // the cache gives the models' entries with the outputs, compiling nothing
         CHECK(b.stats.package_size == a.stats.package_size);
         CHECK(same_file(first, second));

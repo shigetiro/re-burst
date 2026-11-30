@@ -380,6 +380,19 @@ struct SceneMaterialUv size 0x14 type "SceneMaterialUv"
     f32  dv                 0x10
 end
 
+# An fmt2 scene's scroll: the 0x14 bytes of an fmt1's, then the buffer word, which the disc's fmt2 scenes hold as 0
+# with no slot (their records lie 0x18 apart). initialize_fmt2_materials news a UvScrollBuffer for each NULL one
+# (TScene.cpp:910-917), so the host's is NULL too; host_scene refuses a word other than 0.
+struct SceneMaterialUv2 size 0x18 type "SceneMaterialUv"
+    u16  id                 0x00        # TScene.cpp:912
+    u16  texture            0x02        # TScene.cpp:298,914
+    f32  u                  0x04        # TScene.cpp:285
+    f32  v                  0x08        # TScene.cpp:285
+    f32  du                 0x0C        # find_uv_animation's copy, TScene.cpp:990-994
+    f32  dv                 0x10
+    ptr  buffer             0x14 null   # TScene.cpp:910-917,284
+end
+
 # A texture's cycle of frames, which load_texture_sequence_frame steps (TScene.cpp:1022-1045, 292-298).
 struct SceneMaterialCycle size 0xC type "SceneMaterialCycle"
     u16  id                 0x00        # TScene.cpp:1030
@@ -402,22 +415,58 @@ struct SceneMotion size 0xC type "SceneMotion"
         ptr  rows2          0x00 -> NjsMData2 [extent]            # MotionContext.cpp:144
     case 7
         ptr  rows3          0x00 -> NjsMData3 [extent]
+    case 0x2001
+        ptr  rows2q         0x00 -> NjsMData2Quat [extent]
     else
     end
 end
 
-# An object of a section that does not move (TScene.cpp:268-300).
-struct SceneMaterialStatic size 0x10 type "SceneMaterialStatic"
+# A row of a motion of type 0x2001, a position and a quaternion (NJD_MTYPE_QUAT_1): NJS_MDATA2, whose second channel's
+# keys are NJS_MKEY_QUAT, a frame and four words (MotionContext.cpp:255-270), which importer/ninja.cpp's count knows by
+# this structure.
+struct NjsMData2Quat size 0x10 type "NJS_MDATA2"
+    u32  nb[2]              0x08        # MotionSampling.cpp:85
+    ptr  p[2]               0x00 -> u32 [call ninja_motion_keys]
+end
+
+# An object's indirect record, which the object's word names in place of its node when its flags hold 0x200
+# (resolve_indirect_node_record, resolve_indirect_object_record, TScene.cpp:122-134). init_material_nodes sets its
+# effect, sampler, scale and effect_id from the material its material_id finds when effect is NULL
+# (TScene.cpp:1057-1100): the disc's effect words are 0 with no slot, so the host's is NULL.
+struct SceneIndirectRecord size 0x10 type "SceneIndirectRecord"
+    ptr  node               0x00 -> GinjaObject                   # TScene.cpp:124,131
+    ptr  effect             0x04 null   # TScene.cpp:1072-1076
+    u32  sampler            0x08        # TScene.cpp:1077
+    u16  material_id        0x0C        # TScene.cpp:1074
+    u8   scale              0x0E        # TScene.cpp:1078
+    u8   effect_id          0x0F        # TScene.cpp:1079
+end
+
+# An object of a section that does not move (TScene.cpp:268-300), as SceneObject (importer/walk_roots.h) names its
+# first word by its flags: an indirect record when they hold 0x200, which the disc's objects hold with the values of the
+# case (host_scene refuses another), and its node otherwise.
+struct SceneMaterialStatic size 0x10 type "SceneObject"
     u32  flags              0x0C        # TScene.cpp:966,1071
-    ptr  node               0x00 -> GinjaObject                   # TScene.cpp:296
+    union target 0x00 4 by flags
+    case 0x10204,0x10205,0x10224,0x10225,0x10244,0x10264,0x10284,0x10285,0x10605
+        ptr  indirect       0x00 -> SceneIndirectRecord           # TScene.cpp:131,1072
+    else
+        ptr  node           0x00 -> GinjaObject                   # TScene.cpp:296
+    end
     ptr  uv                 0x04 -> SceneMaterialUv               # TScene.cpp:280,967
     ptr  cycle              0x08 -> SceneMaterialCycle            # TScene.cpp:292
 end
 
-# An object of a section that moves by its motion (TScene.cpp:304-340,1410-1435,1915-1925).
-struct SceneMaterialAnimated size 0x20 type "SceneMaterialAnimated"
+# An object of a section that moves by its motion (TScene.cpp:304-340,1410-1435,1915-1925), as SceneAnimatedObject
+# (importer/walk_roots.h).
+struct SceneMaterialAnimated size 0x20 type "SceneAnimatedObject"
     u32  flags              0x1C        # TScene.cpp:975,1090
-    ptr  node               0x00 -> GinjaObject
+    union target 0x00 4 by flags
+    case 0x10204,0x10205,0x10224,0x10225,0x10244,0x10264,0x10284,0x10285,0x10605
+        ptr  indirect       0x00 -> SceneIndirectRecord           # TScene.cpp:124,1090
+    else
+        ptr  node           0x00 -> GinjaObject
+    end
     ptr  motion             0x04 -> SceneMotion                   # TScene.cpp:1418,1921
     u32  unknown            0x08        # never read
     f32  frame              0x0C        # TScene.cpp:1418,1920-1922
@@ -439,6 +488,49 @@ struct SceneMaterialSection size 0x34 type "SceneMaterialSection"
     u32  flags              0x30        # TScene.cpp:1147
     ptr  objects            0x20 -> SceneMaterialStatic [by count]          # TScene.cpp:255,270
     ptr  animated           0x24 -> SceneMaterialAnimated [by animatedCount] # TScene.cpp:262,304
+end
+
+# An fmt2 scene's objects and sections: an fmt1's, their scrolls SceneMaterialUv2.
+struct SceneMaterialStatic2 size 0x10 type "SceneObject"
+    u32  flags              0x0C
+    union target 0x00 4 by flags
+    case 0x10204,0x10205,0x10224,0x10225,0x10244,0x10264,0x10284,0x10285,0x10605
+        ptr  indirect       0x00 -> SceneIndirectRecord
+    else
+        ptr  node           0x00 -> GinjaObject
+    end
+    ptr  uv                 0x04 -> SceneMaterialUv2
+    ptr  cycle              0x08 -> SceneMaterialCycle
+end
+
+struct SceneMaterialAnimated2 size 0x20 type "SceneAnimatedObject"
+    u32  flags              0x1C
+    union target 0x00 4 by flags
+    case 0x10204,0x10205,0x10224,0x10225,0x10244,0x10264,0x10284,0x10285,0x10605
+        ptr  indirect       0x00 -> SceneIndirectRecord
+    else
+        ptr  node           0x00 -> GinjaObject
+    end
+    ptr  motion             0x04 -> SceneMotion
+    u32  unknown            0x08
+    f32  frame              0x0C
+    f32  speed              0x10
+    ptr  uv                 0x14 -> SceneMaterialUv2
+    ptr  cycle              0x18 -> SceneMaterialCycle
+end
+
+struct SceneMaterialSection2 size 0x34 type "SceneMaterialSection"
+    s32  id                 0x00
+    f32  position.x         0x04
+    f32  position.y         0x08
+    f32  position.z         0x0C
+    s32  angles[3]          0x10
+    f32  radius             0x1C
+    s32  count              0x28
+    s32  animatedCount      0x2C
+    u32  flags              0x30
+    ptr  objects            0x20 -> SceneMaterialStatic2 [by count]
+    ptr  animated           0x24 -> SceneMaterialAnimated2 [by animatedCount]
 end
 
 # A scene's textures: an NJS_TEXNAME array whose first the console's tools put at 32 bytes (the city's at 0x1120,
@@ -464,6 +556,18 @@ struct SceneMaterialFile size 0x18 type "SceneMaterialFile"
     f32  radius             0x0C        # TScene.cpp:1468
     ptr  sections           0x10 -> SceneMaterialSection [by count]  # TScene.cpp:206,251
     ptr  texlist            0x14 -> SceneTexList                     # TScene.cpp:466-475,1188-1189
+end
+
+# An fmt2 scene's root, whose sections are SceneMaterialSection2: host_scene walks a scene from this root or the one
+# above by the root's tag.
+struct SceneMaterialFile2 size 0x18 type "SceneMaterialFile"
+    u8   format[4]          0x00 bytes
+    u32  flags              0x04
+    s16  count              0x08
+    s16  reserved           0x0A
+    f32  radius             0x0C
+    ptr  sections           0x10 -> SceneMaterialSection2 [by count]
+    ptr  texlist            0x14 -> SceneTexList
 end
 
 # ---- The collision (importer/walk.cpp) ----

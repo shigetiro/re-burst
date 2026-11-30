@@ -28,6 +28,11 @@ constexpr const char* symbol_chat_colli =
     "host, their words little-endian as bswap_entry reads them (TOSymbolchatColli.cpp:144-159, "
     "SymbolChatPreset.cpp:248-261)";
 
+// A scene that holds objects no pointer from its root reaches (the rows below).
+constexpr const char* orphan_scene =
+    "a map's scene that holds objects no pointer from its root reaches, which the game never reads and the walk "
+    "refuses: left until step 16d's open decision on such bytes";
+
 const std::vector<Rule> table = {
     // The system areas. The SDK kit's DVD gives the disc's ID from the header's first 32 bytes (sonarlib's
     // kits/dolphin_sdk/src/dvd.c), so the package keeps it; the console's own boot reads the rest.
@@ -115,22 +120,64 @@ const std::vector<Rule> table = {
     {"SetDataTable*.rel", convert, "rel.set_data_table", 0, false, 16,
      "a drop mode's set file names by area and layout, relocatable MapSetModule data (update_drop_item, "
      "FloorWaveEvents.cpp:252-269)"},
-    {"Scene/map_city00_00n.rel", convert, "rel.scene", 0, false, 16,
-     "Pioneer 2's scene, relocatable data of format fmt1 (load_scene_rel_file, TScene.cpp:527-567)"},
-    {"Scene/map_city00_00c.rel", convert, "rel.collision", 0, false, 16,
-     "Pioneer 2's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
-    // Forest 1's scene (step 16c).
-    {"Scene/map_forest01n.rel", convert, "rel.scene", 0, false, 16,
-     "Forest 1's scene, relocatable data of format fmt2 (load_scene_rel_file, TScene.cpp:527-567)"},
-    {"Scene/map_forest01c.rel", convert, "rel.collision", 0, false, 16,
-     "Forest 1's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
-    {"Scene/map_forest01s.gj", convert, "ninja.chunks", 0, false, 16, "Forest 1's sky, Ginja chunks"},
-    {"Scene/map_forest01r.rel", convert, "rel.radar", 0, false, 16,
-     "Forest 1's radar map, a relocatable RadarRegionMap of 17 regions and their Ginja models "
-     "(load_map_resources, TRaderMapCore.cpp:215-237)"},
-    {"Scene/map_forest01t.rel", convert, "rel.texture_wave", 0, false, 16,
-     "Forest 1's texture waves, relocatable TextureWaveEntry records, each a GVR and its displacement map "
+    // The lobby's scene files, online only: left for the step that lays out the lobby against its fixed buffers
+    // (pso-16.md's E11, TScene.cpp:490-670).
+    {"Scene/map_lobby_*.rel", later, nullptr, 16, false, 16,
+     "the online lobby's scene and collision, read into the lobby's fixed buffers (E11, TScene.cpp:490-670)"},
+    {"Scene/map_soccer*.rel", later, nullptr, 16, false, 16,
+     "the online lobby's soccer field's scene and collision, read into the lobby's fixed buffers (E11, "
+     "TScene.cpp:490-670)"},
+    // The scenes that hold objects no pointer from their root reaches, as whole trees of nodes, models, vertex arrays,
+    // draw records and display lists: the game reads a scene only from its root (TScene.cpp:200-340,1057-1100), and
+    // the walk, which lays out what the root reaches, refuses bytes it does not reach. Whether the import leaves such
+    // bytes out, and how, is a decision open in step 16d's report; until then these maps are not converted. Every
+    // scene of these families holds such objects; the rest of Episode II's jungle and battle maps by name.
+    {"Scene/map_cave*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_acave*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_machine*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_machine*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_amachine*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_amachine*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_ancient*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_aancient*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_darkfalz00n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_ruins*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_space*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_seabed*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_seabed*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_jungle*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_jungle01_00nm.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_vs01_01n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_vs01_02n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    {"Scene/map_vs02_*n.rel", later, nullptr, 16, false, 16, orphan_scene},
+    // The ship's boss room's other files, map_boss01sw*: no code names them. The game reads a floor's scene files by
+    // the names of floor_map_registry and the boss rooms' tables, none of which is boss01sw; its n.rel's tag is no
+    // format the game knows (scene_format_dispatch_tables, TScene.cpp:61-65) and its c.rel's groups overlap.
+    {"Scene/map_boss01sw*", leave, nullptr, 0, false, 16,
+     "a boss room's scene files no code names, whose scene is of no format the game knows"},
+    // Every other map's scene files, by the floor's map name and its suffix (load_scene_data, load_scene_rel_file,
+    // TScene.cpp:490-585; the sky's, TSceneSora::load_sky_resources, TSceneSora.cpp:108-160), in both episodes, the
+    // Ultimate maps (map_a*) and the battle maps (map_vs*) (steps 16b, 16c and 16d).
+    {"Scene/map_*nm.rel", convert, "rel.scene", 0, false, 16,
+     "a map's scene for one view, relocatable data of the scene's format, which load_scene_rel_file reads in place of "
+     "the n.rel when the screen is not split (TScene.cpp:527-567)"},
+    {"Scene/map_*n.rel", convert, "rel.scene", 0, false, 16,
+     "a map's scene, relocatable data of format fmt1 or fmt2 (load_scene_rel_file, TScene.cpp:527-567)"},
+    {"Scene/map_*c.rel", convert, "rel.collision", 0, false, 16,
+     "a map's collision, relocatable CsnGroup rows (load_scene_data, TScene.cpp:490-524)"},
+    {"Scene/map_*r.rel", convert, "rel.radar", 0, false, 16,
+     "a map's radar map, a relocatable RadarRegionMap of regions and their Ginja models (load_map_resources, "
+     "TRaderMapCore.cpp:215-237)"},
+    {"Scene/map_*t.rel", convert, "rel.texture_wave", 0, false, 16,
+     "a map's texture waves, relocatable TextureWaveEntry records, each a GVR and its displacement map "
      "(load_supplementary_t_rel, TScene.cpp:571-585)"},
+    {"Scene/map_*s.gj", convert, "ninja.chunks", 0, false, 16,
+     "a map's sky, Ginja chunks read by init_bin_model_request (TSceneSora::load_sky_resources, "
+     "TSceneSora.cpp:108-160)"},
+    {"Scene/map_*s.njm", convert, "ninja.chunks", 0, false, 16,
+     "a map's sky's motion, a Ninja motion of type 3 whose keys are 16 bytes a key, read with its sky by "
+     "init_bin_model_request and drawn by draw_ginja_model_with_motion with no packed rotation "
+     "(TSceneSora.cpp:43-56,108-160, ModelDrawContext.cpp:31-41)"},
     {"CommonCam.rel", convert, "rel.camera_bank", 0, false, 16,
      "the field's camera bank, relocatable camera motions of a CameraBankDirectory (load_camera_banks, "
      "TCameraScripted.cpp:127-155)"},
@@ -252,7 +299,9 @@ constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_W
 const std::vector<ClassRule> class_table = {
     // The scenes, by the suffixes the executable's scene names end in (load_scene_rel_file, TScene.cpp:527-567).
     {"Scene/*n.rel", world, "a scene's rooms, the map's ground, walls and fixtures"},
+    {"Scene/*nm.rel", world, "a scene's rooms for one view, the map's ground, walls and fixtures"},
     {"Scene/*s.gj", sky, "a scene's sky"},
+    {"Scene/*s.njm", sky, "a scene's sky's motion"},
     {"Scene/*r.rel", hud, "a scene's radar map, which the HUD's radar draws (load_map_resources, TRaderMapCore.cpp)"},
     {"obj_f_enemy.bml", hud, "the radar's marks of the enemies and the objects (TRaderMapCore.cpp:141)"},
     {"bm_ply_lock_on_cursor.bml", hud, "the cursors the players lock on with (TMainCursor.cpp:84-90)"},

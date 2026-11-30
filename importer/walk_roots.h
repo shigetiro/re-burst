@@ -64,12 +64,62 @@ static_assert(sizeof(SceneMaterialFile) == sizeof(SceneMaterialRoot) &&
                   offsetof(SceneMaterialFile, texlist) == offsetof(SceneMaterialRoot, texlist),
               "the game reads a scene's root as SceneMaterialRoot");
 
+// An object of a scene's section that does not move, as the game reads it, SceneMaterialStatic, its first word named
+// by its flags: the object's node, or its indirect record when they hold 0x200 (resolve_indirect_node_record,
+// TScene.cpp:122-134). The decompilation's union has no name, which importer/preburst.schema's union needs.
+struct SceneObject {
+    union {
+        NJS_OBJECT* node;
+        SceneIndirectRecord* indirect;
+    } target;
+    SceneMaterialUv* uv;
+    SceneMaterialCycle* cycle;
+    u32 flags;
+};
+static_assert(sizeof(SceneObject) == sizeof(SceneMaterialStatic) &&
+                  alignof(SceneObject) == alignof(SceneMaterialStatic) &&
+                  offsetof(SceneObject, target) == offsetof(SceneMaterialStatic, node) &&
+                  offsetof(SceneObject, target) == offsetof(SceneMaterialStatic, indirect) &&
+                  offsetof(SceneObject, uv) == offsetof(SceneMaterialStatic, uv) &&
+                  offsetof(SceneObject, cycle) == offsetof(SceneMaterialStatic, cycle) &&
+                  offsetof(SceneObject, flags) == offsetof(SceneMaterialStatic, flags),
+              "the game reads a section's object as SceneMaterialStatic");
+
+// An object of a scene's section that moves by its motion, as the game reads it, SceneMaterialAnimated, its first word
+// named as SceneObject's.
+struct SceneAnimatedObject {
+    union {
+        NJS_OBJECT* node;
+        SceneIndirectRecord* indirect;
+    } target;
+    NJS_MOTION* motion;
+    u32 unknown;
+    f32 frame, speed;
+    SceneMaterialUv* uv;
+    SceneMaterialCycle* cycle;
+    u32 flags;
+};
+static_assert(sizeof(SceneAnimatedObject) == sizeof(SceneMaterialAnimated) &&
+                  alignof(SceneAnimatedObject) == alignof(SceneMaterialAnimated) &&
+                  offsetof(SceneAnimatedObject, target) == offsetof(SceneMaterialAnimated, node) &&
+                  offsetof(SceneAnimatedObject, target) == offsetof(SceneMaterialAnimated, indirect) &&
+                  offsetof(SceneAnimatedObject, motion) == offsetof(SceneMaterialAnimated, motion) &&
+                  offsetof(SceneAnimatedObject, unknown) == offsetof(SceneMaterialAnimated, unknown) &&
+                  offsetof(SceneAnimatedObject, frame) == offsetof(SceneMaterialAnimated, frame) &&
+                  offsetof(SceneAnimatedObject, speed) == offsetof(SceneMaterialAnimated, speed) &&
+                  offsetof(SceneAnimatedObject, uv) == offsetof(SceneMaterialAnimated, uv) &&
+                  offsetof(SceneAnimatedObject, cycle) == offsetof(SceneMaterialAnimated, cycle) &&
+                  offsetof(SceneAnimatedObject, flags) == offsetof(SceneMaterialAnimated, flags),
+              "the game reads a section's moving object as SceneMaterialAnimated");
+
 // An animated object's motion, NJS_MOTION with its rows named by their channels, two or three, as
-// set_motion_row_stride steps them (MotionContext.cpp:115-150).
+// set_motion_row_stride steps them (MotionContext.cpp:115-150), and the rows of a position and a quaternion, type
+// 0x2001, which are NJS_MDATA2 too.
 struct SceneMotion {
     union {
         NJS_MDATA2* rows2;
         NJS_MDATA3* rows3;
+        NJS_MDATA2* rows2q;
     } mdata;
     u32 nbFrame;
     u16 type;

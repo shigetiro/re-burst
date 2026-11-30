@@ -430,7 +430,9 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # by apply_rel_relocations (preburst_ninja_objects_disc), each as the console's bytes read. Pioneer 2's scene and
 # collision, which the importer converts, are read by
 # SceneMaterialRoot and CsnGroup after relocate_data_block_pointers, its tables by the game's readers, and its GSLs by
-# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files). Its set rows, at the
+# GslArchiveEntry, each as the console's bytes read (tests/game_scene.cpp, preburst_scene_files); an fmt2 scene the
+# test builds, of an indirect record, a scroll of 0x18 bytes and a quaternion motion, the same, and four changes to it
+# refused (preburst_scene_fixture). Its set rows, at the
 # console's stride on the disc, are stepped into the host's by the quest package readers and the decoration loader
 # with the counts and fields the console's had (tests/game_sets.cpp, preburst_set_rows). Its dialogue scripts are read
 # by init_quest_script_context with a register file of 256 of the host's QuestValues (tests/game_quest.cpp,
@@ -482,6 +484,7 @@ add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
+add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()

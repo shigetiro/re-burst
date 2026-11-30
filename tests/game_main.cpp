@@ -16,7 +16,8 @@
 // (tests/game_integrity.cpp, preburst_integrity), and bind_unbind and bind_reads_nothing (tests/game_models.cpp,
 // preburst_bind_unbind and preburst_bind_reads_nothing), which are given the package's path; the checks named _disc,
 // scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the player's
-// disc folder; the scene's views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
+// disc folder; a scene the test builds, scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's
+// views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
 // view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
 // chunk_no_cpu_vertices (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
@@ -52,6 +53,7 @@ int preburst_check_ninja_afs_disc(const char* dir);
 int preburst_check_ninja_parts_disc(const char* dir);
 int preburst_check_ninja_objects_disc(const char* dir);
 int preburst_check_scene_files(const char* dir);
+int preburst_check_scene_fixture();
 int preburst_check_view_clear_stretch();
 int preburst_check_view_scene_before_2d();
 int preburst_check_view_ids_stable();
@@ -111,6 +113,7 @@ int main(int argc, char** argv) {
         int (*check)();
     };
     static const Check view_checks[] = {
+        {"scene_fixture", preburst_check_scene_fixture},
         {"view_clear_stretch", preburst_check_view_clear_stretch},
         {"view_scene_before_2d", preburst_check_view_scene_before_2d},
         {"view_ids_stable", preburst_check_view_ids_stable},

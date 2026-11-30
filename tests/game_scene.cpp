@@ -43,6 +43,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -83,7 +84,8 @@ struct Totals {
            groups = 0, vertices = 0, faces = 0, tam_files = 0, uv_records = 0, frame_segments = 0, room_files = 0,
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
            set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0, camera_motions = 0,
-           camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0;
+           camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0, indirects = 0,
+           fmt2_uvs = 0, quat_motions = 0;
 };
 Totals totals;
 
@@ -292,7 +294,7 @@ void compare_node(Tree& tree, uint32_t at, const NJS_OBJECT* node) {
         compare_node(tree, to, node->sibling);
 }
 
-// A motion of type 3 or 7, its rows a node each of the object's tree, as play_scene_motion steps them.
+// A motion of type 3, 7 or 0x2001, its rows a node each of the object's tree, as play_scene_motion steps them.
 void compare_motion(Tree& tree, uint32_t at, const NJS_MOTION* motion, size_t nodes) {
     if (!tree.first_visit(at))
         return;
@@ -301,10 +303,12 @@ void compare_motion(Tree& tree, uint32_t at, const NJS_MOTION* motion, size_t no
     tree.half(motion->type, at + 8, "a motion's type");
     tree.half(motion->inp_fn, at + 0xA, "a motion's inp_fn");
     const uint32_t channels = motion->inp_fn & ~0xC0u;
-    if (!((motion->type == 3 && channels == 2) || (motion->type == 7 && channels == 3))) {
-        fail("the motion at " + hex(at) + " is of type " + std::to_string(motion->type));
+    const bool quat = motion->type == (NJD_MTYPE_POS_0 | NJD_MTYPE_QUAT_1);
+    if (!((motion->type == 3 && channels == 2) || (motion->type == 7 && channels == 3) || (quat && channels == 2))) {
+        fail("the motion at " + hex(at) + " is of type " + hex(motion->type));
         return;
     }
+    totals.quat_motions += quat;
     const uint32_t row_size = channels * 8;
     const size_t host_row = channels == 2 ? sizeof(NJS_MDATA2) : sizeof(NJS_MDATA3);
     uint32_t rows = 0;
@@ -318,30 +322,40 @@ void compare_motion(Tree& tree, uint32_t at, const NJS_MOTION* motion, size_t no
         ++totals.rows;
         for (uint32_t channel = 0; channel < channels; ++channel) {
             tree.word(nb[channel], c + 4 * channels + 4 * channel, "a row's nb");
+            // A key of each channel of 3 and 7 is a frame and three words (NJS_MKEY_F, NJS_MKEY_A); 0x2001's
+            // quaternion keys are a frame and four (NJS_MKEY_QUAT).
+            const uint32_t key_words = quat && channel == 1 ? 5 : 4;
             uint32_t keys = 0;
-            if (!tree.link(c + 4 * channel, p[channel], 16 * nb[channel], "a row's keys", keys))
+            if (!tree.link(c + 4 * channel, p[channel], 4 * key_words * nb[channel], "a row's keys", keys))
                 continue;
-            // A key of each channel of 3 and 7 is a frame and three words (NJS_MKEY_F, NJS_MKEY_A).
             const auto* words = static_cast<const uint32_t*>(p[channel]);
-            for (uint32_t k = 0; k < 4 * nb[channel]; ++k)
+            for (uint32_t k = 0; k < key_words * nb[channel]; ++k)
                 tree.word(words[k], keys + 4 * k, "a key's word");
             totals.keys += nb[channel];
         }
     }
 }
 
-void compare_uv(Tree& tree, uint32_t offset, const SceneMaterialUv* uv) {
+// An fmt1 scene's scroll of 0x14 bytes, or an fmt2 scene's of 0x18, whose buffer word is 0.
+void compare_uv(Tree& tree, uint32_t offset, const SceneMaterialUv* uv, bool fmt2) {
     uint32_t at = 0;
-    if (!tree.link(offset, uv, 0x14, "an object's UVs", at) || !tree.first_visit(at))
+    if (!tree.link(offset, uv, fmt2 ? 0x18 : 0x14, "an object's UVs", at) || !tree.first_visit(at))
         return;
     ++totals.uvs;
+    totals.fmt2_uvs += fmt2;
     tree.half(uv->id, at, "a UV's id");
     tree.half(uv->texture, at + 2, "a UV's texture");
     tree.word(uv->u, at + 4, "a UV's u");
     tree.word(uv->v, at + 8, "a UV's v");
     tree.word(uv->du, at + 0xC, "a UV's du");
     tree.word(uv->dv, at + 0x10, "a UV's dv");
-    // The console's record ends before buffer, which an fmt1 scene's code never reads: the host's is NULL.
+    // An fmt1 scene's record ends before buffer, which its code never reads, and an fmt2 scene's holds 0, which
+    // initialize_fmt2_materials fills (TScene.cpp:910-917): the host's is NULL.
+    if (fmt2) {
+        uint32_t to = 0;
+        if (tree.target(at + 0x14, to) || be32(tree.at(at + 0x14)) != 0)
+            fail("the console's UV at " + hex(at) + " holds a buffer");
+    }
     if (uv->buffer != nullptr)
         fail("the UV at " + hex(at) + " has a buffer");
 }
@@ -358,10 +372,39 @@ void compare_cycle(Tree& tree, uint32_t offset, const SceneMaterialCycle* cycle)
     tree.word(cycle->timer, at + 8, "a cycle's timer");
 }
 
+// An object's first word, its node, or its indirect record when its flags hold 0x200 (resolve_indirect_node_record,
+// TScene.cpp:122-134), whose effect is NULL for init_material_nodes to fill from indirect.dat (TScene.cpp:1071-1080).
+// The node, for its motion's rows.
+const NJS_OBJECT* compare_target(Tree& tree, uint32_t at, const NJS_OBJECT* node, const SceneIndirectRecord* indirect,
+                                 u32 flags, const char* what) {
+    uint32_t to = 0;
+    if ((flags & 0x200) == 0) {
+        if (tree.link(at, node, 0x38, what, to))
+            compare_node(tree, to, node);
+        return node;
+    }
+    if (!tree.link(at, indirect, 0x10, "an object's indirect record", to))
+        return nullptr;
+    if (tree.first_visit(to)) {
+        ++totals.indirects;
+        if (indirect->effect != nullptr)
+            fail("the indirect record at " + hex(to) + " has an effect");
+        tree.word(indirect->sampler, to + 8, "an indirect record's sampler");
+        tree.half(indirect->material_id, to + 0xC, "an indirect record's material_id");
+        tree.bytes(&indirect->scale, to + 0xE, 1, "an indirect record's scale");
+        tree.bytes(&indirect->effect_id, to + 0xF, 1, "an indirect record's effect_id");
+    }
+    uint32_t node_at = 0;
+    if (tree.link(to, indirect->node, 0x38, "an indirect record's node", node_at))
+        compare_node(tree, node_at, indirect->node);
+    return indirect->node;
+}
+
 void compare_scene(Tree& tree) {
     const auto* root = static_cast<const SceneMaterialRoot*>(tree.host_root());
     const uint32_t r = tree.root();
-    if (std::memcmp(&root->format, "fmt1", 4) != 0 && std::memcmp(&root->format, "fmt2", 4) != 0)
+    const bool fmt2 = std::memcmp(&root->format, "fmt2", 4) == 0;
+    if (std::memcmp(&root->format, "fmt1", 4) != 0 && !fmt2)
         fail("the root's tag is not the bytes fmt1 or fmt2");
     tree.word(root->flags, r + 4, "the root's flags");
     tree.half(static_cast<uint16_t>(root->count), r + 8, "the root's count");
@@ -409,9 +452,8 @@ void compare_scene(Tree& tree) {
                 const uint32_t c = objects + 0x10 * j;
                 ++totals.statics;
                 tree.word(object.flags, c + 0xC, "an object's flags");
-                if (tree.link(c, object.node, 0x38, "an object's node", to))
-                    compare_node(tree, to, object.node);
-                compare_uv(tree, c + 4, object.uv);
+                compare_target(tree, c, object.node, object.indirect, object.flags, "an object's node");
+                compare_uv(tree, c + 4, object.uv, fmt2);
                 compare_cycle(tree, c + 8, object.cycle);
             }
         }
@@ -425,11 +467,11 @@ void compare_scene(Tree& tree) {
                 tree.word(object.unknown, c + 8, "an animated object's unknown");
                 tree.word(object.frame, c + 0xC, "an animated object's frame");
                 tree.word(object.speed, c + 0x10, "an animated object's speed");
-                if (tree.link(c, object.node, 0x38, "an animated object's node", to))
-                    compare_node(tree, to, object.node);
-                if (tree.link(c + 4, object.motion, 0xC, "an animated object's motion", to))
-                    compare_motion(tree, to, object.motion, count_nodes(object.node));
-                compare_uv(tree, c + 0x14, object.uv);
+                const NJS_OBJECT* node =
+                    compare_target(tree, c, object.node, object.indirect, object.flags, "an animated object's node");
+                if (tree.link(c + 4, object.motion, 0xC, "an animated object's motion", to) && node != nullptr)
+                    compare_motion(tree, to, object.motion, count_nodes(node));
+                compare_uv(tree, c + 0x14, object.uv, fmt2);
                 compare_cycle(tree, c + 0x18, object.cycle);
             }
         }
@@ -853,7 +895,203 @@ const char* recipe_of(const std::string& path) {
 
 bool is(const char* recipe, const char* name) { return recipe != nullptr && std::strcmp(recipe, name) == 0; }
 
+// ---- A scene built here ----
+
+// An fmt2 scene of one section, laid out as the disc's: a static object whose flags hold 0x200, its first word an
+// indirect record whose node is a tree of two, with a scroll of 0x18 bytes, and an animated object of a position and a
+// quaternion, type 0x2001. The console's bytes, and the slots that hold its pointers.
+struct SceneFixture {
+    std::vector<uint8_t> data;
+    std::vector<uint64_t> slots;
+    uint32_t root = 0;
+};
+
+namespace fixture_at {
+constexpr uint32_t node = 0x00, child = 0x38, moving = 0x70, record = 0xA8, uv = 0xB8, positions = 0xD0,
+                   quaternions = 0xE0, row = 0xF4, motion = 0x104, statics = 0x110, animated = 0x120, section = 0x140,
+                   root = 0x174, end = 0x1A0; // the root's 0x18 bytes and zeros to 32
+} // namespace fixture_at
+
+SceneFixture scene_fixture() {
+    namespace at = fixture_at;
+    SceneFixture f;
+    f.data.assign(at::end, 0);
+    f.root = at::root;
+    uint8_t* d = f.data.data();
+    const auto word = [&](uint32_t offset, uint32_t value) {
+        preburst_import::store32(d + offset, value, Order::console);
+    };
+    const auto half = [&](uint32_t offset, uint16_t value) {
+        preburst_import::store16(d + offset, value, Order::console);
+    };
+    const auto real = [&](uint32_t offset, float value) {
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof bits);
+        word(offset, bits);
+    };
+    const auto pointer = [&](uint32_t offset, uint32_t target) {
+        word(offset, target);
+        f.slots.push_back(offset);
+    };
+    // The trees: a node and its child, and the moving object's node.
+    for (const uint32_t n : {at::node, at::child, at::moving}) {
+        word(n, 0x17);
+        for (uint32_t i = 0; i < 3; ++i) {
+            real(n + 0x08 + 4 * i, 1.5f + n + i);
+            word(n + 0x14 + 4 * i, 0x100 * (i + 1) + n);
+            real(n + 0x20 + 4 * i, 1.0f);
+        }
+        real(n + 0x34, 0.25f);
+    }
+    pointer(at::node + 0x2C, at::child);
+    // The indirect record: its node, no effect, and the material's sampler, id, scale and effect id.
+    pointer(at::record, at::node);
+    word(at::record + 8, 0x11223344);
+    half(at::record + 0xC, 0x55);
+    d[at::record + 0xE] = 3;
+    d[at::record + 0xF] = 9;
+    // The scroll, its buffer word 0.
+    half(at::uv, 1);
+    half(at::uv + 2, 2);
+    real(at::uv + 4, 0.5f);
+    real(at::uv + 8, 0.75f);
+    real(at::uv + 0xC, 0.125f);
+    real(at::uv + 0x10, -0.0625f);
+    // The motion: a position key and a quaternion key for its one node.
+    word(at::positions, 0);
+    real(at::positions + 4, 1.0f);
+    real(at::positions + 8, 2.0f);
+    real(at::positions + 0xC, 3.0f);
+    word(at::quaternions, 0);
+    real(at::quaternions + 4, 1.0f);
+    real(at::quaternions + 8, 0.0f);
+    real(at::quaternions + 0xC, 0.5f);
+    real(at::quaternions + 0x10, -0.5f);
+    pointer(at::row, at::positions);
+    pointer(at::row + 4, at::quaternions);
+    word(at::row + 8, 1);
+    word(at::row + 0xC, 1);
+    pointer(at::motion, at::row);
+    word(at::motion + 4, 1);
+    half(at::motion + 8, NJD_MTYPE_POS_0 | NJD_MTYPE_QUAT_1);
+    half(at::motion + 0xA, 2);
+    // The objects, the section and the root.
+    pointer(at::statics, at::record);
+    pointer(at::statics + 4, at::uv);
+    word(at::statics + 0xC, 0x10204);
+    pointer(at::animated, at::moving);
+    pointer(at::animated + 4, at::motion);
+    real(at::animated + 0x10, 1.0f);
+    word(at::animated + 0x1C, 0x10000);
+    real(at::section + 4, 10.0f);
+    real(at::section + 0x1C, 100.0f);
+    pointer(at::section + 0x20, at::statics);
+    pointer(at::section + 0x24, at::animated);
+    word(at::section + 0x28, 1);
+    word(at::section + 0x2C, 1);
+    std::memcpy(d + at::root, "fmt2", 4);
+    half(at::root + 8, 1);
+    real(at::root + 0xC, 200.0f);
+    pointer(at::root + 0x10, at::section);
+    std::sort(f.slots.begin(), f.slots.end());
+    return f;
+}
+
+// The fixture written as a relocatable file and converted by host_scene; false, with why, when it refuses it.
+bool convert_fixture(const SceneFixture& f, std::vector<uint8_t>& file, preburst_import::Bytes& host,
+                     std::string& why) {
+    preburst_import::Bytes written;
+    if (!preburst_import::write_inline(f.data.data(), f.data.size(), f.slots, f.root, preburst_import::RelTrailer{},
+                                       Order::console, written, why)) {
+        why = "the fixture cannot be written: " + why;
+        return false;
+    }
+    file.assign(written.begin(), written.end());
+    return preburst_import::host_scene(file.data(), file.size(), host, why);
+}
+
+// A change to the fixture that host_scene must refuse, with a reason that holds expect.
+void refused(const char* what, SceneFixture f, const std::function<void(SceneFixture&)>& change, const char* expect) {
+    where = what;
+    change(f);
+    std::vector<uint8_t> file;
+    preburst_import::Bytes host;
+    std::string why;
+    if (convert_fixture(f, file, host, why))
+        fail("host_scene converts it");
+    else if (why.find(expect) == std::string::npos)
+        fail("host_scene refuses it for another reason: " + why);
+}
+
 } // namespace
+
+// The fixture scene converted, relocated and read by the game's types as compare_scene reads the disc's, its indirect
+// record, scroll and quaternion keys read by name too, and four changes to it refused before the walk.
+int preburst_check_scene_fixture() {
+    namespace at = fixture_at;
+    const SceneFixture f = scene_fixture();
+    where = "the fixture";
+    std::vector<uint8_t> file;
+    preburst_import::Bytes host;
+    std::string why;
+    if (!convert_fixture(f, file, host, why)) {
+        fail("host_scene refuses it: " + why);
+    } else {
+        Tree tree;
+        if (tree.load(file, host)) {
+            compare_scene(tree);
+            if (totals.indirects != 1 || totals.fmt2_uvs != 1 || totals.quat_motions != 1 || totals.nodes != 3)
+                fail("compare_scene reads " + std::to_string(totals.indirects) + " indirect records, " +
+                     std::to_string(totals.fmt2_uvs) + " fmt2 scrolls, " + std::to_string(totals.quat_motions) +
+                     " quaternion motions and " + std::to_string(totals.nodes) + " nodes, not 1, 1, 1 and 3");
+            const auto* root = static_cast<const SceneMaterialRoot*>(tree.host_root());
+            const SceneMaterialStatic& object = root->sections[0].objects[0];
+            const SceneMaterialAnimated& moving = root->sections[0].animated[0];
+            // What the game reads of them: the record's node as resolve_indirect_node_record does, the record's
+            // fields init_material_nodes tests, the scroll's buffer initialize_fmt2_materials fills, and the
+            // quaternion key the sampler reads.
+            const SceneIndirectRecord* record = object.indirect;
+            if (record->node == nullptr || record->node->child == nullptr || record->node->pos[0] != 1.5f ||
+                record->node->child->pos[0] != 1.5f + at::child)
+                fail("the indirect record's node is not the fixture's tree");
+            if (record->effect != nullptr || record->sampler != 0x11223344 || record->material_id != 0x55 ||
+                record->scale != 3 || record->effect_id != 9)
+                fail("the indirect record's fields are not the fixture's");
+            if (object.uv->buffer != nullptr || object.uv->du != 0.125f || object.uv->dv != -0.0625f)
+                fail("the scroll is not the fixture's, its buffer NULL");
+            const auto* row = static_cast<const NJS_MDATA2*>(moving.motion->mdata);
+            const auto* quaternion = static_cast<const NJS_MKEY_QUAT*>(row->p[1]);
+            if (moving.node->pos[0] != 1.5f + at::moving || row->nb[1] != 1 || quaternion->key[2] != 0.5f ||
+                quaternion->key[3] != -0.5f)
+                fail("the moving object's quaternion key is not the fixture's");
+        }
+    }
+    refused(
+        "an indirect object's flags no disc's scene holds", f,
+        [](SceneFixture& g) { preburst_import::store32(g.data.data() + at::statics + 0xC, 0x10206, Order::console); },
+        "with bits no scene on the disc holds");
+    refused(
+        "an indirect record with an effect", f,
+        [](SceneFixture& g) { preburst_import::store32(g.data.data() + at::record + 4, 0x40, Order::console); },
+        "names an effect");
+    refused(
+        "an fmt2 scroll with a buffer", f,
+        [](SceneFixture& g) { preburst_import::store32(g.data.data() + at::uv + 0x14, 0x40, Order::console); },
+        "holds a buffer");
+    refused(
+        "a quaternion motion with a scale", f,
+        [](SceneFixture& g) {
+            preburst_import::store16(g.data.data() + at::motion + 8,
+                                     NJD_MTYPE_POS_0 | NJD_MTYPE_QUAT_1 | NJD_MTYPE_SCL_2, Order::console);
+        },
+        "where a scene's are");
+    if (failures != 0)
+        std::printf("preburst_scene_fixture: %d failed\n", failures);
+    else
+        std::printf("preburst_scene_fixture: an fmt2 scene of an indirect record, a scroll of 0x18 bytes and a "
+                    "quaternion motion read as the console's; 4 changes refused\n");
+    return failures == 0 ? 0 : 1;
+}
 
 int preburst_check_scene_files(const char* dir) {
     preburst_test::DiscImage disc;
@@ -945,10 +1183,11 @@ int preburst_check_scene_files(const char* dir) {
         "preburst_scene_files: %zu scenes read by SceneMaterialRoot, tag fmt1 or fmt2: %zu sections, %zu objects, %zu "
         "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
         "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
-        "textures\n",
+        "textures, %zu indirect records, %zu fmt2 scrolls, %zu quaternion motions\n",
         scenes, totals.sections, totals.statics, totals.animated, totals.nodes, totals.models, totals.arrays,
         totals.array_bytes, totals.records, totals.parameters, totals.display_bytes, totals.motions, totals.rows,
-        totals.keys, totals.uvs, totals.cycles, totals.textures);
+        totals.keys, totals.uvs, totals.cycles, totals.textures, totals.indirects, totals.fmt2_uvs,
+        totals.quat_motions);
     std::printf("preburst_scene_files: %zu collision read by CsnGroup: %zu groups, %zu vertices, %zu faces\n",
                 collisions, totals.groups, totals.vertices, totals.faces);
     std::printf("preburst_scene_files: %zu .tam (%zu UV records, %zu frame segments), %zu room tables (%zu rooms), "
@@ -967,6 +1206,9 @@ int preburst_check_scene_files(const char* dir) {
                 totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps, totals.radar_regions,
                 totals.wave_files, totals.waves, totals.wave_bytes);
     where = "the disc";
+    if (totals.indirects == 0 || totals.fmt2_uvs == 0 || totals.quat_motions == 0)
+        fail("a kind of step 16d's scenes, an indirect record, an fmt2 scroll or a quaternion motion, is on no "
+             "converted scene");
     if (totals.camera_banks == 0 || totals.radar_maps == 0 || totals.wave_files == 0)
         fail("a recipe of step 16c converts no file of the disc");
     if (scenes == 0 || collisions == 0 || totals.tam_files == 0 || totals.room_files == 0 || totals.info_files == 0 ||

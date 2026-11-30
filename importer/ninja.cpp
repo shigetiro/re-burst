@@ -90,6 +90,7 @@ constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
 constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
 constexpr sl_schema_target ginja_object_root = root_of(&preburst_GinjaObject_type);
 constexpr sl_schema_target scene_root = root_of(&preburst_SceneMaterialFile_type);
+constexpr sl_schema_target scene2_root = root_of(&preburst_SceneMaterialFile2_type);
 
 // One of a shape file's sample sets: the 7 shapes of a body or a head the maker blends between (bind_body_shape_nodes,
 // bind_head_shape_nodes, TCMCharacter.cpp:438-453), each an object tree.
@@ -138,7 +139,7 @@ struct List {
 // What the count functions are told, and what they find.
 struct BodyWalk {
     const MotionKind* motion = nullptr; // an NMDM's kind
-    bool kind_by_rows = false;          // a scene's: each motion's kind by its rows', 3 or 7 (SceneMotion)
+    bool kind_by_rows = false;          // a scene's: each motion's kind by its rows', 3, 7 or 0x2001 (SceneMotion)
     std::map<uint64_t, List> lists;     // by console offset
     std::string why;                    // why a count failed
 };
@@ -178,9 +179,11 @@ int count_polygon_list(void* user, const sl_schema_call_query* query, uint64_t* 
 // A channel's keys: its row's nb keys of the size the motion's kind gives the channel, counted in 32-bit words.
 int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* count) {
     BodyWalk& walk = *static_cast<BodyWalk*>(user);
-    const bool two = query->holder == &preburst_NjsMData2_type;
-    // A scene's motions are of type 3 or 7 alone (host_scene), whose rows are two channels or three.
-    const MotionKind* kind = walk.kind_by_rows ? &motion_kinds[two ? 0 : 1] : walk.motion;
+    const bool quat = query->holder == &preburst_NjsMData2Quat_type;
+    const bool two = quat || query->holder == &preburst_NjsMData2_type;
+    // A scene's motions are of type 3, 7 or 0x2001 alone (host_scene), whose rows are two channels, three, or two of a
+    // position and a quaternion (SceneMotion).
+    const MotionKind* kind = walk.kind_by_rows ? &motion_kinds[quat ? 2 : two ? 0 : 1] : walk.motion;
     if (kind == nullptr || query->holder_host == nullptr || (!two && query->holder != &preburst_NjsMData3_type)) {
         walk.why = "motion keys outside a motion's row";
         return 0;
@@ -685,21 +688,28 @@ bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& 
 
 namespace {
 
+// The flags of the disc's objects that hold 0x200, whose first word is an indirect record (TScene.cpp:122-134,
+// 1071-1080): importer/preburst.schema's objects name the record by these values, its case lines, and their node
+// otherwise, so a scene with another such value is refused before the walk would read its record as a node.
+constexpr uint32_t indirect_flags[] = {0x10204, 0x10205, 0x10224, 0x10225, 0x10244, 0x10264, 0x10284, 0x10285, 0x10605};
+
 // The checks the walk cannot make on a scene, on its console bytes before it: an "fmt1" or "fmt2" root, the two formats
-// the game knows (scene_format_dispatch_tables, TScene.cpp:61-65; the disc's floors hold 30 fmt1 scenes and 128 fmt2),
-// and each object whose flags hold 0x200, whose node word is an indirect record instead (TScene.cpp:1071-1080), or
-// whose motion is of a kind other than 3 and 7 or counts other channels than its type, all refused. An fmt2 scene's
-// code keeps a UvScrollBuffer in each scroll's buffer word, which it reads (TScene.cpp:910-917,284), so an fmt2 object
-// with a scroll is refused too: Forest 1's has none. data holds size bytes, slots its pointers ascending.
-bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint32_t root,
+// the game knows (scene_format_dispatch_tables, TScene.cpp:61-65; of the disc's 199 scenes 33 are fmt1, 165 fmt2 and
+// map_boss01swn.rel neither, a file importer/rules.cpp leaves out).
+// Each object whose flags hold 0x200 must hold one of indirect_flags, and its indirect record a NULL effect, which
+// init_material_nodes fills from indirect.dat (TScene.cpp:1071-1080). Each motion must be of type 3 with 2 channels,
+// 7 with 3 or 0x2001 with 2, the kinds importer/preburst.schema's SceneMotion names. An fmt2 scene's scroll ends in its
+// buffer word, which initialize_fmt2_materials fills only when it is NULL (TScene.cpp:910-917), so it must be 0 with no
+// slot. data holds size bytes, slots its pointers ascending; fmt2 is set by the root's tag.
+bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint32_t root, bool& fmt2,
                   std::string& error) {
     const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
     const auto word = [&](uint64_t at) { return load32(data + at, Order::console); };
-    if (root > size || size - root < sizeof(SceneMaterialFile)) {
+    if (root > size || size - root < PREBURST_SCENEMATERIALFILE_CONSOLE_SIZE) {
         error = "a root at " + hex(root) + " that passes the data's end";
         return false;
     }
-    const bool fmt2 = std::memcmp(data + root, "fmt2", 4) == 0;
+    fmt2 = std::memcmp(data + root, "fmt2", 4) == 0;
     if (!fmt2 && std::memcmp(data + root, "fmt1", 4) != 0) {
         error = "a scene of format " + tag_text(reinterpret_cast<const char*>(data + root)) +
                 ", where the game knows fmt1 and fmt2";
@@ -732,15 +742,38 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
             }
             for (int32_t j = 0; j < count; ++j) {
                 const uint64_t object = objects + uint64_t(j) * run.stride;
-                if ((word(object + run.flags) & 0x200) != 0) {
-                    error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
-                            " is an indirect record, flags 0x200, which no converted scene holds yet";
-                    return false;
+                const std::string named = "section " + std::to_string(i) + "'s object " + std::to_string(j);
+                const uint32_t flags = word(object + run.flags);
+                if ((flags & 0x200) != 0) {
+                    if (std::find(std::begin(indirect_flags), std::end(indirect_flags), flags) ==
+                        std::end(indirect_flags)) {
+                        error = named + " has flags " + hex(flags) +
+                                ", an indirect record's 0x200 with bits no scene on the disc holds";
+                        return false;
+                    }
+                    if (listed(object)) {
+                        const uint64_t record = word(object);
+                        if (record > size || size - record < PREBURST_SCENEINDIRECTRECORD_CONSOLE_SIZE) {
+                            error = named + "'s indirect record passes the data's end";
+                            return false;
+                        }
+                        if (word(record + 4) != 0 || listed(record + 4)) {
+                            error = named + "'s indirect record at " + hex(record) +
+                                    " names an effect, which init_material_nodes would keep instead of indirect.dat's";
+                            return false;
+                        }
+                    }
                 }
                 if (fmt2 && listed(object + run.uv)) {
-                    error = "section " + std::to_string(i) + "'s object " + std::to_string(j) +
-                            " of an fmt2 scene has a scroll, whose buffer word no converted scene holds yet";
-                    return false;
+                    const uint64_t uv = word(object + run.uv);
+                    if (uv > size || size - uv < PREBURST_SCENEMATERIALUV2_CONSOLE_SIZE) {
+                        error = named + "'s scroll passes the data's end";
+                        return false;
+                    }
+                    if (word(uv + 0x14) != 0 || listed(uv + 0x14)) {
+                        error = named + "'s scroll at " + hex(uv) + " holds a buffer, which the game news itself";
+                        return false;
+                    }
                 }
                 if (run.motion == 0 || !listed(object + run.motion))
                     continue;
@@ -752,9 +785,11 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
                 }
                 const uint16_t type = load16(data + motion + 8, Order::console);
                 const uint16_t channels = load16(data + motion + 0xA, Order::console) & ~0xC0u;
-                if (!((type == 3 && channels == 2) || (type == 7 && channels == 3))) {
-                    error = "the motion at " + hex(motion) + " is of type " + std::to_string(type) + " with " +
-                            std::to_string(channels) + " channels, where a scene's are 3 with 2 or 7 with 3";
+                if (!((type == 3 && channels == 2) || (type == 7 && channels == 3) ||
+                      (type == (NJD_MTYPE_POS_0 | NJD_MTYPE_QUAT_1) && channels == 2))) {
+                    error = "the motion at " + hex(motion) + " is of type " + hex(type) + " with " +
+                            std::to_string(channels) + " channels, where a scene's are 3 with 2, 7 with 3 or " +
+                            "0x2001 with 2";
                     return false;
                 }
             }
@@ -803,7 +838,8 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
         return false;
     const uint32_t data_size = table.trailer.reloc_offset;
     const uint32_t root = table.trailer.root_offset;
-    if (!scene_checks(file, data_size, table.slots, root, error))
+    bool fmt2 = false;
+    if (!scene_checks(file, data_size, table.slots, root, fmt2, error))
         return false;
     std::vector<uint32_t> slots;
     slots.reserve(table.slots.size());
@@ -813,7 +849,8 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
     clear_name_slack(data, table.slots, root);
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(data.data(), data_size, slots, root, scene_root, nullptr, true, rel_end_alignment, walked, why)) {
+    if (!ninja_walk(data.data(), data_size, slots, root, fmt2 ? scene2_root : scene_root, nullptr, true,
+                    rel_end_alignment, walked, why)) {
         error = "the scene's " + why;
         return false;
     }
