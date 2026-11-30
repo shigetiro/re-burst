@@ -358,6 +358,9 @@ typedef struct preburst_models_relocator_counts {
 } preburst_models_relocator_counts;
 
 // The models' counts, for the port's report.
+// The draw classes core has, SL_DRAW_CLASS_UNKNOWN to SL_DRAW_CLASS_HUD (sonar/render/frame.h).
+#define PREBURST_DRAW_CLASSES 8
+
 typedef struct preburst_models_counts {
     preburst_models_relocator_counts relocators[PREBURST_RELOCATORS];
     uint64_t reads;         // entries read
@@ -378,6 +381,8 @@ typedef struct preburst_models_counts {
     uint64_t unbound_draws; // draws of a model nothing bound
     uint64_t written;       // models marked written (preburst_models_written), held
     uint64_t unresolved_writes; // polygon lists written that no bound model has (preburst_models_plist_written)
+    // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
+    uint64_t class_bindings[PREBURST_DRAW_CLASSES];
 } preburst_models_counts;
 void preburst_models_get_counts(preburst_models_counts* out);
 // Prints the counts as "preburst_models:" lines on stdout, each relocator's, and lists the misses by name and hash and

@@ -56,6 +56,23 @@ const Rule* match(const char* path);
 bool glob_match(const char* pattern, const char* path);
 const char* kind_name(Kind kind);
 
+// One row of the models' classes (step 17f): the class the draws of the models of the files its pattern matches take,
+// a GSL's member's by the archive's path, a '/' and the member's name, as the rules match them. SL_DRAW_CLASS_UNKNOWN
+// for a file whose models are of several classes: core finds each draw's.
+struct ClassRule {
+    const char* pattern; // glob_match's pattern
+    sl_draw_class cls;
+    const char* why; // what the files' models are
+};
+
+// The classes, in order, beside the rules: the first row that matches a file decides. Every file a model converter
+// converts has a row (tests/models_test.cpp, classes).
+const std::vector<ClassRule>& model_classes();
+// The first row that matches path, or nullptr.
+const ClassRule* match_class(const char* path);
+// The class of the models of the file at path: its row's, SL_DRAW_CLASS_UNKNOWN when no row matches it.
+sl_draw_class model_class(const char* path);
+
 // ---- The converters (converters.cpp) ----
 
 // What a converter's entry reads.

@@ -96,6 +96,7 @@ class CompileSink final : public ModelSink {
         tally_ = &tally(recipe);
         path_ = path;
         unit_ = 0;
+        cls_ = model_class(path);
     }
 
     void unit(const ModelUnit& unit) override {
@@ -138,8 +139,11 @@ class CompileSink final : public ModelSink {
         }
         std::sort(reached.begin(), reached.end());
         StoredUnit stored{sl_hash_xxh3(unit.host->data(), unit.host->size(), 0),
-                          static_cast<uint32_t>(unit.host->size()), unit.kind,
-                          static_cast<uint32_t>(store_->compiles.size()), 0};
+                          static_cast<uint32_t>(unit.host->size()),
+                          unit.kind,
+                          static_cast<uint32_t>(store_->compiles.size()),
+                          0,
+                          cls_};
         for (const Element& e : elements_) {
             if (is_model_node(e.type)) {
                 if (std::binary_search(reached.begin(), reached.end(), e.console))
@@ -259,6 +263,7 @@ class CompileSink final : public ModelSink {
     ModelTally* tally_ = nullptr;
     std::string path_;
     uint32_t unit_ = 0;
+    sl_draw_class cls_ = SL_DRAW_CLASS_UNKNOWN; // the file's, which its units' models take
     std::vector<Element> elements_;
     std::vector<uint32_t> slots_;
 };
@@ -287,7 +292,9 @@ class EntrySink final : public ModelSink {
         const sl_result r = sl_import_write_entry(out_, path.c_str(), bytes_.data(), bytes_.size());
         if (r != SL_OK) {
             failure_ = r;
-            error_ = "cannot add " + path + ", the models of a unit it lays out: " + sl_result_string(r);
+            // An entry of the same unit from a file of another class differs, and is refused as well.
+            error_ = "cannot add " + path + ", the models of a unit it lays out, of class " +
+                     class_name(store_.units.front().cls) + ": " + sl_result_string(r);
         }
     }
 

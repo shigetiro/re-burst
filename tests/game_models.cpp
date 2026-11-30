@@ -8,7 +8,9 @@
 // preburst_bind_unbind: loaded, its compiles are bound and each node's model drawn is found; freed, nothing is bound.
 // Loaded again into another block, the models read the first time are bound again, from the same entry, which is not
 // read again; then a load of other bytes over part of that block, as a reused buffer is loaded, unbinds it, and those
-// bytes, of no entry, are a miss.
+// bytes, of no entry, are a miss. Each binding is of its file's class, which the importer's class table gives
+// Effect_nt.rel's, EFFECT (step 17f), and a class a seam sets over the draws is the draws' until it sets the one before
+// again.
 //
 // preburst_bind_reads_nothing: with core's render module on the null sink, its first tree is drawn by the game's
 // draw_chunk_object through the chunk draws' seam (seam/chunk.cpp, step 17d), with a texture list as the game loads
@@ -118,6 +120,10 @@ void bind_and_unbind(const std::vector<uint8_t>& bytes) {
     CHECK(loaded.failures == 0);
     CHECK(loaded.bindings > 0);
     CHECK(loaded.models > 0 && loaded.entry_bytes > 0);
+    // Its bindings are of the class of its file, the boot's effects.
+    for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
+        CHECK(loaded.class_bindings[cls] ==
+              start.class_bindings[cls] + (cls == SL_DRAW_CLASS_EFFECT ? loaded.bindings : 0));
     std::vector<const void*> models;
     CHECK(root != nullptr);
     if (root != nullptr)
@@ -133,6 +139,8 @@ void bind_and_unbind(const std::vector<uint8_t>& bytes) {
     const preburst_models_counts freed = counts();
     CHECK(freed.bindings == 0);
     CHECK(freed.unbinds == loaded.unbinds + loaded.bindings);
+    for (const uint64_t held : freed.class_bindings)
+        CHECK(held == 0);
     // Drawn now, at the addresses they had, its models are unbound: the block is gone.
     CHECK(draw(models) == models.size());
 
@@ -165,9 +173,27 @@ void bind_and_unbind(const std::vector<uint8_t>& bytes) {
     const preburst_models_counts end = counts();
     CHECK(end.bindings == 0);
     CHECK(end.failures == 0);
+    for (const uint64_t held : end.class_bindings)
+        CHECK(held == 0);
     std::printf("preburst_bind_unbind: freed, %" PRIu64 " bound; loaded again, %" PRIu64 " bindings from the models "
                 "read once; loaded over, %" PRIu64 " bound and a miss\n",
                 freed.bindings, reloaded.bindings, over.bindings);
+}
+
+// A class set over the draws is theirs, a binding's or none's, until the one before it is set again.
+void class_over() {
+    CHECK(preburst_models_draw_class(nullptr) == SL_DRAW_CLASS_UNKNOWN);
+    const sl_draw_class was = preburst_draw_class_over(SL_DRAW_CLASS_CHARACTER);
+    CHECK(was == SL_DRAW_CLASS_UNKNOWN);
+    CHECK(preburst_models_draw_class(nullptr) == SL_DRAW_CLASS_CHARACTER);
+    const sl_draw_class inner = preburst_draw_class_over(SL_DRAW_CLASS_HUD);
+    CHECK(inner == SL_DRAW_CLASS_CHARACTER);
+    CHECK(preburst_models_draw_class(nullptr) == SL_DRAW_CLASS_HUD);
+    CHECK(preburst_draw_class_over(inner) == SL_DRAW_CLASS_HUD);
+    CHECK(preburst_models_draw_class(nullptr) == SL_DRAW_CLASS_CHARACTER);
+    CHECK(preburst_draw_class_over(was) == SL_DRAW_CLASS_CHARACTER);
+    CHECK(preburst_models_draw_class(nullptr) == SL_DRAW_CLASS_UNKNOWN);
+    std::printf("preburst_bind_unbind: a class set over the draws holds until the one before is set again\n");
 }
 
 // The fixture's bytes from the package.
@@ -416,7 +442,12 @@ int run(const char* package, const char* name, bool render, void (*body)(const s
 
 } // namespace
 
-int preburst_check_bind_unbind(const char* package) { return run(package, "bind_unbind", false, bind_and_unbind); }
+int preburst_check_bind_unbind(const char* package) {
+    return run(package, "bind_unbind", false, [](const std::vector<uint8_t>& bytes) {
+        bind_and_unbind(bytes);
+        class_over();
+    });
+}
 
 int preburst_check_bind_reads_nothing(const char* package) {
     return run(package, "bind_reads_nothing", true, reads_nothing);

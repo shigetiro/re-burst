@@ -917,8 +917,20 @@ void convert_with_models_entries(const fs::path& work) {
         CHECK(read_model_store(bytes.data(), bytes.size(), store, error));
         CHECK(store.units.size() == 1 && store.compiles.empty() && store.models.empty());
         if (store.units.size() == 1)
-            CHECK(store.units[0].size == unit.size() && store.units[0].kind == UnitKind::rel);
+            CHECK(store.units[0].size == unit.size() && store.units[0].kind == UnitKind::rel &&
+                  store.units[0].cls == SL_DRAW_CLASS_UNKNOWN);
         CHECK(store.compile_version == sl_ninja_compile_version() && store.pointer_size == sizeof(void*));
+    }
+    // The unit of a file the classes name takes the file's class (step 17f): Effect_nt.rel's models are effects.
+    got = convert_on_disc(work, "Effect_nt.rel", {{"unit.rel", unit}}, {"unit.rel"}, report_units, listed.recipe,
+                          &listed);
+    CHECK(got.result == SL_OK && got.derived.size() == 1);
+    if (got.derived.size() == 1) {
+        ModelStore store;
+        std::string error;
+        const Bytes& bytes = got.derived.front().second;
+        CHECK(read_model_store(bytes.data(), bytes.size(), store, error));
+        CHECK(store.units.size() == 1 && store.units[0].cls == SL_DRAW_CLASS_EFFECT);
     }
     const Converter unlisted{"test.reports_units", 1, report_units, Inputs::file, nullptr, nullptr};
     CHECK(!lays_out_models(unlisted));
@@ -1451,6 +1463,45 @@ int rules_mode() {
         if (decides[i] == 0)
             note(std::string("the row ") + rules()[i].pattern + " decides no file");
     }
+    // Every file a model converter converts and every such member of an archive has a row of the models' classes
+    // (step 17f), and every row of them decides one; an archive's models are its members'.
+    std::vector<size_t> classed(model_classes().size(), 0);
+    size_t by_class[SL_DRAW_CLASS_HUD + 1] = {};
+    const auto classify = [&](const std::string& path, const Converter* converter) {
+        if (converter == nullptr || !lays_out_models(*converter) || converter->convert == convert_gsl)
+            return;
+        const ClassRule* row = match_class(path.c_str());
+        CHECK(row != nullptr);
+        if (row == nullptr) {
+            note(path + " lays out models and no row of the classes decides it");
+            return;
+        }
+        ++classed[static_cast<size_t>(row - model_classes().data())];
+        ++by_class[row->cls];
+    };
+    for (const ReleaseFile& file : files) {
+        const Rule* rule = match(file.path.c_str());
+        if (rule != nullptr && rule->kind == Kind::convert)
+            classify(file.path, find_converter(rule->recipe));
+    }
+    for (const ReleaseFile& member : release_members()) {
+        MemberFate fate;
+        const Converter* converter = nullptr;
+        std::string error;
+        if (decide_member(member.path, fate, converter, error) && fate == MemberFate::converted)
+            classify(member.path, converter);
+    }
+    for (size_t i = 0; i < model_classes().size(); ++i) {
+        CHECK(classed[i] != 0);
+        if (classed[i] == 0)
+            note(std::string("the class row ") + model_classes()[i].pattern + " decides no file");
+    }
+    std::printf("preburst_import_rules: the model files and members by class:");
+    for (uint32_t c = 0; c <= SL_DRAW_CLASS_HUD; ++c)
+        if (by_class[c] != 0)
+            std::printf(" %s %zu", class_name(static_cast<sl_draw_class>(c)), by_class[c]);
+    std::printf("\n");
+
     // The 79 relocatable files no code names, of the 148 .rel files at the disc's root.
     CHECK(root_rel == 148);
     CHECK(never_read_rel == 79);

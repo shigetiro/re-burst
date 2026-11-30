@@ -658,15 +658,18 @@ add_test(NAME preburst_ninja_disc COMMAND preburst_ninja_disc "${CMAKE_CURRENT_S
 set_tests_properties(preburst_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The import's compile pass on the disc (importer/models.cpp, tests/models_test.cpp): every tree and model of the files
 # the model converters convert compiled with no failure, and bad parameters or unset vertex state only where named; each
-# file's store written and read back, its models with their keys and counts; and each stored offset an element whose
-# host bytes are its console bytes converted. Skipped (77) when decomp/orig/GPOE8P holds no image.
+# file's store written and read back, its models with their keys and counts; each stored offset an element whose
+# host bytes are its console bytes converted; and the units by their files' classes (importer/rules.cpp), no unit
+# held by files of two. Skipped (77) when decomp/orig/GPOE8P holds no image.
 add_executable(preburst_models_test tests/models_test.cpp tests/disc_image.cpp)
 target_link_libraries(preburst_models_test PRIVATE preburst_import_lib sonar::kit_ninja sonar::fmt_disc)
-foreach(mode IN ITEMS compiles roundtrip offsets)
+foreach(mode IN ITEMS compiles roundtrip offsets classes)
     if(mode STREQUAL "compiles")
         set(name preburst_import_compiles_models)
     elseif(mode STREQUAL "roundtrip")
         set(name preburst_model_store_roundtrip)
+    elseif(mode STREQUAL "classes")
+        set(name preburst_model_classes)
     else()
         set(name preburst_import_offsets)
     endif()

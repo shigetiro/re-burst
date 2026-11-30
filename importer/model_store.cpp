@@ -3,11 +3,11 @@
 //
 // The store's bytes, every field little-endian at a fixed place:
 //
-//   header, 40 bytes: the bytes "PBMS"; u32 model_store_version (1); u32 compile_version
+//   header, 40 bytes: the bytes "PBMS"; u32 model_store_version (2); u32 compile_version
 //     (sl_ninja_compile_version); u32 pointer_size, the host's that the offsets are for; u32 counts of units,
 //     compiles, nodes and models; u32 the store's total size; u32 0.
-//   units, 24 bytes each: u64 the host unit's xxh3 (seed 0); u32 its size; u32 its UnitKind; u32 its first compile
-//     and u32 its compiles' count.
+//   units, 28 bytes each: u64 the host unit's xxh3 (seed 0); u32 its size; u32 its UnitKind; u32 its first compile;
+//     u32 its compiles' count; u32 its models' sl_draw_class (version 2, step 17f).
 //   compiles, 24 bytes each: u32 the root's or model's host offset; u32 ModelWalk; u32 ModelFormat; u32 its model's
 //     index; u32 its first node and u32 its nodes' count.
 //   nodes, 8 bytes each: u32 the NJS_OBJECT's host offset and u32 its model's, 0xFFFFFFFF for none.
@@ -25,7 +25,7 @@ namespace preburst_import {
 namespace {
 
 constexpr uint8_t store_magic[4] = {'P', 'B', 'M', 'S'};
-constexpr size_t header_size = 40, unit_size = 24, compile_size = 24, node_size = 8, model_size = 16;
+constexpr size_t header_size = 40, unit_size = 28, compile_size = 24, node_size = 8, model_size = 16;
 
 void put32(Bytes& out, uint32_t value) {
     const size_t at = out.size();
@@ -64,6 +64,7 @@ void write_model_store(const ModelStore& store, Bytes& out) {
         put32(out, static_cast<uint32_t>(u.kind));
         put32(out, u.first_compile);
         put32(out, u.compile_count);
+        put32(out, static_cast<uint32_t>(u.cls));
     }
     for (const StoredCompile& c : store.compiles) {
         put32(out, c.host);
@@ -120,10 +121,15 @@ bool read_model_store(const uint8_t* data, size_t size, ModelStore& out, std::st
     }
     const uint8_t* p = data + header_size;
     for (uint64_t i = 0; i < units; ++i, p += unit_size) {
-        StoredUnit u{get64(p), sl_load_le32(p + 8), static_cast<UnitKind>(sl_load_le32(p + 12)), sl_load_le32(p + 16),
-                     sl_load_le32(p + 20)};
-        if (sl_load_le32(p + 12) > 1 || u.first_compile > compiles || u.compile_count > compiles - u.first_compile) {
-            error = "unit " + std::to_string(i) + " holds a kind or a range of compiles out of bounds";
+        StoredUnit u{get64(p),
+                     sl_load_le32(p + 8),
+                     static_cast<UnitKind>(sl_load_le32(p + 12)),
+                     sl_load_le32(p + 16),
+                     sl_load_le32(p + 20),
+                     static_cast<sl_draw_class>(sl_load_le32(p + 24))};
+        if (sl_load_le32(p + 12) > 1 || u.first_compile > compiles || u.compile_count > compiles - u.first_compile ||
+            sl_load_le32(p + 24) > SL_DRAW_CLASS_HUD) {
+            error = "unit " + std::to_string(i) + " holds a kind, a range of compiles or a class out of bounds";
             return false;
         }
         out.units.push_back(u);
@@ -159,6 +165,14 @@ bool read_model_store(const uint8_t* data, size_t size, ModelStore& out, std::st
         return false;
     }
     return true;
+}
+
+const char* class_name(sl_draw_class cls) {
+    // core's names (src/core/render/classes.cpp), as its rule files spell them.
+    static constexpr const char* names[] = {"unknown", "world",  "character",   "sky",
+                                            "water",   "effect", "blob_shadow", "hud"};
+    const auto at = static_cast<uint32_t>(cls);
+    return at < sizeof names / sizeof names[0] ? names[at] : "?";
 }
 
 } // namespace preburst_import

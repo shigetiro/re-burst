@@ -52,6 +52,8 @@ struct StoredUnit {
     uint32_t size; // the host unit's bytes
     UnitKind kind;
     uint32_t first_compile, compile_count;
+    // The class of its models' draws: its file's, by the importer's class table (importer/rules.cpp, step 17f).
+    sl_draw_class cls = SL_DRAW_CLASS_UNKNOWN;
 };
 
 struct StoredModel {
@@ -74,7 +76,7 @@ struct ModelStore {
 };
 
 // The store's version, which its bytes begin with (model_store.cpp has the layout).
-inline constexpr uint32_t model_store_version = 1;
+inline constexpr uint32_t model_store_version = 2;
 
 // The store's bytes: the same store gives the same bytes on every host.
 void write_model_store(const ModelStore& store, Bytes& out);
@@ -86,6 +88,9 @@ bool read_model_store(const uint8_t* data, size_t size, ModelStore& out, std::st
 // lowercase hexadecimal digits, which the import writes for each unit a converter lays out and the load opens for
 // each unit it relocates (seam/models.cpp, through the package mounted as game:).
 std::string model_entry_path(uint64_t unit_hash);
+
+// A class's name, as core's rule files spell it: "unknown", "world", "character", ...; "?" past the classes.
+const char* class_name(sl_draw_class cls);
 
 } // namespace preburst_import
 

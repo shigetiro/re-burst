@@ -87,6 +87,7 @@ struct Unit {
     uint64_t model_bytes = 0;
     uint64_t sections = 0;
     uint64_t vertices = 0;
+    sl_draw_class cls = SL_DRAW_CLASS_UNKNOWN; // its file's, as the entry gives it (step 17f)
     std::vector<Compile> compiles;
     std::vector<sl_ninja_model*> models;
     uint64_t refs = 0; // bindings held
@@ -135,6 +136,11 @@ struct State {
     preburst_models_counts counts{};
 };
 
+static_assert(SL_DRAW_CLASS_HUD + 1 == PREBURST_DRAW_CLASSES, "a class of core's past the seam's counts");
+
+// The class a seam set over the draws' (preburst_draw_class_over). The game's thread.
+sl_draw_class class_over = SL_DRAW_CLASS_UNKNOWN;
+
 std::atomic<State*> state_now{nullptr};
 
 // The state, made on first use; inside a host scope.
@@ -171,6 +177,7 @@ void unbound_one(const sl_ninja_binding* binding, void* context) {
     State& s = *static_cast<State*>(context);
     Unit& unit = *static_cast<Unit*>(binding->user);
     ++s.counts.unbinds;
+    --s.counts.class_bindings[unit.cls];
     if (unit.refs > 0 && --unit.refs == 0 && !unit.idle) {
         unit.idle = true;
         unit.idle_at = s.idle.insert(s.idle.end(), &unit);
@@ -282,6 +289,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     auto unit = std::make_unique<Unit>();
     unit->hash = hash;
     unit->size = size;
+    unit->cls = store.units[0].cls;
     unit->entry_bytes = bytes.size();
     const uint64_t live_before = sl_mem_stats().bytes_live;
     unit->models.reserve(store.models.size());
@@ -351,6 +359,7 @@ void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts
             continue;
         }
         ++unit.refs;
+        ++s.counts.class_bindings[unit.cls];
         ++(c.tree ? counts.trees : counts.models);
     }
 }
@@ -619,6 +628,11 @@ extern "C" void preburst_models_print(void) {
     std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
                 " unresolved_writes %" PRIu64 "\n",
                 c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes);
+    std::printf("preburst_models: held by class");
+    for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
+        std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),
+                    c.class_bindings[cls]);
+    std::printf("\n");
     for (int r = 0; r < PREBURST_RELOCATORS; ++r) {
         const preburst_models_relocator_counts& k = c.relocators[r];
         std::printf("preburst_models: %s files %" PRIu64 " found %" PRIu64 " empty %" PRIu64 " trees %" PRIu64
@@ -657,4 +671,17 @@ extern "C" void preburst_models_print(void) {
                         u->ginja ? "ginja" : "chunk", u->count);
     }
     std::fflush(stdout);
+}
+
+extern "C" sl_draw_class preburst_models_draw_class(const sl_ninja_binding* binding) {
+    if (class_over != SL_DRAW_CLASS_UNKNOWN)
+        return class_over;
+    return binding != nullptr && binding->user != nullptr ? static_cast<const Unit*>(binding->user)->cls
+                                                          : SL_DRAW_CLASS_UNKNOWN;
+}
+
+extern "C" sl_draw_class preburst_draw_class_over(sl_draw_class cls) {
+    const sl_draw_class was = class_over;
+    class_over = cls;
+    return was;
 }

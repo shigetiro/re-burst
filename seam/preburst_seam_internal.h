@@ -95,6 +95,15 @@ void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params*
 // The camera's view, world to view, as the scene's views take it (seam/view.c). The game's thread.
 const sl_mat34* preburst_view_current_camera(void);
 
+// The class of a draw of `binding`'s models (seam/models.cpp, step 17f): the class a seam set over the draws, when it
+// set one, else the class of the unit it binds, its file's by the importer's class table (importer/rules.cpp), which
+// the store's entry holds; SL_DRAW_CLASS_UNKNOWN for NULL. The game's thread.
+struct sl_ninja_binding;
+sl_draw_class preburst_models_draw_class(const struct sl_ninja_binding* binding);
+// Sets the class of the draws after it over their units' classes, SL_DRAW_CLASS_UNKNOWN for none, and returns the
+// class set before, which the seam sets again when its draws end. The game's thread.
+sl_draw_class preburst_draw_class_over(sl_draw_class cls);
+
 #ifdef __cplusplus
 }
 #endif

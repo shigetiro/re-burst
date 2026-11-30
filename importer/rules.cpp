@@ -242,6 +242,49 @@ const std::vector<Rule> table = {
     {"**", later, nullptr, 16, false, 13, "read after the title"},
 };
 
+constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_WORLD,
+                        character = SL_DRAW_CLASS_CHARACTER, sky = SL_DRAW_CLASS_SKY, effect = SL_DRAW_CLASS_EFFECT,
+                        hud = SL_DRAW_CLASS_HUD;
+
+// The classes of the models of the files the rules convert (step 17f), by the files the game reads them from: the maps
+// WORLD, the skies SKY, the players', the NPCs' and the enemies' CHARACTER, the effects EFFECT, and the radar's and the
+// cursors' HUD. A file whose models are of several classes is UNKNOWN, which core finds draw by draw.
+const std::vector<ClassRule> class_table = {
+    // The scenes, by the suffixes the executable's scene names end in (load_scene_rel_file, TScene.cpp:527-567).
+    {"Scene/*n.rel", world, "a scene's rooms, the map's ground, walls and fixtures"},
+    {"Scene/*s.gj", sky, "a scene's sky"},
+    {"Scene/*r.rel", hud, "a scene's radar map, which the HUD's radar draws (load_map_resources, TRaderMapCore.cpp)"},
+    {"obj_f_enemy.bml", hud, "the radar's marks of the enemies and the objects (TRaderMapCore.cpp:141)"},
+    {"bm_ply_lock_on_cursor.bml", hud, "the cursors the players lock on with (TMainCursor.cpp:84-90)"},
+    // The players and the character maker's figures.
+    {"pl*.nj", character, "a player's body, cap, hair or head (TChCrLoadReq.cpp:192-240)"},
+    {"pl?nj.bml", character, "a class's models in the character maker (TCMCharacter.cpp:94-203)"},
+    {"pl?smp.rel", character, "a class's shape samples, the maker's bodies and heads (TCMCharacter.cpp:465-535)"},
+    {"plZsmpnj.afs", character, "the maker's preview samples (TChCrLoadReq.cpp:274-311)"},
+    {"CharaMakingMot.bml", character, "the character maker's figures' motions"},
+    // Pioneer 2's NPCs and objects.
+    {"gsl_city.gsl/npc_*_data.rel", character, "an NPC's model"},
+    {"gsl_city.gsl/bm_n_*.bml", character, "an NPC's models and motions"},
+    {"gsl_city.gsl/bm_npc_*.bml", character, "an NPC's models and motions"},
+    {"gsl_city.gsl/*.bml", world, "an object of the town: its warps and its common objects"},
+    {"bm_obj_city_board_*.bml", world, "the town's notice board and its pillar (CitySeasonResources.cpp:248-262)"},
+    // Forest 1's enemies and objects.
+    {"gsl_forest01.gsl/bm_ene_common_all.bml", effect,
+     "the mark an enemy's corpse leaves (corpse_mark_resource_descriptor, EnemyEffectHelpers.cpp:23-25)"},
+    {"gsl_forest01.gsl/bm_ene_*.bml", character, "an enemy's models and motions, the Chao's among them"},
+    {"gsl_forest01.gsl/*.bml", world,
+     "an object of the field: its doors, boxes, traps and warps, its butterflies among them"},
+    // The effects.
+    {"Effect_nt.rel", effect, "the boot's effect models"},
+    {"bm_tec_regurar.bml", effect, "the techniques' models"},
+    {"bm_technic.bml", effect, "the techniques' models"},
+    {"pm_mdl.bml", effect, "the photon blasts' models (TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43)"},
+    // The items, of several classes.
+    {"item.bml", unknown,
+     "the items' boxes, the gun's bullet and the armour's scan (TItemLoad.cpp:26-32): an object and two effects"},
+    {"ItemModel.afs", unknown, "the items' models, which lie on the ground or are held by the players"},
+};
+
 char fold(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 
 // One name against one name's pattern, with `*` and `?`.
@@ -317,6 +360,21 @@ const Rule* match(const char* path) {
             return &rule;
     }
     return nullptr;
+}
+
+const std::vector<ClassRule>& model_classes() { return class_table; }
+
+const ClassRule* match_class(const char* path) {
+    for (const ClassRule& row : class_table) {
+        if (glob_match(row.pattern, path))
+            return &row;
+    }
+    return nullptr;
+}
+
+sl_draw_class model_class(const char* path) {
+    const ClassRule* row = match_class(path);
+    return row != nullptr ? row->cls : SL_DRAW_CLASS_UNKNOWN;
 }
 
 const char* kind_name(Kind kind) {

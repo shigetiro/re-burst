@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The importer's compile pass (importer/models.cpp) on the player's disc: every file a model converter converts, and
-// every GSL, whose members' converters run in turn, compiled as the import compiles them. Three tests, by the first
+// every GSL, whose members' converters run in turn, compiled as the import compiles them. Four tests, by the first
 // argument:
 //
 //   compiles  every tree and model compiles, and maps to the host offsets of the walk's objects; none has bad
@@ -10,6 +10,9 @@
 //             the key and the counts its compile gave and writes the same bytes.
 //   offsets   each stored offset is one of an element of the walk whose host bytes are its console bytes converted
 //             (the type's from_console), the pointers aside, and each node's host model pointer the model's offset.
+//   classes   no unit is held by two files of different classes (importer/rules.cpp's classes, step 17f), whose
+//             entries would differ at one path. Prints the files and members, the units and the distinct units by
+//             class. Runs the walks alone, with no compile.
 //
 // Skipped (77) when the folder holds no image.
 #include "disc_image.hpp"
@@ -24,7 +27,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <map>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -227,6 +233,70 @@ void check_roundtrip(const char* path, const ModelStore& store, uint64_t& checke
     }
 }
 
+// The units each model file's walk reports, by the class of the file (preburst_import::model_class), for the classes
+// test: a unit two files of different classes hold would have two entries at one path, which the import refuses.
+class ClassSink final : public preburst_import::ModelSink {
+  public:
+    void source(const char*, const char* path) override {
+        path_ = path;
+        cls_ = preburst_import::model_class(path);
+    }
+    void unit(const preburst_import::ModelUnit& unit) override {
+        if (seen_.insert(path_).second)
+            ++files[cls_];
+        ++units[cls_];
+        const uint64_t hash = sl_hash_xxh3(unit.host->data(), unit.host->size(), 0);
+        const auto [at, added] = held_.emplace(hash, std::make_pair(cls_, path_));
+        if (added)
+            ++distinct[cls_];
+        else if (at->second.first != cls_)
+            fail(path_ + " and " + at->second.second + " hold the same unit, " + std::to_string(unit.host->size()) +
+                 " bytes, in files of the classes " + preburst_import::class_name(cls_) + " and " +
+                 preburst_import::class_name(at->second.first));
+    }
+    uint64_t files[SL_DRAW_CLASS_HUD + 1] = {}, units[SL_DRAW_CLASS_HUD + 1] = {}, distinct[SL_DRAW_CLASS_HUD + 1] = {};
+
+  private:
+    std::string path_;
+    sl_draw_class cls_ = SL_DRAW_CLASS_UNKNOWN;
+    std::set<std::string> seen_; // the files and members that reported a unit
+    std::map<uint64_t, std::pair<sl_draw_class, std::string>> held_;
+};
+
+// The classes test: every model file's walk, with the units it reports counted by class.
+int classes_mode(const preburst_test::DiscImage& disc) {
+    ClassSink sink;
+    uint64_t files = 0;
+    for (const std::string& path : disc.files()) {
+        const preburst_import::Converter* converter = model_converter(path.c_str());
+        if (converter == nullptr)
+            continue;
+        Bytes file, host;
+        std::string error;
+        if (!disc.read(path.c_str(), file)) {
+            fail(path + " could not be read");
+            continue;
+        }
+        ++files;
+        const preburst_import::ModelSinkScope scope(&sink);
+        sink.source(converter->recipe, path.c_str());
+        if (!preburst_import::run_host(*converter, path.c_str(), file.data(), file.size(), host, error))
+            fail(path + ": " + error);
+    }
+    for (uint32_t c = 0; c <= SL_DRAW_CLASS_HUD; ++c)
+        if (sink.files[c] != 0)
+            std::printf("preburst_models: class %s: %llu files and members with units, %llu units, %llu distinct\n",
+                        preburst_import::class_name(static_cast<sl_draw_class>(c)),
+                        static_cast<unsigned long long>(sink.files[c]), static_cast<unsigned long long>(sink.units[c]),
+                        static_cast<unsigned long long>(sink.distinct[c]));
+    std::printf("preburst_models: %llu files of model converters\n", static_cast<unsigned long long>(files));
+    if (files == 0)
+        fail("no file of a model converter on the disc");
+    if (failures != 0)
+        std::printf("preburst_models: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
 // The bytes of a Ginja model that are not its layouts' (sl_ninja_model_write's layout, kits/ninja): what a load that
 // takes the layouts from the package's host bytes would keep of it. Its header is 32 bytes and its counts 25 words
 // (compile version 2).
@@ -250,11 +320,11 @@ uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: preburst_models_test compiles|roundtrip|offsets <the disc's folder>\n");
+        std::fprintf(stderr, "usage: preburst_models_test compiles|roundtrip|offsets|classes <the disc's folder>\n");
         return 2;
     }
     const std::string mode = argv[1];
-    if (mode != "compiles" && mode != "roundtrip" && mode != "offsets") {
+    if (mode != "compiles" && mode != "roundtrip" && mode != "offsets" && mode != "classes") {
         std::fprintf(stderr, "preburst_models_test: no test %s\n", mode.c_str());
         return 2;
     }
@@ -264,6 +334,8 @@ int main(int argc, char** argv) {
         std::printf("preburst_models: %s: skipped\n", why.c_str());
         return 77;
     }
+    if (mode == "classes")
+        return classes_mode(disc);
     std::vector<std::pair<std::string, ModelTally>> tallies;
     std::vector<preburst_import::ModelNote> notes;
     uint64_t files = 0, store_bytes = 0, checked = 0, ginja_bytes = 0, ginja_kept = 0, ginja_models = 0;
