@@ -14,21 +14,22 @@
 # beside it one color along each row (sl-capture compare --uniform-rows), as the frame's clear and a rule the port marks
 # to reach the display's edges are; a scene whose line in SCENES gives sides=any has its middle alone compared. The
 # threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns onto a wider frame in floats, which moves an
-# edge's coverage by a few levels, so the middle is not the same byte for byte. At a THRESHOLD of 0 each picture must be
-# REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the run's --set overrides. -DREGIONS=<name>,<x>,<y>,
-# <w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored left, center or right as the game's draws there
-# are, compares only those, each at its anchor's place in the wider frame (sl-capture compare --region), not the middle
-# and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs must be
-# the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the draws. It
-# prints each scene's largest difference. With "changed", REGIONS are what the setting leaves, each REFERENCE's byte
-# for byte at its place, and -DHIDDEN_CLASSES="<class> ..." names the classes the setting hides
-# (sonar.video.hidden_classes): each scene's classes in REFERENCE (<scene>.classes.tsv) hold draws of each, given by the
-# kit (reason kit), and run 1's are REFERENCE's byte for byte, the same draws in the same classes, so what its pictures
-# lack is those classes' draws. -DEDGE_ROWS="<scene>,<row>,<side> ..." checks that each such row of the
-# scene's added columns on that side, left or right, is within THRESHOLD on each channel of the color of the game's
-# picture's edge pixel on that side in that row, and that the row's pixel at the display's edge is not the clear, the
-# picture's top left pixel: a rule or a strip from the frame's edge reaches the display's. With DISPLAY and no
-# REFERENCE the pictures are written and checked as above but not compared.
+# edge's coverage by a few levels, so the middle is not the same byte for byte. -DSHARE=<fraction>, 0 by default, is
+# the share of a scene's middle that may differ by more than the threshold (sl-capture compare --share). At a THRESHOLD
+# of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the run's --set overrides.
+# -DREGIONS=<name>,<x>,<y>,<w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored left, center or right
+# as the game's draws there are, compares only those, each at its anchor's place in the wider frame (sl-capture compare
+# --region), not the middle and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs
+# twice, and the two runs must be the same byte for byte while at least one scene's picture differs from REFERENCE's:
+# the setting reached the draws. It prints each scene's largest difference. With "changed", REGIONS are what the setting
+# leaves, each REFERENCE's byte for byte at its place, and -DHIDDEN_CLASSES="<class> ..." names the classes the setting
+# hides (sonar.video.hidden_classes): each scene's classes in REFERENCE (<scene>.classes.tsv) hold draws of each, given
+# by the kit (reason kit), and run 1's are REFERENCE's byte for byte, the same draws in the same classes, so what its
+# pictures lack is those classes' draws. -DEDGE_ROWS="<scene>,<row>,<side> ..." checks that each such row of the scene's
+# added columns on that side, left or right, is within THRESHOLD on each channel of the color of the game's picture's
+# edge pixel on that side in that row, and that the row's pixel at the display's edge is not the clear, the picture's
+# top left pixel: a rule or a strip from the frame's edge reaches the display's. With DISPLAY and no REFERENCE the
+# pictures are written and checked as above but not compared.
 #
 # Each run prints the screen's line, "preburst_screen: left <L> right <R> edges <E> over <O>" (adapter/preburst_port.c),
 # which the test prints too. -DCOUNTS="<name> ..." names those of its counts that must be above 0 in each run.
@@ -84,6 +85,9 @@ if(NOT "${DISPLAY}" STREQUAL "")
     endforeach()
     if("${THRESHOLD}" STREQUAL "")
         set(THRESHOLD 8)
+    endif()
+    if("${SHARE}" STREQUAL "")
+        set(SHARE 0)
     endif()
     if(NOT "${HIDDEN_CLASSES}" STREQUAL "" AND NOT THRESHOLD STREQUAL "changed")
         message(FATAL_ERROR "${NAME}: HIDDEN_CLASSES needs a THRESHOLD of changed")
@@ -261,7 +265,7 @@ if(NOT "${DISPLAY}" STREQUAL "" AND NOT "${REFERENCE}" STREQUAL "")
             set(sides --added ${added} --uniform-rows)
         endif()
         execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
-                                --scenes "${SCENES}" ${sides} --threshold ${THRESHOLD} --share 0
+                                --scenes "${SCENES}" ${sides} --threshold ${THRESHOLD} --share ${SHARE}
                         RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
         message("${output}${errors}")
         if(NOT result EQUAL 0)

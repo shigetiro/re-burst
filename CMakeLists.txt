@@ -273,20 +273,25 @@ set_tests_properties(preburst_load_wide PROPERTIES SKIP_REGULAR_EXPRESSION "preb
 # clear's or a rule's that reaches the display's edge, but in the scenes their lists give sides=any. In the game mode's
 # scene, the rules under the headers, at rows 32 on the right and 43 on the left, are their colors to the display's
 # edges; in the class select's, the wall's right strip at row 240 is within 8 of its color to the display's right edge.
+# The menus' scenes may each have up to 3 of the middle's 307,200 pixels past the threshold (a share of 0.00001): the
+# maker's preview is 3D, drawn in the scene's view, which the wider display widens (Hor+), so its projection is not the
+# 4:3 run's, and its floats can put a pixel's center on the other side of a triangle's edge, a pixel the 4:3 run leaves
+# to what is behind it (the creation menu's, a toe's tip, by 25).
 if(TARGET sl-capture)
     # sonarlib's subdirectory builds its tools only as another target's dependency, so the build makes the one the wide
     # tests run.
     add_custom_target(preburst_test_tools ALL)
     add_dependencies(preburst_test_tools sl-capture)
     # Each: the 4:3 run it compares with, its name, its display's width, its presses, its ticks, the threshold, a
-    # setting, or "-", and the rows of rules and strips to the display's edges, or "-". At 150 the centered menus are
-    # held at 100, so they are the 4:3 run's bytes. Smoothed text changes the menus' scaled glyphs; text drawn 1:1 reads
-    # each texel at its center, where the cubic is the texel.
+    # setting, or "-", the rows of rules and strips to the display's edges, or "-", and the share of a scene's middle
+    # that may be past the threshold. At 150 the centered menus are held at 100, so they are the 4:3 run's bytes.
+    # Smoothed text changes the menus' scaled glyphs; text drawn 1:1 reads each texel at its center, where the cubic is
+    # the texel.
     set(preburst_menus_edge_rows "game_mode,32,right game_mode,43,left class_select,240,right")
-    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-;-"
-                          "menus;21x9;1120;menus_input.txt;3200;8;-;${preburst_menus_edge_rows}"
-                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150;-"
-                          "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true;-")
+    foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-;-;0"
+                          "menus;21x9;1120;menus_input.txt;3200;8;-;${preburst_menus_edge_rows};0.00001"
+                          "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150;-;0"
+                          "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true;-;0")
         list(GET wide 0 run)
         list(GET wide 1 aspect)
         list(GET wide 2 width)
@@ -295,6 +300,7 @@ if(TARGET sl-capture)
         list(GET wide 5 threshold)
         list(GET wide 6 setting)
         list(GET wide 7 edge_rows)
+        list(GET wide 8 share)
         if(setting STREQUAL "-")
             set(setting "")
         endif()
@@ -307,7 +313,7 @@ if(TARGET sl-capture)
                          -DTICKS=${ticks} "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/${run}.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/${run}_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=${width}x480 -DTHRESHOLD=${threshold}
-                         "-DSETTINGS=${setting}" "-DEDGE_ROWS=${edge_rows}"
+                         "-DSETTINGS=${setting}" "-DEDGE_ROWS=${edge_rows}" -DSHARE=${share}
                          "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/${run}/run1"
                          "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
         set_tests_properties(preburst_${run}_${aspect} PROPERTIES
