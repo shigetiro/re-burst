@@ -1,8 +1,8 @@
 // sonar-override: psov3 .text:0x801366AC portability
 // The records are lobby_join_entries, the TPlyJoinLobbyEntry array the 67 and 68 packets fill, which the game hands
-// here as LobbyPlayerEntry, the console's layout of the same 0x43C bytes. On the host LobbyPlayerEntry's client_id is
-// a pointer-wide saddr, so its name and character lie at other offsets than the entries', and its character is the
-// console's 0x41C bytes, not the host's TPlyCharData. The records are read as the entries they are. Retired when the
+// here as LobbyPlayerEntry, the console's layout of the same 0x43C bytes. On the host LobbyPlayerEntry's character is
+// the console's 0x41C bytes, not the host's TPlyCharData (its client_id, a pointer-wide saddr before pso-decomp
+// 8369a016f5, is an s32 there). The records are read as the entries they are. Retired when the
 // decomp takes the records as TPlyJoinLobbyEntry (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 void construct_lobby_players(LobbyPlayerEntry *records, s32 count, int self_id, s32 unused) {
     TPlyJoinLobbyEntry *entries = reinterpret_cast<TPlyJoinLobbyEntry *>(records);

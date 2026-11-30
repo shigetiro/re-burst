@@ -1,8 +1,8 @@
 // sonar-override: psov3 .text:0x8013634C portability
 // The joining player's record is copied by copy_join_lobby_entry, which writes a TPlyJoinLobbyEntry, into a
-// LobbyPlayerEntry, the console's layout of the same 0x43C bytes. On the host LobbyPlayerEntry's client_id is a
-// pointer-wide saddr, so its name and character lie at other offsets than the entry's, and its character is the
-// console's 0x41C bytes, smaller than the host's TPlyCharData the copy writes. The record is kept in storage of its own
+// LobbyPlayerEntry, the console's layout of the same 0x43C bytes. On the host LobbyPlayerEntry's character is the
+// console's 0x41C bytes, smaller than the host's TPlyCharData the copy writes (its client_id, a pointer-wide saddr
+// before pso-decomp 8369a016f5, is an s32 there). The record is kept in storage of its own
 // type instead, constructed by the copy and destroyed as the game does. Retired when the decomp keeps the record as a
 // TPlyJoinLobbyEntry (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int disable_udp) {
