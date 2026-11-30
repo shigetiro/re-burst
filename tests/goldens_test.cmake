@@ -20,7 +20,11 @@
 # are, compares only those, each at its anchor's place in the wider frame (sl-capture compare --region), not the middle
 # and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs twice, and the two runs must be
 # the same byte for byte while at least one scene's picture differs from REFERENCE's: the setting reached the draws. It
-# prints each scene's largest difference. -DEDGE_ROWS="<scene>,<row>,<side> ..." checks that each such row of the
+# prints each scene's largest difference. With "changed", REGIONS are what the setting leaves, each REFERENCE's byte
+# for byte at its place, and -DHIDDEN_CLASSES="<class> ..." names the classes the setting hides
+# (sonar.video.hidden_classes): each scene's classes in REFERENCE (<scene>.classes.tsv) hold draws of each, given by the
+# kit (reason kit), and run 1's are REFERENCE's byte for byte, the same draws in the same classes, so what its pictures
+# lack is those classes' draws. -DEDGE_ROWS="<scene>,<row>,<side> ..." checks that each such row of the
 # scene's added columns on that side, left or right, is within THRESHOLD on each channel of the color of the game's
 # picture's edge pixel on that side in that row, and that the row's pixel at the display's edge is not the clear, the
 # picture's top left pixel: a rule or a strip from the frame's edge reaches the display's. With DISPLAY and no
@@ -81,8 +85,11 @@ if(NOT "${DISPLAY}" STREQUAL "")
     if("${THRESHOLD}" STREQUAL "")
         set(THRESHOLD 8)
     endif()
-elseif(NOT "${SETTINGS}${REGIONS}${EDGE_ROWS}" STREQUAL "")
-    message(FATAL_ERROR "${NAME}: SETTINGS, REGIONS and EDGE_ROWS need DISPLAY")
+    if(NOT "${HIDDEN_CLASSES}" STREQUAL "" AND NOT THRESHOLD STREQUAL "changed")
+        message(FATAL_ERROR "${NAME}: HIDDEN_CLASSES needs a THRESHOLD of changed")
+    endif()
+elseif(NOT "${SETTINGS}${REGIONS}${EDGE_ROWS}${HIDDEN_CLASSES}" STREQUAL "")
+    message(FATAL_ERROR "${NAME}: SETTINGS, REGIONS, EDGE_ROWS and HIDDEN_CLASSES need DISPLAY")
 endif()
 
 foreach(run IN LISTS runs)
@@ -184,6 +191,56 @@ if(NOT "${DISPLAY}" STREQUAL "" AND NOT "${REFERENCE}" STREQUAL "")
             message(FATAL_ERROR "${NAME}: every picture is ${REFERENCE}'s byte for byte: ${SETTINGS} changed nothing")
         endif()
         message("${NAME}: ${changed} of ${wanted} pictures differ from ${REFERENCE}'s, the same in both runs")
+        # The regions the setting leaves, each REFERENCE's byte for byte.
+        if(NOT "${REGIONS}" STREQUAL "")
+            set(regions "")
+            foreach(region IN LISTS REGIONS)
+                list(APPEND regions --region "${region}")
+            endforeach()
+            execute_process(COMMAND "${SL_CAPTURE}" compare --port-reference "${REFERENCE}" --port "${OUT_DIR}/run1"
+                                    --scenes "${SCENES}" --added 0 ${regions} --threshold 0 --share 0
+                            RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+            message("${output}${errors}")
+            if(NOT result EQUAL 0)
+                message(FATAL_ERROR "${NAME}: the regions are not ${REFERENCE}'s byte for byte: ${SETTINGS} changed "
+                                    "them")
+            endif()
+            message("${NAME}: the regions are ${REFERENCE}'s byte for byte")
+        endif()
+        # The hidden classes: REFERENCE's draws of each, given by the kit, and run 1's draws and classes REFERENCE's.
+        string(REPLACE " " ";" hidden_classes "${HIDDEN_CLASSES}")
+        foreach(scene IN LISTS scenes)
+            if("${HIDDEN_CLASSES}" STREQUAL "")
+                break()
+            endif()
+            set(reference_classes "${REFERENCE}/${scene}.classes.tsv")
+            set(run_classes "${OUT_DIR}/run1/${scene}.classes.tsv")
+            foreach(file IN ITEMS "${reference_classes}" "${run_classes}")
+                if(NOT EXISTS "${file}")
+                    message(FATAL_ERROR "${NAME}: no classes at ${file}")
+                endif()
+            endforeach()
+            file(SHA256 "${reference_classes}" reference)
+            file(SHA256 "${run_classes}" hash)
+            if(NOT hash STREQUAL reference)
+                message(FATAL_ERROR "${NAME}: ${scene}'s draws and classes are not ${REFERENCE}'s:\n${run_classes}")
+            endif()
+            file(STRINGS "${reference_classes}" rows)
+            foreach(class IN LISTS hidden_classes)
+                set(found 0)
+                foreach(row IN LISTS rows)
+                    if(row MATCHES "^[0-9]+\t[0-9]+\t${class}\tkit\t")
+                        math(EXPR found "${found} + 1")
+                    endif()
+                endforeach()
+                if(found EQUAL 0)
+                    message(FATAL_ERROR "${NAME}: ${scene} in ${REFERENCE} has no ${class} draw the kit classed: "
+                                        "${reference_classes}")
+                endif()
+                message("${scene}: ${found} ${class} draws the kit classed, hidden; its draws and classes "
+                        "${REFERENCE}'s")
+            endforeach()
+        endforeach()
     elseif(THRESHOLD EQUAL 0 AND added EQUAL 0)
         foreach(scene IN LISTS scenes)
             file(SHA256 "${OUT_DIR}/run1/${scene}.ppm" hash)

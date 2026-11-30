@@ -307,6 +307,21 @@ if(TARGET sl-capture)
     endforeach()
     set_tests_properties(preburst_hud_corners_4x3 PROPERTIES FIXTURES_SETUP preburst_hud_4x3)
     set_tests_properties(preburst_hud_corners PROPERTIES FIXTURES_REQUIRED preburst_hud_4x3)
+    # A class hidden (step 17f): Pioneer 2 with sonar.video.hidden_classes=character, the same on two runs, its picture
+    # not the 4:3 run's, the player's status the 4:3 run's byte for byte, the 4:3 run's frame holding CHARACTER draws
+    # the kit classed, by the import's class table, and the run's draws and classes the 4:3 run's: the CHARACTER draws
+    # are what the picture lacks.
+    add_test(NAME preburst_class_hidden
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_class_hidden "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
+                     -DTICKS=7500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
+                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/class_hidden" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                     -DDISPLAY=640x480 -DTHRESHOLD=changed "-DSETTINGS=sonar.video.hidden_classes=character"
+                     "-DREGIONS=status,0,0,256,117,left" -DHIDDEN_CLASSES=character
+                     "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/pioneer2/run1" "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+    set_tests_properties(preburst_class_hidden PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_class_hidden: skipped, "
+                                                          TIMEOUT 1800 FIXTURES_REQUIRED preburst_pioneer2_4x3)
 endif()
 
 enable_testing()
