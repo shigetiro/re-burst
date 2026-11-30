@@ -21,7 +21,9 @@
 //
 // The Ginja draws (step 17e; preburst_seam.h, The Ginja draws) are the block at the end, on the same stack, ids, kit
 // draw and counts: their leaves are Ginja's queue and draw_ginja_model_lists, their close is their entry point's, and
-// a queued node is drawn in the state of the queue's draw, at its tenth or its flush, as on the console.
+// a queued node is drawn in the state of the queue's draw, at its tenth or its flush, as on the console. Each takes
+// the lights, both channels' colors and the fog GX holds at its close, after the queue's flush, and its binding's
+// class, as the chunk draws do.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -628,6 +630,11 @@ void record_ginja(Open& o) {
     // their last node's.
     const bool node_environment = o.queued || o.kind == PREBURST_CHUNK_STATIC || o.kind == PREBURST_CHUNK_MODEL;
     const uint64_t owner = preburst_models_owner(o.binding);
+    // The lights, channel colors and fog GX holds at the close, which follows the queue's flush and comes before the
+    // shadow pass's end sets the fog on again: Ginja's records set their channels by gx_chan_ctrl_light_mask
+    // (set_ginja_channel_ctrl), and both channels' colors are GX's. A close whose runs draw no list takes none.
+    preburst_draw_lighting lit;
+    bool lit_taken = false;
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const GinjaSegment& seg = o.ginja_segments[s];
         const uint32_t lists =
@@ -635,6 +642,10 @@ void record_ginja(Open& o) {
         if (lists == 0) {
             counts.ginja_no_lists++;
             continue;
+        }
+        if (!lit_taken) {
+            preburst_lighting_for_draw(view, &lit);
+            lit_taken = true;
         }
         sl_ninja_ginja_desc desc{};
         desc.start = ginja_start(seg.state.textures);
@@ -647,20 +658,25 @@ void record_ginja(Open& o) {
         desc.texture_matrix_count = 10;
         desc.textures = texture_count == 0 ? nullptr : ginja_textures.data();
         desc.texture_count = texture_count;
-        std::memset(desc.ambient, 255, sizeof desc.ambient);
-        std::memset(desc.material1, 255, sizeof desc.material1);
+        desc.lights = lit.light_count != 0 ? lit.lights : nullptr;
+        desc.light_count = lit.light_count;
+        desc.light_mask = lit.light_mask;
+        std::memcpy(desc.ambient, lit.ambient, sizeof desc.ambient);
+        std::memcpy(desc.material1, lit.material[1], sizeof desc.material1);
         std::memcpy(desc.material_color, seg.state.material_color, sizeof desc.material_color);
         const int32_t ref = seg.state.alpha_reference;
         desc.alpha_reference = static_cast<uint8_t>(ref < 0 ? 0 : ref > 255 ? 255 : ref);
         desc.cull = seg.cull;
-        desc.fog = SL_FOG_NONE;
+        desc.fog = lit.fog;
+        desc.fog_range = lit.fog_range;
+        desc.params = &lit.params;
         desc.lists = lists;
         desc.flags = seg.state.render_flags & ginja_known_flags;
         desc.ginja_flags = (seg.state.ginja_flags & SL_NINJA_GINJA_SHADOW) | (o.queued ? SL_NINJA_GINJA_QUEUED : 0u);
         desc.blend_override = static_cast<uint16_t>(seg.state.blend_override);
         desc.id = sl_id_make(owner, ordinals[owner]++);
         desc.drawn_nodes = seg.drawn.data();
-        desc.cls = SL_DRAW_CLASS_UNKNOWN;
+        desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;
         sl_ninja_ginja_result result{};
         const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);

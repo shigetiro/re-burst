@@ -2,7 +2,8 @@
 # hold every value its line gives, in hex. The frames are tests/city_input.txt's; a frame is two retraces. Phase e,
 # 14, is the offline game. At frame 7400 the principal's opening message is closed and the walk has not begun. The
 # chunk and Ginja models draw on the kits (steps 17d and 17e): the town's map, an NPC facing the player and the
-# lock-on marker's triangles around it, under the player's status at the top left. The chunk models take the game's
-# lights and fog (step 17f). The player is not drawn, as the game's proportion blend writes its models at its load
-# (step 17g). The action palette is not opened in a town, whose items are off (TWindowCtrlPlayer::update_open_sequence).
+# lock-on marker's triangles around it, under the player's status at the top left. The chunk and Ginja models take the
+# game's lights and fog (step 17f). The player is not drawn, as the game's proportion blend writes its models at its
+# load (step 17g). The action palette is not opened in a town, whose items are off
+# (TWindowCtrlPlayer::update_open_sequence).
 pioneer2 phase=e frame=1ce8

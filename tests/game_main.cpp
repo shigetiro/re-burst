@@ -20,8 +20,9 @@
 // view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
 // chunk_no_cpu_vertices (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*); and the lights and the fog the draws
-// on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and fog_from_scene (preburst_*).
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable and ginja_lights_fog (preburst_ginja_*); and the lights and
+// the fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and
+// fog_from_scene (preburst_*).
 #include "types.h"
 
 #include <cstdio>
@@ -66,6 +67,7 @@ int preburst_check_ginja_queue_one_call();
 int preburst_check_ginja_texture_matrix4();
 int preburst_check_ginja_lists_mask();
 int preburst_check_ginja_ids_stable();
+int preburst_check_ginja_lights_fog();
 int preburst_check_light_world_space();
 int preburst_check_light_spot_attn_kept();
 int preburst_check_fog_from_scene();
@@ -119,6 +121,7 @@ int main(int argc, char** argv) {
         {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
         {"ginja_lists_mask", preburst_check_ginja_lists_mask},
         {"ginja_ids_stable", preburst_check_ginja_ids_stable},
+        {"ginja_lights_fog", preburst_check_ginja_lights_fog},
         {"light_world_space", preburst_check_light_world_space},
         {"light_spot_attn_kept", preburst_check_light_spot_attn_kept},
         {"fog_from_scene", preburst_check_fog_from_scene},

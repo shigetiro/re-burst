@@ -6,7 +6,7 @@
 // game's host structures, NJS_OBJECTs whose Ginja models are poisoned bytes, bound to the compile by
 // preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
 // check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*).
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable and ginja_lights_fog (preburst_ginja_*).
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -15,6 +15,8 @@
 #include "pso/render/GinjaModel.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/SceneFog.h"
+#include "pso/render/gjLight.h"
 #include "pso/render/model_render_state.h"
 #include "pso/system/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
@@ -28,6 +30,7 @@
 #include <sonar/dev/render_capture.h>
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/render.h>
+#include <sonar/render/combiner.h>
 #include <sonar/render/frame.h>
 #include <sonar/sonar.h>
 
@@ -89,14 +92,15 @@ struct Image {
 
 // Parameter kinds, as ginja_parameter_handlers numbers them, and the words the fixtures set (kits/ninja's
 // tests/ginja_test.cpp names each): positions and normals of F32, direct; one unlit channel, no generator and one
-// stage; or one generator and one stage; PASSCLR of the material register; MODULATE of map 0 at coordinates 0;
+// stage; one generator and one stage; or one lit channel, no generator and one stage; PASSCLR of the channel's color,
+// the material register's unlit, and lit by the ambient and the lights; MODULATE of map 0 at coordinates 0;
 // texture 0 on map 0; SRCALPHA onto ONE; and the generator of coordinates 0, GX_TG_MTX2x4 of the normal through
 // GX_TEXMTX4.
 constexpr uint32_t k_format = 0, k_descriptor = 1, k_counts = 2, k_blend = 4, k_material = 5, k_texture = 8,
                    k_stage = 9, k_texgen = 10;
 constexpr uint32_t pos_f32 = 0x11400, nrm_f32 = 0x20400;
 constexpr uint32_t direct_pos = 0x4, direct_nrm = 0x10;
-constexpr uint32_t untextured_counts = 0x10101, textured_counts = 0x10111;
+constexpr uint32_t untextured_counts = 0x10101, textured_counts = 0x10111, lit_counts = 0x10001;
 constexpr uint32_t pass_colour = 0x884, modulate = 0x004, texture0 = 0x50000, blend_add = 0x6100;
 constexpr uint32_t normal_through_matrix4 = 0x1014;
 
@@ -151,8 +155,9 @@ uint32_t records(Image& im, const std::vector<Rec>& rs) {
 }
 
 // What a node's model draws: an unlit triangle; a textured triangle whose coordinates are its normal through texture
-// matrix 4; or an unlit triangle in the primary list and a blended one in the secondary.
-enum class Body { none, plain, environment, two_lists };
+// matrix 4; an unlit triangle in the primary list and a blended one in the secondary; or a lit triangle with normals,
+// its ambient and material colors from the registers.
+enum class Body { none, plain, environment, two_lists, lit };
 
 // A Ginja model's header: no vertex arrays (the lists' attributes are direct), its records and their counts.
 uint32_t ginja_model(Image& im, Body body) {
@@ -167,6 +172,16 @@ uint32_t ginja_model(Image& im, Body body) {
                 {k_texture, texture0},
                 {k_stage, modulate},
                 {k_texgen, normal_through_matrix4}});
+        triangle(im, r, true);
+        primary.push_back(r);
+    } else if (body == Body::lit) {
+        params(im, r,
+               {{k_descriptor, direct_pos | direct_nrm},
+                {k_format, pos_f32},
+                {k_format, nrm_f32},
+                {k_counts, lit_counts},
+                {k_stage, pass_colour},
+                {k_material, 0x804020FFu}});
         triangle(im, r, true);
         primary.push_back(r);
     } else {
@@ -698,4 +713,124 @@ int preburst_check_ginja_ids_stable() {
         CHECK(frame_ids() == std::vector<uint64_t>(first.begin(), first.begin() + 2));
     }
     return finish("ginja_ids_stable", {&a, &b, &c});
+}
+
+// A Ginja draw takes the lights of the mask Ginja's records set their channels by (gx_chan_ctrl_light_mask, as
+// submit_light0 sets it), both channels' colors and the fog as GX holds them at its close, and its binding's class:
+// the scene's light the game's own gjLight functions set up, lighting a lit record's triangle with the ambient
+// set_light_ambient_color set, the scene's fog as apply_scene_fog hands it to GX, and the class a seam sets over the
+// draws. With the mask empty the triangle is lit by the ambient alone. In the shadow pass (ginja_draw_flags & 2) the
+// triangle takes the shadow's color unlit and no fog, and draw_ginja_object's end sets the scene's fog on again, as
+// the game's lines do. The capture keeps the lighting as the vertices' colors.
+int preburst_check_ginja_lights_fog() {
+    if (!start(true))
+        return 1;
+    scene();
+    Tree t;
+    if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::lit}}, 0x17F0001)) {
+        // Light 0 far along +x in the camera's space, where the triangle's normal (1, 0, 0) points, so it adds its
+        // whole color; the ambient on COLOR0A0.
+        light_position_distance = 100000000.0f; // ChunkMaterialState's
+        set_light_ambient_color(0.25f, 0.25f, 0.25f);
+        set_gx_light_color(0, 0.5f, 0.25f, 0.125f);
+        init_distant_light(0, -1.0f, 0.0f, 0.0f);
+        load_gx_light_slot(0);
+        submit_light0(0, 1);
+        scene_projection_state.near_z = 1.0f;
+        scene_projection_state.far_z = 21000.0f;
+        set_scene_fog_color(0x80A0C0FFu);
+        set_scene_fog_distances(100.0f, 1000.0f);
+        set_scene_fog_type(GX_FOG_PERSP_LIN);
+        enable_scene_fog();
+        apply_scene_fog();
+        ginja_draw_flags = 0;
+        // The material register 0x804020FF times the ambient (63, 63, 63) and the light (127, 63, 31) added; times
+        // the ambient alone; and the shadow's color. The alpha channel is unlit: the material's.
+        const uint8_t lit[4] = {95, 32, 12, 255}, ambient_only[4] = {32, 16, 8, 255}, shadow[4] = {0, 0, 0, 0x7F};
+        const uint8_t light_color[4] = {127, 63, 31, 255};
+        // Every vertex of the frame's one triangle within 2 of `want` in color 0.
+        auto colored = [](const sl_capture* c, const uint8_t want[4]) {
+            if (c == nullptr || c->triangle_count != 1)
+                return false;
+            for (uint32_t k = 0; k < c->triangles[0].vertex_count; ++k)
+                for (int i = 0; i < 4; ++i) {
+                    const int d = int(c->triangles[0].v[k].color[0][i]) - int(want[i]);
+                    if (d < -2 || d > 2) {
+                        std::printf("vertex %u channel %d: %u, not %u\n", k, i, c->triangles[0].v[k].color[0][i],
+                                    want[i]);
+                        return false;
+                    }
+                }
+            return true;
+        };
+
+        // Lit by light 0, fogged, classed WORLD by the seam over the draws.
+        const sl_draw_class was = preburst_draw_class_over(SL_DRAW_CLASS_WORLD);
+        preburst_chunk_counts before = counts();
+        draw_ginja_object(t.root());
+        preburst_chunk_counts after = counts();
+        preburst_draw_class_over(was);
+        CHECK(D(ginja_calls) == 1 && D(ginja_sections) == 1 && D(ginja_failures) == 0);
+        preburst_frame_end();
+        sl_resolved_frame r{};
+        CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
+        sl_capture* c = sl_capture_take();
+        CHECK(r.draw_count == 1 && c != nullptr && c->draw_count == 1);
+        if (r.draw_count == 1 && c != nullptr && c->draw_count == 1) {
+            const sl_draw_desc& d = r.draws[0].desc;
+            CHECK(d.cls == SL_DRAW_CLASS_WORLD);
+            CHECK(d.light_count >= 1 && d.lights != nullptr && d.lights[0].id != 0);
+            if (d.light_count >= 1 && d.lights != nullptr && d.lights[0].id != 0) {
+                const uint32_t n = sl_frame_number(d.lights[0].id);
+                CHECK(n >= 1 && n <= r.light_count);
+                if (n >= 1 && n <= r.light_count)
+                    CHECK(std::memcmp(r.lights[n - 1].color, light_color, 4) == 0);
+            }
+            CHECK(colored(c, lit));
+            const sl_capture_draw& cd = c->draws[0];
+            CHECK(cd.combiner.fog == SL_FOG_LINEAR);
+            CHECK(cd.params.fog_color[0] == 0x80 && cd.params.fog_color[1] == 0xA0 && cd.params.fog_color[2] == 0xC0);
+            CHECK(cd.params.fog_a != 0.0f);
+        }
+        sl_capture_destroy(c);
+
+        // The mask empty: lit by the ambient alone, the binding's own class.
+        submit_light0(0, 0);
+        draw_ginja_object(t.root());
+        preburst_frame_end();
+        r = sl_resolved_frame{};
+        CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
+        c = sl_capture_take();
+        CHECK(r.draw_count == 1 && c != nullptr && c->draw_count == 1);
+        if (r.draw_count == 1 && c != nullptr && c->draw_count == 1) {
+            CHECK(r.draws[0].desc.cls == SL_DRAW_CLASS_UNKNOWN);
+            CHECK(r.draws[0].desc.light_count == 0);
+            CHECK(colored(c, ambient_only));
+            CHECK(c->draws[0].combiner.fog == SL_FOG_LINEAR);
+        }
+        sl_capture_destroy(c);
+
+        // The shadow pass: unlit and without fog, the scene's fog on again after it.
+        submit_light0(0, 1);
+        ginja_draw_flags = 2;
+        draw_ginja_object(t.root());
+        ginja_draw_flags = 0;
+        uint8_t fog = 0xFF, range = 0xFF;
+        sl_combiner_params params{};
+        preburst_fog_for_draw(&fog, &range, &params);
+        CHECK(fog == SL_FOG_LINEAR);
+        preburst_frame_end();
+        r = sl_resolved_frame{};
+        CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
+        c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count == 1);
+        if (c != nullptr && c->draw_count == 1) {
+            CHECK(colored(c, shadow));
+            CHECK(c->draws[0].combiner.fog == SL_FOG_NONE);
+        }
+        sl_capture_destroy(c);
+        std::printf("preburst_ginja_lights_fog: light 0 and the scene's fog in the draw, the ambient alone without "
+                    "the light, unlit and unfogged in the shadow pass\n");
+    }
+    return finish("ginja_lights_fog", {&t});
 }
