@@ -1,0 +1,97 @@
+# The player's presses from the boot to Pioneer 2 of Episode II, as a device script (sonar/dev/input_script.h), on a
+# gamepad added at retrace 0 to port 0: tests/episode1_input.txt's, but down to the episode select's second entry
+# before its A, and no press after it, so the player stands where the game starts it. A frame is two retraces. The card
+# in slot A is the one the time set formatted in memory. preburst_floor_episode2's presses (tests/floor_test.cmake),
+# whose run asks for its floor by --start-floor once Pioneer 2 is loaded.
+#
+# tests/boot_input.txt's to the title, then Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on
+# SINGLE MODE, the entry the game mode's menu starts on, and A on the first of slot A's empty characters, which asks
+# whether to create one.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1700 0 press dpad-down
+1708 0 release dpad-down
+1760 0 press south
+1768 0 release south
+2300 0 press south
+2308 0 release south
+2500 0 press south
+2508 0 release south
+# Up to YES and A: the character maker opens on its classes (TCharaMaking).
+2600 0 press dpad-up
+2608 0 release dpad-up
+2700 0 press south
+2708 0 release south
+# A on HUNTER, the class list the cursor starts on, then down past HUmar, HUnewearl and HUcast to HUcaseal, and A:
+# the creation menu opens. HUcaseal's shape samples, plJsmp.rel, are larger on the host than the console's buffer
+# (override/load_creation_shape_rel.cpp).
+3200 0 press south
+3208 0 release south
+3260 0 press dpad-down
+3268 0 release dpad-down
+3300 0 press dpad-down
+3308 0 release dpad-down
+3340 0 press dpad-down
+3348 0 release dpad-down
+3400 0 press south
+3408 0 release south
+# A on HEAD, right to the next head, and A to take it, back to the menu on HEAD.
+3600 0 press south
+3608 0 release south
+3800 0 press dpad-right
+3808 0 release dpad-right
+3900 0 press south
+3908 0 release south
+# Down past BODY and PROPORTION to CHARACTER NAME, and A: the soft keyboard opens (TWindowKeyBoardSoft), its cursor
+# on 1.
+4100 0 press dpad-down
+4108 0 release dpad-down
+4140 0 press dpad-down
+4148 0 release dpad-down
+4180 0 press dpad-down
+4188 0 release dpad-down
+4400 0 press south
+4408 0 release south
+# Down to A, and A three times: the name is AAA.
+4600 0 press dpad-down
+4608 0 release dpad-down
+4700 0 press south
+4708 0 release south
+4760 0 press south
+4768 0 release south
+4820 0 press south
+4828 0 release south
+# Up three rows, the rows wrapping from the top to the bottom, to SPACE; right, past SPACE's columns, to OK; and A,
+# which takes the name (key_enter), back to the menu.
+5400 0 press dpad-up
+5408 0 release dpad-up
+5440 0 press dpad-up
+5448 0 release dpad-up
+5480 0 press dpad-up
+5488 0 release dpad-up
+5540 0 press dpad-right
+5548 0 release dpad-right
+5620 0 press south
+5628 0 release south
+# Down past AUTO to OK, and A: the confirmation shows the class, the name and the section ID.
+5800 0 press dpad-down
+5808 0 release dpad-down
+5840 0 press dpad-down
+5848 0 release dpad-down
+5900 0 press south
+5908 0 release south
+# A on CONFIRM: the game saves the character to PSO_CHARACTER on the card and opens the episode select.
+6100 0 press south
+6108 0 release south
+# Episode select: down to the second entry, EPISODE II, and A, and Pioneer 2 of Episode II opens (select_episode).
+6560 0 press dpad-down
+6568 0 release dpad-down
+6600 0 press south
+6608 0 release south

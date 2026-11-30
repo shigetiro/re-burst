@@ -190,7 +190,10 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
 - `--display <width>x<height>`, with `--goldens`: the run's frames as a window of that size shows them, the game's 4:3
   picture in its middle, with `--set` taking the video settings, as the wide tests run it;
 - `--check-texels`: each texture the game draws has its texels hashed again at each bind, and the run's line counts a
-  bind whose texels changed without the port hearing of it as stale.
+  bind whose texels changed without the port hearing of it as stale;
+- `--headless --ticks <n> --start-floor <episode>:<floor>`, for the tests: once the menus have opened Pioneer 2 of
+  episode 1 or 2, the game is asked for floor 0 to 17 of it as its quests' `go_floor` asks, and loads it as its
+  teleporter does, as `tests/episode1_input.txt` and `tests/episode2_input.txt` reach Pioneer 2.
 
 The keyboard is controller 1, and each gamepad takes the next free one. On the keyboard, W A S D is the control stick,
 I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.

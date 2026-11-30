@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // preburst_port --package <file> --headless --ticks <n> [--input-script <script>]
 //          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
-//          [--models-report]
+//          [--models-report] [--start-floor <episode>:<floor>]
 // preburst_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
 //          [--models-report]
 //
@@ -34,6 +34,9 @@
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
 //   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print), then the
 //   chunk draws' counts, "preburst_chunk:" lines (preburst_chunk_print).
+// - --start-floor, headless, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
+//   for floor 0 to 17 of that episode as its quests' go_floor opcode asks, and loads it as its teleporter does
+//   (preburst_seam.h, The floors). Without it nothing is asked.
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
@@ -63,12 +66,15 @@
 // "preburst_gx_census: leaks <L> viewport <calls>/<changes>/<leaks> ...": the census of GX's state stubs by family,
 // the calls of GX's stubs of the family, those that set another value than the draws' state held, and those a draw on
 // the seams read before it was set again, and the leaks of every family together (preburst_seam.h, The census of GX's
-// state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. A headless run without
-// --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time>
-// <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the card
-// keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
-// card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0, or 1
-// when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
+// state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
+// <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
+// on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
+// for none, and at the end (preburst_seam.h, The floors). A headless run without --goldens then prints the card in slot
+// A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory
+// order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a
+// hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of
+// the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card
+// could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -129,6 +135,8 @@ static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
 static int check_texels;            // --check-texels
 static int models_report;           // --models-report
+static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
+static int start_floor;             // and its floor, 0 to 17
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -143,7 +151,7 @@ static int usage_error(void) {
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
-          "                                [--check-texels] [--models-report]\n",
+          "                                [--check-texels] [--models-report] [--start-floor <episode>:<floor>]\n",
           stderr);
     return 2;
 }
@@ -164,6 +172,23 @@ static int parse_ticks(const char* text, uint64_t* ticks) {
     if (errno != 0 || *end != '\0' || value == 0)
         return 0;
     *ticks = (uint64_t)value;
+    return 1;
+}
+
+// --start-floor's <episode>:<floor>: episode 1 or 2, floor 0 to 17, the floors of floor_map_registry.
+static int parse_floor(const char* text, int* episode, int* floor) {
+    char* end = NULL;
+    long value;
+    if (text[0] != '1' && text[0] != '2')
+        return 0;
+    if (text[1] != ':' || text[2] < '0' || text[2] > '9')
+        return 0;
+    errno = 0;
+    value = strtol(text + 2, &end, 10);
+    if (errno != 0 || *end != '\0' || value > 17)
+        return 0;
+    *episode = text[0] - '0';
+    *floor = (int)value;
     return 1;
 }
 
@@ -296,6 +321,18 @@ static int report(void) {
         printf(" %s %" PRIu64 "/%" PRIu64 "/%" PRIu64, preburst_gx_census_family(f), census.calls[f], census.changes[f],
                census.leaks[f]);
     putchar('\n');
+    preburst_floor_state floor;
+    preburst_floor_get(&floor);
+    printf("preburst_floor: %" PRId32 ":%" PRId32 " area %" PRId32, floor.episode, floor.floor, floor.area);
+    const int32_t ticks[2] = {floor.asked_tick, floor.arrived_tick};
+    const char* const names[2] = {"asked", "arrived"};
+    for (int i = 0; i < 2; i++) {
+        if (ticks[i] < 0)
+            printf(" %s -", names[i]);
+        else
+            printf(" %s %" PRId32, names[i], ticks[i]);
+    }
+    printf(" tick %" PRId32 "\n", floor.tick);
     fflush(stdout);
     if (models_report) {
         preburst_models_print();
@@ -696,6 +733,9 @@ int main(int argc, char** argv) {
             check_texels = 1;
         } else if (strcmp(argv[i], "--models-report") == 0) {
             models_report = 1;
+        } else if (strcmp(argv[i], "--start-floor") == 0 && i + 1 < argc && start_episode == 0) {
+            if (!parse_floor(argv[++i], &start_episode, &start_floor))
+                return usage_error();
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -714,8 +754,8 @@ int main(int argc, char** argv) {
         return usage_error(); // the display is the goldens'
     if (headless && assignment_count != 0 && !display_given)
         return usage_error(); // headless, only the goldens' display binds a setting a --set can name
-    if (!headless && (input_script != NULL || goldens != NULL))
-        return usage_error(); // a script and the goldens need a deterministic run; a window's is step 18's replay
+    if (!headless && (input_script != NULL || goldens != NULL || start_episode != 0))
+        return usage_error(); // a script, the goldens and a start floor are the tests'; a window's is step 18's replay
 
     {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
@@ -916,6 +956,8 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_set_exi_type", result);
     }
+    if (start_episode != 0)
+        preburst_floor_start(start_episode, start_floor);
     {
         // The game's main on a game thread of its own, at the default priority and stack.
         sl_os_thread_desc desc = {SL_SIZE(sl_os_thread_desc)};

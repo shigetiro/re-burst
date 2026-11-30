@@ -123,10 +123,12 @@ target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk
 target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
-# (seam/player.cpp), and the textures of the game's lists the chunk draws take (seam/texlist.cpp). They read the game's
-# data, so they link only with the game.
-add_library(preburst_players OBJECT seam/player.cpp seam/texlist.cpp)
+# (seam/player.cpp), the floor the game stands on and a test's start floor (seam/floor.cpp), and the textures of the
+# game's lists the chunk draws take (seam/texlist.cpp). They read the game's data, so they link only with the game.
+add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp)
 preburst_port_includes(preburst_players)
+# The game's headers declare its main, which these units take under the game's units' name for it (above).
+target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
 target_link_libraries(preburst_players PRIVATE sonar::legacy)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
@@ -193,6 +195,22 @@ add_test(NAME preburst_bind_every_draw
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/bind_test.cmake")
 set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_bind_every_draw: skipped, "
                      TIMEOUT 2700)
+# A floor of each episode, started on: preburst_port --headless twice to its episode's Pioneer 2 with
+# tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report:
+# the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake).
+foreach(floor IN ITEMS "1 1:1 1")
+    string(REPLACE " " ";" floor "${floor}")
+    list(GET floor 0 episode)
+    list(GET floor 1 start)
+    list(GET floor 2 area)
+    add_test(NAME preburst_floor_episode${episode}
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_floor_episode${episode}
+                     "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                     "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode${episode}_input.txt" -DTICKS=4500
+                     -DFLOOR=${start} -DAREA=${area} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/floor_test.cmake")
+    set_tests_properties(preburst_floor_episode${episode} PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_floor_episode${episode}: skipped, " TIMEOUT 1800)
+endforeach()
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")

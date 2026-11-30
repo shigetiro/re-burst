@@ -726,6 +726,31 @@ void preburst_game_run(void);
 // slot holds no player or is past the table's 12. A moment's values, read without a lock. Any thread.
 int preburst_player_position(uint32_t slot, float* xyz);
 
+// --- The floors (seam/floor.cpp) ----------------------------------------------------------------------------------
+
+// Asks for a floor to start on, for the tests: episode 1 or 2, floor 0 to 17 of floor_map_registry's
+// (FloorTransition.cpp and FloorMapSelection.cpp: in Episode I floor n is area n, in Episode II area 18 + n). Before
+// the game's thread starts. At the first update of the offline game (phase 14) where the game stands on Pioneer 2,
+// floor 0, in that episode, with the local player made and no floor change asked for, preburst_floor_poll asks the game
+// for the floor as the quest VM's go_floor opcode does; floor 0, Pioneer 2 itself, is asked for by nothing but the
+// menus. Never called, nothing changes.
+void preburst_floor_start(int episode, int floor);
+// After each update of the game's main loop. The game's thread.
+void preburst_floor_poll(void);
+// The floor the game stands on: the episode the menus chose (selected_episode, plus 1), the current floor and its area
+// (get_current_floor_area, area_initializer_dispatch_table's index); the game's updates since boot, counted by
+// preburst_floor_poll (actor_frame_tick starts again at each area's load), at the ask, and at the first update after it
+// on the floor asked for with its load done, or -1; and now. A moment's values, read without a lock. Any thread.
+typedef struct preburst_floor_state {
+    int32_t episode;
+    int32_t floor;
+    int32_t area;
+    int32_t asked_tick;
+    int32_t arrived_tick;
+    int32_t tick;
+} preburst_floor_state;
+void preburst_floor_get(preburst_floor_state* state);
+
 #ifdef __cplusplus
 }
 #endif
