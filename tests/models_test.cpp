@@ -13,6 +13,10 @@
 //   classes   no unit is held by two files of different classes (importer/rules.cpp's classes, step 17f), whose
 //             entries would differ at one path. Prints the files and members, the units and the distinct units by
 //             class. Runs the walks alone, with no compile.
+//   skin      each chunk model, far from the origin and seen from near it, at rest and in random poses: its GPU
+//             vertices as core's skinning draws them, against the console's sum of their cache entries' writes
+//             (sl_ninja_model_check_skin), within skin_tolerance. Prints each model off by more, and the most nodes one
+//             vertex sums. skin-short does the same for every eighth file and the files of skin_files.
 //
 // Skipped (77) when the folder holds no image.
 #include "disc_image.hpp"
@@ -23,7 +27,9 @@
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/sonar.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -297,9 +303,127 @@ int classes_mode(const preburst_test::DiscImage& disc) {
     return failures == 0 ? 0 : 1;
 }
 
+// ---- The skin sweep ----
+
+// How far, in eye space, a vertex core skins may be from the console's sum: its floats' rounding, far from the origin.
+constexpr float skin_tolerance = 0.01f;
+// Random poses each chunk model is checked in, past its rest pose.
+constexpr uint32_t skin_poses = 3;
+// The files skin-short checks besides every eighth: the city's people and the principal (gsl_city.gsl's model 629),
+// the forest's, the players' sample parts and the maker's.
+const std::vector<std::string> skin_files = {"gsl_city.gsl", "gsl_forest01.gsl", "plZsmpnj.afs", "pm_mdl.bml"};
+
+struct SkinTotals {
+    uint64_t models = 0, vertices = 0, over_models = 0, partial = 0;
+    float position = 0.0f, normal = 0.0f;
+    std::string worst;
+    uint32_t most_nodes[10] = {}; // models by the most nodes one of their vertices sums, 9 for 9 or more
+};
+
+sl_mat34 multiply(const sl_mat34& a, const sl_mat34& b) {
+    sl_mat34 r{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 4; ++j)
+            r.m[i][j] =
+                a.m[i][0] * b.m[0][j] + a.m[i][1] * b.m[1][j] + a.m[i][2] * b.m[2][j] + (j == 3 ? a.m[i][3] : 0.0f);
+    return r;
+}
+
+uint64_t next_random(uint64_t& state) {
+    state ^= state << 13;
+    state ^= state >> 7;
+    state ^= state << 17;
+    return state;
+}
+
+// Each chunk model of the store checked at rest and in skin_poses random poses: every node turned by up to 45 degrees
+// about each axis, the root at a town's distance from the origin, the eye near it and turned.
+void check_skin(const std::string& path, const ModelStore& store, SkinTotals& totals) {
+    const float c = std::cos(0.6f), s = std::sin(0.6f);
+    const float at[3] = {2400.0f, 30.0f, -3600.0f}, eye[3] = {2420.0f, 45.0f, -3530.0f};
+    sl_mat34 turn = {{{c, 0.0f, -s, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {s, 0.0f, c, 0.0f}}};
+    sl_mat34 back = {{{1.0f, 0.0f, 0.0f, -eye[0]}, {0.0f, 1.0f, 0.0f, -eye[1]}, {0.0f, 0.0f, 1.0f, -eye[2]}}};
+    const sl_mat34 view = multiply(turn, back);
+    const sl_mat34 place = {{{1.0f, 0.0f, 0.0f, at[0]}, {0.0f, 1.0f, 0.0f, at[1]}, {0.0f, 0.0f, 1.0f, at[2]}}};
+    const sl_mat34 root = multiply(view, place);
+    for (const preburst_import::StoredCompile& compile : store.compiles) {
+        if (compile.format != preburst_import::ModelFormat::chunk)
+            continue;
+        bool first = true;
+        for (const preburst_import::StoredCompile& other : store.compiles)
+            if (&other != &compile && other.model == compile.model && &other < &compile)
+                first = false;
+        if (!first) // a model several compiles share is checked once
+            continue;
+        const preburst_import::StoredModel& kept = store.models[compile.model];
+        sl_ninja_model* model = nullptr;
+        if (sl_ninja_model_read(kept.bytes.data(), kept.bytes.size(), &model) != SL_OK) {
+            fail(path + ": model " + std::to_string(compile.model) + " does not read");
+            continue;
+        }
+        const sl_ninja_model_node* nodes = nullptr;
+        const uint32_t count = sl_ninja_model_nodes(model, &nodes);
+        std::vector<sl_ninja_node> pose(count);
+        std::vector<sl_mat34> matrices(count);
+        sl_ninja_skin_check worst{};
+        uint32_t over = 0;
+        uint64_t state = kept.key | 1u;
+        bool ok = true;
+        for (uint32_t p = 0; ok && p <= skin_poses; ++p) {
+            for (uint32_t n = 0; n < count; ++n) {
+                pose[n] = nodes[n].node;
+                if (p == 0 || (pose[n].flags & SL_NINJA_EVAL_QUATERNION))
+                    continue;
+                pose[n].flags &= ~SL_NINJA_EVAL_UNIT_ANG;
+                for (int a = 0; a < 3; ++a)
+                    pose[n].angles[a] += static_cast<int32_t>(next_random(state) % 0x4001u) - 0x2000;
+            }
+            sl_ninja_pose(model, pose.data(), &root, matrices.data(), count);
+            sl_ninja_skin_check check{};
+            check.struct_size = sizeof check;
+            if (sl_ninja_model_check_skin(model, matrices.data(), count, &view, skin_tolerance, &check) != SL_OK) {
+                fail(path + ": model " + std::to_string(compile.model) + " could not be checked");
+                ok = false;
+                break;
+            }
+            if (p == 0)
+                worst = check;
+            over = std::max(over, check.over);
+            worst.position = std::max(worst.position, check.position);
+            worst.normal = std::max(worst.normal, check.normal);
+        }
+        sl_ninja_model_counts counts{};
+        counts.struct_size = sizeof counts;
+        sl_ninja_model_get_counts(model, &counts);
+        sl_ninja_model_release(model);
+        if (!ok)
+            continue;
+        ++totals.models;
+        totals.vertices += worst.vertices;
+        totals.partial += worst.partial;
+        ++totals.most_nodes[std::min(worst.most_nodes, 9u)];
+        char line[512];
+        std::snprintf(line, sizeof line,
+                      "%s model %u key %016llx: %u nodes, %u GPU vertices, %u CPU, position off %.4f, normal off "
+                      "%.4f, %u over, most nodes %u, partial weights %u, terms %u",
+                      path.c_str(), compile.model, static_cast<unsigned long long>(kept.key), count, worst.vertices,
+                      counts.cpu_vertices, worst.position, worst.normal, over, worst.most_nodes, worst.partial,
+                      counts.term_vertices);
+        if (worst.position > totals.position) {
+            totals.position = worst.position;
+            totals.worst = line;
+        }
+        totals.normal = std::max(totals.normal, worst.normal);
+        if (over != 0) {
+            ++totals.over_models;
+            std::printf("preburst_models: skin: %s\n", line);
+        }
+    }
+}
+
 // The bytes of a Ginja model that are not its layouts' (sl_ninja_model_write's layout, kits/ninja): what a load that
 // takes the layouts from the package's host bytes would keep of it. Its header is 32 bytes and its counts 25 words
-// (compile version 2).
+// (compile version 3).
 uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
     ok = false;
     size_t at = 32 + 100;
@@ -320,11 +444,14 @@ uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: preburst_models_test compiles|roundtrip|offsets|classes <the disc's folder>\n");
+        std::fprintf(stderr,
+                     "usage: preburst_models_test compiles|roundtrip|offsets|classes|skin|skin-short <the disc's "
+                     "folder>\n");
         return 2;
     }
     const std::string mode = argv[1];
-    if (mode != "compiles" && mode != "roundtrip" && mode != "offsets" && mode != "classes") {
+    const bool skin = mode == "skin" || mode == "skin-short";
+    if (mode != "compiles" && mode != "roundtrip" && mode != "offsets" && mode != "classes" && !skin) {
         std::fprintf(stderr, "preburst_models_test: no test %s\n", mode.c_str());
         return 2;
     }
@@ -339,10 +466,15 @@ int main(int argc, char** argv) {
     std::vector<std::pair<std::string, ModelTally>> tallies;
     std::vector<preburst_import::ModelNote> notes;
     uint64_t files = 0, store_bytes = 0, checked = 0, ginja_bytes = 0, ginja_kept = 0, ginja_models = 0;
+    SkinTotals skin_totals;
+    uint64_t model_files = 0;
     const auto start = std::chrono::steady_clock::now();
     for (const std::string& path : disc.files()) {
         const preburst_import::Converter* converter = model_converter(path.c_str());
         if (converter == nullptr)
+            continue;
+        if (mode == "skin-short" && model_files++ % 8 != 0 &&
+            std::find(skin_files.begin(), skin_files.end(), path) == skin_files.end())
             continue;
         Bytes file;
         if (!disc.read(path.c_str(), file)) {
@@ -383,6 +515,8 @@ int main(int argc, char** argv) {
             check_roundtrip(path.c_str(), store, checked);
         else if (mode == "offsets")
             check_offsets(path.c_str(), *converter, file, store, checked);
+        else if (skin)
+            check_skin(path, store, skin_totals);
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     uint64_t compiles = 0;
@@ -413,6 +547,24 @@ int main(int argc, char** argv) {
     std::printf("preburst_models: %llu Ginja models kept, %llu bytes, of which %llu not their layouts\n",
                 static_cast<unsigned long long>(ginja_models), static_cast<unsigned long long>(ginja_bytes),
                 static_cast<unsigned long long>(ginja_kept));
+    if (skin) {
+        checked = skin_totals.models;
+        std::printf("preburst_models: skin: %llu chunk models, %llu GPU vertices, %llu of partial weights; %llu off by "
+                    "more than %.3f; at most %.4f off, normals %.4f\n",
+                    static_cast<unsigned long long>(skin_totals.models),
+                    static_cast<unsigned long long>(skin_totals.vertices),
+                    static_cast<unsigned long long>(skin_totals.partial),
+                    static_cast<unsigned long long>(skin_totals.over_models), skin_tolerance, skin_totals.position,
+                    skin_totals.normal);
+        if (!skin_totals.worst.empty())
+            std::printf("preburst_models: skin: the worst: %s\n", skin_totals.worst.c_str());
+        std::printf("preburst_models: skin: models by the most nodes one vertex sums:");
+        for (uint32_t n = 0; n < 10; ++n)
+            std::printf(" %u%s: %u", n, n == 9 ? "+" : "", skin_totals.most_nodes[n]);
+        std::printf("\n");
+        if (skin_totals.over_models != 0)
+            fail(std::to_string(skin_totals.over_models) + " chunk models skinned off the console's sum");
+    }
     if (mode != "compiles")
         std::printf("preburst_models: %s: %llu checked\n", mode.c_str(), static_cast<unsigned long long>(checked));
     if (files == 0)

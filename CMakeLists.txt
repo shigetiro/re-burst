@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 5fd2ceaa137f9799ed6e82c90381b3ae35de513b
+    GIT_TAG 0b7fceceb3a9db6cdfe593e91d4cfdbaebded477
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -684,17 +684,21 @@ set_tests_properties(preburst_ninja_disc PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 # The import's compile pass on the disc (importer/models.cpp, tests/models_test.cpp): every tree and model of the files
 # the model converters convert compiled with no failure, and bad parameters or unset vertex state only where named; each
 # file's store written and read back, its models with their keys and counts; each stored offset an element whose
-# host bytes are its console bytes converted; and the units by their files' classes (importer/rules.cpp), no unit
-# held by files of two. Skipped (77) when decomp/orig/GPOE8P holds no image.
+# host bytes are its console bytes converted; the units by their files' classes (importer/rules.cpp), no unit held by
+# files of two; and the chunk models of every eighth file and of the files skin_files names, at rest and in random
+# poses, skinned as the console sums them (skin-short; `preburst_models_test skin` sweeps every file). Skipped (77)
+# when decomp/orig/GPOE8P holds no image.
 add_executable(preburst_models_test tests/models_test.cpp tests/disc_image.cpp)
 target_link_libraries(preburst_models_test PRIVATE preburst_import_lib sonar::kit_ninja sonar::fmt_disc)
-foreach(mode IN ITEMS compiles roundtrip offsets classes)
+foreach(mode IN ITEMS compiles roundtrip offsets classes skin-short)
     if(mode STREQUAL "compiles")
         set(name preburst_import_compiles_models)
     elseif(mode STREQUAL "roundtrip")
         set(name preburst_model_store_roundtrip)
     elseif(mode STREQUAL "classes")
         set(name preburst_model_classes)
+    elseif(mode STREQUAL "skin-short")
+        set(name preburst_models_skin)
     else()
         set(name preburst_import_offsets)
     endif()
