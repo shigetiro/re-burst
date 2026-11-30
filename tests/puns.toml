@@ -6846,13 +6846,6 @@ types = "BmlArchiveHeader from u8"
 reason = "A BML archive's header, which the import writes in the host's order (importer/bml.cpp)"
 
 [[safe]]
-function = "THeap::heap_free(void *)"
-pattern = "cast"
-types = "heap_node from u8"
-ordinal = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-reason = "The heap's own node headers, written and read by THeap at sizeof(heap_node) (THeap_heap_alloc is overridden)"
-
-[[safe]]
 function = "TLanguage::free_alphabet_textures()"
 pattern = "union"
 types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
@@ -9086,6 +9079,13 @@ function = "THeap::heap_alloc(size_t)"
 pattern = "cast"
 types = "heap_node from u8"
 reason = "The buffer holds the heap's node headers: the cast reads the records the game wrote there, as their own type."
+
+[[safe]]
+function = "THeap::heap_free(void *)"
+pattern = "cast"
+types = "heap_node from u8"
+ordinal = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+reason = "The heap's own node headers, written and read by THeap at sizeof(heap_node): the game's casts, kept"
 
 [[safe]]
 function = "TItemData::deserialize_mag(MagStats *)"

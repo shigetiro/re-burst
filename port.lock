@@ -660,6 +660,19 @@
       "unit": "psov3/pso/system/THeap"
     },
     {
+      "address": ".text:0x8014106C",
+      "begin": 185,
+      "blob": "af783da074ff1f624ff962b711c845c0988eb46a",
+      "end": 1105,
+      "file": "override/THeap_heap_free.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/THeap.cpp",
+      "symbol": "heap_free__5THeapFPv",
+      "text_sha256": "2455ef689e07f5898bbe100393250fd05e3091aa2263d646079a4e66bda034d0",
+      "unit": "psov3/pso/system/THeap"
+    },
+    {
       "address": ".text:0x8010D614",
       "begin": 27797,
       "blob": "fbcd39e46021972a6cb1c9817fc980e1fbb3a247",

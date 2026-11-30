@@ -412,6 +412,41 @@ int preburst_heap_is_host(const void* game_heap);
 // 0 for NULL and with no main memory. Any thread.
 int preburst_heap_owns(const void* block);
 
+// The marks of the game's pools (THeap) for AddressSanitizer (seam/pool_marks.c), in a sanitized build only (./preburst
+// sanitize; docs/architecture.md, The pools under AddressSanitizer). A pool carves its blocks out of one block of the
+// system heap, which the sanitizer takes for one allocation, so THeap's two overrides (override/THeap_heap_alloc.cpp
+// and override/THeap_heap_free.cpp) poison what no live block owns: the pool's header, each block's header, the free
+// nodes, and the bytes of a block past the size asked for, to its node's end. The nodes, their addresses and their
+// sizes are those of any build. PREBURST_POOL_HEADERS is on the two functions, which read and write the headers and
+// are not instrumented. Without the sanitizer PREBURST_POOL_MARKS is not defined, the functions below do not exist
+// and PREBURST_POOL_HEADERS is nothing. The game's thread.
+#if defined(__SANITIZE_ADDRESS__)
+#define PREBURST_POOL_MARKS 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define PREBURST_POOL_MARKS 1
+#endif
+#endif
+#ifdef PREBURST_POOL_MARKS
+#define PREBURST_POOL_HEADERS __attribute__((no_sanitize("address")))
+// Poisons the size bytes at `at`, and makes them addressable again. A size of 0 does nothing.
+void preburst_pool_poison(const void* at, uintptr_t size);
+void preburst_pool_unpoison(const void* at, uintptr_t size);
+// Whether the byte at `at` is poisoned.
+int preburst_pool_is_poisoned(const void* at);
+// A free of `block` that is no live block of `pool`: free already, or no block's start. Counts it, prints the pool
+// and the block, and makes the sanitizer report a read of a poisoned byte of the seam's own, so the report's stack
+// names who freed it (a use-after-poison at seam/pool_marks.c). THeap::heap_free then goes on as in any build.
+void preburst_pool_bad_free(const void* pool, const void* block);
+// The bad frees so far.
+uint32_t preburst_pool_bad_frees(void);
+// Whether a bad free makes its report, as it does from the start, or is only counted: tests/game_heap.cpp's, whose
+// bad frees are meant.
+void preburst_pool_report_bad_frees(int report);
+#else
+#define PREBURST_POOL_HEADERS
+#endif
+
 // --- The models (seam/models.cpp) ---------------------------------------------------------------------------------
 
 // The compiled models bound to the addresses the game loads them at (step 17c; docs/architecture.md, The models). Each

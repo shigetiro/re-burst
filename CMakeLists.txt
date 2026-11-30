@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 1ca57250d75e591e8feb2b98a32cf5011176d4bf
+    GIT_TAG a33c41efd5d9032921e81a4b715c0fb0f6e56acb
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -103,7 +103,7 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
-            seam/lights.c seam/strip.cpp)
+            seam/lights.c seam/strip.cpp seam/pool_marks.c)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 
@@ -632,7 +632,7 @@ add_library(preburst_net_units OBJECT)
 sonar_decomp_add_units(preburst_net_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_NET_UNITS})
 preburst_port_includes(preburst_net_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_net_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
-add_executable(preburst_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c)
+add_executable(preburst_net tests/net_calls.cpp tests/net_rest_of_game.cpp seam/msl_ctype.c seam/pool_marks.c)
 preburst_port_includes(preburst_net)
 target_link_libraries(preburst_net PRIVATE preburst_net_units sonar::legacy sonar::kit_dolphin_sdk sonar::kit_avetcp)
 add_test(NAME preburst_net COMMAND preburst_net)

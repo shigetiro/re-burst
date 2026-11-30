@@ -74,7 +74,9 @@ compiler's `build/`.
 runs each test on it, going on past each report. It finds by class what the console let pass and the host does not:
 
 - a read or write past a block, as where the game sizes a buffer in the console's bytes for records the host lays out
-  larger (sonarlib's SDK kit poisons the bytes of its heaps that no block was asked for);
+  larger (sonarlib's SDK kit poisons the bytes of its heaps that no block was asked for, and `THeap`'s overrides
+  those of the game's pools, so a read of a freed object or past one into the next is a use-after-poison at its
+  line, and a free of what is no live block one at `seam/pool_marks.c` under its caller);
 - a float converted to an integer it does not fit, a division by zero and a shift by the width or more, which the
   console's CPU gave values for and the host's gives others or stops at;
 - an index past the end of an array;
