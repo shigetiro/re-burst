@@ -1,23 +1,23 @@
-// The whole game in one program: its units with the port's overrides, the seams, its math library and sonarlib's
-// kits, linked with every name defined. Run alone, it checks that much and that the game's static constructors run, as
-// they will before the port's entry (preburst_link); main calls nothing of the game's and only keeps its entry,
+// The whole game in one program: its units with the port's overrides, the seams, its math library and sonarlib's kits,
+// linked with every name defined. Run alone, it checks that much and that the game's static constructors run, as they
+// will before the port's entry (preburst_link); main calls nothing of the game's and only keeps its entry,
 // preburst_game_main, in the program. With a check's name, it runs that check of the game's own functions, which need
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, preburst_byte_order), formats (tests/game_formats.cpp,
 // preburst_formats), order (tests/game_order.cpp, preburst_order), heap, the game's operator new and delete on the heap
-// seam (tests/game_heap.cpp, preburst_heap), adx and adx_disc (tests/game_adx.cpp, preburst_adx and preburst_adx_disc),
-// prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc, ninja_shapes_disc,
-// ninja_afs_disc, ninja_parts_disc and ninja_objects_disc (tests/game_ninja.cpp, preburst_ninja_bml_disc,
-// preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and preburst_ninja_objects_disc),
-// scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows (tests/game_sets.cpp,
-// preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
-// (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files),
-// table_files (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files),
-// integrity (tests/game_integrity.cpp, preburst_integrity) and bind_unbind (tests/game_models.cpp,
-// preburst_bind_unbind), which are given the package's path; the checks named
-// _disc, scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the
-// player's disc folder; and the scene's views
-// (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus,
-// view_no_empty and view_hud_anchors (preburst_view_*).
+// seam (tests/game_heap.cpp, preburst_heap), card_serial, the card's serial number in the system file on cards the test
+// makes in memory (tests/game_card.cpp, preburst_card_serial), adx and adx_disc (tests/game_adx.cpp, preburst_adx and
+// preburst_adx_disc), prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc,
+// ninja_shapes_disc, ninja_afs_disc, ninja_parts_disc and ninja_objects_disc (tests/game_ninja.cpp,
+// preburst_ninja_bml_disc, preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and
+// preburst_ninja_objects_disc), scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows
+// (tests/game_sets.cpp, preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
+// (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files), table_files
+// (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files), integrity
+// (tests/game_integrity.cpp, preburst_integrity) and bind_unbind (tests/game_models.cpp, preburst_bind_unbind), which
+// are given the package's path; the checks named _disc, scene_files, set_rows, area_scripts, motion_files, item_files,
+// table_files and word_files are given the player's disc folder; and the scene's views (tests/game_view.cpp):
+// view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and
+// view_hud_anchors (preburst_view_*).
 #include "types.h"
 
 #include <cstdio>
@@ -35,6 +35,7 @@ int preburst_check_byte_order();
 int preburst_check_formats();
 int preburst_check_order();
 int preburst_check_heap();
+int preburst_check_card_serial();
 int preburst_check_adx();
 int preburst_check_adx_disc(const char* dir);
 int preburst_check_prs();
@@ -74,6 +75,8 @@ int main(int argc, char** argv) {
         return preburst_check_order();
     if (std::strcmp(argv[1], "heap") == 0)
         return preburst_check_heap();
+    if (std::strcmp(argv[1], "card_serial") == 0)
+        return preburst_check_card_serial();
     if (std::strcmp(argv[1], "adx") == 0)
         return preburst_check_adx();
     if (std::strcmp(argv[1], "prs") == 0)

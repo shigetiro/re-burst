@@ -345,10 +345,11 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # it starts; its functions whose results depend on the CPU's byte order give the console's (tests/game_byte_order.cpp);
 # those that format numbers through the host's C library give MSL's text (tests/game_formats.cpp); its expressions whose
 # order C leaves open take the console's (tests/game_order.cpp); its operator new and delete take each block from the
-# heap the seam picks and give it back there (tests/game_heap.cpp); CRI's ADX middleware reads ADX streams and ACX
-# tables, big-endian, as the console did (tests/game_adx.cpp); and the game's PRS decoder, through the window the port
-# gives each thread, reads what formats/prs reads and writes (tests/game_prs.cpp). Each checks streams written by the
-# test, and with the player's disc in decomp/orig/GPOE8P, the disc's own files, read through formats/disc
+# heap the seam picks and give it back there (tests/game_heap.cpp); the system file keeps the card's serial number as
+# the console's bytes, on cards the test makes in memory (tests/game_card.cpp); CRI's ADX middleware reads ADX streams
+# and ACX tables, big-endian, as the console did (tests/game_adx.cpp); and the game's PRS decoder, through the window
+# the port gives each thread, reads what formats/prs reads and writes (tests/game_prs.cpp). Each checks streams written
+# by the test, and with the player's disc in decomp/orig/GPOE8P, the disc's own files, read through formats/disc
 # (tests/disc_image.cpp): three for ADX (preburst_adx_disc) and all 53 PRS files (preburst_prs_disc), each skipped
 # without it. With the disc too, the game's two Ninja relocators, with the port's overrides, read each BML the importer
 # converts as the console's bytes read (tests/game_ninja.cpp, preburst_ninja_bml_disc), and relocate_data_block_pointers
@@ -377,7 +378,8 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # draws' (tests/game_view.cpp, preburst_view_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
-               tests/game_heap.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp tests/game_scene.cpp
+               tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
+               tests/game_scene.cpp
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/disc_image.cpp)
@@ -393,6 +395,7 @@ add_test(NAME preburst_byte_order COMMAND preburst_game_test byte_order)
 add_test(NAME preburst_formats COMMAND preburst_game_test formats)
 add_test(NAME preburst_order COMMAND preburst_game_test order)
 add_test(NAME preburst_heap COMMAND preburst_game_test heap)
+add_test(NAME preburst_card_serial COMMAND preburst_game_test card_serial)
 add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)

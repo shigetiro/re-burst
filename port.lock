@@ -358,6 +358,19 @@
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
+      "address": ".text:0x802012AC",
+      "begin": 95143,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 95826,
+      "file": "override/TAdSinglePlyChrSelectGC_reset_save_header.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "reset_save_header__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "a855a428db833328936ba91f746bb96635aa34dc27e341c0a869369876d7b826",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
       "address": ".text:0x80200A44",
       "begin": 84729,
       "blob": "1909030b60bc322d199763c09038756259ad6762",
@@ -1487,6 +1500,32 @@
       "symbol": "bswap_u32_in_place__FPUl",
       "text_sha256": "cd5aadbbd55450b69d74a9158e2b14308990e7e095fca651b4327650ed4a0adc",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x801FD770",
+      "begin": 35028,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 35547,
+      "file": "override/check_slot_a_card_save.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "check_slot_a_card_save__Fv",
+      "text_sha256": "3a212397610f9b3d187eaad7193edd3811675900791b2eaa13bfa823f2e16cc1",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801FD814",
+      "begin": 35549,
+      "blob": "1909030b60bc322d199763c09038756259ad6762",
+      "end": 36104,
+      "file": "override/check_slot_b_card_save.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "check_slot_b_card_save__Fv",
+      "text_sha256": "2d12f7c8dc64a275e81853172227c8c2592e84770385f36045af1e7b212347eb",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
       "address": ".text:0x803D7FE0",
