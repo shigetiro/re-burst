@@ -540,6 +540,45 @@
       "unit": "psov3/pso/boss/volopt/TBoss3VoloptP02"
     },
     {
+      "address": ".text:0x8004BD58",
+      "begin": 21076,
+      "blob": "bc97895abbdc6c10a21f7f2e0cdbb6e3b67f1ca9",
+      "end": 22954,
+      "file": "override/TBoss4DarkFalz_TBoss4DarkFalz.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/darkfalz/TBoss4DarkFalz.cpp",
+      "symbol": "__ct__14TBoss4DarkFalzFP7TObjectP14EnemyPlacement",
+      "text_sha256": "525fded9c4203b0e31537922eb86a576fc64eb5942073d0ffa475a218d02ffc8",
+      "unit": "psov3/pso/boss/darkfalz/TBoss4DarkFalz"
+    },
+    {
+      "address": ".text:0x8005294C",
+      "begin": 32845,
+      "blob": "4855d62d49a44dde34eb53eb60315a437d8a0b51",
+      "end": 34162,
+      "file": "override/TBoss4Type1_update_tech_charge.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/darkfalz/TBoss4Type1.cpp",
+      "symbol": "update_tech_charge__11TBoss4Type1Fv",
+      "text_sha256": "917bae4a1d634479f69f7cdd36f97ff718b0eadd34403667b0b2cb056bf204e0",
+      "unit": "psov3/pso/boss/darkfalz/TBoss4Type1"
+    },
+    {
+      "address": ".text:0x80055F5C",
+      "begin": 23256,
+      "blob": "2a88e9b0f5ce7bb76c7dcd6179e9c82933749cc8",
+      "end": 26060,
+      "file": "override/TBoss4Type2_beam_update.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/darkfalz/TBoss4Zanzo.cpp",
+      "symbol": "beam_update__11TBoss4Type2Fv",
+      "text_sha256": "36a537e2150c0615bf8c32b271a3dca74ff79e8ac46b5108d7942117d1b6c62d",
+      "unit": "psov3/pso/boss/darkfalz/TBoss4Zanzo"
+    },
+    {
       "address": ".text:0x8005A4E0",
       "begin": 18242,
       "blob": "d8c4476268d3c05f8793a8a6e8a18385e6c2ca08",
@@ -551,6 +590,19 @@
       "symbol": "copy_pair__11TBoss4Type3FPv",
       "text_sha256": "5ab9fd23b7b38c1e3c0627289c07443cfbddd4b9fe7207dfde42079f65caf927",
       "unit": "psov3/pso/boss/darkfalz/TBoss4Type3"
+    },
+    {
+      "address": ".text:0x8032E770",
+      "begin": 28208,
+      "blob": "f6e5d7f3687181bb812ae3527de06fb58ab73095",
+      "end": 28533,
+      "file": "override/TBoss6Mag_destroy_part_object.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/olgaflow/TBoss6Mag.cpp",
+      "symbol": "destroy_part_object__9TBoss6MagFl",
+      "text_sha256": "1a2cde54ca47e4db56f91cf13ffa30e5301e0b3cdae37aecfcbd0124850039f8",
+      "unit": "psov3/pso/boss/olgaflow/TBoss6Mag"
     },
     {
       "address": ".text:0x803205C4",
@@ -683,6 +735,19 @@
       "unit": "psov3/pso/render/TDLGraph"
     },
     {
+      "address": ".text:0x800D8314",
+      "begin": 1040,
+      "blob": "9453bc9b8d5fd8ff00cf60c82a388ca051845b05",
+      "end": 4581,
+      "file": "override/TDeadSpot_TDeadSpot.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/TDeadSpot.cpp",
+      "symbol": "__ct__9TDeadSpotFP7TObjectPC3VecP11NJS_TEXLISTllf",
+      "text_sha256": "5e272af4f74b6a08b0edfa3703f4d6cf77410f2c9bac1f5c27617097858f6588",
+      "unit": "psov3/pso/object/TDeadSpot"
+    },
+    {
       "address": ".text:0x800F8534",
       "begin": 3132,
       "blob": "9fe28b38568d16e68fb61276ab812dd74c513a5a",
@@ -720,6 +785,32 @@
       "symbol": "draw_segment__15TEffStarLight2DFP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexl",
       "text_sha256": "d0a08ad14a634607b222d6a105dd5d3fb6a20da6f016f1952bb3b325d5c33b5b",
       "unit": "psov3/pso/effect/TEffStarLight2D"
+    },
+    {
+      "address": ".text:0x800FC858",
+      "begin": 3997,
+      "blob": "1c178d830a7d17357e6c6d559f468dc7ed9fc957",
+      "end": 4591,
+      "file": "override/TFontSmallHelp_TFontSmallHelp.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/font/TFontSmallHelp.cpp",
+      "symbol": "__ct__14TFontSmallHelpFUlUllPCc",
+      "text_sha256": "b2ff6914b27080d098b2fb351bd049080f1df4feb811b90060a4821446431bbf",
+      "unit": "psov3/pso/ui/font/TFontSmallHelp"
+    },
+    {
+      "address": ".text:0x800FC760",
+      "begin": 3443,
+      "blob": "1c178d830a7d17357e6c6d559f468dc7ed9fc957",
+      "end": 3957,
+      "file": "override/TFontSmallHelp_run_task.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/font/TFontSmallHelp.cpp",
+      "symbol": "run_task__14TFontSmallHelpFv",
+      "text_sha256": "6dbdde051b5268badad4aa05afa279440e88809a07ce469250922d4be1f4ec2d",
+      "unit": "psov3/pso/ui/font/TFontSmallHelp"
     },
     {
       "address": ".text:0x80141140",
@@ -824,6 +915,19 @@
       "symbol": "run_task__18TItemModelLoadTaskFv",
       "text_sha256": "a365883c51749a59a0f045dffd28696c87aa58f426d7676e7a84b56207f2f640",
       "unit": "psov3/pso/item/TItemLoad"
+    },
+    {
+      "address": ".text:0x8011B704",
+      "begin": 7869,
+      "blob": "007bcf021a1cb8a098b51d9299c735fa17d384fe",
+      "end": 8323,
+      "file": "override/TItemShootParticle_spawn_slot_emitter.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/weapon/shoot/TItemShoot.cpp",
+      "symbol": "spawn_slot_emitter__18TItemShootParticleFll",
+      "text_sha256": "0be6d702a8caaf985c0bb42ac352e6cfb1a3eb50846883777e543a131c44e2dc",
+      "unit": "psov3/pso/weapon/shoot/TItemShoot"
     },
     {
       "address": ".text:0x80120C5C",
@@ -1008,6 +1112,32 @@
       "unit": "psov3/pso/system/movie/TMovie"
     },
     {
+      "address": ".text:0x80157AD8",
+      "begin": 8640,
+      "blob": "64fb23fc8b8cd643e715f1fa9548de66a0ddaf24",
+      "end": 9097,
+      "file": "override/TOAttackableCol_TOAttackableCol.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/collision/TOAttackableCol.cpp",
+      "symbol": "__ct__15TOAttackableColFP13ObjectSetData",
+      "text_sha256": "d984062b135dda284fed8a1463c7055f0dd1ec4343109540713432046a2cd20f",
+      "unit": "psov3/pso/object/collision/TOAttackableCol"
+    },
+    {
+      "address": ".text:0x8017873C",
+      "begin": 1904,
+      "blob": "5545de12aabe7b3638ba0e1bb1dfe4034c6d1b72",
+      "end": 2804,
+      "file": "override/TOSymbolchatColli_init_collision_params.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/collision/TOSymbolchatColli.cpp",
+      "symbol": "init_collision_params__17TOSymbolchatColliFv",
+      "text_sha256": "b48bdd883541298e9efbf94097c8cd00522e1ab44c2e76ec522b3e6965e59ba5",
+      "unit": "psov3/pso/object/collision/TOSymbolchatColli"
+    },
+    {
       "address": ".text:0x80295A20",
       "begin": 38852,
       "blob": "17c29f99e6e9594c7e11d238bbbaba26a5a70ff6",
@@ -1034,6 +1164,19 @@
       "unit": "psov3/pso/ui/charcreate/TObjCMName"
     },
     {
+      "address": ".text:0x80019038",
+      "begin": 11485,
+      "blob": "5cd4e156884dc86e8f9c3759f964eda200890ce2",
+      "end": 13128,
+      "file": "override/TObjChara_TObjChara.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/base/TObjChara.cpp",
+      "symbol": "__ct__9TObjCharaFP7TObject",
+      "text_sha256": "d649c236ebf9f8d831477e0e7e9ec42aed522762e10605b0e8011c1481c50fab",
+      "unit": "psov3/pso/object/base/TObjChara"
+    },
+    {
       "address": ".text:0x8018EA2C",
       "begin": 7928,
       "blob": "0ef173447184a7cb39209a8389c7c994c4dc33f0",
@@ -1045,6 +1188,19 @@
       "symbol": "is_visible__8TObjDoorFff",
       "text_sha256": "f9dec475c8a5274fb69d8461cd2c556f0c3d7be51ca6846031f37bcc66c6f121",
       "unit": "psov3/pso/object/door/TObjDoor"
+    },
+    {
+      "address": ".text:0x800D00F0",
+      "begin": 56315,
+      "blob": "e500705c744ae798bf954e460049f301c7f2dc55",
+      "end": 57028,
+      "file": "override/TObjEneBm5GibonU_alerted_state.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/gibon/TObjEneBm5GibonU.cpp",
+      "symbol": "alerted_state__16TObjEneBm5GibonUFl",
+      "text_sha256": "93a357830d07afaabf810b9d7e1a6fa42fed3e811ef4a8f8076a48f5e8cf1f07",
+      "unit": "psov3/pso/enemy/gibon/TObjEneBm5GibonU"
     },
     {
       "address": ".text:0x80362638",
@@ -1619,6 +1775,19 @@
       "unit": "psov3/pso/ui/window/TWindowPartyStatus"
     },
     {
+      "address": ".text:0x8026D000",
+      "begin": 2088,
+      "blob": "668d667db2ea682717f836c5f87d3966f9aaf3a9",
+      "end": 2886,
+      "file": "override/TWindowQuantity_TWindowQuantity.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowQuantity.cpp",
+      "symbol": "__ct__15TWindowQuantityFl",
+      "text_sha256": "0541c69d2c073c9163c7f26d4fe6a1041d9254f2e7d791f2989cc450c6addd32",
+      "unit": "psov3/pso/ui/window/TWindowQuantity"
+    },
+    {
       "address": ".text:0x80270514",
       "begin": 14110,
       "blob": "4e3a147c583fa8a524ab2e46684e112e508127bf",
@@ -1825,6 +1994,19 @@
       "symbol": "apply_rel_relocations__FP12TRelDataFile",
       "text_sha256": "fd25e6b990ab8ca64db5d2a6ede527de5d62d9e58f8b8fc04265bb6a61e00646",
       "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
+      "address": ".text:0x80054DA8",
+      "begin": 8960,
+      "blob": "4855d62d49a44dde34eb53eb60315a437d8a0b51",
+      "end": 10399,
+      "file": "override/apply_tenchu_hits.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/darkfalz/TBoss4Type1.cpp",
+      "symbol": "apply_tenchu_hits__FP7TObject",
+      "text_sha256": "f67c17e8ede4b4a06aa7238a3a99ceb57dfdcd550cd7a28aa85cd183654516af",
+      "unit": "psov3/pso/boss/darkfalz/TBoss4Type1"
     },
     {
       "address": ".text:0x8020E08C",
@@ -3114,6 +3296,19 @@
       "unit": "psov3/pso/audio/SoundControlState"
     },
     {
+      "address": ".text:0x803D9E38",
+      "begin": 5316,
+      "blob": "ed4b21ec7a7d9716f9d79c64cea228060804c683",
+      "end": 7374,
+      "file": "override/resolve_texlist_entry.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/MatrixStack.cpp",
+      "symbol": "resolve_texlist_entry__FPlUlPlPUl",
+      "text_sha256": "371a7a3b31ea9182bb1ae6154cffc9c44c4f16b00c9d62cf69363eb55c5eadb7",
+      "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
       "address": ".text:0x80141A30",
       "begin": 6171,
       "blob": "27a1135b4a7d97e79663b851ab21448e59f14dd9",
@@ -3125,6 +3320,19 @@
       "symbol": "restore_saved_depth_alpha_state__Fv",
       "text_sha256": "a00b43d8482ecd07d59c1493b91c45db94e1f771e241b7e4d32ad76f40133498",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x8012C384",
+      "begin": 975,
+      "blob": "d6b39540cb2cbfe8bb8b006ac2226ee42832f905",
+      "end": 1283,
+      "file": "override/rocket_punch_target_impact.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/weapon/TItemWeaponRocketPunch.cpp",
+      "symbol": "rocket_punch_target_impact__FlUlUll",
+      "text_sha256": "8e79c845e199733966a61853224872bc5052702034663e07a6ebde7b5780cc17",
+      "unit": "psov3/pso/weapon/TItemWeaponRocketPunch"
     },
     {
       "address": ".text:0x803E1CC4",
