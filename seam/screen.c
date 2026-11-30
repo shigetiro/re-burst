@@ -72,15 +72,20 @@ void preburst_draw_blend(int32_t mode, int32_t source, int32_t destination, int3
     state.blend_source = (uint8_t)source;
     state.blend_destination = (uint8_t)destination;
     state.logic_op = (uint8_t)logic_op;
+    preburst_gx_census_blend(mode, source, destination, logic_op, NULL);
 }
 
 void preburst_draw_depth(int32_t test, int32_t compare, int32_t write) {
     state.depth_test = test != 0;
     state.depth_compare = (uint8_t)compare;
     state.depth_write = write != 0;
+    preburst_gx_census_depth(test, compare, write, NULL);
 }
 
-void preburst_draw_early_depth(int32_t early) { state.early_depth = early != 0; }
+void preburst_draw_early_depth(int32_t early) {
+    state.early_depth = early != 0;
+    preburst_gx_census_early_depth(early, NULL);
+}
 
 void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
                                  int32_t reference1) {
@@ -89,36 +94,45 @@ void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t o
     state.alpha_op = (uint8_t)op;
     state.alpha_compare[1] = (uint8_t)compare1;
     state.alpha_reference[1] = (uint8_t)reference1;
+    preburst_gx_census_alpha_compare(compare0, reference0, op, compare1, reference1, NULL);
 }
 
-void preburst_draw_cull(int32_t mode) { state.cull = (uint8_t)mode; }
+void preburst_draw_cull(int32_t mode) {
+    state.cull = (uint8_t)mode;
+    preburst_gx_census_cull(mode, NULL);
+}
 
 // The scene's view holds the viewport, scissor, scissor offset and projection too: it syncs before each changes.
 
 void preburst_draw_viewport(float left, float top, float width, float height, float near_z, float far_z) {
     preburst_view_sync();
     state.viewport = (sl_viewport){left, top, width, height, near_z, far_z};
+    preburst_gx_census_viewport((const float[6]){left, top, width, height, near_z, far_z}, NULL);
 }
 
 void preburst_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height) {
     preburst_view_sync();
     state.scissor = (sl_rect){(int32_t)left, (int32_t)top, width, height};
+    preburst_gx_census_scissor(left, top, width, height, NULL);
 }
 
 void preburst_draw_scissor_offset(int32_t x, int32_t y) {
     preburst_view_sync();
     state.scissor_offset_x = x;
     state.scissor_offset_y = y;
+    preburst_gx_census_scissor_offset(x, y, NULL);
 }
 
 void preburst_draw_position_matrix(const float matrix[3][4]) {
     memcpy(state.position.m, matrix, sizeof state.position.m);
+    preburst_gx_census_position(matrix, 0, NULL);
 }
 
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     preburst_view_sync();
     memcpy(state.projection.m, matrix, sizeof state.projection.m);
     state.orthographic = orthographic != 0;
+    preburst_gx_census_projection(matrix, orthographic, NULL);
 }
 
 // The game's one-stage setups (set_tev_stage_mode(1), set_tev_passclr) set one TEV stage on the console.
@@ -217,6 +231,7 @@ void preburst_screen_end(void) {
     sl_frame* frame = preburst_frame_open();
     if (count == 0 || frame == NULL)
         return;
+    preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     if (!made()) {
         dropped++;
         return;
@@ -244,6 +259,8 @@ sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint6
     const int primitive = primitive_of(gx_primitive);
     if (frame == NULL || primitive < 0 || !made())
         return SL_ERROR_INVALID_ARGUMENT;
+    // The view's viewport, scissor, offset and projection, read by preburst_view_draw, and the rest of the state.
+    preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     *untextured_out = !bind_texture();
     const sl_ninja_screen_world world = {SL_SIZE(sl_ninja_screen_world), .view = camera, .id = id,
                                          .line_width = line_width, .cls = SL_DRAW_CLASS_EFFECT};

@@ -56,6 +56,8 @@ static struct {
 static uint64_t draws;
 // GXInit's lights, channels and fog (The lights, the channels' colors and the fog, below).
 static void lighting_init(void);
+// The stub's caller, for the census of GX's state (preburst_gx_census_*).
+#define PREBURST_GX_CALLER __builtin_return_address(0)
 
 // --- The render modes ---------------------------------------------------------------------------------------------
 
@@ -283,6 +285,7 @@ void preburst_gx_set_tev_stages(int32_t count) { tev_stages = count; }
 
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
     PREBURST_GX_STUB();
+    preburst_gx_census_projection((const float (*)[4])m, type == GX_ORTHOGRAPHIC, PREBURST_GX_CALLER);
     state.projection[0] = (f32)type;
     state.projection[1] = m[0][0];
     state.projection[2] = type == GX_ORTHOGRAPHIC ? m[0][3] : m[0][2];
@@ -297,8 +300,7 @@ void GXGetProjectionv(f32* p) {
         p[i] = state.projection[i];
 }
 
-void GXSetViewportJitter(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field) {
-    PREBURST_GX_STUB();
+static void set_viewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field, const void* caller) {
     // The lower field's half line, which the SDK keeps.
     if (field == 0)
         top -= 0.5f;
@@ -308,10 +310,17 @@ void GXSetViewportJitter(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz,
     state.viewport[3] = ht;
     state.viewport[4] = nearz;
     state.viewport[5] = farz;
+    preburst_gx_census_viewport(state.viewport, caller);
+}
+
+void GXSetViewportJitter(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field) {
+    PREBURST_GX_STUB();
+    set_viewport(left, top, wd, ht, nearz, farz, field, PREBURST_GX_CALLER);
 }
 
 void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
-    GXSetViewportJitter(left, top, wd, ht, nearz, farz, 1);
+    PREBURST_GX_STUB();
+    set_viewport(left, top, wd, ht, nearz, farz, 1, PREBURST_GX_CALLER);
 }
 
 void GXGetViewportv(f32* vp) {
@@ -538,6 +547,7 @@ const preburst_gx_light* preburst_gx_light_slot(uint32_t slot) { return slot < 8
 void preburst_gx_lights_drawn(void) { lighting.lights_drawn++; }
 
 void preburst_gx_frame_end(void) {
+    preburst_gx_census_frame_end();
     const uint64_t now = drawn();
     for (u32 i = 0; i < 8; i++) {
         uint32_t values = lighting.values[i];
@@ -770,8 +780,8 @@ void GXLoadNrmMtxImm(f32 mtx[3][4], u32 id) {
     PREBURST_GX_STUB();
 }
 void GXLoadPosMtxImm(f32 mtx[3][4], u32 id) {
-    (void)mtx, (void)id;
     PREBURST_GX_STUB();
+    preburst_gx_census_position((const float (*)[4])mtx, id, PREBURST_GX_CALLER);
 }
 // Kept for the Ginja draws (preburst_gx_texture_matrices), not a stub.
 void GXLoadTexMtxImm(f32 mtx[][4], u32 id, GXTexMtxType type) {
@@ -795,16 +805,16 @@ void GXLoadTlut(GXTlutObj* obj, u32 idx) {
 }
 void GXPixModeSync(void) { PREBURST_GX_STUB(); }
 void GXSetAlphaCompare(GXCompare comp0, u8 ref0, GXAlphaOp op, GXCompare comp1, u8 ref1) {
-    (void)comp0, (void)ref0, (void)op, (void)comp1, (void)ref1;
     PREBURST_GX_STUB();
+    preburst_gx_census_alpha_compare(comp0, ref0, op, comp1, ref1, PREBURST_GX_CALLER);
 }
 void GXSetArray(GXAttr attr, const void* data, u8 stride) {
     (void)attr, (void)data, (void)stride;
     PREBURST_GX_STUB();
 }
 void GXSetBlendMode(GXBlendMode type, GXBlendFactor src_factor, GXBlendFactor dst_factor, GXLogicOp op) {
-    (void)type, (void)src_factor, (void)dst_factor, (void)op;
     PREBURST_GX_STUB();
+    preburst_gx_census_blend(type, src_factor, dst_factor, op, PREBURST_GX_CALLER);
 }
 void GXSetChanCtrl(GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorSrc mat_src, u32 light_mask,
                    GXDiffuseFn diff_fn, GXAttnFn attn_fn) {
@@ -812,20 +822,20 @@ void GXSetChanCtrl(GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorS
     PREBURST_GX_STUB();
 }
 void GXSetColorUpdate(GXBool update_enable) {
-    (void)update_enable;
     PREBURST_GX_STUB();
+    preburst_gx_census_color_update(update_enable, PREBURST_GX_CALLER);
 }
 void GXSetCopyFilter(GXBool aa, const u8 sample_pattern[12][2], GXBool vf, const u8 vfilter[7]) {
     (void)aa, (void)sample_pattern, (void)vf, (void)vfilter;
     PREBURST_GX_STUB();
 }
 void GXSetCullMode(GXCullMode mode) {
-    (void)mode;
     PREBURST_GX_STUB();
+    preburst_gx_census_cull(mode, PREBURST_GX_CALLER);
 }
 void GXSetCurrentMtx(u32 id) {
-    (void)id;
     PREBURST_GX_STUB();
+    preburst_gx_census_current(id, PREBURST_GX_CALLER);
 }
 void GXSetDispCopyDst(u16 wd, u16 ht) {
     (void)wd, (void)ht;
@@ -870,12 +880,12 @@ void GXSetPixelFmt(GXPixelFmt pix_fmt, GXZFmt16 z_fmt) {
     PREBURST_GX_STUB();
 }
 void GXSetScissor(u32 left, u32 top, u32 wd, u32 ht) {
-    (void)left, (void)top, (void)wd, (void)ht;
     PREBURST_GX_STUB();
+    preburst_gx_census_scissor(left, top, wd, ht, PREBURST_GX_CALLER);
 }
 void GXSetScissorBoxOffset(s32 x_off, s32 y_off) {
-    (void)x_off, (void)y_off;
     PREBURST_GX_STUB();
+    preburst_gx_census_scissor_offset(x_off, y_off, PREBURST_GX_CALLER);
 }
 void GXSetTevColorIn(GXTevStageID stage, GXTevColorArg a, GXTevColorArg b, GXTevColorArg c, GXTevColorArg d) {
     (void)stage, (void)a, (void)b, (void)c, (void)d;
@@ -934,10 +944,10 @@ void GXSetVtxDesc(GXAttr attr, GXAttrType type) {
     PREBURST_GX_STUB();
 }
 void GXSetZCompLoc(GXBool before_tex) {
-    (void)before_tex;
     PREBURST_GX_STUB();
+    preburst_gx_census_early_depth(before_tex, PREBURST_GX_CALLER);
 }
 void GXSetZMode(GXBool compare_enable, GXCompare func, GXBool update_enable) {
-    (void)compare_enable, (void)func, (void)update_enable;
     PREBURST_GX_STUB();
+    preburst_gx_census_depth(compare_enable, func, update_enable, PREBURST_GX_CALLER);
 }

@@ -1193,6 +1193,45 @@
       "unit": "psov3/pso/quest/TQuestVmDownLoadServer"
     },
     {
+      "address": ".text:0x801F9178",
+      "begin": 44366,
+      "blob": "94455bb909b56e2c031425a119ada920092dc2ba",
+      "end": 44761,
+      "file": "override/TRaderMapCore_configure_viewport.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "configure_viewport__13TRaderMapCoreFPC23RadarViewportParameters",
+      "text_sha256": "7e98e9d02a795e250dcd560a8a6afeefda0d1cd6e8399956946e1e9a81f24cdb",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x801F9228",
+      "begin": 43995,
+      "blob": "94455bb909b56e2c031425a119ada920092dc2ba",
+      "end": 44364,
+      "file": "override/TRaderMapCore_set_view_scissor.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "set_view_scissor__13TRaderMapCoreFiPC16RadarScissorRect",
+      "text_sha256": "ff7842c0457c5a15b5e6346e374804183c3f7a936d72e51f2a2c17a0f922ac77",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x801FA964",
+      "begin": 21380,
+      "blob": "94455bb909b56e2c031425a119ada920092dc2ba",
+      "end": 21670,
+      "file": "override/TRaderMapCore_setup_view.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "setup_view__13TRaderMapCoreFl",
+      "text_sha256": "748a6167976af8c07b4ff6c6d642ee6422f769372588f7ddb399ed16664852e1",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
       "address": ".text:0x80078D24",
       "begin": 6527,
       "blob": "7a032163b16f81e8bff15da85f82b21f3cccaf0e",

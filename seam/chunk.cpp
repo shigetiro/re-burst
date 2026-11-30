@@ -362,6 +362,7 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
         counts.repeats++;
         return 1;
     }
+    preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     if (o.segment_count == 0 || !same_state(o.segments[o.segment_count - 1].state, *state) ||
         o.segments[o.segment_count - 1].cull != cull) {
@@ -513,6 +514,7 @@ sl_mat34 environment_of(const sl_mat34& m) {
 // The leaves the queue holds, or a leaf drawn at once, into a run of the state they are drawn in: the last run, when
 // the state and GX's cull are its, else a new one.
 void ginja_assign(Open& o, const preburst_ginja_state& state) {
+    preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     if (o.segment_count == 0 || !same_ginja(o.ginja_segments[o.segment_count - 1].state, state) ||
         o.ginja_segments[o.segment_count - 1].cull != cull) {
@@ -543,6 +545,9 @@ sl_ninja_ginja_state ginja_start(const void* list) {
     }
     sl_ninja_ginja_state s = ginja_carried;
     std::memcpy(s.material, carried.material, sizeof s.material);
+    preburst_gx_census_read(
+        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_DEPTH) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_EARLY_DEPTH) |
+        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_BLEND) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_ALPHA));
     const sl_ninja_screen_state* gx = preburst_screen_state();
     s.blend_mode = gx->blend_mode;
     s.blend_source = gx->blend_source;

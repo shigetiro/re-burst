@@ -126,6 +126,59 @@ typedef struct preburst_lights_counts {
 } preburst_lights_counts;
 void preburst_lights_get_counts(preburst_lights_counts* out);
 
+// The census of GX's state (seam/gx_census.c): the calls of GX's stubs of view and draw state that set other state
+// than the draws' state holds (preburst_draw_* below), by caller, and the leaks, a call whose state a draw on the seams
+// read before a setter of the draws' state or a call of the held value set it again, counted once a call. A family's
+// stub hands its call here with its return address, a setter with NULL. GXSetColorUpdate is counted, never pending: no
+// draw on the seams reads it. The game's thread, as every function of the census.
+enum {
+    PREBURST_GX_CENSUS_VIEWPORT,     // GXSetViewport, GXSetViewportJitter
+    PREBURST_GX_CENSUS_SCISSOR,      // GXSetScissor
+    PREBURST_GX_CENSUS_OFFSET,       // GXSetScissorBoxOffset
+    PREBURST_GX_CENSUS_PROJECTION,   // GXSetProjection
+    PREBURST_GX_CENSUS_POSITION,     // GXLoadPosMtxImm into the current matrix, GXSetCurrentMtx
+    PREBURST_GX_CENSUS_DEPTH,        // GXSetZMode
+    PREBURST_GX_CENSUS_EARLY_DEPTH,  // GXSetZCompLoc
+    PREBURST_GX_CENSUS_BLEND,        // GXSetBlendMode
+    PREBURST_GX_CENSUS_ALPHA,        // GXSetAlphaCompare
+    PREBURST_GX_CENSUS_CULL,         // GXSetCullMode
+    PREBURST_GX_CENSUS_COLOR_UPDATE, // GXSetColorUpdate
+    PREBURST_GX_CENSUS_FAMILIES
+};
+typedef struct preburst_gx_census_counts {
+    uint64_t calls[PREBURST_GX_CENSUS_FAMILIES];   // the stubs' calls
+    uint64_t changes[PREBURST_GX_CENSUS_FAMILIES]; // those of another value than the draws' state held
+    uint64_t leaks[PREBURST_GX_CENSUS_FAMILIES];   // those a draw on the seams read
+} preburst_gx_census_counts;
+void preburst_gx_census_viewport(const float viewport[6], const void* caller);
+void preburst_gx_census_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height, const void* caller);
+void preburst_gx_census_scissor_offset(int32_t x, int32_t y, const void* caller);
+void preburst_gx_census_projection(const float matrix[4][4], int32_t orthographic, const void* caller);
+// GXLoadPosMtxImm's into id; a setter's (caller NULL) loads id 0 and makes it current.
+void preburst_gx_census_position(const float matrix[3][4], uint32_t id, const void* caller);
+void preburst_gx_census_current(uint32_t id, const void* caller);
+void preburst_gx_census_depth(int32_t test, int32_t compare, int32_t write, const void* caller);
+void preburst_gx_census_early_depth(int32_t early, const void* caller);
+void preburst_gx_census_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op, const void* caller);
+void preburst_gx_census_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
+                                      int32_t reference1, const void* caller);
+void preburst_gx_census_cull(int32_t mode, const void* caller);
+void preburst_gx_census_color_update(int32_t on, const void* caller);
+// A draw on the seams reads the families of mask, bits 1 << PREBURST_GX_CENSUS_*; PREBURST_GX_CENSUS_DRAWN, every
+// family but the color update.
+#define PREBURST_GX_CENSUS_BIT(family) (1u << (family))
+#define PREBURST_GX_CENSUS_DRAWN (PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_COLOR_UPDATE) - 1u)
+void preburst_gx_census_read(uint32_t mask);
+// The frame ends (preburst_gx_frame_end): the frames the callers were first and last seen in.
+void preburst_gx_census_frame_end(void);
+void preburst_gx_census_get_counts(preburst_gx_census_counts* out);
+// A family's name, NULL past the last.
+const char* preburst_gx_census_family(uint32_t family);
+// Prints a "preburst_gx_census_caller:" line for each caller and family: the caller as its offset from
+// preburst_gx_census_read, for addr2line, its calls, changes, leaks, the frames it was first and last seen in and, with
+// a leak, " reader <offset>", where a draw on the seams first read one of its calls.
+void preburst_gx_census_print(void);
+
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
 // The GX state the game's draws are drawn in. Each override that substitutes one of the game's GX state calls hands the

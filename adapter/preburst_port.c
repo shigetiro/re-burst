@@ -59,12 +59,16 @@
 // particle <P> trail <T> line <L> fan <F> stubs <S> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
 // as frame meshes, by family, those left on GX's stubs for their two TEV stages, those dropped, those core refused and
 // those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
-// player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). A
-// headless run without --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name>
-// <bytes> <time> <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change
-// as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for
-// an empty card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0,
-// or 1 when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
+// player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then
+// "preburst_gx_census: leaks <L> viewport <calls>/<changes>/<leaks> ...": the census of GX's state stubs by family,
+// the calls of GX's stubs of the family, those that set another value than the draws' state held, and those a draw on
+// the seams read before it was set again, and the leaks of every family together (preburst_seam.h, The census of GX's
+// state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. A headless run without
+// --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time>
+// <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change as the card
+// keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty
+// card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0, or 1
+// when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -282,10 +286,21 @@ static int report(void) {
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
     else
         puts("preburst_player: -");
+    preburst_gx_census_counts census;
+    preburst_gx_census_get_counts(&census);
+    uint64_t leaks = 0;
+    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
+        leaks += census.leaks[f];
+    printf("preburst_gx_census: leaks %" PRIu64, leaks);
+    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
+        printf(" %s %" PRIu64 "/%" PRIu64 "/%" PRIu64, preburst_gx_census_family(f), census.calls[f], census.changes[f],
+               census.leaks[f]);
+    putchar('\n');
     fflush(stdout);
     if (models_report) {
         preburst_models_print();
         preburst_chunk_print();
+        preburst_gx_census_print();
     }
     if (stats.frames_invalid == 0)
         return 0;

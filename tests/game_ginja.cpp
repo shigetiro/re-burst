@@ -6,8 +6,11 @@
 // game's host structures, NJS_OBJECTs whose Ginja models are poisoned bytes, bound to the compile by
 // preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
 // check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable and ginja_lights_fog (preburst_ginja_*).
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog and ginja_radar_view (preburst_ginja_*).
 #include "types.h"
+#include "pso/camera/RadarMapViewState.h"
+#include "pso/camera/TCameraCtrl.h"
+#include "pso/math/AngleLookup.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
 #include "pso/render/GinjaMaterial.h"
@@ -17,9 +20,11 @@
 #include "pso/render/RenderSbssGlobals.h"
 #include "pso/render/SceneFog.h"
 #include "pso/render/gjLight.h"
+#include "pso/render/gjSystem.h"
 #include "pso/render/model_render_state.h"
 #include "pso/system/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/ui/hud/TRaderMapCore.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 
@@ -833,4 +838,111 @@ int preburst_check_ginja_lights_fog() {
                     "the light, unlit and unfogged in the shadow pass\n");
     }
     return finish("ginja_lights_fog", {&t});
+}
+
+// The radar's map and markers, as TRaderMapCore::render draws them in each of its three modes: begin_map_view puts the
+// draws after it in a view of the radar's box, the whole screen's viewport and the box set_view_scissor sets, both
+// placed by the scissor box offset configure_viewport sets, which lands them on radar_backdrop_origin's and
+// radar_backdrop_size's box, where draw_backdrop draws the radar's frame; setup_view puts the draws after it back in
+// the whole screen. A draw before, the marker draw_player_markers draws and a draw after are each in a view of their
+// own, in that order, the radar's in perspective and opened with no clear, so depth is kept as GX keeps it. No call of
+// GX's stubs of view or draw state leaks into a draw (preburst_gx_census_*). The radar's object and the camera's are
+// zeroed storage with the fields these functions read set, as their constructors load the game's files; the angles'
+// table is init_sin_cos_table's, which the boot builds in the game's arena, and the render mode NTSC's, as the boot
+// sets it.
+int preburst_check_ginja_radar_view() {
+    if (!start())
+        return 1;
+    static SinCosPair angles[0x10000];
+    for (int32_t i = 0; i < 0x10000; i++) {
+        const float a = (3.14159203f * (float)(2 * i)) / 65536.0f;
+        angles[i] = SinCosPair{(float)sin(a), (float)cos(a)}; // the console's, as the game's units take them
+    }
+    sin_cos_table = angles;
+    active_gx_render_mode = &GXNtsc480IntDf;
+    scene();
+    Tree t;
+    if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::plain}}, 0x17F0002)) {
+        // The camera setup_view's setup_default_view sets up: ninja_camera's eye along z, looking at the origin.
+        alignas(TCameraCtrl) static unsigned char camera_storage[sizeof(TCameraCtrl)];
+        TCameraCtrl* camera = reinterpret_cast<TCameraCtrl*>(camera_storage);
+        camera->fov = 0x3555; // 75 degrees, as at reset
+        camera_ctrl_instance = camera;
+        ninja_camera = NJS_CAMERA{0.0f, 2.0f, 20.0f, 0.0f, 0.0f, -1.0f, 0, 0x3555, -1.0f, -21000.0f};
+        TCameraCtrl::up_vector = Vec{0.0f, 1.0f, 0.0f};
+        // The radar's overhead cameras, above the origin looking down.
+        for (RadarMapViewState& v : radar_map_view_state)
+            v.camera = NJS_CAMERA{0.0f, 500.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0, 0x3555, -1.0f, -10000.0f};
+        // One player's marker, the tree, at the origin; the other slots empty.
+        alignas(TRaderMapCore) static unsigned char core_storage[sizeof(TRaderMapCore)];
+        TRaderMapCore* core = reinterpret_cast<TRaderMapCore*>(core_storage);
+        for (RadarPlayerMarker& m : core->player_marker_records)
+            m.id = -1;
+        core->player_marker_records[0].id = 0;
+        core->player_marker_records[0].scale = 1.0f;
+        core->player_marker_records[0].color = NJS_ARGB{1.0f, 1.0f, 0.0f, 0.0f};
+        core->player_marker_model = t.root();
+        core->radar_render_flags = 0x800810; // the constructor's
+
+        // radar_backdrop_origin's and radar_backdrop_size's box, and the whole screen's viewport moved as far: by the
+        // radar's centre (radar_map_view_rect_table) less the screen's, (320, 240).
+        struct Box {
+            float x, y;
+            int32_t left, top;
+            uint32_t width, height;
+        };
+        const Box boxes[3] = {{224, -112, 480, 64, 128, 128}, {-64, 112, 32, 288, 448, 128}, {0, 0, 96, 176, 448, 128}};
+        auto viewport_is = [](const sl_viewport& v, float x, float y) {
+            return v.x == x && v.y == y && v.width == 640.0f && v.height == 480.0f && v.min_depth == 0.0f &&
+                   v.max_depth == 1.0f;
+        };
+        auto scissor_is = [](const sl_rect& s, int32_t x, int32_t y, uint32_t w, uint32_t h) {
+            return s.x == x && s.y == y && s.width == w && s.height == h;
+        };
+        for (int mode = 0; mode < 3; mode++) {
+            preburst_gx_census_counts before{}, after{};
+            preburst_gx_census_get_counts(&before);
+            draw_ginja_object(t.root());
+            core->begin_map_view(mode);
+            core->draw_player_markers();
+            core->setup_view(mode);
+            draw_ginja_object(t.root());
+            preburst_gx_census_get_counts(&after);
+            for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
+                if (after.leaks[f] != before.leaks[f]) {
+                    std::printf("mode %d: %" PRIu64 " leaks of GX's %s\n", mode, after.leaks[f] - before.leaks[f],
+                                preburst_gx_census_family(f));
+                    CHECK(after.leaks[f] == before.leaks[f]);
+                }
+            preburst_frame_end();
+            sl_resolved_frame r{};
+            CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
+            CHECK(r.draw_count == 3);
+            if (r.draw_count != 3)
+                continue;
+            uint32_t at[3];
+            for (int i = 0; i < 3; i++)
+                at[i] = sl_frame_number(r.draws[i].view.id);
+            CHECK(at[0] >= 1 && at[0] < at[1] && at[1] < at[2] && at[2] <= r.view_count);
+            if (!(at[0] >= 1 && at[0] < at[1] && at[1] < at[2] && at[2] <= r.view_count))
+                continue;
+            const sl_view_desc& first = r.views[at[0] - 1];
+            const sl_view_desc& radar = r.views[at[1] - 1];
+            const sl_view_desc& last = r.views[at[2] - 1];
+            const Box& b = boxes[mode];
+            CHECK(viewport_is(first.viewport, 0, 0) && scissor_is(first.scissor, 0, 0, 640, 480));
+            CHECK(viewport_is(radar.viewport, b.x, b.y));
+            CHECK(scissor_is(radar.scissor, b.left, b.top, b.width, b.height));
+            if (!viewport_is(radar.viewport, b.x, b.y) || !scissor_is(radar.scissor, b.left, b.top, b.width, b.height))
+                std::printf("mode %d: the radar's view at (%g, %g), scissor (%d, %d, %u, %u)\n", mode, radar.viewport.x,
+                            radar.viewport.y, radar.scissor.x, radar.scissor.y, radar.scissor.width,
+                            radar.scissor.height);
+            CHECK(radar.camera.projection.m[3][2] != 0.0f);
+            CHECK((radar.flags & (SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH)) == 0);
+            CHECK(viewport_is(last.viewport, 0, 0) && scissor_is(last.scissor, 0, 0, 640, 480));
+        }
+        std::printf("preburst_ginja_radar_view: the radar's marker in a view of the radar's box in modes 0 to 2, the "
+                    "draws before and after it in the whole screen's\n");
+    }
+    return finish("ginja_radar_view", {&t});
 }

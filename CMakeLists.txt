@@ -80,7 +80,8 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
 # network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
 # keeping the copy clear the frame's seam reads and the viewport and projection their getters give back.
-add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c)
+add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c
+            seam/gx_census.c)
 preburst_port_includes(preburst_seam)
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
 # The store of compiled models (importer/model_store.cpp): its bytes and the package's entry of a unit's models, which
@@ -458,7 +459,7 @@ endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable no_cpu_vertices)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
-foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable lights_fog)
+foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable lights_fog radar_view)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
 foreach(check IN ITEMS light_world_space light_spot_attn_kept fog_from_scene)
