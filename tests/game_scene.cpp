@@ -18,7 +18,7 @@
 // area's layouts and each layout's three set file names, checked as the scene is. Forest 1's (step 16c): its scene,
 // whose tag is "fmt2", and the field's camera bank CommonCam.rel, each motion down to its keys and its action; its
 // radar map, each region and its model's tree; and its texture waves, each record's GVR and displacement map as bytes.
-// Skipped (77) without the disc.
+// The ending's credit lines, AdEnding.rel, each line's pointer and string (step 16d). Skipped (77) without the disc.
 #include "types.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/map/MapSetArchive.h"
@@ -85,7 +85,7 @@ struct Totals {
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
            set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0, camera_motions = 0,
            camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0, indirects = 0,
-           fmt2_uvs = 0, quat_motions = 0;
+           fmt2_uvs = 0, quat_motions = 0, credit_lines = 0;
 };
 Totals totals;
 
@@ -123,6 +123,7 @@ class Tree {
     ~Tree() { std::free(buffer_); }
 
     uint32_t root() const { return console_.trailer.root_offset; }
+    uint32_t size() const { return console_size_; }
     const void* host_root() const { return root_; }
     const uint8_t* at(uint32_t offset) const { return console_bytes_ + offset; }
 
@@ -893,6 +894,26 @@ void compare_texture_wave(Tree& tree) {
     }
 }
 
+// AdEnding.rel, the ending's credit lines: the pointers from the root to the data's end, each to its line's string,
+// read as TAdEndText reads them up to the first line that begins with '*' (TAdEndText.cpp:255,293).
+void compare_credit_lines(Tree& tree) {
+    const auto* lines = static_cast<const char* const*>(tree.host_root());
+    const uint32_t count = (tree.size() - tree.root()) / 4;
+    bool last = false;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t to = 0;
+        if (!tree.link(tree.root() + 4 * i, lines[i], 1, "a line", to))
+            continue;
+        const auto* console = reinterpret_cast<const char*>(tree.at(to));
+        if (std::strncmp(lines[i], console, tree.size() - to) != 0)
+            fail("the line at " + hex(to) + " is not the console's");
+        last = last || lines[i][0] == '*';
+        ++totals.credit_lines;
+    }
+    if (!last)
+        fail("no line begins with '*', where TAdEndText stops");
+}
+
 const char* recipe_of(const std::string& path) {
     const preburst_import::Rule* rule = preburst_import::match(path.c_str());
     return rule != nullptr && rule->kind == preburst_import::Kind::convert ? rule->recipe : nullptr;
@@ -1138,6 +1159,8 @@ int preburst_check_scene_files(const char* dir) {
             converted = preburst_import::host_radar(file.data(), file.size(), host, why);
         else if (is(recipe, "rel.texture_wave"))
             converted = preburst_import::host_texture_wave(file.data(), file.size(), host, why);
+        else if (is(recipe, "rel.credit_lines"))
+            converted = preburst_import::host_credit_lines(file.data(), file.size(), host, why);
         else
             continue;
         if (!converted) {
@@ -1145,7 +1168,8 @@ int preburst_check_scene_files(const char* dir) {
             continue;
         }
         if (is(recipe, "rel.scene") || is(recipe, "rel.collision") || is(recipe, "rel.set_data_table") ||
-            is(recipe, "rel.camera_bank") || is(recipe, "rel.radar") || is(recipe, "rel.texture_wave")) {
+            is(recipe, "rel.camera_bank") || is(recipe, "rel.radar") || is(recipe, "rel.texture_wave") ||
+            is(recipe, "rel.credit_lines")) {
             Tree tree;
             if (!tree.load(file, host))
                 continue;
@@ -1158,6 +1182,8 @@ int preburst_check_scene_files(const char* dir) {
             } else if (is(recipe, "rel.texture_wave")) {
                 compare_texture_wave(tree);
                 ++totals.wave_files;
+            } else if (is(recipe, "rel.credit_lines")) {
+                compare_credit_lines(tree);
             } else if (is(recipe, "rel.scene")) {
                 compare_scene(tree);
                 ++scenes;
@@ -1210,7 +1236,10 @@ int preburst_check_scene_files(const char* dir) {
                 "records, %zu bytes of images and maps\n",
                 totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps, totals.radar_regions,
                 totals.wave_files, totals.waves, totals.wave_bytes);
+    std::printf("preburst_scene_files: %zu credit lines read as TAdEndText reads them\n", totals.credit_lines);
     where = "the disc";
+    if (totals.credit_lines == 0)
+        fail("rel.credit_lines converts no file of the disc");
     if (totals.indirects == 0 || totals.fmt2_uvs == 0 || totals.quat_motions == 0)
         fail("a kind of step 16d's scenes, an indirect record, an fmt2 scroll or a quaternion motion, is on no "
              "converted scene");

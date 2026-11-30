@@ -367,7 +367,7 @@ void first_match() {
     CHECK(std::strcmp(match("ws_data_de.bin")->recipe, match("ws_data_fr.bin")->recipe) == 0);
     CHECK(std::strcmp(match("bm_obj_city_board_normal.bml")->recipe, "bml.ninja") == 0);
     CHECK(std::strcmp(match("bm_ply_lock_on_cursor.bml")->recipe, "bml.ninja") == 0);
-    CHECK(kind_of("fogentry_a.dat") == "later");
+    CHECK(std::strcmp(match("fogentry_a.dat")->recipe, "table.fog_entry") == 0);
     CHECK(kind_of("symbolchatcolli.prs") == "copy" && kind_of("indinfo.dat") == "copy");
     CHECK(kind_of("lightentry.bin") == "copy" && kind_of("BattleParamEntry_lab_on.dat") == "copy");
     CHECK(kind_of("ItemMagMotion.dat") == "copy" && kind_of("ItemShieldEntry.dat") == "copy");
@@ -397,10 +397,20 @@ void first_match() {
     CHECK(kind_of("Scene/map_cave01_00n.rel") == "later" && kind_of("Scene/map_jungle02_00n.rel") == "later");
     CHECK(kind_of("Scene/map_machine01_00nm.rel") == "later" && kind_of("Scene/map_vs01_00n.rel") == "convert");
     CHECK(kind_of("Scene/map_boss01swn.rel") == "leave" && kind_of("Scene/map_boss01n.rel") == "convert");
-    // A file no other row names reaches the last row, the rest of the disc, read after the title.
-    REQUIRE(match("Scene/map_xyz.unknown") != nullptr);
-    CHECK(std::strcmp(match("Scene/map_xyz.unknown")->pattern, "**") == 0);
-    CHECK(match("Scene/map_xyz.unknown") == &rules().back());
+    // The rest of the files at the disc's root and in Quest/ by their readers, and the shops' tables left for the
+    // items' step.
+    CHECK(std::strcmp(match("Bo01OpCam.rel")->recipe, "rel.camera_bank") == 0);
+    CHECK(std::strcmp(match("npc_a00_data.rel")->recipe, "rel.njs_object") == 0);
+    CHECK(std::strcmp(match("AdEnding.rel")->recipe, "rel.credit_lines") == 0);
+    CHECK(std::strcmp(match("PlyEndingMotionData.rel")->recipe, "rel.motion_list") == 0);
+    CHECK(kind_of("map_forest_e.bin") == "copy" && kind_of("map_boss05jme.dat") == "copy");
+    CHECK(kind_of("Quest/quest01_e.bin") == "copy" && kind_of("quest01_j.dat") == "copy");
+    CHECK(kind_of("npcplayerchar.dat") == "copy" && kind_of("gameshowchar.dat") == "leave");
+    CHECK(kind_of("TextShopEnglish.rel") == "later" && kind_of("WeaponRandomVeryHard.rel") == "later");
+    CHECK(kind_of("SET/map_lobby_01o.dat") == "later");
+    // No row names a file no reader reads: the import refuses it.
+    CHECK(match("Scene/map_xyz.unknown") == nullptr);
+    CHECK(match("xyz.rel") == nullptr);
     CHECK(match("") == nullptr);
     CHECK(match(nullptr) == nullptr);
     CHECK(std::strcmp(kind_name(Kind::convert), "convert") == 0);
@@ -428,6 +438,28 @@ void rows_and_registry() {
             const Converter* converter = find_converter(rule.recipe);
             CHECK(converter != nullptr);
         }
+    }
+    // The rows left for later are the online lobby's (E11), the shops' and the tekker's tables, which the items' step
+    // converts, and those step 16d reports: the scenes whose root reaches only some of their objects, the archives
+    // whose motions are shape motions, and the dolphin's, whose motions' keys are of two kinds.
+    const std::set<std::string> later_rows = {
+        // The online lobby.
+        "bm_obj_lobby_*.bml", "bm_butterfly_lobby.bml", "bm_sakana_obj_lobby.bml", "biri_ball.bml",
+        "Scene/map_lobby_*.rel", "Scene/map_soccer*.rel", "SET/map_lobby_*.dat",
+        // The items' step.
+        "TextShop*.rel", "JudgeItem.rel", "WeaponRandom*.rel", "ArmorRandom.rel", "ToolRandom.rel",
+        // Reported by step 16d.
+        "gsl_*.gsl/bm_fs_obj_kurage.bml", "gsl_*.gsl/bm4_ps_ma_body.bml", "gsl_*.gsl/bm_obj_seabed_dolphin.bml",
+        "bm_o_door_vo_ship.bml", "bm_fs_obj_kurage.bml", "bm_obj_seabed_dolphin.bml", "Scene/map_cave*n.rel",
+        "Scene/map_acave*n.rel", "Scene/map_machine*n.rel", "Scene/map_machine*nm.rel", "Scene/map_amachine*n.rel",
+        "Scene/map_amachine*nm.rel", "Scene/map_ancient*n.rel", "Scene/map_aancient*n.rel", "Scene/map_darkfalz00n.rel",
+        "Scene/map_ruins*n.rel", "Scene/map_space*n.rel", "Scene/map_seabed*n.rel", "Scene/map_seabed*nm.rel",
+        "Scene/map_jungle*n.rel", "Scene/map_jungle01_00nm.rel", "Scene/map_vs01_01n.rel", "Scene/map_vs01_02n.rel",
+        "Scene/map_vs02_*n.rel"};
+    for (const Rule& rule : rules()) {
+        if (rule.kind == Kind::later && later_rows.count(rule.pattern) == 0)
+            std::fprintf(stderr, "import_test: %s is left for later\n", rule.pattern);
+        CHECK(rule.kind != Kind::later || later_rows.count(rule.pattern) == 1);
     }
     std::set<std::string> recipes;
     for (const Converter& converter : converters()) {
@@ -459,7 +491,8 @@ void rows_and_registry() {
     for (const char* recipe :
          {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
           "table.texture_animation", "table.room_visibility", "table.material_info", "rel.set_data_table",
-          "rel.njs_object", "ninja.chunks", "cpt.chat_sensor_table", "table.fog_entry"})
+          "rel.njs_object", "ninja.chunks", "cpt.chat_sensor_table", "table.fog_entry", "rel.camera_bank",
+          "rel.credit_lines", "rel.motion_list"})
         CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
     CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
@@ -1356,10 +1389,48 @@ void draw_line_converter(const fs::path& work) {
     CHECK(wrong == 0);
 }
 
+// AdEnding.rel: four lines' pointers from the root to the data's end, no count stored, the two blank lines sharing one
+// string and the last line '*', where TAdEndText stops.
+void credit_lines_converter(const fs::path& work) {
+    constexpr uint32_t root_at = 0x10, lines = 4;
+    constexpr uint32_t strings[lines] = {0, 8, 8, 0xC};
+    Bytes data(root_at + lines * 4, 0);
+    REQUIRE(data.size() % 32 == 0);
+    std::memcpy(data.data(), "STAFF", 5);
+    data[0xC] = '*';
+    std::vector<uint64_t> slots;
+    for (uint32_t i = 0; i < lines; ++i) {
+        store32(data.data() + root_at + 4 * i, strings[i], Order::console);
+        slots.push_back(root_at + 4 * i);
+    }
+    Bytes plain;
+    std::string error;
+    REQUIRE(write_inline(data.data(), data.size(), slots, root_at, RelTrailer{}, Order::console, plain, error));
+    const Converted got = convert_on_disc(work, "credits", {{"AdEnding.rel", plain}}, {"AdEnding.rel"},
+                                          convert_credit_lines, "rel.credit_lines");
+    REQUIRE(got.result == SL_OK);
+    Relocatable rel;
+    REQUIRE(read_inline(got.bytes.data(), got.bytes.size(), Order::host, rel, error));
+    CHECK(rel.slots.size() == lines);
+    const Bytes tree(got.bytes.begin(), got.bytes.begin() + rel.trailer.reloc_offset);
+    // The host's pointers, each a slot, at the host's alignment from the root.
+    std::vector<uint64_t> to;
+    for (uint32_t i = 0; i < lines; ++i) {
+        const uint64_t at = rel.trailer.root_offset + i * pointer_size;
+        CHECK(slot_at(rel.slots, at));
+        to.push_back(host_pointer(tree, at));
+        REQUIRE(to.back() < tree.size());
+    }
+    CHECK(std::strcmp(reinterpret_cast<const char*>(tree.data() + to[0]), "STAFF") == 0);
+    CHECK(to[1] == to[2] && tree[to[1]] == 0);
+    CHECK(tree[to[3]] == '*' && tree[to[3] + 1] == 0);
+}
+
 void tree_converters(const fs::path& work) {
     level_table_converter(work);
     text_pair_converters(work);
     draw_line_converter(work);
+    credit_lines_converter(work);
 }
 
 void integrity_record(const fs::path& work) {
@@ -1809,14 +1880,14 @@ void package_holds(const Package& package, const Source& source) {
     CHECK(compared > 100);
 }
 
-// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6028 they lay out,
-// 4173 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, or an area's
-// archive's models again in another area's.
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6042 they lay out,
+// 4187 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, an NPC's
+// models at the disc's root again in an area's archive, or an area's archive's models again in another area's.
 constexpr size_t disc_model_units = 1855;
 
 // The outputs the import writes by a converter: one for each file and each archive's member a row converts, and the
-// integrity record, converted from 973 distinct inputs.
-constexpr size_t disc_outputs = 1327;
+// integrity record, converted from 1004 distinct inputs.
+constexpr size_t disc_outputs = 1358;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -2119,8 +2190,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 973);
-        if (converts != 973)
+        CHECK(converts == 1004);
+        if (converts != 1004)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();

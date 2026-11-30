@@ -144,6 +144,17 @@ constexpr sl_schema_target camera_bank_root =
 constexpr sl_schema_target texture_wave_root =
     constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextureWaveTable_type, 1, nullptr);
 
+// AdEnding.rel's root: the ending's credit lines, a pointer to each line's string, which TAdEndText reads up to the
+// first line that begins with '*' (TAdEndText.cpp:255,293). No count is stored, so the pointers run from the root to
+// the data's end; the blank lines share one string.
+constexpr sl_schema_target credit_line_text = constant(SL_SCHEMA_TARGET_STRING, nullptr, 1, nullptr);
+constexpr sl_schema_target credit_lines_root() {
+    sl_schema_target target = constant(SL_SCHEMA_TARGET_PTR, nullptr, 0, &credit_line_text);
+    target.count.kind = SL_SCHEMA_COUNT_EXTENT;
+    return target;
+}
+constexpr sl_schema_target credit_lines = credit_lines_root();
+
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
 // neither.
@@ -463,6 +474,18 @@ sl_result convert_texture_wave(void* user, const void* const* inputs, const size
     Bytes host;
     std::string error;
     if (!host_texture_wave(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_credit_lines(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), credit_lines, out, error);
+}
+
+sl_result convert_credit_lines(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_credit_lines(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

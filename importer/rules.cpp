@@ -21,7 +21,7 @@ constexpr Kind convert = Kind::convert, copy = Kind::copy, later = Kind::later, 
 // PlyMotionNpcTown is read as PlyMotionNpcTown.cpt (pso/npc/TObjNpcBase.cpp:493), not as .rel; the stem technic
 // names technic.gvm (pso/technique/TTecCtrl.cpp:172) and the sound bank technic.proj, .pool, .sdir and .samp
 // (pso/audio/SoundControlState.cpp:19-22), never technic.rel. The other 69 .rel files are named, and the rows below
-// and the catch-all decide them.
+// decide them.
 // symbolchatcolli.prs, at the disc's root and in Pioneer 2's archive.
 constexpr const char* symbol_chat_colli =
     "the symbol chat collision's 24 presets, PRS-compressed: 0x58 bytes each with no pointers, laid out alike on the "
@@ -50,6 +50,10 @@ constexpr const char* lobby_bml =
     "the online lobby's models and motions, a BML archive the lobby's objects read (TObjLobbyMain.cpp:64, "
     "TObjButterflyLobby.cpp:26, TObjFish.cpp:445, LobbyGoGoBall.cpp:83-87): left for the step that converts the lobby "
     "(E11)";
+
+// The shops' and the tekker's tables, which another step converts with the items' tables.
+constexpr const char* items_later =
+    "a shop's or the tekker's table, relocatable data the items' step lays out with the items' tables: left for it";
 
 // The BML archives at the disc's root no code names.
 constexpr const char* unnamed_bml =
@@ -313,6 +317,52 @@ const std::vector<Rule> table = {
      "the enemies' battle parameters, a BattleParameterFile of 0xF600 bytes with no pointers, laid out alike on the "
      "host, whose records the game copies out and swaps field by field, little-endian as its bswap_16 and bswap_32 "
      "read them (BattleParamTables.cpp:47-130)"},
+    // The rest of the files at the disc's root and in Quest/ that the game reads after the title, by their readers
+    // (step 16d).
+    {"fogentry_a.dat", convert, "table.fog_entry", 0, false, 16,
+     "the online game's fog, 128 FogEntry records the game reads in place with no swap, as fogentry.dat's "
+     "(TFogCtrl.cpp:34,115-123)"},
+    {"Bo*Cam.rel", convert, "rel.camera_bank", 0, false, 16,
+     "a boss room's opening or ending camera bank, relocatable camera motions of a CameraBankDirectory, which "
+     "load_camera_banks reads after CommonCam.rel (TCameraWatchPlayer.cpp:10-18)"},
+    {"npc_*_data.rel", convert, "rel.njs_object", 0, false, 16,
+     "an NPC's model, relocatable Ninja objects, read from the disc's root when no area archive holds it "
+     "(create_named_object, TGStream.cpp:348-366)"},
+    {"AdEnding.rel", convert, "rel.credit_lines", 0, false, 16,
+     "the ending's credit lines, relocatable pointers to their strings (TAdEndText.cpp:255,293)"},
+    {"PlyEndingMotionData.rel", convert, "rel.motion_list", 0, false, 16,
+     "the ending's players' motions, a relocatable motion list (create_player_ending_motion, "
+     "TObjEndingPlayer.cpp:132-145)"},
+    {"map_*.bin", copy, nullptr, 0, false, 16,
+     "an area's dialogue script by language, and the Ultimate one (_u), read as the quest VM's bytes "
+     "(load_area_dialogue_script, TQuestThread.cpp:204-224; AreaDialogueScripts.cpp)"},
+    {"map_*.evt", copy, nullptr, 0, false, 16,
+     "a floor's events by a set name SetDataTable_TGS2001.rel gives, which no set archive holds, read as the set "
+     "archives' rows (FloorWaveEvents.cpp:250-268, AreaEventSet.cpp:287; step 16b's E3)"},
+    {"map_*e.dat", copy, nullptr, 0, false, 16,
+     "a floor's enemies by a set name SetDataTable_TGS2001.rel gives, which no set archive holds, read as the set "
+     "archives' rows (MapSetData.cpp:760-840; step 16b's E3)"},
+    {"map_*o.dat", copy, nullptr, 0, false, 16,
+     "a floor's objects by a set name SetDataTable_TGS2001.rel gives, which no set archive holds, read as the set "
+     "archives' rows (MapSetData.cpp:639,665; step 16b's E3)"},
+    {"Quest/*.bin", copy, nullptr, 0, false, 16,
+     "an offline quest's script by language, read as the quest VM's bytes (TQuestManager::TQuestManager, "
+     "TQuestThread.cpp:115-128; prepare_offline_quest_filenames, QuestFlagSync.cpp:53-64; E7)"},
+    {"quest*_j.dat", copy, nullptr, 0, false, 16,
+     "an offline quest's set rows, read as the set archives' rows (QuestFloorDesignation.cpp:300,312; step 16b's E3)"},
+    {"challenge*_j.dat", copy, nullptr, 0, false, 16,
+     "a challenge stage's set rows, read as the set archives' rows (QuestFloorDesignation.cpp:300,312; step 16b's "
+     "E3)"},
+    {"battle*_j.dat", copy, nullptr, 0, false, 16,
+     "a battle stage's set rows, read as the set archives' rows (QuestFloorDesignation.cpp:300,312; step 16b's E3)"},
+    {"*.gba", copy, nullptr, 0, false, 16,
+     "a Game Boy Advance program a quest sends to the GBA as it is (qst_op_prepare_gba_rom_from_disk, "
+     "QuestOpcodeHandlers.cpp:764-768)"},
+    {"npcplayerchar.dat", copy, nullptr, 0, false, 16,
+     "the NPC players' looks, 64 records with no pointers, laid out alike on the host, each copied out and swapped by "
+     "bswap (TNpcPlayer.cpp:1073-1085, TNpcTalkTrigger.cpp:108)"},
+    {"gameshowchar.dat", leave, nullptr, 0, false, 16, "never read: no code names it"},
+    {"dummy.bin", leave, nullptr, 0, false, 16, "never read: no code names it"},
     {"switcher.prs", leave, nullptr, 0, false, 13,
      "native code: a compressed DOL, which no code names (switcher.dol is the launched one)"},
     // The disc's textures, fonts, sounds and movies, which the kits read in the console's formats.
@@ -341,8 +391,15 @@ const std::vector<Rule> table = {
     {"*.tpl", leave, nullptr, 0, false, 13, "read only by the web browser, iwanaga.dol"},
     {"**/*.scc", leave, nullptr, 0, false, 13, "Visual SourceSafe's records, left on the disc"},
     {"*.bnr", leave, nullptr, 0, false, 13, "the disc's banner, which the console's menu reads"},
-    // The rest of the disc, which the game reads after the title.
-    {"**", later, nullptr, 16, false, 13, "read after the title"},
+    // The online lobby's set files: left for the step that lays out the lobby against its fixed buffers (E11).
+    {"SET/map_lobby_*.dat", later, nullptr, 16, false, 16,
+     "the online lobby's objects, read with the lobby's scene into its fixed buffers (E11)"},
+    // The shops' and the tekker's tables, left for the items' step.
+    {"TextShop*.rel", later, nullptr, 16, false, 16, items_later},
+    {"JudgeItem.rel", later, nullptr, 16, false, 16, items_later},
+    {"WeaponRandom*.rel", later, nullptr, 16, false, 16, items_later},
+    {"ArmorRandom.rel", later, nullptr, 16, false, 16, items_later},
+    {"ToolRandom.rel", later, nullptr, 16, false, 16, items_later},
 };
 
 constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_WORLD,

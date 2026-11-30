@@ -673,6 +673,9 @@ sl_result convert_rlc_motions(void* user, const void* const* inputs, const size_
 bool host_rlc_motions(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 sl_result convert_cpt_motions(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_cpt_motions(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// rel.motion_list: PlyEndingMotionData.rel, a motion list (host_motion_list) not enciphered, whose root the ending's
+// players take their motions from (create_player_ending_motion, TObjEndingPlayer.cpp:132-145).
+sl_result convert_rel_motions(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 
 // ---- The relocatable trees (walk.cpp) ----
 
@@ -717,6 +720,11 @@ sl_result convert_radar(void* user, const void* const* inputs, const size_t* siz
 bool host_radar(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 sl_result convert_texture_wave(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_texture_wave(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// rel.credit_lines: AdEnding.rel, inline data whose root is the ending's credit lines, a pointer to each line's
+// string, from the root to the data's end, which TAdEndText reads up to the line that begins with '*'
+// (TAdEndText.cpp:255,293).
+sl_result convert_credit_lines(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_credit_lines(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // prs-rel.item_pmt: ItemPMT.prs, PRS-compressed inline data whose root is ItemPmt (load_item_pmt,
 // item_pmt.cpp:506-511), and prs-rel.mag_edit: ItemMagEdit.prs, whose root is MagEditData (TItemMag::load_data_files,
 // TItemMag.cpp:438), each compressed again. The copy leaves out the bytes before the lowest object a pointer or the

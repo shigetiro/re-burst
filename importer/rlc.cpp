@@ -128,4 +128,12 @@ sl_result convert_cpt_motions(void* user, const void* const* inputs, const size_
     return sl_import_write(out, host.data(), host.size());
 }
 
+sl_result convert_rel_motions(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_motion_list(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
 } // namespace preburst_import

@@ -9,6 +9,7 @@
 // decoded and relocated by the game's own functions into a cell, and the importer's list (host_cpt_motions) the same
 // way into its block; the decompilation's types then read each entry, its motion and each row's keys, the angle keys
 // packed as the game samples these motions, and every value is checked against the console's bytes, read big-endian.
+// PlyEndingMotionData.rel, the ending's, is one list read unenciphered (create_named_object), checked the same way.
 // The test prints the measure that decides E8: the largest host list against the cell's 0x4000 bytes. Skipped (77)
 // without the disc.
 #include "types.h"
@@ -103,7 +104,40 @@ class List {
             fail("the relocator's root is not the host trailer's");
             return false;
         }
-        // Where each structure the console's data points at starts, which ends a motion's rows before it.
+        return index();
+    }
+
+    // A list read unenciphered, as create_named_object reads PlyEndingMotionData.rel, the host's relocated in place
+    // by relocate_rel_data.
+    bool load_plain(const preburst_import::Bytes& console_file, const preburst_import::Bytes& host_file) {
+        std::string why;
+        plain_.plain = console_file;
+        if (!preburst_import::read_inline(plain_.plain.data(), plain_.plain.size(), Order::console, console_, why)) {
+            fail("the disc's list cannot be read: " + why);
+            return false;
+        }
+        console_size_ = console_.trailer.reloc_offset;
+        slots_.insert(console_.slots.begin(), console_.slots.end());
+        preburst_import::Relocatable host;
+        if (!preburst_import::read_inline(host_file.data(), host_file.size(), Order::host, host, why)) {
+            fail("the host's list cannot be read back: " + why);
+            return false;
+        }
+        block_size_ = static_cast<uint32_t>(host_file.size());
+        block_ = static_cast<uint8_t*>(std::aligned_alloc(32, (block_size_ + 31) / 32 * 32));
+        std::memcpy(block_, host_file.data(), host_file.size());
+        host_size_ = host.trailer.reloc_offset;
+        decoded_ = block_size_;
+        root_ = relocate_rel_data(block_, static_cast<s32>(block_size_));
+        if (root_ != block_ + host.trailer.root_offset) {
+            fail("the relocator's root is not the host trailer's");
+            return false;
+        }
+        return index();
+    }
+
+    // Where each structure the console's data points at starts, which ends a motion's rows before it.
+    bool index() {
         starts_.insert(console_size_);
         starts_.insert(console_.trailer.root_offset);
         for (const uint64_t slot : console_.slots)
@@ -359,6 +393,29 @@ void check_town_list(preburst_test::DiscImage& disc) {
         fail("no entry was read");
 }
 
+// PlyEndingMotionData.rel, the ending's players' motions, a list the game reads unenciphered by create_named_object
+// and whose first entry's motion TObjEndingPlayer plays (TObjEndingPlayer.cpp:132-145).
+void check_ending_list(preburst_test::DiscImage& disc) {
+    where = "PlyEndingMotionData.rel";
+    preburst_import::Bytes file, host_file;
+    if (!read_disc_file(disc, "PlyEndingMotionData.rel", file))
+        return;
+    std::string why;
+    if (!preburst_import::host_motion_list(file.data(), file.size(), host_file, why)) {
+        fail("the importer refuses it: " + why);
+        return;
+    }
+    List list;
+    if (!list.load_plain(file, host_file))
+        return;
+    const std::vector<uint16_t> types = compare_list(list, 0);
+    std::printf("preburst_motion_files: PlyEndingMotionData.rel: %zu entries, %u bytes on the console and %u on the "
+                "host\n",
+                types.size(), list.console_plain(), list.host_plain());
+    if (types.empty())
+        fail("no entry was read");
+}
+
 } // namespace
 
 int preburst_check_motion_files(const char* dir) {
@@ -370,6 +427,7 @@ int preburst_check_motion_files(const char* dir) {
     }
     check_archive(disc);
     check_town_list(disc);
+    check_ending_list(disc);
     // The archive's size is what alloc_player_motion_aram takes of ARAM (TWindowSnapShot.cpp:32-36).
     std::printf("preburst_motion_files: %zu chunks, %zu lists, %zu entries, %zu motions, %zu rows, %zu keys; the "
                 "archive takes %zu bytes on the console and %zu on the host; the largest chunk's list takes %u bytes "

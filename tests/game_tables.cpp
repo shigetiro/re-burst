@@ -4,16 +4,16 @@
 // is decoded by the game's QuestDownloadFile::decrypt into a block of its header's size and relocated by its
 // apply_rel_relocations, as load_chat_sensor reads it through load_encrypted_archive_data (TOChatSensor.cpp:79,
 // MallocLoadFilePrc.cpp:1204-1257); the decompilation's ChatSensorTable then reads it, its texts inside the file and
-// its count within it, each text the console's. fogentry.dat, converted by host_fog_entries, is read whole as FogEntry
-// records as init_scene_fog_system reads it (TFogCtrl.cpp:73-76), each field the console's read big-endian. The tables
-// the importer copies are read by the game's types and swapped by the game's own functions, each field the console's
-// read little-endian, the order the game's swaps read on the console: symbolchatcolli.prs, decoded by
-// prs_decompress_buffer into 24 SymbolChatPreset and swapped by bswap_entry (TOSymbolchatColli.cpp:144-159);
-// indinfo.dat, TEffIndirectRecipe records of bytes alone (TEffIndirectCtrl.cpp:48-66); indirect.dat, converted by
-// host_indirect_sources, eight TEffIndirectSource records whose texture_id is the console's read big-endian
-// (TEffIndirectCtrl.cpp:86-141); lightentry.bin, LightEntry records swapped by bswap_data (TObjLight_SceneLights.cpp:
-// 278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by player_stats::bswap,
-// AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
+// its count within it, each text the console's. fogentry.dat and the online game's fogentry_a.dat, converted by
+// host_fog_entries, are read whole as FogEntry records as init_scene_fog_system reads them (TFogCtrl.cpp:73-76), each
+// field the console's read big-endian. The tables the importer copies are read by the game's types and swapped by the
+// game's own functions, each field the console's read little-endian, the order the game's swaps read on the console:
+// symbolchatcolli.prs, decoded by prs_decompress_buffer into 24 SymbolChatPreset and swapped by bswap_entry
+// (TOSymbolchatColli.cpp:144-159); indinfo.dat, TEffIndirectRecipe records of bytes alone (TEffIndirectCtrl.cpp:48-66);
+// indirect.dat, converted by host_indirect_sources, eight TEffIndirectSource records whose texture_id is the console's
+// read big-endian (TEffIndirectCtrl.cpp:86-141); lightentry.bin, LightEntry records swapped by bswap_data
+// (TObjLight_SceneLights.cpp:278-310); BattleParamEntry*.dat, a BattleParameterFile whose records are swapped by
+// player_stats::bswap, AttackParams::byteswap_packet, ActorParamBlock::swap_endian and the movement words' bswap_32
 // (BattleParamTables.cpp:44-130); ItemMagMotion.dat, 90 MagFollowParameters swapped by TItemMag::load_data_files'
 // bswap_32 (TItemMag.cpp:415-436); and ItemShieldEntry.dat, 50 ShieldEffectEntry swapped by TItemProShield::load_data's
 // bswap_32 (TItemProShield.cpp:41-63). Each copied file's values must also be plausible read in the order taken and not
@@ -231,7 +231,8 @@ void check_symbol_chat(const std::vector<uint8_t>& file) {
         fail("the presets' flags do not read as little-endian words");
 }
 
-// fogentry.dat, converted: the host's records as init_scene_fog_system reads them, against the console's big-endian.
+// fogentry.dat or fogentry_a.dat, converted: the host's records as init_scene_fog_system reads them, against the
+// console's big-endian.
 void check_fog(const std::vector<uint8_t>& file) {
     std::string why;
     preburst_import::Bytes host;
@@ -563,7 +564,7 @@ Kind kind_of(const std::string& path) {
         return Kind::chat_sensor;
     if (name == "symbolchatcolli.prs")
         return Kind::symbol_chat;
-    if (name == "fogentry.dat")
+    if (name == "fogentry.dat" || name == "fogentry_a.dat")
         return Kind::fog;
     if (name == "indinfo.dat")
         return Kind::indirect;
@@ -670,10 +671,10 @@ int preburst_check_table_files(const char* dir) {
         "preburst_table_files: %zu files at the root and %zu members of %zu areas' archives read by their types: "
         "%zu records, %zu fields the console's, %zu texts, %zu pointers inside their files\n",
         root_files, members, archives, totals.records, totals.fields, totals.texts, totals.pointers);
-    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, indinfo.dat, indirect.dat, lightentry.bin, four
-    // BattleParamEntry files, ItemMagMotion.dat and ItemShieldEntry.dat, and the ChatSensor.prs and symbolchatcolli.prs
-    // members of the 46 areas' archives, 30 and 26 of them.
-    if (root_files != 12 || archives != 46 || members != 56)
+    // ChatSensor.prs, symbolchatcolli.prs, fogentry.dat, fogentry_a.dat, indinfo.dat, indirect.dat, lightentry.bin,
+    // four BattleParamEntry files, ItemMagMotion.dat and ItemShieldEntry.dat, and the ChatSensor.prs and
+    // symbolchatcolli.prs members of the 46 areas' archives, 30 and 26 of them.
+    if (root_files != 13 || archives != 46 || members != 56)
         fail("not every table of the disc is read");
     if (failures != 0)
         std::printf("preburst_table_files: %d failed\n", failures);
