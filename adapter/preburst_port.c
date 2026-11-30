@@ -109,7 +109,7 @@
 // The importer that writes the package (importer/), by its ID and version: the mount refuses a package another version
 // wrote.
 #define PREBURST_IMPORTER_ID "preburst"
-#define PREBURST_IMPORTER_VERSION 1u
+#define PREBURST_IMPORTER_VERSION 2u
 // The console's main memory for the game: the SDK kit's largest, as the game's structures take more room at the
 // host's sizes than at the console's.
 #define PREBURST_MAIN_MEMORY (64u * 1024u * 1024u)

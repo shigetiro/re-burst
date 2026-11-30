@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 0b1d838647c0ce5c918ec33fedeaa5b3837a74c2
+    GIT_TAG 80caf4f6be96ce8db685c015d78ea9b52cd43aa5
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -214,6 +214,17 @@ foreach(floor IN ITEMS "1 1:1 1" "2 2:14 32")
     set_tests_properties(preburst_floor_episode${episode} PROPERTIES
                          SKIP_REGULAR_EXPRESSION "preburst_floor_episode${episode}: skipped, " TIMEOUT 1800)
 endforeach()
+# A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
+# 2, asking by --start-floor for Cave 1, whose scene the package leaves out until step 16: the run ends there, not with
+# 0, and names the scene's file and the step (tests/pending_test.cmake). The floor is another once step 16 converts
+# Cave 1's scene, and the test goes with the last pending file.
+add_test(NAME preburst_pending_file
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                 "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
+                 -DTICKS=4500 -DFLOOR=1:3 "-DFILE=Scene/map_cave01_[0-9]+n\\.rel" -DSTEP=16
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
+set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
+                     TIMEOUT 900)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")

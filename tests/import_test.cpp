@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <set>
 #include <utility>
@@ -147,6 +148,18 @@ class Package {
         }
         sl_fs_close(file);
         return ok;
+    }
+    // The package's record of a path it leaves out (sl_fs_left_out): false when it has none.
+    bool left_out(const std::string& path, Left& out) const {
+        sl_fs_left_info info{};
+        info.struct_size = sizeof info;
+        if (sl_fs_left_out(virtual_path(path).c_str(), &info) != SL_OK)
+            return false;
+        out.kind = info.pending == 0    ? SL_IMPORT_LEFT_UNUSED
+                   : info.deferred != 0 ? SL_IMPORT_LEFT_DEFERRED
+                                        : SL_IMPORT_LEFT_PENDING;
+        out.reason = info.reason;
+        return true;
     }
     // Every file of the package, by its path.
     std::set<std::string> files() const {
@@ -431,6 +444,7 @@ void rows_and_registry() {
         CHECK((rule.kind == Kind::convert) == (rule.recipe != nullptr));
         CHECK((rule.kind == Kind::later) == (rule.later_step != 0));
         CHECK(!rule.boot_bytes || rule.kind == Kind::later);
+        CHECK(!rule.ahead || (rule.kind == Kind::later && !rule.boot_bytes));
         if (rule.kind == Kind::later)
             CHECK(rule.later_step == 16);
         if (rule.kind == Kind::convert) {
@@ -1689,6 +1703,133 @@ int rules_mode() {
             std::printf(" %s %zu", class_name(static_cast<sl_draw_class>(c)), by_class[c]);
     std::printf("\n");
 
+    // The record of each file and member the package leaves out has a reason the package can hold whole: printable
+    // ASCII, shorter than a record's size.
+    const auto recordable = [&](const std::string& path, const Left& left) {
+        bool ok = !left.reason.empty() && left.reason.size() < SL_IMPORT_REASON_SIZE;
+        for (const char c : left.reason)
+            ok = ok && c >= 0x20 && c < 0x7F;
+        CHECK(ok);
+        if (!ok)
+            note(path + "'s reason cannot be recorded: " + left.reason);
+    };
+    size_t left_files = 0, left_members = 0;
+    for (const ReleaseFile& file : files) {
+        const Rule* rule = match(file.path.c_str());
+        if (rule == nullptr || in_package(*rule))
+            continue;
+        ++left_files;
+        recordable(file.path, rule->kind == Kind::convert
+                                  ? left_unconverted(*rule, *find_converter(rule->recipe), false)
+                                  : left_by_rule(*rule, false));
+    }
+    for (const ReleaseFile& member : release_members()) {
+        MemberFate fate;
+        const Converter* converter = nullptr;
+        std::string error;
+        if (!decide_member(member.path, fate, converter, error) || fate == MemberFate::copied ||
+            fate == MemberFate::converted)
+            continue;
+        ++left_members;
+        const Rule* rule = match(member.path.c_str());
+        recordable(member.path, fate == MemberFate::unconverted ? left_unconverted(*rule, *converter, true)
+                                                                : left_by_rule(*rule, true));
+        CHECK(left_member_path(member.path).rfind("files/", 0) == 0 &&
+              left_member_path(member.path).find('/', 6) == std::string::npos);
+    }
+    // The ledger counts every file and member once, and names each row that leaves some pending.
+    {
+        std::string text;
+        {
+            FILE* const ledger = std::tmpfile();
+            REQUIRE_RET(ledger != nullptr);
+            print_ledger(ledger);
+            const long size = std::ftell(ledger);
+            std::rewind(ledger);
+            text.resize(size > 0 ? static_cast<size_t>(size) : 0);
+            const bool read = std::fread(text.data(), 1, text.size(), ledger) == text.size();
+            std::fclose(ledger);
+            REQUIRE_RET(read);
+        }
+        unsigned counts[5] = {}, members[4] = {};
+        size_t total = 0, member_total = 0;
+        const char* const labels[5] = {"  converted for the host\n", "  copied, the console's bytes\n",
+                                       "  copied until a later step converts them\n", "  pending: left out until",
+                                       "  unused: the port has no use for them\n"};
+        size_t pending_files = 0, unused_files = 0;
+        for (size_t i = 0; i < 5; ++i) {
+            const size_t at = text.find(labels[i]);
+            REQUIRE_RET(at != std::string::npos && at >= 5);
+            counts[i] = static_cast<unsigned>(std::strtoul(text.substr(at - 5, 5).c_str(), nullptr, 10));
+            total += counts[i];
+        }
+        pending_files = counts[3];
+        unused_files = counts[4];
+        CHECK(total == files.size());
+        CHECK(pending_files + unused_files == left_files);
+        const size_t at = text.find("Their archives' ");
+        REQUIRE_RET(at != std::string::npos);
+        unsigned listed = 0;
+        REQUIRE_RET(std::sscanf(text.c_str() + at,
+                                "Their archives' %u members: %u converted, %u copied, %u pending, %u unused", &listed,
+                                &members[0], &members[1], &members[2], &members[3]) == 5);
+        for (const unsigned n : members)
+            member_total += n;
+        CHECK(listed == release_members().size() && member_total == listed);
+        CHECK(members[2] + members[3] == left_members);
+        CHECK(contains(text, "\nPending, by the importer's rule (importer/rules.cpp): the game stops when it opens "
+                             "one, with the rule's reason:\n"));
+        const size_t ahead_at = text.find("\nPending, opened by the game ahead of their use: ");
+        CHECK(ahead_at != std::string::npos);
+        // Each row that leaves files or members pending is listed once with its count, under its reason: after the
+        // second heading when the game opens its files ahead of their use, before it otherwise.
+        struct Row {
+            unsigned count = 0;
+            std::string reason;
+        };
+        std::map<const Rule*, Row> pending_by_rule;
+        for (const ReleaseFile& file : files) {
+            const Rule* rule = match(file.path.c_str());
+            if (rule == nullptr || in_package(*rule) || rule->kind == Kind::leave)
+                continue;
+            Row& row = pending_by_rule[rule];
+            ++row.count;
+            row.reason = rule->kind == Kind::convert
+                             ? left_unconverted(*rule, *find_converter(rule->recipe), false).reason
+                             : left_by_rule(*rule, false).reason;
+        }
+        for (const ReleaseFile& member : release_members()) {
+            MemberFate fate;
+            const Converter* converter = nullptr;
+            std::string error;
+            if (!decide_member(member.path, fate, converter, error) ||
+                (fate != MemberFate::later && fate != MemberFate::unconverted))
+                continue;
+            const Rule* rule = match(member.path.c_str());
+            Row& row = pending_by_rule[rule];
+            ++row.count;
+            row.reason = fate == MemberFate::unconverted ? left_unconverted(*rule, *converter, false).reason
+                                                         : left_by_rule(*rule, false).reason;
+        }
+        for (const Rule& rule : rules()) {
+            const auto found = pending_by_rule.find(&rule);
+            const std::string row = found == pending_by_rule.end()
+                                        ? std::string()
+                                        : " " + std::to_string(found->second.count) + " " + rule.pattern;
+            size_t row_at = std::string::npos;
+            for (const char* const end : {",\n", ", ", "\n"})
+                if (!row.empty() && row_at == std::string::npos)
+                    row_at = text.find(row + end);
+            const bool listed_right = row.empty() ? !contains(text, std::string(" ") + rule.pattern + "\n") &&
+                                                        !contains(text, std::string(" ") + rule.pattern + ",")
+                                                  : row_at != std::string::npos && (row_at > ahead_at) == rule.ahead &&
+                                                        contains(text, "  " + found->second.reason + "\n");
+            CHECK(listed_right);
+            if (!listed_right)
+                note(std::string("the ledger's row of ") + rule.pattern);
+        }
+    }
+
     // The 79 relocatable files no code names, of the 148 .rel files at the disc's root.
     CHECK(root_rel == 148);
     CHECK(never_read_rel == 79);
@@ -1850,7 +1991,7 @@ void listing_is_release(const Source& source) {
 
 void package_holds(const Package& package, const Source& source) {
     std::set<std::string> want{integrity_path};
-    size_t compared = 0;
+    size_t compared = 0, left_files = 0, left_members = 0;
     for (const ReleaseFile& file : release_files()) {
         const Rule* rule = match(file.path.c_str());
         REQUIRE(rule != nullptr);
@@ -1859,6 +2000,16 @@ void package_holds(const Package& package, const Source& source) {
         CHECK(package.has(path) == held);
         if (package.has(path) != held)
             note(path + (held ? " is missing" : " should not be there"));
+        // A file the package leaves out is recorded in it with its row's reason, and no other is.
+        Left left{};
+        CHECK(package.left_out(path, left) == !held);
+        if (!held) {
+            const Left want_left = left_by_rule(*rule, false);
+            CHECK(left.kind == want_left.kind && left.reason == want_left.reason);
+            if (left.kind != want_left.kind || left.reason != want_left.reason)
+                note(path + "'s record: " + left.reason);
+            ++left_files;
+        }
         if (!held)
             continue;
         want.insert(path);
@@ -1878,6 +2029,54 @@ void package_holds(const Package& package, const Source& source) {
             want.insert(path);
     CHECK(package.files() == want);
     CHECK(compared > 100);
+    // A member its archive leaves out is recorded at the name the game opens at the disc's root, once for a name, with
+    // the reason of the first archive's row that leaves it out; not where the disc has a file of that name there,
+    // whose own row decided it above, and no member an archive holds is.
+    const auto folded = [](std::string path) {
+        for (char& c : path)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c + ('a' - 'A'));
+        return path;
+    };
+    std::map<std::string, Left> want_members;
+    std::set<std::string> held_members;
+    for (const ReleaseFile& member : release_members()) {
+        MemberFate fate;
+        const Converter* converter = nullptr;
+        std::string error;
+        REQUIRE(decide_member(member.path, fate, converter, error));
+        const std::string path = left_member_path(member.path);
+        if (find_release_file(path.substr(6).c_str()) != nullptr)
+            continue;
+        if (fate == MemberFate::copied || fate == MemberFate::converted) {
+            held_members.insert(folded(path));
+            continue;
+        }
+        const Rule* rule = match(member.path.c_str());
+        want_members.try_emplace(folded(path), fate == MemberFate::unconverted
+                                                   ? left_unconverted(*rule, *converter, true)
+                                                   : left_by_rule(*rule, true));
+    }
+    for (const auto& [path, want_left] : want_members) {
+        Left left{};
+        const bool recorded = package.left_out(path, left);
+        CHECK(recorded && left.kind == want_left.kind && left.reason == want_left.reason);
+        if (!recorded || left.kind != want_left.kind || left.reason != want_left.reason)
+            note(path + "'s record: " + left.reason);
+    }
+    for (const std::string& path : held_members) {
+        Left none{};
+        CHECK(package.left_out(path, none) == (want_members.count(path) != 0));
+    }
+    left_members = want_members.size();
+    // 229 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
+    CHECK(left_files == 984 && left_members == 1);
+    if (left_files != 984 || left_members != 1)
+        note("left out: " + std::to_string(left_files) + " files, " + std::to_string(left_members) + " members");
+    // A path the disc never had has no record.
+    Left none{};
+    CHECK(!package.left_out("files/no_such_file.bin", none));
+    CHECK(!package.left_out("files/Scene", none));
 }
 
 // The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6042 they lay out,

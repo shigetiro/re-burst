@@ -163,6 +163,11 @@ release's own, by SHA-1. Then it converts the files whose formats the port chang
 as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
 file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed.
 
+The package also records each file it leaves out, with the reason. A file the port does not convert yet is pending:
+when the game opens one, the run stops and names the file and the step that converts it, in place of a crash
+somewhere else. `./preburst status` ends with the ledger: the disc's files counted by what the package holds of each,
+and the pending ones by rule.
+
 `./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
 `./preburst build` imports again, as that import did, whenever the importer it builds is newer than `preburst.pkg`.
 

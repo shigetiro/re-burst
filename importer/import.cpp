@@ -2,12 +2,16 @@
 // The import: the disc checked, each of its files given the first row of the rules that matches it, and the package
 // written. The package holds each copied or converted file at files/<path>, the disc's path as the source spells it,
 // sys/boot.bin, and the integrity record, preburst/integrity.txt: the layout sonarlib's SDK kit's DVD reads a package
-// in, files/ as the disc's root and sys/boot.bin's first 32 bytes as its ID (kits/dolphin_sdk/src/dvd.c).
+// in, files/ as the disc's root and sys/boot.bin's first 32 bytes as its ID (kits/dolphin_sdk/src/dvd.c). Each file and
+// each archive's member the package leaves out is recorded in it with its reason (sl_import_leave), so the game's open
+// of one is told from an open of a file the disc never had.
 #include "preburst_import.hpp"
 
 #include <sonar/sonar.h>
 
+#include <algorithm>
 #include <map>
+#include <set>
 
 namespace preburst_import {
 
@@ -154,6 +158,27 @@ class Import {
         return false;
     }
 
+    // Records path, the package's, as left out of it.
+    void leave(const std::string& path, const Left& left) {
+        const sl_result r = sl_import_leave(imp_, path.c_str(), left.kind, left.reason.c_str());
+        if (r != SL_OK)
+            fail("cannot record " + path + " as left out (" + left.reason + "): " + sl_result_string(r));
+    }
+
+    // Records a member an archive leaves out, at the name the game opens at the disc's root when its archive does
+    // not hold it: once for a name, whatever the number of archives that leave it out, and not at all where the disc
+    // has a file of that name at its root, which the file's own row decides.
+    void leave_member(const std::string& member_path, const Left& left) {
+        const std::string path = left_member_path(member_path);
+        std::string folded = path;
+        for (char& c : folded)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c + ('a' - 'A'));
+        if (present(path.substr(std::strlen("files/"))) || !left_members_.insert(folded).second)
+            return;
+        leave(path, left);
+    }
+
     void add_copy(const File& file) {
         const sl_import_input input{file.path.c_str(), 0, 0};
         const std::string path = package_path(file.path);
@@ -173,6 +198,7 @@ class Import {
         }
         if (converter->convert == nullptr) {
             if (o_.leave_out_unconverted) {
+                leave(package_path(file.path), left_unconverted(*file.rule, *converter, false));
                 ++result_.unconverted;
                 return;
             }
@@ -237,13 +263,20 @@ class Import {
             switch (fate) {
             case MemberFate::copied: ++result_.members_copied; break;
             case MemberFate::converted: ++result_.members_converted; break;
-            case MemberFate::later: ++result_.members_later; break;
-            case MemberFate::left: ++result_.members_left; break;
+            case MemberFate::later:
+                leave_member(member.path, left_by_rule(*rule, true));
+                ++result_.members_later;
+                break;
+            case MemberFate::left:
+                leave_member(member.path, left_by_rule(*rule, true));
+                ++result_.members_left;
+                break;
             case MemberFate::unconverted:
                 if (!o_.leave_out_unconverted)
                     return fail(member.path + ": its converter, " + converter->recipe +
                                 ", is not written yet; it waits for " + converter->waits_for +
                                 " (--leave-out-unconverted leaves such members out of the archive)");
+                leave_member(member.path, left_unconverted(*rule, *converter, true));
                 ++result_.members_unconverted;
                 break;
             }
@@ -297,12 +330,17 @@ class Import {
             case Kind::copy: add_copy(file); break;
             case Kind::convert: add_convert(file); break;
             case Kind::later:
-                if (rule.boot_bytes)
+                if (rule.boot_bytes) {
                     add_copy(file);
-                else
+                } else {
+                    leave(package_path(file.path), left_by_rule(rule, false));
                     ++result_.left_later;
+                }
                 break;
-            case Kind::leave: ++result_.left; break;
+            case Kind::leave:
+                leave(package_path(file.path), left_by_rule(rule, false));
+                ++result_.left;
+                break;
             }
         }
         add_integrity();
@@ -362,10 +400,139 @@ class Import {
     Result result_;
     std::vector<File> files_;
     std::map<const Rule*, unsigned> per_rule_;
+    std::set<std::string> left_members_; // the members recorded as left out, by their paths in lower case
     bool failed_ = false;
 };
 
 } // namespace
+
+Left left_by_rule(const Rule& rule, bool member) {
+    const std::string who = member ? std::string("an archive's member, ") + rule.pattern + ": " : std::string();
+    if (rule.kind == Kind::leave)
+        return Left{SL_IMPORT_LEFT_UNUSED, who + rule.why};
+    return Left{rule.ahead ? SL_IMPORT_LEFT_DEFERRED : SL_IMPORT_LEFT_PENDING,
+                who + "step " + std::to_string(rule.later_step) + ": " + rule.why};
+}
+
+Left left_unconverted(const Rule& rule, const Converter& converter, bool member) {
+    const std::string who = member ? std::string("an archive's member, ") + rule.pattern + ": " : std::string();
+    return Left{SL_IMPORT_LEFT_PENDING, who + "its converter, " + converter.recipe +
+                                            ", is not written yet; it waits for " + converter.waits_for};
+}
+
+std::string left_member_path(const std::string& member_path) {
+    return "files/" + member_path.substr(member_path.rfind('/') + 1);
+}
+
+void print_ledger(FILE* out) {
+    enum Holds { converted, copied, copied_until, pending, unused, holds_count };
+    struct Row {
+        unsigned files = 0, members = 0;
+        std::string reason;
+    };
+    unsigned files[holds_count] = {}, members[holds_count] = {};
+    std::map<const Rule*, Row> rows; // the rows that leave files or members pending
+    const auto pend = [&](const Rule* rule, const Left& left, bool member) {
+        Row& row = rows[rule];
+        ++(member ? row.members : row.files);
+        row.reason = left.reason;
+    };
+    for (const ReleaseFile& file : release_files()) {
+        const Rule* rule = match(file.path.c_str());
+        if (rule == nullptr) {
+            std::fprintf(out, "preburst-import: no rule matches %s\n", file.path.c_str());
+            continue;
+        }
+        const Converter* converter = rule->kind == Kind::convert ? find_converter(rule->recipe) : nullptr;
+        switch (rule->kind) {
+        case Kind::copy: ++files[copied]; break;
+        case Kind::convert:
+            if (converter != nullptr && converter->convert != nullptr) {
+                ++files[converted];
+            } else {
+                ++files[pending];
+                if (converter != nullptr)
+                    pend(rule, left_unconverted(*rule, *converter, false), false);
+            }
+            break;
+        case Kind::later:
+            if (rule->boot_bytes) {
+                ++files[copied_until];
+            } else {
+                ++files[pending];
+                pend(rule, left_by_rule(*rule, false), false);
+            }
+            break;
+        case Kind::leave: ++files[unused]; break;
+        }
+    }
+    for (const ReleaseFile& member : release_members()) {
+        MemberFate fate;
+        const Converter* converter = nullptr;
+        std::string error;
+        if (!decide_member(member.path, fate, converter, error)) {
+            std::fprintf(out, "preburst-import: %s\n", error.c_str());
+            continue;
+        }
+        const Rule* rule = match(member.path.c_str());
+        switch (fate) {
+        case MemberFate::copied: ++members[copied]; break;
+        case MemberFate::converted: ++members[converted]; break;
+        case MemberFate::later:
+            ++members[pending];
+            pend(rule, left_by_rule(*rule, false), true);
+            break;
+        case MemberFate::unconverted:
+            ++members[pending];
+            pend(rule, left_unconverted(*rule, *converter, false), true);
+            break;
+        case MemberFate::left: ++members[unused]; break;
+        }
+    }
+    std::fprintf(out, "The disc's %zu files, by what the package holds of each:\n", release_files().size());
+    std::fprintf(out, "  %5u  converted for the host\n", files[converted]);
+    std::fprintf(out, "  %5u  copied, the console's bytes\n", files[copied]);
+    std::fprintf(out, "  %5u  copied until a later step converts them\n", files[copied_until]);
+    std::fprintf(out, "  %5u  pending: left out until a step converts them\n", files[pending]);
+    std::fprintf(out, "  %5u  unused: the port has no use for them\n", files[unused]);
+    std::fprintf(out, "Their archives' %zu members: %u converted, %u copied, %u pending, %u unused\n",
+                 release_members().size(), members[converted], members[copied], members[pending], members[unused]);
+    // The rows the game stops at, then those it opens ahead of their use: each reason once, in the rules' order, with
+    // the count of its files and members and then its rows, each with its own count.
+    for (const bool ahead : {false, true}) {
+        std::vector<std::string> reasons;
+        for (const Rule& rule : rules()) {
+            const auto it = rows.find(&rule);
+            if (it != rows.end() && rule.ahead == ahead &&
+                std::find(reasons.begin(), reasons.end(), it->second.reason) == reasons.end())
+                reasons.push_back(it->second.reason);
+        }
+        if (!reasons.empty())
+            std::fprintf(out, "%s\n",
+                         ahead ? "Pending, opened by the game ahead of their use: it goes on until what uses one, "
+                                 "which fails:"
+                               : "Pending, by the importer's rule (importer/rules.cpp): the game stops when it opens "
+                                 "one, with the rule's reason:");
+        for (const std::string& reason : reasons) {
+            unsigned total = 0;
+            std::string line, lines;
+            for (const Rule& rule : rules()) {
+                const auto it = rows.find(&rule);
+                if (it == rows.end() || rule.ahead != ahead || it->second.reason != reason)
+                    continue;
+                const unsigned count = it->second.files + it->second.members;
+                const std::string row = std::to_string(count) + " " + rule.pattern;
+                total += count;
+                if (!line.empty() && line.size() + 2 + row.size() > 100) {
+                    lines += "           " + line + ",\n";
+                    line.clear();
+                }
+                line += (line.empty() ? "" : ", ") + row;
+            }
+            std::fprintf(out, "  %5u  %s\n%s           %s\n", total, reason.c_str(), lines.c_str(), line.c_str());
+        }
+    }
+}
 
 Result run_import(const Options& options) {
     if (options.source == nullptr || options.package == nullptr || options.cache == nullptr) {

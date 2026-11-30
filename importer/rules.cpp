@@ -39,11 +39,12 @@ constexpr const char* nssm_motion =
     "a BML archive one of whose motions is a shape motion (NSSM), whose vertex and normal keys neither BML recipe "
     "walks: left for the step that converts shape motions";
 
-// A BML archive whose motions mix 16-byte angle keys, packed ones and quaternions under one reader.
+// A BML archive whose motions mix 16-byte angle keys, packed ones and quaternions under one reader, which neither BML
+// recipe takes whole. The text is short enough for a member's record, which names its row before it
+// (left_by_rule).
 constexpr const char* mixed_motion =
     "the dolphin's models and motions (TObjPathObj.cpp:43), a BML archive whose motions mix 16-byte angle keys, "
-    "packed ones and quaternions, which neither BML recipe takes whole: left for the step that reads each motion "
-    "by its own key size";
+    "packed ones and quaternions: left for the step that reads each by its key size";
 
 // The lobby's archives, online only (pso-16.md's E11).
 constexpr const char* lobby_bml =
@@ -53,7 +54,10 @@ constexpr const char* lobby_bml =
 
 // The shops' and the tekker's tables, which another step converts with the items' tables.
 constexpr const char* items_later =
-    "a shop's or the tekker's table, relocatable data the items' step lays out with the items' tables: left for it";
+    "a shop's or the tekker's table, relocatable data the items' step lays out with the items' tables: left for it. "
+    "Pioneer 2 loads it with the city, and its shops' and the tekker's counters fail without it";
+// A later row's ahead: the game opens the file ahead of its use.
+constexpr bool ahead_of_use = true;
 
 // The BML archives at the disc's root no code names.
 constexpr const char* unnamed_bml =
@@ -395,11 +399,11 @@ const std::vector<Rule> table = {
     {"SET/map_lobby_*.dat", later, nullptr, 16, false, 16,
      "the online lobby's objects, read with the lobby's scene into its fixed buffers (E11)"},
     // The shops' and the tekker's tables, left for the items' step.
-    {"TextShop*.rel", later, nullptr, 16, false, 16, items_later},
-    {"JudgeItem.rel", later, nullptr, 16, false, 16, items_later},
-    {"WeaponRandom*.rel", later, nullptr, 16, false, 16, items_later},
-    {"ArmorRandom.rel", later, nullptr, 16, false, 16, items_later},
-    {"ToolRandom.rel", later, nullptr, 16, false, 16, items_later},
+    {"TextShop*.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
+    {"JudgeItem.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
+    {"WeaponRandom*.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
+    {"ArmorRandom.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
+    {"ToolRandom.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
 };
 
 constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_WORLD,

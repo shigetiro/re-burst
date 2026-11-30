@@ -42,7 +42,9 @@ usage: ./preburst <command> [arguments]
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
-  status                         the units, and the port's edits by kind
+  status                         the units, the port's edits by kind, and the disc's files by what the package
+                                 holds of each: converted, copied, pending with the step that converts them,
+                                 or unused
   check                          the decompilation untouched at its pinned commit, and every edit in place
   update [<commit>] [--dry-run]  moves the decompilation to <commit> (default: the head of the branch port.toml
                                  names), merging every edit, and runs the gate; on any failure nothing changes
@@ -242,7 +244,21 @@ case "$command" in
         [ -f "$top/preburst.pkg" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
         exec "$build/preburst_port" --package "$top/preburst.pkg" "$@"
         ;;
-    status | check | update) sl_port "$command" "$@" ;;
+    status)
+        sl_port status "$@"
+        # The disc's files by what the package holds of each, from the importer's rules: a built preburst-import
+        # prints it, the default compiler's first.
+        for dir in "$build" "$top/build-clang"; do
+            if [ -x "$dir/preburst-import" ]; then
+                echo
+                "$dir/preburst-import" --ledger ||
+                    die "$dir/preburst-import is older than its source: ./preburst build builds it again"
+                exit 0
+            fi
+        done
+        say "the disc's files are listed once preburst-import is built: ./preburst build"
+        ;;
+    check | update) sl_port "$command" "$@" ;;
     show | new) sl_port "$command" "$module" "$@" ;;
     shadow) sl_port shadow "$@" ;;
     "" | -h | --help | help) usage ;;

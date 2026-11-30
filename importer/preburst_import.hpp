@@ -25,7 +25,7 @@ namespace preburst_import {
 
 // The importer's id and version, which the package records and the port's mount checks.
 inline constexpr char importer_name[] = "preburst";
-inline constexpr uint32_t importer_version = 1;
+inline constexpr uint32_t importer_version = 2;
 
 // ---- The rules (rules.cpp) ----
 
@@ -44,6 +44,10 @@ struct Rule {
     bool boot_bytes;    // later: the boot reads the file as bytes, so it is copied until then
     int step;           // the step the row comes from
     const char* why;    // what the files are, and for leave why they are not imported
+    // later, left out: the game opens the file ahead of its use and goes on without it until then (ahead_of_use),
+    // so the package records it as deferred, not as pending, and its open does not stop the game. The why says what
+    // fails without the file.
+    bool ahead = false;
 };
 
 // The rules, in order: the first row that matches a file decides.
@@ -796,6 +800,29 @@ struct Result {
 
 // Imports options.source into options.package. Prints what it does, and why it fails, to options.log.
 Result run_import(const Options& options);
+
+// What the package records of a file, or of an archive's member, that it leaves out (sl_import_leave), for the port's
+// file system to tell it from a file the disc never had (sl_fs_left_out): sonarlib's DVD stops the game at a pending
+// file it opens, with the reason, and names an unused one once.
+struct Left {
+    sl_import_left kind;
+    std::string reason;
+};
+// The record by the row that leaves the file or the member out: pending, or deferred for a row the game opens ahead
+// of its use, with the step that converts it, for a later row; unused for a leave row. Each ends with the row's why,
+// and a member's begins with the row's pattern.
+Left left_by_rule(const Rule& rule, bool member);
+// The record of a file or a member whose converter is not written (--leave-out-unconverted): pending.
+Left left_unconverted(const Rule& rule, const Converter& converter, bool member);
+// The path in the package a member's record is at: files/ and the member's name. A game that does not find a member
+// in its archive opens the name at the disc's root (TGStream.cpp:348-362), which is where sonarlib's DVD looks the
+// record up.
+std::string left_member_path(const std::string& member_path);
+
+// The ledger: the release's files and its archives' members (release.cpp) counted by what the package holds of each,
+// and each row of the rules that leaves some out for a later step, with its count and its reason. It reads no disc.
+// `./preburst status` prints it.
+void print_ledger(FILE* out);
 
 } // namespace preburst_import
 
