@@ -44,7 +44,8 @@ include/         headers the port shadows, each at the include path of the one i
 override/        functions the port overrides, one a file, found by their address
 seam/            the port's own units: the few names of MSL's that the game uses, in place of MSL's units, and
                  until step 17, GX's stubs (preburst_seam); the frame, the screen's draws and their textures, the heap,
-                 the models bound where the game loads them, and the boot (preburst_boot)
+                 the models bound where the game loads them, the chunk models' draws on them, and the boot
+                 (preburst_boot)
 adapter/         the program's main (preburst_port): it starts sonarlib and the kits and runs the game's main
 importer/        preburst-import, which reads the player's disc and writes the package the game reads its files from
 sonarlib         fetched by the build: core (drawing, audio, input, saves, settings, frame pacing),
@@ -119,8 +120,10 @@ The seams the adapter's run reaches, through overrides:
   it, so sonarlib's effects find the scene before the first 2D view and widescreen widens it. The view's state is the
   screen's projection, viewport, scissor and scissor offset, the camera `set_camera_look_at` makes and the split
   screen's tile `TCameraCtrl::set_split_viewport` sets (`set_fullscreen_viewport` ends it). A view opens at the first
-  3D draw after the state changed, so a set-up that draws nothing makes none; until step 17d the 3D draws reach GX's
-  stubs, which count `GXBegin` and `GXCallDisplayList` for it, and the views hold no draws. A full-width perspective
+  3D draw after the state changed, so a set-up that draws nothing makes none. The chunk models' draws on the kit ask
+  for the view they draw in (`preburst_view_draw`); the 3D that still reaches GX's stubs, the Ginja models until step
+  17e and the chunk draws left on the game's path, still opens its view by the stubs' count of `GXBegin` and
+  `GXCallDisplayList`, and draws nothing in it. A full-width perspective
   view and each tile are `SL_ANCHOR_STRETCH`; the views' ids are their kinds' counts by sonarlib's `sl_view_ids`; a
   frame begun in another phase than the last blends nothing (`sl_frame_snap_all`). The run prints the counts on a
   line of its own. `preburst_view_*` check them on the null sink.
@@ -154,10 +157,39 @@ The seams the adapter's run reaches, through overrides:
   whose own frees hold no loaded file. Its override unbinds the block's range, sized by the dolphin_sdk kit's
   `OSReferentSize`, before the game frees it. The two leaves
   of the draws the port overrides, `draw_chunk_vertices_cached` and `draw_ginja_model_lists`, count each model they
-  draw that nothing bound, the run line's `unbound`; nothing draws from the bindings before step 17d.
+  draw that nothing bound, the run line's `unbound`; the chunk draws below draw from the bindings.
   `--models-report` prints the counts by relocator, the misses and the models drawn unbound. The loads, frees and
   draws are the game's, one game thread at a time, as the kit's table asks. `preburst_bind_unbind` and
   `preburst_bind_every_draw` check them.
+- **The chunk draws**, `seam/chunk.cpp` (step 17d). The game's chunk models drawn on sonarlib's Ninja kit from the
+  models bound at load, with nothing of a model read at a draw. The overrides of the game's five draw entries,
+  `draw_chunk_object`, `draw_model_motion`, `draw_chunk_model`, `draw_model_blend_motion` and
+  `draw_chunk_model_with_shape_motion`, open a draw of the binding of their tree's root under the walk they run, and
+  `end_chunk_draw`'s closes it. The game's walk runs as on the console: it multiplies its matrices, hides nodes and
+  calls its nodes' callbacks, and its leaf, `draw_chunk_vertices_cached`, hands each node's model, matrix and draw
+  state to the seam in place of reading the model. The close draws the tree by one `sl_ninja_draw_chunk` call, or one
+  a run of leaves in the same state where a node's callback changed the game's draw state, with a matrix a node, the
+  nodes the walk did not draw left out, the list's textures through `seam/texture.c`, and the game's flags, in the
+  scene's view (`preburst_view_draw`). A node's callback that draws another tree opens a draw over the open one; the
+  open draws are a stack, and the inner one is drawn first, when it closes. A draw's id is its binding's owner with
+  its count of that owner's draws in the frame, so a scene draws with the same ids from frame to frame.
+  `setup_model_draw_state`'s and `end_chunk_draw`'s overrides keep the game's lines but GX's: the vertex formats and
+  matrices are the kit's, and the depth and alpha tests they restore go to the draws' seam.
+  What the kit does not draw yet takes the game's own path, on GX's stubs, counted: a shape motion's draw, and a tree
+  with a model the game writes, whole (step 17g). The character maker's proportion blend
+  (`blend_creation_proportion_shapes`) and the UV scroll (`scroll_chunk_plist_uvs`) mark the model they write
+  (`preburst_models_written`) until a load or free over it forgets the mark. The player is such a tree: the game's
+  load of the character (`TChCrLoadReq::load_preview_models`) blends its proportions into its body's and head's
+  vertices, so `TObjPlayer::draw_body` draws on the game's path until step 17g, as the maker's preview does. A tree
+  nothing bound draws nothing, and each of its leaves counts as unbound. The objects' shadow pass (`render_shadows`)
+  draws its trees a second time, each with an id of its own, in the scene's view, until step 17j makes them core's
+  shadows. The game's lights and fog are step 17f's: the draws are lit by a white ambient alone, without fog.
+  `--models-report` prints the counts as a `preburst_chunk:` line: the trees, the nodes drawn, the kit's calls and
+  sections, the draws unbound and written, and the vertices the kit summed on the CPU. `preburst_chunk_*` draw trees
+  the test compiles and binds, with poisoned models, through the game's `draw_chunk_object`, its walk and its leaf:
+  one kit call a tree, a hidden node left out, a nested draw, stable ids, and no vertex summed on the CPU.
+  `preburst_bind_reads_nothing` draws the trees of a block of the package's file and draws the same frames with the
+  block's bodies poisoned after the bind.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
   the run's line. `preburst_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
@@ -223,12 +255,12 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 288 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 297 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
 |---|---|---|
-| 66 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
+| 75 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d) and the UV scroll marks the model it writes, which the game's path draws until step 17g (`scroll_chunk_plist_uvs`), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |
@@ -245,11 +277,11 @@ kind; by cause they are:
 | 1 | The game's pools' blocks (`THeap::heap_alloc`), given as zeros: some constructors leave a member to what the object before left, which on the console is the same on every run and on the host holds pointers that differ from run to run, as `TTitleBackground`'s `frame`, the title's pulse | Nothing: the console's stale bytes are not the host's |
 | 11 | Variables the console's linker placed side by side, which the game reaches as neighbors: MusyX's sequencer globals through one structure laid over them (4), the loading overlay's vertex tables and the card records through a record of the unit's pooled data (4), the character maker's part arrays read past their end (1), and the quest label's terminator written into its neighbor (2) | MusyX's and the pooled records' when pso-decomp names each variable where it uses it; the rest never, as the console's code reads and writes memory it does not own |
 | 3 | Locals declared smaller than what the callee fills, where the console's frame had room: the guard's position, the marker's offset and the door's screen point, one float that `project_world_to_screen` writes two of (`TObjDoor::is_visible`; on the host the stack's guard stopped the game in Forest 1) | Each when pso-decomp declares the local as its type |
-| 25 | Objects read or written through another type's fields at the console's offsets: the character select's plates, the multi-player character select's slot-move highlight, which reached its entries at `i * 0x38 + 0x24` from the object, where `entries` starts at 0x40 on the host (`TAdChrMoveEffectGC`'s `draw_entries`, which builds its color by value too, and `reset_effect_entries`) (2), the Dark Falz fade entries, the battle score's particle handle, whose second word `TParticleCtrl::validate_ctrl` reads as `TObject`'s `m_flags`, and the chat balloon's window, opened on five `u32`s that `TWindowBase`'s constructor reads as a `WindowDescriptor`, whose layout pointer is at 0x10 on the host, where the words hold the flags (`TWindowFukidasi`'s constructor); and, found by `preburst_puns` as one type's bytes read as another's (19): members reached at their console offset from the object (`TObjEneBm5GibonU::alerted_state`, and `TObjChara`'s, `TOAttackableCol`'s and `TWindowQuantity`'s constructors) or at a stride of the console's 4-byte pointer (`TItemShootParticle::spawn_slot_emitter`, `TBoss6Mag::destroy_part_object`), and views laid at the console's offsets: the dead spot's corners (`TDeadSpot`'s constructor), the small help font's player (`TFontSmallHelp`'s constructor and `run_task`), the symbol chat collision's ids (`TOSymbolchatColli::init_collision_params`), the rocket punch's target (`rocket_punch_target_impact`), the texture list's previous texture (`resolve_texlist_entry`), a joining player's `TPlyJoinLobbyEntry` read as a `LobbyPlayerEntry`, whose `client_id` is `saddr` (`TLobby`'s `on_game_player_add` and `on_lobby_player_add`, `construct_lobby_players`, 3), and Dark Falz's technique levels and hit power, a battle parameter's words read through `TBoss4Type2Params`, which types the levels `saddr` (its constructor, `TBoss4Type1::update_tech_charge`, `TBoss4Type2::beam_update`, `apply_tenchu_hits`, 4) | Each when pso-decomp reads or writes it through its own type or member |
+| 26 | Objects read or written through another type's fields at the console's offsets: the character select's plates, the multi-player character select's slot-move highlight, which reached its entries at `i * 0x38 + 0x24` from the object, where `entries` starts at 0x40 on the host (`TAdChrMoveEffectGC`'s `draw_entries`, which builds its color by value too, and `reset_effect_entries`) (2), the Dark Falz fade entries, the battle score's particle handle, whose second word `TParticleCtrl::validate_ctrl` reads as `TObject`'s `m_flags`, and the chat balloon's window, opened on five `u32`s that `TWindowBase`'s constructor reads as a `WindowDescriptor`, whose layout pointer is at 0x10 on the host, where the words hold the flags (`TWindowFukidasi`'s constructor), and the lock-on marker's `MarkerColor`, cast to the color it holds, which on the host is its virtual table's address, as CodeWarrior lays the color out first and the host's compilers the table (`TMainCursor::update_chair`); and, found by `preburst_puns` as one type's bytes read as another's (19): members reached at their console offset from the object (`TObjEneBm5GibonU::alerted_state`, and `TObjChara`'s, `TOAttackableCol`'s and `TWindowQuantity`'s constructors) or at a stride of the console's 4-byte pointer (`TItemShootParticle::spawn_slot_emitter`, `TBoss6Mag::destroy_part_object`), and views laid at the console's offsets: the dead spot's corners (`TDeadSpot`'s constructor), the small help font's player (`TFontSmallHelp`'s constructor and `run_task`), the symbol chat collision's ids (`TOSymbolchatColli::init_collision_params`), the rocket punch's target (`rocket_punch_target_impact`), the texture list's previous texture (`resolve_texlist_entry`), a joining player's `TPlyJoinLobbyEntry` read as a `LobbyPlayerEntry`, whose `client_id` is `saddr` (`TLobby`'s `on_game_player_add` and `on_lobby_player_add`, `construct_lobby_players`, 3), and Dark Falz's technique levels and hit power, a battle parameter's words read through `TBoss4Type2Params`, which types the levels `saddr` (its constructor, `TBoss4Type1::update_tech_charge`, `TBoss4Type2::beam_update`, `apply_tenchu_hits`, 4) | Each when pso-decomp reads or writes it through its own type or member |
 | 2 | Calls with no argument to a function the unit declares with none and defines with one: the character maker's `reset_invalid_proportions`, which read the proportions from r3 on the console | When pso-decomp declares it with its parameter |
 | 1 | A pointer kept in an `int`: the script's `pushs`, `qst_op_arg_pushs`, which the opcode table calls with the address of the string the script names and which stored it as an `int`, its low 32 bits on the host, so the balloon's text pointed outside the game; taking a `char *` as the shadowed `pso/quest/QuestOpcodeTables.h` declares it. GCC's LTO link does not find it, as the unit's declaration and definition agree | When pso-decomp declares and defines it with a `char *` |
 | 11 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5); the reads of `is_challenge_task_running`'s and `is_trap_stock_empty`'s results as words, defined as a byte and a `bool` (4); a call of `get_small_font_glyph_width` with no glyph (1); and the weapon's read of `srank_weapon_model_ids`, words, as bytes (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
-| 8 | One-offs: a temporary's address, two functions that fall off their end, an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
+| 7 | One-offs: a temporary's address, a function that falls off its end, an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
 Shadowed headers are there for a layout or a type as well: `pso/boss/dragon/TBoss1Dragon.h`, whose dragon particle IDs

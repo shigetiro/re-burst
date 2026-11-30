@@ -4,7 +4,8 @@
 // for the tree's one draw on the Ninja kit, reading nothing of the model. The game's own lines run only for a draw the
 // seam leaves to them, a model the game writes or a shape motion's (step 17g), on GX's stubs. Where it records the
 // cache's sizes (bit 0 of chunk_vertex_cache_flags), the original falls off its end and returns what r3 last held,
-// which no caller reads. C++ makes that path undefined, which a host's optimizer may drop, so it returns 0 here.
+// which transform_chunk_object_tree reads: under a node's flag 0x100, a result other than 0 skips the node's children.
+// C++ makes that path undefined, which a host's optimizer may drop, so it returns 0 here, as the other path does.
 #include "preburst_seam.h"
 
 s32 draw_chunk_vertices_cached(void* arg) {
