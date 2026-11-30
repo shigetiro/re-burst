@@ -399,16 +399,17 @@ void first_match() {
     CHECK(std::strcmp(match("particleentrya07.dat")->recipe, "table.particle_param") == 0);
     CHECK(kind_of("map_city00d.dat") == "copy" && kind_of("map_forest01_00ad.dat") == "copy");
     CHECK(std::strcmp(match("SetDataTableOnUlti.rel")->recipe, "rel.set_data_table") == 0);
-    // The maps' scene files by their suffix, but the lobby's, the scenes with objects their root does not reach, and
-    // the boss room's files no code names.
+    // The maps' scene files by their suffix, the scenes with objects their root does not reach among them, but the
+    // lobby's and the boss room's files no code names.
     CHECK(std::strcmp(match("Scene/map_forest02n.rel")->recipe, "rel.scene") == 0);
     CHECK(std::strcmp(match("Scene/map_jungle02_00nm.rel")->recipe, "rel.scene") == 0);
     CHECK(std::strcmp(match("Scene/map_cave01_00c.rel")->recipe, "rel.collision") == 0);
     CHECK(std::strcmp(match("Scene/map_labo00_00r.rel")->recipe, "rel.radar") == 0);
     CHECK(std::strcmp(match("Scene/map_forest02s.gj")->recipe, "ninja.chunks") == 0);
     CHECK(kind_of("Scene/map_lobby_01n.rel") == "later" && kind_of("Scene/map_soccer11c.rel") == "later");
-    CHECK(kind_of("Scene/map_cave01_00n.rel") == "later" && kind_of("Scene/map_jungle02_00n.rel") == "later");
-    CHECK(kind_of("Scene/map_machine01_00nm.rel") == "later" && kind_of("Scene/map_vs01_00n.rel") == "convert");
+    CHECK(std::strcmp(match("Scene/map_cave01_00n.rel")->recipe, "rel.scene") == 0);
+    CHECK(std::strcmp(match("Scene/map_machine01_00nm.rel")->recipe, "rel.scene") == 0);
+    CHECK(kind_of("Scene/map_jungle02_00n.rel") == "convert" && kind_of("Scene/map_vs02_00n.rel") == "convert");
     CHECK(kind_of("Scene/map_boss01swn.rel") == "leave" && kind_of("Scene/map_boss01n.rel") == "convert");
     // The rest of the files at the disc's root and in Quest/ by their readers.
     CHECK(std::strcmp(match("Bo01OpCam.rel")->recipe, "rel.camera_bank") == 0);
@@ -458,21 +459,15 @@ void rows_and_registry() {
             CHECK(converter != nullptr);
         }
     }
-    // The rows left for later are the online lobby's (E11) and those step 16d reports: the scenes whose root reaches
-    // only some of their objects, the archives whose motions are shape motions, and the dolphin's, whose motions' keys
-    // are of two kinds.
+    // The rows left for later are the online lobby's (E11) and those step 16d reports: the archives whose motions are
+    // shape motions, and the dolphin's, whose motions' keys are of two kinds.
     const std::set<std::string> later_rows = {
         // The online lobby.
         "bm_obj_lobby_*.bml", "bm_butterfly_lobby.bml", "bm_sakana_obj_lobby.bml", "biri_ball.bml",
         "Scene/map_lobby_*.rel", "Scene/map_soccer*.rel", "SET/map_lobby_*.dat",
         // Reported by step 16d.
         "gsl_*.gsl/bm_fs_obj_kurage.bml", "gsl_*.gsl/bm4_ps_ma_body.bml", "gsl_*.gsl/bm_obj_seabed_dolphin.bml",
-        "bm_o_door_vo_ship.bml", "bm_fs_obj_kurage.bml", "bm_obj_seabed_dolphin.bml", "Scene/map_cave*n.rel",
-        "Scene/map_acave*n.rel", "Scene/map_machine*n.rel", "Scene/map_machine*nm.rel", "Scene/map_amachine*n.rel",
-        "Scene/map_amachine*nm.rel", "Scene/map_ancient*n.rel", "Scene/map_aancient*n.rel", "Scene/map_darkfalz00n.rel",
-        "Scene/map_ruins*n.rel", "Scene/map_space*n.rel", "Scene/map_seabed*n.rel", "Scene/map_seabed*nm.rel",
-        "Scene/map_jungle*n.rel", "Scene/map_jungle01_00nm.rel", "Scene/map_vs01_01n.rel", "Scene/map_vs01_02n.rel",
-        "Scene/map_vs02_*n.rel"};
+        "bm_o_door_vo_ship.bml", "bm_fs_obj_kurage.bml", "bm_obj_seabed_dolphin.bml"};
     for (const Rule& rule : rules()) {
         if (rule.kind == Kind::later && later_rows.count(rule.pattern) == 0)
             std::fprintf(stderr, "import_test: %s is left for later\n", rule.pattern);
@@ -682,6 +677,74 @@ void relocation_layer() {
         CHECK(read_split(table.data(), table.size(), 37, order, split, error));
         CHECK(!read_split(table.data(), table.size(), 36, order, split, error));
         CHECK(contains(error, "the root, at byte 36, is past the data"));
+    }
+
+    // A host file's gaps: their table on a word after the steps, which the trailer's pad_14 names, in a file that is
+    // otherwise the same; a file without gaps holds no table and its trailer the console's pads.
+    for (Order order : {Order::console, Order::host}) {
+        const std::vector<RelGap> gaps{{12, 4}, {17, 15}};
+        Bytes file;
+        Bytes plain;
+        std::string error;
+        REQUIRE(write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, gaps, order, file, error));
+        REQUIRE(write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, order, plain, error));
+        // The data, the steps from byte 40, the table from byte 48, the trailer at 64.
+        CHECK(file.size() == 96 && plain.size() == 96);
+        CHECK(std::equal(file.begin(), file.begin() + 46, plain.begin()));
+        CHECK(load32(file.data() + 48, order) == 12 && load32(file.data() + 52, order) == 4 &&
+              load32(file.data() + 56, order) == 17 && load32(file.data() + 60, order) == 15);
+        CHECK(std::equal(file.begin() + 64, file.begin() + 84, plain.begin() + 64));
+        CHECK(std::memcmp(file.data() + 84, rel_gap_mark, 4) == 0);
+        CHECK(load32(file.data() + 88, order) == 48 && load32(file.data() + 92, order) == 2);
+        CHECK(std::all_of(plain.begin() + 46, plain.begin() + 64, [](uint8_t b) { return b == 0; }));
+        CHECK(std::all_of(plain.begin() + 84, plain.end(), [](uint8_t b) { return b == 0; }));
+        Relocatable rel;
+        REQUIRE(read_inline(file.data(), file.size(), order, rel, error));
+        CHECK(rel.slots == slots && rel.trailer.root_offset == 4 && rel.gaps.size() == 2);
+        if (rel.gaps.size() == 2)
+            CHECK(rel.gaps[0].offset == 12 && rel.gaps[0].size == 4 && rel.gaps[1].offset == 17 &&
+                  rel.gaps[1].size == 15);
+        REQUIRE(read_inline(plain.data(), plain.size(), order, rel, error));
+        CHECK(rel.slots == slots && rel.gaps.empty());
+        // The gaps a file may not list: one that holds a byte of a slot, an empty one, one that touches the gap
+        // before it or is not after it, one past the data; and none beside a console's trailer that holds bytes there.
+        Bytes refused;
+        CHECK(!write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{9, 2}}, order, refused, error));
+        CHECK(contains(error, "gap 0, at byte 9, holds a byte of the slot at byte 8"));
+        CHECK(!write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{12, 21}}, order, refused, error));
+        CHECK(contains(error, "holds a byte of the slot at byte 32"));
+        CHECK(!write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{12, 0}}, order, refused, error));
+        CHECK(contains(error, "is empty, past the data or not after the gap before it"));
+        CHECK(
+            !write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{12, 4}, {16, 4}}, order, refused, error));
+        CHECK(contains(error, "gap 1, 4 bytes at byte 16"));
+        CHECK(
+            !write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{20, 4}, {12, 4}}, order, refused, error));
+        CHECK(!write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{36, 2}}, order, refused, error));
+        CHECK(contains(error, "gap 0, 2 bytes at byte 36"));
+        CHECK(write_inline(data.data(), data.size(), slots, 4, RelTrailer{}, {{36, 1}}, order, refused, error));
+        CHECK(!write_inline(data.data(), data.size(), slots, 4, pads, gaps, order, refused, error));
+        CHECK(contains(error, "the console's trailer holds bytes where the host's names its gaps"));
+        // A table that is not between the steps and the trailer, or holds more gaps than lie there.
+        Bytes bad = file;
+        store32(bad.data() + 88, 44, order);
+        CHECK(!read_inline(bad.data(), bad.size(), order, rel, error));
+        CHECK(contains(error, "the table of 2 gaps at byte 44 is not between the relocation table and the trailer"));
+        bad = file;
+        store32(bad.data() + 88, 50, order);
+        CHECK(!read_inline(bad.data(), bad.size(), order, rel, error));
+        bad = file;
+        store32(bad.data() + 92, 3, order);
+        CHECK(!read_inline(bad.data(), bad.size(), order, rel, error));
+        CHECK(contains(error, "the table of 3 gaps at byte 48"));
+        bad = file;
+        store32(bad.data() + 88, 68, order);
+        CHECK(!read_inline(bad.data(), bad.size(), order, rel, error));
+        // A table whose gap holds a slot.
+        bad = file;
+        store32(bad.data() + 48, 9, order);
+        CHECK(!read_inline(bad.data(), bad.size(), order, rel, error));
+        CHECK(contains(error, "holds a byte of the slot at byte 8"));
     }
 
     std::string error;
@@ -2074,9 +2137,9 @@ void package_holds(const Package& package, const Source& source) {
         CHECK(package.left_out(path, none) == (want_members.count(path) != 0));
     }
     left_members = want_members.size();
-    // 217 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
-    CHECK(left_files == 972 && left_members == 1);
-    if (left_files != 972 || left_members != 1)
+    // 61 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
+    CHECK(left_files == 816 && left_members == 1);
+    if (left_files != 816 || left_members != 1)
         note("left out: " + std::to_string(left_files) + " files, " + std::to_string(left_members) + " members");
     // A path the disc never had has no record.
     Left none{};
@@ -2084,14 +2147,14 @@ void package_holds(const Package& package, const Source& source) {
     CHECK(!package.left_out("files/Scene", none));
 }
 
-// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6042 they lay out,
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6136 they lay out,
 // 4187 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, an NPC's
 // models at the disc's root again in an area's archive, or an area's archive's models again in another area's.
-constexpr size_t disc_model_units = 1855;
+constexpr size_t disc_model_units = 1949;
 
 // The outputs the import writes by a converter: one for each file and each archive's member a row converts, and the
-// integrity record, converted from 1016 distinct inputs.
-constexpr size_t disc_outputs = 1370;
+// integrity record, converted from 1110 distinct inputs.
+constexpr size_t disc_outputs = 1526;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -2394,8 +2457,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 1016);
-        if (converts != 1016)
+        CHECK(converts == 1110);
+        if (converts != 1110)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();

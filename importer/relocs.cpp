@@ -3,8 +3,12 @@
 // 32-byte trailer (RelFileTrailer, pso/item/TRelDataFile.h). Each step is a u16 count of 4-byte words from the slot
 // before, the first from the data's start. The trailer ends the file in the inline form (cpt files and the .rel data
 // files, apply_rel_relocations, MallocLoadFilePrc.cpp:1320) and begins the table in the split form (a text pair's
-// .pr3, apply_pointer_relocations, MallocLoadFilePrc.cpp:1306).
+// .pr3, apply_pointer_relocations, MallocLoadFilePrc.cpp:1306). A host file in the inline form may list gaps, the runs
+// of its data that its root does not reach (RelGap, preburst_import.hpp), in a table the trailer's pad_14 names: the
+// game reads neither, and the port's relocator reads them only in a build with AddressSanitizer.
 #include "preburst_import.hpp"
+
+#include <algorithm>
 
 namespace preburst_import {
 
@@ -55,6 +59,30 @@ bool read_steps(const uint8_t* steps, uint32_t count, uint64_t data_size, Order 
     return true;
 }
 
+// Whether gaps are ones a file may list for data of data_size bytes with slots: none empty, ascending without
+// touching, inside the data, and no slot in one.
+bool check_gaps(const std::vector<RelGap>& gaps, const std::vector<uint64_t>& slots, uint64_t data_size,
+                std::string& error) {
+    uint64_t end = 0;
+    for (size_t i = 0; i < gaps.size(); ++i) {
+        const RelGap& gap = gaps[i];
+        if (gap.size == 0 || gap.offset > data_size || data_size - gap.offset < gap.size ||
+            (i != 0 && gap.offset <= end)) {
+            error = "gap " + std::to_string(i) + ", " + std::to_string(gap.size) + " bytes at byte " +
+                    std::to_string(gap.offset) + ", is empty, past the data or not after the gap before it";
+            return false;
+        }
+        end = gap.offset + gap.size;
+        const auto slot = std::lower_bound(slots.begin(), slots.end(), gap.offset < 3 ? 0 : gap.offset - 3);
+        if (slot != slots.end() && *slot < end) {
+            error = "gap " + std::to_string(i) + ", at byte " + std::to_string(gap.offset) +
+                    ", holds a byte of the slot at byte " + std::to_string(*slot);
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 bool read_inline(const uint8_t* file, size_t size, Order order, Relocatable& out, std::string& error) {
@@ -62,14 +90,31 @@ bool read_inline(const uint8_t* file, size_t size, Order order, Relocatable& out
         error = "shorter than the relocation trailer of 32 bytes";
         return false;
     }
-    out.trailer = read_trailer(file + size - rel_trailer_size, order);
+    const uint8_t* trailer = file + size - rel_trailer_size;
+    out.trailer = read_trailer(trailer, order);
     const uint64_t table_end = uint64_t{out.trailer.reloc_offset} + uint64_t{out.trailer.reloc_count} * 2;
     if (table_end > size - rel_trailer_size) {
         error = "the relocation table runs past the trailer";
         return false;
     }
-    return read_steps(file + out.trailer.reloc_offset, out.trailer.reloc_count, out.trailer.reloc_offset, order, out,
-                      error);
+    if (!read_steps(file + out.trailer.reloc_offset, out.trailer.reloc_count, out.trailer.reloc_offset, order, out,
+                    error))
+        return false;
+    out.gaps.clear();
+    if (std::memcmp(out.trailer.pad_14, rel_gap_mark, sizeof rel_gap_mark) != 0)
+        return true;
+    // The two words after the mark: the table's offset in the file and its count.
+    const uint64_t at = load32(trailer + rel_gap_table_at, order);
+    const uint64_t count = load32(trailer + rel_gap_table_at + 4, order);
+    if (at % 4 != 0 || at < table_end || at > size - rel_trailer_size || (size - rel_trailer_size - at) / 8 < count) {
+        error = "the table of " + std::to_string(count) + " gaps at byte " + std::to_string(at) +
+                " is not between the relocation table and the trailer";
+        return false;
+    }
+    out.gaps.reserve(count);
+    for (uint64_t i = 0; i < count; ++i)
+        out.gaps.push_back(RelGap{load32(file + at + i * 8, order), load32(file + at + i * 8 + 4, order)});
+    return check_gaps(out.gaps, out.slots, out.trailer.reloc_offset, error);
 }
 
 bool read_split(const uint8_t* table, size_t size, size_t data_size, Order order, Relocatable& out,
@@ -113,6 +158,12 @@ bool write_steps(const std::vector<uint64_t>& slots, Order order, Bytes& out, st
 
 bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint64_t root,
                   const RelTrailer& console, Order order, Bytes& out, std::string& error) {
+    return write_inline(data, size, slots, root, console, {}, order, out, error);
+}
+
+bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint64_t root,
+                  const RelTrailer& console, const std::vector<RelGap>& gaps, Order order, Bytes& out,
+                  std::string& error) {
     if (!slots.empty() && slots.back() + 4 > size) {
         error = "a slot is past the data";
         return false;
@@ -133,13 +184,41 @@ bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>&
     out.assign(data, data + size);
     out.resize(table, 0);
     out.insert(out.end(), steps.begin(), steps.end());
-    out.resize((out.size() + 31) & ~size_t{31}, 0);
     RelTrailer t = console;
+    size_t gap_table = 0;
+    if (!gaps.empty()) {
+        if (!check_gaps(gaps, slots, size, error))
+            return false;
+        if (std::any_of(std::begin(console.pad_14), std::end(console.pad_14), [](uint8_t b) { return b != 0; })) {
+            error = "the console's trailer holds bytes where the host's names its gaps";
+            return false;
+        }
+        out.resize((out.size() + 3) & ~size_t{3}, 0);
+        const size_t at = out.size();
+        if (at > UINT32_MAX || gaps.size() > UINT32_MAX) {
+            error = "more data than the trailer's offsets hold";
+            return false;
+        }
+        out.resize(at + gaps.size() * 8, 0);
+        for (size_t i = 0; i < gaps.size(); ++i) {
+            store32(out.data() + at + i * 8, static_cast<uint32_t>(gaps[i].offset), order);
+            store32(out.data() + at + i * 8 + 4, static_cast<uint32_t>(gaps[i].size), order);
+        }
+        std::memcpy(t.pad_14, rel_gap_mark, sizeof rel_gap_mark);
+        gap_table = at;
+    }
+    out.resize((out.size() + 31) & ~size_t{31}, 0);
     t.reloc_offset = static_cast<uint32_t>(table);
     t.reloc_count = static_cast<uint32_t>(slots.size());
     t.root_offset = static_cast<uint32_t>(root);
     out.resize(out.size() + rel_trailer_size, 0);
-    write_trailer(out.data() + out.size() - rel_trailer_size, t, order);
+    uint8_t* trailer = out.data() + out.size() - rel_trailer_size;
+    write_trailer(trailer, t, order);
+    if (!gaps.empty()) {
+        // After the mark, the table's offset in the file and its count.
+        store32(trailer + rel_gap_table_at, static_cast<uint32_t>(gap_table), order);
+        store32(trailer + rel_gap_table_at + 4, static_cast<uint32_t>(gaps.size()), order);
+    }
     return true;
 }
 

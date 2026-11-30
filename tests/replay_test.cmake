@@ -7,10 +7,10 @@
 # must exit 0 by itself where the recording ends, with the same line of the saves and of the card and no line of a
 # recording cut short.
 #
-# A run that stops: SCRIPT's presses into Pioneer 2 and --start-floor FLOOR, a floor whose scene the package leaves
-# out, recorded: the run aborts at the file (tests/pending_test.cmake), which leaves the recording up to that tick. Its
-# replay must abort too, and both crash reports must have the same line of sonarlib's DVD kit and the same lines of
-# the run's tick, the main loop's phase and the floor, the first with "recording: <file>" and the second with
+# A run that stops: SCRIPT's presses into Pioneer 2 and --start-floor FLOOR, a floor one of whose files the package
+# leaves out, recorded: the run aborts at the file (tests/pending_test.cmake), which leaves the recording up to that
+# tick. Its replay must abort too, and both crash reports must have the same line of sonarlib's DVD kit and the same
+# lines of the run's tick, the main loop's phase and the floor, the first with "recording: <file>" and the second with
 # "replay: <file>". These runs have no core dump where a shell can turn it off.
 #
 # A run that stopped where its replay does not: the whole run's recording, cut to its first half by a shell's head,

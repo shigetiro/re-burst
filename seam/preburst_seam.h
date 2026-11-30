@@ -443,6 +443,15 @@ uint32_t preburst_pool_bad_frees(void);
 // Whether a bad free makes its report, as it does from the start, or is only counted: tests/game_heap.cpp's, whose
 // bad frees are meant.
 void preburst_pool_report_bad_frees(int report);
+// Poisons the gaps of a relocatable file: the runs of its data the importer found its root not to reach, which the
+// host's file holds as a fill and lists in a table its trailer names (a scene's models that no section's object
+// names; importer/relocs.cpp, docs/architecture.md, The scenes' gaps). `data` is the file as read, trailer and all,
+// of `size` bytes; apply_rel_relocations calls it once the file is relocated (override/apply_rel_relocations.cpp),
+// so a read of a gap is the sanitizer's report, where any other build reads the fill. A file that lists none is left
+// as it is. The sanitizer marks whole words of 8 bytes, so up to the last 7 bytes of a gap that ends inside a word
+// stay readable. The marks go when the game frees the file's block (THeap's overrides above mark each block anew).
+// Returns the gaps poisoned.
+uint32_t preburst_rel_gaps_poison(const void* data, uintptr_t size);
 #else
 #define PREBURST_POOL_HEADERS
 #endif

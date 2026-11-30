@@ -1,6 +1,6 @@
 # A file the port does not convert yet stops the run by its name: runs preburst_port --headless from the package into
-# Pioneer 2 with SCRIPT's presses and asks by --start-floor for FLOOR, a floor whose scene the package leaves out for a
-# later step (importer/rules.cpp's later rows, recorded in the package by importer/import.cpp):
+# Pioneer 2 with SCRIPT's presses and asks by --start-floor for FLOOR, a floor one of whose files the package leaves
+# out for a later step (importer/rules.cpp's later rows, recorded in the package by importer/import.cpp):
 #   cmake -DNAME=<test> -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DSCRIPT=<episode<n>_input.txt>
 #         -DTICKS=<n> -DFLOOR=<episode>:<floor> -DFILE=<a pattern of the file's name> -DSTEP=<n>
 #         -DVERSION_HEADER=<preburst_version.h> -P pending_test.cmake

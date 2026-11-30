@@ -7,7 +7,11 @@
 // down to each face, and every value they read is checked against the console's bytes, read big-endian: the counts,
 // every element and so the first and the last. Each pointer must land in its data, one console offset must become one
 // host address wherever it is pointed at, and a display list must sit on 32 bytes for GXCallDisplayList. The root's
-// tag, "fmt1", must survive as its bytes, as TScene's strncmp reads it (TScene.cpp:563,801). The scene's tables, every
+// tag, "fmt1", must survive as its bytes, as TScene's strncmp reads it (TScene.cpp:563,801). A scene's gaps, the bytes
+// its root does not reach, which the host's file lists (importer/relocs.cpp): each holds only the importer's fill, no
+// pointer the readers follow lands in one, the disc's are 1,266 in 156 scenes, and in a build with AddressSanitizer
+// each is poisoned as apply_rel_relocations poisons it, so a read of one by the readers here is its report. The
+// scene's tables, every
 // .tam, b.bin, bm.bin, i.bin and im.bin of the disc, are read as the game's readers step them (find_uv_animation,
 // load_texture_sequence_frame, update_room_visibility_from_camera and find_material_entry_by_id) and checked the same
 // way. Each GSL a row converts, each area's and the floors' set files, is read back as open_gsl_archive and
@@ -85,7 +89,7 @@ struct Totals {
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
            set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0, camera_motions = 0,
            camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0, indirects = 0,
-           fmt2_uvs = 0, quat_motions = 0, credit_lines = 0;
+           fmt2_uvs = 0, quat_motions = 0, credit_lines = 0, gap_files = 0, gaps = 0, gap_bytes = 0;
 };
 Totals totals;
 
@@ -107,8 +111,19 @@ class Tree {
         console_bytes_ = file.data();
         console_size_ = console_.trailer.reloc_offset;
         slots_.insert(console_.slots.begin(), console_.slots.end());
-        // A load buffer, aligned as alloc's blocks are and on 32 bytes for the display lists, relocated in place.
+        // The gaps the host's file lists: only the importer's fill.
         host_size_ = host.trailer.reloc_offset;
+        gaps_ = host.gaps;
+        totals.gap_files += !gaps_.empty();
+        for (const preburst_import::RelGap& gap : gaps_) {
+            ++totals.gaps;
+            totals.gap_bytes += gap.size;
+            const auto from = host_file.begin() + static_cast<std::ptrdiff_t>(gap.offset);
+            if (!std::all_of(from, from + static_cast<std::ptrdiff_t>(gap.size),
+                             [](uint8_t b) { return b == preburst_import::rel_gap_fill; }))
+                fail("the host's gap at " + hex(gap.offset) + " holds a byte that is not the importer's fill");
+        }
+        // A load buffer, aligned as alloc's blocks are and on 32 bytes for the display lists, relocated in place.
         buffer_ = static_cast<uint8_t*>(std::aligned_alloc(32, (host_file.size() + 31) / 32 * 32));
         std::memcpy(buffer_, host_file.data(), host_file.size());
         const uaddr base = reinterpret_cast<uaddr>(buffer_);
@@ -117,6 +132,25 @@ class Tree {
             fail("the relocator's root is not the host trailer's");
             return false;
         }
+#ifdef PREBURST_POOL_MARKS
+        // The gaps poisoned as apply_rel_relocations poisons a file's once it is relocated: each from its first byte
+        // to the last whole word of 8 bytes it reaches, and no byte beside it.
+        if (preburst_rel_gaps_poison(buffer_, host_file.size()) != gaps_.size())
+            fail("the seam poisons another count of gaps than the host's file lists");
+        for (const preburst_import::RelGap& gap : gaps_) {
+            const uint8_t* from = buffer_ + gap.offset;
+            const uint8_t* to = from + gap.size;
+            const uint8_t* whole = to - reinterpret_cast<uintptr_t>(to) % 8;
+            bool poisoned = true;
+            for (const uint8_t* p = from; p < whole && poisoned; ++p)
+                poisoned = preburst_pool_is_poisoned(p) != 0;
+            if (!poisoned)
+                fail("the gap at " + hex(gap.offset) + " holds a byte the sanitizer lets through");
+            if ((gap.offset != 0 && preburst_pool_is_poisoned(from - 1)) ||
+                (to < buffer_ + host_size_ && preburst_pool_is_poisoned(to)))
+                fail("a byte beside the gap at " + hex(gap.offset) + " is poisoned");
+        }
+#endif
         return true;
     }
 
@@ -153,6 +187,10 @@ class Tree {
             fail(std::string(what) + " at " + hex(offset) + " does not point into the host's data");
             return false;
         }
+        if (in_gap(static_cast<uint64_t>(p - buffer_), size)) {
+            fail(std::string(what) + " at " + hex(offset) + " points into a gap of the host's data");
+            return false;
+        }
         const auto [known, added] = addresses_.try_emplace(to, p);
         if (!added && known->second != p) {
             fail(std::string(what) + " at " + hex(offset) + " points at console " + hex(to) +
@@ -187,7 +225,17 @@ class Tree {
     }
 
   private:
+    // Whether a byte of the size at the host's offset, or the byte there for a size of 0, lies in a gap.
+    bool in_gap(uint64_t offset, uint64_t size) const {
+        const uint64_t last = offset + (size == 0 ? 0 : size - 1);
+        const auto after =
+            std::upper_bound(gaps_.begin(), gaps_.end(), last,
+                             [](uint64_t byte, const preburst_import::RelGap& gap) { return byte < gap.offset; });
+        return after != gaps_.begin() && std::prev(after)->offset + std::prev(after)->size > offset;
+    }
+
     preburst_import::Relocatable console_;
+    std::vector<preburst_import::RelGap> gaps_;
     const uint8_t* console_bytes_ = nullptr;
     uint32_t console_size_ = 0;
     std::set<uint64_t> slots_;
@@ -1052,7 +1100,8 @@ void refused(const char* what, SceneFixture f, const std::function<void(SceneFix
 } // namespace
 
 // The fixture scene converted, relocated and read by the game's types as compare_scene reads the disc's, its indirect
-// record, scroll and quaternion keys read by name too, and four changes to it refused before the walk.
+// record, scroll and quaternion keys read by name too, the same with bytes its root does not reach, which become a
+// gap, and four changes to it refused before the walk.
 int preburst_check_scene_fixture() {
     namespace at = fixture_at;
     const SceneFixture f = scene_fixture();
@@ -1092,6 +1141,43 @@ int preburst_check_scene_fixture() {
                 fail("the moving object's quaternion key is not the fixture's");
         }
     }
+    // The fixture with bytes its root does not reach, after the root: a node, and a word that points at it, which no
+    // object names. host_scene keeps their place as one gap of the fill from the root's end, the word's slot not the
+    // host's, and the tree is read as before.
+    {
+        where = "the fixture with bytes its root does not reach";
+        SceneFixture g = f;
+        const uint32_t island = at::end, pointer = island + 0x38, gap_bytes = pointer + 8 - (at::root + 0x18);
+        g.data.resize(pointer + 8, 0);
+        preburst_import::store32(g.data.data() + island, 0x17, Order::console);
+        preburst_import::store32(g.data.data() + island + 0x20, 0x3F800000, Order::console);
+        preburst_import::store32(g.data.data() + pointer, island, Order::console);
+        g.slots.push_back(pointer);
+        std::vector<uint8_t> gap_file;
+        preburst_import::Bytes gap_host;
+        preburst_import::Relocatable plain, listed;
+        if (!convert_fixture(g, gap_file, gap_host, why)) {
+            fail("host_scene refuses it: " + why);
+        } else if (!preburst_import::read_inline(host.data(), host.size(), Order::host, plain, why) ||
+                   !preburst_import::read_inline(gap_host.data(), gap_host.size(), Order::host, listed, why)) {
+            fail("a host's file cannot be read back: " + why);
+        } else {
+            if (!plain.gaps.empty() || listed.gaps.size() != 1 || listed.gaps[0].size != gap_bytes ||
+                listed.gaps[0].offset + gap_bytes > listed.trailer.reloc_offset || listed.slots != plain.slots)
+                fail("the host's file lists " + std::to_string(listed.gaps.size()) + " gaps and " +
+                     std::to_string(listed.slots.size()) + " slots, not one gap of " + std::to_string(gap_bytes) +
+                     " bytes and the " + std::to_string(plain.slots.size()) + " slots of the fixture without them");
+            const Totals before = totals;
+            Tree tree;
+            if (tree.load(gap_file, gap_host)) {
+                compare_scene(tree);
+                if (totals.nodes != before.nodes + 3 || totals.gaps != before.gaps + 1 ||
+                    totals.gap_bytes != before.gap_bytes + gap_bytes)
+                    fail("compare_scene reads " + std::to_string(totals.nodes - before.nodes) + " nodes beside " +
+                         std::to_string(totals.gaps - before.gaps) + " gaps, not 3 beside 1");
+            }
+        }
+    }
     refused(
         "an indirect object's flags no disc's scene holds", f,
         [](SceneFixture& g) { preburst_import::store32(g.data.data() + at::statics + 0xC, 0x10206, Order::console); },
@@ -1115,7 +1201,8 @@ int preburst_check_scene_fixture() {
         std::printf("preburst_scene_fixture: %d failed\n", failures);
     else
         std::printf("preburst_scene_fixture: an fmt2 scene of an indirect record, a scroll of 0x18 bytes and a "
-                    "quaternion motion read as the console's; 4 changes refused\n");
+                    "quaternion motion read as the console's; bytes its root does not reach kept as one gap; 4 "
+                    "changes refused\n");
     return failures == 0 ? 0 : 1;
 }
 
@@ -1214,11 +1301,12 @@ int preburst_check_scene_files(const char* dir) {
         "preburst_scene_files: %zu scenes read by SceneMaterialRoot, tag fmt1 or fmt2: %zu sections, %zu objects, %zu "
         "animated, %zu nodes, %zu Ginja models of %zu vertex arrays (%zu bytes) and %zu draw records (%zu "
         "parameters, %zu display list bytes), %zu motions of %zu rows and %zu keys, %zu UVs, %zu cycles, %zu "
-        "textures, %zu indirect records, %zu fmt2 scrolls, %zu quaternion motions\n",
+        "textures, %zu indirect records, %zu fmt2 scrolls, %zu quaternion motions; %zu of the scenes hold %zu gaps "
+        "of %zu bytes their roots do not reach, each the importer's fill and none pointed into\n",
         scenes, totals.sections, totals.statics, totals.animated, totals.nodes, totals.models, totals.arrays,
         totals.array_bytes, totals.records, totals.parameters, totals.display_bytes, totals.motions, totals.rows,
-        totals.keys, totals.uvs, totals.cycles, totals.textures, totals.indirects, totals.fmt2_uvs,
-        totals.quat_motions);
+        totals.keys, totals.uvs, totals.cycles, totals.textures, totals.indirects, totals.fmt2_uvs, totals.quat_motions,
+        totals.gap_files, totals.gaps, totals.gap_bytes);
     std::printf("preburst_scene_files: %zu collision read by CsnGroup: %zu groups, %zu vertices, %zu faces\n",
                 collisions, totals.groups, totals.vertices, totals.faces);
     std::printf("preburst_scene_files: %zu .tam (%zu UV records, %zu frame segments), %zu room tables (%zu rooms), "
@@ -1245,6 +1333,11 @@ int preburst_check_scene_files(const char* dir) {
              "converted scene");
     if (totals.camera_banks == 0 || totals.radar_maps == 0 || totals.wave_files == 0)
         fail("a recipe of step 16c converts no file of the disc");
+    // The bytes the release's scenes hold that their roots do not reach, each classed against its file's relocation
+    // table as no reached object's (docs/architecture.md, The scenes' gaps). The walk keeps whatever a root does not
+    // reach as a gap and refuses none, so a change to the schema that cuts a pointer off shows only here: as more.
+    if (totals.gap_files != 156 || totals.gaps != 1266 || totals.gap_bytes != 21014616)
+        fail("the scenes' gaps are not the release's 1266 of 21014616 bytes in 156 scenes");
     if (scenes == 0 || collisions == 0 || totals.tam_files == 0 || totals.room_files == 0 || totals.info_files == 0 ||
         totals.archives == 0 || totals.set_tables == 0)
         fail("a recipe of step 16b converts no file of the disc");

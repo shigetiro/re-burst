@@ -130,6 +130,10 @@ const MotionKind* motion_kind(const uint8_t* body, uint32_t size, std::string& e
 
 // ---- One body's walk ----
 
+// A scene's motions' rows, by each motion's console offset: one row for each node a play of the motion steps, the most
+// of the objects that play it (scene_checks).
+using SceneRows = std::map<uint64_t, uint64_t>;
+
 // A chunk list a model names, which only the Ninja kit reads the length of.
 struct List {
     sl_ninja_list kind;
@@ -139,10 +143,12 @@ struct List {
 // What the count functions are told, and what they find.
 struct BodyWalk {
     const MotionKind* motion = nullptr; // an NMDM's kind
-    bool kind_by_rows = false;          // a scene's: each motion's kind by its rows', 3, 7 or 0x2001 (SceneMotion)
-    std::map<uint64_t, List> lists;     // by console offset
-    std::vector<uint64_t> displays;     // each Ginja display list's console offset, as the walk counts them
-    std::string why;                    // why a count failed
+    // A scene's: each motion's rows by its console offset (scene_checks), and each motion's kind by its rows', 3, 7 or
+    // 0x2001 (SceneMotion).
+    const SceneRows* scene = nullptr;
+    std::map<uint64_t, List> lists; // by console offset
+    std::vector<uint64_t> displays; // each Ginja display list's console offset, as the walk counts them
+    std::string why;                // why a count failed
 };
 
 const char* list_name(sl_ninja_list kind) { return kind == SL_NINJA_LIST_VERTEX ? "vertex list" : "polygon list"; }
@@ -184,7 +190,7 @@ int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* c
     const bool two = quat || query->holder == &preburst_NjsMData2_type;
     // A scene's motions are of type 3, 7 or 0x2001 alone (host_scene), whose rows are two channels, three, or two of a
     // position and a quaternion (SceneMotion).
-    const MotionKind* kind = walk.kind_by_rows ? &motion_kinds[quat ? 2 : two ? 0 : 1] : walk.motion;
+    const MotionKind* kind = walk.scene != nullptr ? &motion_kinds[quat ? 2 : two ? 0 : 1] : walk.motion;
     if (kind == nullptr || query->holder_host == nullptr || (!two && query->holder != &preburst_NjsMData3_type)) {
         walk.why = "motion keys outside a motion's row";
         return 0;
@@ -202,6 +208,22 @@ int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* c
         return 0;
     }
     *count = uint64_t{nb} * kind->key_size[channel] / 4;
+    return 1;
+}
+
+// A scene motion's rows: one for each node the plays of its objects step, which scene_checks counted from their trees.
+int count_scene_motion_rows(void* user, const sl_schema_call_query* query, uint64_t* count) {
+    BodyWalk& walk = *static_cast<BodyWalk*>(user);
+    if (walk.scene == nullptr || query->holder != &preburst_SceneMotion_type) {
+        walk.why = "a scene motion's rows outside a scene's motion";
+        return 0;
+    }
+    const auto rows = walk.scene->find(query->holder_offset);
+    if (rows == walk.scene->end()) {
+        walk.why = "the motion at " + hex(query->holder_offset) + " is no animated object's";
+        return 0;
+    }
+    *count = rows->second;
     return 1;
 }
 
@@ -254,14 +276,18 @@ struct NinjaWalked {
     // The walk's objects, ascending: where each console object lies in data, for the compiles' offsets
     // (importer/models.cpp).
     std::vector<sl_schema_walk_object> objects;
+    // A scene's gaps, ascending: the runs of the console's bytes its root does not reach, and where each lies in data,
+    // as many bytes of rel_gap_fill.
+    std::vector<sl_schema_walk_gap> gaps;
 };
 
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
 // sonarlib's schema walker with importer/preburst.schema's Ninja structures: each chunk list and each motion's keys
 // counted for the walk, and each chunk list then put in the host's order by the Ninja kit. slots are the data's
-// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions or, with kind_by_rows,
-// a scene's, whose motions are each of kind 3 or 7 by their rows; end_alignment is what the data's end is padded to.
-// false, with error set, for a walk that fails its checks or a list that is not one of its objects.
+// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions or for a scene's, whose
+// motions are each of kind 3, 7 or 0x2001 by their rows; scene is a scene's motions' rows, or nullptr for other data;
+// end_alignment is what the data's end is padded to. false, with error set, for a walk that fails its checks or a list
+// that is not one of its objects.
 //
 // The console's tools put each Ginja display list on 32 bytes, as GXCallDisplayList reads one, and leave the bytes
 // before it, after the object before, as their buffer held them: fe_obj_sekigai4m_moto.gj has 74 0B 00 00 07 00 00 80
@@ -269,14 +295,22 @@ struct NinjaWalked {
 // reads those bytes, which no pointer reaches. When the walk refuses bytes no object covers that start less than 32
 // bytes before a display list on 32 bytes, they are zeroed up to it, in a copy, for the walk, which takes only zeros as
 // padding, and the walk is made again; bytes that one of its objects then covers are refused as they were.
+//
+// A scene is walked by sl_schema_walk_gaps, which keeps the bytes its root does not reach where they lie, as gaps of
+// rel_gap_fill: 156 of the disc's scenes hold whole models that no section's object names, with pointers of their own
+// (docs/architecture.md, The scenes' gaps). A pointer of a reached object that the schema does not name, or a pointer
+// to bytes it gives another type, fails the walk as it fails sl_schema_walk. A gap of fewer than 32 bytes with no
+// pointer in it that ends at a reached display list on 32 bytes is a display list's slack: it is zeroed as above and
+// the walk made again, so out.gaps holds only data the root does not reach.
 bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& slots, uint32_t root_offset,
-                const sl_schema_target& root, const MotionKind* motion, bool kind_by_rows, uint32_t end_alignment,
+                const sl_schema_target& root, const MotionKind* motion, const SceneRows* scene, uint32_t end_alignment,
                 NinjaWalked& out, std::string& error) {
     BodyWalk state;
     const sl_schema_call calls[] = {
         {"ninja_vertex_list", count_vertex_list, &state},
         {"ninja_polygon_list", count_polygon_list, &state},
         {"ninja_motion_keys", count_motion_keys, &state},
+        {"scene_motion_rows", count_scene_motion_rows, &state},
         {"ginja_display_list", count_ginja_display_list, &state},
         {"ginja_vertex_data", count_ginja_vertex_data, &state},
     };
@@ -296,10 +330,43 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
     constexpr uint64_t display_alignment = alignof(GinjaDisplayBlock);
     sl_schema_walk_out walked{};
     sl_schema_walk_result result = SL_SCHEMA_WALK_OK;
+    sl_schema_walk_gap* gaps = nullptr;
+    size_t gap_count = 0;
+    const auto clear = [&](uint64_t from, uint64_t to) {
+        if (cleared.empty()) {
+            cleared.assign(data, data + size);
+            desc.console = cleared.data();
+        }
+        std::memset(cleared.data() + from, 0, to - from);
+        slack.emplace_back(from, to);
+    };
     for (;;) {
         state = BodyWalk{};
         state.motion = motion;
-        state.kind_by_rows = kind_by_rows;
+        state.scene = scene;
+        if (scene != nullptr) {
+            result = sl_schema_walk_gaps(&desc, rel_gap_fill, &walked, &gaps, &gap_count);
+            if (result != SL_SCHEMA_WALK_OK)
+                break;
+            std::sort(state.displays.begin(), state.displays.end());
+            const size_t before = slack.size();
+            for (size_t i = 0; i < gap_count; ++i) {
+                const uint64_t from = gaps[i].console;
+                const uint64_t to = from + gaps[i].size;
+                const auto slot = std::lower_bound(slots.begin(), slots.end(), from);
+                if (to - from < display_alignment && to % display_alignment == 0 &&
+                    (slot == slots.end() || *slot >= to) &&
+                    std::binary_search(state.displays.begin(), state.displays.end(), to))
+                    clear(from, to);
+            }
+            if (slack.size() == before)
+                break;
+            sl_schema_walk_gaps_free(gaps, gap_count);
+            sl_schema_walk_free(&walked);
+            gaps = nullptr;
+            gap_count = 0;
+            continue;
+        }
         result = sl_schema_walk(&desc, &walked);
         if (result != SL_SCHEMA_WALK_UNCOVERED_BYTE)
             break;
@@ -311,13 +378,10 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
         if (to == UINT64_MAX || to - from >= display_alignment || to % display_alignment != 0 ||
             (!slack.empty() && slack.back().second >= to))
             break;
-        if (cleared.empty()) {
-            cleared.assign(data, data + size);
-            desc.console = cleared.data();
-        }
-        std::memset(cleared.data() + from, 0, to - from);
-        slack.emplace_back(from, to);
+        clear(from, to);
     }
+    out.gaps.assign(gaps, gaps + gap_count);
+    sl_schema_walk_gaps_free(gaps, gap_count);
     if (result != SL_SCHEMA_WALK_OK) {
         error = std::string("schema walk fails: ") + sl_schema_walk_result_string(result) + ", at byte " +
                 hex(walked.error_offset);
@@ -422,7 +486,7 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
     }
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(body, size, slots, 0, *root, motion, false, body_alignment, walked, why)) {
+    if (!ninja_walk(body, size, slots, 0, *root, motion, nullptr, body_alignment, walked, why)) {
         error = "the " + tag_text(tag) + "'s " + why;
         return false;
     }
@@ -565,7 +629,7 @@ bool host_shape_samples(const uint8_t* file, size_t size, Bytes& out, std::strin
         slots.push_back(static_cast<uint32_t>(slot));
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(file, table.trailer.reloc_offset, slots, root, samples, nullptr, false, rel_end_alignment, walked,
+    if (!ninja_walk(file, table.trailer.reloc_offset, slots, root, samples, nullptr, nullptr, rel_end_alignment, walked,
                     why)) {
         error = "the samples' " + why;
         return false;
@@ -683,7 +747,7 @@ bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& 
         std::vector<uint32_t> slots;
         if (!cut_region(file, 0, split, table.slots, part, slots, error))
             return false;
-        if (!ninja_walk(part.data(), part.size(), slots, list, texture_list_root, nullptr, false, 0, walked, why)) {
+        if (!ninja_walk(part.data(), part.size(), slots, list, texture_list_root, nullptr, nullptr, 0, walked, why)) {
             error = "the texture list's " + why;
             return false;
         }
@@ -705,7 +769,7 @@ bool host_njs_object(const uint8_t* file, size_t size, Bytes& out, std::string& 
     if (!cut_region(file, split, root + 4, table.slots, part, slots, error))
         return false;
     NinjaWalked tree;
-    if (!ninja_walk(part.data(), part.size(), slots, root - split, object_pointer, nullptr, false, 0, tree, why)) {
+    if (!ninja_walk(part.data(), part.size(), slots, root - split, object_pointer, nullptr, nullptr, 0, tree, why)) {
         error = "the object's " + why;
         return false;
     }
@@ -744,10 +808,39 @@ constexpr uint32_t indirect_flags[] = {0x10204, 0x10205, 0x10224, 0x10225, 0x102
 // 7 with 3 or 0x2001 with 2, the kinds importer/preburst.schema's SceneMotion names. An fmt2 scene's scroll ends in its
 // buffer word, which initialize_fmt2_materials fills only when it is NULL (TScene.cpp:910-917), so it must be 0 with no
 // slot. data holds size bytes, slots its pointers ascending; fmt2 is set by the root's tag.
+//
+// rows takes each motion's rows, which the file does not count. An animated object's draw plays its motion on its
+// node's tree (draw_ginja_model_with_motion, TScene.cpp:1418,1433; ModelDrawContext.cpp:31-75): a node, its children,
+// then its siblings, the first node's too, each stepping to the motion's next row unless its evalflags hold
+// NJD_EVAL_SKIP (sample_motion_node_transform, MotionContext.cpp:310-353). So a motion holds a row for each such node
+// of the tree it is played on, and the most of its objects' trees where several play it: map_jungle03_00n.rel has two
+// motions of two rows that an object of two nodes and one of one node both play. On the disc each motion's rows end
+// where the next pointed-at bytes begin (942 motions in 198 scenes), and no node of an animated object's tree holds
+// NJD_EVAL_SKIP.
 bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint32_t root, bool& fmt2,
-                  std::string& error) {
+                  SceneRows& rows, std::string& error) {
     const auto listed = [&](uint64_t at) { return std::binary_search(slots.begin(), slots.end(), at); };
     const auto word = [&](uint64_t at) { return load32(data + at, Order::console); };
+    // The nodes of the tree at node that take a motion's row; false for a tree that passes the data's end or does not
+    // end.
+    const auto tree_rows = [&](uint64_t node, uint64_t& count) {
+        std::vector<uint64_t> todo{node};
+        uint64_t nodes = 0;
+        count = 0;
+        while (!todo.empty()) {
+            const uint64_t at = todo.back();
+            todo.pop_back();
+            if (at > size || size - at < PREBURST_GINJAOBJECT_CONSOLE_SIZE || ++nodes > size / 4)
+                return false;
+            if ((word(at) & NJD_EVAL_SKIP) == 0)
+                ++count;
+            if (listed(at + 0x30))
+                todo.push_back(word(at + 0x30));
+            if (listed(at + 0x2C))
+                todo.push_back(word(at + 0x2C));
+        }
+        return true;
+    };
     if (root > size || size - root < PREBURST_SCENEMATERIALFILE_CONSOLE_SIZE) {
         error = "a root at " + hex(root) + " that passes the data's end";
         return false;
@@ -826,6 +919,17 @@ bool scene_checks(const uint8_t* data, size_t size, const std::vector<uint64_t>&
                             " has a motion past the data's end";
                     return false;
                 }
+                // The node the motion is played on: the object's, or its indirect record's (TScene.cpp:122-127).
+                uint64_t node = object;
+                if ((flags & 0x200) != 0 && listed(node))
+                    node = word(node);
+                uint64_t count = 0;
+                if (!listed(node) || !tree_rows(word(node), count)) {
+                    error = named + " has a motion and no node, or a tree of nodes that passes the data's end";
+                    return false;
+                }
+                uint64_t& most = rows[motion];
+                most = std::max(most, count);
                 const uint16_t type = load16(data + motion + 8, Order::console);
                 const uint16_t channels = load16(data + motion + 0xA, Order::console) & ~0xC0u;
                 if (!((type == 3 && channels == 2) || (type == 7 && channels == 3) ||
@@ -882,7 +986,8 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
     const uint32_t data_size = table.trailer.reloc_offset;
     const uint32_t root = table.trailer.root_offset;
     bool fmt2 = false;
-    if (!scene_checks(file, data_size, table.slots, root, fmt2, error))
+    SceneRows rows;
+    if (!scene_checks(file, data_size, table.slots, root, fmt2, rows, error))
         return false;
     std::vector<uint32_t> slots;
     slots.reserve(table.slots.size());
@@ -892,15 +997,19 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
     clear_name_slack(data, table.slots, root);
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(data.data(), data_size, slots, root, fmt2 ? scene2_root : scene_root, nullptr, true,
+    if (!ninja_walk(data.data(), data_size, slots, root, fmt2 ? scene2_root : scene_root, nullptr, &rows,
                     rel_end_alignment, walked, why)) {
         error = "the scene's " + why;
         return false;
     }
+    std::vector<RelGap> gaps;
+    gaps.reserve(walked.gaps.size());
+    for (const sl_schema_walk_gap& gap : walked.gaps)
+        gaps.push_back(RelGap{gap.host, gap.size});
     // load_scene_rel_file reads a floor's file into a buffer of its size (TScene.cpp:554-560); only the lobby's has a
     // buffer of 0x80000 bytes (:546-553), and no lobby's scene is converted yet.
-    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, Order::host,
-                      out, error))
+    if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, gaps,
+                      Order::host, out, error))
         return false;
     if (ModelSink* sink = model_sink())
         sink->unit(ModelUnit{UnitKind::rel, file, data_size, &slots, &walked.objects, &out});
@@ -960,7 +1069,7 @@ bool host_motion_list(const uint8_t* file, size_t size, Bytes& out, std::string&
         slots.push_back(static_cast<uint32_t>(slot));
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(file, data_size, slots, root, list_root, nullptr, false, rel_end_alignment, walked, why)) {
+    if (!ninja_walk(file, data_size, slots, root, list_root, nullptr, nullptr, rel_end_alignment, walked, why)) {
         error = "the motions' " + why;
         return false;
     }
@@ -1013,7 +1122,7 @@ bool host_radar(const uint8_t* file, size_t size, Bytes& out, std::string& error
         slots.push_back(static_cast<uint32_t>(slot));
     NinjaWalked walked;
     std::string why;
-    if (!ninja_walk(file, table.trailer.reloc_offset, slots, table.trailer.root_offset, radar_root, nullptr, false,
+    if (!ninja_walk(file, table.trailer.reloc_offset, slots, table.trailer.root_offset, radar_root, nullptr, nullptr,
                     rel_end_alignment, walked, why)) {
         error = "the radar map's " + why;
         return false;

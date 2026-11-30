@@ -405,18 +405,19 @@ end
 # A motion of an animated object: NJS_MOTION as SceneMotion (importer/walk_roots.h) names its rows by its type, of two
 # channels for a position and an angle, 3, or three with a scale, 7, the only kinds a scene on the disc holds
 # (host_scene refuses the rest before the walk). inp_fn's bits under 0xC0 are the rows' channels
-# (MotionContext.cpp:137-150).
+# (MotionContext.cpp:137-150). Its rows are one for each node its plays step, which importer/ninja.cpp's scene_checks
+# counts from the trees of the objects that play it (ModelDrawContext.cpp:31-75; MotionContext.cpp:310-353).
 struct SceneMotion size 0xC type "SceneMotion"
     u32  nbFrame            0x04        # MotionContext.cpp:145
     u16  type               0x08        # MotionContext.cpp:146
     u16  inp_fn             0x0A        # MotionContext.cpp:143,149
     union mdata 0x00 4 by type
     case 3
-        ptr  rows2          0x00 -> NjsMData2 [extent]            # MotionContext.cpp:144
+        ptr  rows2          0x00 -> NjsMData2 [call scene_motion_rows]      # MotionContext.cpp:144
     case 7
-        ptr  rows3          0x00 -> NjsMData3 [extent]
+        ptr  rows3          0x00 -> NjsMData3 [call scene_motion_rows]
     case 0x2001
-        ptr  rows2q         0x00 -> NjsMData2Quat [extent]
+        ptr  rows2q         0x00 -> NjsMData2Quat [call scene_motion_rows]
     else
     end
 end

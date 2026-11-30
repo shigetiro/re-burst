@@ -9,7 +9,10 @@ Plus (GameCube, USA, `GPOE8P`), the engine re:burst builds on. It compiles the g
 GameCube games. The `./preburst` commands below build and run it.
 
 The game boots to its title, and past it through the menus and the character maker to a character saved on the card,
-then into Pioneer 2 offline, where the character walks.
+then into Pioneer 2 offline, where the character walks. Asked for by a test's `--start-floor`, 30 of the two episodes'
+36 floors load and stand for 4,500 ticks. The other six stop at a file the package does not hold yet, which the run
+names: Cave 2 and 3, Vol Opt's room and the Seabed's two floors at an archive with a shape motion or mixed keys, and
+the lobby at its scene.
 `./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` writes from your
 disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
 window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
@@ -81,6 +84,8 @@ runs each test on it, going on past each report. It finds by class what the cons
   larger (sonarlib's SDK kit poisons the bytes of its heaps that no block was asked for, and `THeap`'s overrides
   those of the game's pools, so a read of a freed object or past one into the next is a use-after-poison at its
   line, and a free of what is no live block one at `seam/pool_marks.c` under its caller);
+- a read of bytes of a scene that its root does not reach, which the import keeps in place as gaps and the load
+  poisons in this build ([docs/architecture.md](docs/architecture.md), The scenes' gaps);
 - a float converted to an integer it does not fit, a division by zero and a shift by the width or more, which the
   console's CPU gave values for and the host's gives others or stops at;
 - an index past the end of an array;
@@ -167,7 +172,8 @@ The game reads its files from a package, `preburst.pkg`, which `import` writes f
 is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, and that each file it converts is the
 release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
 as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
-file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed.
+file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed. From
+the release the package is 1,926,006,400 bytes in 4,649 entries.
 
 The package also records each file it leaves out, with the reason. A file the port does not convert yet is pending:
 when the game opens one, the run stops and names the file and the step that converts it, in place of a crash

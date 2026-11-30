@@ -28,11 +28,6 @@ constexpr const char* symbol_chat_colli =
     "host, their words little-endian as bswap_entry reads them (TOSymbolchatColli.cpp:144-159, "
     "SymbolChatPreset.cpp:248-261)";
 
-// A scene that holds objects no pointer from its root reaches (the rows below).
-constexpr const char* orphan_scene =
-    "a map's scene that holds objects no pointer from its root reaches, which the game never reads and the walk "
-    "refuses: left until step 16d's open decision on such bytes";
-
 // A BML archive that holds a shape motion, whose keys move the model's vertices and normals (NSSM, drawn by
 // draw_chunk_model_with_shape_motion: TOKurage.cpp:298, TODoorVoShip.cpp:74, TObjEneSlimeOne.cpp:99-108).
 constexpr const char* nssm_motion =
@@ -184,29 +179,6 @@ const std::vector<Rule> table = {
     {"Scene/map_soccer*.rel", later, nullptr, 16, false, 16,
      "the online lobby's soccer field's scene and collision, read into the lobby's fixed buffers (E11, "
      "TScene.cpp:490-670)"},
-    // The scenes that hold objects no pointer from their root reaches, as whole trees of nodes, models, vertex arrays,
-    // draw records and display lists: the game reads a scene only from its root (TScene.cpp:200-340,1057-1100), and
-    // the walk, which lays out what the root reaches, refuses bytes it does not reach. Whether the import leaves such
-    // bytes out, and how, is a decision open in step 16d's report; until then these maps are not converted. Every
-    // scene of these families holds such objects; the rest of Episode II's jungle and battle maps by name.
-    {"Scene/map_cave*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_acave*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_machine*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_machine*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_amachine*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_amachine*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_ancient*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_aancient*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_darkfalz00n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_ruins*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_space*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_seabed*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_seabed*nm.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_jungle*n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_jungle01_00nm.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_vs01_01n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_vs01_02n.rel", later, nullptr, 16, false, 16, orphan_scene},
-    {"Scene/map_vs02_*n.rel", later, nullptr, 16, false, 16, orphan_scene},
     // The ship's boss room's other files, map_boss01sw*: no code names them. The game reads a floor's scene files by
     // the names of floor_map_registry and the boss rooms' tables, none of which is boss01sw; its n.rel's tag is no
     // format the game knows (scene_format_dispatch_tables, TScene.cpp:61-65) and its c.rel's groups overlap.
@@ -214,10 +186,12 @@ const std::vector<Rule> table = {
      "a boss room's scene files no code names, whose scene is of no format the game knows"},
     // Every other map's scene files, by the floor's map name and its suffix (load_scene_data, load_scene_rel_file,
     // TScene.cpp:490-585; the sky's, TSceneSora::load_sky_resources, TSceneSora.cpp:108-160), in both episodes, the
-    // Ultimate maps (map_a*) and the battle maps (map_vs*) (steps 16b, 16c and 16d).
+    // Ultimate maps (map_a*) and the battle maps (map_vs*) (steps 16b, 16c and 16d). 156 of the scenes hold whole
+    // models no pointer from their root reaches, which the game never reads (it reads a scene only from its root,
+    // TScene.cpp:200-340,1057-1100): the host's file keeps their place as gaps (importer/ninja.cpp, ninja_walk).
     {"Scene/map_*nm.rel", convert, "rel.scene", 0, false, 16,
      "a map's scene for one view, relocatable data of the scene's format, which load_scene_rel_file reads in place of "
-     "the n.rel when the screen is not split (TScene.cpp:527-567)"},
+     "the n.rel when the screen is split (TScene.cpp:527-567)"},
     {"Scene/map_*n.rel", convert, "rel.scene", 0, false, 16,
      "a map's scene, relocatable data of format fmt1 or fmt2 (load_scene_rel_file, TScene.cpp:527-567)"},
     {"Scene/map_*c.rel", convert, "rel.collision", 0, false, 16,

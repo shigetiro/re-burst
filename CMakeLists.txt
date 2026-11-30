@@ -211,30 +211,32 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
 # the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake). Episode
 # I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six resources and spawns its crawfish
 # (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of their archives
-# (override/load_ancient_container_resources.cpp).
-foreach(floor IN ITEMS "1 1:1 1" "2 2:14 32")
+# (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene holds gaps, the
+# bytes its root does not reach (docs/architecture.md, The scenes' gaps).
+foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3")
     string(REPLACE " " ";" floor "${floor}")
-    list(GET floor 0 episode)
-    list(GET floor 1 start)
-    list(GET floor 2 area)
-    add_test(NAME preburst_floor_episode${episode}
-             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_floor_episode${episode}
+    list(GET floor 0 name)
+    list(GET floor 1 episode)
+    list(GET floor 2 start)
+    list(GET floor 3 area)
+    add_test(NAME preburst_floor_${name}
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_floor_${name}
                      "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                      "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode${episode}_input.txt" -DTICKS=4500
                      -DFLOOR=${start} -DAREA=${area} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/floor_test.cmake")
-    set_tests_properties(preburst_floor_episode${episode} PROPERTIES
-                         SKIP_REGULAR_EXPRESSION "preburst_floor_episode${episode}: skipped, " TIMEOUT 1800)
+    set_tests_properties(preburst_floor_${name} PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_floor_${name}: skipped, " TIMEOUT 1800)
 endforeach()
 # A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
-# 2, asking by --start-floor for Cave 1, whose scene the package leaves out until step 16: the run ends there, not with
-# 0, and names the scene's file and the step; the stop is an abort, whose crash report then names the abort, the port's
-# version and the importer's, the stack's functions, and the adapter's lines of the run, its phase and its floor
-# (tests/pending_test.cmake). The floor is another once step 16 converts Cave 1's scene, and the test goes with the last
-# pending file.
+# 2, asking by --start-floor for Cave 2, whose archive bm_fs_obj_kurage.bml the package leaves out until step 16
+# converts shape motions: the run ends there, not with 0, and names the file and the step; the stop is an abort, whose
+# crash report then names the abort, the port's version and the importer's, the stack's functions, and the adapter's
+# lines of the run, its phase and its floor (tests/pending_test.cmake). The floor is another once that archive is
+# converted, and the test goes with the last pending file.
 add_test(NAME preburst_pending_file
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
-                 -DTICKS=4500 -DFLOOR=1:3 "-DFILE=Scene/map_cave01_[0-9]+n\\.rel" -DSTEP=16
+                 -DTICKS=4500 -DFLOOR=1:4 "-DFILE=bm_fs_obj_kurage\\.bml" -DSTEP=16
                  "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
 set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
@@ -246,7 +248,7 @@ add_test(NAME preburst_replay
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
                  "-DBOOT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DBOOT_TICKS=2100
-                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:3
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:4
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
 set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
 # Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from

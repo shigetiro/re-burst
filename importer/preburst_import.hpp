@@ -204,16 +204,35 @@ struct RelTrailer {
 };
 inline constexpr size_t rel_trailer_size = 0x20;
 
-// A relocatable file read into slots: the byte offset of each word the game adds the data's base to, and the root's.
+// A gap of a host file's data: a run of bytes the data's root does not reach, which the console's file holds there
+// too (sonarlib's sl_schema_walk_gaps; ninja.cpp, host_scene). Its bytes are rel_gap_fill, no pointer of the data
+// points into it, and the game reads none of them: a build with AddressSanitizer poisons each when the file is
+// relocated (seam/pool_marks.c, preburst_rel_gaps_poison).
+struct RelGap {
+    uint64_t offset; // in the data
+    uint64_t size;   // its bytes, not 0
+};
+inline constexpr uint8_t rel_gap_fill = 0xDD;
+// What the trailer's pad_14 begins with in a host file that lists gaps: then the table's offset in the file and its
+// count of gaps, 32-bit words in the file's order. The table is each gap's offset in the data and its size, two such
+// words, ascending. The console's files hold zeros there, and so does a host file without gaps.
+inline constexpr char rel_gap_mark[4] = {'g', 'a', 'p', 's'};
+// Where in the trailer the two words after the mark begin: pad_14 is at 0x14.
+inline constexpr size_t rel_gap_table_at = 0x18;
+
+// A relocatable file read into slots: the byte offset of each word the game adds the data's base to, and the root's;
+// and the gaps a host file lists.
 struct Relocatable {
     RelTrailer trailer;
     std::vector<uint64_t> slots;
+    std::vector<RelGap> gaps;
 };
 
 // The inline form apply_rel_relocations reads (MallocLoadFilePrc.cpp:1320): data, the steps at the trailer's
 // reloc_offset, and the trailer in the file's last 32 bytes, its fields and steps in the given order. The data is
 // the bytes before the table. false, with error set, for a file shorter than the trailer, a table past the trailer,
-// a step of 0 after the first, or a slot or root past the data.
+// a step of 0 after the first, a slot or root past the data, or a table of gaps that is not between the steps and
+// the trailer, or whose gaps are empty, not ascending, past the data or over a slot.
 bool read_inline(const uint8_t* file, size_t size, Order order, Relocatable& out, std::string& error);
 // The split form apply_pointer_relocations reads (MallocLoadFilePrc.cpp:1306): the trailer, then its steps, for
 // data of data_size bytes held apart. The trailer's reloc_offset is not read. false, with error set, for a table
@@ -228,6 +247,12 @@ bool write_steps(const std::vector<uint64_t>& slots, Order order, Bytes& out, st
 // fails, or for a root past the data.
 bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint64_t root,
                   const RelTrailer& console, Order order, Bytes& out, std::string& error);
+// The same with the data's gaps: their table after the steps, on a word, and the trailer's pad_14 naming it
+// (rel_gap_mark). Without gaps the file is the one above. false, with error set, also for a gap read_inline would
+// refuse, and for a console trailer whose pad_14 is not zeros.
+bool write_inline(const uint8_t* data, size_t size, const std::vector<uint64_t>& slots, uint64_t root,
+                  const RelTrailer& console, const std::vector<RelGap>& gaps, Order order, Bytes& out,
+                  std::string& error);
 // The split form of slots and root: the trailer, with console's reloc_offset and pads, then the steps.
 bool write_split(const std::vector<uint64_t>& slots, uint64_t root, const RelTrailer& console, Order order, Bytes& out,
                  std::string& error);
@@ -616,14 +641,15 @@ bool host_material_info(const uint8_t* file, size_t size, Bytes& out, std::strin
 
 // ---- The scene (ninja.cpp) ----
 
-// rel.scene: a floor's n.rel, inline relocatable data whose root is a SceneMaterialRoot of format "fmt1"
-// (load_scene_rel_file, TScene.cpp:527-567), read as importer/walk_roots.h's SceneMaterialFile with its tag kept as
-// bytes: its sections, their static and animated objects, each object's node tree of Ginja models, UVs and cycle, each
-// animated object's motion, and the texture list, laid out at the host's sizes and written in the host's order. Each
-// model's vertex data and display lists are kept in the console's order, GX's streams. false, with error set, for a
-// file read_inline refuses, a root of another format, an object with an indirect record (flag 0x200), which no
-// converted scene holds yet, a motion of a kind other than 3 and 7 or whose inp_fn does not match its type, or a walk
-// that fails its checks.
+// rel.scene: a floor's n.rel or nm.rel, inline relocatable data whose root is a SceneMaterialRoot of format "fmt1" or
+// "fmt2" (load_scene_rel_file, TScene.cpp:527-567), read as importer/walk_roots.h's SceneMaterialFile with its tag kept
+// as bytes: its sections, their static and animated objects, each object's node tree of Ginja models or its indirect
+// record, UVs and cycle, each animated object's motion, and the texture list, laid out at the host's sizes and written
+// in the host's order. Each model's vertex data and display lists are kept in the console's order, GX's streams. The
+// bytes the root does not reach, whole models no section's object names in 156 of the disc's scenes, keep their place
+// and size as gaps of rel_gap_fill, which the file lists (RelGap above). false, with error set, for a file read_inline
+// refuses, a root of another format, an object or a motion scene_checks refuses (ninja.cpp), or a walk that fails its
+// checks.
 sl_result convert_scene(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
