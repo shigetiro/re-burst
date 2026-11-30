@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 5a14ddfbe44dd5b8b18b8bbba5ef95c07ab4fcec
+    GIT_TAG 5fd2ceaa137f9799ed6e82c90381b3ae35de513b
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -97,11 +97,12 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, the
 # integrity record the game's integrity check reads instead of the converted files, and the compiled models bound to
 # the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model draws
-# on the Ninja kit, of the models bound. They call the game's main and MusyX's runtime, so they link only with the game.
+# on the Ninja kit, of the models bound, and its 3D strips, its particles, trails, lines and fans. They call the
+# game's main and MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
-            seam/lights.c)
+            seam/lights.c seam/strip.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 
@@ -418,9 +419,12 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # the draws' (tests/game_view.cpp, preburst_view_*), and the chunk draws' seam (seam/chunk.cpp) through the game's
 # draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), and
 # the Ginja draws' through draw_ginja_object, draw_ginja_model, Ginja's queue and draw_ginja_model_lists
-# (tests/game_ginja.cpp, preburst_ginja_*), each check in a process of its own. The lights and the fog the draws on the
-# kits take (seam/lights.c), through the game's light and fog functions (tests/game_lights.cpp,
-# preburst_light_world_space, preburst_light_spot_attn_kept and preburst_fog_from_scene), each in a process of its own.
+# (tests/game_ginja.cpp, preburst_ginja_*), and the game's 3D strips' (seam/strip.cpp) through draw_particle_strip,
+# draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), each check in a
+# process of its own; preburst_strip_hash runs its check twice for the same frame hash (tests/strip_hash_test.cmake).
+# The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
+# (tests/game_lights.cpp, preburst_light_world_space, preburst_light_spot_attn_kept and preburst_fog_from_scene),
+# each in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -428,6 +432,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
+               tests/game_strip.cpp
                tests/disc_image.cpp tests/game_lights.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
@@ -459,6 +464,11 @@ endforeach()
 foreach(check IN ITEMS light_world_space light_spot_attn_kept fog_from_scene)
     add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
+foreach(check IN ITEMS families two_stages ids_stable)
+    add_test(NAME preburst_strip_${check} COMMAND preburst_game_test strip_${check})
+endforeach()
+add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
+                                          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

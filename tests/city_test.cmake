@@ -7,8 +7,8 @@
 # 5, 6 and 14 in that order, the last 14, the offline game, so the run stayed in Pioneer 2 to its end. As
 # preburst_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit with none
 # dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included, and so
-# must their view, player and card lines. A third run ends at BEFORE, in Pioneer 2 before the walk: its last phase must
-# be 14 too, and the player must stand at least 50 units, in x and z, from where the first run's walk ends.
+# must their view, strip, player and card lines. A third run ends at BEFORE, in Pioneer 2 before the walk: its last
+# phase must be 14 too, and the player must stand at least 50 units, in x and z, from where the first run's walk ends.
 #
 # The Ginja models' draws (step 17e) and the player's, whose models the game's proportion blend writes (step 17g),
 # reach GX's stubs, so this test does not look for the stubs' lines. It prints every line. When PACKAGE names no file,
@@ -35,7 +35,8 @@ preburst_run_headless(preburst_city "the run to ${BEFORE}" "${BEFORE}" before be
 foreach(run IN ITEMS first second before)
     string(REGEX MATCH "preburst_view: [^\n]*" ${run}_view "${${run}_output}")
     string(REGEX MATCH "preburst_player: [^\n]*" ${run}_player "${${run}_output}")
-    message("${${run}_view}\n${${run}_player}")
+    string(REGEX MATCH "preburst_strip: [^\n]*" ${run}_strip "${${run}_output}")
+    message("${${run}_view}\n${${run}_strip}\n${${run}_player}")
 endforeach()
 message("${first_card}")
 
@@ -46,7 +47,7 @@ foreach(run IN ITEMS first before)
         message(FATAL_ERROR "preburst_city: the run left the offline game, phase 14, before its end:\n${${run}}")
     endif()
 endforeach()
-foreach(kind IN ITEMS "" _view _player _card)
+foreach(kind IN ITEMS "" _view _strip _player _card)
     if(NOT "${first${kind}}" STREQUAL "${second${kind}}")
         message(FATAL_ERROR "preburst_city: the two runs differ, so the run is not deterministic:\n"
                             "${first${kind}}\n${second${kind}}")

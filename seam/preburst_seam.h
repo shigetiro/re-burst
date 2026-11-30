@@ -55,6 +55,11 @@ const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
 // Sets texture matrix index, 0 to 9, as a load of it would: the Ginja draws leave matrix 4 as Ginja's last
 // environment load leaves it.
 void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
+// The TEV stages the game last set with GXSetNumTevStages, 1 until set, or since a one-stage setup of the draws' state
+// (preburst_draw_textured) set it back to 1: the game's 3D strips leave a draw of more than one stage on GX's stubs
+// (preburst_strip_on_stubs). The game's thread, as the next.
+int32_t preburst_gx_tev_stages(void);
+void preburst_gx_set_tev_stages(int32_t count);
 
 // GX's light objects are the lights' seam (step 17f): GXInitLight* keep their values in the object, as the SDK's do,
 // and GXLoadLightObjImm hands them to the draws in the slot it names, the SDK's 8, read here. The values are the
@@ -263,6 +268,55 @@ void preburst_screen_get_counts(preburst_screen_counts* out);
 // With on, every texture drawn has its texels hashed again and compared with the hash kept for them; a mismatch counts
 // as stale. A test's check that every write of the texels reaches preburst_draw_texels_changed.
 void preburst_texture_check(int32_t on);
+
+// --- The game's 3D strips (seam/strip.cpp) -----------------------------------------------------------------------
+
+// The 3D the game writes with GXBegin each frame (step 17i): its particle strips (emit_particle_strip_vertices), trails
+// (draw_untextured_trail_strip), lines (draw_line_list) and fans (draw_tri_fan_3d), all in the camera's space that
+// load_camera_view_matrix loads (preburst_draw_position_matrix). Each override keeps the game's arithmetic, writes the
+// vertices it handed GX into the buffer preburst_strip_begin returns and draws them by preburst_strip_end: one frame
+// mesh a draw, in the scene's view (preburst_view_draw), in the draws' state, with map 0's texture when textured, on
+// sonarlib's Ninja kit (sl_ninja_screen_draw_world, through seam/screen.c), and a line of a width as quads that wide.
+// The mesh's id is its family's, its caller's and its object's, with a count of that id's draws in the frame, the same
+// in every run: the caller is the code address the override returns to, as an offset in the program; the object is the
+// vertices' address, as an offset in the console's memory when they lie there (preburst_heap_owns) and 0 when they do
+// not; so the presenter blends each strip with the same strip's last frame. The game's fog, which these draws are
+// drawn under on the console (apply_scene_fog's GXSetFog, src/pso/render/SceneFog.cpp:60), is not drawn yet: step
+// 17f's lighting seam will give it. The game's thread.
+
+// The families, one a vertex layout the game writes.
+enum {
+    PREBURST_STRIP_PARTICLE = 0, // position, color, texture coordinate: emit_particle_strip_vertices
+    PREBURST_STRIP_TRAIL = 1,    // position, color: draw_untextured_trail_strip
+    PREBURST_STRIP_LINE = 2,     // position, color, a line width: draw_line_list
+    PREBURST_STRIP_FAN = 3       // position, color, a texture coordinate when textured: draw_tri_fan_3d
+};
+
+// 1 when the draw that comes stays on GX's stubs, counted: the draws' state has more than one TEV stage
+// (preburst_gx_tev_stages), as the two particles that blend through an indirect texture set it (step 17j).
+int32_t preburst_strip_on_stubs(void);
+// Begins a draw of count vertices of a GX primitive (GX_QUADS to GX_LINESTRIP) of a family, called from `caller`
+// (__builtin_return_address(0) of the override) for `object` (the vertices the game wrote), with GXSetLineWidth's width
+// in sixths of a pixel for lines (0 draws lines one pixel wide): returns the count vertices, zeroed, for the override
+// to fill before preburst_strip_end, as the vertices after GXBegin. NULL for a count of 0, which draws nothing, as GX
+// draws nothing; NULL, counted as dropped, for a family, primitive or count past 65535 it does not take, or no memory.
+preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* caller, const void* object,
+                                             int32_t gx_primitive, uint32_t count, uint32_t line_width);
+// Draws the vertices preburst_strip_begin returned. Nothing happens after a begin that returned NULL.
+void preburst_strip_end(void);
+
+// The strips' counts since the start, for the port's report.
+typedef struct preburst_strip_counts {
+    uint64_t particle;   // particle strips drawn
+    uint64_t trail;      // trails drawn
+    uint64_t line;       // line lists drawn
+    uint64_t fan;        // fans drawn
+    uint64_t stubs;      // draws left on GX's stubs (preburst_strip_on_stubs)
+    uint64_t dropped;    // draws that reached no frame or view, or that preburst_strip_begin did not take
+    uint64_t refused;    // draws core refused
+    uint64_t untextured; // textured draws whose texels made no texture, drawn with the vertex color alone
+} preburst_strip_counts;
+void preburst_strip_get_counts(preburst_strip_counts* out);
 
 // --- The scene's view (seam/view.c) -------------------------------------------------------------------------------
 

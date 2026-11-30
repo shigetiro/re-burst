@@ -50,19 +50,21 @@
 // "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
-// goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F>
-// fog_set <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the calls of GXInitLight*, of GXLoadLightObjImm
-// and those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and the
-// lights those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and
-// those of GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the
-// kits that took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then
-// "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or "preburst_player: -"
-// with none (preburst_seam.h, The players). A headless run without --goldens then prints the card in slot A, which is
-// in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
-// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
-// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
-// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read
-// or a call failed, or 2 on a usage error.
+// goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set
+// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the calls of GXInitLight*, of GXLoadLightObjImm and
+// those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and the lights
+// those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and those of
+// GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the kits that
+// took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then "preburst_strip:
+// particle <P> trail <T> line <L> fan <F> stubs <S> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
+// as frame meshes, by family, those left on GX's stubs for their two TEV stages, those dropped, those core refused and
+// those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
+// player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). A
+// headless run without --goldens then prints the card in slot A, which is in memory headless, as "preburst_card: <name>
+// <bytes> <time> <hash>...": each of its files in directory order, by its name, its bytes, the time of its last change
+// as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for
+// an empty card, and "preburst_card: busy" when a call of the game's on the slot is still pending. The process exits 0,
+// or 1 when a submitted frame had a problem, the card could not be read or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -269,6 +271,12 @@ static int report(void) {
            " draws %" PRIu64 " lights %" PRIu64 " refused %" PRIu64 "\n",
            lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, lights.fogs,
            lights.fog_set, lights.ranges, lights.colors, taken.draws, taken.lights, taken.refused);
+    preburst_strip_counts strip;
+    preburst_strip_get_counts(&strip);
+    printf("preburst_strip: particle %" PRIu64 " trail %" PRIu64 " line %" PRIu64 " fan %" PRIu64 " stubs %" PRIu64
+           " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 "\n",
+           strip.particle, strip.trail, strip.line, strip.fan, strip.stubs, strip.dropped, strip.refused,
+           strip.untextured);
     float position[3];
     if (preburst_player_position(0, position))
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);

@@ -20,9 +20,10 @@
 // view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
 // chunk_no_cpu_vertices (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable and ginja_lights_fog (preburst_ginja_*); and the lights and
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable and ginja_lights_fog (preburst_ginja_*); the lights and
 // the fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and
-// fog_from_scene (preburst_*).
+// fog_from_scene (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages,
+// strip_ids_stable and strip_hash (preburst_strip_*).
 #include "types.h"
 
 #include <cstdio>
@@ -71,6 +72,10 @@ int preburst_check_ginja_lights_fog();
 int preburst_check_light_world_space();
 int preburst_check_light_spot_attn_kept();
 int preburst_check_fog_from_scene();
+int preburst_check_strip_families();
+int preburst_check_strip_two_stages();
+int preburst_check_strip_ids_stable();
+int preburst_check_strip_hash();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -125,6 +130,10 @@ int main(int argc, char** argv) {
         {"light_world_space", preburst_check_light_world_space},
         {"light_spot_attn_kept", preburst_check_light_spot_attn_kept},
         {"fog_from_scene", preburst_check_fog_from_scene},
+        {"strip_families", preburst_check_strip_families},
+        {"strip_two_stages", preburst_check_strip_two_stages},
+        {"strip_ids_stable", preburst_check_strip_ids_stable},
+        {"strip_hash", preburst_check_strip_hash},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)

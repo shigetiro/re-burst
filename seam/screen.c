@@ -2,7 +2,8 @@
 // The game's screen draws on sonarlib's Ninja kit (kits/ninja/screen.h): the 2D the game draws straight to GX, its
 // sprites, fades, windows, text and lines. The overrides of the game's draws keep the game's arithmetic and hand the
 // vertices they wrote to GX here (preburst_screen_begin and preburst_screen_end), and the overrides of its GX state
-// calls hand the state (preburst_draw_*). This is the only file that calls the kit.
+// calls hand the state (preburst_draw_*). The game's 3D strips (seam/strip.cpp, step 17i) draw in the same state
+// through preburst_screen_draw_world. This is the only file that calls the kit.
 //
 // The kit's object and the textures' cache live until the program ends, by _Exit, with the render module, which never
 // stops before it.
@@ -120,7 +121,11 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     state.orthographic = orthographic != 0;
 }
 
-void preburst_draw_textured(int32_t on) { textured = on != 0; }
+// The game's one-stage setups (set_tev_stage_mode(1), set_tev_passclr) set one TEV stage on the console.
+void preburst_draw_textured(int32_t on) {
+    textured = on != 0;
+    preburst_gx_set_tev_stages(1);
+}
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
 
@@ -188,23 +193,35 @@ preburst_screen_vertex* preburst_screen_begin(int32_t gx_primitive, uint32_t cou
     return (preburst_screen_vertex*)vertices;
 }
 
+// The kit's object, made at the first draw: 0 when it cannot be made.
+static int made(void) {
+    if (screen == NULL) {
+        const sl_ninja_screen_desc desc = {SL_SIZE(sl_ninja_screen_desc), .frame_width = frame_width,
+                                           .frame_height = frame_height};
+        screen = sl_ninja_screen_create(&desc);
+    }
+    return screen != NULL;
+}
+
+// The state's texture: map 0's when the draw is textured, else none. 0 when it is textured and its texels make no
+// texture, which draws with the vertex color alone.
+static int bind_texture(void) {
+    state.texture = (sl_texture){0};
+    memset(&state.sampler, 0, sizeof state.sampler);
+    return !textured || (state.texture = preburst_texture_bound(0, &state.sampler)).id != 0;
+}
+
 void preburst_screen_end(void) {
     const uint32_t count = open_count;
     open_count = 0;
     sl_frame* frame = preburst_frame_open();
     if (count == 0 || frame == NULL)
         return;
-    if (screen == NULL) {
-        const sl_ninja_screen_desc desc = {SL_SIZE(sl_ninja_screen_desc), .frame_width = frame_width,
-                                           .frame_height = frame_height};
-        if ((screen = sl_ninja_screen_create(&desc)) == NULL) {
-            dropped++;
-            return;
-        }
+    if (!made()) {
+        dropped++;
+        return;
     }
-    state.texture = (sl_texture){0};
-    memset(&state.sampler, 0, sizeof state.sampler);
-    if (textured && (state.texture = preburst_texture_bound(0, &state.sampler)).id == 0)
+    if (!bind_texture())
         untextured++;
     const sl_result result = sl_ninja_screen_draw(screen, frame, &state, open_primitive, vertices, count);
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
@@ -217,6 +234,21 @@ void preburst_screen_end(void) {
         edges += state.kind == SL_NINJA_SCREEN_EDGES;
         over += state.kind == SL_NINJA_SCREEN_OVER_SCENE;
     }
+}
+
+sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint64_t id, uint32_t line_width,
+                                     int32_t gx_primitive, const preburst_screen_vertex* vertices, uint32_t count,
+                                     int* untextured_out) {
+    *untextured_out = 0;
+    sl_frame* frame = preburst_frame_open();
+    const int primitive = primitive_of(gx_primitive);
+    if (frame == NULL || primitive < 0 || !made())
+        return SL_ERROR_INVALID_ARGUMENT;
+    *untextured_out = !bind_texture();
+    const sl_ninja_screen_world world = {SL_SIZE(sl_ninja_screen_world), .view = camera, .id = id,
+                                         .line_width = line_width, .cls = SL_DRAW_CLASS_EFFECT};
+    return sl_ninja_screen_draw_world(screen, frame, view, &world, &state, (sl_ninja_screen_primitive)primitive,
+                                      (const sl_ninja_screen_vertex*)vertices, count);
 }
 
 void preburst_screen_flush(void) {

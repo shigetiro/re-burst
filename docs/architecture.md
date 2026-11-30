@@ -238,6 +238,23 @@ The seams the adapter's run reaches, through overrides:
   holds at its close, after the queue's flush, and its binding's class, as the chunk draws do (The lights and the fog,
   above). `preburst_ginja_queue_one_call`, `_texture_matrix4`, `_lists_mask`, `_ids_stable` and `_lights_fog` check
   them on the null sink.
+- **The game's 3D strips**, `seam/strip.cpp` (step 17i). The particle strips, trails, lines and fans the game writes
+  with `GXBegin` each frame, drawn on sonarlib's Ninja kit as frame meshes in the scene's view (`preburst_view_draw`),
+  with no GX call. The overrides of the four functions that write them, `emit_particle_strip_vertices`,
+  `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, keep the game's arithmetic and write the
+  vertices into the seam's buffer (`preburst_strip_begin` and `preburst_strip_end`), and the seam draws each strip as
+  one frame mesh through the screen's seam (sonarlib's `sl_ninja_screen_draw_world`), in the state the callers' setups
+  handed the screen and in the view's world, the camera given by `load_camera_view_matrix`'s override as the position
+  matrix. A line's width, `current_line_width` in sixths of a pixel, is drawn as quads that wide. A strip's id is its
+  family, its caller and its vertices' offset in the console's memory, hashed, with its count of that hash's strips in
+  the frame, so a strip has the same id from frame to frame and run to run and the presenter blends it with its last
+  frame. A particle strip drawn through two TEV stages and an indirect texture (`TTelepipeMarker::render`,
+  `TParticle::draw_particle_refraction_quad`) keeps the game's lines on GX's stubs until step 17j, counted; the
+  strips are drawn without the scene's fog, which 17f's `preburst_lighting_for_draw` can now give. Each run's report prints a
+  `preburst_strip: particle <P> trail <T> line <L> fan <F> stubs <S> dropped <X> refused <R> untextured <U>` line,
+  which `preburst_city` compares between its two runs; neither route reaches the four functions yet.
+  `preburst_strip_families`, `_two_stages` and `_ids_stable` check the meshes, the stubs' strips and the ids on the
+  null sink, and `preburst_strip_hash` the frames' hash over two runs.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
   the run's line. `preburst_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
@@ -303,13 +320,14 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 251 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 256 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
 |---|---|---|
 | 76 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d) and the UV scroll and the character maker's blend mark the models they write, which the game's path draws until step 17g (`scroll_chunk_plist_uvs`, `blend_creation_proportion_shapes`), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which mark it written | Nothing: they are the draws' seams; the two writes' when step 17g hands the draw the change |
+| 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |

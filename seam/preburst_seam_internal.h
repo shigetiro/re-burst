@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models, its chunk draws
-// and its lights hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp, chunk.cpp and lights.c), on
-// sonarlib's types. Only the seams and their tests include it; the game's overrides reach them through preburst_seam.h.
+// and its lights and 3D strips hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp, chunk.cpp,
+// lights.c and strip.cpp), on sonarlib's types. Only the seams and their tests include it; the game's overrides reach
+// them through preburst_seam.h.
 #ifndef PREBURST_SEAM_INTERNAL_H
 #define PREBURST_SEAM_INTERNAL_H
+
+#include "preburst_seam.h"
 
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/kit/ninja/screen.h>
@@ -27,6 +30,14 @@ const sl_ninja_screen_state* preburst_screen_state(void);
 // Closes the screen's open run, recording it into the open frame, so that what the frame records next comes after it
 // (sl_ninja_screen_flush). The game's thread.
 void preburst_screen_flush(void);
+// Draws count vertices of a GX primitive as the game's 3D, into view, the scene's view whose view matrix is camera, in
+// the draws' state, with map 0's texture when textured: one frame mesh of id and one draw of the effects' class
+// (sl_ninja_screen_draw_world), a line of line_width sixths of a pixel as quads that wide. *untextured is 1 when the
+// draw is textured and its texels make no texture. SL_ERROR_INVALID_ARGUMENT, nothing recorded, with no frame open, a
+// primitive GX does not take, or no kit object. The game's thread.
+sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint64_t id, uint32_t line_width,
+                                     int32_t gx_primitive, const preburst_screen_vertex* vertices, uint32_t count,
+                                     int* untextured);
 
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
 // (preburst_gx_draws) and no scene view of the state is open; each of the draws' state setters for the projection,
@@ -71,6 +82,12 @@ int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninj
                                   const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash);
 // Whether a node's model of the binding's tree is marked written (preburst_models_written). Any thread.
 int preburst_models_tree_written(const sl_ninja_binding* binding);
+
+// Ends the strips' frame (seam/strip.cpp): the ids' counts start again. The game's thread.
+void preburst_strip_frame_end(void);
+// The ids of the strips drawn in the last frame ended, in the order they were drawn, into *out: how many. For the
+// tests. The game's thread.
+uint32_t preburst_strip_frame_ids(const uint64_t** out);
 
 // Ends the chunk draws' frame: the kit's draw advances and the ids' counts start again. The game's thread.
 void preburst_chunk_frame_end(void);

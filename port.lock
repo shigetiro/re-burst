@@ -1895,6 +1895,19 @@
       "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
+      "address": ".text:0x801E341C",
+      "begin": 5066,
+      "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
+      "end": 5896,
+      "file": "override/draw_line_list.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "draw_line_list__FP13NJS_POINT3COLlUl",
+      "text_sha256": "46f72fbc97265c169d2130c07f63aeb606116932de1bc986a83534b1561314fc",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
       "address": ".text:0x803382E4",
       "begin": 3109,
       "blob": "c032a1e7b6af3752a3d515dc80164f84eeaf55f4",
@@ -2077,6 +2090,32 @@
       "unit": "psov3/pso/ui/window/ScreenQuadDraw"
     },
     {
+      "address": ".text:0x801E3784",
+      "begin": 7980,
+      "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
+      "end": 8835,
+      "file": "override/draw_tri_fan_3d.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpriteDraw.cpp",
+      "symbol": "draw_tri_fan_3d__FP13NJS_POINT3COLlUl",
+      "text_sha256": "e67a1eab3b3aa5be03d65ed8640bbfefad3b1c0e93c04865fc5a5170c2f78048",
+      "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x803DF5E4",
+      "begin": 494,
+      "blob": "94baf048652204c7b0431f991f3abfd49f8db3cd",
+      "end": 880,
+      "file": "override/draw_untextured_trail_strip.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/TrailStrip.cpp",
+      "symbol": "draw_untextured_trail_strip__FP16TrailStripVertexi",
+      "text_sha256": "eeb758f39c2dcff3a0d7d8b3f304c900fce185b4dee6f66b10172980f4ae5d40",
+      "unit": "psov3/pso/system/TrailStrip"
+    },
+    {
       "address": ".text:0x8024FD8C",
       "begin": 2332,
       "blob": "2f2a0341e47ddafab3ef233e6e689db2d296a5e2",
@@ -2088,6 +2127,19 @@
       "symbol": "draw_window_text__FPfPCcllf",
       "text_sha256": "73f0ae2b6601aaad84b03985e519c95dd7cac11372745cf1e9e6e122c7409e79",
       "unit": "psov3/pso/ui/window/WindowTextDraw"
+    },
+    {
+      "address": ".text:0x803E2A1C",
+      "begin": 504,
+      "blob": "2e503e7d9100db440a98b5796a6b94ee2a439318",
+      "end": 1098,
+      "file": "override/emit_particle_strip_vertices.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/ParticleStrip.cpp",
+      "symbol": "emit_particle_strip_vertices__FP19ParticleStripVertexl",
+      "text_sha256": "37308b6b8510500d51a9f8b3c37bf6f18ec88b2c2a2f8e7c581430e63da92cc6",
+      "unit": "psov3/pso/effect/particle/ParticleStrip"
     },
     {
       "address": ".text:0x803E4468",
@@ -2218,6 +2270,19 @@
       "symbol": "load_area_object_set__Fllll",
       "text_sha256": "be63662930a1030d7287041850d720071e8b4dd0692c24affc97bcd2c9ee86e1",
       "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x803E2190",
+      "begin": 913,
+      "blob": "cd713161688182c483db012a63e2e42358926a40",
+      "end": 996,
+      "file": "override/load_camera_view_matrix.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ScreenSpaceMatrix.cpp",
+      "symbol": "load_camera_view_matrix__Fv",
+      "text_sha256": "d76c0ed2fd23c2aca6bfcbd3684289ed1d2667d04115793fa70c5690369948a2",
+      "unit": "psov3/pso/render/ScreenSpaceMatrix"
     },
     {
       "address": ".text:0x803E224C",
