@@ -9915,3 +9915,15 @@ function = "upload_font_glyph(u16, MenuGlyphEntry *)"
 pattern = "cast"
 types = "u8 from u32"
 reason = "A glyph's pixel buffer viewed as its bytes, which the glyph's texture is uploaded from as it was written."
+
+
+# --- seam/player.cpp ---
+
+[[safe]]
+function = "preburst_player_state_get(uint32_t, preburst_player_state *)"
+pattern = "union"
+types = "TItemData::<anonymous union>.data_u8 u8[12] against data_s16, data_u16"
+reason = """
+The run's items line copies TItemData's data1, the item's code, as bytes: it lies in the wire's little-endian order on
+either machine, its bytes written and read as bytes and its 16-bit fields only through bswap_16 or bswap_fields
+(sl_load_le16, porting.md: the game's swaps), so the bytes copied are the console's."""

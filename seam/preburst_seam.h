@@ -819,6 +819,32 @@ typedef struct preburst_floor_state {
 } preburst_floor_state;
 void preburst_floor_get(preburst_floor_state* state);
 
+// One item of a player's inventory, as the game's own records of it (TPlyInventoryItem, the records a character save
+// keeps): its data1 bytes, which lie in the wire's order on either machine, its id, its data2, a word the game holds by
+// value (the console's value in the host's order), and the record's flags (8: equipped).
+typedef struct preburst_player_item {
+    uint8_t data1[12];
+    uint32_t id;
+    uint32_t data2;
+    uint32_t flags;
+} preburst_player_item;
+
+// What a player has: the floor the game is on (current_floor_index: 0 Pioneer 2, 1 Forest 1), HP and TP and their
+// maximums (TObjChara), the level (from 0), experience and meseta (its player_stats), and its inventory's items in the
+// game's order.
+typedef struct preburst_player_state {
+    int32_t floor;
+    int32_t hp, hp_max, tp, tp_max;
+    int32_t level, exp, meseta;
+    uint32_t item_count;
+    preburst_player_item items[30];
+} preburst_player_state;
+
+// The state of player_slot_table[slot] in `state`: 1, or 0 when the slot holds no player or is past the table's 12.
+// The items come from the player's TPlyItem::run_state_query, as a character save takes them, which uses the game's
+// globals: call it on the game's thread, as at the retrace that ends a headless run (watch_run).
+int preburst_player_state_get(uint32_t slot, preburst_player_state* state);
+
 #ifdef __cplusplus
 }
 #endif

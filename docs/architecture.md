@@ -329,7 +329,9 @@ The seams the adapter's run reaches, through overrides:
   `SDL_VIDEO_DRIVER=offscreen build/preburst_port --package preburst.pkg --headless --ticks 9000 --input-script
   tests/city_input.txt --check-texels`, whose line ends in the phases `1 10 3 5 6 14`.
 - **The players**, `seam/player.cpp`. Where the game's player in slot 0 of `player_slot_table` stands, read through the
-  game's headers for the run's `preburst_player` line, which `preburst_city` reads to see the walk move the player.
+  game's headers for the run's `preburst_player` line, which `preburst_city` reads to see the walk move the player;
+  and, for the `preburst_items` line, the floor, the player's HP, TP, level, experience and meseta and its inventory's
+  records as a character save takes them (`TPlyItem::run_state_query`), each item's bytes with its equipped flag.
 - **The floors**, `seam/floor.cpp` (step 16d). A headless run cannot walk a new character to the Caves, so
   `--start-floor <episode>:<floor>` asks the game for a floor the way its own warps ask. Once the offline game, phase
   14, stands in Pioneer 2 of the episode the menus chose with the local player made and no floor change pending, the

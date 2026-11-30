@@ -90,12 +90,13 @@
 // "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with its
 // terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
 // before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
-// are its record run's. A headless run without --goldens then prints the card in slot A, which is in memory headless,
-// as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its name, its bytes,
-// the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex
-// digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on the slot is
-// still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read, a
-// recording could not be written or a call failed, or 2 on a usage error.
+// are its record run's. A headless run without --goldens then prints the floor and what the player has, its HP, TP,
+// level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in slot A, which is in
+// memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
+// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
+// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
+// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be
+// read, a recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
@@ -487,6 +488,35 @@ static int report(void) {
     return 1;
 }
 
+// Headless, after the run's line, at the retrace that ends the run, on the game's thread (watch_run): the line of
+// the floor and what the game's player in slot 0 has (preburst_player_state_get), "preburst_items: floor <F> hp
+// <H>/<HM> tp <T>/<TM> level <L> exp <E> meseta <M> items <N>" and each item as its data1 bytes and its data2 word
+// in hex, the word high byte first as the console holds it, "<24 digits>:<8 digits>", with "*" after an equipped
+// one; "preburst_items: -" with no player.
+static void report_items(void) {
+    static preburst_player_state state;
+    if (!preburst_player_state_get(0, &state)) {
+        puts("preburst_items: -");
+        fflush(stdout);
+        return;
+    }
+    printf("preburst_items: floor %" PRId32 " hp %" PRId32 "/%" PRId32 " tp %" PRId32 "/%" PRId32 " level %" PRId32
+           " exp %" PRId32 " meseta %" PRId32 " items %" PRIu32,
+           state.floor, state.hp, state.hp_max, state.tp, state.tp_max, state.level, state.exp, state.meseta,
+           state.item_count);
+    for (uint32_t i = 0; i < state.item_count; i++) {
+        const preburst_player_item* item = &state.items[i];
+        putchar(' ');
+        for (uint32_t j = 0; j < sizeof item->data1; j++)
+            printf("%02x", item->data1[j]);
+        printf(":%08" PRIx32, item->data2);
+        if (item->flags & 8u)
+            putchar('*');
+    }
+    putchar('\n');
+    fflush(stdout);
+}
+
 // Headless, after the run's line: the line of the card in slot A, the card in memory (the file's head). The game's
 // card code may have unmounted it, so this mounts it again, which the run's end allows. Returns 1 when the card cannot
 // be mounted or a file read, which stderr names, else 0.
@@ -615,8 +645,8 @@ static void finish_run(int code) {
 // limit's ticks or its window was closed, and a replay also once its recording has ended; a replay of a recording cut
 // short that comes to its end says so first, since the recorded run stopped in that tick. A recorded run first ends
 // its recording, which takes until the next tick begins, then closes the file. The run's lines follow, a recorded
-// run's and a replay's with the saves' line, a headless run's with the card's. With --goldens, the limit stops the
-// captures instead, once, and the main thread ends the run (serve).
+// run's and a replay's with the saves' line, a headless run's with the items' and the card's. With --goldens, the
+// limit stops the captures instead, once, and the main thread ends the run (serve).
 static void watch_run(void* user, uint64_t retrace) {
     static int stopped;
     const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked);
@@ -667,8 +697,10 @@ static void watch_run(void* user, uint64_t retrace) {
         }
         code = report();
     }
-    if (headless)
+    if (headless) {
+        report_items();
         code |= report_card();
+    }
     finish_run(code);
 }
 
