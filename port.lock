@@ -3010,6 +3010,19 @@
       "unit": "psov3/pso/system/GlobalArrayNewDelete"
     },
     {
+      "address": ".text:0x803F1604",
+      "begin": 9138,
+      "blob": "7f6400c94b2cfa2dc0cccf4b8851f1469dc7fd12",
+      "end": 10732,
+      "file": "override/poll_keyboard_port.c",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/keyboard/KBDXfer.c",
+      "symbol": "poll_keyboard_port",
+      "text_sha256": "162c013729c7c943aacf6d2b6442efc6211f1bdf76a9f10160e2860b2e3a3228",
+      "unit": "psov3/pso/ui/keyboard/KBDXfer"
+    },
+    {
       "address": ".text:0x803D9C00",
       "begin": 3929,
       "blob": "ed4b21ec7a7d9716f9d79c64cea228060804c683",
