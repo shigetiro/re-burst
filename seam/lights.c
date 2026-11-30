@@ -149,6 +149,19 @@ uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light li
 
 void preburst_lights_get_counts(preburst_lights_counts* out) { *out = counts; }
 
+// The lights GXSetChanCtrl enables on the colour channels, one bit per light slot: the game's own (gjLight.c's
+// submit_light0 sets it, init_light_globals clears it), which its draws pass GXSetChanCtrl
+// (set_strip_lighting_chan_ctrl, GinjaMaterial.cpp's channel setup).
+extern uint32_t gx_chan_ctrl_light_mask;
+
+void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out) {
+    out->light_mask = gx_chan_ctrl_light_mask & 0xFFu;
+    out->light_count = preburst_lights_record(out->light_mask, view, out->lights);
+    preburst_gx_channel_colors(out->ambient, out->material);
+    memset(&out->params, 0, sizeof out->params);
+    preburst_fog_for_draw(&out->fog, &out->fog_range, &out->params);
+}
+
 void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params* params) {
     const preburst_gx_fog* f = preburst_gx_fog_state();
     // GX fogs the register's functions 1 and 3 as linear, as core's front end for GX does; this SDK never sets the

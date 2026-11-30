@@ -104,6 +104,22 @@ sl_draw_class preburst_models_draw_class(const struct sl_ninja_binding* binding)
 // class set before, which the seam sets again when its draws end. The game's thread.
 sl_draw_class preburst_draw_class_over(sl_draw_class cls);
 
+// What a draw on the kits is lit and fogged by, as GX would light and fog it now (seam/lights.c, step 17f).
+typedef struct preburst_draw_lighting {
+    sl_light lights[8];    // GX's lights 0 to light_count - 1, by preburst_lights_record
+    uint32_t light_count;  // entries of lights filled
+    uint32_t light_mask;   // the lights the game's GXSetChanCtrl enables, bit n for light n
+    uint8_t ambient[2][4]; // the channels' ambient and material registers, RGBA (preburst_gx_channel_colors)
+    uint8_t material[2][4];
+    uint8_t fog; // preburst_fog_for_draw's
+    uint8_t fog_range;
+    sl_combiner_params params; // the fog's values, the rest zero
+} preburst_draw_lighting;
+// Fills *out for a draw in `view`, the view its desc takes (world to eye; NULL is the identity): the light mask the
+// game's gx_chan_ctrl_light_mask holds, the lights of that mask as the frame's, the channels' colors and the fog.
+// Counts as one draw for the lights' counts. The game's thread.
+void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out);
+
 #ifdef __cplusplus
 }
 #endif

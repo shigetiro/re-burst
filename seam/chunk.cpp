@@ -15,8 +15,9 @@
 // What the kit does not draw yet takes the game's own path: a shape motion's draw (step 17g) and a tree with a model
 // the game writes (preburst_models_written, step 17g), the whole tree, as one model's cached polygon lists are drawn by
 // another's, both on GX's stubs, counted. A tree nothing bound draws nothing, and each
-// of its leaves counts as unbound. The game's lights and fog are step 17f's: the draws are lit by a white ambient
-// alone, without fog. The game's thread, one draw at a time.
+// of its leaves counts as unbound. Each chunk draw takes the game's lights, channel colors and fog as GX holds them
+// when it closes, and its binding's class (seam/lights.c, seam/models.cpp; step 17f). The game's thread, one draw at a
+// time.
 //
 // The Ginja draws (step 17e; preburst_seam.h, The Ginja draws) are the block at the end, on the same stack, ids, kit
 // draw and counts: their leaves are Ginja's queue and draw_ginja_model_lists, their close is their entry point's, and
@@ -181,6 +182,8 @@ void record(Open& o) {
         return;
     }
     const uint64_t owner = preburst_models_owner(o.binding);
+    preburst_draw_lighting lit;
+    preburst_lighting_for_draw(view, &lit);
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const Segment& seg = o.segments[s];
         fill_textures(seg.state.textures);
@@ -191,12 +194,17 @@ void record(Open& o) {
         desc.environment = nullptr;
         desc.textures = textures.empty() ? nullptr : textures.data();
         desc.texture_count = static_cast<uint32_t>(textures.size());
-        desc.ambient[0] = desc.ambient[1] = desc.ambient[2] = desc.ambient[3] = 255;
+        desc.lights = lit.light_count != 0 ? lit.lights : nullptr;
+        desc.light_count = lit.light_count;
+        desc.light_mask = lit.light_mask;
+        std::memcpy(desc.ambient, lit.ambient[0], sizeof desc.ambient);
         std::memcpy(desc.material_color, seg.state.material_color, sizeof desc.material_color);
         const int32_t ref = seg.state.alpha_reference;
         desc.alpha_reference = static_cast<uint8_t>(ref < 0 ? 0 : ref > 255 ? 255 : ref);
         desc.cull = seg.cull;
-        desc.fog = SL_FOG_NONE;
+        desc.fog = lit.fog;
+        desc.fog_range = lit.fog_range;
+        desc.params = &lit.params;
         desc.pass = seg.state.chunk_flags & (SL_NINJA_PASS_OPAQUE | SL_NINJA_PASS_BLENDED);
         desc.flags = seg.state.render_flags & chunk_flags;
         desc.ginja_flags = seg.state.ginja_flags & SL_NINJA_GINJA_SHADOW;
@@ -205,7 +213,7 @@ void record(Open& o) {
         desc.start = carried;
         desc.id = sl_id_make(owner, ordinals[owner]++);
         desc.drawn_nodes = seg.drawn.data();
-        desc.cls = SL_DRAW_CLASS_UNKNOWN;
+        desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;
         sl_ninja_chunk_result result{};
         const sl_result r = sl_ninja_draw_chunk(draw, frame, shown, o.binding->model, &desc, &result);
