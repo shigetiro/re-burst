@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 487bd57fdaaf86f77f675e3977f14051bbf477a6
+    GIT_TAG 1ca57250d75e591e8feb2b98a32cf5011176d4bf
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -239,6 +239,16 @@ add_test(NAME preburst_pending_file
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
 set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
                      TIMEOUT 900)
+# A recorded run runs again as it ran: preburst_port --headless with --record and then --replay, past the title, then
+# to the pending file's stop above, whose replay must stop in the same tick with the same lines, then a recording cut
+# to its half, whose replay says so (tests/replay_test.cmake).
+add_test(NAME preburst_replay
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                 "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
+                 "-DBOOT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DBOOT_TICKS=2100
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:3
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
+set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")

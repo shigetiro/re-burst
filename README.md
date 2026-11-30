@@ -189,6 +189,11 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
 - `--user-dir <dir>`: keeps the settings and the GPU's pipeline cache under `<dir>` instead of your user directories;
 - `--set <key>=<value>`: a setting for this run, over the settings file. It is never saved;
 - `--virtual`: a window that shows nowhere, for the tests;
+- `--record <recording>`: writes the pads the game reads, with your saves and the time as the run found them, into
+  the file as the run goes, so that a run that goes wrong can be run again (below). A recorded window runs on the
+  game's own clock, paced by the host's, and offline: the game finds no network adapter;
+- `--replay <recording>`: runs a recording again, in a window or with `--headless`, on the recorded saves in memory,
+  never yours;
 - `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, each frame hashed, for the tests;
 - `--headless --ticks <n> --goldens <scenes> <dir>`: the same run on the GPU with no window, writing the frames the
   scenes file names as pictures into `<dir>`, as `tests/goldens.scenes` names the boot's;
@@ -199,6 +204,12 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
 - `--headless --ticks <n> --start-floor <episode>:<floor>`, for the tests: once the menus have opened Pioneer 2 of
   episode 1 or 2, the game is asked for floor 0 to 17 of it as its quests' `go_floor` asks, and loads it as its
   teleporter does, as `tests/episode1_input.txt` and `tests/episode2_input.txt` reach Pioneer 2.
+
+`./preburst replay <recording>` builds and runs a recording again with no window, to the tick where the recorded run
+ended or stopped: a crash, a hang or a kill leaves a recording up to the tick it stopped in, and the game's own code
+does there what it did. `./preburst replay --sanitize <recording>` runs it on the build of `./preburst sanitize`, whose
+reports name the memory error behind a crash; `--window` after the recording shows the run. A replay is of the game's
+own run: what failed in the window's presents, on the GPU or online is not in a recording.
 
 The keyboard is controller 1, and each gamepad takes the next free one. On the keyboard, W A S D is the control stick,
 I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.

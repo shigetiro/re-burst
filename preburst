@@ -23,7 +23,11 @@ usage: ./preburst <command> [arguments]
 
   play [<option>...]             builds, then runs the game in a window from preburst.pkg: preburst_port's options, as
                                  README.md lists them (--ticks <n>, --virtual, --user-dir <dir>,
-                                 --set <key>=<value>, --headless)
+                                 --set <key>=<value>, --record <recording>, --headless)
+  replay [--sanitize] <recording> [--window]
+                                 builds, then runs a recording of `play --record <recording>` again, with no window,
+                                 or in one (--window); --sanitize runs it on the build of `sanitize`, in build-asan/,
+                                 going on past each report, which stderr shows
   build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that widens
                                  the decompilation's addresses to a 64-bit host's, --no-layout the one that names the
                                  fields it reads at the console's offsets, --no-convert the one that converts its floats
@@ -243,6 +247,38 @@ case "$command" in
         "$top/preburst" build
         [ -f "$top/preburst.pkg" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
         exec "$build/preburst_port" --package "$top/preburst.pkg" "$@"
+        ;;
+    replay)
+        sanitized=
+        mode=--headless
+        if [ "${1:-}" = --sanitize ]; then
+            sanitized=1
+            shift
+        fi
+        [ $# -ge 1 ] || die "replay takes a recording: ./preburst replay [--sanitize] <recording> [--window]"
+        recording=$(realpath -m "$1")
+        shift
+        if [ "${1:-}" = --window ]; then
+            mode=
+            shift
+        fi
+        [ $# -eq 0 ] || die "unknown option $1 (./preburst lists the commands)"
+        [ -f "$recording" ] || die "no recording at $recording"
+        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
+        if [ -n "$sanitized" ]; then
+            # The build of `sanitize`, run as tests/sanitize.py runs it, but for the reports, which go to stderr:
+            # the game's own known sites report and the run goes on, to the failure the recording holds.
+            preset=asan
+            tree=$top/build-asan
+            configure
+            cmake --build --preset "$preset" --target preburst_port || die "the build failed (above)"
+            export ASAN_OPTIONS="halt_on_error=0:suppress_equal_pcs=0:detect_leaks=0:symbolize=1"
+            export UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=1:report_error_type=1:symbolize=1"
+        else
+            "$top/preburst" build
+        fi
+        # shellcheck disable=SC2086 # --headless or nothing
+        exec "$tree/preburst_port" --package "$package" $mode --replay "$recording"
         ;;
     status)
         sl_port status "$@"

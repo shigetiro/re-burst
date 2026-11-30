@@ -18,10 +18,14 @@
 # also be the one file under OUT_DIR/user/logs, with the library's first line, which names the port's version as the
 # build wrote it into VERSION_HEADER (cmake/version.cmake) and the importer's, and with no crash report beside it.
 #
+# A recorded window: --virtual --record for 300 ticks, with its own user directory, must exit 0 with a recording and
+# the line of the saves, and the recording's replay, --headless --replay, must exit 0 with the same line: a window's
+# run, its calendar the host's and its saves the player's, runs again with no window.
+#
 # Bad assignments: with no settings file, --set sonar.audio.volum=30, a key nothing registers, and --set
 # sonar.audio.volume=500, a value its setting refuses, must each exit 2 with stderr naming the assignment, before the
-# game starts. Bad options: --headless with --virtual, with --user-dir and with --set, --headless without --ticks, and
-# --input-script in a window, must each exit 2 with the usage.
+# game starts. Bad options: --headless with --virtual, with --user-dir and with --set, --headless without --ticks,
+# --input-script in a window, and --record with --replay, must each exit 2 with the usage.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -125,6 +129,25 @@ if(NOT log_count EQUAL 1 OR first STREQUAL "" OR NOT reports STREQUAL "")
                         "${reports}\n${errors}")
 endif()
 
+# A recorded window.
+set(recording "${OUT_DIR}/window.rec")
+file(REMOVE "${recording}")
+run_port(--virtual --ticks 300 --user-dir "${OUT_DIR}/recorded" --set sonar.video.render_scale=1 --record
+         "${recording}")
+string(REGEX MATCH "preburst_saves: [^\n]*" recorded_saves "${output}")
+message("recorded window: exit ${result}, ${seconds} s:\n${line}\n${recorded_saves}")
+if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR recorded_saves STREQUAL "" OR NOT EXISTS "${recording}")
+    message(FATAL_ERROR "preburst_window: the recorded run did not exit 0 with its lines and a recording:\n"
+                        "${output}${errors}")
+endif()
+run_port(--headless --replay "${recording}")
+string(REGEX MATCH "preburst_saves: [^\n]*" replayed_saves "${output}")
+message("its replay: exit ${result}:\n${line}\n${replayed_saves}")
+if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT replayed_saves STREQUAL recorded_saves)
+    message(FATAL_ERROR "preburst_window: the replay of the recorded window did not exit 0 with its saves' line:\n"
+                        "${output}${errors}")
+endif()
+
 # Bad assignments.
 file(REMOVE "${settings}")
 foreach(assignment IN ITEMS sonar.audio.volum=30 sonar.audio.volume=500)
@@ -139,7 +162,8 @@ endforeach()
 # Bad options.
 foreach(options IN ITEMS "--headless;--ticks;60;--virtual" "--headless;--ticks;60;--user-dir;${user}"
                          "--headless;--ticks;60;--set;sonar.audio.volume=30" "--headless"
-                         "--virtual;--ticks;60;--input-script;${OUT_DIR}/input.txt")
+                         "--virtual;--ticks;60;--input-script;${OUT_DIR}/input.txt"
+                         "--virtual;--ticks;60;--record;${OUT_DIR}/both.rec;--replay;${OUT_DIR}/window.rec")
     run_port(${options})
     string(FIND "${errors}" "usage: preburst_port" at)
     string(REPLACE "${OUT_DIR}/" "" named "${options}")

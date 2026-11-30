@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// preburst_port --package <file> --headless --ticks <n> [--input-script <script>]
+// preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
+//          [--input-script <script>] [--start-floor <episode>:<floor>] [--record <recording>]
 //          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
-//          [--models-report] [--start-floor <episode>:<floor>]
-// preburst_port --package <file> [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels]
 //          [--models-report]
+// preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
+//          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -11,16 +12,30 @@
 // and AVE-TCP calls run on, and creates the game thread "main", which starts the runtime and runs the game's main
 // (seam/boot.cpp), which never returns.
 //
-// - The player's window, the default: in real time, on the GPU sink, with the game's pads on the keyboard and
-//   gamepads, its sound on the audio device and its network on the host's. The main thread presents until the window
-//   is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or every one under
-//   --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for the run, and
-//   shows sonarlib's overlay on F1. Its log is also a file, user:logs/log-<time>-<process>.log, the last five runs'
-//   kept, and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window virtual
-//   (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests.
+// - The player's window, the default: on the GPU sink, in real time, with the game's pads on the keyboard and
+//   gamepads, its sound on the audio device and its network on the host's (kits/avetcp). The main thread presents
+//   until the window is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or
+//   every one under --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for
+//   the run, and shows sonarlib's overlay on F1. Its log is also a file, user:logs/log-<time>-<process>.log, the last
+//   five runs' kept, and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window
+//   virtual (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests.
+// - --record: writes what the game takes of the pads and of the settings into the file, behind the cards' saves and
+//   the calendar as the run found them (sonarlib's sl_input_record_start), so that a run that fails can be run again
+//   (--replay). The run is deterministic, in a window too: there the game's time is virtual, paced by the host's clock
+//   (sonarlib's runtime.h, a paced run), and the game finds no broadband adapter, as no recording holds what a server
+//   sends. Each tick's bytes are in the file as the tick begins, so a run that crashes, hangs or is killed leaves a
+//   recording that replays up to the tick it stopped in. A window that is closed, and --ticks's limit, end the
+//   recording first, at the next tick.
+// - --replay: runs a recording again, headless or in a window. Os starts at the recorded calendar, the cards are a
+//   store in memory with the recorded saves, never the player's, the start floor is the recorded run's, and the game
+//   takes the recorded pads and settings (sl_input_replay_start). The run ends where the recording does, or at
+//   --ticks's limit when that comes first. A recording another package made is refused. A replay that comes to the
+//   end of a recording cut short begins its lines with "preburst_replay: cut short after <T> ticks: the recorded run
+//   stopped there and this one did not". A replay is of the game's own run: a failure of the window's presents, of the
+//   GPU sink or of online play is not in a recording.
 // - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory, so its
-//   log and a crash report go to stderr only. It needs --ticks: the run ends at the retrace where the runtime has
-//   begun the limit's ticks. No device connects, unless --input-script loads a device script
+//   log and a crash report go to stderr only. It needs --ticks, or --replay: the run ends at the retrace where the
+//   runtime has begun the limit's ticks. No device connects, unless --input-script loads a device script
 //   (sonar/dev/input_script.h), whose devices reach the game's pads through input's GameCube profile at the retraces
 //   it gives, as a player's would.
 // - --goldens, headless: the same run, but on the GPU sink with no window, writing the frames the scenes file names
@@ -36,7 +51,7 @@
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
 //   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print), then the
 //   chunk draws' counts, "preburst_chunk:" lines (preburst_chunk_print).
-// - --start-floor, headless, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
+// - --start-floor, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
 //   for floor 0 to 17 of that episode as its quests' go_floor opcode asks, and loads it as its teleporter does
 //   (preburst_seam.h, The floors). Without it nothing is asked.
 //
@@ -71,20 +86,25 @@
 // state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
 // <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
 // on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
-// for none, and at the end (preburst_seam.h, The floors). A headless run without --goldens then prints the card in slot
-// A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory
-// order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a
-// hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of
-// the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card
-// could not be read or a call failed, or 2 on a usage error.
+// for none, and at the end (preburst_seam.h, The floors). A recorded run that ends and a replay then print
+// "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with its
+// terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
+// before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
+// are its record run's. A headless run without --goldens then prints the card in slot A, which is in memory headless,
+// as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its name, its bytes,
+// the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its bytes as 16 hex
+// digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on the slot is
+// still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read, a
+// recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
 // both, the functions on the crashed thread's stack, the log's last lines and the settings, and ends with the port's
-// own lines under "port:": "run: <headless or window>, ticks <T>", "phase: <P>", the main loop's phase entered last,
-// and "floor: <episode>:<floor> area <a> asked <t> arrived <t> tick <t>", as the run's "preburst_floor:" line with -1
-// for "-" (crash_lines). The game stops this way, by an abort, when it opens a file of the disc the package leaves out
-// for a later step: the line before the report names the file and the step (README.md, Importing the disc).
+// own lines under "port:": "run: <headless or window>, ticks <T>", "recording: <file>" or "replay: <file>" in such a
+// run, "phase: <P>", the main loop's phase entered last, and "floor: <episode>:<floor> area <a> asked <t> arrived <t>
+// tick <t>", as the run's "preburst_floor:" line with -1 for "-" (crash_lines). The game stops this way, by an abort,
+// when it opens a file of the disc the package leaves out for a later step: the line before the report names the file
+// and the step (README.md, Importing the disc).
 #include "preburst_seam.h"
 #include "preburst_version.h"
 
@@ -93,6 +113,7 @@
 #include <sonar/dev/goldens.h>
 #include <sonar/dev/input_script.h>
 #include <sonar/fs.h>
+#include <sonar/hash.h>
 #include <sonar/input.h>
 #include <sonar/kit/avetcp/avetcp.h>
 #include <sonar/kit/card/card.h>
@@ -101,8 +122,10 @@
 #include <sonar/os.h>
 #include <sonar/render.h>
 #include <sonar/runtime.h>
+#include <sonar/save.h>
 #include <sonar/settings.h>
 #include <sonar/sonar.h>
+#include <sonar/time.h>
 #include <sonar/ui.h>
 #include <sonar/window.h>
 
@@ -113,6 +136,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // The disc's game ID: the game's code, P O E, and Sega's maker code, 8P. Sonarlib's texture packs are in a folder of
 // that name (sonarlib's docs/rendering.md, Texture replacement).
@@ -134,6 +158,10 @@
 // stands in for, or the type a game takes for no adapter.
 #define PREBURST_EXI_BROADBAND 0x04020200u
 #define PREBURST_EXI_NONE 0xFFFFFFFFu
+// A recording's port data: this version, then the start floor's episode, 0 for none, and its floor.
+#define PREBURST_RECORD_DATA_VERSION 1u
+// How long a closed window waits for the game's side to end its recording, in nanoseconds.
+#define PREBURST_CLOSE_WAIT_NS 2000000000u
 
 static int headless;             // --headless
 static int ticks_given;          // --ticks
@@ -156,13 +184,29 @@ static char settings_path[4096];    // the settings file's host path
 static char user_path[4096];        // and user:'s
 static int settings_broken;         // the file did not load, so it is never saved
 static atomic_int settings_changed; // a setting's value in effect changed since the last save
+static int deterministic;           // the run is on virtual time: headless, recorded or a replay
+static const char* record_path;     // --record
+static FILE* record_file;           // its file while it is written, unbuffered
+static int record_stopping;         // the game's side asked the recording to end
+static uint8_t record_data[3];      // the recording's port data (PREBURST_RECORD_DATA_VERSION)
+static const char* replay_path;     // --replay
+static uint8_t* replay_bytes;       // its recording, whole, kept for the run
+static size_t replay_size;
+static sl_input_replay_info replay_info = {SL_SIZE(sl_input_replay_info)}; // and what it says of its start
+static sl_save_store card_store;                                           // the cards' store (start_cards)
+static atomic_int close_asked;                                             // a deterministic run's window was closed
+static atomic_int run_ended; // the game's side printed the run's lines in a window, with this exit code
+static atomic_int run_code;
 
 static int usage_error(void) {
-    fputs("usage: preburst_port --package <file> [--headless --ticks <n> [--input-script <script>]\n"
+    fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
+          "                                  [--input-script <script>] [--start-floor <episode>:<floor>]\n"
+          "                                  [--record <recording>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
-          "                                 | [--ticks <n>] [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
-          "                                [--check-texels] [--models-report] [--start-floor <episode>:<floor>]\n",
+          "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
+          "                                   [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
+          "                                [--check-texels] [--models-report]\n",
           stderr);
     return 2;
 }
@@ -207,10 +251,10 @@ static size_t crash_number(char* line, size_t length, size_t size, int64_t value
 }
 
 // The port's lines of a crash report (sl_init_desc.crash_fn), under the report's "port:": the run's kind and the ticks
-// the runtime began, the main loop's phase the game entered last, -1 before the first, and the floor as the run's
-// "preburst_floor:" line gives it, with -1 for no tick. It runs in the crash handler, so it makes no call but
-// info->write and reads of a moment's values; those read through the game's own data come last, so a crash in one
-// leaves the lines before it in the report.
+// the runtime began, the file of a recorded run or a replay, the main loop's phase the game entered last, -1 before
+// the first, and the floor as the run's "preburst_floor:" line gives it, with -1 for no tick. It runs in the crash
+// handler, so it makes no call but info->write and reads of a moment's values; those read through the game's own data
+// come last, so a crash in one leaves the lines before it in the report.
 static void crash_lines(void* user, const sl_crash_info* info) {
     char line[192];
     size_t length;
@@ -218,7 +262,15 @@ static void crash_lines(void* user, const sl_crash_info* info) {
     (void)user;
     length = crash_text(line, 0, sizeof line, headless ? "run: headless, ticks " : "run: window, ticks ");
     length = crash_number(line, length, sizeof line, (int64_t)sl_tick_count());
-    length = crash_text(line, length, sizeof line, "\nphase: ");
+    (void)crash_text(line, length, sizeof line, "\n");
+    info->write(info->writer, line);
+    if (record_path != NULL || replay_path != NULL) {
+        // The file's name may be longer than a line here, so it is written as it is.
+        info->write(info->writer, record_path != NULL ? "recording: " : "replay: ");
+        info->write(info->writer, record_path != NULL ? record_path : replay_path);
+        info->write(info->writer, "\n");
+    }
+    length = crash_text(line, 0, sizeof line, "phase: ");
     length = crash_number(line, length, sizeof line, preburst_phase_current());
     (void)crash_text(line, length, sizeof line, "\n");
     info->write(info->writer, line);
@@ -288,28 +340,39 @@ static int parse_size(const char* text, uint32_t* width, uint32_t* height) {
     return 1;
 }
 
+// Reads a file whole, --input-script's script or --replay's recording: its bytes, for free, and their count in *size;
+// or NULL, after naming the file on stderr.
+static void* read_file(const char* path, size_t* size) {
+    FILE* file = fopen(path, "rb");
+    void* bytes = NULL;
+    long length = -1;
+    if (file != NULL && fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) >= 0 && fseek(file, 0, SEEK_SET) == 0) {
+        bytes = malloc(length != 0 ? (size_t)length : 1u);
+        if (bytes != NULL && fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+            free(bytes);
+            bytes = NULL;
+        }
+    }
+    if (file != NULL)
+        fclose(file);
+    if (bytes == NULL) {
+        fprintf(stderr, "preburst_port: %s: cannot be read\n", path);
+        return NULL;
+    }
+    *size = (size_t)length;
+    return bytes;
+}
+
 // --input-script's device script, read whole and loaded on the main thread before the game thread starts the runtime.
 // A file that cannot be read, or a line the library refuses, is printed with why. Returns 0, or main's exit code.
 static int load_input_script(void) {
     sl_input_script_desc desc;
     sl_input_script_error error;
-    FILE* file = fopen(input_script, "rb");
-    char* text = NULL;
-    long length = -1;
+    size_t length = 0;
+    char* text = read_file(input_script, &length);
     sl_result result;
-    if (file != NULL && fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) >= 0 && fseek(file, 0, SEEK_SET) == 0) {
-        text = malloc(length != 0 ? (size_t)length : 1u);
-        if (text != NULL && fread(text, 1, (size_t)length, file) != (size_t)length) {
-            free(text);
-            text = NULL;
-        }
-    }
-    if (file != NULL)
-        fclose(file);
-    if (text == NULL) {
-        fprintf(stderr, "preburst_port: %s: cannot be read\n", input_script);
+    if (text == NULL)
         return 1;
-    }
     memset(&desc, 0, sizeof desc);
     desc.text = text;
     desc.size = (size_t)length;
@@ -475,22 +538,138 @@ static int report_card(void) {
     return 0;
 }
 
-// Headless, at each retrace: ends the run once the runtime has begun the limit's ticks. With --goldens, stops the
-// captures there instead, once, and the main thread ends the run (serve).
-static void stop_at_limit(void* user, uint64_t retrace) {
+// A save's name, and the names sl_save_list gives (report_saves).
+typedef char save_name[SL_SAVE_NAME_MAX_LEN + 1];
+typedef struct save_names {
+    save_name* names;
+    uint32_t count;
+    uint32_t capacity;
+    int out_of_memory;
+} save_names;
+
+static int list_save(void* user, const char* name) {
+    save_names* list = user;
+    if (list->count == list->capacity) {
+        const uint32_t capacity = list->capacity != 0 ? list->capacity * 2u : 8u;
+        save_name* grown = realloc(list->names, capacity * sizeof *grown);
+        if (grown == NULL) {
+            list->out_of_memory = 1;
+            return 1;
+        }
+        list->names = grown;
+        list->capacity = capacity;
+    }
+    snprintf(list->names[list->count++], sizeof(save_name), "%s", name);
+    return 0;
+}
+
+// A recorded run's and a replay's line of the saves (the file's head), on the game thread at a retrace, where no card
+// call runs. Returns 1 when the store cannot be listed or a save exported, which stderr names, else 0.
+static int report_saves(void) {
+    save_names list = {0};
+    uint8_t* bytes = NULL;
+    size_t capacity = 0;
+    uint64_t hash = 0;
+    sl_result result = sl_save_list(card_store, list_save, &list);
+    if (result == SL_OK && list.out_of_memory)
+        result = SL_ERROR_OUT_OF_MEMORY;
+    for (uint32_t i = 0; result == SL_OK && i < list.count; i++) {
+        size_t size = 0;
+        result = sl_save_export(card_store, list.names[i], NULL, 0, &size);
+        if (result == SL_OK && size > capacity) {
+            uint8_t* grown = realloc(bytes, size);
+            if (grown == NULL) {
+                result = SL_ERROR_OUT_OF_MEMORY;
+            } else {
+                bytes = grown;
+                capacity = size;
+            }
+        }
+        if (result == SL_OK)
+            result = sl_save_export(card_store, list.names[i], bytes, capacity, &size);
+        if (result == SL_OK) {
+            hash = sl_hash_xxh3(list.names[i], strlen(list.names[i]) + 1, hash);
+            hash = sl_hash_xxh3(bytes, size, hash);
+        }
+    }
+    if (result == SL_OK)
+        printf("preburst_saves: %" PRIu32 " hash %016" PRIx64 "\n", list.count, hash);
+    else
+        fprintf(stderr, "preburst_port: the saves line: %s\n", sl_result_string(result));
+    fflush(stdout);
+    free(bytes);
+    free(list.names);
+    return result != SL_OK;
+}
+
+// Ends the run with the exit code, after its lines, on the game thread: headless at once; in a window the main
+// thread, which presents, ends it (present).
+static void finish_run(int code) {
+    if (headless)
+        end_run(code);
+    atomic_store(&run_code, code);
+    atomic_store(&run_ended, 1);
+}
+
+// A deterministic run's end, at each retrace on the game thread. The run ends once the runtime has begun --ticks's
+// limit's ticks or its window was closed, and a replay also once its recording has ended; a replay of a recording cut
+// short that comes to its end says so first, since the recorded run stopped in that tick. A recorded run first ends
+// its recording, which takes until the next tick begins, then closes the file. The run's lines follow, a recorded
+// run's and a replay's with the saves' line, a headless run's with the card's. With --goldens, the limit stops the
+// captures instead, once, and the main thread ends the run (serve).
+static void watch_run(void* user, uint64_t retrace) {
     static int stopped;
+    const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked);
+    int code;
     (void)user;
     (void)retrace;
-    if (sl_tick_count() < tick_limit)
+    if (atomic_load(&run_ended))
         return;
-    if (goldens == NULL) {
-        const int code = report();
-        end_run(report_card() | code);
+    if (replay_bytes != NULL) {
+        const int ended = !sl_input_replay_is_active();
+        if (!ended && !closing)
+            return;
+        if (ended && !replay_info.complete)
+            printf("preburst_replay: cut short after %" PRIu64
+                   " ticks: the recorded run stopped there and this one did not\n",
+                   replay_info.tick_count);
+        code = report();
+        code |= report_saves();
+    } else if (record_file != NULL) {
+        sl_input_record_state state;
+        if (!record_stopping) {
+            if (closing) {
+                (void)sl_input_record_stop(); // it ends as the next tick begins
+                record_stopping = 1;
+            }
+            return;
+        }
+        state = sl_input_record_get_state();
+        if (state == SL_INPUT_RECORD_ENDING)
+            return;
+        code = state == SL_INPUT_RECORD_DONE ? 0 : 1;
+        if (fclose(record_file) != 0)
+            code = 1;
+        record_file = NULL;
+        if (code != 0)
+            fprintf(stderr, "preburst_port: %s: the recording could not be written\n", record_path);
+        code |= report();
+        code |= report_saves();
+    } else {
+        if (!closing)
+            return;
+        if (goldens != NULL) {
+            if (!stopped) {
+                stopped = 1;
+                sl_goldens_stop(); // serve names the scenes left
+            }
+            return;
+        }
+        code = report();
     }
-    if (!stopped) {
-        stopped = 1;
-        sl_goldens_stop(); // serve names the scenes left
-    }
+    if (headless)
+        code |= report_card();
+    finish_run(code);
 }
 
 // The scenes the goldens wrote: scenes.tsv's lines, after sl_goldens_close.
@@ -523,19 +702,40 @@ static void serve(void) {
     end_run(0);
 }
 
-// The game thread "main": the runtime, at fixed ticks at the video rate, NTSC (the rates' zeros), deterministic
-// headless, then the game's main, which the console's reset ends (preburst_seam.h, preburst_game_run).
+// A recording's bytes, as the library gives them (sl_input_record_desc.write): straight into the file.
+static int write_record(void* user, const void* data, size_t size) {
+    (void)user;
+    return fwrite(data, 1, size, record_file) == size;
+}
+
+// The game thread "main": --record's recording, from before the first tick, behind the cards' saves; the runtime, at
+// fixed ticks at the video rate, NTSC (the rates' zeros), deterministic headless, recorded or a replay, and then
+// paced by the host's clock in a window; then the game's main, which the console's reset ends (preburst_seam.h,
+// preburst_game_run).
 static void* game_main(void* arg) {
     sl_runtime_desc desc = {SL_SIZE(sl_runtime_desc)};
     sl_result result;
     (void)arg;
+    if (record_file != NULL) {
+        sl_input_record_desc record = {SL_SIZE(sl_input_record_desc)};
+        record.write = write_record;
+        record.port_data = record_data;
+        record.port_data_size = sizeof record_data;
+        record.saves = card_store;
+        result = sl_input_record_start(&record);
+        if (result != SL_OK) {
+            fprintf(stderr, "preburst_port: %s: sl_input_record_start: %s\n", record_path, sl_result_string(result));
+            end_run(1);
+        }
+    }
     desc.tick_mode = SL_TICK_FIXED;
-    desc.deterministic = headless;
+    desc.deterministic = deterministic;
+    desc.paced = deterministic && !headless;
     result = sl_runtime_start(&desc);
     if (result != SL_OK)
         end_run(failed("sl_runtime_start", result));
-    if (headless) {
-        result = sl_retrace_add_callback(stop_at_limit, NULL);
+    if (deterministic) {
+        result = sl_retrace_add_callback(watch_run, NULL);
         if (result != SL_OK)
             end_run(failed("sl_retrace_add_callback", result));
     }
@@ -748,21 +948,127 @@ static int start_overlay(void) {
     return 0;
 }
 
+// The cards' store, which CARDInit puts the settings' cards in (sl_dolphin_sdk_desc.card_store), and a recording
+// carries the saves of: the player's saves, user:saves, in a window; and in memory headless, where no user directory
+// is mounted, and in a replay, which starts on its recording's saves and never reads or changes the player's. Such a
+// run without recorded saves starts on a newly formatted card. A window whose user:saves cannot be opened keeps its
+// cards in memory too, after saying so. Returns 0, or main's exit code.
+static int start_cards(void) {
+    sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
+    sl_result result;
+    if (!headless && replay_path == NULL) {
+        result = sl_save_store_open(NULL, &card_store);
+        if (result == SL_OK)
+            return 0;
+        fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
+                sl_result_string(result));
+    }
+    desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
+    result = sl_save_store_open(&desc, &card_store);
+    return result == SL_OK ? 0 : failed("sl_save_store_open", result);
+}
+
+// --replay's start, on the main thread after the mount, sl_input_init and start_cards and before os starts: reads the
+// recording whole, takes the start floor from its port data, binds os's settings headless, as a window's
+// start_settings did, puts the recorded saves in the cards' store, and starts the replay, which checks the recorded
+// package against the one mounted and puts the recorded settings in effect at once, so os starts with them and the
+// replay holds every partition from tick 0. Returns 0, or main's exit code.
+static int start_replay(void) {
+    const uint8_t* data;
+    sl_result result;
+    replay_bytes = read_file(replay_path, &replay_size);
+    if (replay_bytes == NULL)
+        return 1;
+    result = sl_input_replay_read_info(replay_bytes, replay_size, &replay_info);
+    if (result != SL_OK) {
+        fprintf(stderr, "preburst_port: %s: not a recording this build reads: %s\n", replay_path,
+                sl_result_string(result));
+        return 1;
+    }
+    data = replay_info.port_data;
+    if (data == NULL || replay_info.port_data_size != sizeof record_data || data[0] != PREBURST_RECORD_DATA_VERSION ||
+        data[1] > 2 || data[2] > 17) {
+        fprintf(stderr, "preburst_port: %s: not a recording of this port's\n", replay_path);
+        return 1;
+    }
+    start_episode = data[1];
+    start_floor = data[2];
+    if (headless) {
+        result = sl_os_settings_bind();
+        if (result != SL_OK)
+            return failed("sl_os_settings_bind", result);
+    }
+    if (replay_info.has_saves) {
+        result = sl_input_replay_import_saves(replay_bytes, replay_size, card_store);
+        if (result != SL_OK) {
+            fprintf(stderr, "preburst_port: %s: sl_input_replay_import_saves: %s\n", replay_path,
+                    sl_result_string(result));
+            return 1;
+        }
+    }
+    result = sl_input_replay_start(replay_bytes, replay_size);
+    if (result == SL_ERROR_VERSION_MISMATCH) {
+        fprintf(stderr, "preburst_port: %s was recorded with another package; import the disc it was recorded from\n",
+                replay_path);
+        return 1;
+    }
+    if (result != SL_OK) {
+        fprintf(stderr, "preburst_port: %s: sl_input_replay_start: %s\n", replay_path, sl_result_string(result));
+        return 1;
+    }
+    return 0;
+}
+
+// --record's file, opened on the main thread right before the game thread, which starts the recording (game_main):
+// unbuffered, so each tick's bytes are in the file as the tick begins, whatever ends the process. The port's data is
+// the start floor. Returns 0, or main's exit code.
+static int start_record(void) {
+    record_file = fopen(record_path, "wb");
+    if (record_file == NULL) {
+        fprintf(stderr, "preburst_port: %s: cannot be written: %s\n", record_path, strerror(errno));
+        return 1;
+    }
+    setvbuf(record_file, NULL, _IONBF, 0);
+    record_data[0] = PREBURST_RECORD_DATA_VERSION;
+    record_data[1] = (uint8_t)start_episode;
+    record_data[2] = (uint8_t)start_floor;
+    return 0;
+}
+
 // A window's main loop: presents the latest submitted frame at the window's alpha for the image's presentation time,
-// with the overlay over it, until the window is closed or, with --ticks, the runtime has begun the limit's ticks. The
-// pump updates input. The settings are saved when they changed, while the overlay is hidden and at the end. Returns the
-// exit code, after the run's line.
+// with the overlay over it. The pump updates input. The settings are saved when they changed, while the overlay is
+// hidden and at the end. The player's own window ends when it is closed or, with --ticks, when the runtime has begun
+// the limit's ticks, and its line is printed here. A deterministic window, recorded or a replay, ends on the game's
+// side, which prints the lines (watch_run): a close asks it to, and when the game does not come to a retrace within
+// PREBURST_CLOSE_WAIT_NS, as one that hangs, the run ends here with 1; its recording holds it up to its last tick.
+// Returns the exit code.
 static int present(sl_window shown) {
     uint64_t last = 0;
+    uint64_t closed_at = 0;
+    int closing = 0;
     for (;;) {
         sl_window_info info = {SL_SIZE(sl_window_info)};
         sl_ui_frame_desc overlay = {SL_SIZE(sl_ui_frame_desc)};
         uint64_t now;
         float alpha;
         (void)sl_window_pump();
-        if (sl_window_quit_requested() || (sl_window_get_info(shown, &info) == SL_OK && info.close_requested))
+        if (atomic_load(&run_ended))
             break;
-        if (ticks_given && sl_tick_count() >= tick_limit)
+        if (sl_window_quit_requested() || (sl_window_get_info(shown, &info) == SL_OK && info.close_requested)) {
+            if (!deterministic)
+                break;
+            if (!closing) {
+                closing = 1;
+                closed_at = sl_time_now_ns();
+                atomic_store(&close_asked, 1);
+            }
+        }
+        if (closing && sl_time_now_ns() - closed_at >= PREBURST_CLOSE_WAIT_NS) {
+            save_settings();
+            fputs("preburst_port: the game did not end its run after the window's close\n", stderr);
+            return 1;
+        }
+        if (!deterministic && ticks_given && sl_tick_count() >= tick_limit)
             break;
         now = sl_window_frame_begin(shown);
         alpha = sl_window_alpha(shown, now);
@@ -777,7 +1083,7 @@ static int present(sl_window shown) {
             save_settings();
     }
     save_settings();
-    return report();
+    return deterministic ? atomic_load(&run_code) : report();
 }
 
 int main(int argc, char** argv) {
@@ -818,20 +1124,29 @@ int main(int argc, char** argv) {
             user_dir = argv[++i];
         } else if (strcmp(argv[i], "--set") == 0 && i + 1 < argc) {
             assignments[assignment_count++] = argv[++i];
+        } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc && record_path == NULL) {
+            record_path = argv[++i];
+        } else if (strcmp(argv[i], "--replay") == 0 && i + 1 < argc && replay_path == NULL) {
+            replay_path = argv[++i];
         } else {
             return usage_error();
         }
     }
     if (package == NULL)
         return usage_error();
-    if (headless && (!ticks_given || virtual_window || user_dir != NULL))
-        return usage_error(); // a headless run ends at its limit, and has no window or user directory
+    if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || user_dir != NULL))
+        return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
     if (display_given && goldens == NULL)
         return usage_error(); // the display is the goldens'
     if (headless && assignment_count != 0 && !display_given)
         return usage_error(); // headless, only the goldens' display binds a setting a --set can name
     if (!headless && (input_script != NULL || goldens != NULL || start_episode != 0))
-        return usage_error(); // a script, the goldens and a start floor are the tests'; a window's is step 18's replay
+        return usage_error(); // a script, the goldens and a start floor are the tests'
+    if (replay_path != NULL && (record_path != NULL || input_script != NULL || start_episode != 0))
+        return usage_error(); // a replay starts as its recording says, and the game takes the recorded pads
+    if (goldens != NULL && (record_path != NULL || replay_path != NULL))
+        return usage_error(); // the goldens' runs are neither recorded nor replays
+    deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
         // The library, with the port's version and its importer's, which the log's first line and a crash report name,
@@ -944,8 +1259,17 @@ int main(int argc, char** argv) {
         }
     }
     {
-        // Headless: 2001-12-14 12:00:00.000, a Friday, the year's 348th day, deterministic. A window: the host's
-        // clock.
+        // The cards' store, and a replay's start on it, before os starts with the recorded settings.
+        int code = start_cards();
+        if (code == 0 && replay_path != NULL)
+            code = start_replay();
+        if (code != 0)
+            return code;
+    }
+    {
+        // A replay starts at its recording's calendar. Else headless: 2001-12-14 12:00:00.000, a Friday, the year's
+        // 348th day; and a window: the host's clock, which a recorded window reads once, at the start. Time is virtual
+        // in every run but the player's own window.
         sl_os_calendar start;
         sl_os_desc desc = {SL_SIZE(sl_os_desc)};
         memset(&start, 0, sizeof start);
@@ -955,16 +1279,17 @@ int main(int argc, char** argv) {
         start.hour = 12;
         start.weekday = 5;
         start.year_day = 347;
-        desc.deterministic = headless;
-        if (headless)
+        desc.deterministic = deterministic;
+        if (replay_path != NULL && replay_info.has_calendar)
+            desc.start_calendar = &replay_info.calendar;
+        else if (headless)
             desc.start_calendar = &start;
         result = sl_os_start(&desc);
         if (result != SL_OK)
             return failed("sl_os_start", result);
     }
-    // The card in each slot, which CARDInit puts in: card-a in slot A and none in B unless the settings or --set name
-    // others. In a window the cards persist in the player's saves; headless, where there is no user directory, CARDInit
-    // keeps them in memory, so each run starts on a newly formatted card.
+    // The card in each slot, which CARDInit puts in from the cards' store (start_cards): card-a in slot A and none in
+    // B unless the settings or --set name others.
     result = sl_memcard_settings_bind("card-a", NULL);
     if (result != SL_OK)
         return failed("sl_memcard_settings_bind", result);
@@ -1006,12 +1331,14 @@ int main(int argc, char** argv) {
             return code;
     }
     {
-        // The SDK's set-up for its init functions, which the game calls: main memory and the disc. Then MusyX's
-        // hardware layer on the SDK's ARAM, so the game's ARQ transfers and MusyX's samples are in one memory.
+        // The SDK's set-up for its init functions, which the game calls: main memory, the disc and the cards' store.
+        // Then MusyX's hardware layer on the SDK's ARAM, so the game's ARQ transfers and MusyX's samples are in one
+        // memory.
         sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
         sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
         sdk.main_memory_size = PREBURST_MAIN_MEMORY;
         sdk.disc = "game:";
+        sdk.card_store = card_store;
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_init", result);
@@ -1023,10 +1350,11 @@ int main(int argc, char** argv) {
             return failed("sl_musyx_init", result);
     }
     {
-        // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window. Headless, and on
-        // a host without sockets, the game finds no adapter, as on a console without one.
+        // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window. In a
+        // deterministic run, headless, recorded or a replay, and on a host without sockets, the game finds no adapter,
+        // as on a console without one.
         uint32_t type = PREBURST_EXI_NONE;
-        if (!headless) {
+        if (!deterministic) {
             result = sl_avetcp_init(NULL);
             if (result == SL_OK)
                 type = PREBURST_EXI_BROADBAND;
@@ -1042,6 +1370,11 @@ int main(int argc, char** argv) {
     }
     if (start_episode != 0)
         preburst_floor_start(start_episode, start_floor);
+    if (record_path != NULL) {
+        const int code = start_record();
+        if (code != 0)
+            return code;
+    }
     {
         // The game's main on a game thread of its own, at the default priority and stack.
         sl_os_thread_desc desc = {SL_SIZE(sl_os_thread_desc)};
@@ -1059,7 +1392,7 @@ int main(int argc, char** argv) {
         }
         if (goldens != NULL)
             serve();
-        // "main" never returns: the limit ends the run (stop_at_limit).
+        // "main" never returns: the limit, or a recording's end, ends the run (watch_run).
         (void)sl_os_thread_join(game, NULL);
     }
     return 1;
