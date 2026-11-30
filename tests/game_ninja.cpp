@@ -1116,7 +1116,10 @@ void compare_part(const uint8_t* c, size_t c_size, const uint8_t* h, size_t h_si
     std::memcpy(file.data(), h, h_size);
     // The slot, aligned on 32 bytes as alloc's blocks are; twice the console's slot, so an overrun is measured, not
     // made.
-    std::vector<uint64_t> arena(2 * 0xA000 / 8);
+    struct alignas(32) Block {
+        uint8_t bytes[32];
+    };
+    std::vector<Block> arena(2 * 0xA000 / 32);
     const auto* member = reinterpret_cast<const u8*>(file.data());
     size_t at = 0;
     u32 offset = 0, arena_offset = 0;
