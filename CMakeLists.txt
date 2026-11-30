@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 0b7fceceb3a9db6cdfe593e91d4cfdbaebded477
+    GIT_TAG b1e926b8e91ffbdf3db8d8da02973ef2fa689d75
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -172,6 +172,17 @@ add_test(NAME preburst_city
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=9000 -DBEFORE=7400
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/city_test.cmake")
 set_tests_properties(preburst_city PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_city: skipped, " TIMEOUT 2700)
+# The chat's and the main menu's windows in Pioneer 2: preburst_port --headless twice with preburst_city's presses and
+# then tests/chat_input.txt's, which open the chat on each of its input modes, its word select among them, and the main
+# menu: the same lines both times, the offline game's phase to the end, and more texts drawn than by the walk alone
+# (tests/chat_test.cmake).
+add_test(NAME preburst_chat
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DCITY_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/chat_input.txt"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/chat" -DTICKS=9800
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/chat_test.cmake")
+set_tests_properties(preburst_chat PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_chat: skipped, " TIMEOUT 2700)
 # Every model drawn bound at its load: preburst_port --headless into Pioneer 2 as preburst_city's first run, and into
 # Forest 1 with tests/forest_input.txt's presses, each with --models-report: files found in the package, models bound,
 # no entry that failed to read and no draw of a model no load bound (tests/bind_test.cmake).

@@ -9816,6 +9816,16 @@ A GVM's global index, read by sl_load_be32 from the file's bytes (porting.md: bi
 union with the texture's address that the game sets one or the other of, by the texture list's attributes."""
 
 [[safe]]
+function = "reset_map()"
+pattern = "cast"
+types = "TObjEneBeastBase from TObjPlayer"
+reason = """
+A player's collision bodies' flags read as the game does, by TObjEneBeastBase::test_elt_flag (TObjCollidable.cpp),
+which reads only TObjCollidable::bodies: TObjPlayer and TObjEneBeastBase both derive from TObjChara by single
+inheritance, so bodies is at the same offset in each on either machine. The decompilation's own line cast from
+TLobbyPlayer, which the override reads as the TObjPlayer it is (pso-decomp-layout2-e8000a1d.md)."""
+
+[[safe]]
 function = "resolve_texlist_entry(NJS_TEXLIST *, u32, s32 *, u32 *)"
 pattern = "union"
 types = "NJS_TEXNAME::<anonymous union>.global_index u32 against texaddr"

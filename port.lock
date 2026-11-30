@@ -1323,6 +1323,32 @@
       "unit": "psov3/pso/ui/window/TWindowActionPalette"
     },
     {
+      "address": ".text:0x8024F094",
+      "begin": 7263,
+      "blob": "2421c938112e12abdd9b52d2bd91f9c6f57b5fcb",
+      "end": 9518,
+      "file": "override/TWindowDuelResult_build_ranking_page.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowDuelResult.cpp",
+      "symbol": "build_ranking_page__17TWindowDuelResultFv",
+      "text_sha256": "aa2c0c93581a81c779c3343e1c49d1622d43f8aac3df0e8366a4caa68d61b11b",
+      "unit": "psov3/pso/ui/window/TWindowDuelResult"
+    },
+    {
+      "address": ".text:0x8024EF40",
+      "begin": 6031,
+      "blob": "2421c938112e12abdd9b52d2bd91f9c6f57b5fcb",
+      "end": 7209,
+      "file": "override/TWindowDuelResult_build_stats_page.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowDuelResult.cpp",
+      "symbol": "build_stats_page__17TWindowDuelResultFv",
+      "text_sha256": "2bc621052badc6c527894cba6496f46e528067de91f4e8cf7ea415a01cec437b",
+      "unit": "psov3/pso/ui/window/TWindowDuelResult"
+    },
+    {
       "address": ".text:0x8030C1BC",
       "begin": 2099,
       "blob": "c04329a4e91ce27867da3132966b8b6d375a795c",
@@ -2675,6 +2701,19 @@
       "unit": "psov3/pso/render/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x801E915C",
+      "begin": 75103,
+      "blob": "fce8af747689decebc195b8ea440e3f414180d9a",
+      "end": 75912,
+      "file": "override/qst_op_compute_bezier_curve_point.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "qst_op_compute_bezier_curve_point__Fv",
+      "text_sha256": "e66dc02a86886769cc2adf1788f05b82e05d1f0db2763054af621c60a71b8a50",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
       "address": ".text:0x801EAAB4",
       "begin": 92128,
       "blob": "fce8af747689decebc195b8ea440e3f414180d9a",
@@ -2701,6 +2740,19 @@
       "unit": "psov3/pso/quest/QuestOpcodeHandlers"
     },
     {
+      "address": ".text:0x801E9274",
+      "begin": 75914,
+      "blob": "fce8af747689decebc195b8ea440e3f414180d9a",
+      "end": 76694,
+      "file": "override/qst_op_get_vector_from_path.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "qst_op_get_vector_from_path__Fv",
+      "text_sha256": "752559b28011de4947b79336566590b9514a2b63a04b34f2a904984e5fb44701",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
       "address": ".text:0x801EB658",
       "begin": 99541,
       "blob": "fce8af747689decebc195b8ea440e3f414180d9a",
@@ -2724,6 +2776,19 @@
       "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
       "symbol": "qst_op_set_eventflag32__Fv",
       "text_sha256": "c7cc6751e3cefc1e8471e9a5b0600a8a2e9777a880a9d6d590842f88b8ba7630",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
+      "address": ".text:0x801E7ECC",
+      "begin": 64297,
+      "blob": "fce8af747689decebc195b8ea440e3f414180d9a",
+      "end": 64942,
+      "file": "override/qst_op_wrap_item_with_color.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "qst_op_wrap_item_with_color__Fv",
+      "text_sha256": "d572c9acbec155e61541ec712b100a75340663265521ce15787945673950511f",
       "unit": "psov3/pso/quest/QuestOpcodeHandlers"
     },
     {
@@ -2881,6 +2946,19 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "712598f524e190d3a6363a705de06f29cd02a18fc2e17a7a78f500278757b6e9",
       "unit": "psov3/pso/render/TextureLoad"
+    },
+    {
+      "address": ".text:0x801036CC",
+      "begin": 2100,
+      "blob": "ebaacdefa8baf01333705d6a505349e669155d87",
+      "end": 2460,
+      "file": "override/reset_map.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/FloorItemSync.cpp",
+      "symbol": "reset_map__Fv",
+      "text_sha256": "31f0cc19dd6a57c1fa2f9dded0112b6507c842a32201b60c163f9f5db0a7872f",
+      "unit": "psov3/pso/item/FloorItemSync"
     },
     {
       "address": ".text:0x8023FBBC",

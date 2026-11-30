@@ -1,0 +1,25 @@
+# The chat's and the main menu's presses in Pioneer 2, as a device script (sonar/dev/input_script.h) that
+# tests/chat_test.cmake runs after tests/city_input.txt's, whose walk ends at retrace 16600. A frame is two retraces.
+# The game packs the pad's buttons by pad_button_map_table: GC Y (the gamepad's north) is 0x200, GC X (east) 0x400 and
+# Start 0x8.
+#
+# Y opens the chat (TWindowChat::handle_chat_input) on its input mode, the soft keyboard (TWindowKeyBoardSoft) at first.
+# X with no text typed closes it and opens the next mode: the word select (TWindowDD, whose TWindowWordSelectMode reads
+# word_select_mode_window_placement as a WindowDescriptor), the symbol chat (TSymbolChatMenu), then the soft keyboard
+# again.
+16800 0 press north
+16808 0 release north
+17200 0 press east
+17208 0 release east
+17600 0 press east
+17608 0 release east
+18000 0 press east
+18008 0 release east
+# Y again closes the chat (closes_after_send), and Start opens the main menu (TWindowCtrlPlayer, packed 0x108 or the
+# menu's function key), which Start closes.
+18400 0 press north
+18408 0 release north
+18800 0 press start
+18808 0 release start
+19200 0 press start
+19208 0 release start

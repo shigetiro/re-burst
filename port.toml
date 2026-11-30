@@ -103,6 +103,51 @@ in_bounds = [
     # send sends the header's size, 6 words: the G_SetBattleModeData_6x7D's 0x18 bytes.
     "src/pso/player/TPlayerBattleCtrl.cpp send_6x7D_set_battle_mode_data msg",
 ]
+# The reads through a pointer member of an object of another type than the member's, which the pass spells as that
+# type's member at the bytes the console read (sonarlib's docs/porting.md, the layout pass), each
+# '<file> <function> <what> as <type>'.
+data = [
+    # Each object's model is a .gj file, which the game loads as a SceneModel, a GinjaModel and then its center and
+    # radius: the chunk model's radius, at 0x14 on the console, is the scene model's center[0] there, and on the host
+    # the high half of the Ginja model's secondary pointer (pso-decomp-update-8369a016.md, the 22 sites). Retired by
+    # pso-decomp reading static_cast<SceneModel *>(model->model)->center[0], as before #429.
+    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Bird::TOBoss4Bird NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Rock::TOBoss4Rock NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/enemy/dubchik/TOCtrlDubchik.cpp TOCtrlDubchik::TOCtrlDubchik NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOBiwaMushi::TOBiwaMushi NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish00::TOMekaFish00 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish01::TOMekaFish01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/cave/TODragonflyCave01.cpp TODragonflyCave01::TODragonflyCave01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/cave/TORevlightCave01.cpp TORevlightCave01::TORevlightCave01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2::TOVS2 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2Wall01::TOVS2Wall01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleL01::TORockJungleL01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleM01::TORockJungleM01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleS01::TORockJungleS01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/key/TOKeyAncient02.cpp TOKeyAncient02::TOKeyAncient02 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/key/TOKeyAncient03.cpp TOKeyAncient03::TOKeyAncient03 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/mine/TODragonflyMachine01.cpp TODragonflyMachine01::TODragonflyMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/mine/TOLightMachine01.cpp TOLightMachine01::TOLightMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/switch/TOSensorAncient01.cpp TOSensorAncient01::TOSensorAncient01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/switch/TOSensorGeneral01.cpp TOSensorGeneral01::TOSensorGeneral01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine01::TOExplosiveMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine02::TOExplosiveMachine02 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine03::TOExplosiveMachine03 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    # rico_ring.nj is a chunk model, which draw_chunk_object draws: the read is the chunk model's radius on both.
+    "src/pso/ui/frontend/TAdRicoRingCtrl.cpp TAdRicoRingCtrl::set_position NJS_CNK_MODEL.r through model as NJS_CNK_MODEL",
+    # A section flagged 0x100000 holds scene models, whose center the read takes as the scene model's on both.
+    "src/pso/system/scene/TScene.cpp TScene::cull_sections SceneModel.center through model as SceneModel",
+]
+# The objects read as a type the host lays out otherwise that a review found safe, which `rewrite --faults` passes,
+# each '<file> <function> <what>'.
+punned = [
+    # ScanIDList passes InsertData the sample directory with type 1, and InsertData's case 1 reads nothing of the data:
+    # the pool's fields are never read from it.
+    "src/musyx/runtime/s_data.c InsertSamples SynthSDirData as SynthPoolData",
+    # The pointer is a dead store, which no code reads: main_task is called through its own type.
+    "src/pso/system/MainFrame.cpp exit_char_create_scene TMainTask as s32",
+    "src/pso/system/MainFrame.cpp run_main_frame TMainTask as s32",
+]
 
 # The convert rewrite pass (PREBURST_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
 # __cvt_fp2unsigned, and each to a signed or narrow one through sl_fp_fctiwz_i32, as the console's fctiwz did; each
