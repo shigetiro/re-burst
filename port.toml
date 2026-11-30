@@ -142,6 +142,22 @@ fctiwz_reviewed = [
     "src/pso/ui/frontend/TAdLdQuestPrtGC.cpp run_task__15TAdLdQuestPrtGCFv 7",
 ]
 
+# The byte-order check's (sl_port.py puns, tests/puns.toml): the game's copy helpers, whose first argument is the
+# destination and second the source, and the types the port declares in the host's order, NinjaTypes.h's shadow.
+[puns]
+copies = ["copy4", "NetMemcpy", "move_data", "move_words", "copy_xyz", "copy_vec2", "copy_line_vertex",
+          "copy_4word_struct", "copy_event_table_entry", "copy_guild_card_f4c", "copy_subcommand_header"]
+host_order = ["NJS_COLOR", "NJS_BGRA"]
+
+# fdlibm.h reads a double's high and low words by these, in the host's order where __LITTLE_ENDIAN is defined, which
+# sonar/legacy/libm.h defines for MSL's math units and glibc's headers for the rest: on a little-endian host __HI is
+# the word at 4, the console's high word.
+[puns.macros]
+__HI = "fdlibm.h's word of a double, the host's order under __LITTLE_ENDIAN (sonar/legacy/libm.h)"
+__LO = "fdlibm.h's word of a double, the host's order under __LITTLE_ENDIAN (sonar/legacy/libm.h)"
+__HIp = "fdlibm.h's word of a double by its pointer, the host's order under __LITTLE_ENDIAN (sonar/legacy/libm.h)"
+__LOp = "fdlibm.h's word of a double by its pointer, the host's order under __LITTLE_ENDIAN (sonar/legacy/libm.h)"
+
 # The tests by the default compiler, then by Clang (preburst, gate).
 [gate]
 command = ["./preburst", "gate"]

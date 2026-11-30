@@ -90,6 +90,11 @@ define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `s
 - by GCC, the game's units agree on each name they declare, as its LTO link reads them, but for the
   disagreements `tests/declarations.toml` lists, each with its reason and the overrides that fix it when it changes a
   value;
+- no unit the build compiles, the game's, the overrides or the port's seams, adapter and importer, reads a value's
+  bytes at another width than it wrote them, which gives the host another value than the console's, but for the puns
+  `tests/puns.toml` lists, each with its reason;
+- the game's system file holds the memory card's serial number as the console laid it, and each slot's check takes
+  only its own card's serial, on two cards the test makes in memory;
 - the game's functions whose results depend on the CPU's byte order give the console's results;
 - CRI's ADX middleware reads ADX streams and ACX tables, big-endian, as the console did: their headers, footers,
   tables and frames, written by the test, and with your disc in `decomp/orig/GPOE8P/`, its `TITLE.adx`, `bass.acx`
