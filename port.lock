@@ -36,6 +36,18 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
+      "base": "56429a490178dd6d0c213b796858c4060f982014",
+      "file": "include/pso/item/TItemLoad.h",
+      "kind": "portability",
+      "original": "include/pso/item/TItemLoad.h"
+    },
+    {
+      "base": "098d6a9bb5372fa7a51638e1716703b233936444",
+      "file": "include/pso/ui/charcreate/CharacterLoadBuffer.h",
+      "kind": "portability",
+      "original": "include/pso/ui/charcreate/CharacterLoadBuffer.h"
+    },
+    {
       "base": "695189898d567cd310db49e3d855880b37204897",
       "file": "include/stdlib.h",
       "kind": "portability",
@@ -672,32 +684,6 @@
       "symbol": "__dt__15TItemHeapObjectFv",
       "text_sha256": "03aa62de9c88f8282f44d5433b112f045b028240f95bd17703fc91f96e051625",
       "unit": "psov3/pso/item/mag/TItemMagSub"
-    },
-    {
-      "address": ".text:0x8010F5A0",
-      "begin": 14591,
-      "blob": "b13c07ceae0dad1a45728009174a9606d493e019",
-      "end": 14910,
-      "file": "override/TItemLoad_alloc_all_models.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/item/TItemLoad.cpp",
-      "symbol": "alloc_all_models__9TItemLoadFv",
-      "text_sha256": "e6c06983759bb6e184c37a3e9d0b12e420be56c0a72ef056e5f3e59b928da231",
-      "unit": "psov3/pso/item/TItemLoad"
-    },
-    {
-      "address": ".text:0x8010F2AC",
-      "begin": 16003,
-      "blob": "b13c07ceae0dad1a45728009174a9606d493e019",
-      "end": 17093,
-      "file": "override/TItemModelLoadTask_run_task.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/item/TItemLoad.cpp",
-      "symbol": "run_task__18TItemModelLoadTaskFv",
-      "text_sha256": "154574c09e37816107faa27379b548b74721b0dd38aeebe9234f07f122c47a88",
-      "unit": "psov3/pso/item/TItemLoad"
     },
     {
       "address": ".text:0x8011B704",
@@ -1350,19 +1336,6 @@
       "unit": "psov3/pso/ui/window/TWindowStatus"
     },
     {
-      "address": ".text:0x8028D628",
-      "begin": 863,
-      "blob": "9534effed9bcdb27dcfc9b6bad025b87c7c50357",
-      "end": 1732,
-      "file": "override/advance_character_load_buffer.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
-      "symbol": "advance_character_load_buffer__Fll",
-      "text_sha256": "caa60fe027252f017c2322bbf74386468798f2d5c3ff64c8fcf017e5e82929ac",
-      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
-    },
-    {
       "address": ".text:0x803C4A00",
       "begin": 3601,
       "blob": "ca2aa8226c2151e9e98bc80e70a50deb0b3d1e9f",
@@ -1439,32 +1412,6 @@
       "symbol": "adxb_decode_header",
       "text_sha256": "c11e96d1b1d7fd68488f081d8ad8caa182351a3bcf1ed900e02cf09017d3bc36",
       "unit": "psov3/pso/audio/AdxBsc"
-    },
-    {
-      "address": ".text:0x8028D840",
-      "begin": 2826,
-      "blob": "9534effed9bcdb27dcfc9b6bad025b87c7c50357",
-      "end": 3114,
-      "file": "override/alloc_download_server.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
-      "symbol": "alloc_download_server__Fv",
-      "text_sha256": "14e21eb0153948d095bcfca5875d4bacd8ca8e772eb0b2066d470a5e76e23813",
-      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
-    },
-    {
-      "address": ".text:0x8028D8B8",
-      "begin": 3300,
-      "blob": "9534effed9bcdb27dcfc9b6bad025b87c7c50357",
-      "end": 3508,
-      "file": "override/alloc_quest_download_buffer.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
-      "symbol": "alloc_quest_download_buffer__Fv",
-      "text_sha256": "49edfe4f95513979e66946b33378ac65b8cf414763f6d28b01ea7b07657b2303",
-      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
       "address": ".text:0x803F74CC",
@@ -2830,19 +2777,6 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "712598f524e190d3a6363a705de06f29cd02a18fc2e17a7a78f500278757b6e9",
       "unit": "psov3/pso/render/TextureLoad"
-    },
-    {
-      "address": ".text:0x8028D738",
-      "begin": 1829,
-      "blob": "9534effed9bcdb27dcfc9b6bad025b87c7c50357",
-      "end": 2407,
-      "file": "override/reset_character_load_buffer.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
-      "symbol": "reset_character_load_buffer__Fl",
-      "text_sha256": "ae2a5ed9c7de5b119b38be7703a6b9cdf1c2af486494241f26ffaf02be2bd6df",
-      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
       "address": ".text:0x8023FBBC",

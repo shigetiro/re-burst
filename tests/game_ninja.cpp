@@ -14,6 +14,7 @@
 #include "pso/render/GinjaMaterialState.h"
 #include "pso/render/GinjaModel.h"
 #include "pso/render/TextureLoad.h"
+#include "pso/item/TItemLoad.h"
 #include "pso/item/TRelDataFile.h"
 #include "pso/system/AllocatorCallbacks.h"
 #include "pso/system/DataBlockRelocation.h"
@@ -23,6 +24,7 @@
 #include "pso/system/prs.h"
 #include "pso/system/scene/TSceneMaterial.h"
 #include "pso/ui/charcreate/CharacterAppearanceTables.h"
+#include "pso/ui/charcreate/CharacterLoadBuffer.h"
 #include "pso/ui/charcreate/TChCrLoadReq.h"
 #include "walk_roots.h"
 #include "preburst_seam.h"
@@ -905,7 +907,7 @@ ItemModelBytes item_model_bytes;
 // into the compressed work buffer, new u8[0x6000] (:311); decompressed by prs_decompress_buffer into tmp_buf's block
 // (lobby_download_buffer, alloc(0x40000), BmlResource.cpp:98-104, :373); and each chunk read by read_ninja_chunk into
 // the model's slot of item_load_model_buffer, the console's 0x2C00 bytes a slot (:513-517, :562) and the host's
-// PREBURST_ITEM_MODEL_SLOT_BYTES (override/TItemLoad_alloc_all_models.cpp), dst stepped by
+// ITEM_MODEL_SLOT_SIZE (the shadowed pso/item/TItemLoad.h), dst stepped by
 // (size + 0x20) & ~0x1F, while a chunk starts before the decompressed size. The console's member is decoded by the
 // importer's PRS and its chunks stepped through by the kit; each pair is compared as the BMLs' chunks are, a motion's
 // angle keys as the packed keys the mags read.
@@ -934,7 +936,7 @@ void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h
     struct alignas(32) Block {
         uint8_t bytes[32];
     };
-    std::vector<Block> slot(2 * PREBURST_ITEM_MODEL_SLOT_BYTES / sizeof(Block));
+    std::vector<Block> slot(2 * ITEM_MODEL_SLOT_SIZE / sizeof(Block));
     const auto* data = reinterpret_cast<const u8*>(tmp.data());
     size_t at = 0;
     u32 pos = 0, dst = 0, console_dst = 0;
@@ -945,7 +947,7 @@ void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h
             fail("the host's member holds a chunk at " + hex(pos) + " past the console's chunks");
             return;
         }
-        if (dst >= PREBURST_ITEM_MODEL_SLOT_BYTES) {
+        if (dst >= ITEM_MODEL_SLOT_SIZE) {
             fail("the chunks pass the host's slot");
             return;
         }
@@ -976,9 +978,8 @@ void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h
     item_model_bytes.host_slot = std::max(item_model_bytes.host_slot, dst);
     if (console_dst > 0x2C00)
         fail("the console's chunks take " + hex(console_dst) + " bytes of the slot's 0x2C00");
-    if (dst > PREBURST_ITEM_MODEL_SLOT_BYTES)
-        fail("the host's chunks take " + hex(dst) + " bytes of the host's slot of " +
-             hex(PREBURST_ITEM_MODEL_SLOT_BYTES));
+    if (dst > ITEM_MODEL_SLOT_SIZE)
+        fail("the host's chunks take " + hex(dst) + " bytes of the host's slot of " + hex(ITEM_MODEL_SLOT_SIZE));
 }
 
 } // namespace
@@ -992,7 +993,7 @@ void compare_item_model(const uint8_t* c_member, size_t c_size, const uint8_t* h
 // afs-prs.ninja, ItemModel.afs, is laid out by host_afs_prs_ninja and checked the same way, each member read as the
 // item loader reads it (compare_item_model), each GJCM's Ginja models as preburst_scene_files reads the scene's: its
 // sectors must fit the compressed work buffer of 0x6000 bytes, its chunks the host's model slot,
-// PREBURST_ITEM_MODEL_SLOT_BYTES, and the console's the console's 0x2C00. Skipped (77) without the disc.
+// ITEM_MODEL_SLOT_SIZE, and the console's the console's 0x2C00. Skipped (77) without the disc.
 int preburst_check_ninja_afs_disc(const char* dir) {
     test = "preburst_ninja_afs_disc";
     preburst_test::DiscImage disc;
@@ -1079,7 +1080,7 @@ int preburst_check_ninja_afs_disc(const char* dir) {
                 "%u bytes of sectors of the work buffer's 24576 on the console, %u on the host, and %u bytes of the "
                 "console's model slot of 11264, %u of the host's of %u\n",
                 totals.prs_members, item_model_bytes.console_sectors, item_model_bytes.host_sectors,
-                item_model_bytes.console_slot, item_model_bytes.host_slot, unsigned{PREBURST_ITEM_MODEL_SLOT_BYTES});
+                item_model_bytes.console_slot, item_model_bytes.host_slot, unsigned{ITEM_MODEL_SLOT_SIZE});
     if (totals.afs_archives == 0)
         fail("no archive of the disc is converted by afs.ninja");
     if (totals.prs_members == 0)
@@ -1167,9 +1168,9 @@ void compare_part(const uint8_t* c, size_t c_size, const uint8_t* h, size_t h_si
 // compared with the console's bytes as the BMLs' chunks are. Then E6: for each class of class_appearance_table, the
 // most of its slot the parts take, its body, the cap and hair of one index (appearance->hair, both), and its largest
 // head, the indices as bind_model_parts bounds them, counts[4] and counts[3] with 0 taken as 1
-// (TCMCharacter.cpp:320-336). Every advance_character_load_buffer must stay inside the slot of 0xA000
-// (CharacterLoadBuffer.cpp:31-58): an advance whose end reaches the slot's end is refused, and the next part read over
-// the last. Skipped (77) without the disc.
+// (TCMCharacter.cpp:320-336). Every advance_character_load_buffer must stay inside the console's slot of 0xA000 on the
+// console and the host's, CHARACTER_LOAD_SLOT_SIZE, on the host (CharacterLoadBuffer.cpp:31-58): an advance whose end
+// reaches the slot's end is refused, and the next part read over the last. Skipped (77) without the disc.
 int preburst_check_ninja_parts_disc(const char* dir) {
     test = "preburst_ninja_parts_disc";
     preburst_test::DiscImage disc;
@@ -1244,13 +1245,13 @@ int preburst_check_ninja_parts_disc(const char* dir) {
         const uint32_t host = body.host + most_pair.host + most_head.host;
         std::printf("preburst_ninja_parts_disc: %s: at most %u bytes of the console's slot of 40960, %u of the "
                     "host's of %d\n",
-                    where.c_str(), console, host, PREBURST_CHARACTER_SLOT_BYTES);
+                    where.c_str(), console, host, int{CHARACTER_LOAD_SLOT_SIZE});
         most_console = std::max(most_console, console);
         most_host = std::max(most_host, host);
         if (console >= 0xA000)
             fail("the parts take " + std::to_string(console) + " bytes of the console's slot of 0xA000");
-        if (host >= PREBURST_CHARACTER_SLOT_BYTES)
-            fail("the parts take " + std::to_string(host) + " bytes of the host's slot, PREBURST_CHARACTER_SLOT_BYTES");
+        if (host >= CHARACTER_LOAD_SLOT_SIZE)
+            fail("the parts take " + std::to_string(host) + " bytes of the host's slot, CHARACTER_LOAD_SLOT_SIZE");
     }
     where = "the disc";
     for (const auto& [name, bytes] : parts) {
@@ -1262,7 +1263,7 @@ int preburst_check_ninja_parts_disc(const char* dir) {
         "of %zu bytes, alike on the console and the host; a class's parts take at most %u bytes of a slot on "
         "the console, of 40960, and %u on the host, of %d\n",
         totals.part_files, totals.nodes, totals.models, totals.lists, totals.list_bytes, most_console, most_host,
-        PREBURST_CHARACTER_SLOT_BYTES);
+        int{CHARACTER_LOAD_SLOT_SIZE});
     if (totals.part_files == 0)
         fail("no file of the disc is converted by ninja.chunks");
     if (failures != 0)

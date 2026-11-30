@@ -571,23 +571,6 @@ void preburst_set_rows_step(void* host, const void* console, int32_t count, int3
 // (importer/walk.cpp, host_set_data_table): the largest of the release's five is 12,256 bytes (preburst_scene_files).
 #define PREBURST_SET_DATA_TABLE_BYTES 0x3000
 
-// --- The character arena (override/advance_character_load_buffer.cpp and three more) ---------------------------------
-
-// The bytes of each of the character arena's slots, the console's 0xA000 (CharacterLoadBuffer.cpp:37-117) widened for
-// the host's in-game parts, pl*.nj, whose pointers the importer widens (importer/ninja.cpp, host_ninja_file): the
-// most a class's body, cap, hair and head take on the host is 41,568 bytes, plK's, past the console's 40,960
-// (preburst_ninja_parts_disc, step 16b's E6).
-#define PREBURST_CHARACTER_SLOT_BYTES 0xB000
-
-// --- The item models' slots (override/TItemLoad_alloc_all_models.cpp, TItemModelLoadTask_run_task.cpp) -------------
-
-// The bytes of each of the item loader's 12 model slots, the console's 0x2C00 (TItemLoad.cpp:516, :562) widened for
-// ItemModel.afs's members, whose pointers the importer widens (importer/afs.cpp, host_afs_prs_ninja): the most a
-// member's chunks take on the host is 11,552 bytes, past the console's 11,264, where the console's most is 10,528
-// (preburst_ninja_afs_disc). 0x3000 leaves the host the console's margin of 736 bytes.
-#define PREBURST_ITEM_MODEL_SLOT_BYTES 0x3000
-#define PREBURST_ITEM_MODEL_SLOTS 12
-
 // --- The integrity record (seam/integrity.c) ----------------------------------------------------------------------
 
 // The record the importer writes of what the game's integrity check would have found on the player's disc

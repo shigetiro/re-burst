@@ -1,0 +1,178 @@
+// sonar-shadow: portability
+// pso-decomp's pso/item/TItemLoad.h, with one change: ITEM_MODEL_SLOT_SIZE, the bytes of each of the item loader's 12
+// model slots, is the host's 0x3000, not the console's 0x2C00. The importer lays ItemModel.afs's members out for the
+// host, their pointers 8 bytes wide (importer/afs.cpp, host_afs_prs_ninja), and the most a member's chunks then take
+// is 11,552 bytes, past the console's 11,264, where the console's most is 10,528 (preburst_ninja_afs_disc): 0x3000
+// leaves the host the console's margin of 736 bytes. TItemLoad::alloc_all_models sizes the buffer and
+// TItemModelLoadTask::run_task steps its slots by the name (TItemLoad.cpp:516, :562). Never retired, as the host's
+// models are larger than the console's; a decompilation that sizes the slot by the host's would retire it.
+#ifndef PSO_ITEM_TITEMLOAD_H
+#define PSO_ITEM_TITEMLOAD_H
+
+#include "pso/system/task/TObject.h"
+#include "pso/system/data/FlagWord.h"
+#include "pso/system/NinjaTypes.h"
+#include "types.h"
+
+struct AdxfHandle;
+struct BmlResource;
+struct NJS_OBJECT;
+struct NJS_MOTION;
+struct NJS_TEXLIST;
+
+// One loaded ItemModel.afs file as TItemLoad::find_node_by_id hands it out:
+// the file's NJCM models, its NJTL texture list and its NMDM motion.
+struct ItemModelResource {
+    ItemModelResource();
+
+    NJS_OBJECT *models[4];
+    NJS_TEXLIST *texlist;
+    NJS_MOTION *motion;
+};
+
+// An AFS archive opened through ADXF: the partition info block (sized for
+// nfiles files, as ADXF_CALC_PTINFO_SIZE does) and the file open in it.
+// Name inferred from what it calls.
+class AfsPartition {
+public:
+    void *partition_info;
+    AdxfHandle *handle;
+    s32 partition_id;
+    s32 size_sectors;
+    s32 ready;
+
+    AfsPartition(const char *path, s32 partition_id, s32 nfiles);
+    virtual ~AfsPartition();
+    void close();
+    AdxfHandle *open(s32 index);
+    void read(void *destination);
+    s32 get_stat();
+    s32 get_size_sectors();
+};
+
+LAYOUT_ASSERT(AfsPartitionSize, sizeof(AfsPartition) == 0x18);
+
+// Reads one file of an AFS partition into the shared compressed work buffer
+// and hands it to on_loaded (update_state drives it). Name inferred.
+class AfsFileLoader : public AfsPartition {
+public:
+    s32 state;
+    FlagWord flags;
+    s32 file_index;
+
+    AfsFileLoader(const char *path, s32 partition_id, s32 nfiles);
+    virtual ~AfsFileLoader();
+    virtual void on_loaded();
+    void reset_ring_state();
+    void update_state();
+    s32 begin_load(s32 index);
+    void reset_state();
+    void update_ring();
+    void update_load_state();
+    void advance_load_state();
+    s32 is_loaded();
+};
+
+LAYOUT_ASSERT(AfsFileLoaderSize, sizeof(AfsFileLoader) == 0x24);
+
+// Loads a GVM texture archive of ItemTexture.afs into a texture list (the
+// item_texture_archive_loader). Name from the archive it loads.
+class ItemTextureArchiveLoader : public AfsFileLoader {
+public:
+    NJS_TEXLIST *texlist;
+
+    ItemTextureArchiveLoader(const char *path, s32 partition_id, s32 nfiles);
+    virtual ~ItemTextureArchiveLoader();
+    virtual void on_loaded();
+    void begin_load_if_pending(NJS_TEXLIST *dst, s32 index);
+};
+
+// Loads one ItemModel.afs file and splits it into its NJCM, NJTL and NMDM
+// chunks (the item_model_chunk_loader). Name from the archive it loads.
+class ItemModelChunkLoader : public AfsFileLoader {
+public:
+    u8 *buffer;
+    NJS_TEXLIST *texlist;
+    NJS_OBJECT *models[4];
+    NJS_MOTION *motion;
+
+    ItemModelChunkLoader(const char *path, s32 partition_id, s32 nfiles);
+    virtual ~ItemModelChunkLoader();
+    virtual void on_loaded();
+    void start_load_with_id(u8 *dst, s32 index);
+    NJS_MOTION *get_motion();
+    NJS_TEXLIST *get_texlist();
+    NJS_OBJECT *get_model(s32 i);
+};
+
+// The model load buffer's slots, one ItemModel.afs file each while it loads.
+enum item_model_slot_count { ITEM_MODEL_SLOT_COUNT = 12 };
+enum item_model_slot_size { ITEM_MODEL_SLOT_SIZE = 0x3000 };
+
+// The task request_item_model_load starts for one model slot: loads the
+// model file, then its textures, under TItemLoad's model load task root.
+// Name inferred from that root.
+class TItemModelLoadTask : public TObject {
+public:
+    s32 slot;
+    s32 state;
+    s32 model_index;
+    s32 texture_index;
+    ItemModelResource resource;
+
+    TItemModelLoadTask(TObject *parent, s32 slot_index, s32 model, s32 texture);
+    virtual ~TItemModelLoadTask();
+    virtual void run_task();
+    s32 get_slot();
+    ItemModelResource *get_resource();
+    BOOL is_done();
+};
+LAYOUT_ASSERT(TItemModelLoadTask_size, sizeof(TItemModelLoadTask) == 0x44);
+
+class TItemLoad : public TObject {
+public:
+    TItemLoad(TObject *parent);
+    virtual ~TItemLoad();
+    virtual void run_task();
+    static void update_all();
+    static void free_all_models();
+    static void alloc_all_models();
+    static s32 decompress_buffer(void *dst);
+    static void free_work_buffer();
+    static void alloc_work_buffer();
+    static s32 has_resource_id(s32 id);
+    static void get_item_texture_list(s32 index, NJS_TEXLIST **texlist);
+    static void get_item_model(s32 index, NJS_OBJECT **model);
+    static void get_armor_effect_model(NJS_OBJECT **model, NJS_TEXLIST **texlist, NJS_MOTION **motion);
+    static void get_drop_model(u8 index, NJS_OBJECT **model, NJS_TEXLIST **texlist);
+    static ItemModelResource *find_node_by_id(s32 id);
+    static void release_resource_by_id(s32 id);
+    static void update();
+    static void free_all();
+    static void init_resources();
+    static void create();
+
+    static const char *name;
+    static BmlResource *bml_resource;
+    static TObject *model_load_task_root;
+    static TObject *completed_model_load_task_root;
+    static s32 *model_slot_in_use;
+};
+
+// Starts loading the model of `item` into a free slot; returns the slot or -1.
+s32 request_item_model_load(u8 *item);
+
+// A data file TItemLoad::load_buffer read, decompressed and relocated: the
+// buffer and its relocated root (apply_rel_relocations).
+struct RelocatedFile {
+    // Reads path into a size-byte buffer, decompresses and relocates it;
+    // root stays NULL when that fails.
+    RelocatedFile(const char *path, s32 size);
+    ~RelocatedFile();
+    void *get_root();
+
+    void *buffer;
+    void *root;
+};
+
+#endif
