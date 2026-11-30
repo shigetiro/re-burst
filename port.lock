@@ -644,6 +644,58 @@
       "unit": "psov3/pso/system/THeap"
     },
     {
+      "address": ".text:0x8010D614",
+      "begin": 27905,
+      "blob": "a2108f3303540e71c318b15a5863fb9c7372209b",
+      "end": 28480,
+      "file": "override/TItemData_deserialize_mag.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemData.cpp",
+      "symbol": "deserialize_mag__9TItemDataFP8MagStats",
+      "text_sha256": "13ab0f2862cb2c39fdceae97968bbf9fbdf487349b90d81c9eb3f0862b3732fd",
+      "unit": "psov3/pso/item/TItemData"
+    },
+    {
+      "address": ".text:0x8010C52C",
+      "begin": 12261,
+      "blob": "a2108f3303540e71c318b15a5863fb9c7372209b",
+      "end": 12647,
+      "file": "override/TItemData_is_wrapped.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemData.cpp",
+      "symbol": "is_wrapped__9TItemDataFv",
+      "text_sha256": "449bdc93b488abd80074d6f1404ea3059addc71d890f97fe2b81c74d0e6edab2",
+      "unit": "psov3/pso/item/TItemData"
+    },
+    {
+      "address": ".text:0x8010D510",
+      "begin": 27033,
+      "blob": "a2108f3303540e71c318b15a5863fb9c7372209b",
+      "end": 27723,
+      "file": "override/TItemData_serialize_mag.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemData.cpp",
+      "symbol": "serialize_mag__9TItemDataFPC8MagStats",
+      "text_sha256": "9a0d68c3dbf9d348ba494ca7a484ddac980afea19eb58355e6780dff58c79e24",
+      "unit": "psov3/pso/item/TItemData"
+    },
+    {
+      "address": ".text:0x8010C498",
+      "begin": 11901,
+      "blob": "a2108f3303540e71c318b15a5863fb9c7372209b",
+      "end": 12258,
+      "file": "override/TItemData_set_wrapped.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemData.cpp",
+      "symbol": "set_wrapped__9TItemDataFv",
+      "text_sha256": "f1c9e7f1322ec5138ca76ca218bcd359d5d2a8f5879bf7a68d7207359a1665dd",
+      "unit": "psov3/pso/item/TItemData"
+    },
+    {
       "address": ".text:0x80115728",
       "begin": 4362,
       "blob": "941a42aa00ca95cfdac01b401d8e93b10ea87a89",
