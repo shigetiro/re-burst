@@ -7,11 +7,11 @@
 // big-endian, as find_gvrt_texture_chunk reads its description, if the function still matches.
 #include <sonar/endian.h>
 
-void TTextureWave::init_image_buffer(u8 *image, saddr displacement) {
+void TTextureWave::init_image_buffer(u8 *image, u8 *displacement_map) {
     GvrTexture *header;
 
     this->image_data = (GvrTexture *)image;
-    this->displacement = displacement;
+    this->displacement_map = displacement_map;
     this->width = (s32)sl_load_be16(&this->image_data->width);
     this->height = (s32)sl_load_be16(&this->image_data->height);
     header = this->image_data;

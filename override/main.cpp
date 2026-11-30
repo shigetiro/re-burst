@@ -8,7 +8,7 @@ void main(void) {
     MainPhaseCallback update;
 
     init_game_systems();
-    while (main_phase_state.cur != 0) {
+    while (main_phase_state.cur != MAIN_PHASE_RESET) {
         main_phase_state.result = 0;
         preburst_phase_enter(main_phase_state.cur);
         fn = main_phase_table[main_phase_state.cur].init;

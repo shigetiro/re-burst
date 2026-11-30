@@ -333,7 +333,7 @@ class Compare {
                 const GinjaVertexArray& array = m.vertices[i];
                 if (array.attribute != console_[c] || array.stride != console_[c + 1] ||
                     array.count != be16(console_ + c + 2) || std::memcmp(array.pad_04, console_ + c + 4, 4) != 0 ||
-                    array.pad_0C != be32(console_ + c + 0xC))
+                    array.size != be32(console_ + c + 0xC))
                     fail("the vertex array at " + hex(c) + " differs from the console's");
                 if (array.attribute == 0xFF)
                     break;
@@ -803,7 +803,8 @@ int preburst_check_ninja_shapes_disc(const char* dir) {
         std::vector<uint64_t> buffer(host_file.size() / 8 + 1);
         std::memcpy(buffer.data(), host_file.data(), host_file.size());
         const uaddr base = reinterpret_cast<uaddr>(buffer.data());
-        const uaddr host_root = relocate_data_block_pointers(base, static_cast<u32>(host_file.size()));
+        const uaddr host_root =
+            reinterpret_cast<uaddr>(relocate_data_block_pointers(buffer.data(), static_cast<u32>(host_file.size())));
         if (host_root != base + host.trailer.root_offset) {
             fail("the relocator's root is not the host trailer's");
             continue;

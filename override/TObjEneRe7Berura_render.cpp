@@ -14,17 +14,17 @@ void TObjEneRe7Berura::render() {
     s32 draw_body;
     s32 arm;
     s32 hand;
-    if (check_demo_mode() != 0) {
+    if (check_demo_mode()) {
         render_demo();
         return;
     }
     cam = 0;
-    if (is_split_screen() != 0) {
+    if (is_split_screen()) {
         cam = TCameraCtrl::get_camera_mode();
     }
     if (status_flags & 1) {
         visible = 0;
-    } else if (TObjEneDD::is_main_phase_15() != 0) {
+    } else if (is_online()) {
         visible = classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
     } else if (update_object_view_visibility(400.0f, 15.0f) != 0) {
         visible = 1;
@@ -98,7 +98,7 @@ void TObjEneRe7Berura::render() {
             re7_berura_demo_state = 0;
             berura_node_saved_render_flags = 0;
             if (status_flags & 2) {
-                if (body_fade.has_visible_opacity() != 0) {
+                if (body_fade.has_visible_opacity()) {
                     body_fade.set_flags_and_apply_damage_color();
                     draw_body = 1;
                     if (defer_render() != 0) {

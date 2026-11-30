@@ -10,5 +10,5 @@
 void TItemLoad::alloc_all_models() {
     item_texture_archive_loader = new ItemTextureArchiveLoader(item_texture_archive_path, 0xB5, 0x144);
     item_model_chunk_loader = new ItemModelChunkLoader(item_model_archive_path, 0xB4, 0x12F);
-    item_load_model_buffer = new u8[PREBURST_ITEM_MODEL_SLOTS * PREBURST_ITEM_MODEL_SLOT_BYTES];
+    item_load_model_buffer = new u8[ITEM_MODEL_SLOT_COUNT * PREBURST_ITEM_MODEL_SLOT_BYTES];
 }

@@ -5,7 +5,7 @@
 void TCameraCtrl::restore_saved_view() {
     f32 offset_x;
     f32 offset_y;
-    if (is_split_screen() == 0) {
+    if (!is_split_screen()) {
         TCameraCtrl::view_params.copy_view_state(&TCameraCtrl::saved_view_params);
         offset_x = -(TCameraCtrl::view_params.screen.projection.center_x - 320.0f);
         offset_y = -(TCameraCtrl::view_params.screen.projection.center_y - 240.0f);

@@ -20,7 +20,7 @@ void TObjEneMoja::update_attack_jump() {
     case 0:
     default:
         apply_actor_gravity(this, 0, 0.0f);
-        if (is_passing_frame(8.0f) != 0) {
+        if (is_passing_frame(8.0f)) {
             if (target != NULL) {
                 Vec dest = target->body_center;
                 if (reinterpret_cast<s32 (*)(TObjChara *, Vec, s32)>(select_enemy_destination)(this, dest, 1) != 0) {
@@ -44,14 +44,14 @@ void TObjEneMoja::update_attack_jump() {
     case 1:
         calc_velocity_toward_destination(this, move_origin, move_destination, jumpSpeed);
         move_with_wall_slide(this);
-        if (is_passing_frame(20.0f) != 0) {
+        if (is_passing_frame(20.0f)) {
             phase = 2;
             for (i = 0; i < entity_table_count; i++) {
                 p = TObjPlayer::get_player_data(i);
                 if (p == NULL || (u16)p->get_entity_id() >= 0x1000) {
                     break;
                 }
-                if (obj_is_hit_receivable(p) != 0) {
+                if (obj_is_hit_receivable(p)) {
                     d = horizontal_distance_squared(&p->body_center, &body_center);
                     if (d <= attack_params->get_damage_radius() * attack_params->get_damage_radius()) {
                         DirectAttackPayload hit;
@@ -60,7 +60,7 @@ void TObjEneMoja::update_attack_jump() {
                         f32 damage = p->receive_direct_attack(this, hit, 0, -1, -1);
                         p->apply_knockback_from_attacker(this, damage);
                     }
-                    if (d <= 10000.0f && is_split_screen() == 0 && local_client_id == (u16)p->get_entity_id()) {
+                    if (d <= 10000.0f && !is_split_screen() && local_client_id == (u16)p->get_entity_id()) {
                         TCameraCtrl::set_shake_preset(0);
                     }
                 }

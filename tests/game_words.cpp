@@ -248,7 +248,7 @@ void check_language(const Language& language, const std::vector<uint8_t>& file) 
         }
     } else {
         const auto* data = static_cast<const WordSelectDataEU*>(root);
-        const size_t read = language.spanish ? sizeof(WordSelectDataEU) : offsetof(WordSelectDataEU, pad_1C);
+        const size_t read = language.spanish ? sizeof(WordSelectDataEU) : sizeof(WordSelectDataDEFR);
         if (!host.inside(data, read)) {
             fail("the root is not inside the file");
             return;

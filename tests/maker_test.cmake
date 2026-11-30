@@ -6,7 +6,7 @@
 # HUcaseal, whose shape samples need override/load_creation_shape_rel.cpp: without it, the run crashes in the maker. Two
 # runs end at TICKS, after the save. Each line must show the game's main loop entering phases 1, 10, 5 and 6 in that
 # order: the logos; the boot's scenes and the title's menus; the main menu's scene, where the character select and the
-# maker run (update_main_menu_scene); and the episode select (init_story_select_phase), which the game opens once the
+# maker run (init_char_create_scene); and the episode select (init_story_select_phase), which the game opens once the
 # character is saved. As preburst_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja
 # kit with none dropped, refused, untextured or stale, and some of them, the menus' strings, marked as text. The two
 # runs' lines must be the same, the last frame's hash included, and so must their card lines. A third run ends at

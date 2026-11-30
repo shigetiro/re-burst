@@ -8,21 +8,21 @@
 void TObjEneMe3Stelth::render() {
     s32 mode;
     s32 draw;
-    if (check_demo_mode() != 0) {
+    if (check_demo_mode()) {
         draw_with_debug_info();
         return;
     }
     is_alternate_variant();
     if (behavior_flags & 2) {
         mode = 0;
-    } else if (TObjEneDD::is_main_phase_15() != 0) {
+    } else if (is_online()) {
         mode = classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
     } else if (update_object_view_visibility(400.0f, 15.0f) != 0) {
         mode = 1;
     } else {
         mode = 0;
     }
-    if (stealthed != 0 && is_split_screen() == 0 && TDeferredRenderQueue::enqueue_in_instance(this) != 0) {
+    if (stealthed != 0 && !is_split_screen() && TDeferredRenderQueue::enqueue_in_instance(this) != 0) {
         return;
     }
     if (mode != 0) {
@@ -34,7 +34,7 @@ void TObjEneMe3Stelth::render() {
         saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
         saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
         copy_argb(&saved_model_draw_color, &model_material_color);
-        if (is_split_screen() != 0) {
+        if (is_split_screen()) {
             s32 i;
             for (i = 0; i < 3; i++) {
                 if (me3_stelth_material_color_pointers[i] != 0) {
@@ -55,7 +55,7 @@ void TObjEneMe3Stelth::render() {
                 if (defer_render() != 0) {
                     draw = 0;
                 }
-            } else if (check_active_flag() != 0) {
+            } else if (apply_fade_if_flag_4() != 0) {
                 if (defer_render() != 0) {
                     draw = 0;
                 }
@@ -84,7 +84,7 @@ void TObjEneMe3Stelth::render() {
                     fade.clear_flag_and_notify();
                 }
             } else {
-                check_flag();
+                clear_fade_if_flag_4();
             }
         } else {
             s32 i;
@@ -112,7 +112,7 @@ void TObjEneMe3Stelth::render() {
                     ((u16 *)me3_stelth_material_color_pointers[i])[1] = (u16)(material_color);
                 }
             }
-            check_active_flag();
+            apply_fade_if_flag_4();
             push_matrix();
             post_translate_matrix(&position.x);
             translate_matrix(0, 0.0f, body_offset_y, 0.0f);
@@ -134,7 +134,7 @@ void TObjEneMe3Stelth::render() {
             }
             set_model_node_callback(0);
             pop_matrix();
-            check_flag();
+            clear_fade_if_flag_4();
             if (stealthed != 0) {
                 reset_particle_tev();
             }

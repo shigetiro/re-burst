@@ -3,10 +3,10 @@
 // a view of the texture list at the console's 12-byte NJS_TEXNAME (8 bytes, then the entries' texaddr each 12
 // bytes on). On the host a texture name is 24 bytes and the view's entries 16, so the view would read another
 // entry's bytes. The previous texture's state is read as table[j].texture, the member the view stands for.
-// Retired when the decomp reads the texture by the member (pso-decomp-puns-e8000a1d.md). Everything else is the
-// game's.
+// Retired when the decomp reads the texture by the member (MatrixStack.cpp:222, pso-decomp-update-8369a016.md).
+// Everything else is the game's.
 
-s32 resolve_texlist_entry(s32 *texlist_arg, u32 idx, s32 *out_surface, u32 *out_tlut) {
+s32 resolve_texlist_entry(NJS_TEXLIST *texlist, u32 idx, s32 *out_surface, u32 *out_tlut) {
     GinjaTextureState *slot;
     u32 j;
     GinjaSurfaceState *surface;
@@ -17,12 +17,11 @@ s32 resolve_texlist_entry(s32 *texlist_arg, u32 idx, s32 *out_surface, u32 *out_
     NJS_TEXNAME *table;
     GinjaTextureState *prev_entry;
     NJS_TEXNAME *entry;
-    NJS_TEXLIST *texlist = (NJS_TEXLIST *)texlist_arg;
     table = texlist->textures;
     entry = &table[idx];
     flags = entry->attr;
     if (((u32) (flags & 0x10000) != 0) && (idx != 0)) {
-        *out_tlut = (u32) (entry->texaddr & 0xFC000000) >> 0x1AU;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
         j = idx - 1;
         prev_entry = table[j].texture;
         *out_surface = prev_entry->surface->id;
@@ -51,14 +50,14 @@ s32 resolve_texlist_entry(s32 *texlist_arg, u32 idx, s32 *out_surface, u32 *out_
         return 1;
     }
     if ((u32) (flags & 0x800000) != 0) {
-        *out_surface = entry->texaddr;
+        *out_surface = entry->global_index;
         *out_tlut = -1U;
     } else if ((u32) (flags & 0x01000000) != 0) {
-        *out_surface = entry->texaddr & 0x03FFFFFF;
-        *out_tlut = (u32) (entry->texaddr & 0xFC000000) >> 0x1AU;
+        *out_surface = entry->global_index & 0x03FFFFFF;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
     } else {
         *out_surface = -1;
-        *out_tlut = (u32) (entry->texaddr & 0xFC000000) >> 0x1AU;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
     }
     return 0;
 }

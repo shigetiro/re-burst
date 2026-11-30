@@ -25,7 +25,7 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
         f32 f;
         f32 t;
         advance_animation();
-        if (is_passing_frame(20.0f) != 0) {
+        if (is_passing_frame(20.0f)) {
             play_sound_effect(0x4003A80B, &position, 0, 0);
         }
         t = 0.083333336f * (this->frame - 18.0f);
@@ -48,7 +48,7 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
     case 2: {
         play_sound_effect(0x4003A819, &position, 0, 0);
         if (--timer <= 0) {
-            saddr n;
+            s32 n;
             if (heal_emitter != NULL) {
                 heal_emitter->queue_destruction();
                 heal_emitter = NULL;

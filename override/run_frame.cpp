@@ -15,7 +15,7 @@ void run_frame() {
     tl_07->run_tasks();
     tl_particle->run_tasks();
     fade_task = get_load_fade_task();
-    if (fade_task != NULL && fade_task->all_parents_unqueued_for_destruction() != 0) {
+    if (fade_task != NULL && fade_task->all_parents_unqueued_for_destruction()) {
         tl_fade->run_tasks();
     }
     set_depth_buffer_settings_1();
@@ -25,7 +25,7 @@ void run_frame() {
     tl_particle->render_nodes();
     preburst_draw_kind(0);
     fade_task = get_load_fade_task();
-    if (fade_task != NULL && fade_task->all_parents_unqueued_for_destruction() != 0) {
+    if (fade_task != NULL && fade_task->all_parents_unqueued_for_destruction()) {
         tl_fade->render_nodes();
     }
     tl_su->debug_render();

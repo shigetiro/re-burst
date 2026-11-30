@@ -18,14 +18,14 @@ s32 TObjPlayer::can_use_palette_action(u8 kind, u8 arg) {
         if (arg == 2) {
             w = get_equipped_weapon();
             if (w != NULL) {
-                if (weapon_has_extra_attack((TItemWeapon *)w) == 0) {
+                if (!weapon_has_extra_attack((TItemWeapon *)w)) {
                     return 0;
                 }
             } else {
                 return 0;
             }
         }
-        if (is_controls_locked() != 0) {
+        if (is_controls_locked()) {
             return 1;
         }
         break;
@@ -33,7 +33,7 @@ s32 TObjPlayer::can_use_palette_action(u8 kind, u8 arg) {
         if (validate_and_clear_slot(&technique_state, arg) != 0) {
             return 0;
         }
-        if (is_controls_locked() != 0) {
+        if (is_controls_locked()) {
             return 1;
         }
         break;
@@ -54,35 +54,35 @@ s32 TObjPlayer::can_use_palette_action(u8 kind, u8 arg) {
             item.data1.data_u8[2] = 2;
             break;
         case 3:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 1;
             item.data1.data_u8[2] = 0;
             break;
         case 4:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 1;
             item.data1.data_u8[2] = 1;
             break;
         case 5:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 1;
             item.data1.data_u8[2] = 2;
             break;
         case 6:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 6;
             item.data1.data_u8[2] = 0;
             break;
         case 7:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 6;
@@ -101,7 +101,7 @@ s32 TObjPlayer::can_use_palette_action(u8 kind, u8 arg) {
             item.data1.data_u8[1] = 7;
             break;
         case 12:
-            if (is_android() != 0) {
+            if (is_android()) {
                 return 0;
             }
             item.data1.data_u8[1] = 8;
@@ -112,45 +112,45 @@ s32 TObjPlayer::can_use_palette_action(u8 kind, u8 arg) {
                 return 0;
             }
         } else {
-            if (is_boss_area() != 0) {
+            if (is_boss_area()) {
                 return 0;
             }
             switch (arg) {
             case 0xd:
-                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 0) != 0) {
+                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 0)) {
                     return 0;
                 }
-                if (TWindowCtrl::is_client_countdown_done(get_entity_id()) == 0) {
+                if (!TWindowCtrl::is_client_countdown_done(get_entity_id())) {
                     return 0;
                 }
                 break;
             case 0xe:
-                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 1) != 0) {
+                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 1)) {
                     return 0;
                 }
-                if (TWindowCtrl::is_client_countdown_done(get_entity_id()) == 0) {
+                if (!TWindowCtrl::is_client_countdown_done(get_entity_id())) {
                     return 0;
                 }
                 break;
             case 0xf:
-                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 2) != 0) {
+                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 2)) {
                     return 0;
                 }
-                if (TWindowCtrl::is_client_countdown_done(get_entity_id()) == 0) {
+                if (!TWindowCtrl::is_client_countdown_done(get_entity_id())) {
                     return 0;
                 }
                 break;
             case 0x10:
-                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 3) != 0) {
+                if (reinterpret_cast<bool (*)(TObjPlayer *, s32)>(is_trap_stock_empty)(this, 3)) {
                     return 0;
                 }
-                if (TWindowCtrl::is_client_countdown_done(get_entity_id()) == 0) {
+                if (!TWindowCtrl::is_client_countdown_done(get_entity_id())) {
                     return 0;
                 }
                 break;
             }
         }
-        if (is_controls_locked() != 0) {
+        if (is_controls_locked()) {
             return 1;
         }
         break;

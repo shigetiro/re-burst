@@ -8,6 +8,7 @@
 #include "pso/camera/TCameraScripted.h"
 #include "pso/item/TItemData.h"
 #include "pso/item/armor/TItemProArmor.h"
+#include "pso/item/item_pmt.h"
 #include "pso/item/mag/TItemMag.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/render/GinjaModel.h"
@@ -151,9 +152,9 @@ struct CsnCollisionRoot {
 };
 static_assert(sizeof(CsnCollisionRoot) == sizeof(CsnGroup*), "the game reads a collision root as CsnGroup**");
 
-// A weapon's record of ItemPMT.prs, which the game reads as WeaponParams (pso/weapon/TItemWeapon.h), whose first 8
-// bytes it names pad_0 but reads as ItemPmtHeader (lookup_item_pmt_record, TItemData.cpp), and whose byte at 0x1A it
-// names pad_1a but reads as the index of its stat boost (get_item_stat_boost_record, item_pmt.cpp:175-190).
+// A weapon's record of ItemPMT.prs, which the game reads as WeaponParams (pso/item/item_pmt.h), its first 8 bytes as
+// ItemPmtHeader (lookup_item_pmt_record, TItemData.cpp) and its byte at 0x1A as the index of its stat boost
+// (get_item_stat_boost_record, item_pmt.cpp).
 struct ItemPmtWeaponRecord {
     ItemPmtHeader header;
     u16 class_flags, atp_min, atp_max, atp_required, mst_required, ata_required, mst;
@@ -171,16 +172,15 @@ static_assert(sizeof(ItemPmtWeaponRecord) == 0x28 && sizeof(WeaponParams) == siz
                   offsetof(ItemPmtWeaponRecord, mst) == offsetof(WeaponParams, mst) &&
                   offsetof(ItemPmtWeaponRecord, max_grind) == offsetof(WeaponParams, max_grind) &&
                   offsetof(ItemPmtWeaponRecord, ata) == offsetof(WeaponParams, ata) &&
-                  offsetof(ItemPmtWeaponRecord, stat_boost) == offsetof(WeaponParams, pad_1a) &&
+                  offsetof(ItemPmtWeaponRecord, stat_boost) == offsetof(WeaponParams, stat_boost) &&
                   offsetof(ItemPmtWeaponRecord, gun_point_joint) == offsetof(WeaponParams, gun_point_joint) &&
                   offsetof(ItemPmtWeaponRecord, effect_nodes) == offsetof(WeaponParams, effect_nodes) &&
                   offsetof(ItemPmtWeaponRecord, technique_boost) == offsetof(WeaponParams, technique_boost) &&
                   offsetof(ItemPmtWeaponRecord, flags) == offsetof(WeaponParams, flags),
               "the game reads a weapon's record as WeaponParams, 0x28 bytes a record");
 
-// An armor's or a shield's record, which the game reads as ArmorPmtEntry (pso/item/armor/TItemProArmor.h), its first
-// 8 bytes as ItemPmtHeader and its byte at 0x18, of pad_18, as the index of its stat boost
-// (get_item_stat_boost_record, item_pmt.cpp:175-190).
+// An armor's or a shield's record, which the game reads as ArmorPmtEntry (pso/item/item_pmt.h), its first 8 bytes as
+// ItemPmtHeader and its byte at 0x18 as the index of its stat boost (get_item_stat_boost_record, item_pmt.cpp).
 struct ItemPmtArmorRecord {
     ItemPmtHeader header;
     s16 dfp, evp;
@@ -199,12 +199,12 @@ static_assert(sizeof(ItemPmtArmorRecord) == 0x1C && sizeof(ArmorPmtEntry) == siz
                   offsetof(ItemPmtArmorRecord, class_flags) == offsetof(ArmorPmtEntry, class_flags) &&
                   offsetof(ItemPmtArmorRecord, elt) == offsetof(ArmorPmtEntry, elt) &&
                   offsetof(ItemPmtArmorRecord, evp_range) == offsetof(ArmorPmtEntry, evp_range) &&
-                  offsetof(ItemPmtArmorRecord, stat_boost) == offsetof(ArmorPmtEntry, pad_18) &&
+                  offsetof(ItemPmtArmorRecord, stat_boost) == offsetof(ArmorPmtEntry, stat_boost) &&
                   offsetof(ItemPmtArmorRecord, model_type) == offsetof(ArmorPmtEntry, model_type),
               "the game reads an armor's record as ArmorPmtEntry, 0x1C bytes a record");
 
-// A mag's record, which the game reads as MagPmtRecord (pso/item/mag/TItemMag.h), its first 8 bytes as
-// ItemPmtHeader. The console steps the records 0x18 bytes apart (get_pmt_record), the 2 after class_flags padding.
+// A mag's record, which the game reads as MagPmtRecord (pso/item/item_pmt.h), its first 8 bytes as ItemPmtHeader. The
+// console steps the records 0x18 bytes apart (get_pmt_record), the 2 after class_flags padding.
 struct ItemPmtMagRecord {
     ItemPmtHeader header;
     s16 feed_table;
@@ -233,27 +233,12 @@ static_assert(offsetof(WordSelectDataJP, base) == offsetof(WordSelectDataUS, bas
                   sizeof(WordSelectDataJP) == offsetof(WordSelectDataUS, word_variant_lists),
               "the game reads the Japanese root as WordSelectDataUS's first four tables");
 
-// The German and French word select data's root, which ws_data_load reads as WordSelectDataEU but not its Spanish table
+// The German and French word select data's root is the decompilation's WordSelectDataDEFR, which ws_data_load reads
 // (TWindowDD_WordSelect.cpp:1543-1565): the French file's ends with the seventh table.
-struct WordSelectDataDEFR {
-    char** word_strings;
-    TWindowDDValueList* base;
-    TWindowDDValueList* table;
-    s16* word_string_index;
-    TWindowDDValueList* word_variant_lists;
-    TWindowDDValueList* word_form_lists;
-    u8* word_form_index;
-};
-static_assert(offsetof(WordSelectDataDEFR, base) == offsetof(WordSelectDataEU, base) &&
-                  offsetof(WordSelectDataDEFR, table) == offsetof(WordSelectDataEU, table) &&
-                  offsetof(WordSelectDataDEFR, word_string_index) == offsetof(WordSelectDataEU, word_string_index) &&
-                  offsetof(WordSelectDataDEFR, word_variant_lists) == offsetof(WordSelectDataEU, word_variant_lists) &&
-                  offsetof(WordSelectDataDEFR, word_form_lists) == offsetof(WordSelectDataEU, word_form_lists) &&
-                  offsetof(WordSelectDataDEFR, word_form_index) == offsetof(WordSelectDataEU, word_form_index),
-              "the game reads the German and French roots as WordSelectDataEU's first seven tables");
 
 // The Spanish word select data's root: WordSelectDataEU whole, which ws_data_load reads
-// (TWindowDD_WordSelect.cpp:1529-1538), and the word the file holds after it, which no code reads.
+// (TWindowDD_WordSelect.cpp:1529-1538), and the word the file holds after it, which no code reads. WordSelectDataEU
+// adds its two fields to WordSelectDataDEFR's tables, so its fields' places are stated by the sizes.
 struct WordSelectDataES {
     char** word_strings;
     TWindowDDValueList* base;
@@ -266,14 +251,14 @@ struct WordSelectDataES {
     u8* spanish_prefix_categories;
     u8 tail[4];
 };
-static_assert(offsetof(WordSelectDataES, base) == offsetof(WordSelectDataEU, base) &&
-                  offsetof(WordSelectDataES, table) == offsetof(WordSelectDataEU, table) &&
-                  offsetof(WordSelectDataES, word_string_index) == offsetof(WordSelectDataEU, word_string_index) &&
-                  offsetof(WordSelectDataES, word_variant_lists) == offsetof(WordSelectDataEU, word_variant_lists) &&
-                  offsetof(WordSelectDataES, word_form_lists) == offsetof(WordSelectDataEU, word_form_lists) &&
-                  offsetof(WordSelectDataES, word_form_index) == offsetof(WordSelectDataEU, word_form_index) &&
-                  offsetof(WordSelectDataES, spanish_prefix_categories) ==
-                      offsetof(WordSelectDataEU, spanish_prefix_categories) &&
+static_assert(offsetof(WordSelectDataES, base) == offsetof(WordSelectDataDEFR, base) &&
+                  offsetof(WordSelectDataES, table) == offsetof(WordSelectDataDEFR, table) &&
+                  offsetof(WordSelectDataES, word_string_index) == offsetof(WordSelectDataDEFR, word_string_index) &&
+                  offsetof(WordSelectDataES, word_variant_lists) == offsetof(WordSelectDataDEFR, word_variant_lists) &&
+                  offsetof(WordSelectDataES, word_form_lists) == offsetof(WordSelectDataDEFR, word_form_lists) &&
+                  offsetof(WordSelectDataES, word_form_index) == offsetof(WordSelectDataDEFR, word_form_index) &&
+                  offsetof(WordSelectDataES, pad_1C) == sizeof(WordSelectDataDEFR) &&
+                  offsetof(WordSelectDataES, spanish_prefix_categories) + sizeof(u8*) == sizeof(WordSelectDataEU) &&
                   offsetof(WordSelectDataES, tail) == sizeof(WordSelectDataEU),
               "the game reads the Spanish root as WordSelectDataEU");
 
@@ -307,7 +292,6 @@ struct CameraBankMotion {
 };
 static_assert(offsetof(CameraBankMotion, motion) == 0, "the game reads a bank's motion as NJS_MOTION");
 
-// A texture wave record as the walk lays it out: TextureWaveEntry (pso/system/scene/TScene.h), whose size the walk
 // A camera bank's root as the walk lays it out: CameraMotionDirectory (pso/camera/TCameraScripted.h) and the number
 // of its motions after it, which no code reads.
 struct CameraBankDirectory {
@@ -319,23 +303,10 @@ static_assert(offsetof(CameraBankDirectory, motions) == offsetof(CameraMotionDir
                   sizeof(CameraBankDirectory::motions) == sizeof(CameraMotionDirectory::motions),
               "the game reads a bank's root as CameraMotionDirectory");
 
-// fills with its displacement map's address, through a pointer of the entry's size.
-struct TextureWaveRecord {
-    s16 texture_index;
-    u8 pad_02[2];
-    u8* image;
-    u8* size;
-};
-static_assert(sizeof(TextureWaveRecord) == sizeof(TextureWaveEntry) &&
-                  alignof(TextureWaveRecord) == alignof(TextureWaveEntry) &&
-                  offsetof(TextureWaveRecord, image) == offsetof(TextureWaveEntry, image) &&
-                  offsetof(TextureWaveRecord, size) == offsetof(TextureWaveEntry, size) &&
-                  sizeof(TextureWaveRecord::size) == sizeof(TextureWaveEntry::size),
-              "the game reads a texture wave record as TextureWaveEntry, its size an address");
-
-// A texture wave table's root, the pointer to its records that create_texture_wave_tasks reads (TScene.cpp:1050).
+// A texture wave table's root, the pointer to its records, TextureWaveEntry (pso/system/scene/TScene.h), that
+// create_texture_wave_tasks reads (TScene.cpp:1050).
 struct TextureWaveTable {
-    TextureWaveRecord* entries;
+    TextureWaveEntry* entries;
 };
 static_assert(sizeof(TextureWaveTable) == sizeof(TextureWaveEntry*), "the game reads the root as TextureWaveEntry**");
 

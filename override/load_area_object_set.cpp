@@ -7,7 +7,7 @@
 // disc's files hold the console's rows.
 #include "preburst_seam.h"
 
-s32 load_area_object_set(s32 floor, saddr lobby, s32 terrain, s32 entities) {
+s32 load_area_object_set(s32 floor, s32 area, s32 terrain, s32 entities) {
     char name[0x20];
     MapSetVariant *subs;
     MapSetEntry *items;
@@ -18,8 +18,8 @@ s32 load_area_object_set(s32 floor, saddr lobby, s32 terrain, s32 entities) {
     s32 i;
     const s32 fields = offsetof(FloorObjectSetRow, placement) + sizeof(ObjectSetData);
     FloorObjectSetRow *rows;
-    subs = map_set_areas[lobby].variants;
-    if (subs == NULL || map_set_areas[lobby].count - 1 < terrain) {
+    subs = map_set_areas[area].variants;
+    if (subs == NULL || map_set_areas[area].count - 1 < terrain) {
         file_debug_printf("NOT FOUND SET");
         return 0;
     }
@@ -29,7 +29,7 @@ s32 load_area_object_set(s32 floor, saddr lobby, s32 terrain, s32 entities) {
         return 0;
     }
     filename = items[entities].object_set_name;
-    if (lobby == 0 || lobby == 0x12) {
+    if (area == AREA_PIONEER2_EP1 || area == AREA_PIONEER2_EP2) {
         switch (get_game_play_mode()) {
         case 0:
             replace_file_extension(name, (char *)filename, "o.dat");
@@ -62,7 +62,7 @@ s32 load_area_object_set(s32 floor, saddr lobby, s32 terrain, s32 entities) {
         swap_object_row_endian(r);
         r->flags = 0;
     }
-    assign_object_ids(rows, n, lobby);
+    assign_object_ids(rows, n, area);
     TLobby::load_object_set_entries(floor, (u8 *)rows, n * sizeof(FloorObjectSetRow));
     if (n > 0) {
         safe_free(rows);

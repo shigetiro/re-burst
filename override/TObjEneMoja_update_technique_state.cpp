@@ -61,7 +61,7 @@ void TObjEneMoja::update_technique_state() {
         }
         break;
     case 1:
-        if (is_passing_frame(22.0f) != 0) {
+        if (is_passing_frame(22.0f)) {
             pos.x = 0.0f;
             pos.y = 3.0f;
             pos.z = 17.0f;

@@ -32,7 +32,7 @@ void apply_tenchu_hits(TObject *source) {
         if (player == NULL) {
             continue;
         }
-        if (is_player_in_boss_area(player->get_entity_id()) == 0) {
+        if (!is_player_in_boss_area(player->get_entity_id())) {
             continue;
         }
         target = TBoss4Type2::tenchu_furu_array;

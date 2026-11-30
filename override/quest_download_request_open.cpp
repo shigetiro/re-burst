@@ -6,15 +6,15 @@
 // passes a terminated copy). On the host the label's neighbor is another variable. No change to the decompilation
 // retires it: the decompilation matches the console's symbols and code, which writes past the label. Found by
 // ./preburst sanitize as a write past candidate_number_label.
-s32 quest_download_request_open(saddr *args) {
+s32 quest_download_request_open(ImeRequestWord *args) {
     u32 i;
     for (i = 0; i < 80; i++) {
         name_entry_name_buffer[i] = 0;
         name_entry_text_buffer[i] = 0;
     }
     {
-        saddr src = *args;
-        strcpy(quest_convert_string.value, reinterpret_cast<const char *>(src));
+        const char *src = args[0].text;
+        strcpy(quest_convert_string.value, src);
     }
     quest_download_state = 0;
     lbl_805D7830 = 0;

@@ -11,12 +11,12 @@ void TObjEneMe3Shinowa::render_demo() {
     GinjaTextureState *saved_texaddr[3];
     s32 i;
     if (get_target_info() != 0) {
-        if (is_mirage_enabled() != 0) {
+        if (is_mirage_enabled()) {
             debug_printf_at(pack_debug_text_position(0, 0), "MIRAGE:ENABLE");
         } else {
             debug_printf_at(pack_debug_text_position(0, 0), "MIRAGE:DISABLE");
         }
-        if (is_gold_enabled() != 0) {
+        if (is_gold_enabled()) {
             debug_printf_at(pack_debug_text_position(0, 1), "TEX:GOLD");
         } else {
             debug_printf_at(pack_debug_text_position(0, 1), "TEX:NORMAL");

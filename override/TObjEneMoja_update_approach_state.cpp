@@ -16,7 +16,7 @@ void TObjEneMoja::update_approach_state() {
     switch (phase) {
     case 0:
         apply_actor_gravity(this, 0, 0.0f);
-        if (is_passing_frame(0.0f) != 0) {
+        if (is_passing_frame(0.0f)) {
             play_sound_effect(remap_sound_for_area(0x3AD0A), &position, 0, 0);
             play_effect_if_v2(-0x200);
         }
@@ -49,7 +49,7 @@ void TObjEneMoja::update_approach_state() {
                 attackSequence = 0;
             }
         }
-        if (is_passing_frame(4.0f) != 0 || is_passing_frame(19.0f) != 0) {
+        if (is_passing_frame(4.0f) || is_passing_frame(19.0f)) {
             play_sound_effect(remap_sound_for_area(0x3A801), &position, 0, 0);
             play_effect_if_v2(-0x400);
         }

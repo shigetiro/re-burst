@@ -35,7 +35,7 @@ s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, Cr
             parts->model = 0;
         } else {
             parts->present = 1;
-            parts->model = get_bml_model((BmlResource *)chara_select_preview_resource, model_index++);
+            parts->model = get_bml_model(chara_select_preview_resource, model_index++);
         }
         i++;
         names++;

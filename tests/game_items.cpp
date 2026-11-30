@@ -98,15 +98,15 @@ Layout join(std::initializer_list<Layout> parts) {
     return out;
 }
 
-// The records the tables hold, by the decompilation's types. A record's header is ItemPmtHeader where its type has
-// pad_0 (TItemData.h; importer/preburst.schema, ItemPmtHeader).
+// The records the tables hold, by the decompilation's types: a weapon's, an armor's and a mag's start with their
+// ItemPmtHeader (item_pmt.h; importer/preburst.schema, ItemPmtHeader).
 const Layout header_layout = {FIELD(ItemPmtHeader, id), FIELD(ItemPmtHeader, model), FIELD(ItemPmtHeader, texture)};
 const Layout weapon_layout =
     join({header_layout,
           {FIELD(WeaponParams, class_flags), FIELD(WeaponParams, atp_min), FIELD(WeaponParams, atp_max),
            FIELD(WeaponParams, atp_required), FIELD(WeaponParams, mst_required), FIELD(WeaponParams, ata_required),
            FIELD(WeaponParams, mst), FIELD(WeaponParams, max_grind), FIELD(WeaponParams, photon_color),
-           FIELD(WeaponParams, special), FIELD(WeaponParams, ata), FIELD(WeaponParams, pad_1a),
+           FIELD(WeaponParams, special), FIELD(WeaponParams, ata), FIELD(WeaponParams, stat_boost),
            FIELD(WeaponParams, gun_point_joint), FIELD(WeaponParams, trail_joints), FIELD(WeaponParams, color_node),
            FIELD(WeaponParams, effect_nodes), FIELD(WeaponParams, pad_24), FIELD(WeaponParams, technique_boost),
            FIELD(WeaponParams, flags)}});
@@ -116,7 +116,7 @@ const Layout armor_layout =
            FIELD(ArmorPmtEntry, block_effect), FIELD(ArmorPmtEntry, class_flags), FIELD(ArmorPmtEntry, required_level),
            FIELD(ArmorPmtEntry, efr), FIELD(ArmorPmtEntry, eth), FIELD(ArmorPmtEntry, eic), FIELD(ArmorPmtEntry, edk),
            FIELD(ArmorPmtEntry, elt), FIELD(ArmorPmtEntry, dfp_range), FIELD(ArmorPmtEntry, evp_range),
-           FIELD(ArmorPmtEntry, pad_18), FIELD(ArmorPmtEntry, model_type)}});
+           FIELD(ArmorPmtEntry, stat_boost), FIELD(ArmorPmtEntry, pad_19), FIELD(ArmorPmtEntry, model_type)}});
 const Layout unit_layout = {FIELD(UnitPmtEntry, id),          FIELD(UnitPmtEntry, type),
                             FIELD(UnitPmtEntry, skin),        FIELD(UnitPmtEntry, stat),
                             FIELD(UnitPmtEntry, stat_amount), FIELD(UnitPmtEntry, modifier_amount)};
@@ -414,19 +414,20 @@ struct PmtOffsets {
 
 void compare_item_pmt(Tree& tree, const ItemPmt& pmt, PmtOffsets& o) {
     const uint32_t r = tree.root();
-    if (tree.extent_link(r + 0x00, pmt.weapons, 8, sizeof(ItemPmtList), "the weapons' lists", o.weapons,
+    if (tree.extent_link(r + 0x00, pmt.weapons, 8, sizeof(ItemPmtWeaponList), "the weapons' lists", o.weapons,
                          o.weapon_lists))
         for (uint32_t i = 0; i < o.weapon_lists; ++i)
             list(tree, o.weapons + 8 * i, pmt.weapons[i], weapon_layout, 0x28, "a weapon list's records");
-    if (tree.extent_link(r + 0x04, pmt.armors, 8, sizeof(ItemPmtList), "the armors' lists", o.armors, o.armor_lists))
+    if (tree.extent_link(r + 0x04, pmt.armors, 8, sizeof(ItemPmtArmorList), "the armors' lists", o.armors,
+                         o.armor_lists))
         for (uint32_t i = 0; i < o.armor_lists; ++i)
             list(tree, o.armors + 8 * i, pmt.armors[i], armor_layout, 0x1C, "an armor list's records");
-    if (tree.link(r + 0x08, pmt.units, 8, sizeof(ItemPmtList), "the units' list", o.units))
+    if (tree.link(r + 0x08, pmt.units, 8, sizeof(ItemPmtUnitList), "the units' list", o.units))
         list(tree, o.units, *pmt.units, unit_layout, 0x10, "the units' records");
     if (tree.extent_link(r + 0x0C, pmt.tools, 8, sizeof(ItemPmtToolList), "the tools' lists", o.tools, o.tool_lists))
         for (uint32_t i = 0; i < o.tool_lists; ++i)
             list(tree, o.tools + 8 * i, pmt.tools[i], tool_layout, 0x14, "a tool list's records");
-    if (tree.link(r + 0x10, pmt.mags, 8, sizeof(ItemPmtList), "the mags' list", o.mags))
+    if (tree.link(r + 0x10, pmt.mags, 8, sizeof(ItemPmtMagList), "the mags' list", o.mags))
         list(tree, o.mags, *pmt.mags, mag_layout, 0x18, "the mags' records");
     extent_bytes(tree, r + 0x14, pmt.weapon_motion_types, "the weapon motion types", &o.motion_types,
                  &o.motion_type_count);

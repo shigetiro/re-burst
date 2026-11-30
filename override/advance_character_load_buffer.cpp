@@ -10,33 +10,33 @@
 extern u8 *chr_select_load_buffer_base_table[4];
 extern u8 *chr_select_load_buffer_table[8];
 
-uaddr advance_character_load_buffer(s32 slot, s32 size) {
-    uaddr p;
+u8 *advance_character_load_buffer(s32 slot, s32 size) {
+    u8 *p;
     if (chr_select_load_buffer_base == NULL) {
-        return 0U;
+        return NULL;
     }
     check_load_buffer_slot_stub(slot);
     if ((size < 0) || (size > PREBURST_CHARACTER_SLOT_BYTES)) {
-        return 0U;
+        return NULL;
     }
     size = (size + 0x1F) & ~0x1F;
     if (slot < 4) {
-        p = reinterpret_cast<uaddr>(chr_select_load_buffer_base_table[slot]);
+        p = chr_select_load_buffer_base_table[slot];
         p += size;
-        if (p >= reinterpret_cast<uaddr>(chr_select_load_buffer_base) + (slot + 1) * PREBURST_CHARACTER_SLOT_BYTES) {
-            return 0U;
+        if (p >= chr_select_load_buffer_base + (slot + 1) * PREBURST_CHARACTER_SLOT_BYTES) {
+            return NULL;
         }
-        chr_select_load_buffer_base_table[slot] = reinterpret_cast<u8 *>(p);
+        chr_select_load_buffer_base_table[slot] = p;
         return p;
     }
     {
         s32 j = slot - 4;
-        p = reinterpret_cast<uaddr>(chr_select_load_buffer_table[j]);
+        p = chr_select_load_buffer_table[j];
         p += size;
-        if (p >= reinterpret_cast<uaddr>(chr_select_load_buffer) + (j + 1) * PREBURST_CHARACTER_SLOT_BYTES) {
-            return 0U;
+        if (p >= chr_select_load_buffer + (j + 1) * PREBURST_CHARACTER_SLOT_BYTES) {
+            return NULL;
         }
-        chr_select_load_buffer_table[j] = reinterpret_cast<u8 *>(p);
+        chr_select_load_buffer_table[j] = p;
     }
     return p;
 }

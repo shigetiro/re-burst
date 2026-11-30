@@ -19,10 +19,10 @@ void TBoss3VoloptP02::run_task() {
     set_chunk_byte(node_44_color, 4, (s8)fabs_float(wave * pulse_color[2]));
     pulse_angle += pulse_speed;
     if (check_demo_mode() != 1) {
-        if (is_actor_dead() != 0) {
+        if (is_actor_dead()) {
             run_death_reaction();
-        } else if (test_flag30_512() != 0) {
-            if (TBoss3Volopt::is_v2_mode() != 0) {
+        } else if (test_flag30_512()) {
+            if (TBoss3Volopt::is_v2_mode()) {
                 distribute_part_damage();
                 actorFlags &= ~0x200;
                 position.y = 0.0f;
@@ -30,7 +30,7 @@ void TBoss3VoloptP02::run_task() {
                 run_hit_reaction();
             }
         }
-        if (test_actor_flags(0x4000) != 0) {
+        if (test_actor_flags(0x4000)) {
             if (this->add_status_effect_timer(4, -1) <= 0) {
                 status_effects[4].clear();
                 clear_actor_flags(0x4000);

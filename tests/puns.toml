@@ -750,7 +750,18 @@ reason = "A new object held in a byte pointer and not read through it"
 function = "TBoss2DeRolLe::load_resources()"
 pattern = "cast"
 types = "u32 from s16"
-ordinal = [1, 2, 3, 4]
+ordinal = [1, 2, 3]
+reason = """
+A material chunk's colour's address kept as a u32 or byte pointer and not stored through here: its only writers, the
+portability overrides of De Rol Le's update_pulsing_colors and TBoss2Joint::apply_flash_color and of Vol Opt's
+render, run_task, update_pillar_heal_state, update_fade_state and reset_visual_state, write it as the importer's
+host-order 16-bit words"""
+
+[[safe]]
+function = "TBoss2DeRolLe::load_resources()"
+pattern = "cast"
+types = "TBoss2JointMaterial from s16"
+ordinal = [1, 2]
 reason = """
 A material chunk's colour's address kept as a u32 or byte pointer and not stored through here: its only writers, the
 portability overrides of De Rol Le's update_pulsing_colors and TBoss2Joint::apply_flash_color and of Vol Opt's
@@ -2350,23 +2361,6 @@ ordinal = [1, 2]
 reason = "An item copied whole as its 20 bytes: order-free."
 
 [[safe]]
-function = "play_shield_sound_cue(ItemSoundRequest *)"
-pattern = "cast"
-types = "s32 from u8"
-ordinal = [1, 2, 3]
-reason = """
-The item parameters' shield sound pairs read as their two s32 fields, at the fields' offsets of the table the
-importer converted."""
-
-[[safe]]
-function = "play_shield_sound_cue(ItemSoundRequest *)"
-pattern = "cast"
-types = "u8 from ShieldSoundEntry"
-reason = """
-The item parameters' shield sound pairs read as their two s32 fields, at the fields' offsets of the table the
-importer converted."""
-
-[[safe]]
 function = "roll_shop_weapon_first_bonus(TItemData *)"
 pattern = "union"
 types = "TItemData::<anonymous union>.data_u8[6] u8 against data_s16, data_u16"
@@ -2445,16 +2439,6 @@ swaps), so a byte here reads what the console's reads."""
 # --- decomp/src/pso/map ---
 
 [[safe]]
-function = "TLobby::copy_record_entry(saddr)"
-pattern = "cast"
-types = "AppendRecord from TLobby"
-reason = """
-A challenge quest's chunks, events, shuffle tables and item records: little-endian data each copied out and put in
-the CPU's order by the game's own swaps (bswap, swap_endian, bswap_table_header, the game's swaps, porting.md); the
-event set it builds is written and read in the CPU's order on the same machine, its action stream little-endian on
-both"""
-
-[[safe]]
 function = "TLobby::init_buffers(int, u8 *)"
 pattern = "cast"
 types = "QuestChunkHeader from u8"
@@ -2517,10 +2501,9 @@ event set it builds is written and read in the CPU's order on the same machine, 
 both"""
 
 [[safe]]
-function = "bsearch_record(void *, int, int)"
+function = "lookup_item_data_record(EnemySetRecord *, s32)"
 pattern = "cast"
-types = "TLobby from AppendRecord"
-ordinal = [1, 2]
+types = "AppendRecord from u8"
 reason = """
 A challenge quest's chunks, events, shuffle tables and item records: little-endian data each copied out and put in
 the CPU's order by the game's own swaps (bswap, swap_endian, bswap_table_header, the game's swaps, porting.md); the
@@ -4525,7 +4508,7 @@ reason = """
 The socket's event record copied from the event the network kit delivers, the same record by the kit's layout checks."""
 
 [[safe]]
-function = "TradeItemList::add_trade_item(uaddr, saddr)"
+function = "TradeItemList::add_trade_item(u32, s32)"
 pattern = "index"
 types = "u8 from TItemData through item_identity_matches"
 ordinal = [1, 2]
@@ -5695,14 +5678,6 @@ A table of records stepped through as bytes by the record's size (Vec, 0xC on bo
 record"""
 
 [[safe]]
-function = "TObjPlayer::reset_particle_ctrl(s32 *)"
-pattern = "cast"
-types = "TParticleCtrl from s32"
-reason = """
-The battle score's particle handle, two s32 words, viewed as TParticleCtrl only for destroy_particle, whose
-validate_ctrl override reads its second word at the console's offset 4"""
-
-[[safe]]
 function = "TObjPlayer::send_trap_packet(int)"
 pattern = "cast"
 types = "u8 from TObjPlayer"
@@ -5898,7 +5873,7 @@ writes and reads through one member (words for the JIS conversion, ids for learn
 its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
 
 [[safe]]
-function = "convert_jis_to_sjis_string(saddr *)"
+function = "convert_jis_to_sjis_string(ImeRequestWord *)"
 pattern = "union"
 types = "QuestDownloadTextBuffer.words u16[514] against bytes, ids"
 ordinal = [1, 2, 3, 4]
@@ -5972,7 +5947,7 @@ writes and reads through one member (words for the JIS conversion, ids for learn
 its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
 
 [[safe]]
-function = "handle_list_scroll(saddr *)"
+function = "handle_list_scroll(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
@@ -6430,7 +6405,7 @@ and read as bytes, and its 16-bit fields only through bswap_16 or bswap_fields (
 swaps), so a byte here reads what the console's reads."""
 
 [[safe]]
-function = "qst_op_prepare_npc_visual(saddr)"
+function = "qst_op_prepare_npc_visual(s32)"
 pattern = "cast"
 types = "disp_data_part2 from u8"
 reason = """
@@ -6484,72 +6459,56 @@ field by the game's swaps (porting.md: the game's swaps); the NPC's visual recor
 build_npc_player_record"""
 
 [[safe]]
-function = "qst_op_switch_call(s32, u8, saddr)"
-pattern = "cast"
-types = "u16 from s8"
-reason = """
-The switch's labels, an s16 array its argument reader fills from the bytecode by read_be_u16 (the game's swap,
-porting.md), read back at their width"""
-
-[[safe]]
-function = "qst_op_switch_jmp(s32, u8, saddr)"
-pattern = "cast"
-types = "u16 from s8"
-reason = """
-The switch's labels, an s16 array its argument reader fills from the bytecode by read_be_u16 (the game's swap,
-porting.md), read back at their width"""
-
-[[safe]]
-function = "quest_download_request_convert(saddr *)"
+function = "quest_download_request_convert(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_convert_as(saddr *)"
+function = "quest_download_request_convert_as(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_extend_segment(saddr *)"
+function = "quest_download_request_extend_segment(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_next_segment(saddr *)"
+function = "quest_download_request_next_segment(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_prev_segment(saddr *)"
+function = "quest_download_request_prev_segment(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_select_candidate(saddr *)"
+function = "quest_download_request_select_candidate(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2, 3]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_shrink_segment(saddr *)"
+function = "quest_download_request_shrink_segment(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
 reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
-function = "quest_download_request_turn_page(saddr *)"
+function = "quest_download_request_turn_page(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
@@ -6875,12 +6834,6 @@ reason = """
 The player name buffer handed out as s32 * and read by every caller as chars (MapSetData.cpp:923, TScene.cpp:725)"""
 
 [[safe]]
-function = "TScene::load_scene_rel_file(saddr)"
-pattern = "cast"
-types = "char from SceneMaterialRoot"
-reason = "A scene file's tag compared as its four bytes, which the import keeps as the disc's (importer/walk_roots.h)"
-
-[[safe]]
 function = "TScene::update_room_visibility_from_camera()"
 pattern = "cast"
 types = "s16 from RoomVisibilityEntry[1]"
@@ -6930,14 +6883,6 @@ function = "gsl_archive_path_buffer_ptr (initializer)"
 pattern = "cast"
 types = "char from GslArchiveEntry[256]"
 reason = "The first GSL record's name, at the record's offset 0, read and cleared as chars"
-
-[[safe]]
-function = "init_bin_model_request(BmlResource *, s32, char **, char **, BmlLoadCallback, void *, void *)"
-pattern = "copy"
-types = "u8[64] from BmlModelLoadRequest by memmove through create_named_entry"
-reason = """
-A model request copied whole into the read request's params by its own size (create_named_entry's override) and read
-back as itself by LoadBinModelCallBack"""
 
 [[safe]]
 function = "launch_switcher_dol(char *)"
@@ -6991,12 +6936,6 @@ pattern = "copy"
 types = "u8[8192] from OSModuleHeader by move_data through read_disc_file"
 reason = """
 movie.rel, which the import leaves out (importer/rules.cpp), so load_rel_module finds no file and reads no header"""
-
-[[safe]]
-function = "load_scene_map_file(saddr)"
-pattern = "cast"
-types = "char from SceneMaterialRoot"
-reason = "A scene file's tag compared as its four bytes, which the import keeps as the disc's (importer/walk_roots.h)"
 
 [[safe]]
 function = "open_gsl_archive(char *)"
@@ -7130,18 +7069,6 @@ reason = """
 A save file's bytes copied, checksummed or ciphered whole, or its structures viewed in place: the card's files are
 the host's own structures in the host's order until step 18's GCI conversion (docs/architecture.md, step 18), so
 every byte is read as the save wrote it"""
-
-[[safe]]
-function = "TAdChrMoveEffectGC::start_move_effect(ChrMoveEffectParams *)"
-pattern = "cast"
-types = "ChrMoveEffectParamsWords from ChrMoveEffectEntry[16]"
-reason = "A record copied through a view of its own fields, member by member"
-
-[[safe]]
-function = "TAdChrMoveEffectGC::start_move_effect(ChrMoveEffectParams *)"
-pattern = "cast"
-types = "ChrMoveEffectParamsWords from ChrMoveEffectParams"
-reason = "A record copied through a view of its own fields, member by member"
 
 [[safe]]
 function = "TAdDialingGC::update_selection()"
@@ -7380,7 +7307,7 @@ the host's own structures in the host's order until step 18's GCI conversion (do
 every byte is read as the save wrote it"""
 
 [[safe]]
-function = "TAdSinglePlyChrSelectGC::load_player_by_slot(saddr)"
+function = "TAdSinglePlyChrSelectGC::load_player_by_slot(s32)"
 pattern = "cast"
 types = "char from GuildCardFile"
 ordinal = [1, 2]
@@ -7797,7 +7724,7 @@ schema); the floor's discovery tables are pointers freed as the heap's nodes"""
 [[safe]]
 function = "TRaderMapCore::load_map_resources()"
 pattern = "cast"
-types = "RadarSceneEntry from u8"
+types = "RadarPieceInitMap from u8"
 reason = """
 The radar's records, read in place from map_*r.rel, which the importer converts to the host's records (its rel.radar
 schema); the floor's discovery tables are pointers freed as the heap's nodes"""
@@ -7823,7 +7750,7 @@ schema); the floor's discovery tables are pointers freed as the heap's nodes"""
 [[safe]]
 function = "TRaderMapCore::set_piece_flags(s32)"
 pattern = "cast"
-types = "RadarPieceMap from u8"
+types = "RadarRegionMap from u8"
 ordinal = [1, 2]
 reason = """
 The radar's records, read in place from map_*r.rel, which the importer converts to the host's records (its rel.radar
@@ -7848,15 +7775,8 @@ the object it is; the object's fields are read at their own widths"""
 [[safe]]
 function = "TRaderMapCore::unload_floor_map()"
 pattern = "cast"
-types = "RadarPieceMap from u8"
-reason = """
-The radar's records, read in place from map_*r.rel, which the importer converts to the host's records (its rel.radar
-schema); the floor's discovery tables are pointers freed as the heap's nodes"""
-
-[[safe]]
-function = "TRaderMapCore::unload_floor_map()"
-pattern = "cast"
 types = "RadarRegionMap from u8"
+ordinal = [1, 2]
 reason = """
 The radar's records, read in place from map_*r.rel, which the importer converts to the host's records (its rel.radar
 schema); the floor's discovery tables are pointers freed as the heap's nodes"""
@@ -7991,12 +7911,6 @@ types = "u8 from TShopItemListWindow"
 reason = """
 A pointer to the record's own type at its own offset (offsetof, sizeof), or a pointer held as bytes and cast back to
 the object it is; the object's fields are read at their own widths"""
-
-[[safe]]
-function = "TWindowBase::init_window(WindowDescriptor *, u8 *, s16)"
-pattern = "copy"
-types = "f32[2] from u8 by copy_vec2"
-reason = "A window's layout position, the game's own f32 pair in its data, copied as two f32"
 
 [[safe]]
 function = "TWindowChat::open_next_input_window()"
@@ -8220,7 +8134,7 @@ A pointer to the record's own type at its own offset (offsetof, sizeof), or a po
 the object it is; the object's fields are read at their own widths"""
 
 [[safe]]
-function = "TWindowMessagePage::create(NJS_POINT2 *, NJS_POINT2 *, saddr, s32)"
+function = "TWindowMessagePage::create(NJS_POINT2 *, NJS_POINT2 *, s32, s32)"
 pattern = "cast"
 types = "u8 from TWindowMessagePage"
 reason = """
@@ -8242,6 +8156,45 @@ reason = """
 A chat shortcut held as s32 words: its kind, then its body read as the word select message the kind says it is"""
 
 [[safe]]
+function = "TWindowStatusGaugeFeedback::start_text_color_transition(u32, f32)"
+pattern = "union"
+types = "ColorBytes.channels.b u8 against word"
+ordinal = [1, 2]
+reason = """
+A goal colour's channels written and read back through channels alone; then the gauge's colour word copied
+whole into word and read through its NJS_BGRA, which the decompilation orders for the host (PSO_LITTLE_ENDIAN):
+no byte is read through another member than the one that wrote it"""
+
+[[safe]]
+function = "TWindowStatusGaugeFeedback::start_text_color_transition(u32, f32)"
+pattern = "union"
+types = "ColorBytes.channels.g u8 against word"
+ordinal = [1, 2]
+reason = """
+A goal colour's channels written and read back through channels alone; then the gauge's colour word copied
+whole into word and read through its NJS_BGRA, which the decompilation orders for the host (PSO_LITTLE_ENDIAN):
+no byte is read through another member than the one that wrote it"""
+
+[[safe]]
+function = "TWindowStatusGaugeFeedback::start_text_color_transition(u32, f32)"
+pattern = "union"
+types = "ColorBytes.channels.r u8 against word"
+ordinal = [1, 2]
+reason = """
+A goal colour's channels written and read back through channels alone; then the gauge's colour word copied
+whole into word and read through its NJS_BGRA, which the decompilation orders for the host (PSO_LITTLE_ENDIAN):
+no byte is read through another member than the one that wrote it"""
+
+[[safe]]
+function = "TWindowStatusGaugeFeedback::start_text_color_transition(u32, f32)"
+pattern = "union"
+types = "ColorBytes.word NJS_COLOR against channels"
+reason = """
+A goal colour's channels written and read back through channels alone; then the gauge's colour word copied
+whole into word and read through its NJS_BGRA, which the decompilation orders for the host (PSO_LITTLE_ENDIAN):
+no byte is read through another member than the one that wrote it"""
+
+[[safe]]
 function = "TWindowSubSymbolChat::commit(s32 *)"
 pattern = "cast"
 types = "SymbolChatPresetCopy from TWindowSubSymbolChat"
@@ -8261,6 +8214,7 @@ the importer leaves them so (importer/rules.cpp); a preset is copied whole as it
 function = "TWindowSubSymbolChat::run_task()"
 pattern = "cast"
 types = "TWindowSubSymbolChat from SymbolChatPreset"
+ordinal = [1, 2]
 reason = """
 The symbol chat presets: symbolchat.dat's words are little-endian, as the game's bswap_32 and bswap_16 read them, and
 the importer leaves them so (importer/rules.cpp); a preset is copied whole as its own type"""
@@ -8695,7 +8649,7 @@ reason = "A key code put in cur, a u8[4], by its byte index"
 [[safe]]
 function = "update_radar_auto_discovery(TRaderMapCore *, s32, Vec *)"
 pattern = "cast"
-types = "RadarModelRegionMap from u8"
+types = "RadarRegionMap from u8"
 ordinal = [1, 2, 3]
 reason = """
 The radar's records, read in place from map_*r.rel, which the importer converts to the host's records (its rel.radar
@@ -8947,18 +8901,6 @@ A C fallback of the assembly: each load and store at a byte address is the instr
 sample words of MusyX's buffers it addresses, so it reads them as they were written."""
 
 [[safe]]
-function = "QuestVmContext::load_globals()"
-pattern = "copy"
-types = "QuestValue[8] from saddr[8] by memmove"
-reason = "The quest VM's arguments, QuestValue[8] and saddr[8] of one size, copied as bytes and read back as saved"
-
-[[safe]]
-function = "QuestVmContext::save_globals()"
-pattern = "copy"
-types = "saddr[8] from QuestValue[8] by memmove"
-reason = "The quest VM's arguments, QuestValue[8] and saddr[8] of one size, copied as bytes and read back as saved"
-
-[[safe]]
 function = "TAdSinglePlyChrSelectGC::build_default_save_file()"
 pattern = "cast"
 types = "u8 from SystemSaveData"
@@ -9036,7 +8978,16 @@ converters (docs/architecture.md); no field is read at another width."""
 function = "TBoss2DeRolLe::update_pulsing_colors()"
 pattern = "cast"
 types = "u16 from u32"
-ordinal = [1, 2, 3, 4, 5, 6, 7, 8]
+ordinal = [1, 2, 3, 4, 5, 6]
+reason = """
+The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
+(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
+
+[[safe]]
+function = "TBoss2DeRolLe::update_pulsing_colors()"
+pattern = "cast"
+types = "u16 from TBoss2JointMaterial"
+ordinal = [1, 2]
 reason = """
 The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
 (sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
@@ -9482,7 +9433,7 @@ the network kit's addresses hold their bytes in network order): the word is only
 kit's addresses."""
 
 [[safe]]
-function = "TTextureWave::init_image_buffer(u8 *, saddr)"
+function = "TTextureWave::init_image_buffer(u8 *, u8 *)"
 pattern = "cast"
 types = "GvrTexture from u8"
 reason = """
@@ -9808,6 +9759,14 @@ A Ninja chunk's tag and size moved from the file's little-endian bytes and turne
 bswap_u32_in_place: sl_load_le32, porting.md: the game's swaps), so the values are the console's."""
 
 [[safe]]
+function = "relocate_data_block_pointers(void *, u32)"
+pattern = "cast"
+types = "RelFileTrailer from u8"
+reason = """
+A data block's trailer read in place, which the importer writes at the host's width and in its order with the
+block (rel.shape_samples, importer/relocs.cpp)"""
+
+[[safe]]
 function = "replace_gvm_texture_directory(NJS_TEXLIST *, s32, GvmTextureHeader *)"
 pattern = "union"
 types = "NJS_TEXNAME::<anonymous union>.global_index u32 against texaddr"
@@ -9817,21 +9776,14 @@ A GVM's global index, read by sl_load_be32 from the file's bytes (porting.md: bi
 union with the texture's address that the game sets one or the other of, by the texture list's attributes."""
 
 [[safe]]
-function = "resolve_texlist_entry(s32 *, u32, s32 *, u32 *)"
+function = "resolve_texlist_entry(NJS_TEXLIST *, u32, s32 *, u32 *)"
 pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
+types = "NJS_TEXNAME::<anonymous union>.global_index u32 against texaddr"
 ordinal = [1, 2, 3, 4, 5]
 reason = """
-A texture name's texaddr read as the u32 global_index the loaders write: masked to its low 32 bits or truncated to
-u32, which on the little-endian host are global_index's bytes"""
-
-[[safe]]
-function = "rocket_punch_target_impact(s32, u32, u32, s32)"
-pattern = "cast"
-types = "TObjCollidable from TargetEntityManager"
-reason = """
-The fix: find_entity_by_id's result, which this unit declares as TargetEntityManager, read as the TObjCollidable it
-returns (TObjCollidable.cpp), for its bodies and body count by name"""
+A texture name's global_index read as the u32 the loaders write (GinjaTextureTable, TextureLoad,
+replace_gvm_texture_directory); texaddr's reads elsewhere take its low 32 bits, global_index's bytes on the
+little-endian host"""
 
 [[safe]]
 function = "rotate_matrix_by_node_angles(s32 *, u32)"

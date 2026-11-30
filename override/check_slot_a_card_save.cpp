@@ -19,6 +19,6 @@ s32 check_slot_a_card_save(void) {
         if (sl_load_le64(system_save_payload->serial_number) != serial_number) return 1;
         sl_store_be64(system_save_payload->serial_number, serial_number);
     }
-    if (card_character_save_buffer->has_valid_slot() != 0) return 5;
+    if (card_character_save_buffer->has_valid_slot()) return 5;
     return 7;
 }

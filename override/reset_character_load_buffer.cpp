@@ -10,20 +10,20 @@
 extern u8 *chr_select_load_buffer_base_table[4];
 extern u8 *chr_select_load_buffer_table[8];
 
-uaddr reset_character_load_buffer(s32 slot) {
-    uaddr address;
+u8 *reset_character_load_buffer(s32 slot) {
+    u8 *address;
     s32 extended_slot;
     if (chr_select_load_buffer_base == NULL) {
-        return 0U;
+        return NULL;
     }
     check_load_buffer_slot_stub(slot);
     if (slot < 4) {
-        address = reinterpret_cast<uaddr>(chr_select_load_buffer_base) + (u32)slot * (u32)PREBURST_CHARACTER_SLOT_BYTES;
-        chr_select_load_buffer_base_table[slot] = reinterpret_cast<u8 *>(address);
+        address = chr_select_load_buffer_base + slot * PREBURST_CHARACTER_SLOT_BYTES;
+        chr_select_load_buffer_base_table[slot] = address;
         return address;
     }
     extended_slot = slot - 4;
-    address = reinterpret_cast<uaddr>(chr_select_load_buffer) + (u32)extended_slot * (u32)PREBURST_CHARACTER_SLOT_BYTES;
-    chr_select_load_buffer_table[extended_slot] = reinterpret_cast<u8 *>(address);
+    address = chr_select_load_buffer + extended_slot * PREBURST_CHARACTER_SLOT_BYTES;
+    chr_select_load_buffer_table[extended_slot] = address;
     return address;
 }

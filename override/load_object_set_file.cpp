@@ -13,7 +13,7 @@ s32 load_object_set_file(s32 idx, const char *filename) {
     FloorObjectSetRow *p;
     s32 n;
     s32 i;
-    saddr floor;
+    s32 area;
     const s32 fields = offsetof(FloorObjectSetRow, placement) + sizeof(ObjectSetData);
     FloorObjectSetRow *rows;
     replace_file_extension(name.s, (char *)filename, "o.dat");
@@ -35,8 +35,8 @@ s32 load_object_set_file(s32 idx, const char *filename) {
         swap_object_row_endian(p);
         p->flags = 0;
     }
-    floor = get_floor_area(idx);
-    assign_object_ids(rows, n, floor);
+    area = get_floor_area(idx);
+    assign_object_ids(rows, n, area);
     TLobby::load_object_set_entries(idx, (u8 *)rows, n * sizeof(FloorObjectSetRow));
     if (n > 0) {
         safe_free(rows);

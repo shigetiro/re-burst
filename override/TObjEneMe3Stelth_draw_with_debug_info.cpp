@@ -6,17 +6,17 @@
 // colour is stored as the chunk's two 16-bit words, high first. Retired when the decomp writes the colour as the
 // chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 void TObjEneMe3Stelth::draw_with_debug_info() {
-    s32 save[3];
+    uaddr save[3];
     s32 flag;
     NJS_MOTION *motion;
     f32 frame;
     if (get_target_info() != 0) {
-        if (starts_stealthed() != 0) {
+        if (starts_stealthed()) {
             debug_printf_at(pack_debug_text_position(0, 2), stelth_debug_stelth_enable);
         } else {
             debug_printf_at(pack_debug_text_position(0, 2), stelth_debug_stelth_disable);
         }
-        if (is_angle_in_range() != 0) {
+        if (is_angle_in_range()) {
             debug_printf_at(pack_debug_text_position(0xF, 2), stelth_debug_appear_ground);
         } else {
             debug_printf_at(pack_debug_text_position(0xF, 2), stelth_debug_appear_roof);
@@ -25,7 +25,7 @@ void TObjEneMe3Stelth::draw_with_debug_info() {
         queue_debug_text(pack_debug_text_position(0, 3), (char *)stelth_debug_stelth_on);
         queue_debug_text(pack_debug_text_position(0, 6), (char *)stelth_debug_stelth_off);
         queue_debug_text(pack_debug_text_position(0, 5), (char *)stelth_debug_warp);
-        if (is_alternate_variant() != 0) {
+        if (is_alternate_variant()) {
             debug_printf_at(pack_debug_text_position(0, 9), stelth_debug_tex_spigell);
         } else {
             debug_printf_at(pack_debug_text_position(0, 9), stelth_debug_tex_berill);

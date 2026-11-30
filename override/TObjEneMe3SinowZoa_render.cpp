@@ -10,14 +10,14 @@ void TObjEneMe3SinowZoa::render() {
     s32 draw;
     s32 i;
 
-    if (check_demo_mode() != 0) {
+    if (check_demo_mode()) {
         this->render_demo();
         return;
     }
     is_alternate_variant();
     if (this->behavior_flags & 2) {
         mode = 0;
-    } else if (TObjEneDD::is_main_phase_15() != 0) {
+    } else if (is_online()) {
         mode = this->classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
     } else if (this->update_object_view_visibility(400.0f, 15.0f) != 0) {
         mode = 1;
@@ -52,7 +52,7 @@ void TObjEneMe3SinowZoa::render() {
             } else if (this->stealthed != 0) {
                 draw = 0;
             }
-        } else if (this->fade.has_partial_opacity() != 0) {
+        } else if (this->fade.has_partial_opacity()) {
             this->fade.set_flags_and_apply_damage_color();
             if (defer_render() != 0) {
                 draw = 0;
@@ -73,7 +73,7 @@ void TObjEneMe3SinowZoa::render() {
             }
             pop_matrix();
         }
-        if (this->try_run_effect_m7() == 0 && this->fade.has_partial_opacity() != 0) {
+        if (this->try_run_effect_m7() == 0 && this->fade.has_partial_opacity()) {
             this->fade.clear_flag_and_notify();
         }
         copy_argb(&model_material_color, &saved_model_draw_color);

@@ -5,7 +5,7 @@
 // as the TObjPlayer's members. Retired when the decomp reads the members of TObjPlayer instead of the view
 // (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 TFontSmallHelp::TFontSmallHelp(u32 player, u32 text_color, s32 lifetime, const char *text)
-    : TObject((TObject *)TWindowCtrlMain::get_instance()) {
+    : TObject(TWindowCtrlMain::get_instance()) {
     m_name = font_small_help_class_name;
     TObjPlayer *owner = get_player_by_client_id(player);
     if (owner == NULL) {

@@ -230,10 +230,10 @@ int count_ginja_vertex_data(void* user, const sl_schema_call_query* query, uint6
     }
     const auto& array = *static_cast<const GinjaVertexArray*>(query->holder_host);
     const uint32_t bytes = uint32_t{array.stride} * array.count;
-    if (bytes == 0 || array.pad_0C != bytes) {
+    if (bytes == 0 || array.size != bytes) {
         walk.why = "the vertex array at " + hex(query->holder_offset) + " gives " + std::to_string(array.count) +
                    " vertices of " + std::to_string(array.stride) + " bytes and its word at 0xC " +
-                   std::to_string(array.pad_0C);
+                   std::to_string(array.size);
         return 0;
     }
     *count = bytes;

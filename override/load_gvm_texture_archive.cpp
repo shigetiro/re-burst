@@ -42,7 +42,7 @@ s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
                 break;
             }
         }
-        r = resolve_texlist_entry((s32 *)list, k, &id, (u32 *)&tlut_name);
+        r = resolve_texlist_entry(list, k, &id, (u32 *)&tlut_name);
         if (r == -1) {
             texture_error.code = 7;
             return -1;

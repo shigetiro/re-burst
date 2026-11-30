@@ -323,20 +323,20 @@ struct GinjaDrawRecord size 0x10 type "GinjaDrawRecord"
 end
 
 # A vertex array, which set_ginja_vertex_arrays hands GX up to the one whose attribute is 0xFF
-# (GinjaMaterial.cpp:437-442). pad_0C holds the data's size on the disc, its stride times its count.
+# (GinjaMaterial.cpp:437-442). size holds the data's size on the disc, its stride times its count.
 struct GinjaVertexArray size 0x10 type "GinjaVertexArray"
     u8   attribute          0x00        # GinjaMaterial.cpp:438-439
     u8   stride             0x01        # GinjaMaterial.cpp:439
     u16  count              0x02        # never read by the game; the data's vertices
     u8   pad_04[4]          0x04 bytes  # never read
-    u32  pad_0C             0x0C        # never read by the game
+    u32  size               0x0C        # never read by the game
     ptr  data               0x08 -> u8 [call ginja_vertex_data]  # GinjaMaterial.cpp:439
 end
 
 # A model as the files hold it: GinjaModel, then a center and a radius (SceneModel, pso/system/scene/TSceneMaterial.h).
 # The scene reads the center and the radius (TScene.cpp:1706,1877); an object's model_radius reads the word at 0x14 as
-# GinjaModelBounds::radius (TOBoss4.cpp:73), which is center[0] here. A model's arrays end at the one whose attribute is
-# 0xFF.
+# its node's chunk model's r (TOBoss4.cpp:73), which is center[0] here. A model's arrays end at the one whose attribute
+# is 0xFF.
 struct SceneModel size 0x24 type "SceneModel"
     ptr  model.vertices     0x00 -> GinjaVertexArray [until attribute == 0xFF]  # GinjaMaterial.cpp:437
     u32  model.reserved04   0x04        # never read
@@ -352,7 +352,7 @@ end
 # (MotionContext.cpp:322-337): each of the city's scene's 185 nodes is 0x38 bytes before the next object, its word 0.
 struct GinjaObject size 0x38 type "NJS_OBJECT"
     u32  evalflags          0x00        # MotionContext.cpp:313-351
-    ptr  ginja_model        0x04 -> SceneModel                    # TOBoss4.cpp:73
+    ptr  ginja_model        0x04 -> SceneModel                    # TRaderMapCore.cpp:954
     f32  pos[3]             0x08        # MotionContext.cpp:315-317
     s32  ang[3]             0x14        # MotionContext.cpp:329-331
     f32  scl[3]             0x20        # MotionContext.cpp:349-351
@@ -705,24 +705,23 @@ struct ItemPmtMagRecord size 0x18 type "ItemPmtMagRecord" same
     u16  class_flags        0x14        # check_class_equip_permission
 end
 
-# The record lists, ItemPmtList for all but the tools' (item_pmt.cpp:434-484): its count and its records, whose size
-# the list's kind gives.
-struct ItemPmtWeaponList size 8 type "ItemPmtList"
+# The record lists, each a count and its records (item_pmt.h; item_pmt.cpp:434-484).
+struct ItemPmtWeaponList size 8 type "ItemPmtWeaponList"
     s32  count              0x00
     ptr  records            0x04 -> ItemPmtWeaponRecord [by count]
 end
 
-struct ItemPmtArmorList size 8 type "ItemPmtList"
+struct ItemPmtArmorList size 8 type "ItemPmtArmorList"
     s32  count              0x00
     ptr  records            0x04 -> ItemPmtArmorRecord [by count]
 end
 
-struct ItemPmtUnitList size 8 type "ItemPmtList"
+struct ItemPmtUnitList size 8 type "ItemPmtUnitList"
     s32  count              0x00
     ptr  records            0x04 -> UnitPmtEntry [by count]
 end
 
-struct ItemPmtMagList size 8 type "ItemPmtList"
+struct ItemPmtMagList size 8 type "ItemPmtMagList"
     s32  count              0x00
     ptr  records            0x04 -> ItemPmtMagRecord [by count]
 end
@@ -998,8 +997,7 @@ end
 
 # A floor's radar map, its r.rel, which load_map_resources loads (TRaderMapCore.cpp:215-237): a RadarRegionMap
 # (pso/ui/hud/RadarMapData.h), its regions, an optional texture list and their count. The radar reads the regions as
-# RadarRegion, RadarPieceInit, RadarModelRegion and RadarBackdropRecord, and their models as NJS_OBJECT trees of Ginja
-# models.
+# RadarRegion, RadarPieceInit and RadarBackdropRecord, and their models as NJS_OBJECT trees of Ginja models.
 struct RadarRegion size 0x28 type "RadarRegion"
     s16  id                 0x00        # TRaderMapCore.cpp:512-560
     s16  flags              0x02        # TRaderMapCore.cpp:952,1200,1240-1246
@@ -1021,13 +1019,12 @@ end
 # Forest 1's texture waves, its t.rel, which load_supplementary_t_rel loads and create_texture_wave_tasks reads
 # (TScene.cpp:571-585,1049-1055): the root points to TextureWaveEntry records (pso/system/scene/TScene.h), up to one
 # whose texture_index is negative, which precedes the root. Each points to a GVR, kept as its bytes, and to its
-# displacement map, the width times the height bytes of x and then of y (distort_image, psoLoadTexture.cpp:215-255),
-# whose address size holds (include/pso/system/scene/TScene.h; TextureWaveRecord, importer/walk_roots.h).
-struct TextureWaveEntry size 0xC type "TextureWaveRecord"
+# displacement map, the width times the height bytes of x and then of y (distort_image, psoLoadTexture.cpp:215-255).
+struct TextureWaveEntry size 0xC type "TextureWaveEntry"
     s16  texture_index      0x00        # TScene.cpp:1052,1054
     u8   pad_02[2]          0x02 bytes  # never read
     ptr  image              0x04 -> u8 [extent]                   # TTextureWave.cpp:33
-    ptr  size               0x08 -> u8 [extent]                   # psoLoadTexture.cpp:225
+    ptr  displacement_map   0x08 -> u8 [extent]                   # psoLoadTexture.cpp:225
 end
 
 struct TextureWaveTable size 4 type "TextureWaveTable"

@@ -110,7 +110,7 @@ class Tree {
         buffer_ = static_cast<uint8_t*>(std::aligned_alloc(32, (host_file.size() + 31) / 32 * 32));
         std::memcpy(buffer_, host_file.data(), host_file.size());
         const uaddr base = reinterpret_cast<uaddr>(buffer_);
-        root_ = reinterpret_cast<const void*>(relocate_data_block_pointers(base, static_cast<u32>(host_file.size())));
+        root_ = relocate_data_block_pointers(buffer_, static_cast<u32>(host_file.size()));
         if (reinterpret_cast<uaddr>(root_) != base + host.trailer.root_offset) {
             fail("the relocator's root is not the host trailer's");
             return false;
@@ -210,7 +210,7 @@ void compare_model(Tree& tree, uint32_t at, const SceneModel* model) {
                 fail("the vertex array at " + hex(c) + " has another attribute or stride");
             tree.half(array.count, c + 2, "a vertex array's count");
             tree.bytes(array.pad_04, c + 4, 4, "a vertex array's pad_04");
-            tree.word(array.pad_0C, c + 0xC, "a vertex array's pad_0C");
+            tree.word(array.size, c + 0xC, "a vertex array's size");
             if (array.attribute == 0xFF)
                 break;
             ++totals.arrays;
@@ -819,7 +819,7 @@ void compare_radar(Tree& tree) {
 // A t.rel as create_texture_wave_tasks reads it (TScene.cpp:1049-1055): TextureWaveEntry records up to a negative
 // texture_index, each a GVR's bytes, its 0x20 bytes of header and the width times the height texels, read as
 // init_image_buffer reads them, and its displacement map, the width times the height bytes of x and of y, read by
-// distort_image (psoLoadTexture.cpp:215-255) through size.
+// distort_image (psoLoadTexture.cpp:215-255) through displacement_map.
 void compare_texture_wave(Tree& tree) {
     const auto* root = static_cast<TextureWaveEntry* const*>(tree.host_root());
     uint32_t entries = 0;
@@ -840,9 +840,8 @@ void compare_texture_wave(Tree& tree) {
         uint32_t map = 0;
         if (tree.link(at + 4, entry.image, texels, "a record's image", image))
             tree.bytes(entry.image, image, texels, "a GVR, its bytes as the console's,");
-        if (tree.link(at + 8, reinterpret_cast<const void*>(entry.size), 2 * width * height,
-                      "a record's displacement map", map))
-            tree.bytes(reinterpret_cast<const void*>(entry.size), map, 2 * width * height, "a displacement map");
+        if (tree.link(at + 8, entry.displacement_map, 2 * width * height, "a record's displacement map", map))
+            tree.bytes(entry.displacement_map, map, 2 * width * height, "a displacement map");
         totals.wave_bytes += texels + 2 * width * height;
     }
 }
