@@ -75,6 +75,19 @@
       "unit": "psov3/pso/audio/AdxtStart"
     },
     {
+      "address": ".text:0x802AC1D8",
+      "begin": 22488,
+      "blob": "76fe48ee48c492fead65036c9fbe8c1efeeca221",
+      "end": 22798,
+      "file": "override/Boss6ScrollStrips_scroll_strips_uv.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/olgaflow/TBoss6PlotFalz.cpp",
+      "symbol": "scroll_strips_uv__17Boss6ScrollStripsFll",
+      "text_sha256": "e0d1831ee764e44f57f349f6910b687ea9c717e0f98732f7fbf5bb89b2ce0fbe",
+      "unit": "psov3/pso/boss/olgaflow/TBoss6PlotFalz"
+    },
+    {
       "address": ".text:0x803BED6C",
       "begin": 2759,
       "blob": "668836753a1560e3053779f44c1176e5cb7945ce",
@@ -437,6 +450,32 @@
       "symbol": "destroy_part_object__9TBoss6MagFl",
       "text_sha256": "1a2cde54ca47e4db56f91cf13ffa30e5301e0b3cdae37aecfcbd0124850039f8",
       "unit": "psov3/pso/boss/olgaflow/TBoss6Mag"
+    },
+    {
+      "address": ".text:0x802EE574",
+      "begin": 19560,
+      "blob": "e60795a153ac7423c8de31f19ce4ca29e6cfa066",
+      "end": 21056,
+      "file": "override/TBoss7DeRolLeC_load_resources.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/barbaray/TBoss7DeRolLeC.cpp",
+      "symbol": "load_resources__14TBoss7DeRolLeCFv",
+      "text_sha256": "bf46b17bae96023483e5591719c6281f534c351f6b88603d999daa3b67ca5ee9",
+      "unit": "psov3/pso/boss/barbaray/TBoss7DeRolLeC"
+    },
+    {
+      "address": ".text:0x802EE4E0",
+      "begin": 21166,
+      "blob": "e60795a153ac7423c8de31f19ce4ca29e6cfa066",
+      "end": 21432,
+      "file": "override/TBoss7DeRolLeC_run_exit_callbacks.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/boss/barbaray/TBoss7DeRolLeC.cpp",
+      "symbol": "run_exit_callbacks__14TBoss7DeRolLeCFv",
+      "text_sha256": "3c3ebf5ac6ee2aeac7fc923d543e37838cd8c922399296635875fcfc89d5d522",
+      "unit": "psov3/pso/boss/barbaray/TBoss7DeRolLeC"
     },
     {
       "address": ".text:0x80290634",
@@ -1100,6 +1139,19 @@
       "symbol": "render__16TObjEneRe7BeruraFv",
       "text_sha256": "dfd0e3804e1c5009d27ddb34a83dea24ce6d787b8892248a98ac946ec098f642",
       "unit": "psov3/pso/enemy/berura/TObjEneRe7Berura"
+    },
+    {
+      "address": ".text:0x800BD4D8",
+      "begin": 30517,
+      "blob": "dc592f38d213a3ccbf4a4222642496127db0f7ab",
+      "end": 37960,
+      "file": "override/TObjGrass_update_charge_attack.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjGrass.cpp",
+      "symbol": "update_charge_attack__9TObjGrassFv",
+      "text_sha256": "9e7e2a53c76e34dbe3549bc46fc76fa68d4841f33d8bf281fa303e6361aef408",
+      "unit": "psov3/pso/object/ambient/TObjGrass"
     },
     {
       "address": ".text:0x803E1CA4",
@@ -2311,6 +2363,32 @@
       "unit": "psov3/pso/render/ChunkMaterialState"
     },
     {
+      "address": ".text:0x8033B39C",
+      "begin": 12320,
+      "blob": "a674106a5caea18d7a8eb2cde4a817627cd962a6",
+      "end": 13048,
+      "file": "override/init_single_player_char_select_scene.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/TCharSaveSequence.cpp",
+      "symbol": "init_single_player_char_select_scene__Fv",
+      "text_sha256": "de4699b6c996c7ada4d73c0634910356b07227f6e09bfd664384ab51fea547f5",
+      "unit": "psov3/pso/ui/TCharSaveSequence"
+    },
+    {
+      "address": ".text:0x8015C680",
+      "begin": 9300,
+      "blob": "14cfd0a4086485dbd3c8c8ad2f5ac43b1eb0e3d2",
+      "end": 11798,
+      "file": "override/load_ancient_container_resources.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/container/TOContainerAncientEnemy.cpp",
+      "symbol": "load_ancient_container_resources__Fv",
+      "text_sha256": "4c2bc9916ac590ac013dd348b8f49f13bfec130d0ddcf4d8ead045cbf21d9d1e",
+      "unit": "psov3/pso/object/container/TOContainerAncientEnemy"
+    },
+    {
       "address": ".text:0x8020AB50",
       "begin": 24063,
       "blob": "49470cf8f45b5e4c9950c831001dd0828b6f4444",
@@ -2842,6 +2920,19 @@
       "symbol": "read_ninja_chunk__FPCUcPUlPUlPvPUl",
       "text_sha256": "48cb34b744697172f3b886399db857f1573ed26ebd52917fea1fdfc844092e29",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x8033B264",
+      "begin": 11259,
+      "blob": "a674106a5caea18d7a8eb2cde4a817627cd962a6",
+      "end": 11490,
+      "file": "override/release_single_ply_chr_select_scene.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/TCharSaveSequence.cpp",
+      "symbol": "release_single_ply_chr_select_scene__Fv",
+      "text_sha256": "789cea8b868540c77a6dfcd0f3e4229417b77010f0c088a7a50904f2f62ba702",
+      "unit": "psov3/pso/ui/TCharSaveSequence"
     },
     {
       "address": ".text:0x80290B3C",
