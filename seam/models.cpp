@@ -13,9 +13,13 @@
 // the kit's table requires; the lock is for the report's counts, which the main thread reads in a window. A draw of a
 // bound model only searches the table, without the lock.
 //
-// The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), and the game's
-// writes to a model's bytes mark it written (preburst_models_written): its draws take the game's own path, and a load
-// or free over it forgets the mark. The proportions' blend is drawn instead (step 17g, preburst_models_shaped): each
+// The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find). What the game
+// writes to a bound model at run time is kept here as values, in place of the bytes (step 17g): the steps of a scroll
+// of its texture coordinates summed, and the wraps and the texture index set in a Ginja model's records
+// (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_ginja_slot). Each draw of a tree
+// takes the values of its models (preburst_models_tree_values) and hands them to the kit, which moves the coordinates
+// by a texture transform and binds the texture written; a load or free over a model forgets its values. The
+// proportions' blend is drawn the same way (preburst_models_shaped): each
 // walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
 // are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape).
 #include "preburst_seam.h"
@@ -147,6 +151,25 @@ struct Shape {
     std::vector<uintptr_t> blended; // the models its blends wrote, each once
 };
 
+// What the game wrote to a model, as the values its draws take in place of the bytes (step 17g).
+struct Written {
+    struct Scroll {
+        uint16_t texture;
+        int16_t s, t;
+    };
+    // A chunk model's: scroll_chunk_plist_uvs's steps summed as the console's 16-bit coordinates sum them, for each
+    // texture index a scroll named.
+    std::vector<Scroll> scrolls;
+    // A Ginja model's: scroll_ginja_mesh_uvs's steps summed the same way; the lists whose first record's wraps its
+    // rewrite set to repeat, bit 0 the primary and bit 1 the secondary; and the lists whose first record's texture
+    // index set_ginja_model_texture_slot set, with the index.
+    int16_t s = 0, t = 0;
+    bool scrolled = false;
+    uint8_t repeats = 0;
+    uint8_t slotted = 0;
+    uint32_t slot = 0;
+};
+
 struct State {
     std::mutex lock;
     sl_ninja_bindings* table = nullptr;
@@ -156,8 +179,18 @@ struct State {
     std::list<Unit*> idle; // the least recently bound first
     uint64_t idle_bytes = 0;
     std::unordered_map<uintptr_t, Unbound> unbound;
-    std::set<uintptr_t> written; // the models preburst_models_written marked
+    // The models the game wrote, with the values written. Changed by the game's threads under the lock, and read by
+    // the game's draws without it, as the shapes are.
+    std::map<uintptr_t, Written> written;
     std::atomic<uint64_t> written_count{0};
+    uintptr_t written_low = UINTPTR_MAX, written_high = 0; // the addresses `written` has held lie between them
+    // The chunk models bound whose polygon list is at the key, found at the list's first scroll.
+    std::map<uintptr_t, std::vector<uintptr_t>> plists;
+    // The models preburst_models_bind_compiled bound, which no block holds: the tests' trees.
+    std::set<uintptr_t> compiled;
+    // What preburst_models_tree_values gave last.
+    std::vector<sl_ninja_uv_offset> uv_offsets;
+    std::vector<sl_ninja_texture_write> texture_writes;
     std::map<uintptr_t, Shape> shapes; // the blended trees, by their roots
     std::atomic<uint64_t> shape_count{0};
     uint64_t shape_uses = 0;
@@ -258,9 +291,18 @@ void forget(State& s, uintptr_t start, uint64_t size) {
             sl_ninja_bindings_unbind(s.table, it->first, it->second.size, unbound_one, &s);
         it = s.blocks.erase(it);
     }
-    for (auto w = s.written.lower_bound(start); w != s.written.end() && *w < start + size;)
-        w = s.written.erase(w);
+    const auto written_from = s.written.lower_bound(start), written_to = s.written.lower_bound(start + size);
+    if (written_from != written_to) {
+        // A list scrolled for a model in the range, wherever the list lies, is looked for again at its next scroll.
+        std::erase_if(s.plists, [&](const auto& listed) {
+            return std::any_of(listed.second.begin(), listed.second.end(),
+                               [&](uintptr_t model) { return model >= start && model - start < size; });
+        });
+        s.written.erase(written_from, written_to);
+    }
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
+    s.plists.erase(s.plists.lower_bound(start), s.plists.lower_bound(start + size));
+    s.compiled.erase(s.compiled.lower_bound(start), s.compiled.lower_bound(start + size));
     for (auto shape = s.shapes.lower_bound(start); shape != s.shapes.end() && shape->first < start + size;) {
         destroy_shape(shape->second);
         shape = s.shapes.erase(shape);
@@ -600,70 +642,146 @@ extern "C" void preburst_models_unbound(const void* model, int32_t ginja) {
     now.unbound.emplace(at, u);
 }
 
-extern "C" void preburst_models_written(const void* model) {
+namespace {
+
+// The values of the model at model, made empty at its first write. Under the lock.
+Written& written_of(State& s, uintptr_t model) {
+    Written& w = s.written[model];
+    s.written_count.store(s.written.size(), std::memory_order_relaxed);
+    s.written_low = std::min(s.written_low, model);
+    s.written_high = std::max(s.written_high, model);
+    return w;
+}
+
+// A sum of a scroll's steps after one more, wrapped as the console's 16-bit coordinates wrap.
+int16_t stepped(int16_t sum, int32_t step) {
+    return static_cast<int16_t>(static_cast<uint16_t>(static_cast<uint32_t>(sum) + static_cast<uint32_t>(step)));
+}
+
+// The bound chunk models whose polygon list is at plist, each once: those of the block plist lies in, or, for a list
+// in no block, those of the tests' trees still bound. A bound node's model is an NJS_CNK_MODEL, whose polygon list
+// the game's own type gives (preburst_chunk_model_polygon_list). Read once a list, at its first scroll.
+std::vector<uintptr_t> models_of_plist(const State& s, uintptr_t plist) {
+    std::vector<uintptr_t> models;
+    const auto take = [&](uintptr_t model, uint64_t room) {
+        const void* list = preburst_chunk_model_polygon_list(reinterpret_cast<const void*>(model), room);
+        if (reinterpret_cast<uintptr_t>(list) == plist &&
+            std::find(models.begin(), models.end(), model) == models.end())
+            models.push_back(model);
+    };
+    auto it = s.blocks.upper_bound(plist);
+    if (it != s.blocks.begin() && (--it)->first + it->second.size > plist) {
+        if (it->second.unit != nullptr)
+            for (const Compile& c : it->second.unit->compiles)
+                for (const auto& [offset, index] : c.nodes)
+                    if (offset < it->second.size)
+                        take(it->first + offset, it->second.size - offset);
+        return models;
+    }
+    for (const uintptr_t model : s.compiled)
+        if (sl_ninja_bindings_model_count(s.table, model) != 0)
+            take(model, UINT64_MAX);
+    return models;
+}
+
+} // namespace
+
+extern "C" void preburst_models_plist_scrolled(const void* plist, int32_t ds, int32_t dt, uint32_t texture) {
+    if (plist == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(plist);
+    auto known = s.plists.find(at);
+    if (known == s.plists.end()) {
+        std::vector<uintptr_t> models = models_of_plist(s, at);
+        if (models.empty()) {
+            ++s.counts.unresolved_writes;
+            return;
+        }
+        known = s.plists.emplace(at, std::move(models)).first;
+    }
+    const uint16_t index = static_cast<uint16_t>(texture & 0x1FFFu);
+    for (const uintptr_t model : known->second) {
+        Written& w = written_of(s, model);
+        auto scroll = std::find_if(w.scrolls.begin(), w.scrolls.end(),
+                                   [&](const Written::Scroll& x) { return x.texture == index; });
+        if (scroll == w.scrolls.end())
+            scroll = w.scrolls.insert(w.scrolls.end(), Written::Scroll{index, 0, 0});
+        scroll->s = stepped(scroll->s, ds);
+        scroll->t = stepped(scroll->t, dt);
+    }
+}
+
+extern "C" void preburst_models_ginja_scrolled(const void* model, int32_t du, int32_t dv, uint32_t repeat_lists) {
     if (model == nullptr)
         return;
     const HostScope scope;
     State& s = state();
     const std::lock_guard<std::mutex> hold(s.lock);
-    s.written.insert(reinterpret_cast<uintptr_t>(model));
-    s.written_count.store(s.written.size(), std::memory_order_relaxed);
+    Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
+    w.s = stepped(w.s, du);
+    w.t = stepped(w.t, dv);
+    w.scrolled = true;
+    w.repeats |= static_cast<uint8_t>(repeat_lists & 3u);
 }
 
-extern "C" int preburst_models_is_written(const void* model) {
-    State* s = state_now.load(std::memory_order_acquire);
-    if (s == nullptr || s->written_count.load(std::memory_order_relaxed) == 0)
-        return 0;
-    const std::lock_guard<std::mutex> hold(s->lock);
-    return s->written.count(reinterpret_cast<uintptr_t>(model)) != 0;
-}
-
-extern "C" int preburst_models_tree_written(const sl_ninja_binding* binding) {
-    State* s = state_now.load(std::memory_order_acquire);
-    if (s == nullptr || binding == nullptr || s->written_count.load(std::memory_order_relaxed) == 0)
-        return 0;
-    const std::lock_guard<std::mutex> hold(s->lock);
-    for (uint32_t i = 0; i < binding->node_count; ++i)
-        if (s->written.count(static_cast<uintptr_t>(binding->nodes[i].model)) != 0)
-            return 1;
-    return 0;
-}
-
-extern "C" void preburst_models_plist_written(const void* plist) {
-    if (plist == nullptr)
+extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, uint32_t slot) {
+    if (model == nullptr || (lists & 3u) == 0)
         return;
     const HostScope scope;
     State& s = state();
-    uintptr_t marked = 0;
-    {
-        const std::lock_guard<std::mutex> hold(s.lock);
-        const uintptr_t at = reinterpret_cast<uintptr_t>(plist);
-        auto it = s.blocks.upper_bound(at);
-        if (it != s.blocks.begin() && (--it)->first + it->second.size > at && it->second.unit != nullptr) {
-            // A bound node's model is an NJS_CNK_MODEL laid out in the block: its polygon list's pointer follows its
-            // vertex list's.
-            for (const Compile& c : it->second.unit->compiles) {
-                for (const auto& [offset, index] : c.nodes) {
-                    if (offset + 2 * sizeof(void*) > it->second.size)
-                        continue;
-                    const void* list = nullptr;
-                    std::memcpy(&list, reinterpret_cast<const unsigned char*>(it->first) + offset + sizeof(void*),
-                                sizeof list);
-                    if (list == plist) {
-                        marked = it->first + offset;
-                        break;
-                    }
-                }
-                if (marked != 0)
-                    break;
-            }
+    const std::lock_guard<std::mutex> hold(s.lock);
+    Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
+    w.slotted |= static_cast<uint8_t>(lists & 3u);
+    w.slot = slot & 0x1FFFu;
+}
+
+extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preburst_models_values* out) {
+    *out = preburst_models_values{};
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr || binding == nullptr || s->written_count.load(std::memory_order_relaxed) == 0)
+        return 0;
+    bool any = false;
+    uintptr_t last = 0;
+    for (uint32_t i = 0; i < binding->node_count; ++i) {
+        // The binding's nodes come in the order of their models' addresses: a model several nodes draw is given once,
+        // by its first node, and the kit moves the others with it.
+        const uintptr_t model = static_cast<uintptr_t>(binding->nodes[i].model);
+        if (model == last || model < s->written_low || model > s->written_high)
+            continue;
+        last = model;
+        const auto found = s->written.find(model);
+        if (found == s->written.end())
+            continue;
+        const HostScope scope;
+        if (!any) {
+            s->uv_offsets.clear();
+            s->texture_writes.clear();
+            any = true;
         }
-        if (marked == 0) {
-            ++s.counts.unresolved_writes;
-            return;
+        const Written& w = found->second;
+        const uint32_t node = binding->nodes[i].index;
+        for (const Written::Scroll& x : w.scrolls)
+            s->uv_offsets.push_back(sl_ninja_uv_offset{node, x.texture, x.s, x.t, SL_NINJA_UV_UNCLAMP});
+        if (w.scrolled)
+            s->uv_offsets.push_back(sl_ninja_uv_offset{node, 0, w.s, w.t, 0});
+        for (uint32_t list = 0; list < 2; ++list) {
+            const uint32_t flags = ((w.repeats >> list & 1u) != 0 ? SL_NINJA_TEXTURE_WRITE_REPEAT : 0u) |
+                                   ((w.slotted >> list & 1u) != 0 ? SL_NINJA_TEXTURE_WRITE_INDEX : 0u);
+            if (flags != 0)
+                s->texture_writes.push_back(sl_ninja_texture_write{
+                    node, list << 16, flags, (flags & SL_NINJA_TEXTURE_WRITE_INDEX) != 0 ? w.slot : 0u});
         }
     }
-    preburst_models_written(reinterpret_cast<const void*>(marked));
+    if (!any)
+        return 0;
+    out->uv_offsets = s->uv_offsets.empty() ? nullptr : s->uv_offsets.data();
+    out->uv_offset_count = static_cast<uint32_t>(s->uv_offsets.size());
+    out->texture_writes = s->texture_writes.empty() ? nullptr : s->texture_writes.data();
+    out->texture_write_count = static_cast<uint32_t>(s->texture_writes.size());
+    return 1;
 }
 
 extern "C" void preburst_models_shaped(const void* root, const void* const samples[3], const float weights[3],
@@ -783,6 +901,9 @@ extern "C" int preburst_models_bind_compiled(const void* root, uint32_t walk, co
     desc.user = kept.get();
     if (sl_ninja_bindings_bind(s.table, &desc, nullptr) != SL_OK)
         return 0;
+    for (uint32_t i = 0; i < count; ++i)
+        s.compiled.insert(static_cast<uintptr_t>(nodes[i].model));
+    s.plists.clear();
     take_from_idle(s, *kept);
     ++kept->refs;
     return 1;

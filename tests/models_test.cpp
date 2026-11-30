@@ -422,8 +422,9 @@ void check_skin(const std::string& path, const ModelStore& store, SkinTotals& to
 }
 
 // The bytes of a Ginja model that are not its layouts' (sl_ninja_model_write's layout, kits/ninja): what a load that
-// takes the layouts from the package's host bytes would keep of it. Its header is 32 bytes and its counts 25 words
-// (compile version 3).
+// takes the layouts from the package's host bytes would keep of it. Its header is 32 bytes and its counts 25 words;
+// then come its nodes, snapshots, three lists of visits, the visits' sections, its sections, the nodes' coordinate
+// arrays and the arrays' count (compile version 4).
 uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
     ok = false;
     size_t at = 32 + 100;
@@ -434,7 +435,10 @@ uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
         at += 4 + n * each;
         return at <= b.size();
     };
-    if (!count(72) || !count(136) || !count(20) || !count(20) || !count(20) || !count(4) || !count(20))
+    if (!count(72) || !count(168) || !count(24) || !count(24) || !count(24) || !count(4) || !count(20) || !count(8))
+        return 0;
+    at += 4;
+    if (at > b.size())
         return 0;
     ok = true;
     return at;

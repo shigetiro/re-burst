@@ -21,12 +21,12 @@
 // scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and
 // view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp): chunk_one_call_per_tree,
-// chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_no_cpu_vertices and chunk_shape_blend
-// (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4,
-// ginja_lists_mask, ginja_ids_stable, ginja_lights_fog and ginja_radar_view (preburst_ginja_*); the lights and the fog
-// the draws on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and fog_from_scene
-// (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages, strip_ids_stable and
-// strip_hash (preburst_strip_*).
+// chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_no_cpu_vertices, chunk_shape_blend and
+// chunk_written_values (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view and
+// ginja_written_values (preburst_ginja_*); the lights and the fog the draws on the kits take (tests/game_lights.cpp):
+// light_world_space, light_spot_attn_kept and fog_from_scene (preburst_*); and the game's 3D strips
+// (tests/game_strip.cpp): strip_families, strip_two_stages, strip_ids_stable and strip_hash (preburst_strip_*).
 #include "types.h"
 
 #include <cstdio>
@@ -69,12 +69,14 @@ int preburst_check_chunk_nested_draw();
 int preburst_check_chunk_ids_stable();
 int preburst_check_chunk_no_cpu_vertices();
 int preburst_check_chunk_shape_blend();
+int preburst_check_chunk_written_values();
 int preburst_check_ginja_queue_one_call();
 int preburst_check_ginja_texture_matrix4();
 int preburst_check_ginja_lists_mask();
 int preburst_check_ginja_ids_stable();
 int preburst_check_ginja_lights_fog();
 int preburst_check_ginja_radar_view();
+int preburst_check_ginja_written_values();
 int preburst_check_light_world_space();
 int preburst_check_light_spot_attn_kept();
 int preburst_check_fog_from_scene();
@@ -134,12 +136,14 @@ int main(int argc, char** argv) {
         {"chunk_ids_stable", preburst_check_chunk_ids_stable},
         {"chunk_no_cpu_vertices", preburst_check_chunk_no_cpu_vertices},
         {"chunk_shape_blend", preburst_check_chunk_shape_blend},
+        {"chunk_written_values", preburst_check_chunk_written_values},
         {"ginja_queue_one_call", preburst_check_ginja_queue_one_call},
         {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
         {"ginja_lists_mask", preburst_check_ginja_lists_mask},
         {"ginja_ids_stable", preburst_check_ginja_ids_stable},
         {"ginja_lights_fog", preburst_check_ginja_lights_fog},
         {"ginja_radar_view", preburst_check_ginja_radar_view},
+        {"ginja_written_values", preburst_check_ginja_written_values},
         {"light_world_space", preburst_check_light_world_space},
         {"light_spot_attn_kept", preburst_check_light_spot_attn_kept},
         {"fog_from_scene", preburst_check_fog_from_scene},

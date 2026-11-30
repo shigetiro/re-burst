@@ -12,12 +12,14 @@
 // The draws' ids are the binding's owner (preburst_models_owner) with a count of its draws in the frame, so the same
 // scene draws with the same ids from frame to frame, and a second draw of a tree in a frame has one of its own.
 //
-// A tree the game blends draws its morph at the blend's weights (preburst_models_shape, step 17g). What the kit does
-// not draw yet takes the game's own path: a shape motion's draw (step 17g) and a tree with a model the game writes
-// (preburst_models_written), the whole tree, as one model's cached polygon lists are drawn by another's, both on GX's
-// stubs, counted. A tree nothing bound draws nothing, and each of its leaves counts as unbound. Each chunk draw takes
-// the game's lights, channel colors and fog as GX holds them when it closes, and its binding's class (seam/lights.c,
-// seam/models.cpp; step 17f). The game's thread, one draw at a time.
+// A tree the game blends draws its morph at the blend's weights (preburst_models_shape, step 17g), and a tree with a
+// model the game writes draws with the values written (preburst_models_tree_values): the scrolls' sums as the kit's
+// sl_ninja_uv_offset, a Ginja record's texture and wraps as its sl_ninja_texture_write, taken when the draw closes,
+// as the console's draw reads the bytes then. What the kit does not draw yet takes the game's own path, on GX's
+// stubs, counted: a shape motion's draw (step 17g), and a blended tree with no morph, the whole tree, as one model's
+// cached polygon lists are drawn by another's. A tree nothing bound draws nothing, and each of its leaves counts as
+// unbound. Each chunk draw takes the game's lights, channel colors and fog as GX holds them when it closes, and its
+// binding's class (seam/lights.c, seam/models.cpp; step 17f). The game's thread, one draw at a time.
 //
 // The Ginja draws (step 17e; preburst_seam.h, The Ginja draws) are the block at the end, on the same stack, ids, kit
 // draw and counts: their leaves are Ginja's queue and draw_ginja_model_lists, their close is their entry point's, and
@@ -58,7 +60,8 @@ constexpr uint32_t chunk_flags = SL_NINJA_DRAW_ALPHA | SL_NINJA_DRAW_MATERIAL_CO
                                  SL_NINJA_DRAW_ENVIRONMENT | SL_NINJA_DRAW_ALPHA_REFERENCE_ZERO |
                                  SL_NINJA_DRAW_CMPR_ALPHA_FLAG | SL_NINJA_DRAW_BLEND_DEPTH;
 
-// The kinds of an open draw beside its walk: a tree nothing bound, and a bound tree with a model the game writes.
+// The kinds of an open draw beside its walk: a tree nothing bound, and a bound tree on the game's own path, which is a
+// blended tree with no morph (preburst_models_shape).
 enum : int32_t { kind_unbound = -1, kind_written = -2 };
 
 // A run of a draw's leaves in one state: one kit call.
@@ -189,6 +192,9 @@ void record(Open& o) {
     const uint64_t owner = preburst_models_owner(o.binding);
     preburst_draw_lighting lit;
     preburst_lighting_for_draw(view, &lit);
+    // What the game wrote to the tree's models, as it stands now: the console's draw reads the bytes here.
+    preburst_models_values written{};
+    const bool valued = preburst_models_tree_values(o.binding, &written) != 0;
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const Segment& seg = o.segments[s];
         fill_textures(seg.state.textures);
@@ -223,6 +229,9 @@ void record(Open& o) {
         desc.morph = o.morph;
         desc.morph_weights = o.morph != nullptr ? o.weights : nullptr;
         desc.morph_weight_count = o.morph != nullptr ? 3u : 0u;
+        desc.uv_offsets = written.uv_offsets;
+        desc.uv_offset_count = written.uv_offset_count;
+        counts.value_draws += valued;
         sl_ninja_chunk_result result{};
         const sl_result r = sl_ninja_draw_chunk(draw, frame, shown, o.binding->model, &desc, &result);
         counts.calls++;
@@ -272,16 +281,9 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
         return;
     }
     counts.bound_trees++;
-    // A tree with a model the game writes takes the game's path whole: one model's polygon lists cached by
-    // NJD_CB_CP are drawn by another's NJD_CB_DP (dispatch_chunk_polygon_list), which a leaf on the kit never caches.
-    if (preburst_models_tree_written(o.binding)) {
-        o.kind = kind_written;
-        o.binding = nullptr;
-        counts.written_trees++;
-        return;
-    }
     // A tree the game blends draws its morph at the blend's weights; one whose walk has no morph takes the game's
-    // path as a written tree's.
+    // path whole: one model's polygon lists cached by NJD_CB_CP are drawn by another's NJD_CB_DP
+    // (dispatch_chunk_polygon_list), which a leaf on the kit never caches.
     const int shaped = preburst_models_shape(o.binding, &o.morph, o.weights);
     if (shaped < 0) {
         o.kind = kind_written;
@@ -452,7 +454,8 @@ extern "C" void preburst_chunk_print(void) {
                 " repeats %" PRIu64 " written_draws %" PRIu64 " shape_draws %" PRIu64 "\n",
                 c.trees, c.bound_trees, c.unbound_trees, c.shape_trees, c.written_trees, c.nested, c.leaves, c.nodes,
                 c.unbound_draws, c.repeats, c.written_draws, c.shape_draws);
-    std::printf("preburst_chunk: shaped %" PRIu64 " shape_misses %" PRIu64 "\n", c.shaped_trees, c.shape_misses);
+    std::printf("preburst_chunk: shaped %" PRIu64 " shape_misses %" PRIu64 " value_draws %" PRIu64 "\n", c.shaped_trees,
+                c.shape_misses, c.value_draws);
     std::printf("preburst_chunk: calls %" PRIu64 " failures %" PRIu64 " sections %" PRIu64 " hidden_sections %" PRIu64
                 " passed_over %" PRIu64 " missing_textures %" PRIu64 " path_changes %" PRIu64 " extra_stages %" PRIu64
                 " cpu_vertices %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64
@@ -462,18 +465,18 @@ extern "C" void preburst_chunk_print(void) {
                 c.pose_draws);
     uint64_t ignored = 0;
     (void)preburst_gx_texture_matrices(&ignored);
-    std::printf(
-        "preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " written %" PRIu64 " nested %" PRIu64
-        " leaves %" PRIu64 " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64
-        " written_draws %" PRIu64 " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64
-        " sections %" PRIu64 " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64
-        " extra_stages %" PRIu64 " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64
-        " no_view %" PRIu64 " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 "\n",
-        c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_written_trees, c.ginja_nested,
-        c.ginja_leaves, c.ginja_queued, c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_written_draws,
-        c.ginja_flushes, c.ginja_calls, c.ginja_failures, c.ginja_no_lists, c.ginja_sections, c.ginja_hidden_sections,
-        c.ginja_passed_over, c.ginja_missing_textures, c.ginja_extra_stages, c.ginja_logic_blends, c.ginja_hidden_nodes,
-        c.ginja_gx_calls, c.ginja_no_view, c.ginja_texgen_fixed, ignored);
+    std::printf("preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64
+                " leaves %" PRIu64 " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64
+                " value_draws %" PRIu64 " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64
+                " sections %" PRIu64 " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64
+                " extra_stages %" PRIu64 " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64
+                " no_view %" PRIu64 " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 "\n",
+                c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_nested, c.ginja_leaves,
+                c.ginja_queued, c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_value_draws,
+                c.ginja_flushes, c.ginja_calls, c.ginja_failures, c.ginja_no_lists, c.ginja_sections,
+                c.ginja_hidden_sections, c.ginja_passed_over, c.ginja_missing_textures, c.ginja_extra_stages,
+                c.ginja_logic_blends, c.ginja_hidden_nodes, c.ginja_gx_calls, c.ginja_no_view, c.ginja_texgen_fixed,
+                ignored);
     std::fflush(stdout);
 }
 
@@ -662,6 +665,9 @@ void record_ginja(Open& o) {
     // (set_ginja_channel_ctrl), and both channels' colors are GX's. A close whose runs draw no list takes none.
     preburst_draw_lighting lit;
     bool lit_taken = false;
+    // What the game wrote to the tree's models, as it stands now: the console's draw reads the bytes here.
+    preburst_models_values written{};
+    const bool valued = preburst_models_tree_values(o.binding, &written) != 0;
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const GinjaSegment& seg = o.ginja_segments[s];
         const uint32_t lists =
@@ -678,6 +684,14 @@ void record_ginja(Open& o) {
         desc.start = ginja_start(seg.state.textures);
         const uint32_t texture_count =
             fill_ginja_textures(seg.state.textures, o.binding->model, desc.start.texture, ginja_filled);
+        // A texture the game's write bound is one the model's records need not name.
+        for (uint32_t w = 0; w < written.texture_write_count; ++w) {
+            const sl_ninja_texture_write& x = written.texture_writes[w];
+            if ((x.flags & SL_NINJA_TEXTURE_WRITE_INDEX) != 0 && x.texture < texture_count) {
+                fill_texture(seg.state.textures, x.texture, ginja_textures[x.texture]);
+                ginja_filled.push_back(x.texture);
+            }
+        }
         desc.matrices = o.matrices.data();
         desc.matrix_count = o.node_count;
         desc.view = view;
@@ -705,6 +719,11 @@ void record_ginja(Open& o) {
         desc.drawn_nodes = seg.drawn.data();
         desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;
+        desc.uv_offsets = written.uv_offsets;
+        desc.uv_offset_count = written.uv_offset_count;
+        desc.texture_writes = written.texture_writes;
+        desc.texture_write_count = written.texture_write_count;
+        counts.ginja_value_draws += valued;
         sl_ninja_ginja_result result{};
         const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);
         for (const uint32_t index : ginja_filled)
@@ -765,52 +784,36 @@ extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float 
         return;
     }
     counts.ginja_bound_trees++;
-    // A tree with a model the game writes takes the game's path whole, as the chunk draws' does (step 17g).
-    if (preburst_models_tree_written(o.binding)) {
-        o.kind = kind_written;
-        o.binding = nullptr;
-        counts.ginja_written_trees++;
-        return;
-    }
     o.node_count = sl_ninja_model_nodes(o.binding->model, &o.nodes);
     o.matrices.resize(o.node_count);
     o.drawn.assign((o.node_count + 31) / 32, 0u);
 }
 
-extern "C" int preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
-                                   int32_t queued) {
+extern "C" void preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
+                                    int32_t queued) {
     // A node with no model is not drawn by the walks; the queue's NULL would read address 0: nothing is drawn.
     if (model == nullptr)
-        return 1;
+        return;
     if (depth == 0 || !stack[depth - 1].ginja) {
         // A Ginja leaf outside a Ginja entry point's walk: no draw is open to take it.
         preburst_models_unbound(model, 1);
         counts.ginja_unbound_draws++;
-        return 1;
+        return;
     }
     Open& o = stack[depth - 1];
-    if (o.kind == kind_written) {
-        // The game's path: its queue's draw of the models reaches draw_ginja_model_lists, counted at the queue.
-        if ((queued != 0) == o.queued) {
-            counts.ginja_leaves++;
-            counts.ginja_queued += queued != 0;
-            counts.ginja_written_draws++;
-        }
-        return 0;
-    }
     counts.ginja_leaves++;
     counts.ginja_queued += queued != 0;
     if (o.kind == kind_unbound) {
         preburst_models_unbound(model, 1);
         counts.ginja_unbound_draws++;
-        return 1;
+        return;
     }
     uint32_t first = 0;
     const uint32_t found = sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
     if (found == 0) {
         preburst_models_unbound(model, 1);
         counts.ginja_unbound_draws++;
-        return 1;
+        return;
     }
     // The first of the model's nodes not drawn yet at or after the last drawn, else the first not drawn.
     uint32_t index = UINT32_MAX, earlier = UINT32_MAX;
@@ -829,7 +832,7 @@ extern "C" int preburst_ginja_leaf(const void* model, const float matrix[3][4], 
         index = earlier;
     if (index == UINT32_MAX) {
         counts.ginja_repeats++;
-        return 1;
+        return;
     }
     set_bit(o.drawn, index);
     o.matrices[index] = to_mat(matrix);
@@ -840,19 +843,15 @@ extern "C" int preburst_ginja_leaf(const void* model, const float matrix[3][4], 
     o.pending.push_back(index);
     if (queued == 0 || o.pending.size() == queue_size)
         ginja_assign(o, *state);
-    return 1;
 }
 
-extern "C" int preburst_ginja_flush(const preburst_ginja_state* state) {
+extern "C" void preburst_ginja_flush(const preburst_ginja_state* state) {
     if (depth == 0 || !stack[depth - 1].ginja)
-        return 0;
+        return;
     Open& o = stack[depth - 1];
-    if (o.kind == kind_written)
-        return 0;
     counts.ginja_flushes++;
     if (!o.pending.empty())
         ginja_assign(o, *state);
-    return 1;
 }
 
 extern "C" void preburst_ginja_close(void) {

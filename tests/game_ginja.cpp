@@ -6,7 +6,8 @@
 // game's host structures, NJS_OBJECTs whose Ginja models are poisoned bytes, bound to the compile by
 // preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
 // check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog and ginja_radar_view (preburst_ginja_*).
+// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view and
+// ginja_written_values (preburst_ginja_*).
 #include "types.h"
 #include "pso/camera/RadarMapViewState.h"
 #include "pso/camera/TCameraCtrl.h"
@@ -15,7 +16,9 @@
 #include "pso/render/ChunkModelDraw.h"
 #include "pso/render/GinjaMaterial.h"
 #include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaMaterialTextureSlot.h"
 #include "pso/render/GinjaModel.h"
+#include "pso/render/GinjaUvScroll.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
 #include "pso/render/SceneFog.h"
@@ -42,6 +45,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <vector>
 
@@ -108,6 +112,8 @@ constexpr uint32_t direct_pos = 0x4, direct_nrm = 0x10;
 constexpr uint32_t untextured_counts = 0x10101, textured_counts = 0x10111, lit_counts = 0x10001;
 constexpr uint32_t pass_colour = 0x884, modulate = 0x004, texture0 = 0x50000, blend_add = 0x6100;
 constexpr uint32_t normal_through_matrix4 = 0x1014;
+// Coordinates 0 of S16 with 8 fraction bits, read by an 8-bit index, through GX_IDENTITY.
+constexpr uint32_t tex0_s16_8 = 0x51308, index8_tex0 = 0x800, texcoord0 = 0x104A;
 
 struct GinjaParam {
     uint32_t kind, value;
@@ -145,6 +151,21 @@ void triangle(Image& im, Rec& r, bool normals) {
     r.size = im.at() - r.list;
 }
 
+// A display list of one triangle at z = -5 whose coordinates 0 are entries 0, 1 and 2 of their array.
+void indexed_triangle(Image& im, Rec& r) {
+    im.pad32();
+    r.list = im.at();
+    im.b.push_back(static_cast<uint8_t>(GX_TRIANGLES));
+    im.u16(3);
+    const float points[3][3] = {{0, 0, -5}, {1, 0, -5}, {0, 1, -5}};
+    for (uint8_t k = 0; k < 3; ++k) {
+        im.f32(points[k][0]), im.f32(points[k][1]), im.f32(points[k][2]);
+        im.b.push_back(k);
+    }
+    im.pad32();
+    r.size = im.at() - r.list;
+}
+
 uint32_t records(Image& im, const std::vector<Rec>& rs) {
     if (rs.empty())
         return 0;
@@ -161,14 +182,53 @@ uint32_t records(Image& im, const std::vector<Rec>& rs) {
 
 // What a node's model draws: an unlit triangle; a textured triangle whose coordinates are its normal through texture
 // matrix 4; an unlit triangle in the primary list and a blended one in the secondary; or a lit triangle with normals,
-// its ambient and material colors from the registers.
-enum class Body { none, plain, environment, two_lists, lit };
+// its ambient and material colors from the registers; or a textured triangle whose coordinates are its corners', 256 a
+// texture, in an array of 16-bit pairs its list reads by index.
+enum class Body { none, plain, environment, two_lists, lit, indexed };
 
-// A Ginja model's header: no vertex arrays (the lists' attributes are direct), its records and their counts.
-uint32_t ginja_model(Image& im, Body body) {
+// An indexed model's bytes as the game's writes leave them on the console: the word of its record's texture
+// parameter (0 is texture 0, clamped both ways) and the sum of the steps on its array's coordinates.
+struct Written {
+    uint32_t texture = 0;
+    int16_t s = 0, t = 0;
+};
+
+// A Ginja model's header: its vertex arrays (none where the lists' attributes are direct), its records and their
+// counts.
+uint32_t ginja_model(Image& im, Body body, const Written& written = {}) {
     std::vector<Rec> primary, secondary;
     Rec r;
-    if (body == Body::environment) {
+    uint32_t arrays = 0;
+    if (body == Body::indexed) {
+        im.align();
+        const uint32_t uvs = im.at();
+        const int32_t corners[3][2] = {{0, 0}, {256, 0}, {0, 256}};
+        for (const auto& c : corners) {
+            im.u16(static_cast<uint16_t>(c[0] + written.s));
+            im.u16(static_cast<uint16_t>(c[1] + written.t));
+        }
+        // The arrays' list: attribute 5 (coordinates 0), 4 bytes an entry, 3 entries; ended by 0xFF.
+        im.align();
+        arrays = im.at();
+        im.b.push_back(5);
+        im.b.push_back(4);
+        im.u16(3);
+        im.u32(0);
+        im.u32(uvs);
+        im.u32(12);
+        im.b.push_back(0xFF);
+        im.b.insert(im.b.end(), 15, 0);
+        params(im, r,
+               {{k_descriptor, direct_pos | index8_tex0},
+                {k_format, pos_f32},
+                {k_format, tex0_s16_8},
+                {k_counts, textured_counts},
+                {k_texture, written.texture},
+                {k_stage, modulate},
+                {k_texgen, texcoord0}});
+        indexed_triangle(im, r);
+        primary.push_back(r);
+    } else if (body == Body::environment) {
         params(im, r,
                {{k_descriptor, direct_pos | direct_nrm},
                 {k_format, pos_f32},
@@ -214,7 +274,7 @@ uint32_t ginja_model(Image& im, Body body) {
     const uint32_t p = records(im, primary), s = records(im, secondary);
     im.align();
     const uint32_t m = im.at();
-    im.u32(0);
+    im.u32(arrays);
     im.u32(0);
     im.u32(p);
     im.u32(s);
@@ -266,8 +326,9 @@ bool compile(Tree& t, Image& im, uint32_t address, uint32_t flags) {
 }
 
 // Builds and compiles the tree of specs (each node's parent before it), and binds it under the static walk at its
-// host root with the unit hash, unless bind is false.
-bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true) {
+// host root with the unit hash, unless bind is false; node i's indexed model is laid out as written[i] says.
+bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true,
+           const std::vector<Written>& written = {}) {
     const std::vector<Spec> specs(list);
     const size_t n = specs.size();
     Image im;
@@ -302,7 +363,8 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
     }
     for (size_t i = 0; i < n; ++i)
         if (specs[i].body != Body::none)
-            im.set32(t.console_objects[i] + 4, ginja_model(im, specs[i].body));
+            im.set32(t.console_objects[i] + 4,
+                     ginja_model(im, specs[i].body, i < written.size() ? written[i] : Written{}));
 
     // The game's structures: the same tree, its models' bytes poisoned.
     t.objects.assign(n, NJS_OBJECT{});
@@ -454,31 +516,34 @@ bool two_nodes(Tree& t, uint64_t hash) {
     return build(t, {{0x7, {0, 0, 0}, one, -1, Body::plain}, {0x16, {0, 0, 3}, one, 0, Body::plain}}, hash);
 }
 
-// A texture the game loaded: 4 x 4 texels of RGBA8, white, in a list of one, the current render context's.
+// Textures the game loaded: 4 x 4 texels of RGBA8, the first white and the second not, so that a draw's capture tells
+// them apart, in a list of count (one, or two), the current render context's.
 struct GameTexture {
-    u32 pixels[16];
-    GinjaSurfaceState surface{};
-    GinjaTextureState state{};
-    NJS_TEXNAME name{};
+    u32 pixels[2][16];
+    GinjaSurfaceState surface[2]{};
+    GinjaTextureState state[2]{};
+    NJS_TEXNAME name[2]{};
     NJS_TEXLIST list{};
     GinjaSceneState context{};
     GinjaSceneState* saved = nullptr;
 
-    GameTexture() {
-        for (u32& p : pixels)
-            p = 0xFFFFFFFFu;
-        surface.id = 1;
-        surface.header.format = GX_TF_RGBA8;
-        surface.header.width = 4;
-        surface.header.height = 4;
-        surface.header.size = sizeof pixels;
-        surface.header.pixels = pixels;
-        surface.ref_count = 1;
-        state.surface = &surface;
-        state.ref_count = 1;
-        name.texture = &state;
-        list.textures = &name;
-        list.nbTexture = 1;
+    explicit GameTexture(u32 count = 1) {
+        for (u32 i = 0; i < 2; ++i) {
+            for (u32& p : pixels[i])
+                p = i == 0 ? 0xFFFFFFFFu : 0xFF8040FFu;
+            surface[i].id = 1 + i;
+            surface[i].header.format = GX_TF_RGBA8;
+            surface[i].header.width = 4;
+            surface[i].header.height = 4;
+            surface[i].header.size = sizeof pixels[i];
+            surface[i].header.pixels = pixels[i];
+            surface[i].ref_count = 1;
+            state[i].surface = &surface[i];
+            state[i].ref_count = 1;
+            name[i].texture = &state[i];
+        }
+        list.textures = name;
+        list.nbTexture = count;
         context.textures = &list;
         saved = current_render_context;
         current_render_context = &context;
@@ -505,6 +570,34 @@ bool coordinates(const sl_capture* c, uint32_t i, float s, float t) {
         }
     }
     return seen != 0;
+}
+
+// The capture of a frame of the tree at root drawn alone.
+sl_capture* capture_of(Tree& t) {
+    draw_ginja_object(t.root());
+    end_frame();
+    return sl_capture_take();
+}
+
+// Whether two captures draw the same triangles with the same textures, samplers and coordinates; destroys them.
+// quiet: a difference is expected, and not printed.
+bool same_capture(sl_capture* a, sl_capture* b, bool quiet = false) {
+    sl_capture_tolerance tolerance{1e-5f, 1e-5f, 0, 1e-6f, 0};
+    sl_capture_difference d{};
+    const bool same =
+        a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
+    if (!same && !quiet && a != nullptr && b != nullptr)
+        std::printf("game_ginja.cpp: the captures differ at triangle %u vertex %u, field %d\n", d.triangle, d.vertex,
+                    static_cast<int>(d.field));
+    sl_capture_destroy(a);
+    sl_capture_destroy(b);
+    return same;
+}
+
+preburst_models_counts model_counts() {
+    preburst_models_counts c{};
+    preburst_models_get_counts(&c);
+    return c;
 }
 
 bool rows_are(const float (*m)[4], std::initializer_list<std::initializer_list<float>> rows) {
@@ -945,4 +1038,95 @@ int preburst_check_ginja_radar_view() {
                     "draws before and after it in the whole screen's\n");
     }
     return finish("ginja_radar_view", {&t});
+}
+
+// The game's writes into a Ginja model (scroll_ginja_mesh_uvs and set_ginja_model_texture_slot, step 17g) are values
+// its draws hand the kit: the tree draws as the bytes the console's writes leave draw when compiled, its array's
+// coordinates stepped, its record's wraps set to repeat and its texture changed, by one kit call, with no byte of
+// the model read by the draw and none of its coordinates or wraps written. A scroll of a texture the records lack
+// gives nothing, a slot the parameters hold gives nothing, and a free over the model forgets its values.
+int preburst_check_ginja_written_values() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture(2);
+    const P one = {1, 1, 1};
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, one, -1, Body::indexed},
+                                               {0x16, {0, 0, 3}, one, 0, Body::indexed}};
+    Tree tree, plain, stepped, repeated, slotted;
+    if (build(tree, specs, 0x17C0001) && build(plain, specs, 0x17C0002) &&
+        build(stepped, specs, 0x17C0003, true, {{0, 64, -128}}) &&
+        build(repeated, specs, 0x17C0004, true, {{texture0, 96, -128}}) &&
+        build(slotted, specs, 0x17C0005, true, {{texture0 | 1u, 96, -128}})) {
+        // The game's record of the first node's model, which its writers test and write: one texture parameter,
+        // texture 0. The model's arrays stay poison: no writer here reads or steps them.
+        GinjaParameter parameter{};
+        parameter.kind = 8;
+        GinjaDrawRecord record{};
+        record.parameters = &parameter;
+        record.parameter_count = 1;
+        const auto with_record = [&](const std::function<void(GinjaModel*)>& write) {
+            GinjaModel& m = tree.models[0];
+            m.primary = &record;
+            m.secondary = nullptr;
+            write(&m);
+            std::memset(static_cast<void*>(tree.models.data()), poison, tree.models.size() * sizeof(GinjaModel));
+        };
+
+        preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before = counts();
+        CHECK(same_capture(capture_of(tree), capture_of(plain)));
+        preburst_chunk_counts after = counts();
+        CHECK(D(ginja_value_draws) == 0);
+
+        // A scroll of a texture the record lacks gives nothing.
+        with_record([](GinjaModel* m) { scroll_ginja_mesh_uvs(m, 64, -128, 3, 1); });
+        CHECK(model_counts().written == mb.written);
+
+        // A scroll without the rewrite: the first node's coordinates move by (64, -128) of 256, its wraps stay.
+        with_record([](GinjaModel* m) { scroll_ginja_mesh_uvs(m, 64, -128, 0, 0); });
+        CHECK(model_counts().written - mb.written == 1);
+        before = counts();
+        sl_capture* drawn = capture_of(tree);
+        after = counts();
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_value_draws) == 1);
+        CHECK(D(ginja_gx_calls) == 0);
+        CHECK(D(ginja_failures) == 0);
+        CHECK(D(ginja_unbound_draws) == 0);
+        CHECK(same_capture(drawn, capture_of(stepped)));
+        CHECK(!same_capture(capture_of(tree), capture_of(plain), true));
+
+        // A second with the rewrite: the steps sum, and the record's wraps repeat.
+        with_record([](GinjaModel* m) { scroll_ginja_mesh_uvs(m, 32, 0, 0, 1); });
+        CHECK(same_capture(capture_of(tree), capture_of(repeated)));
+        CHECK(parameter.value == 0);
+
+        // The slot: the record's texture is the list's second. The game's own write of the parameter stays, as the
+        // game reads it back; a slot the parameter holds gives nothing more.
+        with_record([](GinjaModel* m) { set_ginja_model_texture_slot(m, 1); });
+        CHECK((parameter.value & 0x1FFFu) == 1);
+        before = counts();
+        drawn = capture_of(tree);
+        after = counts();
+        CHECK(D(ginja_value_draws) == 1);
+        CHECK(D(ginja_missing_textures) == 0);
+        CHECK(same_capture(drawn, capture_of(slotted)));
+        CHECK(!same_capture(capture_of(tree), capture_of(repeated), true));
+        with_record([](GinjaModel* m) { set_ginja_model_texture_slot(m, 1); });
+        CHECK(same_capture(capture_of(tree), capture_of(slotted)));
+        CHECK(model_counts().written - mb.written == 1);
+
+        // A free over the model forgets its values: the tree draws as bound.
+        preburst_models_free(tree.model(0), sizeof(GinjaModel));
+        CHECK(model_counts().written == mb.written);
+        before = counts();
+        CHECK(same_capture(capture_of(tree), capture_of(plain)));
+        after = counts();
+        CHECK(D(ginja_value_draws) == 0);
+        std::printf("preburst_ginja_written_values: 2 scrolls and a slot of 1 model, %" PRIu64
+                    " draws given its values, %" PRIu64 " GX calls\n",
+                    counts().ginja_value_draws, counts().ginja_gx_calls);
+    }
+    return finish("ginja_written_values", {&tree, &plain, &stepped, &repeated, &slotted});
 }

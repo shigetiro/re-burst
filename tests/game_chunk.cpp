@@ -5,14 +5,17 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable, chunk_no_cpu_vertices and chunk_shape_blend (preburst_chunk_*).
+// chunk_ids_stable, chunk_no_cpu_vertices, chunk_shape_blend and chunk_written_values (preburst_chunk_*).
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
+#include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaUvScroll.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
 #include "pso/system/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
+#include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 
 #include "preburst_seam.h"
@@ -119,6 +122,19 @@ void strip(Image& im, uint32_t flags, std::initializer_list<int16_t> run) {
     for (int16_t s : run)
         im.u16(static_cast<uint16_t>(s));
 }
+// A texture chunk of texture 0 with the clamps of bits (0x2000 in s, 0x1000 in t), then a 0x41 strip chunk of one run:
+// each vertex its index and its coordinates in 256ths.
+void textured_strip(Image& im, uint32_t bits, std::initializer_list<std::array<int16_t, 3>> run) {
+    im.u16(0x08u | bits);
+    im.u16(0);
+    im.u16(0x41u | 0x01u << 8);
+    im.u16(1u + 1u + 3u * static_cast<uint32_t>(run.size()));
+    im.u16(1);
+    im.u16(static_cast<uint16_t>(run.size()));
+    for (const auto& v : run)
+        for (int16_t s : v)
+            im.u16(static_cast<uint16_t>(s));
+}
 void polygons_end(Image& im) {
     im.u16(0x00FF);
     im.align();
@@ -126,8 +142,9 @@ void polygons_end(Image& im) {
 
 // --- The fixtures -------------------------------------------------------------------------------------------------
 
-// What a node's model holds: a square, unlit; or the two halves of a triangle whose vertices two nodes weigh.
-enum class Body { none, square, weights_root, weights_child };
+// What a node's model holds: a square, unlit; the two halves of a triangle whose vertices two nodes weigh; or a square
+// with texture 0 clamped both ways, its coordinates its corners'.
+enum class Body { none, square, weights_root, weights_child, textured };
 
 struct Spec {
     uint32_t flags; // evalflags
@@ -155,9 +172,18 @@ struct Tree {
 // Where a square's corner at p of node i lies: at p, unless a tree is built otherwise.
 using Place = std::function<P(size_t i, P p)>;
 
+// The list of node `node`'s textured square as scroll_chunk_plist_uvs leaves it on the console after steps that sum to
+// (s, t): its texture chunk's clamps cleared, and its strip's coordinates stepped. No node's for node -1.
+struct Scrolled {
+    int32_t node = -1;
+    int16_t s = 0, t = 0;
+};
+
 // Builds and compiles the tree of specs (each node's parent before it), and binds it under the static walk at its
-// host root with the unit hash, unless bind is false; place moves its squares' corners.
-bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true, const Place& place = {}) {
+// host root with the unit hash, unless bind is false; place moves its squares' corners, and scrolled's node has its
+// list as the console's scroll leaves it.
+bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true, const Place& place = {},
+           const Scrolled& scrolled = {}) {
     const std::vector<Spec> specs(list);
     const size_t n = specs.size();
     Image im;
@@ -201,7 +227,7 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
         const uint32_t v = im.at();
         const float z = static_cast<float>(i);
         const auto at = [&](P p) { return place ? place(i, p) : p; };
-        if (body == Body::square)
+        if (body == Body::square || body == Body::textured)
             vertices_29(im, {at({0, 0, z}), at({1, 0, z}), at({0, 1, z}), at({1, 1, z})});
         else if (body == Body::weights_root)
             vertices_2c(im, 0, {{{2, 0, 0}, 128, 0}, {{2, 1, 0}, 64, 1}, {{2, 2, 0}, 256, 2}});
@@ -216,6 +242,14 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
         } else if (body == Body::weights_child) {
             p = im.at();
             strip(im, 0, {0, 1, 2});
+            polygons_end(im);
+        } else if (body == Body::textured) {
+            p = im.at();
+            const bool written = scrolled.node == static_cast<int32_t>(i);
+            const auto u = [&](int32_t x) { return static_cast<int16_t>(x + (written ? scrolled.s : 0)); };
+            const auto v = [&](int32_t y) { return static_cast<int16_t>(y + (written ? scrolled.t : 0)); };
+            textured_strip(im, written ? 0u : 0x3000u,
+                           {{0, u(0), v(0)}, {1, u(256), v(0)}, {2, u(0), v(256)}, {3, u(256), v(256)}});
             polygons_end(im);
         }
         im.set32(m, v);
@@ -610,6 +644,40 @@ preburst_models_counts model_counts() {
     return c;
 }
 
+// A texture the game loaded: 4 x 4 texels of RGBA8, white, in a list of one, the current render context's.
+struct GameTexture {
+    u32 pixels[16];
+    GinjaSurfaceState surface{};
+    GinjaTextureState state{};
+    NJS_TEXNAME name{};
+    NJS_TEXLIST list{};
+    GinjaSceneState context{};
+    GinjaSceneState* saved = nullptr;
+
+    GameTexture() {
+        for (u32& p : pixels)
+            p = 0xFFFFFFFFu;
+        surface.id = 1;
+        surface.header.format = GX_TF_RGBA8;
+        surface.header.width = 4;
+        surface.header.height = 4;
+        surface.header.size = sizeof pixels;
+        surface.header.pixels = pixels;
+        surface.ref_count = 1;
+        state.surface = &surface;
+        state.ref_count = 1;
+        name.texture = &state;
+        list.textures = &name;
+        list.nbTexture = 1;
+        context.textures = &list;
+        saved = current_render_context;
+        current_render_context = &context;
+    }
+    ~GameTexture() { current_render_context = saved; }
+    GameTexture(const GameTexture&) = delete;
+    GameTexture& operator=(const GameTexture&) = delete;
+};
+
 // The game's blend of the three samples' corners at the weights, as blend_shape_chunk_vertices sums them.
 P blended(const std::array<P, 3>& s, const float (&w)[3]) {
     return {w[2] * s[2].x + (w[0] * s[0].x + w[1] * s[1].x), w[2] * s[2].y + (w[0] * s[0].y + w[1] * s[1].y),
@@ -741,4 +809,85 @@ int preburst_check_chunk_shape_blend() {
     }
     return finish("chunk_shape_blend",
                   {&tree, &a, &b, &c, &all, &second, &other, &unbound_sample, &alone, &sample_alone});
+}
+
+// The game's scroll of a chunk list's coordinates (scroll_chunk_plist_uvs, step 17g) is a value its model's draws hand
+// the kit: the tree draws as the bytes the console's write leaves draw when compiled, the clamps of the scrolled
+// texture cleared and its strip's coordinates stepped, by one kit call, with no model byte read or written and none
+// of the list's. The steps sum, each its remainder of 256 as the game takes it; the scroll of a list no bound model
+// has is counted and moves nothing; and a free over the model forgets its values.
+int preburst_check_chunk_written_values() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture;
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::textured},
+                                               {0x16, {0, 0, 3}, 0, Body::textured}};
+    Tree tree, plain, once, twice;
+    if (build(tree, specs, 0x17B0001) && build(plain, specs, 0x17B0002) &&
+        build(once, specs, 0x17B0003, true, {}, {0, 64, -32}) &&
+        build(twice, specs, 0x17B0004, true, {}, {0, 108, -64})) {
+        // The host's list is never read: it is poison, and stays so. The model's pointer to it is read once, at the
+        // list's first scroll, to find the model whose list it is.
+        s16 list[8], other[8];
+        std::memset(list, poison, sizeof list);
+        std::memset(other, poison, sizeof other);
+        tree.models[0].polygon_list = list;
+
+        preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before = counts();
+        CHECK(same_capture(capture_of(tree), capture_of(plain)));
+        preburst_chunk_counts after = counts();
+        CHECK(D(value_draws) == 0);
+
+        // One scroll: the first node's strip moves by (64, -32) of 256 and its clamps go; the second node's stays.
+        scroll_chunk_plist_uvs(list, 64, -32, 0);
+        std::memset(tree.models.data(), poison, tree.models.size() * sizeof(NJS_CNK_MODEL));
+        preburst_models_counts ma = model_counts();
+        CHECK(ma.written - mb.written == 1);
+        CHECK(ma.unresolved_writes == mb.unresolved_writes);
+        before = counts();
+        sl_capture* drawn = capture_of(tree);
+        after = counts();
+        CHECK(D(calls) == 1);
+        CHECK(D(value_draws) == 1);
+        CHECK(D(written_trees) == 0);
+        CHECK(D(written_draws) == 0);
+        CHECK(D(cpu_vertices) == 0);
+        CHECK(D(gx_calls) == 0);
+        CHECK(D(failures) == 0);
+        CHECK(same_capture(drawn, capture_of(once)));
+        CHECK(!same_capture(capture_of(tree), capture_of(plain), true));
+
+        // A second, of 300 and -288: the game takes their remainders of 256, 44 and -32, and the steps sum.
+        scroll_chunk_plist_uvs(list, 300, -288, 0);
+        CHECK(model_counts().written - mb.written == 1);
+        CHECK(same_capture(capture_of(tree), capture_of(twice)));
+
+        // A texture the list's chunks do not name moves nothing; nor does a list no bound model has, which is counted.
+        scroll_chunk_plist_uvs(list, 16, 16, 5);
+        CHECK(same_capture(capture_of(tree), capture_of(twice)));
+        scroll_chunk_plist_uvs(other, 16, 16, 0);
+        CHECK(model_counts().unresolved_writes - mb.unresolved_writes == 1);
+        CHECK(same_capture(capture_of(tree), capture_of(twice)));
+
+        // Nothing wrote the lists.
+        bool untouched = true;
+        for (size_t i = 0; i < sizeof list; ++i)
+            untouched = untouched && reinterpret_cast<const uint8_t*>(list)[i] == poison &&
+                        reinterpret_cast<const uint8_t*>(other)[i] == poison;
+        CHECK(untouched);
+
+        // A free over the model forgets its values: the tree draws as bound.
+        preburst_models_free(tree.model(0), sizeof(NJS_CNK_MODEL));
+        CHECK(model_counts().written == mb.written);
+        before = counts();
+        CHECK(same_capture(capture_of(tree), capture_of(plain)));
+        after = counts();
+        CHECK(D(value_draws) == 0);
+        std::printf("preburst_chunk_written_values: 3 scrolls of a list, 1 model's values held, %" PRIu64
+                    " draws given them, %" PRIu64 " GX calls\n",
+                    counts().value_draws, counts().gx_calls);
+    }
+    return finish("chunk_written_values", {&tree, &plain, &once, &twice});
 }

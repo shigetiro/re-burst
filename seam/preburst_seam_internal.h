@@ -80,8 +80,19 @@ uint64_t preburst_models_owner(const sl_ninja_binding* binding);
 // relocator loads. 1, or 0 when the bind fails.
 int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninja_model* model,
                                   const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash);
-// Whether a node's model of the binding's tree is marked written (preburst_models_written). Any thread.
-int preburst_models_tree_written(const sl_ninja_binding* binding);
+// The values the game wrote to the models of the binding's tree (preburst_models_plist_scrolled,
+// preburst_models_ginja_scrolled, preburst_models_ginja_slot), as a draw on the kit takes them: one entry a write of a
+// model, by the first node that draws it. They stay until the next call.
+typedef struct preburst_models_values {
+    const sl_ninja_uv_offset* uv_offsets; // NULL for none
+    uint32_t uv_offset_count;
+    const sl_ninja_texture_write* texture_writes; // NULL for none
+    uint32_t texture_write_count;
+} preburst_models_values;
+// The values of the binding's tree into *out: 1, or 0 with *out empty when the game wrote none of its models, which a
+// tree learns without a search while no model is written. A search of the written models, a node, without the lock.
+// The game's thread.
+int preburst_models_tree_values(const sl_ninja_binding* binding, preburst_models_values* out);
 // The morph the binding's tree draws by, and its weights (preburst_models_shaped): 1, with *morph and weights[0..2]
 // set; -1 when the game blended the tree but holds no morph of the binding's walk and model, or the binding is a
 // blended model's alone (SL_NINJA_COMPILE_MODEL), whose draws take the game's path; 0 when the game blended none of

@@ -490,16 +490,24 @@ void preburst_models_free(const void* block, uint32_t size);
 void preburst_models_drawn(const void* model, int32_t ginja);
 // A draw of the model at model that nothing bound, counted, and listed for the report with the block it lies in.
 void preburst_models_unbound(const void* model, int32_t ginja);
-// The game is about to write the model at model: its vertices or its lists (step 17g draws such writes). From then on
-// its tree's draws take the game's own path (preburst_chunk_counts.written_trees), until a load or free over it forgets
-// it. Each override of a function that writes a bound model's bytes calls it before the write.
-void preburst_models_written(const void* model);
-// The game is about to write the polygon list at plist: the model whose list it is, found among the models bound in
-// the block it lies in, is marked written (preburst_models_written); a list no bound model has is counted
-// (preburst_models_counts.unresolved_writes).
-void preburst_models_plist_written(const void* plist);
-// Whether preburst_models_written marked the model at model.
-int preburst_models_is_written(const void* model);
+// The game's writes to a bound model's bytes, kept as values in their place (step 17g): each override of a function
+// that writes a model's draw data calls one of these instead of writing, and every draw of a tree with the model
+// takes the values (sl_ninja_uv_offset, sl_ninja_texture_write): the kit moves the texture coordinates by a texture
+// transform and binds the texture and the wraps written. No model byte is read for it, and a load or free over the
+// model forgets its values. The game's thread.
+//
+// scroll_chunk_plist_uvs added ds and dt to the texture coordinates of the strips that follow the texture chunks of
+// index texture in the polygon list at plist, and cleared those chunks' clamps: the steps are summed, as the
+// console's 16-bit coordinates sum them, for each bound model whose list it is, found once among the models bound in
+// the block the list lies in. A list no bound model has is counted (preburst_models_counts.unresolved_writes).
+void preburst_models_plist_scrolled(const void* plist, int32_t ds, int32_t dt, uint32_t texture);
+// scroll_ginja_mesh_uvs added du and dv to the texture coordinates of the Ginja model at model, and set the wraps of
+// the first record's texture parameters to repeat in the lists of repeat_lists (bit 0 the primary, bit 1 the
+// secondary; 0 without its rewrite).
+void preburst_models_ginja_scrolled(const void* model, int32_t du, int32_t dv, uint32_t repeat_lists);
+// set_ginja_model_texture_slot set the texture index of the first record's texture parameters to slot in the lists
+// of lists (bit 0 the primary, bit 1 the secondary) of the Ginja model at model.
+void preburst_models_ginja_slot(const void* model, uint32_t lists, uint32_t slot);
 // The game blended the models at models[0..count) of the tree at root, each such node's vertex list the sum of the
 // same node's lists of the trees at samples[0..2] by weights[0..2] (blend_creation_proportion_shapes and its
 // blend_shape_chunk_vertices, step 17g): the proportions of the character maker's preview and of each character the
@@ -545,8 +553,8 @@ typedef struct preburst_models_counts {
     uint64_t load_ns;       // nanoseconds in preburst_models_load: hashing, reading, binding
     uint64_t hash_ns;       // of them, hashing
     uint64_t unbound_draws; // draws of a model nothing bound
-    uint64_t written;       // models marked written (preburst_models_written), held
-    uint64_t unresolved_writes; // polygon lists written that no bound model has (preburst_models_plist_written)
+    uint64_t written;       // models the game wrote whose values are held (preburst_models_plist_scrolled and the rest)
+    uint64_t unresolved_writes; // scrolls of a polygon list that no bound model has (preburst_models_plist_scrolled)
     // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
     uint64_t class_bindings[PREBURST_DRAW_CLASSES];
     // The blends' (preburst_models_shaped).
@@ -618,7 +626,7 @@ void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4
 // The leaf's draw of the model at model with the game's matrix and state, and chunk_vertex_cache_flags with the index
 // of chunk_vertex_cache_state (NULL without one), whose saved vertices it keeps as the matrices they were transformed
 // by, and steps as the game's leaf does. Returns 1 when the seam took the draw, 0 when the game's leaf must draw it on
-// its own path: a tree with a model written (preburst_models_written) or a shape motion's.
+// its own path: a blended tree with no morph (preburst_models_shaped) or a shape motion's.
 int preburst_chunk_leaf(const void* model, const float matrix[3][4], const preburst_chunk_state* state,
                         uint32_t cache_flags, int32_t* cache_index);
 // Closes the draw preburst_chunk_open opened last: draws its tree on the kit.
@@ -628,6 +636,10 @@ void preburst_chunk_close(void);
 // for a texture the list does not hold or that is not loaded. seam/texlist.cpp, on the game's types.
 uint32_t preburst_chunk_list_count(const void* list);
 int preburst_chunk_list_texture(const void* list, uint32_t i, preburst_chunk_texture* out);
+// The polygon list of the game's chunk model at model (an NJS_CNK_MODEL*) with room bytes from it on, by the game's
+// own type: NULL where the model does not fit. The models' seam matches a scrolled list against it, once a list
+// (preburst_models_plist_scrolled). seam/texlist.cpp.
+const void* preburst_chunk_model_polygon_list(const void* model, uint64_t room);
 
 // The chunk draws' counts since the start, for the port's report and the tests.
 typedef struct preburst_chunk_counts {
@@ -640,7 +652,7 @@ typedef struct preburst_chunk_counts {
     uint64_t nodes;           // of them, drawn by a node of the binding
     uint64_t unbound_draws;   // of them, of a model no node of the tree's binding has, or of an unbound tree
     uint64_t repeats;         // of them, of a node drawn already in the draw
-    uint64_t written_draws;   // of them, of a tree with a model written (step 17g): the game's path
+    uint64_t written_draws;   // of them, of a blended tree with no morph (shape_misses): the game's path
     uint64_t shape_draws;     // of them, a shape motion's: the game's path
     uint64_t sizing;          // of them, chunk_vertex_cache_flags' sizing pass (& 1), which draws nothing
     uint64_t pose_saves;      // of them, saving a pose (chunk_vertex_cache_flags & 2)
@@ -657,19 +669,17 @@ typedef struct preburst_chunk_counts {
     uint64_t hidden_nodes;  // the nodes of bound draws not drawn
     uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
     uint64_t no_view;       // bound draws with no scene's view to draw in
-    uint64_t written_trees; // draws opened of a bound tree with a model written (step 17g): the game's path whole
+    uint64_t written_trees; // draws opened of a blended tree with no morph (shape_misses): the game's path whole
     // The Ginja draws' (step 17e), on the same stack and kit draw (preburst_ginja_open).
     uint64_t ginja_trees;           // Ginja draws opened
     uint64_t ginja_bound_trees;     // of them, with a binding of their root
     uint64_t ginja_unbound_trees;   // of them, with none: their leaves count unbound and draw nothing
-    uint64_t ginja_written_trees;   // of them, of a bound tree with a model written (step 17g): the game's path whole
     uint64_t ginja_nested;          // Ginja draws opened inside another draw
     uint64_t ginja_leaves;          // Ginja leaf calls inside an open Ginja draw, queued or not
     uint64_t ginja_queued;          // of them, through the queue (queue_model_draw_matrix)
     uint64_t ginja_nodes;           // of them, drawn by a node of the binding
     uint64_t ginja_unbound_draws;   // Ginja leaves of a model no node of the tree's binding has, or of an unbound tree
     uint64_t ginja_repeats;         // of them, of a node drawn already in the draw
-    uint64_t ginja_written_draws;   // of them, of a tree with a model written: the game's path
     uint64_t ginja_flushes;         // flush_model_draw_queue calls inside an open Ginja draw the seam takes
     uint64_t ginja_calls;           // sl_ninja_draw_ginja calls
     uint64_t ginja_failures;        // of them, failed: logged
@@ -689,6 +699,9 @@ typedef struct preburst_chunk_counts {
     uint64_t shaped_trees; // draws opened of a bound tree the game blended, drawn by its morph at the blend's weights
     uint64_t shape_misses; // of a blended tree with no morph of its walk or a blended model alone: the game's path,
                            // counted in written_trees
+    // The values the game wrote to its models (preburst_models_plist_scrolled and the rest, step 17g).
+    uint64_t value_draws;       // sl_ninja_draw_chunk calls of a tree with a model the game wrote, given its values
+    uint64_t ginja_value_draws; // sl_ninja_draw_ginja calls of one
 } preburst_chunk_counts;
 void preburst_chunk_get_counts(preburst_chunk_counts* out);
 // Prints the counts as "preburst_chunk:" lines on stdout, for --models-report.
@@ -731,14 +744,14 @@ typedef struct preburst_ginja_state {
 // or not, with the game's current matrix at its start.
 void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4]);
 // A leaf's draw of the model at model with the game's matrix and state: queued 1 from queue_model_draw_matrix, 0 from
-// draw_ginja_model_lists. Returns 1 when the seam took the draw, 0 when the game's own lines must draw it, on GX's
-// stubs: a tree with a model written (preburst_models_written), or the queue's own draw of its models there. A queued
-// node is drawn in the state of the tenth queued since the last, or of preburst_ginja_flush, as the console's queue
-// draws it.
-int preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state, int32_t queued);
+// draw_ginja_model_lists. The seam takes every leaf: one of a tree nothing bound, or outside a Ginja entry point's
+// walk, is counted unbound and drawn by nothing. A queued node is drawn in the state of the tenth queued since the
+// last, or of preburst_ginja_flush, as the console's queue draws it.
+void preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
+                         int32_t queued);
 // flush_model_draw_queue's draw of the queue in the game's state: the nodes queued since the tenth are drawn in it.
-// Returns 1 when the seam took it, 0 when the game's own lines must draw the queue: a tree with a model written.
-int preburst_ginja_flush(const preburst_ginja_state* state);
+// Outside a Ginja entry point's walk it does nothing, as nothing is queued there.
+void preburst_ginja_flush(const preburst_ginja_state* state);
 // Closes the draw preburst_ginja_open opened last: draws its tree on the kit, and leaves GX's blend, depth and alpha
 // test (preburst_draw_*) and texture matrix 4 as the console's draw leaves them.
 void preburst_ginja_close(void);

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The textures of the game's lists, for the chunk draws' seam (seam/chunk.cpp): an NJS_TEXLIST's entries as
 // load_list_texture reads them, each texture's surface and its header as the game loaded them, without binding
-// anything. It reads the game's types, so it links only with the game, as seam/player.cpp does.
+// anything; and a chunk model's polygon list, for the models' seam (seam/models.cpp). It reads the game's types, so it
+// links only with the game, as seam/player.cpp does.
 #include "preburst_seam.h"
 
 #include "pso/render/GinjaMaterialState.h"
@@ -27,4 +28,9 @@ extern "C" int preburst_chunk_list_texture(const void* list, uint32_t i, preburs
     out->flags = header.flags;
     out->tlut = (header.flags & 0x8000u) != 0 ? static_cast<int32_t>(texture->tlut_name) : -1;
     return 1;
+}
+
+extern "C" const void* preburst_chunk_model_polygon_list(const void* model, uint64_t room) {
+    return model != nullptr && room >= sizeof(NJS_CNK_MODEL) ? static_cast<const NJS_CNK_MODEL*>(model)->polygon_list
+                                                             : nullptr;
 }
