@@ -1134,3 +1134,130 @@ end
 struct TextureWaveTable size 4 type "TextureWaveTable"
     ptr  entries            0x00 -> TextureWaveEntry [extent]     # TScene.cpp:1050
 end
+
+# ---- Pioneer 2's counters: the shops' stock tables, the tekker's rules and the shops' text (importer/walk.cpp) ----
+# WeaponRandomNormal/Hard/VeryHard/Ultimate.rel, the weapon shop's stock for the difficulty, whose root is
+# ShopWeaponRandomTables (load_weapon_random_tables, ShopWeaponStock.cpp:560-578; pso/item/shop/ShopWeaponStock.h).
+# None gives a count for its arrays: each level tier's row is `count` entries for each section ID, and the bonus,
+# special and grind tables are read by level brackets the code computes.
+struct ShopStockEntry size 2 type "ShopStockEntry" same
+    u8   id                 0x00        # ShopWeaponStock.cpp:458
+    u8   count              0x01        # ShopWeaponStock.cpp:456
+end
+
+struct ShopStockTier size 8 type "ShopStockTier"
+    ptr  ents               0x00 -> ShopStockEntry [extent]  # ShopWeaponStock.cpp:451-453
+    u8   count              0x04        # ShopWeaponStock.cpp:450
+end
+
+struct ShopPoolEntry size 8 type "ShopPoolEntry" same
+    s32  id                 0x00        # ShopWeaponStock.cpp:262,316,362
+    s32  weight             0x04        # ShopWeaponStock.cpp:260,314,360
+end
+
+struct ShopRollRange size 8 type "ShopRollRange" same
+    s32  min                0x00        # ShopWeaponStock.cpp:255,309,397-398,402-403
+    s32  max                0x04        # ShopWeaponStock.cpp:256,310,396,401
+end
+
+struct ShopWeaponRandomTables size 0x20 type "ShopWeaponRandomTables"
+    ptr  stock_tiers        0x00 -> ShopStockTier [extent]   # ShopWeaponStock.cpp:448
+    ptr  first_bonus_ents   0x04 -> ShopPoolEntry [extent]   # ShopWeaponStock.cpp:306
+    ptr  second_bonus_ents  0x08 -> ShopPoolEntry [extent]   # ShopWeaponStock.cpp:252
+    ptr  first_bonus_ranges 0x0C -> ShopRollRange [extent]   # ShopWeaponStock.cpp:307
+    ptr  second_bonus_ranges 0x10 -> ShopRollRange [extent]  # ShopWeaponStock.cpp:253
+    ptr  special_ents       0x14 -> ShopPoolEntry [extent]   # ShopWeaponStock.cpp:355
+    ptr  grind_ranges       0x18 -> ShopRollRange [extent]   # ShopWeaponStock.cpp:391
+    ptr  favored_grind_ranges 0x1C -> ShopRollRange [extent] # ShopWeaponStock.cpp:392
+end
+
+# ArmorRandom.rel, the armor shop's stock, whose root is ArmorRandomTables (load_armor_random_table,
+# ShopArmorStock.cpp:370; pso/item/shop/ShopArmorStock.h): its three pools, frames, shields and units, each `count`
+# kinds for each level row (ShopArmorStock.cpp:159-162,205-208,262-266).
+struct ArmorRandomKind size 2 type "ArmorRandomKind" same
+    u8   kind               0x00        # ShopArmorStock.cpp:166
+    u8   weight             0x01        # ShopArmorStock.cpp:165
+end
+
+struct ArmorRandomPool size 8 type "ArmorRandomPool"
+    ptr  kinds              0x00 -> ArmorRandomKind [extent]  # ShopArmorStock.cpp:162,208,266
+    u8   count              0x04        # ShopArmorStock.cpp:161,207,264
+end
+
+struct ArmorRandomTables size 4 type "ArmorRandomTables"
+    ptr  pools              0x00 -> ArmorRandomPool [3]       # ShopArmorStock.cpp:159,205,262
+end
+
+# ToolRandom.rel, the item shop's stock, whose root is ShopToolRandomTables (load_tool_random_rel,
+# ShopToolStock.cpp:377; pso/item/shop/ShopToolStock.h): the common items, `count` for each level bracket, the rare
+# items' and techniques' pools, `count` for each level row, and the techniques' levels, `count` for each level row.
+struct ShopToolCommonTable size 8 type "ShopToolCommonTable"
+    ptr  ids                0x00 -> u8 [extent]  # ShopToolStock.cpp:306
+    u8   count              0x04        # ShopToolStock.cpp:305,307
+end
+
+struct ShopToolPoolEntry size 2 type "ShopToolPoolEntry" same
+    u8   id                 0x00        # ShopToolStock.cpp:218,265
+    u8   weight             0x01        # ShopToolStock.cpp:216,263
+end
+
+struct ShopToolPoolTable size 0x10 type "ShopToolPoolTable"
+    ptr  rare_ents          0x00 -> ShopToolPoolEntry [extent]  # ShopToolStock.cpp:260
+    u8   rare_count         0x04        # ShopToolStock.cpp:260,262
+    ptr  technique_ents     0x08 -> ShopToolPoolEntry [extent]  # ShopToolStock.cpp:213
+    u8   technique_count    0x0C        # ShopToolStock.cpp:213,215
+end
+
+struct ShopTechniqueLevelEntry size 3 type "ShopTechniqueLevelEntry" same
+    u8   kind               0x00        # ShopToolStock.cpp:163
+    u8   base               0x01        # ShopToolStock.cpp:168,181
+    u8   range              0x02        # ShopToolStock.cpp:180
+end
+
+struct ShopTechniqueLevelTable size 8 type "ShopTechniqueLevelTable"
+    ptr  ents               0x00 -> ShopTechniqueLevelEntry [extent]  # ShopToolStock.cpp:158
+    u8   count              0x04        # ShopToolStock.cpp:156
+end
+
+struct ShopToolRandomTables size 0x0C type "ShopToolRandomTables"
+    ptr  common             0x00 -> ShopToolCommonTable  # ShopToolStock.cpp:304
+    ptr  pools              0x04 -> ShopToolPoolTable    # ShopToolStock.cpp:212,259
+    ptr  technique_levels   0x08 -> ShopTechniqueLevelTable  # ShopToolStock.cpp:153
+end
+
+# JudgeItem.rel, the tekker's rules, whose root is JudgeItemFile (importer/walk_roots.h): ItemAppraisalRules
+# (load_judge_item, JudgeItem.cpp:183; pso/ui/city/JudgeItem.h) and a third score list after it that no code reads.
+# A roll table's entries are `count` for each section ID (JudgeItem.cpp:48-49,93-95,131-133); a score list ends at
+# the entry whose roll is -1 (JudgeItem.cpp:19-39).
+struct AppraisalRollEntry size 3 type "AppraisalRollEntry" same
+    u8   adjustment         0x00        # JudgeItem.cpp:57,103,141
+    u8   weight             0x01        # JudgeItem.cpp:54,100,138
+    u8   favored_weight     0x02        # JudgeItem.cpp:52,98,136
+end
+
+struct AppraisalRollTable size 8 type "AppraisalRollTable"
+    ptr  entries            0x00 -> AppraisalRollEntry [extent]  # JudgeItem.cpp:49,95,133
+    s32  count              0x04        # JudgeItem.cpp:48,94,132
+end
+
+struct AppraisalScoreEntry size 2 type "AppraisalScoreEntry" same
+    s8   roll               0x00        # JudgeItem.cpp:21-22,32-33
+    u8   score              0x01        # JudgeItem.cpp:23,34
+end
+
+struct JudgeItemFile size 0x18 type "JudgeItemFile"
+    ptr  special_rolls      0x00 -> AppraisalRollTable  # JudgeItem.cpp:131
+    ptr  grind_rolls        0x04 -> AppraisalRollTable  # JudgeItem.cpp:93
+    ptr  percentage_rolls   0x08 -> AppraisalRollTable  # JudgeItem.cpp:48
+    ptr  special_and_percentage_scores 0x0C -> AppraisalScoreEntry [until roll == -1]  # JudgeItem.cpp:31
+    ptr  grind_scores       0x10 -> AppraisalScoreEntry [until roll == -1]  # JudgeItem.cpp:20
+    ptr  unread_scores      0x14 -> AppraisalScoreEntry [until roll == -1]  # never read
+end
+
+# TextShopJapanese/English/German/French/Spanish.rel, the counters' text, whose root is TextShopFile
+# (importer/walk_roots.h), the pointer to its groups (create_named_lobby_object, CounterTextLookup.cpp:62), each a
+# table of strings, which the game reads as (*shop_text_groups)[group][index] (CounterTextLookup.cpp:21-49). The file
+# gives no count for either.
+struct TextShopFile size 4 type "TextShopFile"
+    ptr  groups             0x00 -> ptr [extent] -> ptr [extent] -> string  # CounterTextLookup.cpp:23,32,39,46
+end

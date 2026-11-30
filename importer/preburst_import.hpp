@@ -44,9 +44,10 @@ struct Rule {
     bool boot_bytes;    // later: the boot reads the file as bytes, so it is copied until then
     int step;           // the step the row comes from
     const char* why;    // what the files are, and for leave why they are not imported
-    // later, left out: the game opens the file ahead of its use and goes on without it until then (ahead_of_use),
-    // so the package records it as deferred, not as pending, and its open does not stop the game. The why says what
-    // fails without the file.
+    // later, left out: the game opens the file ahead of its use and goes on without it until then, so the package
+    // records it as deferred, not as pending, and its open does not stop the game. The why says what fails without
+    // the file. No row sets it since the shops' and the tekker's tables, which Pioneer 2 loads with the city, are
+    // converted.
     bool ahead = false;
 };
 
@@ -745,6 +746,23 @@ sl_result convert_item_drop(void* user, const void* const* inputs, const size_t*
 bool host_item_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 sl_result convert_item_rare_drop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 bool host_item_rare_drop(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+// Pioneer 2's counters' files, each inline data that create_named_object loads whole and relocates where it lies
+// (MallocLoadFilePrc.cpp:1287-1301). rel.weapon_random: a WeaponRandom*.rel, whose root is ShopWeaponRandomTables
+// (load_weapon_random_tables, ShopWeaponStock.cpp:564-576); rel.armor_random: ArmorRandom.rel, whose root is
+// ArmorRandomTables (load_armor_random_table, ShopArmorStock.cpp:370); rel.tool_random: ToolRandom.rel, whose root is
+// ShopToolRandomTables (load_tool_random_rel, ShopToolStock.cpp:377); rel.judge_item: JudgeItem.rel, whose root is
+// ItemAppraisalRules and a list after it (load_judge_item, JudgeItem.cpp:183); rel.text_shop: a TextShop*.rel, whose
+// root points to its groups of strings (create_named_lobby_object, CounterTextLookup.cpp:62).
+sl_result convert_weapon_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_weapon_random(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_armor_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_armor_random(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_tool_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_tool_random(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_judge_item(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_judge_item(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+sl_result convert_text_shop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+bool host_text_shop(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 
 // ---- The integrity record (integrity.cpp) ----
 

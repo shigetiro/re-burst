@@ -484,8 +484,10 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_area_scripts). The players' and the town NPCs' motions, which the importer converts, decode from the game's
 # cipher into the cell it decodes them into and relocate as the console's bytes read (tests/game_motions.cpp,
 # preburst_motion_files). The item files, which the importer converts, are read by the game's item types and readers,
-# each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files). The tables the
-# areas read, converted or copied, are read by the game's types and swaps, each field the console's
+# each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files), and so are Pioneer
+# 2's counters' files, the shops' stock tables, the tekker's rules and the counters' text, with the tekker's and the
+# text's readers run on them (preburst_counter_files). The tables the areas read, converted or copied, are read by the
+# game's types and swaps, each field the console's
 # (tests/game_tables.cpp, preburst_table_files). The word select data, which the importer converts, is read by the
 # game's WordSelectDataUS and WordSelectDataEU, each pointer inside its file and each count within it
 # (tests/game_words.cpp, preburst_word_files). The integrity check reads the importer's record, on a disc the test
@@ -566,6 +568,8 @@ add_test(NAME preburst_area_scripts COMMAND preburst_game_test area_scripts
 add_test(NAME preburst_motion_files COMMAND preburst_game_test motion_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_item_files COMMAND preburst_game_test item_files "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
+add_test(NAME preburst_counter_files COMMAND preburst_game_test counter_files
+         "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_table_files COMMAND preburst_game_test table_files
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_word_files COMMAND preburst_game_test word_files "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
@@ -580,8 +584,8 @@ set_tests_properties(preburst_bind_unbind preburst_bind_reads_nothing PROPERTIES
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
                      preburst_ninja_afs_disc preburst_ninja_parts_disc preburst_ninja_objects_disc
                      preburst_scene_files preburst_set_rows preburst_area_scripts preburst_motion_files
-                     preburst_item_files preburst_table_files preburst_word_files PROPERTIES SKIP_RETURN_CODE 77
-                     TIMEOUT 300)
+                     preburst_item_files preburst_counter_files preburst_table_files preburst_word_files
+                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 # The game's math through the SDK's <libc/math.h>, as the game's code calls it.
 add_executable(preburst_math tests/math_test.cpp)
 preburst_port_includes(preburst_math)

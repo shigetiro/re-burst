@@ -52,13 +52,6 @@ constexpr const char* lobby_bml =
     "TObjButterflyLobby.cpp:26, TObjFish.cpp:445, LobbyGoGoBall.cpp:83-87): left for the step that converts the lobby "
     "(E11)";
 
-// The shops' and the tekker's tables, which another step converts with the items' tables.
-constexpr const char* items_later =
-    "a shop's or the tekker's table, relocatable data the items' step lays out with the items' tables: left for it. "
-    "Pioneer 2 loads it with the city, and its shops' and the tekker's counters fail without it";
-// A later row's ahead: the game opens the file ahead of its use.
-constexpr bool ahead_of_use = true;
-
 // The BML archives at the disc's root no code names.
 constexpr const char* unnamed_bml =
     "never read: no string of the game's executable and no source of the decompilation names it";
@@ -286,6 +279,22 @@ const std::vector<Rule> table = {
      "(TItemDrop.cpp:329-340)"},
     {"itempt.gsl", convert, "gsl", 0, false, 16, "the drop tables, an archive (TItemDrop.cpp:331)"},
     {"itemrt.gsl", convert, "gsl", 0, false, 16, "the rare drop tables, an archive (TItemDrop.cpp:335)"},
+    // Pioneer 2's counters (the items step): the shops' stock tables, the tekker's rules and the counters' text, each
+    // loaded whole by create_named_object and relocated where it lies (MallocLoadFilePrc.cpp:1287-1301).
+    {"WeaponRandom*.rel", convert, "rel.weapon_random", 0, false, 16,
+     "a difficulty's weapon shop stock, relocatable data whose root is ShopWeaponRandomTables "
+     "(load_weapon_random_tables, ShopWeaponStock.cpp:564-576)"},
+    {"ArmorRandom.rel", convert, "rel.armor_random", 0, false, 16,
+     "the armor shop's stock, relocatable data whose root is ArmorRandomTables (load_armor_random_table, "
+     "ShopArmorStock.cpp:370)"},
+    {"ToolRandom.rel", convert, "rel.tool_random", 0, false, 16,
+     "the item shop's stock, relocatable data whose root is ShopToolRandomTables (load_tool_random_rel, "
+     "ShopToolStock.cpp:377)"},
+    {"JudgeItem.rel", convert, "rel.judge_item", 0, false, 16,
+     "the tekker's rules, relocatable data whose root is ItemAppraisalRules (load_judge_item, JudgeItem.cpp:183)"},
+    {"TextShop*.rel", convert, "rel.text_shop", 0, false, 16,
+     "a language's counter text, relocatable data whose root points to its groups of strings "
+     "(create_named_lobby_object, CounterTextLookup.cpp:62)"},
     {"ItemModel.afs", convert, "afs-prs.ninja", 0, false, 16,
      "the items' models, an AFS of PRS-compressed Ninja and Ginja chunks (ItemModelChunkLoader::on_loaded, "
      "TItemLoad.cpp:456-497)"},
@@ -398,12 +407,6 @@ const std::vector<Rule> table = {
     // The online lobby's set files: left for the step that lays out the lobby against its fixed buffers (E11).
     {"SET/map_lobby_*.dat", later, nullptr, 16, false, 16,
      "the online lobby's objects, read with the lobby's scene into its fixed buffers (E11)"},
-    // The shops' and the tekker's tables, left for the items' step.
-    {"TextShop*.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
-    {"JudgeItem.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
-    {"WeaponRandom*.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
-    {"ArmorRandom.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
-    {"ToolRandom.rel", later, nullptr, 16, false, 16, items_later, ahead_of_use},
 };
 
 constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_WORLD,

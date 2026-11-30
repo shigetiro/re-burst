@@ -410,8 +410,7 @@ void first_match() {
     CHECK(kind_of("Scene/map_cave01_00n.rel") == "later" && kind_of("Scene/map_jungle02_00n.rel") == "later");
     CHECK(kind_of("Scene/map_machine01_00nm.rel") == "later" && kind_of("Scene/map_vs01_00n.rel") == "convert");
     CHECK(kind_of("Scene/map_boss01swn.rel") == "leave" && kind_of("Scene/map_boss01n.rel") == "convert");
-    // The rest of the files at the disc's root and in Quest/ by their readers, and the shops' tables left for the
-    // items' step.
+    // The rest of the files at the disc's root and in Quest/ by their readers.
     CHECK(std::strcmp(match("Bo01OpCam.rel")->recipe, "rel.camera_bank") == 0);
     CHECK(std::strcmp(match("npc_a00_data.rel")->recipe, "rel.njs_object") == 0);
     CHECK(std::strcmp(match("AdEnding.rel")->recipe, "rel.credit_lines") == 0);
@@ -419,8 +418,14 @@ void first_match() {
     CHECK(kind_of("map_forest_e.bin") == "copy" && kind_of("map_boss05jme.dat") == "copy");
     CHECK(kind_of("Quest/quest01_e.bin") == "copy" && kind_of("quest01_j.dat") == "copy");
     CHECK(kind_of("npcplayerchar.dat") == "copy" && kind_of("gameshowchar.dat") == "leave");
-    CHECK(kind_of("TextShopEnglish.rel") == "later" && kind_of("WeaponRandomVeryHard.rel") == "later");
     CHECK(kind_of("SET/map_lobby_01o.dat") == "later");
+    // Pioneer 2's counters' files, each converted by its root's recipe (tests/game_items.cpp, preburst_counter_files).
+    CHECK(std::strcmp(match("WeaponRandomVeryHard.rel")->recipe, "rel.weapon_random") == 0);
+    CHECK(std::strcmp(match("armorrandom.rel")->recipe, "rel.armor_random") == 0);
+    CHECK(std::strcmp(match("ToolRandom.rel")->recipe, "rel.tool_random") == 0);
+    CHECK(std::strcmp(match("JudgeItem.rel")->recipe, "rel.judge_item") == 0);
+    CHECK(std::strcmp(match("TextShopSpanish.rel")->recipe, "rel.text_shop") == 0);
+    CHECK(kind_of("judgemes0_e.rel") == "leave" && kind_of("ShopMes_e.rel") == "leave");
     // No row names a file no reader reads: the import refuses it.
     CHECK(match("Scene/map_xyz.unknown") == nullptr);
     CHECK(match("xyz.rel") == nullptr);
@@ -453,15 +458,13 @@ void rows_and_registry() {
             CHECK(converter != nullptr);
         }
     }
-    // The rows left for later are the online lobby's (E11), the shops' and the tekker's tables, which the items' step
-    // converts, and those step 16d reports: the scenes whose root reaches only some of their objects, the archives
-    // whose motions are shape motions, and the dolphin's, whose motions' keys are of two kinds.
+    // The rows left for later are the online lobby's (E11) and those step 16d reports: the scenes whose root reaches
+    // only some of their objects, the archives whose motions are shape motions, and the dolphin's, whose motions' keys
+    // are of two kinds.
     const std::set<std::string> later_rows = {
         // The online lobby.
         "bm_obj_lobby_*.bml", "bm_butterfly_lobby.bml", "bm_sakana_obj_lobby.bml", "biri_ball.bml",
         "Scene/map_lobby_*.rel", "Scene/map_soccer*.rel", "SET/map_lobby_*.dat",
-        // The items' step.
-        "TextShop*.rel", "JudgeItem.rel", "WeaponRandom*.rel", "ArmorRandom.rel", "ToolRandom.rel",
         // Reported by step 16d.
         "gsl_*.gsl/bm_fs_obj_kurage.bml", "gsl_*.gsl/bm4_ps_ma_body.bml", "gsl_*.gsl/bm_obj_seabed_dolphin.bml",
         "bm_o_door_vo_ship.bml", "bm_fs_obj_kurage.bml", "bm_obj_seabed_dolphin.bml", "Scene/map_cave*n.rel",
@@ -1779,8 +1782,10 @@ int rules_mode() {
         CHECK(members[2] + members[3] == left_members);
         CHECK(contains(text, "\nPending, by the importer's rule (importer/rules.cpp): the game stops when it opens "
                              "one, with the rule's reason:\n"));
+        // The second heading is there when a row whose files the game opens ahead of their use leaves some out.
         const size_t ahead_at = text.find("\nPending, opened by the game ahead of their use: ");
-        CHECK(ahead_at != std::string::npos);
+        const bool any_ahead = std::any_of(rules().begin(), rules().end(), [](const Rule& rule) { return rule.ahead; });
+        CHECK((ahead_at != std::string::npos) == any_ahead);
         // Each row that leaves files or members pending is listed once with its count, under its reason: after the
         // second heading when the game opens its files ahead of their use, before it otherwise.
         struct Row {
@@ -2069,9 +2074,9 @@ void package_holds(const Package& package, const Source& source) {
         CHECK(package.left_out(path, none) == (want_members.count(path) != 0));
     }
     left_members = want_members.size();
-    // 229 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
-    CHECK(left_files == 984 && left_members == 1);
-    if (left_files != 984 || left_members != 1)
+    // 217 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
+    CHECK(left_files == 972 && left_members == 1);
+    if (left_files != 972 || left_members != 1)
         note("left out: " + std::to_string(left_files) + " files, " + std::to_string(left_members) + " members");
     // A path the disc never had has no record.
     Left none{};
@@ -2085,8 +2090,8 @@ void package_holds(const Package& package, const Source& source) {
 constexpr size_t disc_model_units = 1855;
 
 // The outputs the import writes by a converter: one for each file and each archive's member a row converts, and the
-// integrity record, converted from 1004 distinct inputs.
-constexpr size_t disc_outputs = 1358;
+// integrity record, converted from 1016 distinct inputs.
+constexpr size_t disc_outputs = 1370;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -2389,8 +2394,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 1004);
-        if (converts != 1004)
+        CHECK(converts == 1016);
+        if (converts != 1016)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();

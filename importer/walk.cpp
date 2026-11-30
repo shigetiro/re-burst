@@ -155,6 +155,20 @@ constexpr sl_schema_target credit_lines_root() {
 }
 constexpr sl_schema_target credit_lines = credit_lines_root();
 
+// Pioneer 2's counters (the items step): a WeaponRandom*.rel's root, ArmorRandom.rel's, ToolRandom.rel's,
+// JudgeItem.rel's and a TextShop*.rel's (preburst.schema, ShopWeaponRandomTables, ArmorRandomTables,
+// ShopToolRandomTables, JudgeItemFile and TextShopFile), each file loaded whole by create_named_object
+// (MallocLoadFilePrc.cpp:1287-1301), which relocates it where it lies.
+constexpr sl_schema_target weapon_random_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ShopWeaponRandomTables_type, 1, nullptr);
+constexpr sl_schema_target armor_random_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ArmorRandomTables_type, 1, nullptr);
+constexpr sl_schema_target tool_random_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_ShopToolRandomTables_type, 1, nullptr);
+constexpr sl_schema_target judge_item_root =
+    constant(SL_SCHEMA_TARGET_STRUCT, &preburst_JudgeItemFile_type, 1, nullptr);
+constexpr sl_schema_target text_shop_root = constant(SL_SCHEMA_TARGET_STRUCT, &preburst_TextShopFile_type, 1, nullptr);
+
 // The bytes load_draw_line_task_resource gives RelocatedFile for AdDrawLineTask.prs, both for the file and for what
 // it decodes into (TAdDrawLineCtrl.cpp:144; RelocatedFile::RelocatedFile, TItemLoad.cpp:286-298), which reads past
 // neither.
@@ -486,6 +500,66 @@ sl_result convert_credit_lines(void* user, const void* const* inputs, const size
     Bytes host;
     std::string error;
     if (!host_credit_lines(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_weapon_random(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), weapon_random_root, out, error);
+}
+
+sl_result convert_weapon_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_weapon_random(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_armor_random(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), armor_random_root, out, error);
+}
+
+sl_result convert_armor_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_armor_random(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_tool_random(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), tool_random_root, out, error);
+}
+
+sl_result convert_tool_random(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_tool_random(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_judge_item(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), judge_item_root, out, error);
+}
+
+sl_result convert_judge_item(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_judge_item(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
+        return convert_failed(user, SL_ERROR_IO, error);
+    return sl_import_write(out, host.data(), host.size());
+}
+
+bool host_text_shop(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_inline(Bytes(file, file + size), text_shop_root, out, error);
+}
+
+sl_result convert_text_shop(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    Bytes host;
+    std::string error;
+    if (!host_text_shop(static_cast<const uint8_t*>(inputs[0]), sizes[0], host, error))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }

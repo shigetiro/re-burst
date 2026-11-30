@@ -11,20 +11,21 @@
 // preburst_ninja_bml_disc, preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and
 // preburst_ninja_objects_disc), scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows
 // (tests/game_sets.cpp, preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
-// (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files), table_files
-// (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files), integrity
-// (tests/game_integrity.cpp, preburst_integrity), and bind_unbind and bind_reads_nothing (tests/game_models.cpp,
-// preburst_bind_unbind and preburst_bind_reads_nothing), which are given the package's path; the checks named _disc,
-// scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the player's
-// disc folder; a scene the test builds, scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's
-// views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
-// view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
-// (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable,
-// chunk_no_cpu_vertices and chunk_shape_blend (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp):
-// ginja_queue_one_call, ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog and
-// ginja_radar_view (preburst_ginja_*); the lights and the fog the draws on the kits take (tests/game_lights.cpp):
-// light_world_space, light_spot_attn_kept and fog_from_scene (preburst_*); and the game's 3D strips
-// (tests/game_strip.cpp): strip_families, strip_two_stages, strip_ids_stable and strip_hash (preburst_strip_*).
+// (tests/game_motions.cpp, preburst_motion_files), item_files and counter_files (tests/game_items.cpp,
+// preburst_item_files and preburst_counter_files), table_files (tests/game_tables.cpp, preburst_table_files),
+// word_files (tests/game_words.cpp, preburst_word_files), integrity (tests/game_integrity.cpp, preburst_integrity), and
+// bind_unbind and bind_reads_nothing (tests/game_models.cpp, preburst_bind_unbind and preburst_bind_reads_nothing),
+// which are given the package's path; the checks named _disc, scene_files, set_rows, area_scripts, motion_files,
+// item_files, counter_files, table_files and word_files are given the player's disc folder; a scene the test builds,
+// scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
+// view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and
+// view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp): chunk_one_call_per_tree,
+// chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_no_cpu_vertices and chunk_shape_blend
+// (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4,
+// ginja_lists_mask, ginja_ids_stable, ginja_lights_fog and ginja_radar_view (preburst_ginja_*); the lights and the fog
+// the draws on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and fog_from_scene
+// (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages, strip_ids_stable and
+// strip_hash (preburst_strip_*).
 #include "types.h"
 
 #include <cstdio>
@@ -84,6 +85,7 @@ int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
 int preburst_check_item_files(const char* dir);
+int preburst_check_counter_files(const char* dir);
 int preburst_check_table_files(const char* dir);
 int preburst_check_word_files(const char* dir);
 int preburst_check_integrity(const char* package);
@@ -162,6 +164,7 @@ int main(int argc, char** argv) {
         {"area_scripts", preburst_check_area_scripts},
         {"motion_files", preburst_check_motion_files},
         {"item_files", preburst_check_item_files},
+        {"counter_files", preburst_check_counter_files},
         {"table_files", preburst_check_table_files},
         {"word_files", preburst_check_word_files},
         {"integrity", preburst_check_integrity},

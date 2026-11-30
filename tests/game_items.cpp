@@ -12,7 +12,8 @@
 // console offset must become one host address wherever it is pointed at, and every byte of the console's data must be
 // read, or be zero. Then the game's own readers of ItemPMT run on the host's table (item_pmt.cpp:335-491), and what
 // each returns must be in the host's data and hold the console's bytes; a record one past a list's count must be the
-// host's address of the console object it reads. Skipped (77) without the disc.
+// host's address of the console object it reads. Skipped (77) without the disc. Pioneer 2's counters' files are read
+// the same way, by their own check (preburst_counter_files, at its entry below).
 #include "types.h"
 #include "pso/audio/Adxf.h"
 #include "pso/item/TItemData.h"
@@ -25,15 +26,21 @@
 #include "pso/item/item_pmt.h"
 #include "pso/item/mag/TItemMag.h"
 #include "pso/item/mag/TItemMagSub.h"
+#include "pso/item/shop/ShopArmorStock.h"
+#include "pso/item/shop/ShopToolStock.h"
+#include "pso/item/shop/ShopWeaponStock.h"
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/prs.h"
 #include "pso/technique/TechniqueBoost.h"
+#include "pso/ui/CounterTextLookup.h"
+#include "pso/ui/city/JudgeItem.h"
 #include "pso/weapon/TItemWeapon.h"
 #include "pso/weapon/WeaponAttackActions.h"
 
 #include "disc_image.hpp"
 #include "preburst_import.hpp"
+#include "walk_roots.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -47,16 +54,21 @@
 #include <type_traits>
 #include <vector>
 
+// The counters' text the game reads (CounterTextLookup.cpp:16), which no header declares.
+extern const char**** shop_text_groups;
+
 namespace {
 
 using preburst_import::Order;
 
 int failures = 0;
 std::string where;
+// The check whose lines fail prints: preburst_item_files or preburst_counter_files.
+const char* check = "preburst_item_files";
 
 void fail(const std::string& what) {
     if (++failures <= 50)
-        std::printf("preburst_item_files: %s: %s\n", where.c_str(), what.c_str());
+        std::printf("%s: %s: %s\n", check, where.c_str(), what.c_str());
 }
 
 std::string hex(uint64_t value) {
@@ -801,6 +813,189 @@ std::string folded(const std::string& name) {
     return out;
 }
 
+// ---- Pioneer 2's counters (preburst_counter_files) ----
+
+const Layout stock_entry_layout = {FIELD(ShopStockEntry, id), FIELD(ShopStockEntry, count)};
+const Layout pool_entry_layout = {FIELD(ShopPoolEntry, id), FIELD(ShopPoolEntry, weight)};
+const Layout roll_range_layout = {FIELD(ShopRollRange, min), FIELD(ShopRollRange, max)};
+const Layout armor_kind_layout = {FIELD(ArmorRandomKind, kind), FIELD(ArmorRandomKind, weight)};
+const Layout tool_pool_layout = {FIELD(ShopToolPoolEntry, id), FIELD(ShopToolPoolEntry, weight)};
+const Layout technique_level_layout = {FIELD(ShopTechniqueLevelEntry, kind), FIELD(ShopTechniqueLevelEntry, base),
+                                       FIELD(ShopTechniqueLevelEntry, range)};
+const Layout roll_entry_layout = {FIELD(AppraisalRollEntry, adjustment), FIELD(AppraisalRollEntry, weight),
+                                  FIELD(AppraisalRollEntry, favored_weight)};
+const Layout score_layout = {FIELD(AppraisalScoreEntry, roll), FIELD(AppraisalScoreEntry, score)};
+
+// The u8 count that follows a pointer in the counters' tables, at the console's offset.
+void count_byte(Tree& tree, u8 host, uint32_t offset, const char* what) {
+    if (!tree.scalar(&host, offset, 1))
+        fail(std::string(what) + " at " + hex(offset) + " is " + std::to_string(host) + ", not the console's " +
+             std::to_string(*tree.at(offset)));
+}
+
+// An array the file gives no count for of records that hold pointers, console_size bytes each on the console and
+// sizeof(T) on the host: each record is read by each with its console offset.
+template <class T, class F>
+void extent_structs(Tree& tree, uint32_t offset, const T* host, uint32_t console_size, const char* what, F each) {
+    uint32_t to = 0, count = 0;
+    if (!tree.extent_link(offset, host, console_size, sizeof(T), what, to, count))
+        return;
+    for (uint32_t i = 0; i < count; ++i)
+        each(to + i * console_size, host[i]);
+}
+
+// One record that holds pointers, console_size bytes on the console: read by each with its console offset.
+template <class T, class F>
+void one_struct(Tree& tree, uint32_t offset, const T* host, uint32_t console_size, const char* what, F each) {
+    uint32_t to = 0;
+    if (tree.link(offset, host, console_size, sizeof(T), what, to))
+        each(to, *host);
+}
+
+// WeaponRandom*.rel by ShopWeaponRandomTables (ShopWeaponStock.h): every array runs to the next object, the tiers'
+// rows of entries too.
+void compare_weapon_random(Tree& tree, const ShopWeaponRandomTables& t) {
+    const uint32_t r = tree.root();
+    extent_structs(tree, r + 0x00, t.stock_tiers, 8, "stock_tiers", [&](uint32_t o, const ShopStockTier& tier) {
+        extent_records(tree, o, tier.ents, stock_entry_layout, 2, "a stock tier's entries");
+        count_byte(tree, tier.count, o + 4, "a stock tier's count");
+    });
+    extent_records(tree, r + 0x04, t.first_bonus_ents, pool_entry_layout, 8, "first_bonus_ents");
+    extent_records(tree, r + 0x08, t.second_bonus_ents, pool_entry_layout, 8, "second_bonus_ents");
+    extent_records(tree, r + 0x0C, t.first_bonus_ranges, roll_range_layout, 8, "first_bonus_ranges");
+    extent_records(tree, r + 0x10, t.second_bonus_ranges, roll_range_layout, 8, "second_bonus_ranges");
+    extent_records(tree, r + 0x14, t.special_ents, pool_entry_layout, 8, "special_ents");
+    extent_records(tree, r + 0x18, t.grind_ranges, roll_range_layout, 8, "grind_ranges");
+    extent_records(tree, r + 0x1C, t.favored_grind_ranges, roll_range_layout, 8, "favored_grind_ranges");
+}
+
+// ArmorRandom.rel by ArmorRandomTables (ShopArmorStock.h): its three pools, frames, shields and units.
+void compare_armor_random(Tree& tree, const ArmorRandomTables& t) {
+    uint32_t to = 0;
+    if (!tree.link(tree.root(), t.pools, 3 * 8, 3 * sizeof(ArmorRandomPool), "pools", to))
+        return;
+    for (uint32_t i = 0; i < 3; ++i) {
+        extent_records(tree, to + 8 * i, t.pools[i].kinds, armor_kind_layout, 2, "a pool's kinds");
+        count_byte(tree, t.pools[i].count, to + 8 * i + 4, "a pool's count");
+    }
+}
+
+// ToolRandom.rel by ShopToolRandomTables (ShopToolStock.h).
+void compare_tool_random(Tree& tree, const ShopToolRandomTables& t) {
+    const uint32_t r = tree.root();
+    one_struct(tree, r + 0x00, t.common, 8, "common", [&](uint32_t o, const ShopToolCommonTable& common) {
+        extent_bytes(tree, o, common.ids, "the common tools' ids");
+        count_byte(tree, common.count, o + 4, "the common tools' count");
+    });
+    one_struct(tree, r + 0x04, t.pools, 0x10, "pools", [&](uint32_t o, const ShopToolPoolTable& pools) {
+        extent_records(tree, o, pools.rare_ents, tool_pool_layout, 2, "rare_ents");
+        count_byte(tree, pools.rare_count, o + 4, "rare_count");
+        extent_records(tree, o + 8, pools.technique_ents, tool_pool_layout, 2, "technique_ents");
+        count_byte(tree, pools.technique_count, o + 0xC, "technique_count");
+    });
+    one_struct(tree, r + 0x08, t.technique_levels, 8, "technique_levels",
+               [&](uint32_t o, const ShopTechniqueLevelTable& levels) {
+                   extent_records(tree, o, levels.ents, technique_level_layout, 3, "the techniques' levels");
+                   count_byte(tree, levels.count, o + 4, "the techniques' levels' count");
+               });
+}
+
+// A score list of JudgeItem.rel, which ends at the entry whose roll is -1 (JudgeItem.cpp:19-39); its console offset in
+// to.
+void compare_scores(Tree& tree, uint32_t offset, const AppraisalScoreEntry* host, const char* what, uint32_t& to) {
+    uint32_t count = 0;
+    while (host != nullptr && tree.in_host(host + count, sizeof *host) && host[count].roll != -1)
+        ++count;
+    ++count;
+    if (tree.link(offset, host, 2 * count, 2 * count, what, to))
+        tree.records(host, to, count, score_layout, 2, what);
+}
+
+// The score a list gives a roll on the console, as lookup_appraisal_score reads it.
+u8 console_score(const Tree& tree, uint32_t offset, s8 roll) {
+    for (; static_cast<s8>(*tree.at(offset)) != -1; offset += 2)
+        if (static_cast<s8>(*tree.at(offset)) == roll)
+            return *tree.at(offset + 1);
+    return 0;
+}
+
+// JudgeItem.rel by JudgeItemFile (importer/walk_roots.h), ItemAppraisalRules and the list after it no code reads.
+// Each roll table holds count entries for each of the ten section IDs, which the tekker reads at
+// entries[count * shop_section_id] (JudgeItem.cpp:48-49,93-95,131-133). Then lookup_appraisal_score and
+// lookup_appraisal_grind_score read the host's rules for every roll and must give the console's score.
+void compare_judge_item(Tree& tree, const JudgeItemFile& f) {
+    const uint32_t r = tree.root();
+    AppraisalRollTable* const tables[] = {f.special_rolls, f.grind_rolls, f.percentage_rolls};
+    for (uint32_t i = 0; i < 3; ++i) {
+        one_struct(tree, r + 4 * i, tables[i], 8, "a roll table", [&](uint32_t o, const AppraisalRollTable& table) {
+            uint32_t entries = 0;
+            extent_records(tree, o, table.entries, roll_entry_layout, 3, "a roll table's entries", nullptr, &entries);
+            tree.word(table.count, o + 4, "a roll table's count");
+            if (table.count <= 0 || entries < static_cast<uint32_t>(table.count) * 10)
+                fail("the roll table at " + hex(o) + " holds " + std::to_string(entries) + " entries, not " +
+                     std::to_string(table.count) + " for each of the ten section IDs");
+        });
+    }
+    uint32_t scores = 0, grind_scores = 0, unread = 0;
+    compare_scores(tree, r + 0x0C, f.special_and_percentage_scores, "special_and_percentage_scores", scores);
+    compare_scores(tree, r + 0x10, f.grind_scores, "grind_scores", grind_scores);
+    compare_scores(tree, r + 0x14, f.unread_scores, "the scores no code reads", unread);
+    if (failures != 0)
+        return;
+    ItemAppraisalRules* const game_rules = item_appraisal_rules;
+    item_appraisal_rules = reinterpret_cast<ItemAppraisalRules*>(const_cast<JudgeItemFile*>(&f));
+    for (int roll = -128; roll < 128; ++roll) {
+        const auto s = static_cast<s8>(roll);
+        if (lookup_appraisal_score(s) != console_score(tree, scores, s) ||
+            lookup_appraisal_grind_score(s) != console_score(tree, grind_scores, s))
+            fail("the host's rules score the roll " + std::to_string(roll) + " not as the console's");
+        totals.readers += 2;
+    }
+    item_appraisal_rules = game_rules;
+}
+
+// A string the file points at, its bytes to its NUL the console's.
+void compare_string(Tree& tree, uint32_t offset, const char* host, const char* what) {
+    size_t length = 0;
+    while (host != nullptr && tree.in_host(host + length, 1) && host[length] != 0)
+        ++length;
+    uint32_t to = 0;
+    if (tree.link(offset, host, length + 1, length + 1, what, to))
+        tree.bytes(host, to, static_cast<uint32_t>(length + 1), what);
+}
+
+// A TextShop*.rel by TextShopFile (importer/walk_roots.h): its groups, each a table of strings, both as many as run to
+// the next object. Then the counters' readers (CounterTextLookup.cpp:21-49) read the host's groups and must give the
+// host's strings that the console's pointed at.
+void compare_text_shop(Tree& tree, const TextShopFile& f, size_t& strings) {
+    uint32_t to = 0, groups = 0;
+    if (!tree.extent_link(tree.root(), f.groups, 4, sizeof(char**), "the groups", to, groups))
+        return;
+    std::vector<uint32_t> counts(groups, 0);
+    for (uint32_t g = 0; g < groups; ++g) {
+        uint32_t group = 0;
+        if (!tree.extent_link(to + 4 * g, f.groups[g], 4, sizeof(char*), "a group", group, counts[g]))
+            continue;
+        for (uint32_t i = 0; i < counts[g]; ++i)
+            compare_string(tree, group + 4 * i, f.groups[g][i], "a string");
+        strings += counts[g];
+    }
+    if (failures != 0)
+        return;
+    const char**** const game_groups = shop_text_groups;
+    shop_text_groups = reinterpret_cast<const char****>(const_cast<TextShopFile*>(&f));
+    for (uint32_t g = 0; g < groups; ++g) {
+        for (uint32_t i = 0; i < counts[g]; ++i) {
+            if (get_quest_list_text(static_cast<s32>(g), static_cast<s32>(i)) != f.groups[g][i] ||
+                (g == 0 && get_shop_text(static_cast<s32>(i)) != f.groups[0][i]))
+                fail("the counters' readers do not give the host's string " + std::to_string(i) + " of group " +
+                     std::to_string(g));
+            totals.readers += g == 0 ? 2 : 1;
+        }
+    }
+    shop_text_groups = game_groups;
+}
+
 } // namespace
 
 int preburst_check_item_files(const char* dir) {
@@ -926,5 +1121,85 @@ int preburst_check_item_files(const char* dir) {
         fail("not every item table of the disc is converted");
     if (failures != 0)
         std::printf("preburst_item_files: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+// Pioneer 2's counters' files as the game reads them (preburst_counter_files). Each WeaponRandom*.rel,
+// ArmorRandom.rel, ToolRandom.rel, JudgeItem.rel and TextShop*.rel of the disc, laid out for the host by the converter
+// its rule names (importer/rules.cpp), is relocated where it lies by apply_rel_relocations, as create_named_object
+// loads such a file whole and relocates it (MallocLoadFilePrc.cpp:1287-1301). The decompilation's types then read each
+// host tree, ShopWeaponRandomTables, ArmorRandomTables, ShopToolRandomTables, ItemAppraisalRules with the list after
+// it (importer/walk_roots.h, JudgeItemFile) and the counters' groups of strings (TextShopFile), down to every record
+// and string, and every value they read is checked against the console's bytes as preburst_item_files checks its
+// tables: each pointer must land in its data, one console offset must become one host address, and every byte of the
+// console's data must be read, or be zero. Then the tekker's lookup_appraisal_score and lookup_appraisal_grind_score
+// and the counters' get_quest_list_text and get_shop_text read the host's trees. Skipped (77) without the disc.
+int preburst_check_counter_files(const char* dir) {
+    check = "preburst_counter_files";
+    preburst_test::DiscImage disc;
+    std::string why;
+    if (!disc.open(dir, why)) {
+        std::printf("preburst_counter_files: %s: skipped\n", why.c_str());
+        return 77;
+    }
+    static const char* const recipes[] = {"rel.weapon_random", "rel.armor_random", "rel.tool_random", "rel.judge_item",
+                                          "rel.text_shop"};
+    constexpr size_t kinds = sizeof recipes / sizeof recipes[0];
+    size_t files[kinds] = {}, strings = 0;
+    for (const std::string& path : disc.files()) {
+        const preburst_import::Rule* rule = preburst_import::match(path.c_str());
+        if (rule == nullptr || rule->recipe == nullptr)
+            continue;
+        size_t kind = 0;
+        while (kind < kinds && std::strcmp(rule->recipe, recipes[kind]) != 0)
+            ++kind;
+        if (kind == kinds)
+            continue;
+        where = path;
+        std::vector<uint8_t> file;
+        if (!disc.read(path.c_str(), file)) {
+            fail("the disc's file cannot be read");
+            continue;
+        }
+        const preburst_import::Converter* converter = preburst_import::find_converter(rule->recipe);
+        preburst_import::Bytes host;
+        if (converter == nullptr || converter->host == nullptr ||
+            !converter->host(file.data(), file.size(), host, why)) {
+            fail("the importer refuses it: " + why);
+            continue;
+        }
+        Loaded loaded;
+        Tree tree;
+        if (!load_plain(host, (host.size() + 7) & ~size_t{7}, loaded) ||
+            !tree.load(file, loaded.plain, reinterpret_cast<const uint8_t*>(loaded.block.data())))
+            continue;
+        ++totals.files;
+        ++files[kind];
+        switch (kind) {
+        case 0: compare_weapon_random(tree, *static_cast<const ShopWeaponRandomTables*>(loaded.root)); break;
+        case 1: compare_armor_random(tree, *static_cast<const ArmorRandomTables*>(loaded.root)); break;
+        case 2: compare_tool_random(tree, *static_cast<const ShopToolRandomTables*>(loaded.root)); break;
+        case 3: compare_judge_item(tree, *static_cast<const JudgeItemFile*>(loaded.root)); break;
+        default: compare_text_shop(tree, *static_cast<const TextShopFile*>(loaded.root), strings); break;
+        }
+        tree.all_read();
+        std::printf("preburst_counter_files: %s: %zu bytes on the console, %zu on the host\n", path.c_str(),
+                    file.size(), host.size());
+    }
+    where = "the disc";
+    std::printf("preburst_counter_files: %zu weapon shop tables, %zu armor, %zu tool, %zu tekker's rules and %zu "
+                "languages' counter text of %zu strings\n",
+                files[0], files[1], files[2], files[3], files[4], strings);
+    std::printf("preburst_counter_files: %zu files read by their types: %zu pointers, %zu records of %zu fields, %zu "
+                "bytes; %zu values the game's readers return, alike on the console and the host; %zu zero bytes of "
+                "the console's data no type reads\n",
+                totals.files, totals.pointers, totals.records, totals.fields, totals.bytes, totals.readers,
+                totals.unread);
+    // The disc's counters' files: the four difficulties' weapon tables, one armor, one tool and one tekker's file, and
+    // five languages' text (ShopWeaponStock.cpp:564-576, CounterTextLookup.cpp:13).
+    if (files[0] != 4 || files[1] != 1 || files[2] != 1 || files[3] != 1 || files[4] != 5)
+        fail("not every counter file of the disc is converted");
+    if (failures != 0)
+        std::printf("preburst_counter_files: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

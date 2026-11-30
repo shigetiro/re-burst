@@ -687,10 +687,12 @@ files from, on sonarlib's `sonar::import`. Only it and the tests read the disc. 
    left out from one the disc never had. A `later` row's files are *pending*, with the step that converts them, and
    sonarlib's DVD library stops the game when it opens one, naming the file and the reason: the console had the file,
    and a game that went on without it would crash somewhere else. A `leave` row's files are *unused*: the open fails
-   as on a disc without the file, with one line in the log. A `later` row marked `ahead_of_use` is for a file the
+   as on a disc without the file, with one line in the log. A `later` row whose `ahead` is set is for a file the
    game opens ahead of its use, as Pioneer 2 loads the shops' tables with the city: its record is *deferred*, so its
    open fails with an error in the log and the game goes on until what uses the file, which fails; the mark is for a
-   file that would otherwise stop every run, and the row's reason says what fails. A member an archive leaves out is
+   file that would otherwise stop every run, and the row's reason says what fails. No row sets it now: the shops' and
+   the tekker's tables, the five rows that had it, are converted (Pioneer 2's counters, below). A member an archive
+   leaves out is
    recorded at `files/<its name>`, where the game opens it once its archive has no member of that name
    (`TGStream.cpp:348-362`), unless the disc has a file there, whose own row decides. A package of an importer
    before these records is refused (`importer_version` 2). `preburst-import --ledger`, which `./preburst status`
@@ -766,8 +768,8 @@ pointers to their strings with no count, which `TAdEndText` reads up to the firs
 `PlyEndingMotionData.rel`, through `rel.motion_list`. The areas' dialogue scripts (`map_*.bin`), the offline quests'
 scripts and set rows (`Quest/*.bin`, `quest*_j.dat`, `challenge*_j.dat`, `battle*_j.dat`), the floors' event and set
 files only `SetDataTable_TGS2001.rel` names, the GBA programs and `npcplayerchar.dat` are copied, as the game reads
-their bytes. The shops' and the tekker's tables wait for the items' step, and no row matches the rest of the disc, so
-a file no row names stops the import.
+their bytes. The shops' and the tekker's tables are converted by the items' step (Pioneer 2's counters, below), and
+no row matches the rest of the disc, so a file no row names stops the import.
 
 GSL archives are read and written by `importer/gsl.cpp` as `open_gsl_archive` reads them. Each member is decided by the
 first rule matching the archive's path, a `/` and the member's name, as a file is, and copied, converted or left out
@@ -821,6 +823,18 @@ each). `ItemModel.afs`'s 303 members, each a PRS-compressed file of Ninja or Gin
 decoded, converted chunk by chunk as the BMLs' are, and compressed again. The largest takes 11552 bytes on the host of
 the item loader's slot of 0x2C00, 11264, so the slot is `ITEM_MODEL_SLOT_SIZE`, 0x3000 (the shadowed headers above).
 `ItemTexture.afs` and `ItemKT.afs`, archives of textures, are copied.
+
+Pioneer 2's counters read five kinds of relocatable files, each loaded whole by `create_named_object` and relocated
+where it lies (`MallocLoadFilePrc.cpp:1287-1301`), so a host file longer than the console's needs no buffer of its own.
+Each goes through its own root walker of `importer/walk.cpp`: the weapon shop's stock for each difficulty,
+`WeaponRandom*.rel`, through `rel.weapon_random`, its root `ShopWeaponRandomTables`; the armor shop's, `ArmorRandom.rel`,
+through `rel.armor_random` (`ArmorRandomTables`); the item shop's, `ToolRandom.rel`, through `rel.tool_random`
+(`ShopToolRandomTables`); the tekker's rules, `JudgeItem.rel`, through `rel.judge_item`, `ItemAppraisalRules` and a
+third score list after it that no code reads (`JudgeItemFile`, `importer/walk_roots.h`); and each language's counter
+text, `TextShop*.rel`, through `rel.text_shop`, a pointer to its groups of strings (`TextShopFile`). None gives a count
+for its arrays, so each array runs to the next object the file points at. `preburst_counter_files` reads each host file
+by the game's types against the disc's bytes, and runs the tekker's `lookup_appraisal_score` and
+`lookup_appraisal_grind_score` and the counters' `get_quest_list_text` and `get_shop_text` on the host's trees.
 
 The tables the town reads are converted or copied by the byte order the game reads them in, checked against the
 disc's bytes and each reader. `ChatSensor.prs`, at the root and in `gsl_city.gsl`, goes through `cpt.chat_sensor_table`

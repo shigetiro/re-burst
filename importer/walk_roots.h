@@ -10,11 +10,15 @@
 #include "pso/item/armor/TItemProArmor.h"
 #include "pso/item/item_pmt.h"
 #include "pso/item/mag/TItemMag.h"
+#include "pso/item/shop/ShopArmorStock.h"
+#include "pso/item/shop/ShopToolStock.h"
+#include "pso/item/shop/ShopWeaponStock.h"
 #include "pso/map/CsnGeometry.h"
 #include "pso/render/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"
+#include "pso/ui/city/JudgeItem.h"
 #include "pso/ui/hud/RadarMapData.h"
 #include "pso/ui/window/TWindowDD.h"
 #include "pso/ui/window/TWindowKeyBoardSoft.h"
@@ -359,5 +363,31 @@ struct TextureWaveTable {
     TextureWaveEntry* entries;
 };
 static_assert(sizeof(TextureWaveTable) == sizeof(TextureWaveEntry*), "the game reads the root as TextureWaveEntry**");
+
+// JudgeItem.rel's root as the walk lays it out: ItemAppraisalRules (pso/ui/city/JudgeItem.h), which load_judge_item
+// takes the file's root for (JudgeItem.cpp:183), and a third score list after it, which no code reads.
+struct JudgeItemFile {
+    AppraisalRollTable* special_rolls;
+    AppraisalRollTable* grind_rolls;
+    AppraisalRollTable* percentage_rolls;
+    AppraisalScoreEntry* special_and_percentage_scores;
+    AppraisalScoreEntry* grind_scores;
+    AppraisalScoreEntry* unread_scores;
+};
+static_assert(offsetof(JudgeItemFile, special_rolls) == offsetof(ItemAppraisalRules, special_rolls) &&
+                  offsetof(JudgeItemFile, grind_rolls) == offsetof(ItemAppraisalRules, grind_rolls) &&
+                  offsetof(JudgeItemFile, percentage_rolls) == offsetof(ItemAppraisalRules, percentage_rolls) &&
+                  offsetof(JudgeItemFile, special_and_percentage_scores) ==
+                      offsetof(ItemAppraisalRules, special_and_percentage_scores) &&
+                  offsetof(JudgeItemFile, grind_scores) == offsetof(ItemAppraisalRules, grind_scores) &&
+                  offsetof(JudgeItemFile, unread_scores) == sizeof(ItemAppraisalRules),
+              "the game reads JudgeItem.rel's root as ItemAppraisalRules");
+
+// A TextShop*.rel's root, the pointer to its groups, which create_named_lobby_object takes the file's root for as
+// const char **** and the counters read as (*shop_text_groups)[group][index] (CounterTextLookup.cpp:16-62).
+struct TextShopFile {
+    char*** groups;
+};
+static_assert(sizeof(TextShopFile) == sizeof(const char***), "the game reads the root as const char ****");
 
 #endif

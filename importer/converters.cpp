@@ -53,6 +53,11 @@ const std::vector<Converter> table = {
     {"prs-rel.mag_edit", 1, convert_mag_edit, Inputs::file, nullptr, host_mag_edit},
     {"rel.item_drop", 1, convert_item_drop, Inputs::file, nullptr, host_item_drop},
     {"rel.item_rare_drop", 1, convert_item_rare_drop, Inputs::file, nullptr, host_item_rare_drop},
+    {"rel.weapon_random", 1, convert_weapon_random, Inputs::file, nullptr, host_weapon_random},
+    {"rel.armor_random", 1, convert_armor_random, Inputs::file, nullptr, host_armor_random},
+    {"rel.tool_random", 1, convert_tool_random, Inputs::file, nullptr, host_tool_random},
+    {"rel.judge_item", 1, convert_judge_item, Inputs::file, nullptr, host_judge_item},
+    {"rel.text_shop", 1, convert_text_shop, Inputs::file, nullptr, host_text_shop},
 };
 
 } // namespace
