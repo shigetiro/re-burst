@@ -862,12 +862,43 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 [[safe]]
+function = "TBoss4DarkFalz::TBoss4DarkFalz(TObject *, EnemyPlacement *)"
+pattern = "cast"
+types = "TBoss4Type2Params from BattleMovementParams"
+ordinal = [1, 2]
+reason = """
+Battle parameter 0x36 read through TBoss4Type2Params, whose members are all 4 bytes wide (the levels s32 since
+pso-decomp 8369a016f5), so its move_seconds, rafoie_level, rabarta_level and power lie at the record's words 0,
+6, 7 and 8 on the host as on the console, the words values.floats[0] and values.integers[0] to [2] hold"""
+
+[[safe]]
 function = "TBoss4Type1::TBoss4Type1(TObject *, TBoss4FormSetData *)"
 pattern = "cast"
 types = "TBoss4Type2Params from BattleMovementParams"
 reason = """
-Battle parameter 0x36 read for its first word alone, move_seconds at offset 0, which the saddr levels after it do not
-move"""
+Battle parameter 0x36 read through TBoss4Type2Params, whose members are all 4 bytes wide (the levels s32 since
+pso-decomp 8369a016f5), so its move_seconds, rafoie_level, rabarta_level and power lie at the record's words 0,
+6, 7 and 8 on the host as on the console, the words values.floats[0] and values.integers[0] to [2] hold"""
+
+[[safe]]
+function = "TBoss4Type1::update_tech_charge()"
+pattern = "cast"
+types = "TBoss4Type2Params from BattleMovementParams"
+ordinal = [1, 2]
+reason = """
+Battle parameter 0x36 read through TBoss4Type2Params, whose members are all 4 bytes wide (the levels s32 since
+pso-decomp 8369a016f5), so its move_seconds, rafoie_level, rabarta_level and power lie at the record's words 0,
+6, 7 and 8 on the host as on the console, the words values.floats[0] and values.integers[0] to [2] hold"""
+
+[[safe]]
+function = "TBoss4Type2::beam_update()"
+pattern = "cast"
+types = "TBoss4Type2Params from BattleMovementParams"
+ordinal = [1, 2]
+reason = """
+Battle parameter 0x36 read through TBoss4Type2Params, whose members are all 4 bytes wide (the levels s32 since
+pso-decomp 8369a016f5), so its move_seconds, rafoie_level, rabarta_level and power lie at the record's words 0,
+6, 7 and 8 on the host as on the console, the words values.floats[0] and values.integers[0] to [2] hold"""
 
 [[safe]]
 function = "TBoss5Gryphon::blocks_camera_view()"
@@ -924,6 +955,15 @@ A packet handed to the network as its bytes after the game's own swap of its fie
 first: 157 of 157 send sites checked), bswap_16 and bswap_32 being sl_load_le16 and sl_load_le32 (porting.md: the
 game's swaps): its fields lie in the wire's little-endian order on either machine, so its bytes, and the cipher's
 words over them, are the console's."""
+
+[[safe]]
+function = "apply_tenchu_hits(TObject *)"
+pattern = "cast"
+types = "TBoss4Type2Params from BattleMovementParams"
+reason = """
+Battle parameter 0x36 read through TBoss4Type2Params, whose members are all 4 bytes wide (the levels s32 since
+pso-decomp 8369a016f5), so its move_seconds, rafoie_level, rabarta_level and power lie at the record's words 0,
+6, 7 and 8 on the host as on the console, the words values.floats[0] and values.integers[0] to [2] hold"""
 
 [[safe]]
 function = "load_data_buffers()"

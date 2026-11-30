@@ -420,45 +420,6 @@
       "unit": "psov3/pso/boss/volopt/TBoss3VoloptP02"
     },
     {
-      "address": ".text:0x8004BD58",
-      "begin": 21042,
-      "blob": "3e137b7b7fbaad748156e11a256b861d6be52bc2",
-      "end": 22920,
-      "file": "override/TBoss4DarkFalz_TBoss4DarkFalz.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/boss/darkfalz/TBoss4DarkFalz.cpp",
-      "symbol": "__ct__14TBoss4DarkFalzFP7TObjectP14EnemyPlacement",
-      "text_sha256": "525fded9c4203b0e31537922eb86a576fc64eb5942073d0ffa475a218d02ffc8",
-      "unit": "psov3/pso/boss/darkfalz/TBoss4DarkFalz"
-    },
-    {
-      "address": ".text:0x8005294C",
-      "begin": 32832,
-      "blob": "52b6f853a68862322d0ab94162954129e4ed9bac",
-      "end": 34149,
-      "file": "override/TBoss4Type1_update_tech_charge.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/boss/darkfalz/TBoss4Type1.cpp",
-      "symbol": "update_tech_charge__11TBoss4Type1Fv",
-      "text_sha256": "917bae4a1d634479f69f7cdd36f97ff718b0eadd34403667b0b2cb056bf204e0",
-      "unit": "psov3/pso/boss/darkfalz/TBoss4Type1"
-    },
-    {
-      "address": ".text:0x80055F5C",
-      "begin": 23240,
-      "blob": "12704b4ace5b805b853bc198d99da475691d8f13",
-      "end": 26044,
-      "file": "override/TBoss4Type2_beam_update.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/boss/darkfalz/TBoss4Zanzo.cpp",
-      "symbol": "beam_update__11TBoss4Type2Fv",
-      "text_sha256": "36a537e2150c0615bf8c32b271a3dca74ff79e8ac46b5108d7942117d1b6c62d",
-      "unit": "psov3/pso/boss/darkfalz/TBoss4Zanzo"
-    },
-    {
       "address": ".text:0x8032E770",
       "begin": 28173,
       "blob": "2f49a9fab5ca7d06ea4911b9fcd5aa6d7bb9da3e",
@@ -1562,19 +1523,6 @@
       "symbol": "apply_rel_relocations__FP12TRelDataFile",
       "text_sha256": "fd25e6b990ab8ca64db5d2a6ede527de5d62d9e58f8b8fc04265bb6a61e00646",
       "unit": "psov3/pso/system/MallocLoadFilePrc"
-    },
-    {
-      "address": ".text:0x80054DA8",
-      "begin": 8960,
-      "blob": "52b6f853a68862322d0ab94162954129e4ed9bac",
-      "end": 10395,
-      "file": "override/apply_tenchu_hits.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/boss/darkfalz/TBoss4Type1.cpp",
-      "symbol": "apply_tenchu_hits__FP7TObject",
-      "text_sha256": "0bdaf9f601fe5a4d0e6d436d9ef2f854a7e63bb4ad853ecc001a14398032f9a6",
-      "unit": "psov3/pso/boss/darkfalz/TBoss4Type1"
     },
     {
       "address": ".text:0x803DCDFC",
