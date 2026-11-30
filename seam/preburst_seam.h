@@ -25,6 +25,9 @@ void preburst_frame_end(void);
 // The game's present interval, in retraces: the runtime ticks once each `interval` retraces, so that each tick is one
 // of the game's frames. An interval below 1 is taken as 1. Any thread.
 void preburst_frame_set_interval(int32_t interval);
+// Ends the game's frame in time: waits until the runtime's next tick is due and begins it (sl_tick_wait), so each of
+// the game's frames is one tick at any present interval, in a window and headless alike. The game's thread.
+void preburst_frame_wait(void);
 // Hands each frame submitted from now on to sonarlib's goldens (sonar/dev/goldens.h), after its submit, with two keys:
 // `phase`, the main loop's phase it was drawn in (preburst_phase_current), and `frame`, its number from 1
 // (preburst_frame_count), and the whole 640 x 480 frame as what the display shows. The adapter's --goldens, after

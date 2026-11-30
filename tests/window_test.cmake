@@ -10,8 +10,11 @@
 # the volume at 50 and a key no code registers. The run of --ticks TICKS, in real time, takes --set
 # sonar.video.render_scale=1, so lavapipe draws the game's own size. It must exit 0, print the settings file's path,
 # and end with one line with at least the limit's ticks (the main loop checks the limit once a frame it presents) and
-# frames the game submitted. An override is for the run and never a change, so afterwards the file must be byte for
-# byte as written, its comment and the unregistered key too.
+# the frames the game submitted, which must be one a tick: at least 19 of every 20 ticks, the boot's waits and the
+# run's last tick aside. A frame's end that waits a retrace longer than the runtime's tick, as the console's own
+# count of retraces did on the host's clock, makes two frames in three ticks and the game plays at two thirds of its
+# speed, which a headless run's virtual time does not show. An override is for the run and never a change, so
+# afterwards the file must be byte for byte as written, its comment and the unregistered key too.
 #
 # Bad assignments: with no settings file, --set sonar.audio.volum=30, a key nothing registers, and --set
 # sonar.audio.volume=500, a value its setting refuses, must each exit 2 with stderr naming the assignment, before the
@@ -78,8 +81,13 @@ endif()
 if(NOT settings_line STREQUAL "preburst_port: settings ${settings}")
     message(FATAL_ERROR "preburst_window: the settings line does not name ${settings}:\n${settings_line}")
 endif()
-if(ticks LESS TICKS OR NOT frames GREATER 0)
-    message(FATAL_ERROR "preburst_window: the line has fewer ticks than the limit or no frame submitted:\n${line}")
+if(ticks LESS TICKS)
+    message(FATAL_ERROR "preburst_window: the line has fewer ticks than the limit:\n${line}")
+endif()
+math(EXPR fewest "${ticks} - ${ticks} / 20")
+if(frames LESS fewest)
+    message(FATAL_ERROR "preburst_window: ${frames} frames in ${ticks} ticks, fewer than the ${fewest} of a game "
+                        "whose frame is one tick: its frame end waits longer than a tick:\n${line}")
 endif()
 string(FIND "${errors}" "preburst_port: cannot save the settings" at)
 if(NOT at EQUAL -1)

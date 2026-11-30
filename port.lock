@@ -2740,6 +2740,19 @@
       "unit": "psov3/pso/system/MatrixStack"
     },
     {
+      "address": ".text:0x803DCF2C",
+      "begin": 1870,
+      "blob": "c42d2ef54c09d97482429635b43419a9322289d0",
+      "end": 2697,
+      "file": "override/present_frame_and_wait_vsync.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/gjSystem.c",
+      "symbol": "present_frame_and_wait_vsync",
+      "text_sha256": "7a97dfadaf5b8d0f57d9151600a414eed61b067f7e689485e85be4a009dea8f9",
+      "unit": "psov3/pso/render/gjSystem"
+    },
+    {
       "address": ".text:0x803E1F98",
       "begin": 581,
       "blob": "975ec3425b92a35c5cb42475df19f9690deb5c2d",

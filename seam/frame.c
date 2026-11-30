@@ -85,3 +85,5 @@ sl_frame* preburst_frame_open(void) { return open_frame; }
 void preburst_frame_set_interval(int32_t interval) {
     (void)sl_clock_set_retraces_per_tick(interval < 1 ? 1u : (uint32_t)interval);
 }
+
+void preburst_frame_wait(void) { (void)sl_tick_wait(NULL); }
