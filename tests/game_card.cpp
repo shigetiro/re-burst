@@ -1,8 +1,9 @@
 // The card's serial number in the system file, with the port's overrides, on cards the test makes in memory: the game
 // writes the serial it reads from slot A's card into the file as the console laid the SDK's u64, big-endian
 // (override/TAdSinglePlyChrSelectGC_reset_save_header.cpp), and check_slot_a_card_save and check_slot_b_card_save
-// take a file whose bytes are those of their slot's card's serial as the card's own and one with the u64's bytes in
-// the host's order, or another card's, as not (override/check_slot_a_card_save.cpp, check_slot_b_card_save.cpp). The
+// take a file whose bytes are those of their slot's card's serial as the card's own, and one with its bytes low byte
+// first, as pre:burst's builds before 89b3ced wrote them, too, its serial then put back high byte first, and another
+// card's serial in either order as not (override/check_slot_a_card_save.cpp, check_slot_b_card_save.cpp). The
 // cards live in a save store in memory with no user mount, so no card or save of the player's is read or written.
 #include "types.h"
 #include "pso/system/save/CharacterFile.h"
@@ -97,19 +98,26 @@ void serials() {
     const s32 own_a = check_slot_a_card_save();
     CHECK(own_a == 5 || own_a == 7);
 
-    // The u64's bytes in the host's order, and the other card's serial, are not this card's.
-    std::memcpy(system_a.serial_number, &serial_a, sizeof(serial_a));
-    CHECK(check_slot_a_card_save() == 1);
+    // An earlier build's file, the serial low byte first, is this card's, and its serial is put back high byte first.
+    sl_store_le64(system_a.serial_number, serial_a);
+    CHECK(check_slot_a_card_save() == own_a);
+    CHECK(sl_load_be64(system_a.serial_number) == serial_a);
+    // The other card's serial is not this card's, in either order.
     sl_store_be64(system_a.serial_number, serial_b);
     CHECK(check_slot_a_card_save() == 1);
+    sl_store_le64(system_a.serial_number, serial_b);
+    CHECK(check_slot_a_card_save() == 1);
 
-    // Slot B's file, with the console's bytes of slot B's serial, then the host's, then slot A's.
+    // Slot B's file, with slot B's serial high byte first, then low byte first, then slot A's in either order.
     sl_store_be64(system_b.serial_number, serial_b);
     const s32 own_b = check_slot_b_card_save();
     CHECK(own_b == 5 || own_b == 7);
-    std::memcpy(system_b.serial_number, &serial_b, sizeof(serial_b));
-    CHECK(check_slot_b_card_save() == 1);
+    sl_store_le64(system_b.serial_number, serial_b);
+    CHECK(check_slot_b_card_save() == own_b);
+    CHECK(sl_load_be64(system_b.serial_number) == serial_b);
     sl_store_be64(system_b.serial_number, serial_a);
+    CHECK(check_slot_b_card_save() == 1);
+    sl_store_le64(system_b.serial_number, serial_a);
     CHECK(check_slot_b_card_save() == 1);
 
     card_character_save_buffer = nullptr;
