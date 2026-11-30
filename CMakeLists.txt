@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 80caf4f6be96ce8db685c015d78ea9b52cd43aa5
+    GIT_TAG 487bd57fdaaf86f77f675e3977f14051bbf477a6
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -138,11 +138,22 @@ add_executable(preburst_port adapter/preburst_port.c)
 target_include_directories(preburst_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_players preburst_msl
                       sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
+# The port's version, which its log's first line and a crash report name: the checkout's commit, written into
+# preburst_version.h at each build (cmake/version.cmake), and only when it changed, so a build of the same commit
+# compiles nothing again.
+set(preburst_generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
+add_custom_target(preburst_version
+                  COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}"
+                          "-DOUT=${preburst_generated}/preburst_version.h"
+                          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake"
+                  BYPRODUCTS "${preburst_generated}/preburst_version.h" VERBATIM)
+add_dependencies(preburst_port preburst_version)
+target_include_directories(preburst_port PRIVATE "${preburst_generated}")
 # The boot and the window's path run the package ./preburst import writes (README.md), and are skipped without it, when
 # their scripts say so. The boot: preburst_port --headless twice past the title, with tests/boot_input.txt's presses,
 # the same line both times. The window's path: preburst_port --virtual, with the user directories under the build tree,
 # on SDL's offscreen video driver and dummy audio driver, through lavapipe's Vulkan, so nothing opens on the desktop and
-# nothing plays; skipped without lavapipe too.
+# nothing plays; skipped without lavapipe too. Its log's file is there, with the port's version in its first line.
 set(PREBURST_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/preburst.pkg" CACHE FILEPATH
     "The package the boot and window tests run")
 add_test(NAME preburst_boot
@@ -216,12 +227,15 @@ foreach(floor IN ITEMS "1 1:1 1" "2 2:14 32")
 endforeach()
 # A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
 # 2, asking by --start-floor for Cave 1, whose scene the package leaves out until step 16: the run ends there, not with
-# 0, and names the scene's file and the step (tests/pending_test.cmake). The floor is another once step 16 converts
-# Cave 1's scene, and the test goes with the last pending file.
+# 0, and names the scene's file and the step; the stop is an abort, whose crash report then names the abort, the port's
+# version and the importer's, the stack's functions, and the adapter's lines of the run, its phase and its floor
+# (tests/pending_test.cmake). The floor is another once step 16 converts Cave 1's scene, and the test goes with the last
+# pending file.
 add_test(NAME preburst_pending_file
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
                  -DTICKS=4500 -DFLOOR=1:3 "-DFILE=Scene/map_cave01_[0-9]+n\\.rel" -DSTEP=16
+                 "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
 set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
                      TIMEOUT 900)
@@ -232,6 +246,7 @@ endif()
 add_test(NAME preburst_window
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/window" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DTICKS=600
+                 "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/window_test.cmake")
 set_tests_properties(preburst_window PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_window: skipped, " TIMEOUT 900)
 # The title's goldens: preburst_port --headless --goldens twice past the title, with tests/boot_input.txt's presses, on

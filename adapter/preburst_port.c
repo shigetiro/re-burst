@@ -15,12 +15,14 @@
 //   gamepads, its sound on the audio device and its network on the host's. The main thread presents until the window
 //   is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or every one under
 //   --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for the run, and
-//   shows sonarlib's overlay on F1. --virtual makes the window virtual (SL_WINDOW_VIRTUAL): it opens nothing on the
-//   desktop, and presents as a shown one, for the tests.
-// - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory. It needs
-//   --ticks: the run ends at the retrace where the runtime has begun the limit's ticks. No device connects, unless
-//   --input-script loads a device script (sonar/dev/input_script.h), whose devices reach the game's pads through
-//   input's GameCube profile at the retraces it gives, as a player's would.
+//   shows sonarlib's overlay on F1. Its log is also a file, user:logs/log-<time>-<process>.log, the last five runs'
+//   kept, and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window virtual
+//   (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests.
+// - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory, so its
+//   log and a crash report go to stderr only. It needs --ticks: the run ends at the retrace where the runtime has
+//   begun the limit's ticks. No device connects, unless --input-script loads a device script
+//   (sonar/dev/input_script.h), whose devices reach the game's pads through input's GameCube profile at the retraces
+//   it gives, as a player's would.
 // - --goldens, headless: the same run, but on the GPU sink with no window, writing the frames the scenes file names
 //   into the directory (sonar/dev/goldens.h). Each frame's keys are `phase`, the main loop's phase it was drawn in,
 //   and `frame`, its number from 1 (seam/frame.c). The main thread serves the captures until every scene is written,
@@ -75,7 +77,16 @@
 // hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of
 // the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card
 // could not be read or a call failed, or 2 on a usage error.
+//
+// The log's first line names the port's version, the checkout's commit with "+" for changes not committed
+// (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
+// both, the functions on the crashed thread's stack, the log's last lines and the settings, and ends with the port's
+// own lines under "port:": "run: <headless or window>, ticks <T>", "phase: <P>", the main loop's phase entered last,
+// and "floor: <episode>:<floor> area <a> asked <t> arrived <t> tick <t>", as the run's "preburst_floor:" line with -1
+// for "-" (crash_lines). The game stops this way, by an abort, when it opens a file of the disc the package leaves out
+// for a later step: the line before the report names the file and the step (README.md, Importing the disc).
 #include "preburst_seam.h"
+#include "preburst_version.h"
 
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
@@ -159,6 +170,73 @@ static int usage_error(void) {
 static int failed(const char* call, sl_result result) {
     fprintf(stderr, "preburst_port: %s: %s\n", call, sl_result_string(result));
     return 1;
+}
+
+// Ends the process with `code`, as every run does once the game's thread runs, since that thread never returns: what
+// stdout, stderr and a window's log file still hold is written first.
+static _Noreturn void end_run(int code) {
+    fflush(stdout);
+    fflush(stderr);
+    sl_log_flush();
+    _Exit(code);
+}
+
+// A crash report's line, built without the C library's formatting, which a crash handler may not call: appends `text`,
+// or `value` in decimal, to the `length` bytes of `line`, cut at its `size`, and returns the new length.
+static size_t crash_text(char* line, size_t length, size_t size, const char* text) {
+    while (*text != 0 && length + 1 < size)
+        line[length++] = *text++;
+    line[length] = 0;
+    return length;
+}
+
+static size_t crash_number(char* line, size_t length, size_t size, int64_t value) {
+    char digits[20];
+    size_t count = 0;
+    uint64_t magnitude = value < 0 ? 0u - (uint64_t)value : (uint64_t)value;
+    if (value < 0)
+        length = crash_text(line, length, size, "-");
+    do {
+        digits[count++] = (char)('0' + magnitude % 10u);
+        magnitude /= 10u;
+    } while (magnitude != 0);
+    while (count != 0 && length + 1 < size)
+        line[length++] = digits[--count];
+    line[length] = 0;
+    return length;
+}
+
+// The port's lines of a crash report (sl_init_desc.crash_fn), under the report's "port:": the run's kind and the ticks
+// the runtime began, the main loop's phase the game entered last, -1 before the first, and the floor as the run's
+// "preburst_floor:" line gives it, with -1 for no tick. It runs in the crash handler, so it makes no call but
+// info->write and reads of a moment's values; those read through the game's own data come last, so a crash in one
+// leaves the lines before it in the report.
+static void crash_lines(void* user, const sl_crash_info* info) {
+    char line[192];
+    size_t length;
+    preburst_floor_state floor;
+    (void)user;
+    length = crash_text(line, 0, sizeof line, headless ? "run: headless, ticks " : "run: window, ticks ");
+    length = crash_number(line, length, sizeof line, (int64_t)sl_tick_count());
+    length = crash_text(line, length, sizeof line, "\nphase: ");
+    length = crash_number(line, length, sizeof line, preburst_phase_current());
+    (void)crash_text(line, length, sizeof line, "\n");
+    info->write(info->writer, line);
+    preburst_floor_get(&floor);
+    length = crash_text(line, 0, sizeof line, "floor: ");
+    length = crash_number(line, length, sizeof line, floor.episode);
+    length = crash_text(line, length, sizeof line, ":");
+    length = crash_number(line, length, sizeof line, floor.floor);
+    length = crash_text(line, length, sizeof line, " area ");
+    length = crash_number(line, length, sizeof line, floor.area);
+    length = crash_text(line, length, sizeof line, " asked ");
+    length = crash_number(line, length, sizeof line, floor.asked_tick);
+    length = crash_text(line, length, sizeof line, " arrived ");
+    length = crash_number(line, length, sizeof line, floor.arrived_tick);
+    length = crash_text(line, length, sizeof line, " tick ");
+    length = crash_number(line, length, sizeof line, floor.tick);
+    (void)crash_text(line, length, sizeof line, "\n");
+    info->write(info->writer, line);
 }
 
 // --ticks's limit: a whole number from 1.
@@ -407,7 +485,7 @@ static void stop_at_limit(void* user, uint64_t retrace) {
         return;
     if (goldens == NULL) {
         const int code = report();
-        _Exit(report_card() | code);
+        end_run(report_card() | code);
     }
     if (!stopped) {
         stopped = 1;
@@ -437,14 +515,12 @@ static void serve(void) {
     const sl_result result = sl_goldens_serve();
     if (result != SL_OK) {
         fprintf(stderr, "preburst_port: sl_goldens_serve: %s\n", sl_result_string(result));
-        fflush(stderr);
-        _Exit(1);
+        end_run(1);
     }
     sl_goldens_close();
     printf("preburst_port: goldens scenes %" PRIu32 "\n", scenes_written());
     report_screen();
-    fflush(stdout);
-    _Exit(0);
+    end_run(0);
 }
 
 // The game thread "main": the runtime, at fixed ticks at the video rate, NTSC (the rates' zeros), deterministic
@@ -457,15 +533,15 @@ static void* game_main(void* arg) {
     desc.deterministic = headless;
     result = sl_runtime_start(&desc);
     if (result != SL_OK)
-        _Exit(failed("sl_runtime_start", result));
+        end_run(failed("sl_runtime_start", result));
     if (headless) {
         result = sl_retrace_add_callback(stop_at_limit, NULL);
         if (result != SL_OK)
-            _Exit(failed("sl_retrace_add_callback", result));
+            end_run(failed("sl_retrace_add_callback", result));
     }
     preburst_game_run();
     fputs("preburst_port: the game's main returned: the console's reset failed\n", stderr);
-    _Exit(1);
+    end_run(1);
 }
 
 // The audio interface's frame: MusyX's hardware layer, in the frame callback's context (sl_musyx_frame).
@@ -758,10 +834,18 @@ int main(int argc, char** argv) {
         return usage_error(); // a script, the goldens and a start floor are the tests'; a window's is step 18's replay
 
     {
+        // The library, with the port's version and its importer's, which the log's first line and a crash report name,
+        // and the port's own lines for a crash report. A window keeps its log in a file under user:logs, where a crash
+        // report goes beside it; headless, where no user directory is mounted, both go to stderr.
+        char package_version[64];
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
+        snprintf(package_version, sizeof package_version, "%s %u", PREBURST_IMPORTER_ID, PREBURST_IMPORTER_VERSION);
         desc.app_name = "preburst_port";
         desc.game_id = PREBURST_GAME_ID;
-        desc.flags = SL_INIT_NO_LOG_FILE;
+        desc.port_version = PREBURST_VERSION;
+        desc.package_version = package_version;
+        desc.flags = headless ? SL_INIT_NO_LOG_FILE : 0u;
+        desc.crash_fn = crash_lines;
         result = sl_init(&desc);
         if (result != SL_OK)
             return failed("sl_init", result);
@@ -971,13 +1055,11 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_os_thread_start", result);
         if (!headless) {
-            const int code = present(shown);
-            fflush(stderr);
-            _Exit(code); // the game's thread never returns
+            end_run(present(shown)); // the game's thread never returns
         }
         if (goldens != NULL)
             serve();
-        // "main" never returns: the limit ends the run with _Exit (stop_at_limit).
+        // "main" never returns: the limit ends the run (stop_at_limit).
         (void)sl_os_thread_join(game, NULL);
     }
     return 1;

@@ -216,6 +216,12 @@ select leads to the principal's opening message and then Pioneer 2, where the st
 `tests/city_input.txt` times each press, and the walk, as the town's test makes them. The characters and the town
 themselves, and the game's other GX calls no seam takes, wait for step 17.
 
+When the game stops or crashes, the window's log and a crash report are in `logs/` under your user directory, which
+the overlay's page names (on Linux `~/.local/share/sonarlib/preburst/logs/`), the last five of each kept:
+`log-<time>-<process>.log`, and `crash-<time>-<process>.txt` beside it. The report names the port's version, which is
+its commit, and the importer's, the functions on the crashed thread's stack, the log's last lines, your settings, and
+what the game was doing: the ticks it ran, its main loop's phase and the floor. A headless run writes both to stderr.
+
 ## Taking the decompilation's new work
 
 ```sh

@@ -1,7 +1,7 @@
 # Runs preburst_port's window from the package with its user directories under OUT_DIR/user, then with bad assignments
 # and options:
 #   cmake -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DOUT_DIR=<dir> -DLAVAPIPE_ICD=<lavapipe's ICD>
-#         -DTICKS=<n> -P window_test.cmake
+#         -DTICKS=<n> -DVERSION_HEADER=<preburst_version.h> -P window_test.cmake
 # Each run is a virtual window (--virtual), which shows nowhere, on SDL's offscreen video driver, through lavapipe's
 # Vulkan, with SDL's dummy audio driver: nothing opens on the desktop, the game's sound is mixed but not heard, and
 # --user-dir keeps the settings under OUT_DIR/user, never in the player's directories.
@@ -14,7 +14,9 @@
 # run's last tick aside. A frame's end that waits a retrace longer than the runtime's tick, as the console's own
 # count of retraces did on the host's clock, makes two frames in three ticks and the game plays at two thirds of its
 # speed, which a headless run's virtual time does not show. An override is for the run and never a change, so
-# afterwards the file must be byte for byte as written, its comment and the unregistered key too.
+# afterwards the file must be byte for byte as written, its comment and the unregistered key too. The run's log must
+# also be the one file under OUT_DIR/user/logs, with the library's first line, which names the port's version as the
+# build wrote it into VERSION_HEADER (cmake/version.cmake) and the importer's, and with no crash report beside it.
 #
 # Bad assignments: with no settings file, --set sonar.audio.volum=30, a key nothing registers, and --set
 # sonar.audio.volume=500, a value its setting refuses, must each exit 2 with stderr naming the assignment, before the
@@ -25,7 +27,7 @@
 # SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
-foreach(variable IN ITEMS PREBURST_PORT PACKAGE OUT_DIR TICKS)
+foreach(variable IN ITEMS PREBURST_PORT PACKAGE OUT_DIR TICKS VERSION_HEADER)
     if("${${variable}}" STREQUAL "")
         message(FATAL_ERROR "preburst_window: ${variable} is not set")
     endif()
@@ -98,6 +100,29 @@ file(READ "${settings}" kept_text)
 message("unchanged settings: ${settings} sha256 ${before} before, ${after} after")
 if(NOT after STREQUAL before OR NOT kept_text STREQUAL written)
     message(FATAL_ERROR "preburst_window: a run that changed no setting rewrote the settings file:\n${kept_text}")
+endif()
+
+# The log's file.
+file(READ "${VERSION_HEADER}" header)
+if(NOT header MATCHES "#define PREBURST_VERSION \"([^\"\n]+)\"")
+    message(FATAL_ERROR "preburst_window: ${VERSION_HEADER} defines no PREBURST_VERSION:\n${header}")
+endif()
+set(built "${CMAKE_MATCH_1}")
+string(REPLACE "+" "\\+" version "${built}")
+file(GLOB logs "${user}/logs/log-*.log")
+file(GLOB reports "${user}/logs/crash-*")
+list(LENGTH logs log_count)
+set(first "")
+if(log_count EQUAL 1)
+    file(READ "${logs}" log_text)
+    string(REGEX MATCH "sonarlib [^\n]* starting for preburst_port, version ${version}, packages preburst [0-9]+" first
+                       "${log_text}")
+endif()
+message("log file: ${logs}: ${first}")
+if(NOT log_count EQUAL 1 OR first STREQUAL "" OR NOT reports STREQUAL "")
+    message(FATAL_ERROR "preburst_window: the run did not leave one log file under ${user}/logs whose first line names "
+                        "the port's version ${built} and the importer's, and no crash report: ${logs} "
+                        "${reports}\n${errors}")
 endif()
 
 # Bad assignments.
