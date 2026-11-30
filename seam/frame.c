@@ -58,6 +58,7 @@ void preburst_frame_end(void) {
     preburst_frame_begin();
     if (open_frame == NULL)
         return;
+    preburst_chunk_frame_end();
     preburst_screen_frame_end();
     sl_frame* frame = open_frame;
     open_frame = NULL;

@@ -22,10 +22,15 @@
 void GXGetViewportv(f32* vp);
 void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
 
-// The first call of the function it is in logs that it does nothing; later calls log nothing. Any thread.
+// The calls of the functions that do nothing (preburst_gx_calls), relaxed: any thread may call them.
+static uint64_t calls;
+
+// The first call of the function it is in logs that it does nothing; later calls log nothing. Each call counts. Any
+// thread.
 #define PREBURST_GX_STUB()                                                                                             \
     do {                                                                                                               \
         static int preburst_gx_said;                                                                                   \
+        (void)__atomic_fetch_add(&calls, 1, __ATOMIC_RELAXED);                                                         \
         if (!__atomic_exchange_n(&preburst_gx_said, 1, __ATOMIC_RELAXED))                                              \
             SL_WARN("preburst.gx", "%s does nothing: GX is a stub until the kits replace it", __func__);               \
     } while (0)
@@ -234,6 +239,8 @@ void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
 }
 
 uint64_t preburst_gx_draws(void) { return __atomic_load_n(&draws, __ATOMIC_RELAXED); }
+
+uint64_t preburst_gx_calls(void) { return __atomic_load_n(&calls, __ATOMIC_RELAXED); }
 
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
     PREBURST_GX_STUB();

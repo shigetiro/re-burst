@@ -32,7 +32,8 @@
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
 //   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
-//   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print).
+//   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print), then the
+//   chunk draws' counts, "preburst_chunk:" lines (preburst_chunk_print).
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
@@ -259,8 +260,10 @@ static int report(void) {
     else
         puts("preburst_player: -");
     fflush(stdout);
-    if (models_report)
+    if (models_report) {
         preburst_models_print();
+        preburst_chunk_print();
+    }
     if (stats.frames_invalid == 0)
         return 0;
     fprintf(stderr, "preburst_port: %" PRIu64 " of the frames had problems, which the log names\n",

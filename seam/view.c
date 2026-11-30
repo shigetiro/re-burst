@@ -2,10 +2,11 @@
 // The game's scene as core's views (step 17a): the 3D in views of its own, in the frame before the 2D drawn after it,
 // so core's effects find the scene before the first 2D view and widescreen widens it (preburst_seam.h, The scene's
 // view). The state is the draws' (seam/screen.c), which the game's projection, viewport, scissor and scissor offset
-// seams set, with the camera (set_camera_look_at) and the split screen's tile (set_split_viewport) kept here. Until
-// step 17d the 3D draws reach GX's stubs, which count them (preburst_gx_draws); a view opens at the first sync that
-// finds the count grown, and every setter of the view's state syncs before it changes it, so the view holds the state
-// the draws were drawn in.
+// seams set, with the camera (set_camera_look_at) and the split screen's tile (set_split_viewport) kept here. The 3D
+// draws that still reach GX's stubs count there (preburst_gx_draws); a view opens at the first sync that finds the
+// count grown, and every setter of the view's state syncs before it changes it, so the view holds the state the draws
+// were drawn in. A draw on the kits (seam/chunk.cpp, from step 17d) asks for the view it draws in by
+// preburst_view_draw, which opens it as a GX draw's sync would.
 //
 // The views' ids come from core's counts by kind (sl_view_ids): each kind's views count from 0 in each frame, so a view
 // keeps its id from frame to frame while the game draws the same kinds, and one the game adds or drops moves no other.
@@ -34,6 +35,7 @@ static uint32_t tile;   // 0 the whole screen, else the split screen's view + 1
 static uint64_t synced; // preburst_gx_draws at the last sync
 static int open;        // the frame's last view is a scene view of `shown`'s state
 static sl_view_desc shown;
+static sl_view shown_view; // its handle
 static uint32_t shown_tile;
 static int screen_drawn; // a screen draw came in this frame
 static int32_t last_phase = INT32_MIN;
@@ -66,33 +68,50 @@ static sl_view_desc scene_view(void) {
     return d;
 }
 
-void preburst_view_sync(void) {
-    const uint64_t draws = preburst_gx_draws();
-    if (draws == synced)
-        return;
-    synced = draws;
+// Opens the scene's view of the state the draws are drawn in, unless it is open: 1 when it is open.
+static int open_scene(void) {
     // A draw after the copy goes to the next frame, as GX's goes to the EFB the copy cleared.
     preburst_frame_begin();
     sl_frame* frame = preburst_frame_open();
     if (frame == NULL)
-        return;
+        return 0;
     sl_view_desc d = scene_view();
     if (open && shown_tile == tile && same_view(&d, &shown))
-        return;
+        return 1;
     // The screen's open run goes before the scene's view, and its next draw makes a view of its own after it.
     preburst_screen_flush();
     d.id = sl_view_ids_next(ids, &d, tag_scene | tile << 2);
-    if (sl_frame_view(frame, &d).id == 0) {
+    const sl_view view = sl_frame_view(frame, &d);
+    if (view.id == 0) {
         counts.refused++;
         open = 0;
-        return;
+        return 0;
     }
     shown = d;
+    shown_view = view;
     shown_tile = tile;
     open = 1;
     counts.scenes++;
     counts.after_screen += screen_drawn != 0;
     counts.tiles += tile != 0;
+    return 1;
+}
+
+void preburst_view_sync(void) {
+    const uint64_t draws = preburst_gx_draws();
+    if (draws == synced)
+        return;
+    synced = draws;
+    open_scene();
+}
+
+sl_view preburst_view_draw(const sl_mat34** view) {
+    // The GX draws since the last sync were drawn in the state the draws hold now, as no setter changed it since.
+    synced = preburst_gx_draws();
+    if (!open_scene())
+        return (sl_view){0};
+    *view = &shown.camera.view;
+    return shown_view;
 }
 
 void preburst_view_screen(void) {

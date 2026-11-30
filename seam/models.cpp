@@ -12,7 +12,12 @@
 // are the host's. The loads, frees and draws are the game's code, one game thread at a time under the CPU token, as
 // the kit's table requires; the lock is for the report's counts, which the main thread reads in a window. A draw of a
 // bound model only searches the table, without the lock.
+//
+// The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), and the game's
+// writes to a model's bytes mark it written (preburst_models_written): its draws take the game's own path until step
+// 17g draws them, and a load or free over it forgets the mark.
 #include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include "model_store.hpp"
 
@@ -34,6 +39,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -124,6 +130,8 @@ struct State {
     std::list<Unit*> idle; // the least recently bound first
     uint64_t idle_bytes = 0;
     std::unordered_map<uintptr_t, Unbound> unbound;
+    std::set<uintptr_t> written; // the models preburst_models_written marked
+    std::atomic<uint64_t> written_count{0};
     preburst_models_counts counts{};
 };
 
@@ -202,6 +210,9 @@ void forget(State& s, uintptr_t start, uint64_t size) {
             sl_ninja_bindings_unbind(s.table, it->first, it->second.size, unbound_one, &s);
         it = s.blocks.erase(it);
     }
+    for (auto w = s.written.lower_bound(start); w != s.written.end() && *w < start + size;)
+        w = s.written.erase(w);
+    s.written_count.store(s.written.size(), std::memory_order_relaxed);
 }
 
 // Reads the entry of the bytes hashed to hash, size bytes long. The unit, or NULL for a miss (no entry, or no file
@@ -426,6 +437,10 @@ extern "C" void preburst_models_drawn(const void* model, int32_t ginja) {
     const uint64_t address = reinterpret_cast<uintptr_t>(model);
     if (s != nullptr && sl_ninja_bindings_model_count(s->table, address) != 0)
         return;
+    preburst_models_unbound(model, ginja);
+}
+
+extern "C" void preburst_models_unbound(const void* model, int32_t ginja) {
     const HostScope scope;
     State& now = state();
     const std::lock_guard<std::mutex> hold(now.lock);
@@ -450,6 +465,119 @@ extern "C" void preburst_models_drawn(const void* model, int32_t ginja) {
     now.unbound.emplace(at, u);
 }
 
+extern "C" void preburst_models_written(const void* model) {
+    if (model == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    s.written.insert(reinterpret_cast<uintptr_t>(model));
+    s.written_count.store(s.written.size(), std::memory_order_relaxed);
+}
+
+extern "C" int preburst_models_is_written(const void* model) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr || s->written_count.load(std::memory_order_relaxed) == 0)
+        return 0;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    return s->written.count(reinterpret_cast<uintptr_t>(model)) != 0;
+}
+
+extern "C" int preburst_models_tree_written(const sl_ninja_binding* binding) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr || binding == nullptr || s->written_count.load(std::memory_order_relaxed) == 0)
+        return 0;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    for (uint32_t i = 0; i < binding->node_count; ++i)
+        if (s->written.count(static_cast<uintptr_t>(binding->nodes[i].model)) != 0)
+            return 1;
+    return 0;
+}
+
+extern "C" void preburst_models_plist_written(const void* plist) {
+    if (plist == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    uintptr_t marked = 0;
+    {
+        const std::lock_guard<std::mutex> hold(s.lock);
+        const uintptr_t at = reinterpret_cast<uintptr_t>(plist);
+        auto it = s.blocks.upper_bound(at);
+        if (it != s.blocks.begin() && (--it)->first + it->second.size > at && it->second.unit != nullptr) {
+            // A bound node's model is an NJS_CNK_MODEL laid out in the block: its polygon list's pointer follows its
+            // vertex list's.
+            for (const Compile& c : it->second.unit->compiles) {
+                for (const auto& [offset, index] : c.nodes) {
+                    if (offset + 2 * sizeof(void*) > it->second.size)
+                        continue;
+                    const void* list = nullptr;
+                    std::memcpy(&list, reinterpret_cast<const unsigned char*>(it->first) + offset + sizeof(void*),
+                                sizeof list);
+                    if (list == plist) {
+                        marked = it->first + offset;
+                        break;
+                    }
+                }
+                if (marked != 0)
+                    break;
+            }
+        }
+        if (marked == 0) {
+            ++s.counts.unresolved_writes;
+            return;
+        }
+    }
+    preburst_models_written(reinterpret_cast<const void*>(marked));
+}
+
+extern "C" const sl_ninja_binding* preburst_models_find(const void* root, uint32_t walk) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr || root == nullptr)
+        return nullptr;
+    return sl_ninja_bindings_find(s->table, reinterpret_cast<uintptr_t>(root), walk);
+}
+
+extern "C" uint64_t preburst_models_owner(const sl_ninja_binding* binding) {
+    if (binding == nullptr)
+        return 0;
+    // The unit's hash, the root's offset in the console's memory, which the game's heap gives the same from run to
+    // run, and the walk: an integer, so the ids made of it are the same in every run. A root in the host's memory
+    // gives its address, the same from frame to frame.
+    const Unit* unit = static_cast<const Unit*>(binding->user);
+    uint64_t key[3] = {unit != nullptr ? unit->hash : 0, binding->root, binding->walk};
+    const void* root = reinterpret_cast<const void*>(static_cast<uintptr_t>(binding->root));
+    if (preburst_heap_owns(root))
+        key[1] -= reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base());
+    return sl_hash_xxh3(key, sizeof key, 0);
+}
+
+extern "C" int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninja_model* model,
+                                             const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash) {
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    if (s.table == nullptr || model == nullptr)
+        return 0;
+    auto& kept = s.units[hash];
+    if (kept == nullptr) {
+        kept = std::make_unique<Unit>();
+        kept->hash = hash;
+    }
+    sl_ninja_binding_desc desc{};
+    desc.walk = walk;
+    desc.root = reinterpret_cast<uintptr_t>(root);
+    desc.model = model;
+    desc.nodes = count != 0 ? nodes : nullptr;
+    desc.node_count = count;
+    desc.user = kept.get();
+    if (sl_ninja_bindings_bind(s.table, &desc, nullptr) != SL_OK)
+        return 0;
+    take_from_idle(s, *kept);
+    ++kept->refs;
+    return 1;
+}
+
 extern "C" void preburst_models_get_counts(preburst_models_counts* out) {
     if (out == nullptr)
         return;
@@ -457,6 +585,7 @@ extern "C" void preburst_models_get_counts(preburst_models_counts* out) {
     State& s = state();
     const std::lock_guard<std::mutex> hold(s.lock);
     *out = s.counts;
+    out->written = s.written.size();
     out->bindings = out->units = out->models = out->entry_bytes = out->model_bytes = out->sections = out->vertices = 0;
     out->idle = s.idle.size();
     sl_ninja_bindings_counts table{};
@@ -487,8 +616,9 @@ extern "C" void preburst_models_print(void) {
     std::printf("preburst_models: held bindings %" PRIu64 " units %" PRIu64 " idle %" PRIu64 " models %" PRIu64
                 " entry_bytes %" PRIu64 " model_bytes %" PRIu64 " sections %" PRIu64 " vertices %" PRIu64 "\n",
                 c.bindings, c.units, c.idle, c.models, c.entry_bytes, c.model_bytes, c.sections, c.vertices);
-    std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 "\n", c.load_ns / 1000,
-                c.hash_ns / 1000, c.unbound_draws);
+    std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
+                " unresolved_writes %" PRIu64 "\n",
+                c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes);
     for (int r = 0; r < PREBURST_RELOCATORS; ++r) {
         const preburst_models_relocator_counts& k = c.relocators[r];
         std::printf("preburst_models: %s files %" PRIu64 " found %" PRIu64 " empty %" PRIu64 " trees %" PRIu64

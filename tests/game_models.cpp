@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// preburst_bind_unbind: the compiled models bound at load and unbound on free (seam/models.cpp), on the package
-// ./preburst import wrote, mounted as the port mounts it. Effect_nt.rel, the boot's effect models, is the fixture: the
-// package's file copied into a block of the game's heap, relocated by the game's apply_rel_relocations (with the
-// port's override, as create_named_object relocates it) and freed by free_to_sys_heap, the game's heap's free. Loaded,
-// its compiles are bound and each node's model drawn is found; freed, nothing is bound. Loaded again into another
-// block, the models read the first time are bound again, from the same entry, which is not read again; then a load of
-// other bytes over part of that block, as a reused buffer is loaded, unbinds it, and those bytes, of no entry, are a
-// miss. Skipped (77) without the package.
+// The compiled models bound at load (seam/models.cpp), on the package ./preburst import wrote, mounted as the port
+// mounts it. Effect_nt.rel, the boot's effect models, is the fixture: the package's file copied into a block of the
+// game's heap, relocated by the game's apply_rel_relocations (with the port's override, as create_named_object
+// relocates it) and freed by free_to_sys_heap, the game's heap's free. Each check runs in a process of its own and is
+// skipped (77) without the package.
+//
+// preburst_bind_unbind: loaded, its compiles are bound and each node's model drawn is found; freed, nothing is bound.
+// Loaded again into another block, the models read the first time are bound again, from the same entry, which is not
+// read again; then a load of other bytes over part of that block, as a reused buffer is loaded, unbinds it, and those
+// bytes, of no entry, are a miss.
+//
+// preburst_bind_reads_nothing: with core's render module on the null sink, its first tree is drawn by the game's
+// draw_chunk_object through the chunk draws' seam (seam/chunk.cpp, step 17d), with a texture list as the game loads
+// one; then every byte of the block but the tree's NJS_OBJECTs, which the game's walk reads, is poisoned, and the tree
+// draws the same frame: its hash, draws, kit calls, nodes and sections.
 #include "types.h"
 #include "pso/item/TRelDataFile.h"
+#include "pso/render/ChunkMaterialState.h"
+#include "pso/render/ChunkModelDraw.h"
+#include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaView.h"
+#include "pso/render/RenderSbssGlobals.h"
 #include "pso/system/AllocatorCallbacks.h"
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaTypes.h"
@@ -16,13 +28,18 @@
 #include <dolphin/os.h>
 #include <dolphin/os/OSAlloc.h>
 #include <dolphin/os/OSArena.h>
+#include <dolphin/mtx.h>
 
 #include "preburst_import.hpp"
 #include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include <sonar/fs.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/os.h>
+#include <sonar/dev/render.h>
+#include <sonar/render.h>
+#include <sonar/render/present.h>
 #include <sonar/sonar.h>
 
 #include <cinttypes>
@@ -169,18 +186,183 @@ bool read_fixture(std::vector<uint8_t>& bytes) {
     return ok;
 }
 
-} // namespace
+// --- preburst_bind_reads_nothing ---------------------------------------------------------------------------------
 
-int preburst_check_bind_unbind(const char* package) {
+// The game's matrix stack, GX's perspective at 4:3, the whole screen, and a camera back from the origin, through the
+// game's seams, as game_chunk.cpp sets them.
+void scene() {
+    init_matrix_stack(nullptr, 32);
+    const float n = 1.0f, f = 21000.0f, y = 1.7320508f, x = y / (4.0f / 3.0f);
+    float m[4][4] = {{x, 0, 0, 0}, {0, y, 0, 0}, {0, 0, -n / (f - n), -(f * n) / (f - n)}, {0, 0, -1, 0}};
+    preburst_draw_projection(m, 0);
+    preburst_draw_viewport(0, 0, 640, 480, 0, 1);
+    preburst_draw_scissor(0, 0, 640, 480);
+    preburst_draw_scissor_offset(0, 0);
+    const Vec eye = {0.0f, 10.0f, 60.0f}, target = {0.0f, 0.0f, 0.0f}, up = {0.0f, 1.0f, 0.0f};
+    set_camera_look_at(&eye, &target, &up);
+}
+
+// What a frame drew: its hash, the resolved draws, and the chunk draws' counts across it.
+struct Drawn {
+    uint64_t hash = 0;
+    uint32_t draws = 0;
+    uint64_t calls = 0, nodes = 0, sections = 0, missing_textures = 0, unbound_draws = 0, failures = 0, gx_calls = 0;
+    uint64_t cuts =
+        0; // the view's cuts: a phase's first frame snaps every transform (seam/view.c), which its hash holds
+};
+
+// A frame of the tree at object drawn by the game's draw_chunk_object, ended as the game's copy ends it.
+Drawn frame(NJS_OBJECT* object) {
+    preburst_chunk_counts before{}, after{};
+    preburst_view_counts view_before{}, view_after{};
+    preburst_chunk_get_counts(&before);
+    preburst_view_get_counts(&view_before);
+    draw_chunk_object(object);
+    preburst_chunk_get_counts(&after);
+    preburst_frame_end();
+    preburst_view_get_counts(&view_after);
+    sl_resolved_frame resolved{};
+    CHECK(sl_render_present_resolved(1.0f, &resolved) == SL_OK);
+    Drawn d;
+    d.hash = sl_render_frame_hash();
+    d.draws = resolved.draw_count;
+    d.calls = after.calls - before.calls;
+    d.nodes = after.nodes - before.nodes;
+    d.sections = after.sections - before.sections;
+    d.missing_textures = after.missing_textures - before.missing_textures;
+    d.unbound_draws = after.unbound_draws - before.unbound_draws;
+    d.failures = after.failures - before.failures;
+    d.gx_calls = after.gx_calls - before.gx_calls;
+    d.cuts = view_after.cuts - view_before.cuts;
+    return d;
+}
+
+// The same draws, counted alike.
+bool same_draws(const Drawn& a, const Drawn& b) {
+    return a.draws == b.draws && a.calls == b.calls && a.nodes == b.nodes && a.sections == b.sections &&
+           a.missing_textures == b.missing_textures && a.unbound_draws == b.unbound_draws;
+}
+
+// The same frame: its draws and its hash.
+bool same(const Drawn& a, const Drawn& b) { return a.hash == b.hash && same_draws(a, b); }
+
+// The NJS_OBJECTs of the tree at object, which the game's walk reads.
+void tree_objects(const NJS_OBJECT* object, std::vector<const NJS_OBJECT*>& objects) {
+    for (; object != nullptr; object = object->sibling) {
+        objects.push_back(object);
+        if (object->child != nullptr)
+            tree_objects(object->child, objects);
+    }
+}
+
+// One 8 x 8 I8 texture for every entry of a list, as the game loads a list's textures: the chunk draws' seam reads
+// the game's list, not the model.
+constexpr uint32_t list_entries = 256;
+u32 texels[16];
+GinjaSurfaceState surface;
+GinjaTextureState texture;
+NJS_TEXNAME names[list_entries];
+NJS_TEXLIST list;
+GinjaSceneState context;
+
+void textures() {
+    std::memset(texels, 0x80, sizeof texels);
+    surface.header.format = 1; // GX_TF_I8
+    surface.header.width = 8;
+    surface.header.height = 8;
+    surface.header.size = sizeof texels;
+    surface.header.pixels = texels;
+    texture.surface = &surface;
+    for (NJS_TEXNAME& name : names)
+        name.texture = &texture;
+    list.textures = names;
+    list.nbTexture = list_entries;
+    context.textures = &list;
+    current_render_context = &context;
+}
+
+// The fixture loaded and bound, its first tree drawn twice, then every byte of its block the walk does not read, all
+// but its tree's NJS_OBJECTs, poisoned: the tree draws the same frame, as nothing of its models is read once bound.
+void reads_nothing(const std::vector<uint8_t>& bytes) {
+    void* root = nullptr;
+    void* block = load(bytes, root);
+    if (block == nullptr || root == nullptr)
+        return;
+    NJS_OBJECT* object = *static_cast<NJS_OBJECT* const*>(root);
+    CHECK(object != nullptr);
+    if (object == nullptr)
+        return;
+    CHECK(preburst_models_find(object, 0) != nullptr);
+    scene();
+    textures();
+    // The first frame is the phase's first, a cut, whose hash holds its snaps; the second is the one the poisoned
+    // bodies must draw again.
+    const Drawn first = frame(object);
+    const Drawn second = frame(object);
+    CHECK(first.calls >= 1);
+    CHECK(first.nodes > 0);
+    CHECK(first.sections > 0);
+    CHECK(first.draws > 0);
+    CHECK(first.unbound_draws == 0);
+    CHECK(first.failures == 0);
+    CHECK(first.gx_calls == 0);
+    CHECK(first.hash != 0);
+    CHECK(same_draws(first, second));
+    CHECK(first.cuts != 0 || first.hash == second.hash);
+    CHECK(second.cuts == 0);
+    std::vector<const NJS_OBJECT*> objects;
+    tree_objects(object, objects);
+    u8* const start = static_cast<u8*>(block);
+    std::vector<bool> keep(bytes.size(), false);
+    for (const NJS_OBJECT* o : objects) {
+        const size_t at = static_cast<size_t>(reinterpret_cast<const u8*>(o) - start);
+        CHECK(at + sizeof(NJS_OBJECT) <= bytes.size());
+        for (size_t i = at; i < at + sizeof(NJS_OBJECT) && i < bytes.size(); ++i)
+            keep[i] = true;
+    }
+    size_t poisoned = 0;
+    for (size_t i = 0; i < bytes.size(); ++i)
+        if (!keep[i]) {
+            start[i] = 0xA5;
+            ++poisoned;
+        }
+    const Drawn third = frame(object);
+    CHECK(same(second, third));
+    CHECK(third.unbound_draws == 0);
+    CHECK(third.failures == 0);
+    CHECK(third.gx_calls == 0);
+    CHECK(third.cuts == 0);
+    std::printf("preburst_bind_reads_nothing: %s's first tree, %zu nodes: %" PRIu64 " kit calls, %" PRIu64
+                " nodes, %" PRIu64 " sections, %u draws, %" PRIu64 " textures missing, frame %016" PRIx64
+                "; %zu of its block's %zu bytes poisoned: frame %016" PRIx64 ", %" PRIu64 " sections\n",
+                fixture, objects.size(), second.calls, second.nodes, second.sections, second.draws,
+                second.missing_textures, second.hash, poisoned, bytes.size(), third.hash, third.sections);
+    current_render_context = nullptr;
+    free_to_sys_heap(block);
+}
+
+// The setup the checks share: the package mounted as the port mounts it, this thread the game's, the system heap on
+// the arena as the game's boot makes it, and core's render module on the null sink when render is set; then body on
+// the fixture's bytes, and everything stopped again.
+int run(const char* package, const char* name, bool render, void (*body)(const std::vector<uint8_t>&)) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(package, ec)) {
-        std::printf("preburst_bind_unbind: %s: no package: skipped\n", package);
+        std::printf("preburst_%s: %s: no package: skipped\n", name, package);
         return 77;
     }
     sl_init_desc init{};
     init.log_level = SL_LOG_WARN;
     init.flags = SL_INIT_NO_LOG_FILE;
     CHECK(sl_init(&init) == SL_OK);
+    if (render) {
+        sl_render_desc render_desc{};
+        render_desc.struct_size = sizeof render_desc;
+        render_desc.sink = SL_RENDER_SINK_NULL;
+        render_desc.width = 640;
+        render_desc.height = 480;
+        render_desc.flags = SL_RENDER_HASH_FRAMES;
+        CHECK(sl_render_init(&render_desc) == SL_OK);
+    }
     sl_fs_desc fs_desc{};
     fs_desc.io_threads = 1;
     fs_desc.flags = SL_FS_INIT_NO_USER_MOUNT;
@@ -204,7 +386,7 @@ int preburst_check_bind_unbind(const char* package) {
     CHECK(sl_dolphin_sdk_init(&sdk) == SL_OK);
     std::vector<uint8_t> bytes;
     if (failures == 0 && !read_fixture(bytes)) {
-        std::printf("preburst_bind_unbind: %s cannot be read from the package\n", fixture);
+        std::printf("preburst_%s: %s cannot be read from the package\n", name, fixture);
         ++failures;
     }
     if (failures == 0) {
@@ -215,8 +397,10 @@ int preburst_check_bind_unbind(const char* package) {
         u8* start = static_cast<u8*>(OSInitAlloc(lo, hi, 1));
         init_system_heap_and_global_allocator(start, static_cast<s32>(hi - start));
         CHECK(global_allocator != nullptr);
-        bind_and_unbind(bytes);
+        body(bytes);
     }
+    if (render)
+        preburst_chunk_release();
     sl_dolphin_sdk_shutdown();
     sl_os_thread_exit(nullptr);
     sl_os_stop();
@@ -224,6 +408,16 @@ int preburst_check_bind_unbind(const char* package) {
     sl_fs_shutdown();
     sl_shutdown();
     if (failures != 0)
-        std::printf("preburst_bind_unbind: %d failed\n", failures);
+        std::printf("preburst_%s: %d failed\n", name, failures);
+    else
+        std::printf("preburst_%s: passed\n", name);
     return failures == 0 ? 0 : 1;
+}
+
+} // namespace
+
+int preburst_check_bind_unbind(const char* package) { return run(package, "bind_unbind", false, bind_and_unbind); }
+
+int preburst_check_bind_reads_nothing(const char* package) {
+    return run(package, "bind_reads_nothing", true, reads_nothing);
 }

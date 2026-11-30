@@ -4,7 +4,11 @@
 // argument; its definition takes the proportions (TCharaMaking.cpp). On the console r3 still held point at the call,
 // as the original's code shows, so the check read it; on the host the callee reads whatever the first argument's
 // register holds. The unit's declaration stands, so the call goes through the definition's own type. Found by
-// ./preburst sanitize as a SEGV in reset_invalid_proportions.
+// ./preburst sanitize as a SEGV in reset_invalid_proportions. Each model whose vertices blend_shape_chunk_vertices
+// writes is marked written for the models' seam first (preburst_models_written): the maker's blended head and body
+// take the game's own path until step 17g draws them (seam/chunk.cpp, preburst_chunk_counts.written_draws).
+#include "preburst_seam.h"
+
 void blend_creation_proportion_shapes(f32 *point) {
     s32 samples[3];
     u32 flags;
@@ -42,6 +46,7 @@ void blend_creation_proportion_shapes(f32 *point) {
                     creation_shape_blend.sources[2]->node->pos);
             }
             if (creation_shape_blend.sources[0]->flags & 0x10) {
+                preburst_models_written(creation_shape_blend.destination->node->model);
                 blend_shape_chunk_vertices();
             }
         }
@@ -80,6 +85,7 @@ void blend_creation_proportion_shapes(f32 *point) {
                 creation_shape_blend.sources[2]->node->scl);
         }
         if (flags & 0x10) {
+            preburst_models_written(creation_shape_blend.destination->node->model);
             blend_shape_chunk_vertices();
         }
         creation_shape_blend.destination++;

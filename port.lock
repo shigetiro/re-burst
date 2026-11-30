@@ -1086,6 +1086,19 @@
       "unit": "psov3/pso/network/TLobby_Session"
     },
     {
+      "address": ".text:0x8013B524",
+      "begin": 41175,
+      "blob": "4363cca1bf1e2e8b7837ec2a32db76a9ab021d3e",
+      "end": 41394,
+      "file": "override/TMainCursor_update_chair.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TMainCursor.cpp",
+      "symbol": "update_chair__11TMainCursorFv",
+      "text_sha256": "9e95a04bb25fe47372d025d210a0a59560ee81b00c7f2fc1e5be80e261862b7f",
+      "unit": "psov3/pso/ui/hud/TMainCursor"
+    },
+    {
       "address": ".text:0x80229AF0",
       "begin": 11991,
       "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
@@ -1468,7 +1481,7 @@
       "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
       "end": 28234,
       "file": "override/TObjPlayer_draw_chunk_vertices_cached.cpp",
-      "kind": "portability",
+      "kind": "seam",
       "module": "psov3",
       "source": "src/pso/render/ChunkModelDraw.cpp",
       "symbol": "draw_chunk_vertices_cached__FPv",
@@ -2334,6 +2347,45 @@
       "unit": "psov3/musyx/runtime/Chorus/chorus_fx"
     },
     {
+      "address": ".text:0x803E4684",
+      "begin": 28236,
+      "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
+      "end": 28370,
+      "file": "override/draw_chunk_model.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkModelDraw.cpp",
+      "symbol": "draw_chunk_model__FPv",
+      "text_sha256": "e6169e007a6c2e1d36f6afd5cbd21839222cea6097e6db55bb929d4c9eacfc6f",
+      "unit": "psov3/pso/render/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E4B54",
+      "begin": 2092,
+      "blob": "db9b3112f0c17a9fcb27d162530abf167af85e4a",
+      "end": 2346,
+      "file": "override/draw_chunk_model_with_shape_motion.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkMotionDraw.cpp",
+      "symbol": "draw_chunk_model_with_shape_motion__FP10NJS_OBJECTP10NJS_MOTIONP10NJS_MOTIONf",
+      "text_sha256": "00ef529fd89b2e35f1308891081e0ec2c2fde9846896b3e4f2ebbf586f27aeaa",
+      "unit": "psov3/pso/render/ChunkMotionDraw"
+    },
+    {
+      "address": ".text:0x803E46BC",
+      "begin": 28373,
+      "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
+      "end": 28543,
+      "file": "override/draw_chunk_object.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkModelDraw.cpp",
+      "symbol": "draw_chunk_object",
+      "text_sha256": "2f2f1f8d6efead5f0ca0619984fff5c08336a74dd10254b84d5e68d7800be5f0",
+      "unit": "psov3/pso/render/ChunkModelDraw"
+    },
+    {
       "address": ".text:0x801E3330",
       "begin": 4432,
       "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
@@ -2410,6 +2462,32 @@
       "symbol": "draw_menu_font_string__FPCclUlfff",
       "text_sha256": "4c115cf575f146c2d72d4a547d71b0d07b27bbd6b7f06f14bc83ef302b508459",
       "unit": "psov3/pso/ui/font/TNECFontEORFunction"
+    },
+    {
+      "address": ".text:0x803E4A94",
+      "begin": 1647,
+      "blob": "db9b3112f0c17a9fcb27d162530abf167af85e4a",
+      "end": 1883,
+      "file": "override/draw_model_blend_motion.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkMotionDraw.cpp",
+      "symbol": "draw_model_blend_motion__FP10NJS_OBJECTP15NJS_MOTION_LINKf",
+      "text_sha256": "17692fdddedc1f375f53a0d94d1c3231f6660e9dd44f304fe5684b336ebedc43",
+      "unit": "psov3/pso/render/ChunkMotionDraw"
+    },
+    {
+      "address": ".text:0x803E4AF4",
+      "begin": 1885,
+      "blob": "db9b3112f0c17a9fcb27d162530abf167af85e4a",
+      "end": 2090,
+      "file": "override/draw_model_motion.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkMotionDraw.cpp",
+      "symbol": "draw_model_motion",
+      "text_sha256": "77cb592f9e45dfb0e2f1a31b88450f320cf662767934608445a01b71bf7dfe8b",
+      "unit": "psov3/pso/render/ChunkMotionDraw"
     },
     {
       "address": ".text:0x800FBEA8",
@@ -2566,6 +2644,19 @@
       "symbol": "draw_window_text__FPfPCcllf",
       "text_sha256": "cf5a7a4c6186ab2d6dd6880087d891799561fb214424576121590492eb00751f",
       "unit": "psov3/pso/ui/window/WindowTextDraw"
+    },
+    {
+      "address": ".text:0x803E4468",
+      "begin": 26112,
+      "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
+      "end": 26466,
+      "file": "override/end_chunk_draw.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkModelDraw.cpp",
+      "symbol": "end_chunk_draw__Fv",
+      "text_sha256": "73aecc868dc960a8088de730907b3e1ba7ddf2e584c975cb73c81ebbc477a2c4",
+      "unit": "psov3/pso/render/ChunkModelDraw"
     },
     {
       "address": ".text:0x803D9C98",
@@ -3413,6 +3504,19 @@
       "unit": "psov3/pso/system/MatrixStack"
     },
     {
+      "address": ".text:0x8023DEE0",
+      "begin": 2455,
+      "blob": "607624575f9d0b5a03fa042fd011be92d7fc1820",
+      "end": 3260,
+      "file": "override/scroll_chunk_plist_uvs.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaUvScroll.cpp",
+      "symbol": "scroll_chunk_plist_uvs__FPsssUs",
+      "text_sha256": "1fff6b85624f9ec4008e8822897443c921d49a11a97d51ccddc3386548012188",
+      "unit": "psov3/pso/render/GinjaUvScroll"
+    },
+    {
       "address": ".text:0x803A5214",
       "begin": 25046,
       "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
@@ -3632,6 +3736,19 @@
       "symbol": "setup_alpha_test_render_state__Fl",
       "text_sha256": "5bae0f586073bc50d4976f542cf99b20a111a83195d8fe0c273ce59e2ae321c3",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x803E4354",
+      "begin": 25276,
+      "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
+      "end": 26110,
+      "file": "override/setup_model_draw_state.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkModelDraw.cpp",
+      "symbol": "setup_model_draw_state__FPv",
+      "text_sha256": "062dee61baf54810814fc9698cdd724364737fc1bd1add9e8bd096f106e3795b",
+      "unit": "psov3/pso/render/ChunkModelDraw"
     },
     {
       "address": ".text:0x803D64C0",

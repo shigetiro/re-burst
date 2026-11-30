@@ -40,9 +40,13 @@ uint64_t preburst_frame_count(void);
 // thread.
 void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
 // The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
-// until step 17d draws it on the kits, and the few 2D draws no override has moved to the screen's seam yet. The scene's
-// view (seam/view.c) opens a core view when it finds this count grown. Any thread.
+// that no seam draws on the kits yet (the Ginja models until step 17e, and the chunk draws left on the game's path,
+// preburst_chunk_counts), and the few 2D draws no override has moved to the screen's seam yet. The scene's view
+// (seam/view.c) opens a core view when it finds this count grown. Any thread.
 uint64_t preburst_gx_draws(void);
+// The calls since the start of GX's functions that do nothing, those that draw among them: what still reaches GX. The
+// chunk draws' seam counts the calls made inside each bound draw (preburst_chunk_counts.gx_calls). Any thread.
+uint64_t preburst_gx_calls(void);
 
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
@@ -234,10 +238,11 @@ int preburst_heap_owns(const void* block);
 // hash, so the same bytes loaded again find them read. Then it binds each tree's root and each node's model address,
 // at the bytes' address, on the Ninja kit's table (sl_ninja_bindings). Bytes loaded over a block loaded before unbind
 // that block first. The game's heap gives every block back through free_to_sys_heap, which calls preburst_models_free,
-// and everything bound inside the block is unbound. The overrides of the two leaves the game's model draws reach,
-// draw_chunk_vertices_cached and draw_ginja_model_lists, call preburst_models_drawn, which counts the models they draw
-// that nothing bound: the run's line prints the count as "unbound". Loads, frees and draws are the game's code, on its
-// threads, one at a time.
+// and everything bound inside the block is unbound. The chunk draws' seam (seam/chunk.cpp) finds each tree's binding
+// by its root, and counts each model of a tree nothing bound through preburst_models_unbound; the override of the leaf
+// the Ginja draws reach, draw_ginja_model_lists, calls preburst_models_drawn, which counts the models it draws that no
+// node binds. The run's line prints the count as "unbound". Loads, frees and draws are the game's code, on its threads,
+// one at a time.
 
 // The relocators, as the counts name them.
 enum {
@@ -257,6 +262,18 @@ void preburst_models_free(const void* block, uint32_t size);
 // A draw of the model at model (a chunk model's, or a Ginja model's with ginja), counted as unbound when nothing binds
 // a node's model there (sl_ninja_bindings_model_count).
 void preburst_models_drawn(const void* model, int32_t ginja);
+// A draw of the model at model that nothing bound, counted, and listed for the report with the block it lies in.
+void preburst_models_unbound(const void* model, int32_t ginja);
+// The game is about to write the model at model: its vertices or its lists (step 17g draws such writes). From then on
+// its tree's draws take the game's own path (preburst_chunk_counts.written_trees), until a load or free over it forgets
+// it. Each override of a function that writes a bound model's bytes calls it before the write.
+void preburst_models_written(const void* model);
+// The game is about to write the polygon list at plist: the model whose list it is, found among the models bound in
+// the block it lies in, is marked written (preburst_models_written); a list no bound model has is counted
+// (preburst_models_counts.unresolved_writes).
+void preburst_models_plist_written(const void* plist);
+// Whether preburst_models_written marked the model at model.
+int preburst_models_is_written(const void* model);
 
 // One relocator's counts since the start.
 typedef struct preburst_models_relocator_counts {
@@ -287,11 +304,107 @@ typedef struct preburst_models_counts {
     uint64_t load_ns;       // nanoseconds in preburst_models_load: hashing, reading, binding
     uint64_t hash_ns;       // of them, hashing
     uint64_t unbound_draws; // draws of a model nothing bound
+    uint64_t written;       // models marked written (preburst_models_written), held
+    uint64_t unresolved_writes; // polygon lists written that no bound model has (preburst_models_plist_written)
 } preburst_models_counts;
 void preburst_models_get_counts(preburst_models_counts* out);
 // Prints the counts as "preburst_models:" lines on stdout, each relocator's, and lists the misses by name and hash and
 // the models drawn unbound, with the loaded block each lies in, for --models-report.
 void preburst_models_print(void);
+
+// --- The chunk draws (seam/chunk.cpp) -----------------------------------------------------------------------------
+
+// The game's chunk-model draws on the Ninja kit (step 17d; docs/architecture.md, The chunk draws). Each of the game's
+// five entry points, draw_chunk_object, draw_model_motion, draw_chunk_model, draw_model_blend_motion and
+// draw_chunk_model_with_shape_motion, opens a draw with its tree's root before its walk, and end_chunk_draw closes it.
+// The game's walk runs as it does on the console: it multiplies its matrices, hides nodes and calls its callbacks, and
+// its leaf, draw_chunk_vertices_cached, hands each node's model and matrix to preburst_chunk_leaf instead of reading
+// the model. The close draws the tree once, by sl_ninja_draw_chunk, on the model compiled at import and bound where the
+// game loaded it (seam/models.cpp): one call a tree and a segment of its state, with a matrix a node. Draws nest, a
+// node's callback drawing another tree, as a stack. Draws on the game's thread, one at a time.
+
+// The walk a draw's entry point takes, which picks the binding of its root (sl_ninja_bindings_find).
+enum {
+    PREBURST_CHUNK_STATIC = 0, // draw_chunk_object: the tree as it lies, SL_NINJA_COMPILE_STATIC
+    PREBURST_CHUNK_MOTION = 1, // draw_model_motion, draw_model_blend_motion: SL_NINJA_COMPILE_MOTION
+    PREBURST_CHUNK_MODEL = 2,  // draw_chunk_model: a model alone, SL_NINJA_COMPILE_MODEL
+    PREBURST_CHUNK_SHAPE = 3,  // draw_chunk_model_with_shape_motion: its vertices move (step 17g), the game's path
+};
+
+// The game's draw state at a leaf, which the kit's desc carries: model_render_flags, chunk_render_flags,
+// ginja_draw_flags, model_material_color as r, g, b, a (1 the console's 256), material_alpha_compare_reference,
+// chunk_polygon_flags_and_mask and _or_mask, and the texture list in current_render_context.
+typedef struct preburst_chunk_state {
+    uint32_t render_flags;
+    uint32_t chunk_flags;
+    uint32_t ginja_flags;
+    float material_color[4];
+    int32_t alpha_reference;
+    uint16_t and_mask;
+    uint16_t or_mask;
+    const void* textures; // an NJS_TEXLIST*, or NULL
+} preburst_chunk_state;
+
+// A texture of the game's list, as the game loaded it: its texels and their GX format, size and header flags, and the
+// name of its palette for a CI format, else -1.
+typedef struct preburst_chunk_texture {
+    const void* texels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
+    uint32_t flags;
+    int32_t tlut;
+} preburst_chunk_texture;
+
+// Opens a draw of the tree at root by the walk, one of PREBURST_CHUNK_*, with the game's current matrix at its start.
+void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4]);
+// The leaf's draw of the model at model with the game's matrix and state, and chunk_vertex_cache_flags with the index
+// of chunk_vertex_cache_state (NULL without one), whose saved vertices it keeps as the matrices they were transformed
+// by, and steps as the game's leaf does. Returns 1 when the seam took the draw, 0 when the game's leaf must draw it on
+// its own path: a tree with a model written (preburst_models_written) or a shape motion's.
+int preburst_chunk_leaf(const void* model, const float matrix[3][4], const preburst_chunk_state* state,
+                        uint32_t cache_flags, int32_t* cache_index);
+// Closes the draw preburst_chunk_open opened last: draws its tree on the kit.
+void preburst_chunk_close(void);
+
+// The textures of the game's list at list (an NJS_TEXLIST*): how many, and the i'th as the game loaded it. Returns 0
+// for a texture the list does not hold or that is not loaded. seam/texlist.cpp, on the game's types.
+uint32_t preburst_chunk_list_count(const void* list);
+int preburst_chunk_list_texture(const void* list, uint32_t i, preburst_chunk_texture* out);
+
+// The chunk draws' counts since the start, for the port's report and the tests.
+typedef struct preburst_chunk_counts {
+    uint64_t trees;           // draws opened
+    uint64_t bound_trees;     // of them, with a binding of their root
+    uint64_t unbound_trees;   // of them, with none: their leaves count unbound and draw nothing
+    uint64_t shape_trees;     // of them, a shape motion's (step 17g): the game's path
+    uint64_t nested;          // draws opened inside another
+    uint64_t leaves;          // leaf calls inside an open draw
+    uint64_t nodes;           // of them, drawn by a node of the binding
+    uint64_t unbound_draws;   // of them, of a model no node of the tree's binding has, or of an unbound tree
+    uint64_t repeats;         // of them, of a node drawn already in the draw
+    uint64_t written_draws;   // of them, of a tree with a model written (step 17g): the game's path
+    uint64_t shape_draws;     // of them, a shape motion's: the game's path
+    uint64_t sizing;          // of them, chunk_vertex_cache_flags' sizing pass (& 1), which draws nothing
+    uint64_t pose_saves;      // of them, saving a pose (chunk_vertex_cache_flags & 2)
+    uint64_t pose_draws;      // of them, drawing a saved pose (chunk_vertex_cache_flags & 4)
+    uint64_t calls;           // sl_ninja_draw_chunk calls
+    uint64_t failures;        // of them, failed: each logged
+    uint64_t sections;        // the sections they drew
+    uint64_t hidden_sections; // the sections of nodes not drawn they passed over
+    uint64_t passed_over;     // the sections their pass or flags passed over
+    uint64_t missing_textures;
+    uint64_t path_changes;
+    uint64_t extra_stages;
+    uint64_t cpu_vertices;  // the vertices the kit summed on the CPU (sl_ninja_chunk_result.cpu_vertices)
+    uint64_t hidden_nodes;  // the nodes of bound draws not drawn
+    uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
+    uint64_t no_view;       // bound draws with no scene's view to draw in
+    uint64_t written_trees; // draws opened of a bound tree with a model written (step 17g): the game's path whole
+} preburst_chunk_counts;
+void preburst_chunk_get_counts(preburst_chunk_counts* out);
+// Prints the counts as a "preburst_chunk:" line on stdout, for --models-report.
+void preburst_chunk_print(void);
 
 // --- The set rows (seam/set_rows.c) ------------------------------------------------------------------------------
 

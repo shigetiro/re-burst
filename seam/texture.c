@@ -8,6 +8,9 @@
 // writes or frees texels after they are drawn has an override that says so; preburst_texture_check proves it, by
 // hashing every drawn texture again. A mipmapped texture is hashed whole each time it is made, through
 // sl_gx_texture_cache_get.
+//
+// The chunk draws' textures (seam/chunk.cpp) are their lists' as the game loaded them, made through the same cache by
+// preburst_texture_of, which keeps each texture by its texels for the frame.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -53,7 +56,21 @@ typedef struct kept {
     uint8_t valid;
 } kept;
 
+// A texture preburst_texture_of made, kept by its texels for the frame it was made in.
+typedef struct made_texture {
+    const void* texels;
+    size_t size;
+    uint32_t width, height, frame, generation;
+    int32_t tlut;
+    uint8_t format, mipmap;
+    sl_texture texture;
+} made_texture;
+
+enum { made_slots = 1024 };
+
 static map maps[PREBURST_TEXTURE_MAPS];
+static made_texture made[made_slots];
+static uint32_t frame_stamp = 1, palette_generation;
 static palette palettes[PREBURST_TLUT_NAMES];
 static kept* kept_table; // open addressing on the address, linear probing, a power of two of slots
 static uint32_t kept_slots, kept_used;
@@ -278,6 +295,7 @@ void preburst_draw_tlut(uint32_t name, int32_t format, uint32_t count, const voi
     for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
         if (maps[i].bind.tlut == (int32_t)name)
             maps[i].stale = 1;
+    palette_generation++;
 }
 
 void preburst_draw_texels_changed(const void* texels, uint32_t size) {
@@ -291,6 +309,61 @@ void preburst_draw_texels_changed(const void* texels, uint32_t size) {
         if (at != 0 && at < end && at + maps[i].bind.size > begin)
             maps[i].stale = 1;
     }
+    for (uint32_t i = 0; i < made_slots; i++) {
+        const uintptr_t at = (uintptr_t)made[i].texels;
+        if (at != 0 && at < end && at + made[i].size > begin)
+            made[i].texels = NULL;
+    }
+}
+
+sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t height, uint32_t format, int mipmap,
+                               int32_t tlut) {
+    if (texels == NULL || format > 0xFF)
+        return (sl_texture){0};
+    tlut = is_ci(format) ? tlut : -1;
+    made_texture* slot = &made[((uint64_t)(uintptr_t)texels * 0x9E3779B97F4A7C15ull >> 40) & (made_slots - 1)];
+    if (slot->texels == texels && slot->frame == frame_stamp && slot->generation == palette_generation &&
+        slot->width == width && slot->height == height && slot->format == (uint8_t)format &&
+        slot->mipmap == (mipmap != 0) && slot->tlut == tlut && !(checking && !mipmap))
+        return slot->texture;
+    if (cache == NULL && (cache = sl_gx_texture_cache_create()) == NULL)
+        return (sl_texture){0};
+    const palette* p = NULL;
+    if (tlut >= 0) {
+        if (tlut >= PREBURST_TLUT_NAMES || palettes[tlut].count == 0)
+            return (sl_texture){0}; // a CI texture without its palette decodes to nothing
+        p = &palettes[tlut];
+    }
+    bind b = {.texels = texels, .width = width, .height = height, .tlut = tlut, .format = (uint8_t)format, .levels = 1};
+    if (mipmap) { // every level down to 1 x 1, as GXInitTexObj's mipmap
+        uint32_t side = width > height ? width : height, levels = 1;
+        while (side > 1 && levels < SL_GX_MAX_LEVELS) {
+            side /= 2;
+            levels++;
+        }
+        b.levels = (uint8_t)levels;
+    }
+    sl_gx_texture levels[SL_GX_MAX_LEVELS];
+    const uint32_t count = chain(&b, p, levels, b.levels);
+    if (count == 0)
+        return (sl_texture){0};
+    size_t size = 0;
+    for (uint32_t i = 0; i < count; i++)
+        size += levels[i].size;
+    const sl_texture texture =
+        count == 1 ? sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size))
+                   : sl_gx_texture_cache_get(cache, levels, count);
+    *slot = (made_texture){.texels = texture.id != 0 ? texels : NULL,
+                           .size = size,
+                           .width = width,
+                           .height = height,
+                           .frame = frame_stamp,
+                           .generation = palette_generation,
+                           .tlut = tlut,
+                           .format = (uint8_t)format,
+                           .mipmap = (uint8_t)(mipmap != 0),
+                           .texture = texture};
+    return texture;
 }
 
 sl_texture preburst_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
@@ -307,6 +380,7 @@ sl_texture preburst_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
 
 void preburst_texture_frame_end(void) {
     sl_gx_texture_cache_frame(cache);
+    frame_stamp++;
     for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
         maps[i].stale = 1;
 }

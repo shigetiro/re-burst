@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 5e9a7dd71930313e4020433a44947d62b659490d
+    GIT_TAG 1fa16b06cd2865d622bc15ff7e5b7616be0a9abd
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -95,10 +95,11 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # the boot, which runs the game's main and records the phases it enters, MusyX's sound groups, converted through
 # kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, the
 # integrity record the game's integrity check reads instead of the converted files, and the compiled models bound to
-# the addresses the game's relocators load them at, read from the store's entries. They call the game's main and
-# MusyX's runtime, so they link only with the game.
+# the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model draws
+# on the Ninja kit, of the models bound. They call the game's main and MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
-            seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp)
+            seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
+            seam/chunk.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 
@@ -118,8 +119,9 @@ target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk
 target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
-# (seam/player.cpp). It reads the game's data, so it links only with the game.
-add_library(preburst_players OBJECT seam/player.cpp)
+# (seam/player.cpp), and the textures of the game's lists the chunk draws take (seam/texlist.cpp). They read the game's
+# data, so they link only with the game.
+add_library(preburst_players OBJECT seam/player.cpp seam/texlist.cpp)
 preburst_port_includes(preburst_players)
 target_link_libraries(preburst_players PRIVATE sonar::legacy)
 
@@ -380,19 +382,23 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_words.cpp, preburst_word_files). The integrity check reads the importer's record, on a disc the test
 # writes and on the package (tests/game_integrity.cpp, preburst_integrity). The compiled models bound to a block of the
 # package's file loaded and relocated on the game's heap, and unbound when it is freed (tests/game_models.cpp,
-# preburst_bind_unbind). The scene's views (seam/view.c) on the null sink, through the game's camera seams and the
-# draws' (tests/game_view.cpp, preburst_view_*), each check in a process of its own.
+# preburst_bind_unbind), and drawn the same with the block's bodies poisoned after the bind
+# (preburst_bind_reads_nothing). The scene's views (seam/view.c) on the null sink, through the game's camera seams and
+# the draws' (tests/game_view.cpp, preburst_view_*), and the chunk draws' seam (seam/chunk.cpp) through the game's
+# draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), each
+# check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
                tests/game_scene.cpp
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
-               tests/game_integrity.cpp tests/game_models.cpp tests/disc_image.cpp)
+               tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/disc_image.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_msl sonar::legacy
+target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_players
+                      preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
                           preburst_import_lib)
@@ -408,6 +414,9 @@ set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
+endforeach()
+foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable no_cpu_vertices)
+    add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
@@ -435,7 +444,10 @@ add_test(NAME preburst_word_files COMMAND preburst_game_test word_files "${CMAKE
 add_test(NAME preburst_integrity COMMAND preburst_game_test integrity "${PREBURST_PACKAGE}")
 # A block of the package's Effect_nt.rel loaded, relocated and freed on the game's heap leaves nothing bound.
 add_test(NAME preburst_bind_unbind COMMAND preburst_game_test bind_unbind "${PREBURST_PACKAGE}")
-set_tests_properties(preburst_bind_unbind PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# The trees of a block of the package's file, bound and drawn through the chunk draws' seam, draw the same frames with
+# the block's bodies poisoned after the bind.
+add_test(NAME preburst_bind_reads_nothing COMMAND preburst_game_test bind_reads_nothing "${PREBURST_PACKAGE}")
+set_tests_properties(preburst_bind_unbind preburst_bind_reads_nothing PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 set_tests_properties(preburst_adx_disc preburst_prs_disc preburst_ninja_bml_disc preburst_ninja_shapes_disc
                      preburst_ninja_afs_disc preburst_ninja_parts_disc preburst_ninja_objects_disc
                      preburst_scene_files preburst_set_rows preburst_area_scripts preburst_motion_files

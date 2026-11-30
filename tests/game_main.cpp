@@ -13,11 +13,13 @@
 // (tests/game_sets.cpp, preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
 // (tests/game_motions.cpp, preburst_motion_files), item_files (tests/game_items.cpp, preburst_item_files), table_files
 // (tests/game_tables.cpp, preburst_table_files), word_files (tests/game_words.cpp, preburst_word_files), integrity
-// (tests/game_integrity.cpp, preburst_integrity) and bind_unbind (tests/game_models.cpp, preburst_bind_unbind), which
-// are given the package's path; the checks named _disc, scene_files, set_rows, area_scripts, motion_files, item_files,
-// table_files and word_files are given the player's disc folder; and the scene's views (tests/game_view.cpp):
-// view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and
-// view_hud_anchors (preburst_view_*).
+// (tests/game_integrity.cpp, preburst_integrity), and bind_unbind and bind_reads_nothing (tests/game_models.cpp,
+// preburst_bind_unbind and preburst_bind_reads_nothing), which are given the package's path; the checks named _disc,
+// scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the player's
+// disc folder; the scene's views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
+// view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); and the chunk draws
+// (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
+// chunk_no_cpu_vertices (preburst_chunk_*).
 #include "types.h"
 
 #include <cstdio>
@@ -53,6 +55,11 @@ int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
 int preburst_check_view_hud_anchors();
+int preburst_check_chunk_one_call_per_tree();
+int preburst_check_chunk_hidden_node();
+int preburst_check_chunk_nested_draw();
+int preburst_check_chunk_ids_stable();
+int preburst_check_chunk_no_cpu_vertices();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -61,6 +68,7 @@ int preburst_check_table_files(const char* dir);
 int preburst_check_word_files(const char* dir);
 int preburst_check_integrity(const char* package);
 int preburst_check_bind_unbind(const char* package);
+int preburst_check_bind_reads_nothing(const char* package);
 
 int main(int argc, char** argv) {
     if (argc < 2) {
@@ -93,6 +101,11 @@ int main(int argc, char** argv) {
         {"view_hor_plus", preburst_check_view_hor_plus},
         {"view_no_empty", preburst_check_view_no_empty},
         {"view_hud_anchors", preburst_check_view_hud_anchors},
+        {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
+        {"chunk_hidden_node", preburst_check_chunk_hidden_node},
+        {"chunk_nested_draw", preburst_check_chunk_nested_draw},
+        {"chunk_ids_stable", preburst_check_chunk_ids_stable},
+        {"chunk_no_cpu_vertices", preburst_check_chunk_no_cpu_vertices},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)
@@ -118,6 +131,7 @@ int main(int argc, char** argv) {
         {"word_files", preburst_check_word_files},
         {"integrity", preburst_check_integrity},
         {"bind_unbind", preburst_check_bind_unbind},
+        {"bind_reads_nothing", preburst_check_bind_reads_nothing},
     };
     for (const DiscCheck& disc_check : disc_checks) {
         if (std::strcmp(argv[1], disc_check.name) != 0)
