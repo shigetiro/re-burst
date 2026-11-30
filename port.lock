@@ -751,6 +751,32 @@
       "unit": "psov3/pso/weapon/shoot/TItemShoot"
     },
     {
+      "address": ".text:0x80101BE4",
+      "begin": 20169,
+      "blob": "d6c154bb8dc4f2d6f68518524ef13b02870f2942",
+      "end": 21113,
+      "file": "override/TItem_insert_sorted_by_id.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItem.cpp",
+      "symbol": "insert_sorted_by_id__5TItemFv",
+      "text_sha256": "cc60b2d6d66e6aa3ffe66c9cb703d2b3050f610533f90cf4b42a9610e6d52625",
+      "unit": "psov3/pso/item/TItem"
+    },
+    {
+      "address": ".text:0x80101B20",
+      "begin": 21115,
+      "blob": "d6c154bb8dc4f2d6f68518524ef13b02870f2942",
+      "end": 21776,
+      "file": "override/TItem_unregister_item.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItem.cpp",
+      "symbol": "unregister_item__5TItemFv",
+      "text_sha256": "84d443963d5f532c0b642cfd7956a3f8df4171f8142bc5bc3b94561c28134484",
+      "unit": "psov3/pso/item/TItem"
+    },
+    {
       "address": ".text:0x801A5694",
       "begin": 401,
       "blob": "39ae6a83a64548a6b372e562aeacc0ef1538e363",
