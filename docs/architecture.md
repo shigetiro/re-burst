@@ -400,7 +400,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 284 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 285 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -428,6 +428,7 @@ kind; by cause they are:
 | 8 | Two trail points declared as two `Vec`s that `matrix_mult_vec_array` writes as an array of two through the first, where CodeWarrior laid the second 12 bytes after the first: `TObjEneBeast`'s, `TObjEneDimedian`'s, `TObjEneDolmOlm`'s and `TObjEneShark`'s `update_attack_trail`, `TObjEneSaver::state_nail`, `TObjEneMe3Shinowa::state_f_attack`, `TObjEneDubchik::update_scratch` and `TObjGrass::update_swing_attack`; on the GCC build the stack's guard stopped the game at a Booma's attack in Forest 1, in `TObjEneBeast::update_attack_trail` | Each when pso-decomp declares the two points as one `Vec` array, as `TObjEneMoja`'s trail is |
 | 21 | Objects read or written through another type's fields at the console's offsets: the character select's plates and the lock-on marker's `MarkerColor`, cast to the color it holds, which on the host is its virtual table's address, as CodeWarrior lays the color out first and the host's compilers the table (`TMainCursor::update_chair`); and, found by `preburst_puns` as one type's bytes read as another's (14): members reached at their console offset from the object (`TObjEneBm5GibonU::alerted_state`, and `TObjChara`'s, `TOAttackableCol`'s and `TWindowQuantity`'s constructors) or at a stride of the console's 4-byte pointer (`TItemShootParticle::spawn_slot_emitter`, `TBoss6Mag::destroy_part_object`), and views laid at the console's offsets: the dead spot's corners (`TDeadSpot`'s constructor), the small help font's player (`TFontSmallHelp`'s constructor and `run_task`), the symbol chat collision's ids (`TOSymbolchatColli::init_collision_params`), the texture list's previous texture (`resolve_texlist_entry`), and a joining player's `TPlyJoinLobbyEntry` read as a `LobbyPlayerEntry`, whose character is the console's 0x41C bytes (`TLobby`'s `on_game_player_add` and `on_lobby_player_add`, `construct_lobby_players`, 3); and, found by the layout pass's punned check (3): each player's `TObjPlayer` read through `TLobbyPlayer`, whose owner is the player's parent at the console's 0x10 (`reset_map`), and the duel result's pages' layout tables, declared as `void *` words and read as their records (`TWindowDuelResult`'s `build_stats_page` and `build_ranking_page`), which no rewrite types, as a record's kind is only in its first word; and, found by step 16d's floors, Olga Flow's strips reached at a stride of the console's pointer (`Boss6ScrollStrips::scroll_strips_uv`) and, of the same kind, the Grass Assassin's hit targets written at their console offset (`TObjGrass::update_charge_attack`) (2) | Each when pso-decomp reads or writes it through its own type or member, and declares the tables as their records |
 | 6 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5), and the read of `is_trap_stock_empty`'s result as a word, defined as a `bool` (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
+| 1 | A call through a cast of a function's name to another function type that changes a value on the host: `TWindowSubMag::create_action_menu` reads `is_mag_full`'s `bool` as an `s32`, whose upper bits are what the call before left, so the Clang build grayed the mag's feed entry and the GCC build, which inlines the callee, did not. No link finds these (Declarations that disagree) | A rule of sonarlib's rewrite passes that makes such a call by the function's own type, or pso-decomp calling `is_mag_full(item)` by its own type |
 | 5 | One-offs: an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 
@@ -464,6 +465,18 @@ and joins them in a relocatable link with `-Wlto-type-mismatch` and `-Wodr`. Eac
 no warning matches fails as well. The 32 warnings are in 30 entries; 4 change a value, and the 6 overrides of their
 `fixed_by` call the definitions through their own types. Each is flagged to pso-decomp, and its entry leaves the list
 when the decompilation agrees with itself. By Clang the test is skipped, as only GCC writes the bytecode it reads.
+
+A call through a cast of a function's name to another function type is the same disagreement inside one unit
+(`((s32 (*)(TItemMag *))is_mag_full)(item)`, where `is_mag_full` returns a `bool`), and this test does not see it,
+as the unit's declaration agrees with the definition. On the console a narrow result or argument fills its register
+as a whole word. On the host only its low bits are defined: a function returns a `bool` or a `u8` in the low byte
+and leaves the rest of the word, Clang's functions read a narrow parameter's whole word as the caller left it and
+GCC's extend it again. So the Clang build grayed the mag's feed entry where the GCC build did not (an override, the
+table above), and its item pack's windows differed from the GCC build's in 12 pixels of a two-byte glyph's quad
+(`override/draw_window_text.cpp`, a seam that copied the original's casts and now calls the font's functions by
+their own types). Clang's `-Wcast-function-type-strict` lists such casts: 562 in the game's units as the port
+builds them, 28 of them called where the cast stands and the rest kept as pointers, handler tables for the most
+part. No test lists them and no pass rewrites them yet.
 
 #### Byte-order puns
 

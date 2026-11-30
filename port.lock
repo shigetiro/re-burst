@@ -1596,6 +1596,19 @@
       "unit": "psov3/pso/ui/window/TWindowStatus"
     },
     {
+      "address": ".text:0x8027B62C",
+      "begin": 11144,
+      "blob": "1c43f5ee56a98336c041d42611593884e812336c",
+      "end": 12214,
+      "file": "override/TWindowSubMag_create_action_menu.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubMag.cpp",
+      "symbol": "create_action_menu__13TWindowSubMagFl",
+      "text_sha256": "02faa0efcaabe09079fe81cd576efb1174e60b148ad7f149b829b004c2bbdb15",
+      "unit": "psov3/pso/ui/window/TWindowSubMag"
+    },
+    {
       "address": ".text:0x803C4A00",
       "begin": 3601,
       "blob": "ca2aa8226c2151e9e98bc80e70a50deb0b3d1e9f",
