@@ -1,4 +1,4 @@
-// sonar-override: psov3 .text:0x8028F2A0 portability
+// sonar-override: psov3 .text:0x8028F2A0 seam
 // The blend, the game's lines, each model whose vertices blend_shape_chunk_vertices writes marked written for the
 // models' seam first (preburst_models_written): the maker's blended head and body take the game's own path until step
 // 17g draws them (seam/chunk.cpp, preburst_chunk_counts.written_draws).

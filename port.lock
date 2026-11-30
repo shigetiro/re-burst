@@ -1484,7 +1484,7 @@
       "blob": "9ff464d366ce2f4cb0a30186c849ba274f8d1c0d",
       "end": 35711,
       "file": "override/blend_creation_proportion_shapes.cpp",
-      "kind": "portability",
+      "kind": "seam",
       "module": "psov3",
       "source": "src/pso/ui/charcreate/TCMCharacter.cpp",
       "symbol": "blend_creation_proportion_shapes__FPf",
