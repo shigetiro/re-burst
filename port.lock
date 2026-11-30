@@ -36,12 +36,6 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
-      "base": "1d2c2a1101c82bba4db5255cd31cd82cc7d067e7",
-      "file": "include/pso/ui/window/WindowLayoutRecord.h",
-      "kind": "portability",
-      "original": "include/pso/ui/window/WindowLayoutRecord.h"
-    },
-    {
       "base": "695189898d567cd310db49e3d855880b37204897",
       "file": "include/stdlib.h",
       "kind": "portability",
