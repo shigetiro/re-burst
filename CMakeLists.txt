@@ -197,8 +197,11 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
                      TIMEOUT 2700)
 # A floor of each episode, started on: preburst_port --headless twice to its episode's Pioneer 2 with
 # tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report:
-# the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake).
-foreach(floor IN ITEMS "1 1:1 1")
+# the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake). Episode
+# I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six resources and spawns its crawfish
+# (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of their archives
+# (override/load_ancient_container_resources.cpp).
+foreach(floor IN ITEMS "1 1:1 1" "2 2:14 32")
     string(REPLACE " " ";" floor "${floor}")
     list(GET floor 0 episode)
     list(GET floor 1 start)
