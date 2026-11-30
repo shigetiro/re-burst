@@ -82,6 +82,14 @@ int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninj
                                   const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash);
 // Whether a node's model of the binding's tree is marked written (preburst_models_written). Any thread.
 int preburst_models_tree_written(const sl_ninja_binding* binding);
+// The morph the binding's tree draws by, and its weights (preburst_models_shaped): 1, with *morph and weights[0..2]
+// set; -1 when the game blended the tree but holds no morph of the binding's walk and model, or the binding is a
+// blended model's alone (SL_NINJA_COMPILE_MODEL), whose draws take the game's path; 0 when the game blended none of
+// it. A search without the lock. The game's thread.
+int preburst_models_shape(const sl_ninja_binding* binding, const sl_ninja_morph** morph, float weights[3]);
+// Destroys the morphs preburst_models_shaped made, before core's render module stops: for the tests, through
+// preburst_chunk_release. The game's thread.
+void preburst_models_release_shapes(void);
 
 // Ends the strips' frame (seam/strip.cpp): the ids' counts start again. The game's thread.
 void preburst_strip_frame_end(void);

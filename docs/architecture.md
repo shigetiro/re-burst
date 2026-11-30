@@ -210,19 +210,26 @@ The seams the adapter's run reaches, through overrides:
   its count of that owner's draws in the frame, so a scene draws with the same ids from frame to frame.
   `setup_model_draw_state`'s and `end_chunk_draw`'s overrides keep the game's lines but GX's: the vertex formats and
   matrices are the kit's, and the depth and alpha tests they restore go to the draws' seam.
-  What the kit does not draw yet takes the game's own path, on GX's stubs, counted: a shape motion's draw, and a tree
-  with a model the game writes, whole (step 17g). The character maker's proportion blend
-  (`blend_creation_proportion_shapes`) and the UV scroll (`scroll_chunk_plist_uvs`) mark the model they write
-  (`preburst_models_written`) until a load or free over it forgets the mark. The player is such a tree: the game's
-  load of the character (`TChCrLoadReq::load_preview_models`) blends its proportions into its body's and head's
-  vertices, so `TObjPlayer::draw_body` draws on the game's path until step 17g, as the maker's preview does. A tree
-  nothing bound draws nothing, and each of its leaves counts as unbound. The objects' shadow pass (`render_shadows`)
+  The proportions' blend draws on the kit (step 17g). `blend_creation_proportion_shapes`'s override hands each tree's
+  blended models, its root, its three samples' roots and the weights to the models' seam after the tree's loop
+  (`preburst_models_shaped`), which makes a morph of the tree's compiled model whose keys are the samples' compiled
+  models (sonarlib's `sl_ninja_morph_create`), once for a set of samples, and the tree's draws draw that morph at the
+  weights: core's morph targets blend it on the GPU, and no model byte is read. The character maker's preview
+  (`TCMCharacter`, which blends every frame) and each character whose preview samples
+  `TChCrLoadReq::load_preview_models` loads, the player among them, draw so; the game still writes their vertices,
+  which no draw on the kit reads. What the kit does not draw yet takes the game's own path, on GX's stubs, counted: a
+  shape motion's draw; a tree with a model the game writes, whole, as the UV scroll (`scroll_chunk_plist_uvs`) marks
+  the model it writes (`preburst_models_written`) until a load or free over it forgets the mark; a blended tree whose
+  walk has no morph; and a blended model drawn alone. A tree nothing bound draws nothing, and each of its leaves
+  counts as unbound. The objects' shadow pass (`render_shadows`)
   draws its trees a second time, each with an id of its own, in the scene's view, until step 17j makes them core's
   shadows. Each takes the game's lights and fog when it closes (The lights and the fog, above).
   `--models-report` prints the counts as a `preburst_chunk:` line: the trees, the nodes drawn, the kit's calls and
-  sections, the draws unbound and written, and the vertices the kit summed on the CPU. `preburst_chunk_*` draw trees
-  the test compiles and binds, with poisoned models, through the game's `draw_chunk_object`, its walk and its leaf:
-  one kit call a tree, a hidden node left out, a nested draw, stable ids, and no vertex summed on the CPU.
+  sections, the draws unbound and written, the vertices the kit summed on the CPU, and the blended trees drawn by
+  their morph and those on the game's path (`shaped`, `shape_misses`), with the blends' counts on the
+  `preburst_models:` line. `preburst_chunk_*` draw trees the test compiles and binds, with poisoned models, through
+  the game's `draw_chunk_object`, its walk and its leaf: one kit call a tree, a hidden node left out, a nested draw,
+  stable ids, no vertex summed on the CPU, and a blend drawn as the blended bytes compiled draw.
   `preburst_bind_reads_nothing` draws the trees of a block of the package's file and draws the same frames with the
   block's bodies poisoned after the bind.
 - **The Ginja draws**, `seam/chunk.cpp` (step 17e). The game's Ginja models, drawn by `kits/ninja` from the trees the
@@ -276,8 +283,10 @@ The seams the adapter's run reaches, through overrides:
   `preburst_gx_census_caller:` line for each caller and family, the caller and the first draw that read one of its
   calls as offsets from `preburst_gx_census_read`, for `addr2line`. On the routes the leaks left are the shadow
   pass's, whose `begin_shadow_map_pass` sets its viewport, scissor and projection on the stubs while its casters draw
-  in the scene's view (step 17j), and the blend `set_chunk_blend_depth_mode` and `apply_ginja_material_params` set,
-  which `ginja_start` reads (step 17g). `preburst_gx_stubs` checks the census's counts.
+  in the scene's view (step 17j), and in Forest 1 the blend `apply_ginja_material_params` sets on the game's path of
+  a Ginja tree the game writes, which the next Ginja draw's `ginja_start` reads (step 17g's UV scrolls); since the
+  proportions' blend draws on the kit, `set_chunk_blend_depth_mode` sets none. `preburst_gx_stubs` checks the census's
+  counts.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for
   the run's line. `preburst_boot` checks the logos; the boot's scenes, the agreement, the time set and the title; the
   opening movie; and the logos again, in order, with the presses of `tests/boot_input.txt` as the player's.
@@ -360,7 +369,7 @@ kind; by cause they are:
 
 | Overrides | Cause | What retires them |
 |---|---|---|
-| 76 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d) and the UV scroll and the character maker's blend mark the models they write, which the game's path draws until step 17g (`scroll_chunk_plist_uvs`, `blend_creation_proportion_shapes`), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
+| 76 `seam` | The game's draws, their state and textures, the frame, the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d), the UV scroll marks the models it writes, which the game's path draws until step 17g (`scroll_chunk_plist_uvs`), and the character maker's blend hands each tree's weights to a morph of its samples on the kit (`blend_creation_proportion_shapes`, step 17g), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which mark it written | Nothing: they are the draws' seams; the two writes' when step 17g hands the draw the change |
 | 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
 | 3 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor | Nothing: they are the view's seams |

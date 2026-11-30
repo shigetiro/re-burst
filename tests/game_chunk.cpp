@@ -5,7 +5,7 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable and chunk_no_cpu_vertices (preburst_chunk_*).
+// chunk_ids_stable, chunk_no_cpu_vertices and chunk_shape_blend (preburst_chunk_*).
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -24,9 +24,13 @@
 #include <sonar/render/frame.h>
 #include <sonar/sonar.h>
 
+#include <sonar/dev/render_capture.h>
+
+#include <array>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <vector>
 
@@ -139,6 +143,8 @@ struct Tree {
     std::vector<NJS_OBJECT> objects;   // the walk's nodes: never resized once built
     std::vector<NJS_CNK_MODEL> models; // poisoned: nothing may read them
     std::vector<uint32_t> console_objects;
+    std::vector<uint32_t> console_models; // 0 for a node without one
+    Image image;                          // the console's bytes
     sl_ninja_model* compiled = nullptr;
     bool bound = false;
 
@@ -146,13 +152,17 @@ struct Tree {
     void* model(size_t i) { return objects[i].model; }
 };
 
+// Where a square's corner at p of node i lies: at p, unless a tree is built otherwise.
+using Place = std::function<P(size_t i, P p)>;
+
 // Builds and compiles the tree of specs (each node's parent before it), and binds it under the static walk at its
-// host root with the unit hash, unless bind is false.
-bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true) {
+// host root with the unit hash, unless bind is false; place moves its squares' corners.
+bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true, const Place& place = {}) {
     const std::vector<Spec> specs(list);
     const size_t n = specs.size();
     Image im;
     t.console_objects.assign(n, 0);
+    t.console_models.assign(n, 0);
     for (size_t i = 0; i < n; ++i) {
         const Spec& s = specs[i];
         t.console_objects[i] = im.at();
@@ -190,8 +200,9 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
             im.u32(0);
         const uint32_t v = im.at();
         const float z = static_cast<float>(i);
+        const auto at = [&](P p) { return place ? place(i, p) : p; };
         if (body == Body::square)
-            vertices_29(im, {{0, 0, z}, {1, 0, z}, {0, 1, z}, {1, 1, z}});
+            vertices_29(im, {at({0, 0, z}), at({1, 0, z}), at({0, 1, z}), at({1, 1, z})});
         else if (body == Body::weights_root)
             vertices_2c(im, 0, {{{2, 0, 0}, 128, 0}, {{2, 1, 0}, 64, 1}, {{2, 2, 0}, 256, 2}});
         else
@@ -210,7 +221,9 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
         im.set32(m, v);
         im.set32(m + 4, p);
         im.set32(t.console_objects[i] + 4, m);
+        t.console_models[i] = m;
     }
+    t.image = im;
 
     // The game's structures: the same tree, its models' bytes poisoned.
     t.objects.assign(n, NJS_OBJECT{});
@@ -252,10 +265,28 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
     return t.bound;
 }
 
+// Compiles node i's model of a built tree alone (SL_NINJA_COMPILE_MODEL), as draw_chunk_model draws one, into
+// alone, and binds it at its host model with the unit hash.
+bool bind_alone(Tree& t, size_t i, Tree& alone, uint64_t hash) {
+    sl_ninja_buffer buffer{t.image.b.data(), t.image.b.size(), t.image.base};
+    sl_ninja_source source{};
+    source.memory = sl_ninja_buffer_memory;
+    source.user = &buffer;
+    if (sl_ninja_compile_chunk(&source, t.console_models[i], SL_NINJA_COMPILE_MODEL, &alone.compiled) != SL_OK) {
+        CHECK(!"the model compiles alone");
+        return false;
+    }
+    const sl_ninja_binding_node node{reinterpret_cast<uintptr_t>(t.model(i)), 0, 0};
+    alone.bound =
+        preburst_models_bind_compiled(t.model(i), SL_NINJA_COMPILE_MODEL, alone.compiled, &node, 1, hash) != 0;
+    CHECK(alone.bound);
+    return alone.bound;
+}
+
 // --- The frame ----------------------------------------------------------------------------------------------------
 
-// A 640 x 480 frame on the null sink.
-bool start() {
+// A 640 x 480 frame on the null sink, each frame captured with capture.
+bool start(bool capture = false) {
     sl_init_desc init{};
     init.struct_size = sizeof init;
     init.app_name = "preburst_chunk";
@@ -268,7 +299,7 @@ bool start() {
     desc.sink = SL_RENDER_SINK_NULL;
     desc.width = 640;
     desc.height = 480;
-    desc.flags = SL_RENDER_HASH_FRAMES;
+    desc.flags = SL_RENDER_HASH_FRAMES | (capture ? SL_RENDER_CAPTURE_FRAMES : 0u);
     return sl_render_init(&desc) == SL_OK;
 }
 
@@ -547,4 +578,167 @@ int preburst_check_chunk_no_cpu_vertices() {
                     after.cpu_vertices, D(unbound_draws));
     }
     return finish("chunk_no_cpu_vertices", {&weighed, &unbound});
+}
+
+namespace {
+
+// The capture of a frame of the tree at root drawn alone.
+sl_capture* capture_of(Tree& t) {
+    draw_chunk_object(t.root());
+    end_frame();
+    return sl_capture_take();
+}
+
+// Whether two captures draw the same triangles, their positions within 1e-5 of clip space; destroys them. quiet: a
+// difference is expected, and not printed.
+bool same_capture(sl_capture* a, sl_capture* b, bool quiet = false) {
+    sl_capture_tolerance tolerance{1e-5f, 1e-5f, 0, 1e-6f, 0};
+    sl_capture_difference d{};
+    const bool same =
+        a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
+    if (!same && !quiet && a != nullptr && b != nullptr)
+        std::printf("game_chunk.cpp: the captures differ at triangle %u vertex %u, field %d\n", d.triangle, d.vertex,
+                    static_cast<int>(d.field));
+    sl_capture_destroy(a);
+    sl_capture_destroy(b);
+    return same;
+}
+
+preburst_models_counts model_counts() {
+    preburst_models_counts c{};
+    preburst_models_get_counts(&c);
+    return c;
+}
+
+// The game's blend of the three samples' corners at the weights, as blend_shape_chunk_vertices sums them.
+P blended(const std::array<P, 3>& s, const float (&w)[3]) {
+    return {w[2] * s[2].x + (w[0] * s[0].x + w[1] * s[1].x), w[2] * s[2].y + (w[0] * s[0].y + w[1] * s[1].y),
+            w[2] * s[2].z + (w[0] * s[0].z + w[1] * s[1].z)};
+}
+
+} // namespace
+
+// The proportions' blend (preburst_models_shaped, step 17g) draws the tree as a morph of its samples' compiled models
+// at the weights, as the bytes the game's blend writes draw when compiled: every node blended, then the second node
+// alone with the first drawn as the tree's own, and at other weights by the same morph. A blended model drawn alone
+// and a sample nothing bound leave the draw on the game's path, and a free over the tree forgets the blend.
+int preburst_check_chunk_shape_blend() {
+    if (!start(true))
+        return 1;
+    scene();
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::square}, {0x16, {0, 0, 3}, 0, Body::square}};
+    const Place samples[3] = {
+        [](size_t, P p) { return P{p.x * 1.5f, p.y, p.z}; },
+        [](size_t i, P p) { return P{p.x, p.y * 0.5f + 0.25f * static_cast<float>(i), p.z}; },
+        [](size_t i, P p) { return P{p.x + 0.125f, p.y * 1.75f, p.z - 0.5f * static_cast<float>(i)}; },
+    };
+    const auto of = [&](size_t i, P p) {
+        std::array<P, 3> s;
+        for (int k = 0; k < 3; ++k)
+            s[k] = samples[k](i, p);
+        return s;
+    };
+    const float w[3] = {0.2f, 0.3f, 0.5f};
+    const float w2[3] = {0.625f, 0.125f, 0.25f};
+    Tree tree, a, b, c, all, second, other, unbound_sample, alone, sample_alone;
+    if (build(tree, specs, 0x17A0001) && build(a, specs, 0x17A0002, true, samples[0]) &&
+        build(b, specs, 0x17A0003, true, samples[1]) && build(c, specs, 0x17A0004, true, samples[2]) &&
+        build(all, specs, 0x17A0005, true, [&](size_t i, P p) { return blended(of(i, p), w); }) &&
+        build(second, specs, 0x17A0006, true, [&](size_t i, P p) { return i == 0 ? p : blended(of(i, p), w); }) &&
+        build(other, specs, 0x17A0007, true, [&](size_t i, P p) { return blended(of(i, p), w2); }) &&
+        build(unbound_sample, specs, 0x17A0008, false)) {
+        const void* roots[3] = {a.root(), b.root(), c.root()};
+        const void* models[2] = {tree.model(0), tree.model(1)};
+        preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before = counts();
+        preburst_models_shaped(tree.root(), roots, w, models, 2);
+        sl_capture* drawn = capture_of(tree);
+        preburst_chunk_counts after = counts();
+        preburst_models_counts ma = model_counts();
+        CHECK(ma.shape_blends - mb.shape_blends == 1);
+        CHECK(ma.shape_morphs - mb.shape_morphs == 1);
+        CHECK(ma.shape_failures == 0);
+        CHECK(ma.shape_unmatched_nodes == 0);
+        CHECK(ma.shape_unmatched_models == 0);
+        CHECK(ma.shape_shared == 0);
+        CHECK(ma.shapes == 1);
+        CHECK(D(shaped_trees) == 1);
+        CHECK(D(calls) == 1);
+        CHECK(D(written_trees) == 0);
+        CHECK(D(written_draws) == 0);
+        CHECK(D(gx_calls) == 0);
+        CHECK(same_capture(drawn, capture_of(all)));
+
+        // The second node alone: the first draws as the tree's own.
+        preburst_models_shaped(tree.root(), roots, w, models + 1, 1);
+        CHECK(same_capture(capture_of(tree), capture_of(second)));
+
+        // A blended model drawn alone has no morph: the game's path draws it, counted, its lists emptied for that
+        // draw, while a sample's model alone draws on the kit.
+        if (bind_alone(tree, 1, alone, 0x17A0009) && bind_alone(a, 1, sample_alone, 0x17A000A)) {
+            for (NJS_CNK_MODEL& m : tree.models)
+                m.vertex_list = nullptr, m.polygon_list = nullptr;
+            before = counts();
+            draw_chunk_model(tree.model(1));
+            after = counts();
+            std::memset(tree.models.data(), poison, tree.models.size() * sizeof(NJS_CNK_MODEL));
+            CHECK(D(shape_misses) == 1);
+            CHECK(D(written_trees) == 1);
+            CHECK(D(shaped_trees) == 0);
+            CHECK(D(calls) == 0);
+            before = counts();
+            draw_chunk_model(a.model(1));
+            after = counts();
+            CHECK(D(shape_misses) == 0);
+            CHECK(D(written_trees) == 0);
+            CHECK(D(calls) == 1);
+            end_frame();
+            sl_capture_destroy(sl_capture_take());
+        }
+
+        // Every node again, at other weights: the first morph, no other made.
+        mb = model_counts();
+        preburst_models_shaped(tree.root(), roots, w2, models, 2);
+        CHECK(same_capture(capture_of(tree), capture_of(other)));
+        ma = model_counts();
+        CHECK(ma.shape_morphs == mb.shape_morphs);
+        CHECK(ma.shape_reused - mb.shape_reused == 1);
+        CHECK(ma.shape_held == 2);
+
+        // A sample nothing bound: the tree's walk takes the game's path, counted, until a blend of bound samples. The
+        // game's path reads the models' lists, which are poisoned, so they are emptied for that draw alone.
+        const void* unbound_roots[3] = {a.root(), unbound_sample.root(), c.root()};
+        preburst_models_shaped(tree.root(), unbound_roots, w, models, 2);
+        for (NJS_CNK_MODEL& m : tree.models)
+            m.vertex_list = nullptr, m.polygon_list = nullptr;
+        before = counts();
+        draw_chunk_object(tree.root());
+        after = counts();
+        std::memset(tree.models.data(), poison, tree.models.size() * sizeof(NJS_CNK_MODEL));
+        CHECK(model_counts().shape_failures == 1);
+        CHECK(D(shape_misses) == 1);
+        CHECK(D(written_trees) == 1);
+        CHECK(D(written_draws) == 2);
+        CHECK(D(calls) == 0);
+        end_frame();
+        sl_capture_destroy(sl_capture_take());
+        preburst_models_shaped(tree.root(), roots, w2, models, 2);
+        CHECK(same_capture(capture_of(tree), capture_of(other)));
+
+        // A free over the tree forgets the blend: it draws as its own.
+        preburst_models_free(tree.root(), sizeof(NJS_OBJECT));
+        CHECK(model_counts().shapes == 0);
+        CHECK(model_counts().shape_held == 0);
+        before = counts();
+        sl_capture* own = capture_of(tree);
+        after = counts();
+        CHECK(D(shaped_trees) == 0);
+        CHECK(D(calls) == 1);
+        CHECK(!same_capture(own, capture_of(other), true));
+        std::printf("preburst_chunk_shape_blend: 2 nodes blended from 3 samples, %" PRIu64 " morphs made, %" PRIu64
+                    " reused\n",
+                    model_counts().shape_morphs, model_counts().shape_reused);
+    }
+    return finish("chunk_shape_blend",
+                  {&tree, &a, &b, &c, &all, &second, &other, &unbound_sample, &alone, &sample_alone});
 }

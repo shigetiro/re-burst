@@ -79,3 +79,19 @@ function(preburst_check_line test line)
         message(FATAL_ERROR "${test}: the screen's draws were not all drawn as the game drew them, ${counts}:\n${line}")
     endif()
 endfunction()
+
+# preburst_check_stubs(<test> <run> <errors>) fails the test when the run's stderr <errors> shows a draw, texture or
+# draw state call reaching GX's stubs, each of which logs its first call (seam/gx_stubs.c): the GX calls that the
+# overrides hand to the seams (seam/screen.c, texture.c and chunk.cpp) and never to GX's stubs. GXSetProjection and
+# GXSetViewport are left out: the overrides still set them in GX's state as well, which GXGetProjectionv and
+# GXGetViewportv read back until step 17.
+function(preburst_check_stubs test run errors)
+    set(drawn GXBegin GXLoadTexObj GXInitTexObj GXInitTexObjCI GXInitTexObjLOD GXInitTlutObj GXLoadTlut GXSetBlendMode
+              GXSetZMode GXSetZCompLoc GXSetAlphaCompare GXSetCullMode GXSetScissorBoxOffset GXLoadPosMtxImm
+              GXSetCurrentMtx GXSetTevOp GXSetTevOrder GXSetNumTevStages GXSetLineWidth)
+    foreach(function IN LISTS drawn)
+        if(errors MATCHES "preburst\\.gx: ${function} does nothing")
+            message(FATAL_ERROR "${test}: ${run} reached GX's stub ${function}, which the seams replace")
+        endif()
+    endforeach()
+endfunction()

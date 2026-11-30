@@ -453,6 +453,18 @@ void preburst_models_written(const void* model);
 void preburst_models_plist_written(const void* plist);
 // Whether preburst_models_written marked the model at model.
 int preburst_models_is_written(const void* model);
+// The game blended the models at models[0..count) of the tree at root, each such node's vertex list the sum of the
+// same node's lists of the trees at samples[0..2] by weights[0..2] (blend_creation_proportion_shapes and its
+// blend_shape_chunk_vertices, step 17g): the proportions of the character maker's preview and of each character the
+// game loads its preview's samples for. For each walk the tree is bound under, the seam makes a morph of the tree's
+// compiled model whose keys are the samples' (sl_ninja_morph_create), moving the blended nodes alone, once for a set of
+// samples, while they are bound; the tree's draws then draw that morph at the weights (preburst_chunk_counts
+// .shaped_trees), and a blend again at other weights changes no model. A walk whose morph cannot be made draws the
+// game's path (preburst_models_counts.shape_failures, preburst_chunk_counts.shape_misses), and so does a draw of a
+// blended model alone, which has no morph (shape_misses). The game still writes its bytes, which no draw on the kit
+// reads. A load or free over the tree forgets its morphs. The game's thread, after the blend.
+void preburst_models_shaped(const void* root, const void* const samples[3], const float weights[3],
+                            const void* const* models, uint32_t count);
 
 // One relocator's counts since the start.
 typedef struct preburst_models_relocator_counts {
@@ -490,6 +502,20 @@ typedef struct preburst_models_counts {
     uint64_t unresolved_writes; // polygon lists written that no bound model has (preburst_models_plist_written)
     // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
     uint64_t class_bindings[PREBURST_DRAW_CLASSES];
+    // The blends' (preburst_models_shaped).
+    uint64_t shape_blends;           // blends of a tree bound under a walk
+    uint64_t shape_unbound;          // blends of a tree bound under no walk, whose draws draw nothing
+    uint64_t shapes;                 // trees blended, held
+    uint64_t shape_morphs;           // morphs made, one a walk and set of samples
+    uint64_t shape_reused;           // blends of a walk whose morph of the samples was made already
+    uint64_t shape_failures;         // morphs that could not be made, a sample unbound among them: each logged
+    uint64_t shape_held;             // morphs held
+    uint64_t shape_unmatched_nodes;  // over the morphs made, sl_ninja_morph_counts': the sample's nodes that move none
+    uint64_t shape_spread_vertices;  // and the vertices with a part the samples' moves cannot follow
+    uint64_t shape_weight_changes;   // and the weighted writes drawn at the tree's own weight
+    uint64_t shape_unmatched_models; // blended models no node of the tree's binding has
+    uint64_t shape_shared; // blended models another binding binds too: drawn alone, the game's path; in another tree,
+                           // unblended
 } preburst_models_counts;
 void preburst_models_get_counts(preburst_models_counts* out);
 // Prints the counts as "preburst_models:" lines on stdout, each relocator's, and lists the misses by name and hash and
@@ -612,6 +638,10 @@ typedef struct preburst_chunk_counts {
     uint64_t ginja_no_view;      // bound Ginja draws with no scene's view to draw in
     uint64_t ginja_texgen_fixed; // leaves drawn with ginja_texcoord_gen_enabled set, which the kit does not read
     uint64_t ginja_texture_matrix_ignored; // GXLoadTexMtxImm loads of no texture matrix 0 to 9
+    // The blended trees' (preburst_models_shaped, step 17g).
+    uint64_t shaped_trees; // draws opened of a bound tree the game blended, drawn by its morph at the blend's weights
+    uint64_t shape_misses; // of a blended tree with no morph of its walk or a blended model alone: the game's path,
+                           // counted in written_trees
 } preburst_chunk_counts;
 void preburst_chunk_get_counts(preburst_chunk_counts* out);
 // Prints the counts as "preburst_chunk:" lines on stdout, for --models-report.

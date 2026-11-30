@@ -14,8 +14,10 @@
 // bound model only searches the table, without the lock.
 //
 // The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), and the game's
-// writes to a model's bytes mark it written (preburst_models_written): its draws take the game's own path until step
-// 17g draws them, and a load or free over it forgets the mark.
+// writes to a model's bytes mark it written (preburst_models_written): its draws take the game's own path, and a load
+// or free over it forgets the mark. The proportions' blend is drawn instead (step 17g, preburst_models_shaped): each
+// walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
+// are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape).
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -42,6 +44,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -122,6 +125,28 @@ struct Unbound {
     char name[name_most];
 };
 
+// A morph of a blended tree's binding under one walk, for one set of samples: NULL where it could not be made.
+struct ShapeMorph {
+    uint64_t keys[3]; // the samples' models' keys (sl_ninja_model_key)
+    uint64_t nodes;   // the hash of the moved nodes' mask
+    sl_ninja_morph* morph;
+    uint64_t used; // the blend that last drew by it
+};
+
+// The morphs a blended tree's binding holds for the most sets of samples a walk, the least recently used first to go:
+// the character maker's sliders move between neighbouring regions' samples.
+constexpr size_t shape_morphs_kept = 8;
+
+// A tree the game blends: the weights of its last blend, and for the static walk [0] and the motion walk [1] the model
+// bound, the morphs made, and the one its draws draw by, NULL when none could be made.
+struct Shape {
+    float weights[3] = {};
+    const sl_ninja_model* bases[2] = {};
+    sl_ninja_morph* drawn[2] = {};
+    std::vector<ShapeMorph> morphs[2];
+    std::vector<uintptr_t> blended; // the models its blends wrote, each once
+};
+
 struct State {
     std::mutex lock;
     sl_ninja_bindings* table = nullptr;
@@ -133,6 +158,10 @@ struct State {
     std::unordered_map<uintptr_t, Unbound> unbound;
     std::set<uintptr_t> written; // the models preburst_models_written marked
     std::atomic<uint64_t> written_count{0};
+    std::map<uintptr_t, Shape> shapes; // the blended trees, by their roots
+    std::atomic<uint64_t> shape_count{0};
+    uint64_t shape_uses = 0;
+    std::unordered_set<uintptr_t> shaped_models; // the blended trees' blended models
     preburst_models_counts counts{};
 };
 
@@ -203,8 +232,20 @@ void trim_idle(State& s) {
     }
 }
 
-// Forgets every block that overlaps [start, start + size), unbinding what each bound. Blocks never overlap one
-// another, as each load forgets those its bytes overlap before it is kept.
+void destroy_morphs(std::vector<ShapeMorph>& morphs) {
+    for (ShapeMorph& m : morphs)
+        sl_ninja_morph_destroy(m.morph);
+    morphs.clear();
+}
+
+void destroy_shape(Shape& shape) {
+    for (std::vector<ShapeMorph>& morphs : shape.morphs)
+        destroy_morphs(morphs);
+}
+
+// Forgets every block that overlaps [start, start + size), unbinding what each bound, and the morphs of the blended
+// trees whose roots lie in it. Blocks never overlap one another, as each load forgets those its bytes overlap before it
+// is kept.
 void forget(State& s, uintptr_t start, uint64_t size) {
     auto it = s.blocks.lower_bound(start);
     if (it != s.blocks.begin()) {
@@ -220,6 +261,91 @@ void forget(State& s, uintptr_t start, uint64_t size) {
     for (auto w = s.written.lower_bound(start); w != s.written.end() && *w < start + size;)
         w = s.written.erase(w);
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
+    for (auto shape = s.shapes.lower_bound(start); shape != s.shapes.end() && shape->first < start + size;) {
+        destroy_shape(shape->second);
+        shape = s.shapes.erase(shape);
+    }
+    s.shape_count.store(s.shapes.size(), std::memory_order_relaxed);
+    s.shaped_models.clear();
+    for (auto& [root, shape] : s.shapes) {
+        std::erase_if(shape.blended, [&](uintptr_t model) { return model >= start && model - start < size; });
+        s.shaped_models.insert(shape.blended.begin(), shape.blended.end());
+    }
+}
+
+// The morph of the tree bound as base under walk w, of the samples at samples, moving the nodes of the blended models
+// at models: one made already for the same samples' models and nodes, else one made now. NULL when it cannot be made.
+sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_binding& base, const void* const samples[3],
+                            const void* const* models, uint32_t count) {
+    const uint32_t node_count = sl_ninja_model_nodes(base.model, nullptr);
+    std::vector<uint32_t> mask((node_count + 31) / 32, 0u);
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t first = 0;
+        const uint32_t found = sl_ninja_binding_find_node(&base, reinterpret_cast<uintptr_t>(models[i]), &first);
+        for (uint32_t k = 0; k < found; ++k) {
+            const uint32_t n = base.nodes[first + k].index;
+            mask[n / 32] |= 1u << (n % 32);
+        }
+    }
+    const sl_ninja_model* keys[3] = {};
+    ShapeMorph made{{}, sl_hash_xxh3(mask.data(), mask.size() * sizeof(uint32_t), 0), nullptr, ++s.shape_uses};
+    bool bound = true;
+    for (int k = 0; k < 3; ++k) {
+        const sl_ninja_binding* sample =
+            sl_ninja_bindings_find(s.table, reinterpret_cast<uintptr_t>(samples[k]), base.walk);
+        keys[k] = sample != nullptr ? sample->model : nullptr;
+        made.keys[k] = sl_ninja_model_key(keys[k]);
+        bound = bound && sample != nullptr;
+    }
+    // A set of samples whose morph could not be made, an unbound sample's key 0 among them, is kept with none, so a
+    // blend of the same samples again does not try again.
+    std::vector<ShapeMorph>& morphs = shape.morphs[w];
+    for (ShapeMorph& m : morphs) {
+        if (std::equal(std::begin(m.keys), std::end(m.keys), std::begin(made.keys)) && m.nodes == made.nodes) {
+            m.used = made.used;
+            ++s.counts.shape_reused;
+            return m.morph;
+        }
+    }
+    sl_result r = SL_ERROR_NOT_FOUND;
+    if (bound) {
+        sl_ninja_morph_desc desc{};
+        desc.struct_size = sizeof desc;
+        desc.base = base.model;
+        desc.keys = keys;
+        desc.key_count = 3;
+        desc.flags = SL_NINJA_MORPH_NORMALIZE;
+        desc.moved_nodes = mask.data();
+        r = sl_ninja_morph_create(&desc, &made.morph);
+    }
+    if (r != SL_OK) {
+        ++s.counts.shape_failures;
+        uint32_t nodes[3] = {};
+        for (int k = 0; k < 3; ++k)
+            nodes[k] = keys[k] != nullptr ? sl_ninja_model_nodes(keys[k], nullptr) : 0u;
+        SL_ERROR("preburst.models",
+                 "the blend of the tree at %p cannot be drawn under the %s walk: %s (the tree's %u nodes, the samples' "
+                 "%u, %u and %u)",
+                 reinterpret_cast<const void*>(static_cast<uintptr_t>(base.root)), w == 0 ? "static" : "motion",
+                 bound ? sl_result_string(r) : "a sample is not bound", node_count, nodes[0], nodes[1], nodes[2]);
+    } else {
+        ++s.counts.shape_morphs;
+        sl_ninja_morph_counts moved{};
+        moved.struct_size = sizeof moved;
+        if (sl_ninja_morph_get_counts(made.morph, &moved) == SL_OK) {
+            s.counts.shape_unmatched_nodes += moved.unmatched_nodes;
+            s.counts.shape_spread_vertices += moved.spread_vertices;
+            s.counts.shape_weight_changes += moved.weight_changes;
+        }
+    }
+    if (morphs.size() >= shape_morphs_kept) {
+        auto oldest = std::min_element(morphs.begin(), morphs.end(),
+                                       [](const ShapeMorph& a, const ShapeMorph& b) { return a.used < b.used; });
+        sl_ninja_morph_destroy(oldest->morph);
+        morphs.erase(oldest);
+    }
+    morphs.push_back(made);
+    return made.morph;
 }
 
 // Reads the entry of the bytes hashed to hash, size bytes long. The unit, or NULL for a miss (no entry, or no file
@@ -540,6 +666,81 @@ extern "C" void preburst_models_plist_written(const void* plist) {
     preburst_models_written(reinterpret_cast<const void*>(marked));
 }
 
+extern "C" void preburst_models_shaped(const void* root, const void* const samples[3], const float weights[3],
+                                       const void* const* models, uint32_t count) {
+    if (root == nullptr || samples == nullptr || weights == nullptr || models == nullptr || count == 0)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    if (s.table == nullptr)
+        return;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(root);
+    const sl_ninja_binding* bases[2] = {sl_ninja_bindings_find(s.table, at, 0),
+                                        sl_ninja_bindings_find(s.table, at, SL_NINJA_COMPILE_MOTION)};
+    if (bases[0] == nullptr && bases[1] == nullptr) {
+        ++s.counts.shape_unbound;
+        return;
+    }
+    ++s.counts.shape_blends;
+    Shape& shape = s.shapes[at];
+    for (int w = 0; w < 2; ++w) {
+        if (bases[w] != nullptr && bases[w]->model != shape.bases[w])
+            destroy_morphs(shape.morphs[w]);
+        shape.bases[w] = bases[w] != nullptr ? bases[w]->model : nullptr;
+        shape.drawn[w] = bases[w] != nullptr ? shape_morph(s, shape, w, *bases[w], samples, models, count) : nullptr;
+    }
+    std::copy(weights, weights + 3, shape.weights);
+    s.shape_count.store(s.shapes.size(), std::memory_order_relaxed);
+    // A blended model no node of the tree has moves nothing; one another tree binds too draws unblended in that tree's
+    // draws, and drawn alone takes the game's path (preburst_models_shape).
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint64_t model = reinterpret_cast<uintptr_t>(models[i]);
+        uint32_t own = 0;
+        for (const sl_ninja_binding* base : bases)
+            own += base != nullptr ? sl_ninja_binding_find_node(base, model, nullptr) : 0u;
+        if (own == 0)
+            ++s.counts.shape_unmatched_models;
+        if (sl_ninja_bindings_model_count(s.table, model) > own)
+            ++s.counts.shape_shared;
+        if (std::find(shape.blended.begin(), shape.blended.end(), model) == shape.blended.end())
+            shape.blended.push_back(model);
+        s.shaped_models.insert(model);
+    }
+}
+
+extern "C" int preburst_models_shape(const sl_ninja_binding* binding, const sl_ninja_morph** morph, float weights[3]) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr || binding == nullptr || s->shape_count.load(std::memory_order_relaxed) == 0)
+        return 0;
+    // A blended model drawn alone has no morph: the game's path draws the bytes the blend wrote.
+    if (binding->walk == SL_NINJA_COMPILE_MODEL)
+        return s->shaped_models.count(static_cast<uintptr_t>(binding->root)) != 0 ? -1 : 0;
+    const auto found = s->shapes.find(static_cast<uintptr_t>(binding->root));
+    if (found == s->shapes.end())
+        return 0;
+    const Shape& shape = found->second;
+    const int w = binding->walk == SL_NINJA_COMPILE_MOTION ? 1 : 0;
+    if (shape.bases[w] != binding->model || shape.drawn[w] == nullptr)
+        return -1;
+    *morph = shape.drawn[w];
+    std::copy(shape.weights, shape.weights + 3, weights);
+    return 1;
+}
+
+extern "C" void preburst_models_release_shapes(void) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr)
+        return;
+    const HostScope scope;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    for (auto& [root, shape] : s->shapes)
+        destroy_shape(shape);
+    s->shapes.clear();
+    s->shaped_models.clear();
+    s->shape_count.store(0, std::memory_order_relaxed);
+}
+
 extern "C" const sl_ninja_binding* preburst_models_find(const void* root, uint32_t walk) {
     State* s = state_now.load(std::memory_order_acquire);
     if (s == nullptr || root == nullptr)
@@ -595,6 +796,12 @@ extern "C" void preburst_models_get_counts(preburst_models_counts* out) {
     const std::lock_guard<std::mutex> hold(s.lock);
     *out = s.counts;
     out->written = s.written.size();
+    out->shapes = s.shapes.size();
+    out->shape_held = 0;
+    for (const auto& [root, shape] : s.shapes)
+        for (const std::vector<ShapeMorph>& morphs : shape.morphs)
+            for (const ShapeMorph& m : morphs)
+                out->shape_held += m.morph != nullptr ? 1u : 0u;
     out->bindings = out->units = out->models = out->entry_bytes = out->model_bytes = out->sections = out->vertices = 0;
     out->idle = s.idle.size();
     sl_ninja_bindings_counts table{};
@@ -633,6 +840,13 @@ extern "C" void preburst_models_print(void) {
         std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),
                     c.class_bindings[cls]);
     std::printf("\n");
+    std::printf("preburst_models: shape_blends %" PRIu64 " shape_unbound %" PRIu64 " shapes %" PRIu64
+                " shape_morphs %" PRIu64 " shape_reused %" PRIu64 " shape_failures %" PRIu64 " shape_held %" PRIu64
+                " shape_unmatched_nodes %" PRIu64 " shape_spread_vertices %" PRIu64 " shape_weight_changes %" PRIu64
+                " shape_unmatched_models %" PRIu64 " shape_shared %" PRIu64 "\n",
+                c.shape_blends, c.shape_unbound, c.shapes, c.shape_morphs, c.shape_reused, c.shape_failures,
+                c.shape_held, c.shape_unmatched_nodes, c.shape_spread_vertices, c.shape_weight_changes,
+                c.shape_unmatched_models, c.shape_shared);
     for (int r = 0; r < PREBURST_RELOCATORS; ++r) {
         const preburst_models_relocator_counts& k = c.relocators[r];
         std::printf("preburst_models: %s files %" PRIu64 " found %" PRIu64 " empty %" PRIu64 " trees %" PRIu64

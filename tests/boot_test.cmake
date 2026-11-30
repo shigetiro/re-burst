@@ -27,21 +27,11 @@ if(NOT EXISTS "${PACKAGE}")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/run_port.cmake")
-# The GX calls the title's draws, textures and draw state make, which the overrides hand to the seams (seam/screen.c and
-# texture.c) and never to GX's stubs. GXSetProjection and GXSetViewport are left out: the overrides still set them in
-# GX's state as well, which GXGetProjectionv and GXGetViewportv read back until step 17.
-set(drawn GXBegin GXLoadTexObj GXInitTexObj GXInitTexObjCI GXInitTexObjLOD GXInitTlutObj GXLoadTlut GXSetBlendMode
-          GXSetZMode GXSetZCompLoc GXSetAlphaCompare GXSetCullMode GXSetScissorBoxOffset GXLoadPosMtxImm
-          GXSetCurrentMtx GXSetTevOp GXSetTevOrder GXSetNumTevStages GXSetLineWidth)
 set(lines "")
 set(cards "")
 foreach(run IN ITEMS 1 2)
     preburst_run_headless(preburst_boot "run ${run}" "${TICKS}" found card errors)
-    foreach(function IN LISTS drawn)
-        if(errors MATCHES "preburst\\.gx: ${function} does nothing")
-            message(FATAL_ERROR "preburst_boot: run ${run} reached GX's stub ${function}, which the seams replace")
-        endif()
-    endforeach()
+    preburst_check_stubs(preburst_boot "run ${run}" "${errors}")
     list(APPEND lines "${found}")
     list(APPEND cards "${card}")
 endforeach()
