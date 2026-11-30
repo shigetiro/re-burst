@@ -13,9 +13,9 @@
 # BEFORE, between the class's confirmation and the character's: its card's PSO_CHARACTER must have other bytes and an
 # earlier time than the first run's, and every other file must be the same, so the character's confirmation saved it.
 #
-# The models' draws reach GX's stubs until step 17 compiles them, so unlike preburst_boot this test does not look for
-# the stubs' lines. It prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it
-# prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
+# The maker's preview, a chunk model its proportion blend writes, reaches GX's stubs until step 17g, so unlike
+# preburst_boot this test does not look for the stubs' lines. It prints every line. When PACKAGE names no file, as
+# before `./preburst import` has written one, it prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
 foreach(variable IN ITEMS PREBURST_PORT PACKAGE SCRIPT TICKS BEFORE)

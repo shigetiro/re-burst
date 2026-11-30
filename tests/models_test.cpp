@@ -228,10 +228,11 @@ void check_roundtrip(const char* path, const ModelStore& store, uint64_t& checke
 }
 
 // The bytes of a Ginja model that are not its layouts' (sl_ninja_model_write's layout, kits/ninja): what a load that
-// takes the layouts from the package's host bytes would keep of it.
+// takes the layouts from the package's host bytes would keep of it. Its header is 32 bytes and its counts 25 words
+// (compile version 2).
 uint64_t ginja_kept_bytes(const Bytes& b, bool& ok) {
     ok = false;
-    size_t at = 32 + 96;
+    size_t at = 32 + 100;
     const auto count = [&](size_t each) {
         if (at + 4 > b.size())
             return false;

@@ -1,12 +1,13 @@
 # The menus' goldens (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys
 # hold every value its line gives, in hex. The frames are tests/menus_input.txt's; a frame is two retraces. The
 # character select draws its plates, whose constructor override/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp writes.
-# The maker's scenes, in the main menu's phase 5, and the episode select's, in phase 6, show the game's 2D only: its
-# models' draws reach GX's stubs until step 17. sides=any: on a wider display the added columns are not one color along
-# each row in the title's two scenes, whose sparkles drawn over the scene reach them, and in the maker's six from the
-# class select to the confirmation, where the character creation's wall's right strip, which fades from alpha 0xFF at
-# x 384 to 0xEC at the frame's right edge, reaches the display's edge, so the wide run compares their middle alone
-# (sl-capture compare); its EDGE_ROWS check the wall's strip at the display's right edge.
+# The maker's scenes, in the main menu's phase 5, and the episode select's, in phase 6, show the game's 2D only: the
+# maker's preview is a chunk model its proportion blend writes, which the game's path draws on GX's stubs until step
+# 17g. sides=any: on a wider display the added columns are not one color along each row in the title's two scenes,
+# whose sparkles drawn over the scene reach them, and in the maker's six from the class select to the confirmation,
+# where the character creation's wall's right strip, which fades from alpha 0xFF at x 384 to 0xEC at the frame's right
+# edge, reaches the display's edge, so the wide run compares their middle alone (sl-capture compare); its EDGE_ROWS
+# check the wall's strip at the display's right edge.
 title_menu phase=a frame=32f sides=any
 offline_game phase=a frame=366 sides=any
 game_mode phase=a frame=3e8
