@@ -124,6 +124,32 @@
       "unit": "psov3/musyx/runtime/StdReverb/reverb"
     },
     {
+      "address": ".text:0x80234FC4",
+      "begin": 3583,
+      "blob": "5cff666f2b75934a839eafda21ba5118381c7832",
+      "end": 3947,
+      "file": "override/G_SetTelepipeState_6x68_bswap.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/technique/TTecLuker.cpp",
+      "symbol": "bswap__23G_SetTelepipeState_6x68Fv",
+      "text_sha256": "6d209a78bfe6e1b9dd6584674d1292a91bd0928d04af51b74d949f0f93b27383",
+      "unit": "psov3/pso/technique/TTecLuker"
+    },
+    {
+      "address": ".text:0x80234F90",
+      "begin": 3949,
+      "blob": "5cff666f2b75934a839eafda21ba5118381c7832",
+      "end": 4029,
+      "file": "override/G_SetTelepipeState_6x68_send.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/technique/TTecLuker.cpp",
+      "symbol": "send__23G_SetTelepipeState_6x68Fv",
+      "text_sha256": "0e70e6e06cbf22a027926e91686008c6a00722c8adba2e865b9f65145dbacaa1",
+      "unit": "psov3/pso/technique/TTecLuker"
+    },
+    {
       "address": ".text:0x803A5A78",
       "begin": 34750,
       "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
@@ -733,6 +759,32 @@
       "symbol": "load_object_set_entries__6TLobbyFlPUcl",
       "text_sha256": "e82c3d0a0dd621a4691ab51f3282f84fb81c27eb055543011cfd93c838d9be37",
       "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x8013634C",
+      "begin": 81517,
+      "blob": "cd1f7b5a98cce8284e9cd99a51bbf8c8448e1f5e",
+      "end": 84909,
+      "file": "override/TLobby_on_game_player_add.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "on_game_player_add__6TLobbyFP18TPlyJoinLobbyEntryii",
+      "text_sha256": "3b1cd819e98317e925759cdbe86a95c18525d431adc5d3ac6875dc2a72e83f43",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80136080",
+      "begin": 86195,
+      "blob": "cd1f7b5a98cce8284e9cd99a51bbf8c8448e1f5e",
+      "end": 87186,
+      "file": "override/TLobby_on_lobby_player_add.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "on_lobby_player_add__6TLobbyFP18TPlyJoinLobbyEntryi",
+      "text_sha256": "b86c4f7aec6b2b1febdd435e53bc170179fcd3c3c67d1df502cc9ec68e7eb907",
+      "unit": "psov3/pso/network/TLobby"
     },
     {
       "address": ".text:0x8007BA98",
@@ -1359,6 +1411,19 @@
       "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
+      "address": ".text:0x803F74CC",
+      "begin": 16467,
+      "blob": "db515c0f1b24d30b7c6d682055b3048336dba0f9",
+      "end": 17460,
+      "file": "override/allocate_network_info_cipher_key.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/NetworkInfoCodec.cpp",
+      "symbol": "allocate_network_info_cipher_key__FPUc",
+      "text_sha256": "e56721856eee4d435d8fbdce26237e582fb64eaef32e59a5f4cb44836912d9bd",
+      "unit": "psov3/pso/network/NetworkInfoCodec"
+    },
+    {
       "address": ".text:0x803DCD38",
       "begin": 5413,
       "blob": "c189b6efe0281afc2988ec85251b8054295dac45",
@@ -1528,6 +1593,19 @@
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
+      "address": ".text:0x801366AC",
+      "begin": 79495,
+      "blob": "cd1f7b5a98cce8284e9cd99a51bbf8c8448e1f5e",
+      "end": 81516,
+      "file": "override/construct_lobby_players.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "construct_lobby_players__FP16LobbyPlayerEntrylil",
+      "text_sha256": "30862128b55f5813e4357368862101caff8c174636877785745f918932547cfb",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
       "address": ".text:0x803D7FE0",
       "begin": 12625,
       "blob": "29164f7299be2a4792922375a455f3ad514a02cc",
@@ -1669,6 +1747,19 @@
       "symbol": "decode_audio_stream_step",
       "text_sha256": "230f2b2dcbaad5f41eedc3e90c7ca8c1f146db105ef2003de1a042b7963f1bd5",
       "unit": "psov3/pso/audio/AdxAiff"
+    },
+    {
+      "address": ".text:0x803F7388",
+      "begin": 14867,
+      "blob": "db515c0f1b24d30b7c6d682055b3048336dba0f9",
+      "end": 15225,
+      "file": "override/decrypt_network_info_cipher_block.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/network/NetworkInfoCodec.cpp",
+      "symbol": "decrypt_network_info_cipher_block__FPUlP22NetworkInfoCipherBlockP22NetworkInfoCipherBlock",
+      "text_sha256": "a7cc90be66390bd0f8380b53ece51784f63692d658d40647bc7b79c04298b333",
+      "unit": "psov3/pso/network/NetworkInfoCodec"
     },
     {
       "address": ".text:0x803BF500",
