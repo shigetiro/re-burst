@@ -17,9 +17,10 @@
 // preburst_bind_unbind and preburst_bind_reads_nothing), which are given the package's path; the checks named _disc,
 // scene_files, set_rows, area_scripts, motion_files, item_files, table_files and word_files are given the player's
 // disc folder; the scene's views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
-// view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); and the chunk draws
+// view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
-// chunk_no_cpu_vertices (preburst_chunk_*).
+// chunk_no_cpu_vertices (preburst_chunk_*); and the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
+// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*).
 #include "types.h"
 
 #include <cstdio>
@@ -60,6 +61,10 @@ int preburst_check_chunk_hidden_node();
 int preburst_check_chunk_nested_draw();
 int preburst_check_chunk_ids_stable();
 int preburst_check_chunk_no_cpu_vertices();
+int preburst_check_ginja_queue_one_call();
+int preburst_check_ginja_texture_matrix4();
+int preburst_check_ginja_lists_mask();
+int preburst_check_ginja_ids_stable();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -106,6 +111,10 @@ int main(int argc, char** argv) {
         {"chunk_nested_draw", preburst_check_chunk_nested_draw},
         {"chunk_ids_stable", preburst_check_chunk_ids_stable},
         {"chunk_no_cpu_vertices", preburst_check_chunk_no_cpu_vertices},
+        {"ginja_queue_one_call", preburst_check_ginja_queue_one_call},
+        {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
+        {"ginja_lists_mask", preburst_check_ginja_lists_mask},
+        {"ginja_ids_stable", preburst_check_ginja_ids_stable},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)

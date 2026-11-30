@@ -1,0 +1,701 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Ginja draws' seam (seam/chunk.cpp, step 17e) on the null sink, through the game's own entry points,
+// draw_ginja_object and draw_ginja_model, their walks, Ginja's model queue and draw_ginja_model_lists. Each fixture is
+// a small tree or model built twice: in the console's layout and byte order (big-endian parameters, records and
+// 32-byte display lists), which the Ninja kit compiles as the importer does (SL_NINJA_COMPILE_ALL_NODES), and as the
+// game's host structures, NJS_OBJECTs whose Ginja models are poisoned bytes, bound to the compile by
+// preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
+// check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
+// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*).
+#include "types.h"
+#include "pso/render/ChunkMaterialState.h"
+#include "pso/render/ChunkModelDraw.h"
+#include "pso/render/GinjaMaterial.h"
+#include "pso/render/GinjaMaterialState.h"
+#include "pso/render/GinjaModel.h"
+#include "pso/render/GinjaView.h"
+#include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/model_render_state.h"
+#include "pso/system/MatrixStack.h"
+#include "pso/system/NinjaTypes.h"
+#include <dolphin/gx.h>
+#include <dolphin/mtx.h>
+
+#include "preburst_seam.h"
+#include "preburst_seam_internal.h"
+
+#include <sonar/dev/render.h>
+#include <sonar/dev/render_capture.h>
+#include <sonar/kit/ninja/ninja.h>
+#include <sonar/render.h>
+#include <sonar/render/frame.h>
+#include <sonar/sonar.h>
+
+#include <cinttypes>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what, int line) {
+    if (!ok) {
+        ++failures;
+        std::printf("game_ginja.cpp:%d: %s\n", line, what);
+    }
+}
+#define CHECK(x) check((x), #x, __LINE__)
+
+bool near(float a, float b) { return a - b < 1e-5f && b - a < 1e-5f; }
+
+// --- The console's bytes ------------------------------------------------------------------------------------------
+
+// Bytes at an address, big-endian, as the console lays them out.
+struct Image {
+    uint32_t base = 0x10000;
+    std::vector<uint8_t> b;
+
+    uint32_t at() const { return base + static_cast<uint32_t>(b.size()); }
+    void u32(uint32_t x) {
+        for (int i = 3; i >= 0; --i)
+            b.push_back(static_cast<uint8_t>(x >> (8 * i)));
+    }
+    void u16(uint32_t x) {
+        b.push_back(static_cast<uint8_t>(x >> 8));
+        b.push_back(static_cast<uint8_t>(x));
+    }
+    void f32(float f) {
+        uint32_t u;
+        std::memcpy(&u, &f, 4);
+        u32(u);
+    }
+    void align() {
+        while (b.size() % 4)
+            b.push_back(0);
+    }
+    void pad32() {
+        while (at() % 32)
+            b.push_back(0);
+    }
+    void set32(uint32_t address, uint32_t x) {
+        uint8_t* p = b.data() + (address - base);
+        for (int i = 0; i < 4; ++i)
+            p[i] = static_cast<uint8_t>(x >> (24 - 8 * i));
+    }
+};
+
+// Parameter kinds, as ginja_parameter_handlers numbers them, and the words the fixtures set (kits/ninja's
+// tests/ginja_test.cpp names each): positions and normals of F32, direct; one unlit channel, no generator and one
+// stage; or one generator and one stage; PASSCLR of the material register; MODULATE of map 0 at coordinates 0;
+// texture 0 on map 0; SRCALPHA onto ONE; and the generator of coordinates 0, GX_TG_MTX2x4 of the normal through
+// GX_TEXMTX4.
+constexpr uint32_t k_format = 0, k_descriptor = 1, k_counts = 2, k_blend = 4, k_material = 5, k_texture = 8,
+                   k_stage = 9, k_texgen = 10;
+constexpr uint32_t pos_f32 = 0x11400, nrm_f32 = 0x20400;
+constexpr uint32_t direct_pos = 0x4, direct_nrm = 0x10;
+constexpr uint32_t untextured_counts = 0x10101, textured_counts = 0x10111;
+constexpr uint32_t pass_colour = 0x884, modulate = 0x004, texture0 = 0x50000, blend_add = 0x6100;
+constexpr uint32_t normal_through_matrix4 = 0x1014;
+
+struct GinjaParam {
+    uint32_t kind, value;
+};
+struct Rec {
+    uint32_t params = 0, count = 0, list = 0, size = 0;
+};
+
+// Parameters in the console's layout: the kind's byte, then the word at 4.
+void params(Image& im, Rec& r, std::initializer_list<GinjaParam> ps) {
+    im.align();
+    r.params = im.at();
+    r.count = static_cast<uint32_t>(ps.size());
+    for (const GinjaParam& q : ps) {
+        im.b.push_back(static_cast<uint8_t>(q.kind));
+        im.b.insert(im.b.end(), 3, 0);
+        im.u32(q.value);
+    }
+}
+
+// A display list of one triangle at z = -5, with the normal (1, 0, 0) at each vertex when normals: at a 32-byte
+// boundary, padded with NOPs to a multiple of 32 bytes.
+void triangle(Image& im, Rec& r, bool normals) {
+    im.pad32();
+    r.list = im.at();
+    im.b.push_back(static_cast<uint8_t>(GX_TRIANGLES));
+    im.u16(3);
+    const float points[3][3] = {{0, 0, -5}, {1, 0, -5}, {0, 1, -5}};
+    for (const auto& p : points) {
+        im.f32(p[0]), im.f32(p[1]), im.f32(p[2]);
+        if (normals)
+            im.f32(1), im.f32(0), im.f32(0);
+    }
+    im.pad32();
+    r.size = im.at() - r.list;
+}
+
+uint32_t records(Image& im, const std::vector<Rec>& rs) {
+    if (rs.empty())
+        return 0;
+    im.align();
+    const uint32_t a = im.at();
+    for (const Rec& r : rs) {
+        im.u32(r.params);
+        im.u32(r.count);
+        im.u32(r.list);
+        im.u32(r.size);
+    }
+    return a;
+}
+
+// What a node's model draws: an unlit triangle; a textured triangle whose coordinates are its normal through texture
+// matrix 4; or an unlit triangle in the primary list and a blended one in the secondary.
+enum class Body { none, plain, environment, two_lists };
+
+// A Ginja model's header: no vertex arrays (the lists' attributes are direct), its records and their counts.
+uint32_t ginja_model(Image& im, Body body) {
+    std::vector<Rec> primary, secondary;
+    Rec r;
+    if (body == Body::environment) {
+        params(im, r,
+               {{k_descriptor, direct_pos | direct_nrm},
+                {k_format, pos_f32},
+                {k_format, nrm_f32},
+                {k_counts, textured_counts},
+                {k_texture, texture0},
+                {k_stage, modulate},
+                {k_texgen, normal_through_matrix4}});
+        triangle(im, r, true);
+        primary.push_back(r);
+    } else {
+        params(im, r,
+               {{k_descriptor, direct_pos},
+                {k_format, pos_f32},
+                {k_counts, untextured_counts},
+                {k_stage, pass_colour},
+                {k_material, 0x804020FFu}});
+        triangle(im, r, false);
+        primary.push_back(r);
+        if (body == Body::two_lists) {
+            Rec s;
+            params(im, s,
+                   {{k_descriptor, direct_pos},
+                    {k_format, pos_f32},
+                    {k_counts, untextured_counts},
+                    {k_stage, pass_colour},
+                    {k_material, 0x20FF40FFu},
+                    {k_blend, blend_add}});
+            triangle(im, s, false);
+            secondary.push_back(s);
+        }
+    }
+    const uint32_t p = records(im, primary), s = records(im, secondary);
+    im.align();
+    const uint32_t m = im.at();
+    im.u32(0);
+    im.u32(0);
+    im.u32(p);
+    im.u32(s);
+    im.u16(static_cast<uint32_t>(primary.size()));
+    im.u16(static_cast<uint32_t>(secondary.size()));
+    return m;
+}
+
+// --- The fixtures -------------------------------------------------------------------------------------------------
+
+struct P {
+    float x, y, z;
+};
+
+struct Spec {
+    uint32_t flags; // evalflags
+    P pos;
+    P scl;
+    int32_t parent; // -1 for the root
+    Body body;
+};
+
+constexpr uint8_t poison = 0xA5;
+
+// A tree as the console lays it out, compiled, and as the game's host structures, bound; or one model alone.
+struct Tree {
+    std::vector<NJS_OBJECT> objects; // the walk's nodes: never resized once built
+    std::vector<GinjaModel> models;  // poisoned: nothing may read them
+    std::vector<uint32_t> console_objects;
+    sl_ninja_model* compiled = nullptr;
+    bool bound = false;
+    uint32_t walk = 0; // the binding's walk: 0, the static walk, or SL_NINJA_COMPILE_MODEL
+
+    const void* key() { return walk == SL_NINJA_COMPILE_MODEL ? static_cast<const void*>(&models[0]) : &objects[0]; }
+    NJS_OBJECT* root() { return &objects[0]; }
+    void* model(size_t i) { return &models[i]; }
+};
+
+bool compile(Tree& t, Image& im, uint32_t address, uint32_t flags) {
+    sl_ninja_buffer buffer{im.b.data(), im.b.size(), im.base};
+    sl_ninja_source source{};
+    source.memory = sl_ninja_buffer_memory;
+    source.user = &buffer;
+    if (sl_ninja_compile_ginja(&source, address, flags, &t.compiled) != SL_OK) {
+        CHECK(!"the Ginja model compiles");
+        return false;
+    }
+    return true;
+}
+
+// Builds and compiles the tree of specs (each node's parent before it), and binds it under the static walk at its
+// host root with the unit hash, unless bind is false.
+bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true) {
+    const std::vector<Spec> specs(list);
+    const size_t n = specs.size();
+    Image im;
+    t.console_objects.assign(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const Spec& s = specs[i];
+        t.console_objects[i] = im.at();
+        im.u32(s.flags);
+        im.u32(0);
+        im.f32(s.pos.x), im.f32(s.pos.y), im.f32(s.pos.z);
+        im.u32(0), im.u32(0), im.u32(0);
+        im.f32(s.scl.x), im.f32(s.scl.y), im.f32(s.scl.z);
+        im.u32(0), im.u32(0);
+        im.f32(1);
+    }
+    // The links: each node the child of its parent, or the sibling of its parent's last child.
+    std::vector<int32_t> last_child(n, -1);
+    std::vector<int32_t> child(n, -1), sibling(n, -1);
+    for (size_t i = 1; i < n; ++i) {
+        const int32_t p = specs[i].parent;
+        if (last_child[p] < 0)
+            child[p] = static_cast<int32_t>(i);
+        else
+            sibling[last_child[p]] = static_cast<int32_t>(i);
+        last_child[p] = static_cast<int32_t>(i);
+    }
+    for (size_t i = 0; i < n; ++i) {
+        if (child[i] >= 0)
+            im.set32(t.console_objects[i] + 0x2C, t.console_objects[child[i]]);
+        if (sibling[i] >= 0)
+            im.set32(t.console_objects[i] + 0x30, t.console_objects[sibling[i]]);
+    }
+    for (size_t i = 0; i < n; ++i)
+        if (specs[i].body != Body::none)
+            im.set32(t.console_objects[i] + 4, ginja_model(im, specs[i].body));
+
+    // The game's structures: the same tree, its models' bytes poisoned.
+    t.objects.assign(n, NJS_OBJECT{});
+    t.models.assign(n, GinjaModel{});
+    std::memset(static_cast<void*>(t.models.data()), poison, n * sizeof(GinjaModel));
+    for (size_t i = 0; i < n; ++i) {
+        NJS_OBJECT& o = t.objects[i];
+        o.evalflags = specs[i].flags;
+        o.model = specs[i].body != Body::none ? &t.models[i] : nullptr;
+        o.pos[0] = specs[i].pos.x, o.pos[1] = specs[i].pos.y, o.pos[2] = specs[i].pos.z;
+        o.ang[0] = o.ang[1] = o.ang[2] = 0;
+        o.scl[0] = specs[i].scl.x, o.scl[1] = specs[i].scl.y, o.scl[2] = specs[i].scl.z;
+        o.child = child[i] >= 0 ? &t.objects[child[i]] : nullptr;
+        o.sibling = sibling[i] >= 0 ? &t.objects[sibling[i]] : nullptr;
+        o.quat_w = 1.0f;
+    }
+
+    if (!compile(t, im, t.console_objects[0], SL_NINJA_COMPILE_ALL_NODES))
+        return false;
+    if (!bind)
+        return true;
+    const sl_ninja_model_node* nodes = nullptr;
+    const uint32_t count = sl_ninja_model_nodes(t.compiled, &nodes);
+    CHECK(count == n);
+    std::vector<sl_ninja_binding_node> bound;
+    for (uint32_t k = 0; k < count; ++k)
+        for (size_t i = 0; i < n; ++i)
+            if (t.console_objects[i] == nodes[k].address && t.objects[i].model != nullptr)
+                bound.push_back(sl_ninja_binding_node{reinterpret_cast<uintptr_t>(t.objects[i].model), k, 0});
+    t.bound = preburst_models_bind_compiled(t.root(), 0, t.compiled, bound.data(), static_cast<uint32_t>(bound.size()),
+                                            hash) != 0;
+    CHECK(t.bound);
+    return t.bound;
+}
+
+// Builds and compiles one model alone (SL_NINJA_COMPILE_MODEL), as draw_ginja_model draws one, and binds it at its
+// host model with the unit hash.
+bool build_model(Tree& t, Body body, uint64_t hash) {
+    Image im;
+    const uint32_t m = ginja_model(im, body);
+    t.walk = SL_NINJA_COMPILE_MODEL;
+    t.models.assign(1, GinjaModel{});
+    std::memset(static_cast<void*>(t.models.data()), poison, sizeof(GinjaModel));
+    if (!compile(t, im, m, SL_NINJA_COMPILE_MODEL))
+        return false;
+    const sl_ninja_binding_node node{reinterpret_cast<uintptr_t>(t.model(0)), 0, 0};
+    t.bound = preburst_models_bind_compiled(t.model(0), SL_NINJA_COMPILE_MODEL, t.compiled, &node, 1, hash) != 0;
+    CHECK(t.bound);
+    return t.bound;
+}
+
+// --- The frame ----------------------------------------------------------------------------------------------------
+
+// A 640 x 480 frame on the null sink, its frames captured with capture.
+bool start(bool capture = false) {
+    sl_init_desc init{};
+    init.struct_size = sizeof init;
+    init.app_name = "preburst_ginja";
+    init.log_level = SL_LOG_ERROR;
+    init.flags = SL_INIT_NO_LOG_FILE;
+    if (sl_init(&init) != SL_OK)
+        return false;
+    sl_render_desc desc{};
+    desc.struct_size = sizeof desc;
+    desc.sink = SL_RENDER_SINK_NULL;
+    desc.width = 640;
+    desc.height = 480;
+    desc.flags = SL_RENDER_HASH_FRAMES | (capture ? SL_RENDER_CAPTURE_FRAMES : 0u);
+    if (sl_render_init(&desc) != SL_OK)
+        return false;
+    set_ginja_draw_list_mask(1);
+    return true;
+}
+
+int finish(const char* name, std::initializer_list<Tree*> trees) {
+    preburst_chunk_release();
+    for (Tree* t : trees)
+        sl_ninja_model_release(t->compiled);
+    sl_shutdown();
+    if (failures == 0)
+        std::printf("preburst_%s: passed\n", name);
+    return failures != 0;
+}
+
+// The game's matrix stack, GX's perspective at 4:3, the whole screen, and the camera, through the game's seams.
+void scene() {
+    init_matrix_stack(nullptr, 32);
+    const float n = 1.0f, f = 21000.0f, y = 1.7320508f, x = y / (4.0f / 3.0f);
+    float m[4][4] = {{x, 0, 0, 0}, {0, y, 0, 0}, {0, 0, -n / (f - n), -(f * n) / (f - n)}, {0, 0, -1, 0}};
+    preburst_draw_projection(m, 0);
+    preburst_draw_viewport(0, 0, 640, 480, 0, 1);
+    preburst_draw_scissor(0, 0, 640, 480);
+    preburst_draw_scissor_offset(0, 0);
+    const Vec eye = {0.0f, 2.0f, 20.0f}, target = {0.0f, 0.0f, 0.0f}, up = {0.0f, 1.0f, 0.0f};
+    set_camera_look_at(&eye, &target, &up);
+}
+
+// The frame ended as the game's copy ends it: the draws the present resolved.
+uint32_t end_frame() {
+    preburst_frame_end();
+    sl_resolved_frame r{};
+    if (sl_render_present_resolved(1.0f, &r) != SL_OK) {
+        CHECK(!"sl_render_present_resolved");
+        return 0;
+    }
+    return r.draw_count;
+}
+
+std::vector<uint64_t> frame_ids() {
+    const uint64_t* ids = nullptr;
+    const uint32_t count = preburst_chunk_frame_ids(&ids);
+    return std::vector<uint64_t>(ids, ids + count);
+}
+
+preburst_chunk_counts counts() {
+    preburst_chunk_counts c{};
+    preburst_chunk_get_counts(&c);
+    return c;
+}
+
+// The id of a tree's draw, its n'th in the frame.
+uint64_t id_of(Tree& t, uint32_t n) {
+    return sl_id_make(preburst_models_owner(preburst_models_find(t.key(), t.walk)), n);
+}
+
+#define D(field) (after.field - before.field)
+
+// A root and its eleven children, moved along x, each with a triangle: twelve nodes, more than Ginja's queue holds.
+bool twelve_nodes(Tree& t, uint64_t hash, bool bind = true) {
+    const P one = {1, 1, 1};
+    return build(t,
+                 {{0x7, {0, 0, 0}, one, -1, Body::plain},
+                  {0x16, {1, 0, 0}, one, 0, Body::plain},
+                  {0x16, {2, 0, 0}, one, 0, Body::plain},
+                  {0x16, {3, 0, 0}, one, 0, Body::plain},
+                  {0x16, {4, 0, 0}, one, 0, Body::plain},
+                  {0x16, {5, 0, 0}, one, 0, Body::plain},
+                  {0x16, {6, 0, 0}, one, 0, Body::plain},
+                  {0x16, {7, 0, 0}, one, 0, Body::plain},
+                  {0x16, {8, 0, 0}, one, 0, Body::plain},
+                  {0x16, {9, 0, 0}, one, 0, Body::plain},
+                  {0x16, {10, 0, 0}, one, 0, Body::plain},
+                  {0x16, {11, 0, 0}, one, 0, Body::plain}},
+                 hash, bind);
+}
+
+bool two_nodes(Tree& t, uint64_t hash) {
+    const P one = {1, 1, 1};
+    return build(t, {{0x7, {0, 0, 0}, one, -1, Body::plain}, {0x16, {0, 0, 3}, one, 0, Body::plain}}, hash);
+}
+
+// A texture the game loaded: 4 x 4 texels of RGBA8, white, in a list of one, the current render context's.
+struct GameTexture {
+    u32 pixels[16];
+    GinjaSurfaceState surface{};
+    GinjaTextureState state{};
+    NJS_TEXNAME name{};
+    NJS_TEXLIST list{};
+    GinjaSceneState context{};
+    GinjaSceneState* saved = nullptr;
+
+    GameTexture() {
+        for (u32& p : pixels)
+            p = 0xFFFFFFFFu;
+        surface.id = 1;
+        surface.header.format = GX_TF_RGBA8;
+        surface.header.width = 4;
+        surface.header.height = 4;
+        surface.header.size = sizeof pixels;
+        surface.header.pixels = pixels;
+        surface.ref_count = 1;
+        state.surface = &surface;
+        state.ref_count = 1;
+        name.texture = &state;
+        list.textures = &name;
+        list.nbTexture = 1;
+        context.textures = &list;
+        saved = current_render_context;
+        current_render_context = &context;
+    }
+    ~GameTexture() { current_render_context = saved; }
+    GameTexture(const GameTexture&) = delete;
+    GameTexture& operator=(const GameTexture&) = delete;
+};
+
+// Each vertex of draw i of the capture has coordinates 0 of (s, t).
+bool coordinates(const sl_capture* c, uint32_t i, float s, float t) {
+    uint32_t seen = 0;
+    for (uint32_t k = 0; k < c->triangle_count; ++k) {
+        const sl_capture_triangle& tri = c->triangles[k];
+        if (tri.draw != i)
+            continue;
+        for (const sl_capture_vertex& v : tri.v) {
+            ++seen;
+            if (!near(v.texcoord[0][0], s) || !near(v.texcoord[0][1], t)) {
+                std::printf("game_ginja.cpp: draw %u's coordinates are (%g, %g), not (%g, %g)\n", i, v.texcoord[0][0],
+                            v.texcoord[0][1], s, t);
+                return false;
+            }
+        }
+    }
+    return seen != 0;
+}
+
+bool rows_are(const float (*m)[4], std::initializer_list<std::initializer_list<float>> rows) {
+    int i = 0;
+    for (const auto& row : rows) {
+        int j = 0;
+        for (const float x : row)
+            if (!near(m[i][j++], x))
+                return false;
+        ++i;
+    }
+    return true;
+}
+
+} // namespace
+
+// A tree through Ginja's queue is one kit call with a matrix a node, however many nodes it has: the queue draws
+// nothing at ten, its flush hands the last two to the draw, and nothing reaches GX's stubs. A tree nothing bound draws
+// nothing, its leaves counted, without reading its models.
+int preburst_check_ginja_queue_one_call() {
+    if (!start())
+        return 1;
+    scene();
+    Tree t, unbound;
+    if (twelve_nodes(t, 0x17E0001) && twelve_nodes(unbound, 0x17E0002, false)) {
+        const uint64_t gx = preburst_gx_calls();
+        preburst_chunk_counts before = counts();
+        draw_ginja_object(t.root());
+        preburst_chunk_counts after = counts();
+        CHECK(D(ginja_trees) == 1);
+        CHECK(D(ginja_bound_trees) == 1);
+        CHECK(D(ginja_leaves) == 12);
+        CHECK(D(ginja_queued) == 12);
+        CHECK(D(ginja_nodes) == 12);
+        CHECK(D(ginja_flushes) == 1);
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_sections) == 12);
+        CHECK(D(ginja_hidden_nodes) == 0);
+        CHECK(D(ginja_unbound_draws) == 0);
+        CHECK(D(ginja_failures) == 0);
+        CHECK(D(ginja_no_view) == 0);
+        CHECK(D(ginja_gx_calls) == 0);
+        CHECK(preburst_gx_calls() == gx);
+        CHECK(end_frame() == 12);
+        CHECK(frame_ids().size() == 1);
+        std::printf("preburst_ginja_queue_one_call: 12 nodes through the queue, %" PRIu64 " call, %" PRIu64
+                    " sections, %" PRIu64 " GX calls\n",
+                    D(ginja_calls), D(ginja_sections), D(ginja_gx_calls));
+
+        before = counts();
+        draw_ginja_object(unbound.root());
+        after = counts();
+        CHECK(D(ginja_trees) == 1);
+        CHECK(D(ginja_unbound_trees) == 1);
+        CHECK(D(ginja_unbound_draws) == 12);
+        CHECK(D(ginja_calls) == 0);
+        CHECK(D(ginja_nodes) == 0);
+        CHECK(preburst_gx_calls() == gx);
+        CHECK(end_frame() == 0);
+    }
+    return finish("ginja_queue_one_call", {&t, &unbound});
+}
+
+// Texture matrix 4: with model_render_flags & 0x100000 each node's normal is drawn through its own environment matrix
+// (Trans(0.5, 0.5, 1) Scale(-0.5, -0.5, 0) of its matrix's inverse transpose), and GX's matrix 4 is left the last
+// node's, as queue_model_draw_matrix leaves it; without it, through the matrix 4 the game loaded, as GXLoadTexMtxImm
+// loaded it.
+int preburst_check_ginja_texture_matrix4() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture;
+    Tree t;
+    // The root under the identity, its child scaled 2 along x.
+    if (build(t,
+              {{0x7, {0, 0, 0}, {1, 1, 1}, -1, Body::environment}, {0x13, {0, 0, 0}, {2, 1, 1}, 0, Body::environment}},
+              0x17E0003)) {
+        PSMTXIdentity(*current_matrix);
+        model_render_flags = 0x100000;
+        preburst_chunk_counts before = counts();
+        draw_ginja_object(t.root());
+        preburst_chunk_counts after = counts();
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_sections) == 2);
+        CHECK(D(ginja_missing_textures) == 0);
+        CHECK(D(ginja_gx_calls) == 0);
+        const float (*kept)[3][4] = preburst_gx_texture_matrices(nullptr);
+        CHECK(rows_are(kept[4], {{-0.25f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}}));
+        CHECK(end_frame() == 2);
+        sl_capture* c = sl_capture_take();
+        CHECK(c != nullptr);
+        if (c != nullptr) {
+            CHECK(c->draw_count == 2);
+            CHECK(coordinates(c, 0, 0.0f, 0.5f));  // the normal (1, 0, 0) under the identity
+            CHECK(coordinates(c, 1, 0.25f, 0.5f)); // under a scale of 2: its inverse transpose halves it
+            sl_capture_destroy(c);
+        }
+
+        // The game's matrix 4: a translation of 0.25 along s, loaded as 2 x 4, which keeps row 2.
+        model_render_flags = 0;
+        float m[3][4] = {{1, 0, 0, 0.25f}, {0, 1, 0, 0}, {9, 9, 9, 9}};
+        GXLoadTexMtxImm(m, GX_TEXMTX4, GX_MTX2x4);
+        before = counts();
+        draw_ginja_object(t.root());
+        after = counts();
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_sections) == 2);
+        CHECK(D(ginja_texture_matrix_ignored) == 0);
+        CHECK(rows_are(kept[4], {{1, 0, 0, 0.25f}, {0, 1, 0, 0}, {0, 0, 0, 1}}));
+        CHECK(end_frame() == 2);
+        c = sl_capture_take();
+        CHECK(c != nullptr);
+        if (c != nullptr) {
+            CHECK(c->draw_count == 2);
+            CHECK(coordinates(c, 0, 1.25f, 0.0f));
+            CHECK(coordinates(c, 1, 1.25f, 0.0f));
+            sl_capture_destroy(c);
+        }
+        std::printf("preburst_ginja_texture_matrix4: matrix 4 the node's environment matrix with 0x100000, the "
+                    "game's without\n");
+    }
+    return finish("ginja_texture_matrix4", {&t});
+}
+
+// The lists set_ginja_draw_list_mask sets, through draw_ginja_model: none draws nothing and makes no call; 1 runs the
+// primary list and then the secondary, as draw_ginja_model_lists does; 2 the secondary alone; 3 both. The records are
+// untextured, which no pass leaves out.
+int preburst_check_ginja_lists_mask() {
+    if (!start())
+        return 1;
+    scene();
+    Tree t;
+    if (build_model(t, Body::two_lists, 0x17E0004)) {
+        struct Row {
+            int32_t mask;
+            uint64_t calls, no_lists, sections, passed_over;
+        };
+        const Row rows[] = {
+            {0, 0, 1, 0, 0},
+            {1, 1, 0, 2, 0},
+            {2, 1, 0, 1, 0},
+            {3, 1, 0, 2, 0},
+        };
+        for (const Row& r : rows) {
+            set_ginja_draw_list_mask(r.mask);
+            const uint64_t gx = preburst_gx_calls();
+            const preburst_chunk_counts before = counts();
+            draw_ginja_model(t.model(0));
+            const preburst_chunk_counts after = counts();
+            CHECK(D(ginja_trees) == 1);
+            CHECK(D(ginja_bound_trees) == 1);
+            CHECK(D(ginja_nodes) == 1);
+            CHECK(D(ginja_calls) == r.calls);
+            CHECK(D(ginja_no_lists) == r.no_lists);
+            CHECK(D(ginja_sections) == r.sections);
+            CHECK(D(ginja_passed_over) == r.passed_over);
+            CHECK(D(ginja_unbound_draws) == 0);
+            CHECK(preburst_gx_calls() == gx);
+            CHECK(end_frame() == r.sections);
+            CHECK(frame_ids().size() == r.calls);
+        }
+        std::printf("preburst_ginja_lists_mask: masks 0 to 3 draw 0, 2, 1 and 2 sections\n");
+    }
+    return finish("ginja_lists_mask", {&t});
+}
+
+// A Ginja draw's id is its tree's binding's owner and its count of that tree's draws in the frame: the same from frame
+// to frame, its own for a second draw, and moved by no draw of another tree before it.
+int preburst_check_ginja_ids_stable() {
+    if (!start())
+        return 1;
+    scene();
+    Tree a, b, c;
+    if (two_nodes(a, 0x17E0005) && two_nodes(b, 0x17E0006) && two_nodes(c, 0x17E0007)) {
+        draw_ginja_object(a.root());
+        draw_ginja_object(b.root());
+        draw_ginja_object(a.root());
+        end_frame();
+        const std::vector<uint64_t> first = frame_ids();
+        CHECK(first.size() == 3);
+        if (first.size() == 3) {
+            CHECK(first[0] == id_of(a, 0));
+            CHECK(first[1] == id_of(b, 0));
+            CHECK(first[2] == id_of(a, 1));
+            CHECK(first[0] != first[1] && first[0] != first[2] && first[1] != first[2]);
+        }
+
+        draw_ginja_object(a.root());
+        draw_ginja_object(b.root());
+        draw_ginja_object(a.root());
+        end_frame();
+        CHECK(frame_ids() == first);
+
+        // Another tree drawn first moves none.
+        draw_ginja_object(c.root());
+        draw_ginja_object(a.root());
+        draw_ginja_object(b.root());
+        draw_ginja_object(a.root());
+        end_frame();
+        const std::vector<uint64_t> more = frame_ids();
+        CHECK(more.size() == 4);
+        if (more.size() == 4 && first.size() == 3) {
+            CHECK(more[0] == id_of(c, 0));
+            CHECK(std::vector<uint64_t>(more.begin() + 1, more.end()) == first);
+        }
+
+        // The second draw of a dropped, the first keeps its id.
+        draw_ginja_object(a.root());
+        draw_ginja_object(b.root());
+        end_frame();
+        CHECK(frame_ids() == std::vector<uint64_t>(first.begin(), first.begin() + 2));
+    }
+    return finish("ginja_ids_stable", {&a, &b, &c});
+}

@@ -40,13 +40,21 @@ uint64_t preburst_frame_count(void);
 // thread.
 void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
 // The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
-// that no seam draws on the kits yet (the Ginja models until step 17e, and the chunk draws left on the game's path,
-// preburst_chunk_counts), and the few 2D draws no override has moved to the screen's seam yet. The scene's view
-// (seam/view.c) opens a core view when it finds this count grown. Any thread.
+// that no seam draws on the kits yet (the chunk and Ginja draws left on the game's path, preburst_chunk_counts), and
+// the few 2D draws no override has moved to the screen's seam yet. The scene's view (seam/view.c) opens a core view
+// when it finds this count grown. Any thread.
 uint64_t preburst_gx_draws(void);
 // The calls since the start of GX's functions that do nothing, those that draw among them: what still reaches GX. The
 // chunk draws' seam counts the calls made inside each bound draw (preburst_chunk_counts.gx_calls). Any thread.
 uint64_t preburst_gx_calls(void);
+// GX's texture matrices 0 to 9 as the game last loaded them with GXLoadTexMtxImm, matrix k from GX_TEXMTX0 + 3k, each
+// the identity until loaded, a 2x4 load keeping row 2; the loads of other ids, which no texture generator of a draw on
+// the kits names, are counted into *ignored when it is not NULL. The Ginja draws read them (seam/chunk.cpp). The
+// game's thread, as the next.
+const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
+// Sets texture matrix index, 0 to 9, as a load of it would: the Ginja draws leave matrix 4 as Ginja's last
+// environment load leaves it.
+void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
 
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
@@ -239,10 +247,9 @@ int preburst_heap_owns(const void* block);
 // at the bytes' address, on the Ninja kit's table (sl_ninja_bindings). Bytes loaded over a block loaded before unbind
 // that block first. The game's heap gives every block back through free_to_sys_heap, which calls preburst_models_free,
 // and everything bound inside the block is unbound. The chunk draws' seam (seam/chunk.cpp) finds each tree's binding
-// by its root, and counts each model of a tree nothing bound through preburst_models_unbound; the override of the leaf
-// the Ginja draws reach, draw_ginja_model_lists, calls preburst_models_drawn, which counts the models it draws that no
-// node binds. The run's line prints the count as "unbound". Loads, frees and draws are the game's code, on its threads,
-// one at a time.
+// by its root, and counts each model of a tree nothing bound through preburst_models_unbound, and so do the Ginja
+// draws' (The Ginja draws). The run's line prints the count as "unbound". Loads, frees and draws are the game's code,
+// on its threads, one at a time.
 
 // The relocators, as the counts name them.
 enum {
@@ -401,10 +408,86 @@ typedef struct preburst_chunk_counts {
     uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
     uint64_t no_view;       // bound draws with no scene's view to draw in
     uint64_t written_trees; // draws opened of a bound tree with a model written (step 17g): the game's path whole
+    // The Ginja draws' (step 17e), on the same stack and kit draw (preburst_ginja_open).
+    uint64_t ginja_trees;           // Ginja draws opened
+    uint64_t ginja_bound_trees;     // of them, with a binding of their root
+    uint64_t ginja_unbound_trees;   // of them, with none: their leaves count unbound and draw nothing
+    uint64_t ginja_written_trees;   // of them, of a bound tree with a model written (step 17g): the game's path whole
+    uint64_t ginja_nested;          // Ginja draws opened inside another draw
+    uint64_t ginja_leaves;          // Ginja leaf calls inside an open Ginja draw, queued or not
+    uint64_t ginja_queued;          // of them, through the queue (queue_model_draw_matrix)
+    uint64_t ginja_nodes;           // of them, drawn by a node of the binding
+    uint64_t ginja_unbound_draws;   // Ginja leaves of a model no node of the tree's binding has, or of an unbound tree
+    uint64_t ginja_repeats;         // of them, of a node drawn already in the draw
+    uint64_t ginja_written_draws;   // of them, of a tree with a model written: the game's path
+    uint64_t ginja_flushes;         // flush_model_draw_queue calls inside an open Ginja draw the seam takes
+    uint64_t ginja_calls;           // sl_ninja_draw_ginja calls
+    uint64_t ginja_failures;        // of them, failed: logged
+    uint64_t ginja_no_lists;        // runs of a draw's leaves under a lists mask of 0, which draw nothing: no call
+    uint64_t ginja_sections;        // the sections they drew
+    uint64_t ginja_hidden_sections; // the sections of nodes not drawn they passed over
+    uint64_t ginja_passed_over;     // the sections their lists' blend and depth mode passed over
+    uint64_t ginja_missing_textures;
+    uint64_t ginja_extra_stages;
+    uint64_t ginja_logic_blends;
+    uint64_t ginja_hidden_nodes; // the nodes of bound Ginja draws not drawn
+    uint64_t ginja_gx_calls;     // GX stubs called inside bound Ginja draws (preburst_gx_calls)
+    uint64_t ginja_no_view;      // bound Ginja draws with no scene's view to draw in
+    uint64_t ginja_texgen_fixed; // leaves drawn with ginja_texcoord_gen_enabled set, which the kit does not read
+    uint64_t ginja_texture_matrix_ignored; // GXLoadTexMtxImm loads of no texture matrix 0 to 9
 } preburst_chunk_counts;
 void preburst_chunk_get_counts(preburst_chunk_counts* out);
-// Prints the counts as a "preburst_chunk:" line on stdout, for --models-report.
+// Prints the counts as "preburst_chunk:" lines on stdout, for --models-report.
 void preburst_chunk_print(void);
+
+// --- The Ginja draws (seam/chunk.cpp) -----------------------------------------------------------------------------
+
+// The game's Ginja-model draws on the Ninja kit (step 17e; docs/architecture.md, The Ginja draws), on the chunk draws'
+// stack, ids and kit draw. Each of the game's five entry points, draw_ginja_object, draw_ginja_model_with_motion,
+// draw_ginja_model, draw_ginja_motion and draw_ginja_motion_link, opens a draw with its root before its walk and
+// closes it when the walk returns. The game's walk runs as on the console, and its leaves, queue_model_draw_matrix for
+// the two walks through Ginja's model queue and draw_ginja_model_lists for the others, hand each node's model and
+// matrix here instead of loading GX's matrices and reading the model. The close draws the tree by sl_ninja_draw_ginja,
+// one call a run of leaves in the same state, with GX's texture matrices, the lists from set_ginja_draw_list_mask and
+// the flags from set_ginja_draw_flags and model_render_flags. The queue no longer draws at ten:
+// flush_model_draw_queue hands the queue's last nodes to the draw, and neither it nor end_ginja_model_draw loads
+// matrix memory. Draws on the game's thread, one at a time.
+
+// The walks of the Ginja entry points, which pick the binding of the root as PREBURST_CHUNK_* do: PREBURST_CHUNK_STATIC
+// (draw_ginja_object), PREBURST_CHUNK_MOTION (draw_ginja_model_with_motion, draw_ginja_motion and
+// draw_ginja_motion_link) and PREBURST_CHUNK_MODEL (draw_ginja_model, whose root is one model), ORed with this for the
+// two drawn through Ginja's model queue, draw_ginja_object and draw_ginja_model_with_motion (SL_NINJA_GINJA_QUEUED).
+#define PREBURST_GINJA_QUEUED 0x100
+
+// The game's Ginja draw state at a leaf, which the kit's desc carries: model_render_flags, ginja_draw_flags,
+// ginja_draw_list_mask, model_material_color as r, g, b, a (1 the console's 256), material_alpha_compare_reference,
+// ginja_blend_override, the texture list in current_render_context, and ginja_texcoord_gen_enabled.
+typedef struct preburst_ginja_state {
+    uint32_t render_flags;
+    uint32_t ginja_flags;
+    int32_t lists;
+    float material_color[4];
+    int32_t alpha_reference;
+    uint32_t blend_override;
+    const void* textures; // an NJS_TEXLIST*, or NULL
+    int32_t texgen_fixed;
+} preburst_ginja_state;
+
+// Opens a draw of the tree at root by the walk, PREBURST_CHUNK_STATIC, _MOTION or _MODEL, with PREBURST_GINJA_QUEUED
+// or not, with the game's current matrix at its start.
+void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4]);
+// A leaf's draw of the model at model with the game's matrix and state: queued 1 from queue_model_draw_matrix, 0 from
+// draw_ginja_model_lists. Returns 1 when the seam took the draw, 0 when the game's own lines must draw it, on GX's
+// stubs: a tree with a model written (preburst_models_written), or the queue's own draw of its models there. A queued
+// node is drawn in the state of the tenth queued since the last, or of preburst_ginja_flush, as the console's queue
+// draws it.
+int preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state, int32_t queued);
+// flush_model_draw_queue's draw of the queue in the game's state: the nodes queued since the tenth are drawn in it.
+// Returns 1 when the seam took it, 0 when the game's own lines must draw the queue: a tree with a model written.
+int preburst_ginja_flush(const preburst_ginja_state* state);
+// Closes the draw preburst_ginja_open opened last: draws its tree on the kit, and leaves GX's blend, depth and alpha
+// test (preburst_draw_*) and texture matrix 4 as the console's draw leaves them.
+void preburst_ginja_close(void);
 
 // --- The set rows (seam/set_rows.c) ------------------------------------------------------------------------------
 

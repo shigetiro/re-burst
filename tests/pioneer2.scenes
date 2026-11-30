@@ -1,8 +1,8 @@
 # Pioneer 2's goldens (tests/goldens_test.cmake), as tests/goldens.scenes's: each scene is the first frame whose keys
 # hold every value its line gives, in hex. The frames are tests/city_input.txt's; a frame is two retraces. Phase e,
 # 14, is the offline game. At frame 7400 the principal's opening message is closed and the walk has not begun. The
-# frame shows the player's status at the top left and the chunk models the Ninja kit draws (step 17d): an NPC facing
-# the player and the lock-on marker's triangles around it. The player is not drawn, as the game's proportion blend
-# writes its models at its load (step 17g), nor the city, Ginja's (step 17e). The action palette is not opened in a
-# town, whose items are off (TWindowCtrlPlayer::update_open_sequence).
+# chunk and Ginja models draw on the kits (steps 17d and 17e): the town's map, an NPC facing the player and the
+# lock-on marker's triangles around it, under the player's status at the top left. The player is not drawn, as the
+# game's proportion blend writes its models at its load (step 17g); their lights and fog are step 17f's. The action
+# palette is not opened in a town, whose items are off (TWindowCtrlPlayer::update_open_sequence).
 pioneer2 phase=e frame=1ce8

@@ -242,6 +242,29 @@ uint64_t preburst_gx_draws(void) { return __atomic_load_n(&draws, __ATOMIC_RELAX
 
 uint64_t preburst_gx_calls(void) { return __atomic_load_n(&calls, __ATOMIC_RELAXED); }
 
+// GX's texture matrices 0 to 9 (GXLoadTexMtxImm), the identity until loaded, and the loads of other ids. The game's
+// thread.
+#define PREBURST_GX_IDENTITY {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}
+static f32 texture_matrices[10][3][4] = {
+    PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY,
+    PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY};
+#undef PREBURST_GX_IDENTITY
+static uint64_t texture_matrices_ignored;
+
+const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4] {
+    if (ignored != NULL)
+        *ignored = texture_matrices_ignored;
+    return (const float (*)[3][4])texture_matrices;
+}
+
+void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]) {
+    if (index >= 10)
+        return;
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c)
+            texture_matrices[index][r][c] = matrix[r][c];
+}
+
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
     PREBURST_GX_STUB();
     state.projection[0] = (f32)type;
@@ -390,9 +413,17 @@ void GXLoadPosMtxImm(f32 mtx[3][4], u32 id) {
     (void)mtx, (void)id;
     PREBURST_GX_STUB();
 }
+// Kept for the Ginja draws (preburst_gx_texture_matrices), not a stub.
 void GXLoadTexMtxImm(f32 mtx[][4], u32 id, GXTexMtxType type) {
-    (void)mtx, (void)id, (void)type;
-    PREBURST_GX_STUB();
+    if (id < GX_TEXMTX0 || id > GX_TEXMTX9 || (id - GX_TEXMTX0) % 3 != 0) {
+        texture_matrices_ignored++;
+        return;
+    }
+    f32(*kept)[4] = texture_matrices[(id - GX_TEXMTX0) / 3];
+    const int rows = type == GX_MTX2x4 ? 2 : 3;
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < 4; ++c)
+            kept[r][c] = mtx[r][c];
 }
 void GXLoadTexObj(GXTexObj* obj, GXTexMapID id) {
     (void)obj, (void)id;

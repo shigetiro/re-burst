@@ -2412,16 +2412,81 @@
       "unit": "psov3/pso/boss/olgaflow/TBoss6EmptyWarp"
     },
     {
+      "address": ".text:0x803DB510",
+      "begin": 2311,
+      "blob": "4bef6857b2d99a0f22a7ccd8f6e339560c733b56",
+      "end": 2473,
+      "file": "override/draw_ginja_model.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMaterial.cpp",
+      "symbol": "draw_ginja_model",
+      "text_sha256": "72800a5892e10bf0cea3702cc38d4422d74b1d97ab2965c6ca38c62a26f4c778",
+      "unit": "psov3/pso/render/GinjaMaterial"
+    },
+    {
       "address": ".text:0x803DC460",
       "begin": 18151,
       "blob": "4bef6857b2d99a0f22a7ccd8f6e339560c733b56",
       "end": 19780,
       "file": "override/draw_ginja_model_lists.cpp",
-      "kind": "portability",
+      "kind": "seam",
       "module": "psov3",
       "source": "src/pso/render/GinjaMaterial.cpp",
       "symbol": "draw_ginja_model_lists__FPv",
       "text_sha256": "f0182f74971b8c6998a12af1aea9cca3171bc495c02b6693d9c39145bafb3d7a",
+      "unit": "psov3/pso/render/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DC894",
+      "begin": 954,
+      "blob": "c189b6efe0281afc2988ec85251b8054295dac45",
+      "end": 1368,
+      "file": "override/draw_ginja_model_with_motion.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ModelDrawContext.cpp",
+      "symbol": "draw_ginja_model_with_motion",
+      "text_sha256": "aa3607f7a73dc168cb274ef5832dc5efd33067f853f6cf1f5d26d3c5f9ab9d50",
+      "unit": "psov3/pso/render/ModelDrawContext"
+    },
+    {
+      "address": ".text:0x801E2DE4",
+      "begin": 1279,
+      "blob": "082b280b07c1922c5e6000ee755024273ebf4755",
+      "end": 1573,
+      "file": "override/draw_ginja_motion.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMotionDraw.cpp",
+      "symbol": "draw_ginja_motion__FP10NJS_OBJECTP10NJS_MOTIONf",
+      "text_sha256": "c057777aadb0169d5b5eab2c97f3f799ecd662e0c0175d4e329f7c07bb0d8fa8",
+      "unit": "psov3/pso/render/GinjaMotionDraw"
+    },
+    {
+      "address": ".text:0x801E2CCC",
+      "begin": 3591,
+      "blob": "89579cbea1f94bebdc290b257e1c39a5c8492429",
+      "end": 3889,
+      "file": "override/draw_ginja_motion_link.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/data/pso_date.cpp",
+      "symbol": "draw_ginja_motion_link__FP10NJS_OBJECTP15NJS_MOTION_LINKf",
+      "text_sha256": "5be107635c4fa3cc0a869b247507b716499ba93714f72556effcb030017ec837",
+      "unit": "psov3/pso/system/data/pso_date"
+    },
+    {
+      "address": ".text:0x803DB470",
+      "begin": 1774,
+      "blob": "4bef6857b2d99a0f22a7ccd8f6e339560c733b56",
+      "end": 2188,
+      "file": "override/draw_ginja_object.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMaterial.cpp",
+      "symbol": "draw_ginja_object",
+      "text_sha256": "c24be47b8c3f6dd89ebaa99f8b13b0fca05acb9bd68f0c30763698cebf74e5f8",
       "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
@@ -2659,6 +2724,19 @@
       "unit": "psov3/pso/render/ChunkModelDraw"
     },
     {
+      "address": ".text:0x803DC6F4",
+      "begin": 20231,
+      "blob": "4bef6857b2d99a0f22a7ccd8f6e339560c733b56",
+      "end": 20636,
+      "file": "override/end_ginja_model_draw.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMaterial.cpp",
+      "symbol": "end_ginja_model_draw__Fv",
+      "text_sha256": "be664d6e8de7ca2c6f6715560ceda7cd8c1f1260e20e9c4ff165c140435f5c7f",
+      "unit": "psov3/pso/render/GinjaMaterial"
+    },
+    {
       "address": ".text:0x803D9C98",
       "begin": 4201,
       "blob": "ed4b21ec7a7d9716f9d79c64cea228060804c683",
@@ -2670,6 +2748,19 @@
       "symbol": "find_gvrt_texture_chunk__FP14GvrTextureDescPUlPUl",
       "text_sha256": "43b20c9f151b7a39e24a923c4cce076efd1de40e0138e7a8178c45446554e25b",
       "unit": "psov3/pso/system/MatrixStack"
+    },
+    {
+      "address": ".text:0x803DB390",
+      "begin": 1779,
+      "blob": "65df4d99b3ed0343015441f8e9bc69dab0345378",
+      "end": 1916,
+      "file": "override/flush_model_draw_queue.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaModelQueue.cpp",
+      "symbol": "flush_model_draw_queue__Fv",
+      "text_sha256": "eaab2eaeaa893be3abb2d24d63cf928d8e106b78147007daf56257762c2caf71",
+      "unit": "psov3/pso/render/GinjaModelQueue"
     },
     {
       "address": ".text:0x803DB20C",
@@ -2852,6 +2943,19 @@
       "symbol": "load_enemy_set_file__FlPCc",
       "text_sha256": "58e27df7e826bc4dfd0c6cc30ba01e6467076f333aa5a080a5b02f6f924f122c",
       "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x803DC76C",
+      "begin": 20638,
+      "blob": "4bef6857b2d99a0f22a7ccd8f6e339560c733b56",
+      "end": 21146,
+      "file": "override/load_ginja_model_matrices.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMaterial.cpp",
+      "symbol": "load_ginja_model_matrices__Fi",
+      "text_sha256": "920ae9c328c1e00768f047e0ce26b3bd27a32b933667486e8b7de563b19ce3e0",
+      "unit": "psov3/pso/render/GinjaMaterial"
     },
     {
       "address": ".text:0x803DE084",
@@ -3257,6 +3361,19 @@
       "unit": "psov3/pso/quest/QuestDownloadRequests"
     },
     {
+      "address": ".text:0x803DB270",
+      "begin": 908,
+      "blob": "65df4d99b3ed0343015441f8e9bc69dab0345378",
+      "end": 1720,
+      "file": "override/queue_model_draw_matrix.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaModelQueue.cpp",
+      "symbol": "queue_model_draw_matrix",
+      "text_sha256": "2903404315f02e45a652d66b3eef032cab5b79a48e98bf5b40acc86209191586",
+      "unit": "psov3/pso/render/GinjaModelQueue"
+    },
+    {
       "address": ".text:0x801E38A0",
       "begin": 9014,
       "blob": "95fb13e07aa1b599d75e541a0c6822eaf91dde65",
@@ -3320,6 +3437,32 @@
       "symbol": "render_marker__FP11TMainCursor",
       "text_sha256": "48e75e8c1a8cd0b9e8e9396fea35d194b91bbd3d3942cd895d7784c88c128a78",
       "unit": "psov3/pso/ui/hud/TMainCursor"
+    },
+    {
+      "address": ".text:0x801E2E34",
+      "begin": 1575,
+      "blob": "082b280b07c1922c5e6000ee755024273ebf4755",
+      "end": 2368,
+      "file": "override/render_matrix_chain.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMotionDraw.cpp",
+      "symbol": "render_matrix_chain__FP10NJS_OBJECT",
+      "text_sha256": "2d8d39c7c89a05082ce14bb3aa312f459aab411be58ee8cc647eebf375ac87d7",
+      "unit": "psov3/pso/render/GinjaMotionDraw"
+    },
+    {
+      "address": ".text:0x801E2D1C",
+      "begin": 487,
+      "blob": "082b280b07c1922c5e6000ee755024273ebf4755",
+      "end": 1277,
+      "file": "override/render_model_tree.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaMotionDraw.cpp",
+      "symbol": "render_model_tree__FP10NJS_OBJECT",
+      "text_sha256": "724cabfd4f3d6cfa5a9364e7cfc2c280f97241a517288d30cdbc203a24495221",
+      "unit": "psov3/pso/render/GinjaMotionDraw"
     },
     {
       "address": ".text:0x803EB4D4",
@@ -3517,6 +3660,19 @@
       "unit": "psov3/pso/render/GinjaUvScroll"
     },
     {
+      "address": ".text:0x8023DDC8",
+      "begin": 1266,
+      "blob": "607624575f9d0b5a03fa042fd011be92d7fc1820",
+      "end": 2453,
+      "file": "override/scroll_ginja_mesh_uvs.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/GinjaUvScroll.cpp",
+      "symbol": "scroll_ginja_mesh_uvs__FP10GinjaModelllUsl",
+      "text_sha256": "b9b07e6cf00501562d3ec6f677d8089b935e4ff05735bf2b9079f1ec0884da75",
+      "unit": "psov3/pso/render/GinjaUvScroll"
+    },
+    {
       "address": ".text:0x803A5214",
       "begin": 25046,
       "blob": "b121cd551e345827b904e7f1f800c0a96871ade6",
@@ -3645,6 +3801,19 @@
       "symbol": "set_depth_buffer_settings_3__Fv",
       "text_sha256": "94b1383e6543cc883360ae30415edf571371d36659edb8de87749692f45395fe",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x8023DC68",
+      "begin": 611,
+      "blob": "3eb153cea935af30a7e3f92ee2ab464d590a2cb3",
+      "end": 875,
+      "file": "override/set_ginja_model_texture_slot.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/door/GinjaTextureSlots.cpp",
+      "symbol": "set_ginja_model_texture_slot__FP10GinjaModelUl",
+      "text_sha256": "893006fbfdef6868170ea20b6239e2f6b6a3b1cbf64f4661f3e0cf7a2b191da7",
+      "unit": "psov3/pso/object/door/GinjaTextureSlots"
     },
     {
       "address": ".text:0x803D7740",

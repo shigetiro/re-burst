@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG f3198e1d309f070662738156dd40d8e4c9aac515
+    GIT_TAG d1c622e40876f1c385718fe1c6e5945559d8c717
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -280,17 +280,31 @@ if(TARGET sl-capture)
     endforeach()
     # The HUD at the display's corners: Pioneer 2 at 21:9, the player's status, anchored LEFT and TOP, at the frame's
     # left edge as it is at 4:3, not moved by the 240 columns a centered draw is. The action palette, RIGHT and BOTTOM,
-    # joins it in the field, where the game opens it.
-    add_test(NAME preburst_hud_corners
-             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_hud_corners "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
-                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
-                     -DTICKS=7500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
-                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
-                     -DDISPLAY=1120x480 -DTHRESHOLD=8 "-DREGIONS=status,0,0,256,117,left"
-                     "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/pioneer2/run1" "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>"
-                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
-    set_tests_properties(preburst_hud_corners PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_hud_corners: skipped, "
-                                                         TIMEOUT 1800 FIXTURES_REQUIRED preburst_pioneer2_4x3)
+    # joins it in the field, where the game opens it. Both runs hide the scene's 3D, every class but the HUD's
+    # (sonar.video.hidden_classes): behind the status the wider frame shows more of the scene than the 4:3 one, the
+    # models' draws since steps 17d and 17e, so the reference is a 4:3 run with the same setting, not preburst_pioneer2's.
+    set(hud_alone "sonar.video.hidden_classes=world,character,sky,water,effect,blob_shadow")
+    foreach(aspect IN ITEMS 4x3 21x9)
+        if(aspect STREQUAL "4x3")
+            set(name preburst_hud_corners_4x3)
+            set(compare -DDISPLAY=640x480)
+        else()
+            set(name preburst_hud_corners)
+            set(compare -DDISPLAY=1120x480 -DTHRESHOLD=8 "-DREGIONS=status,0,0,256,117,left"
+                        "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_4x3/run1"
+                        "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>")
+        endif()
+        add_test(NAME ${name}
+                 COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
+                         -DTICKS=7500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
+                         "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_${aspect}"
+                         "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" "-DSETTINGS=${hud_alone}" ${compare}
+                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+        set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "${name}: skipped, " TIMEOUT 1800)
+    endforeach()
+    set_tests_properties(preburst_hud_corners_4x3 PROPERTIES FIXTURES_SETUP preburst_hud_4x3)
+    set_tests_properties(preburst_hud_corners PROPERTIES FIXTURES_REQUIRED preburst_hud_4x3)
 endif()
 
 enable_testing()
@@ -385,15 +399,17 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_bind_unbind), and drawn the same with the block's bodies poisoned after the bind
 # (preburst_bind_reads_nothing). The scene's views (seam/view.c) on the null sink, through the game's camera seams and
 # the draws' (tests/game_view.cpp, preburst_view_*), and the chunk draws' seam (seam/chunk.cpp) through the game's
-# draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), each
-# check in a process of its own.
+# draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), and
+# the Ginja draws' through draw_ginja_object, draw_ginja_model, Ginja's queue and draw_ginja_model_lists
+# (tests/game_ginja.cpp, preburst_ginja_*), each check in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
                tests/game_scene.cpp
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
-               tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/disc_image.cpp)
+               tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
+               tests/disc_image.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -417,6 +433,9 @@ foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable no_cpu_vertices)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
+endforeach()
+foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable)
+    add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc

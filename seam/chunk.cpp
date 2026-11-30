@@ -17,6 +17,10 @@
 // another's, both on GX's stubs, counted. A tree nothing bound draws nothing, and each
 // of its leaves counts as unbound. The game's lights and fog are step 17f's: the draws are lit by a white ambient
 // alone, without fog. The game's thread, one draw at a time.
+//
+// The Ginja draws (step 17e; preburst_seam.h, The Ginja draws) are the block at the end, on the same stack, ids, kit
+// draw and counts: their leaves are Ginja's queue and draw_ginja_model_lists, their close is their entry point's, and
+// a queued node is drawn in the state of the queue's draw, at its tenth or its flush, as on the console.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -27,6 +31,7 @@
 #include <sonar/render/frame.h>
 #include <sonar/sonar.h>
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -60,6 +65,14 @@ struct Segment {
     std::vector<uint32_t> drawn;
 };
 
+// A run of a Ginja draw's leaves in one state: one kit call. last is the node drawn last in it.
+struct GinjaSegment {
+    preburst_ginja_state state{};
+    uint8_t cull = 0;
+    uint32_t last = 0;
+    std::vector<uint32_t> drawn;
+};
+
 // A draw an entry point opened and end_chunk_draw has not closed.
 struct Open {
     int32_t kind = 0; // PREBURST_CHUNK_*, or kind_unbound
@@ -73,6 +86,11 @@ struct Open {
     uint32_t cursor = 0; // the node after the last drawn
     sl_mat34 start{};
     uint64_t gx_at_open = 0;
+    // A Ginja draw's (preburst_ginja_open): ginja set, its runs, and the nodes queued since the queue's last draw.
+    bool ginja = false;
+    bool queued = false;
+    std::vector<GinjaSegment> ginja_segments;
+    std::vector<uint32_t> pending;
 };
 
 std::vector<Open> stack;
@@ -83,6 +101,8 @@ std::map<std::pair<uintptr_t, int32_t>, sl_mat34> poses;
 std::vector<sl_ninja_draw_texture> textures;
 std::vector<uint64_t> frame_ids, last_ids; // the kit calls' ids in this frame and the last, in their order
 preburst_chunk_counts counts;
+
+void ginja_frame_end(); // the Ginja block's
 
 // GX's state where the frame's first chunk draw begins; each draw then begins where the last ended, as on GX.
 constexpr sl_ninja_draw_state first_state = {{255, 255, 255, 255}, 0, 0, 0, -1, SL_GX_REPEAT, SL_GX_REPEAT, {0, 0}};
@@ -104,26 +124,28 @@ sl_mat34 to_mat(const float m[3][4]) {
     return out;
 }
 
+// Entry i of the game's list, as core's, into out; empty where the list has none.
+void fill_texture(const void* list, uint32_t i, sl_ninja_draw_texture& out) {
+    preburst_chunk_texture t{};
+    out = sl_ninja_draw_texture{};
+    if (!preburst_chunk_list_texture(list, i, &t))
+        return;
+    const int mipmap = (t.flags & 0x80000000u) != 0;
+    out.texture = preburst_texture_of(t.texels, t.width, t.height, t.format, mipmap, t.tlut);
+    out.info.format = t.format & 0xFFu;
+    out.info.width = t.width;
+    out.info.height = t.height;
+    out.info.flags = (mipmap ? SL_NINJA_TEXTURE_MIPMAPS : 0u) | ((t.flags & 0x8000u) ? SL_NINJA_TEXTURE_PALETTE : 0u) |
+                     ((t.flags & 0x40000000u) ? SL_NINJA_TEXTURE_ALPHA : 0u);
+}
+
 // The textures of the game's list, as core's, into `textures`.
 void fill_textures(const void* list) {
     textures.clear();
     const uint32_t count = list != nullptr ? preburst_chunk_list_count(list) : 0;
     textures.resize(count);
-    for (uint32_t i = 0; i < count; ++i) {
-        preburst_chunk_texture t{};
-        sl_ninja_draw_texture& out = textures[i];
-        out = sl_ninja_draw_texture{};
-        if (!preburst_chunk_list_texture(list, i, &t))
-            continue;
-        const int mipmap = (t.flags & 0x80000000u) != 0;
-        out.texture = preburst_texture_of(t.texels, t.width, t.height, t.format, mipmap, t.tlut);
-        out.info.format = t.format & 0xFFu;
-        out.info.width = t.width;
-        out.info.height = t.height;
-        out.info.flags = (mipmap ? SL_NINJA_TEXTURE_MIPMAPS : 0u) |
-                         ((t.flags & 0x8000u) ? SL_NINJA_TEXTURE_PALETTE : 0u) |
-                         ((t.flags & 0x40000000u) ? SL_NINJA_TEXTURE_ALPHA : 0u);
-    }
+    for (uint32_t i = 0; i < count; ++i)
+        fill_texture(list, i, textures[i]);
 }
 
 void add(const sl_ninja_chunk_result& r) {
@@ -211,6 +233,7 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
         stack.emplace_back();
     Open& o = stack[depth++];
     o.kind = walk;
+    o.ginja = false;
     o.binding = nullptr;
     o.nodes = nullptr;
     o.node_count = 0;
@@ -258,6 +281,12 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
         return 1;
     }
     Open& o = stack[depth - 1];
+    if (o.ginja) {
+        // A chunk leaf in a Ginja draw's walk, outside a chunk entry point: no chunk draw is open to take it.
+        preburst_models_unbound(model, 0);
+        counts.unbound_draws++;
+        return 1;
+    }
     counts.leaves++;
     if (o.kind == PREBURST_CHUNK_SHAPE) {
         counts.shape_draws++;
@@ -343,7 +372,7 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
 }
 
 extern "C" void preburst_chunk_close(void) {
-    if (depth == 0)
+    if (depth == 0 || stack[depth - 1].ginja)
         return;
     const HostScope scope;
     Open& o = stack[depth - 1];
@@ -359,6 +388,7 @@ extern "C" void preburst_chunk_frame_end(void) {
     sl_ninja_draw_advance(draw);
     ordinals.clear();
     carried = first_state;
+    ginja_frame_end();
     last_ids.swap(frame_ids);
     frame_ids.clear();
 }
@@ -377,8 +407,10 @@ extern "C" uint32_t preburst_chunk_frame_ids(const uint64_t** out) {
 }
 
 extern "C" void preburst_chunk_get_counts(preburst_chunk_counts* out) {
-    if (out != nullptr)
-        *out = counts;
+    if (out == nullptr)
+        return;
+    *out = counts;
+    (void)preburst_gx_texture_matrices(&out->ginja_texture_matrix_ignored);
 }
 
 extern "C" void preburst_chunk_print(void) {
@@ -395,5 +427,391 @@ extern "C" void preburst_chunk_print(void) {
                 c.calls, c.failures, c.sections, c.hidden_sections, c.passed_over, c.missing_textures, c.path_changes,
                 c.extra_stages, c.cpu_vertices, c.hidden_nodes, c.gx_calls, c.no_view, c.sizing, c.pose_saves,
                 c.pose_draws);
+    uint64_t ignored = 0;
+    (void)preburst_gx_texture_matrices(&ignored);
+    std::printf(
+        "preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " written %" PRIu64 " nested %" PRIu64
+        " leaves %" PRIu64 " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64
+        " written_draws %" PRIu64 " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64
+        " sections %" PRIu64 " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64
+        " extra_stages %" PRIu64 " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64
+        " no_view %" PRIu64 " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 "\n",
+        c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_written_trees, c.ginja_nested,
+        c.ginja_leaves, c.ginja_queued, c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_written_draws,
+        c.ginja_flushes, c.ginja_calls, c.ginja_failures, c.ginja_no_lists, c.ginja_sections, c.ginja_hidden_sections,
+        c.ginja_passed_over, c.ginja_missing_textures, c.ginja_extra_stages, c.ginja_logic_blends, c.ginja_hidden_nodes,
+        c.ginja_gx_calls, c.ginja_no_view, c.ginja_texgen_fixed, ignored);
     std::fflush(stdout);
+}
+
+// --- The Ginja draws (step 17e) ------------------------------------------------------------------------------------
+
+namespace {
+
+// The render flags the kit's Ginja draw reads (sl_ninja_ginja_desc.flags), the bits of model_render_flags it reads
+// them from. The game's others, which the Ginja draw does not read (0x4 and 0x800 in the routes), are left out.
+constexpr uint32_t ginja_known_flags = SL_NINJA_DRAW_ALPHA | SL_NINJA_DRAW_MATERIAL_COLOR | SL_NINJA_DRAW_MATERIAL_ADD |
+                                       SL_NINJA_DRAW_NO_DEPTH_WRITE | SL_NINJA_DRAW_BLEND_OVERRIDE |
+                                       SL_NINJA_DRAW_EXTRA_STAGES | SL_NINJA_DRAW_ENVIRONMENT |
+                                       SL_NINJA_DRAW_DEPTH_ALWAYS | SL_NINJA_DRAW_BLEND_DEPTH;
+// Ginja's model queue draws its models at ten (queue_model_draw_matrix).
+constexpr size_t queue_size = 10;
+// The failed kit calls logged; the rest are counted.
+constexpr uint64_t ginja_failures_logged = 8;
+
+// Ginja's cache and GX's state where the last Ginja draw ended: each draw begins there, as on the console, from
+// GXInit's at the frame's first. The material colour is the chunk draws' carried one, GX's one register, and the blend,
+// depth and alpha test are the draws' seam's (preburst_screen_state), which every draw on GX's state sets.
+sl_ninja_ginja_state ginja_carried;
+bool ginja_carried_set;
+const void* ginja_list; // the texture list ginja_carried.texture indexes
+// A Ginja draw's texture list, as long as the game's, with only the entries its draw reads filled; the rest stay empty.
+std::vector<sl_ninja_draw_texture> ginja_textures;
+std::vector<uint32_t> ginja_filled; // the entries of ginja_textures a draw filled
+
+bool same_ginja(const preburst_ginja_state& a, const preburst_ginja_state& b) {
+    return a.render_flags == b.render_flags && a.ginja_flags == b.ginja_flags && a.lists == b.lists &&
+           std::memcmp(a.material_color, b.material_color, sizeof a.material_color) == 0 &&
+           a.alpha_reference == b.alpha_reference && a.blend_override == b.blend_override && a.textures == b.textures &&
+           a.texgen_fixed == b.texgen_fixed;
+}
+
+// Ginja's environment matrix of a node's matrix, as queue_model_draw_matrix and load_ginja_model_matrices load it:
+// Trans(0.5, 0.5, 1) Scale(-0.5, -0.5, 0) times the inverse transpose of m, which is 0 where m has no inverse.
+sl_mat34 environment_of(const sl_mat34& m) {
+    const float* r0 = m.m[0];
+    const float* r1 = m.m[1];
+    const float* r2 = m.m[2];
+    const float c[3][3] = {
+        {r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]},
+        {r2[1] * r0[2] - r2[2] * r0[1], r2[2] * r0[0] - r2[0] * r0[2], r2[0] * r0[1] - r2[1] * r0[0]},
+        {r0[1] * r1[2] - r0[2] * r1[1], r0[2] * r1[0] - r0[0] * r1[2], r0[0] * r1[1] - r0[1] * r1[0]}};
+    const float det = r0[0] * c[0][0] + r0[1] * c[0][1] + r0[2] * c[0][2];
+    sl_mat34 out{};
+    if (det != 0.0f) {
+        const float scale = -0.5f / det;
+        for (int i = 0; i < 2; ++i)
+            for (int j = 0; j < 3; ++j)
+                out.m[i][j] = c[i][j] * scale;
+    }
+    out.m[0][3] = 0.5f;
+    out.m[1][3] = 0.5f;
+    out.m[2][3] = 1.0f;
+    return out;
+}
+
+// The leaves the queue holds, or a leaf drawn at once, into a run of the state they are drawn in: the last run, when
+// the state and GX's cull are its, else a new one.
+void ginja_assign(Open& o, const preburst_ginja_state& state) {
+    const uint8_t cull = preburst_screen_state()->cull;
+    if (o.segment_count == 0 || !same_ginja(o.ginja_segments[o.segment_count - 1].state, state) ||
+        o.ginja_segments[o.segment_count - 1].cull != cull) {
+        const HostScope scope;
+        if (o.segment_count == o.ginja_segments.size())
+            o.ginja_segments.emplace_back();
+        GinjaSegment& seg = o.ginja_segments[o.segment_count++];
+        seg.state = state;
+        seg.cull = cull;
+        seg.drawn.assign(o.drawn.size(), 0u);
+    }
+    GinjaSegment& seg = o.ginja_segments[o.segment_count - 1];
+    for (const uint32_t index : o.pending) {
+        set_bit(seg.drawn, index);
+        seg.last = index;
+    }
+    o.pending.clear();
+}
+
+sl_ninja_ginja_state ginja_start(const void* list) {
+    if (!ginja_carried_set) {
+        sl_ninja_ginja_state_default(&ginja_carried);
+        ginja_carried_set = true;
+    }
+    if (list != ginja_list) {
+        ginja_carried.texture = -1; // an index into another list
+        ginja_list = list;
+    }
+    sl_ninja_ginja_state s = ginja_carried;
+    std::memcpy(s.material, carried.material, sizeof s.material);
+    const sl_ninja_screen_state* gx = preburst_screen_state();
+    s.blend_mode = gx->blend_mode;
+    s.blend_source = gx->blend_source;
+    s.blend_destination = gx->blend_destination;
+    s.logic_op = gx->logic_op;
+    s.depth_test = gx->depth_test;
+    s.depth_compare = gx->depth_compare;
+    s.depth_write = gx->depth_write;
+    s.early_depth = gx->early_depth;
+    s.alpha_compare[0] = gx->alpha_compare[0];
+    s.alpha_compare[1] = gx->alpha_compare[1];
+    s.alpha_reference[0] = gx->alpha_reference[0];
+    s.alpha_reference[1] = gx->alpha_reference[1];
+    s.alpha_op = gx->alpha_op;
+    return s;
+}
+
+// The state a Ginja draw left, kept for the next and handed to the draws' seam, as GX holds it after the draw.
+void ginja_end(const sl_ninja_ginja_state& e) {
+    ginja_carried = e;
+    std::memcpy(carried.material, e.material, sizeof carried.material);
+    preburst_draw_blend(e.blend_mode, e.blend_source, e.blend_destination, e.logic_op);
+    preburst_draw_depth(e.depth_test, e.depth_compare, e.depth_write);
+    preburst_draw_early_depth(e.early_depth);
+    preburst_draw_alpha_compare(e.alpha_compare[0], e.alpha_reference[0], e.alpha_op, e.alpha_compare[1],
+                                e.alpha_reference[1]);
+}
+
+// Fills the entries of the game's list that a draw of model in the start state reads, which are the ones its records'
+// texture parameters bind and the start's (sl_ninja_model_textures), into ginja_textures, and returns the list's
+// count. The game's lists run to hundreds of textures, of which a model binds a few. Each index filled is added to
+// filled, to be emptied after the draw.
+uint32_t fill_ginja_textures(const void* list, const sl_ninja_model* model, int32_t start,
+                             std::vector<uint32_t>& filled) {
+    const uint32_t count = list != nullptr ? preburst_chunk_list_count(list) : 0;
+    if (ginja_textures.size() < count)
+        ginja_textures.resize(count);
+    const uint32_t* used = nullptr;
+    const uint32_t used_count = sl_ninja_model_textures(model, &used);
+    for (uint32_t k = 0; k < used_count; ++k)
+        if (used[k] < count) {
+            fill_texture(list, used[k], ginja_textures[used[k]]);
+            filled.push_back(used[k]);
+        }
+    if (start >= 0 && static_cast<uint32_t>(start) < count &&
+        !std::binary_search(used, used + used_count, static_cast<uint32_t>(start))) {
+        fill_texture(list, static_cast<uint32_t>(start), ginja_textures[start]);
+        filled.push_back(static_cast<uint32_t>(start));
+    }
+    return count;
+}
+
+void add_ginja(const sl_ninja_ginja_result& r) {
+    counts.ginja_sections += r.sections;
+    counts.ginja_hidden_sections += r.hidden_sections;
+    counts.ginja_passed_over += r.passed_over;
+    counts.ginja_missing_textures += r.missing_textures;
+    counts.ginja_extra_stages += r.extra_stages;
+    counts.ginja_logic_blends += r.logic_blends;
+}
+
+// Draws the bound Ginja tree o on the kit, a call a run.
+void record_ginja(Open& o) {
+    for (uint32_t i = 0; i < o.node_count; ++i) {
+        if (bit(o.drawn, i))
+            continue;
+        const int32_t parent = o.nodes[i].parent;
+        o.matrices[i] = parent >= 0 && static_cast<uint32_t>(parent) < i ? o.matrices[parent] : o.start;
+        counts.ginja_hidden_nodes++;
+    }
+    const sl_mat34* view = nullptr;
+    const sl_view shown = preburst_view_draw(&view);
+    sl_frame* frame = preburst_frame_open();
+    if (shown.id == 0 || frame == nullptr) {
+        counts.ginja_no_view++;
+        return;
+    }
+    if (draw == nullptr && (draw = sl_ninja_draw_create()) == nullptr) {
+        counts.ginja_failures++;
+        return;
+    }
+    sl_mat34 texture_matrices[10];
+    std::memcpy(texture_matrices, preburst_gx_texture_matrices(nullptr), sizeof texture_matrices);
+    // Texture matrix 4 is each node's own environment matrix in the draws that load it a node, which leave it as
+    // their last node's.
+    const bool node_environment = o.queued || o.kind == PREBURST_CHUNK_STATIC || o.kind == PREBURST_CHUNK_MODEL;
+    const uint64_t owner = preburst_models_owner(o.binding);
+    for (uint32_t s = 0; s < o.segment_count; ++s) {
+        const GinjaSegment& seg = o.ginja_segments[s];
+        const uint32_t lists =
+            static_cast<uint32_t>(seg.state.lists) & (SL_NINJA_LISTS_PRIMARY | SL_NINJA_LISTS_SECONDARY);
+        if (lists == 0) {
+            counts.ginja_no_lists++;
+            continue;
+        }
+        sl_ninja_ginja_desc desc{};
+        desc.start = ginja_start(seg.state.textures);
+        const uint32_t texture_count =
+            fill_ginja_textures(seg.state.textures, o.binding->model, desc.start.texture, ginja_filled);
+        desc.matrices = o.matrices.data();
+        desc.matrix_count = o.node_count;
+        desc.view = view;
+        desc.texture_matrices = texture_matrices;
+        desc.texture_matrix_count = 10;
+        desc.textures = texture_count == 0 ? nullptr : ginja_textures.data();
+        desc.texture_count = texture_count;
+        std::memset(desc.ambient, 255, sizeof desc.ambient);
+        std::memset(desc.material1, 255, sizeof desc.material1);
+        std::memcpy(desc.material_color, seg.state.material_color, sizeof desc.material_color);
+        const int32_t ref = seg.state.alpha_reference;
+        desc.alpha_reference = static_cast<uint8_t>(ref < 0 ? 0 : ref > 255 ? 255 : ref);
+        desc.cull = seg.cull;
+        desc.fog = SL_FOG_NONE;
+        desc.lists = lists;
+        desc.flags = seg.state.render_flags & ginja_known_flags;
+        desc.ginja_flags = (seg.state.ginja_flags & SL_NINJA_GINJA_SHADOW) | (o.queued ? SL_NINJA_GINJA_QUEUED : 0u);
+        desc.blend_override = static_cast<uint16_t>(seg.state.blend_override);
+        desc.id = sl_id_make(owner, ordinals[owner]++);
+        desc.drawn_nodes = seg.drawn.data();
+        desc.cls = SL_DRAW_CLASS_UNKNOWN;
+        desc.draw_flags = 0;
+        sl_ninja_ginja_result result{};
+        const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);
+        for (const uint32_t index : ginja_filled)
+            ginja_textures[index] = sl_ninja_draw_texture{};
+        ginja_filled.clear();
+        counts.ginja_calls++;
+        if (r != SL_OK) {
+            if (counts.ginja_failures++ < ginja_failures_logged)
+                SL_ERROR("preburst.chunk", "a Ginja draw of the root at %p failed: %s",
+                         reinterpret_cast<const void*>(static_cast<uintptr_t>(o.binding->root)), sl_result_string(r));
+            continue;
+        }
+        add_ginja(result);
+        ginja_end(result.end);
+        frame_ids.push_back(desc.id);
+        if (node_environment && (desc.flags & SL_NINJA_DRAW_ENVIRONMENT) != 0) {
+            texture_matrices[4] = environment_of(o.matrices[seg.last]);
+            preburst_gx_set_texture_matrix(4, texture_matrices[4].m);
+        }
+    }
+}
+
+void ginja_frame_end() {
+    ginja_carried_set = false;
+    ginja_list = nullptr;
+}
+
+} // namespace
+
+extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4]) {
+    const HostScope scope;
+    counts.ginja_trees++;
+    if (depth > 0)
+        counts.ginja_nested++;
+    if (depth == stack.size())
+        stack.emplace_back();
+    Open& o = stack[depth++];
+    const int32_t kind = walk & ~PREBURST_GINJA_QUEUED;
+    o.kind = kind;
+    o.ginja = true;
+    o.queued = (walk & PREBURST_GINJA_QUEUED) != 0;
+    o.binding = nullptr;
+    o.nodes = nullptr;
+    o.node_count = 0;
+    o.segment_count = 0;
+    o.cursor = 0;
+    o.pending.clear();
+    o.pending.reserve(queue_size);
+    o.start = to_mat(matrix);
+    o.gx_at_open = preburst_gx_calls();
+    const uint32_t kit_walk = kind == PREBURST_CHUNK_MOTION  ? SL_NINJA_COMPILE_MOTION
+                              : kind == PREBURST_CHUNK_MODEL ? SL_NINJA_COMPILE_MODEL
+                                                             : 0u;
+    o.binding = preburst_models_find(root, kit_walk);
+    if (o.binding == nullptr) {
+        o.kind = kind_unbound;
+        counts.ginja_unbound_trees++;
+        return;
+    }
+    counts.ginja_bound_trees++;
+    // A tree with a model the game writes takes the game's path whole, as the chunk draws' does (step 17g).
+    if (preburst_models_tree_written(o.binding)) {
+        o.kind = kind_written;
+        o.binding = nullptr;
+        counts.ginja_written_trees++;
+        return;
+    }
+    o.node_count = sl_ninja_model_nodes(o.binding->model, &o.nodes);
+    o.matrices.resize(o.node_count);
+    o.drawn.assign((o.node_count + 31) / 32, 0u);
+}
+
+extern "C" int preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
+                                   int32_t queued) {
+    // A node with no model is not drawn by the walks; the queue's NULL would read address 0: nothing is drawn.
+    if (model == nullptr)
+        return 1;
+    if (depth == 0 || !stack[depth - 1].ginja) {
+        // A Ginja leaf outside a Ginja entry point's walk: no draw is open to take it.
+        preburst_models_unbound(model, 1);
+        counts.ginja_unbound_draws++;
+        return 1;
+    }
+    Open& o = stack[depth - 1];
+    if (o.kind == kind_written) {
+        // The game's path: its queue's draw of the models reaches draw_ginja_model_lists, counted at the queue.
+        if ((queued != 0) == o.queued) {
+            counts.ginja_leaves++;
+            counts.ginja_queued += queued != 0;
+            counts.ginja_written_draws++;
+        }
+        return 0;
+    }
+    counts.ginja_leaves++;
+    counts.ginja_queued += queued != 0;
+    if (o.kind == kind_unbound) {
+        preburst_models_unbound(model, 1);
+        counts.ginja_unbound_draws++;
+        return 1;
+    }
+    uint32_t first = 0;
+    const uint32_t found = sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
+    if (found == 0) {
+        preburst_models_unbound(model, 1);
+        counts.ginja_unbound_draws++;
+        return 1;
+    }
+    // The first of the model's nodes not drawn yet at or after the last drawn, else the first not drawn.
+    uint32_t index = UINT32_MAX, earlier = UINT32_MAX;
+    for (uint32_t n = first; n < first + found; ++n) {
+        const uint32_t i = o.binding->nodes[n].index;
+        if (i >= o.node_count || bit(o.drawn, i))
+            continue;
+        if (i >= o.cursor) {
+            index = i;
+            break;
+        }
+        if (earlier == UINT32_MAX)
+            earlier = i;
+    }
+    if (index == UINT32_MAX)
+        index = earlier;
+    if (index == UINT32_MAX) {
+        counts.ginja_repeats++;
+        return 1;
+    }
+    set_bit(o.drawn, index);
+    o.matrices[index] = to_mat(matrix);
+    o.cursor = index + 1;
+    counts.ginja_nodes++;
+    counts.ginja_texgen_fixed += state->texgen_fixed != 0;
+    // A queued node is drawn when the queue draws, at its tenth or its flush, in the state there.
+    o.pending.push_back(index);
+    if (queued == 0 || o.pending.size() == queue_size)
+        ginja_assign(o, *state);
+    return 1;
+}
+
+extern "C" int preburst_ginja_flush(const preburst_ginja_state* state) {
+    if (depth == 0 || !stack[depth - 1].ginja)
+        return 0;
+    Open& o = stack[depth - 1];
+    if (o.kind == kind_written)
+        return 0;
+    counts.ginja_flushes++;
+    if (!o.pending.empty())
+        ginja_assign(o, *state);
+    return 1;
+}
+
+extern "C" void preburst_ginja_close(void) {
+    if (depth == 0 || !stack[depth - 1].ginja)
+        return;
+    const HostScope scope;
+    Open& o = stack[depth - 1];
+    if (o.binding != nullptr && o.segment_count > 0)
+        record_ginja(o);
+    if (o.binding != nullptr)
+        counts.ginja_gx_calls += preburst_gx_calls() - o.gx_at_open;
+    --depth;
 }
