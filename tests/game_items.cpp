@@ -824,8 +824,8 @@ int preburst_check_item_files(const char* dir) {
             continue;
         }
         if (name == "itemkt.afs") {
-            // E5: load_item_kt_afs's record (override/load_item_kt_afs.cpp) for the archive's members, the console's
-            // 0x40C the console's size of a record of 379 (TItemTexLoad.cpp:138).
+            // E5: load_item_kt_afs's record, ADXF_CALC_PTINFO_SIZE(0x17B) (TItemTexLoad.cpp:140), for the archive's
+            // members, the console's 0x40C the console's size of a record of 379.
             // An AFS table of contents is little-endian.
             const uint32_t members = file.size() < 8 ? 0
                                                      : uint32_t{file[4]} | uint32_t{file[5]} << 8 |

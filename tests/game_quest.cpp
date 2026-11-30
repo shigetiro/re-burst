@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pioneer 2's dialogue scripts as the quest VM takes them on the host (step 16b's E7, preburst_area_scripts). Each
 // map_city_*.bin member of gsl_city.gsl is a script whose register file the VM keeps after it, at the header's size
-// (init_quest_script_context, QuestOpcodeHandlers.cpp:5206-5246): 256 QuestValues, which the host's pointer widens
-// from the console's 4 bytes to 8, 0x800 bytes where the console's game clears and allocates 0x400
-// (TQuestThread.cpp:122,143,157,174,291). Each script is read into a block of the size TQuestManager allocates for it,
-// the file's and the register file's, with a guard past it, its registers set to a pattern first, and
-// init_quest_script_context, with the port's overrides, must put the registers at the header's size, clear all 256 and
-// write no byte past the block. The test prints the measure: each script's header size against its file's size, and
-// how many of the scripts' register files would pass the console's 0x400 bytes after the file. Skipped (77) without
-// the disc.
+// (init_quest_script_context, QuestOpcodeHandlers.cpp:5992): 256 QuestValues, which the host's pointer widens from the
+// console's 4 bytes to 8, 0x800 bytes where the console's game clears and allocates 0x400, as pso-decomp sizes them,
+// QUEST_REGISTER_COUNT * sizeof(QuestValue) (TQuestThread.cpp:378,399,413,430,547). Each script is read into a block
+// of the size TQuestManager allocates for it, the file's and the register file's, with a guard past it, its
+// registers set to a pattern first, and init_quest_script_context must put the registers at the header's size, clear
+// all 256 and write no byte past the block. The test prints the measure: each script's header size against its file's
+// size, and how many of the scripts' register files would pass the console's 0x400 bytes after the file. Skipped (77)
+// without the disc.
 #include "types.h"
 #include "pso/quest/QuestScriptFormat.h"
 #include "pso/quest/QuestVm.h"
