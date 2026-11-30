@@ -920,6 +920,19 @@
       "unit": "psov3/pso/object/base/TObjChara"
     },
     {
+      "address": ".text:0x80091EA4",
+      "begin": 3245,
+      "blob": "315aaec48151eb796039f03d89c7791b71763149",
+      "end": 4172,
+      "file": "override/TObjEneBeast_update_attack_trail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/beast/TObjEneBeast.cpp",
+      "symbol": "update_attack_trail__12TObjEneBeastFv",
+      "text_sha256": "27b4801cfdcac1f5d9ff5aec8a47275db8baf5ecb5f8f5778081e2fb14df54f9",
+      "unit": "psov3/pso/enemy/beast/TObjEneBeast"
+    },
+    {
       "address": ".text:0x800D00F0",
       "begin": 56141,
       "blob": "be5de035c75b6f189a30e2d850b8ff4603346f90",
@@ -931,6 +944,45 @@
       "symbol": "alerted_state__16TObjEneBm5GibonUFl",
       "text_sha256": "93a357830d07afaabf810b9d7e1a6fa42fed3e811ef4a8f8076a48f5e8cf1f07",
       "unit": "psov3/pso/enemy/gibon/TObjEneBm5GibonU"
+    },
+    {
+      "address": ".text:0x800A7A14",
+      "begin": 3795,
+      "blob": "9564687c9c9c35017a90469697f15db50090d6a8",
+      "end": 4594,
+      "file": "override/TObjEneDimedian_update_attack_trail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/dimedian/TObjEneDimedian.cpp",
+      "symbol": "update_attack_trail__15TObjEneDimedianFv",
+      "text_sha256": "4722b1f72c9f745860b0c7ffe74bd712cfbed54df35e08eaa7518194616677f2",
+      "unit": "psov3/pso/enemy/dimedian/TObjEneDimedian"
+    },
+    {
+      "address": ".text:0x8030105C",
+      "begin": 30302,
+      "blob": "60838d599865c2632c9533e782f45476d9c977a6",
+      "end": 31092,
+      "file": "override/TObjEneDolmOlm_update_attack_trail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/dolmolm/TObjEneDolmOlm.cpp",
+      "symbol": "update_attack_trail__14TObjEneDolmOlmFv",
+      "text_sha256": "3bf375c17eed2e325ec41935bc90565dfda7a4739f9a5c1ce11943fa7d377b16",
+      "unit": "psov3/pso/enemy/dolmolm/TObjEneDolmOlm"
+    },
+    {
+      "address": ".text:0x800A93E4",
+      "begin": 26352,
+      "blob": "5d4f22d1e34dd0fb3d8be07a90fe17de86964a06",
+      "end": 28670,
+      "file": "override/TObjEneDubchik_update_scratch.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/dubchik/TObjEneDubchik.cpp",
+      "symbol": "update_scratch__14TObjEneDubchikFv",
+      "text_sha256": "9e50e25496abf879f09eb6a171149527e9f697d65faba35b97623925558fd0b2",
+      "unit": "psov3/pso/enemy/dubchik/TObjEneDubchik"
     },
     {
       "address": ".text:0x80362638",
@@ -1021,6 +1073,19 @@
       "source": "src/pso/enemy/shinowa/TObjEneMe3Shinowa.cpp",
       "symbol": "render_demo__17TObjEneMe3ShinowaFv",
       "text_sha256": "b018771db909fbef62d265c633464d28236bd45cea92b8dd70cde1789e30e4fb",
+      "unit": "psov3/pso/enemy/shinowa/TObjEneMe3Shinowa"
+    },
+    {
+      "address": ".text:0x800E5F64",
+      "begin": 30542,
+      "blob": "84a998ba5f6b3857007db85d1051ac0bfe37af16",
+      "end": 35724,
+      "file": "override/TObjEneMe3Shinowa_state_f_attack.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/shinowa/TObjEneMe3Shinowa.cpp",
+      "symbol": "state_f_attack__17TObjEneMe3ShinowaFl",
+      "text_sha256": "809931f337ab594b1f9092caacacebd652c5711cb00ae027ccce5dc333ab3da7",
       "unit": "psov3/pso/enemy/shinowa/TObjEneMe3Shinowa"
     },
     {
@@ -1154,6 +1219,32 @@
       "unit": "psov3/pso/enemy/berura/TObjEneRe7Berura"
     },
     {
+      "address": ".text:0x800A5154",
+      "begin": 16496,
+      "blob": "927363ec9fbb00f259a00d5fcea6c4fc4c9de221",
+      "end": 18949,
+      "file": "override/TObjEneSaver_state_nail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/saver/TObjEneSaver.cpp",
+      "symbol": "state_nail__12TObjEneSaverFv",
+      "text_sha256": "1baab4c7ffdf6375dfe0bc622c281b6af4c754fcc8d8e7a8fd874a4df7b52e2b",
+      "unit": "psov3/pso/enemy/saver/TObjEneSaver"
+    },
+    {
+      "address": ".text:0x800ABB38",
+      "begin": 3404,
+      "blob": "a3792adf963530a638be17d4ef094febe1e805aa",
+      "end": 4181,
+      "file": "override/TObjEneShark_update_attack_trail.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/shark/TObjEneShark.cpp",
+      "symbol": "update_attack_trail__12TObjEneSharkFv",
+      "text_sha256": "1411aa39c40524bd913dce0b2194cba155a0090ebad092f13ff12f3ab43e3a60",
+      "unit": "psov3/pso/enemy/shark/TObjEneShark"
+    },
+    {
       "address": ".text:0x800BD4D8",
       "begin": 30517,
       "blob": "dc592f38d213a3ccbf4a4222642496127db0f7ab",
@@ -1164,6 +1255,19 @@
       "source": "src/pso/object/ambient/TObjGrass.cpp",
       "symbol": "update_charge_attack__9TObjGrassFv",
       "text_sha256": "9e7e2a53c76e34dbe3549bc46fc76fa68d4841f33d8bf281fa303e6361aef408",
+      "unit": "psov3/pso/object/ambient/TObjGrass"
+    },
+    {
+      "address": ".text:0x800BDD70",
+      "begin": 26820,
+      "blob": "dc592f38d213a3ccbf4a4222642496127db0f7ab",
+      "end": 30474,
+      "file": "override/TObjGrass_update_swing_attack.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjGrass.cpp",
+      "symbol": "update_swing_attack__9TObjGrassFv",
+      "text_sha256": "29c95fb0ac26050ec86e0cc12b9dc19c3b5c34c02900567d48e381cb59bbe6cd",
       "unit": "psov3/pso/object/ambient/TObjGrass"
     },
     {
