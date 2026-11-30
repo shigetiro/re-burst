@@ -501,9 +501,10 @@ members reached at the console's offsets and the quest VM's context). `port.toml
 port lays in the host's order (`NJS_COLOR`, `NJS_BGRA`) and fdlibm's `__HI` and `__LO`, which take the right word of a
 double on a little-endian host, as `sonar/legacy/libm.h` defines `__LITTLE_ENDIAN` there.
 
-The 1,685 findings of the GCC build are in 1,138 entries: 1,242 in the game's units, 269 in the overrides, 131 in
-MusyX, 29 in the SDK's GX FIFO, 13 in the importer and 1 in a header of the decompilation. 91 of MusyX's are listed
-with a reason that starts `UNTRIAGED:`, a library family past the triage's cap, read once (`mcmdSetADSR`, whose
+The 1,686 findings of the GCC build are in 1,139 entries: 1,242 in the game's units, 269 in the overrides, 131 in
+MusyX, 29 in the SDK's GX FIFO, 13 in the importer, 1 in the port's seams (the items line's copy of an item's
+`data1`) and 1 in a header of the decompilation. 91 of MusyX's are listed with a reason that starts `UNTRIAGED:`, a
+library family past the triage's cap, read once (`mcmdSetADSR`, whose
 envelopes `kits/musyx`'s `sl_musyx_group_to_host` lays so that its byte reads and swaps give the console's values) and
 left for its own pass: they are listed so the test guards everything else, with no claim that they are safe. An
 item's code, `TItemData`'s `data1`, lies in the wire's little-endian order on either machine, its bytes read as bytes
