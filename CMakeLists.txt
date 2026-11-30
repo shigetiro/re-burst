@@ -249,6 +249,16 @@ add_test(NAME preburst_replay
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:3
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
 set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
+# Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from
+# the boot through all of it with tests/forest_fight_input.txt's presses, the same lines both times, and once each to
+# before the fight, to Pioneer 2 after it and to after the item pack: experience and meseta gained, a drop picked up
+# and Monomates used in between, then a weapon equipped, the Frame taken off and the mag fed, and the character saved
+# to the card (tests/forest_test.cmake).
+add_test(NAME preburst_forest
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16260 -DAFTER=15801
+                 -DMIDDLE=14357 -DBEFORE=10123 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
+set_tests_properties(preburst_forest PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_forest: skipped, " TIMEOUT 1800)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")
