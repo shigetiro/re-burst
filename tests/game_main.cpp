@@ -19,8 +19,9 @@
 // disc folder; the scene's views (tests/game_view.cpp): view_clear_stretch, view_scene_before_2d, view_ids_stable,
 // view_split_tiles, view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable and
-// chunk_no_cpu_vertices (preburst_chunk_*); and the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*).
+// chunk_no_cpu_vertices (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call,
+// ginja_texture_matrix4, ginja_lists_mask and ginja_ids_stable (preburst_ginja_*); and the lights and the fog the draws
+// on the kits take (tests/game_lights.cpp): light_world_space, light_spot_attn_kept and fog_from_scene (preburst_*).
 #include "types.h"
 
 #include <cstdio>
@@ -65,6 +66,9 @@ int preburst_check_ginja_queue_one_call();
 int preburst_check_ginja_texture_matrix4();
 int preburst_check_ginja_lists_mask();
 int preburst_check_ginja_ids_stable();
+int preburst_check_light_world_space();
+int preburst_check_light_spot_attn_kept();
+int preburst_check_fog_from_scene();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -115,6 +119,9 @@ int main(int argc, char** argv) {
         {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
         {"ginja_lists_mask", preburst_check_ginja_lists_mask},
         {"ginja_ids_stable", preburst_check_ginja_ids_stable},
+        {"light_world_space", preburst_check_light_world_space},
+        {"light_spot_attn_kept", preburst_check_light_spot_attn_kept},
+        {"fog_from_scene", preburst_check_fog_from_scene},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)

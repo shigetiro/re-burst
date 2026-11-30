@@ -141,6 +141,8 @@ void preburst_view_camera(const float view[3][4]) {
     memcpy(camera.m, view, sizeof camera.m);
 }
 
+const sl_mat34* preburst_view_current_camera(void) { return &camera; }
+
 void preburst_view_tile(int32_t views, int32_t view) {
     preburst_view_sync();
     tile = views > 1 && view >= 0 ? (uint32_t)view + 1 : 0;

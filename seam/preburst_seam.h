@@ -56,6 +56,71 @@ const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
 // environment load leaves it.
 void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
 
+// GX's light objects are the lights' seam (step 17f): GXInitLight* keep their values in the object, as the SDK's do,
+// and GXLoadLightObjImm hands them to the draws in the slot it names, the SDK's 8, read here. The values are the
+// game's, in its eye space: the view at the time it computed them, which seam/lights.c turns them to the world from
+// for the draws on the kits.
+typedef struct preburst_gx_light {
+    uint8_t color[4];              // GXInitLightColor's, RGBA
+    float angle_attenuation[3];    // a0 to a2, GXInitLightSpot's
+    float distance_attenuation[3]; // k0 to k2, GXInitLightDistAttn's or GXInitLightAttnK's
+    float position[3];             // GXInitLightPos's
+    float direction[3];            // GXInitLightDir's negated, as the SDK stores it and GX lights along it
+    uint32_t changes;              // the loads into the slot that changed it: 0 for one never loaded
+} preburst_gx_light;
+// The light in slot `slot`, 0 to 7, as GXLoadLightObjImm last loaded it; NULL past 7. The game's thread.
+const preburst_gx_light* preburst_gx_light_slot(uint32_t slot);
+// The lighting channels' ambient and material colors as GXSetChanAmbColor and GXSetChanMatColor last set them, channel
+// 0's then 1's, RGBA, the alpha the alpha channel's. GXInit's black ambient, with alpha 0, and white material before
+// the game sets them. Either pointer may be NULL. The game's thread.
+void preburst_gx_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]);
+// The fog as GXSetFog and GXSetFogRangeAdj last set it, as GX's registers keep it.
+typedef struct preburst_gx_fog {
+    // The register's function: 0 none, 2 linear (1 and 3 too, which GX takes as linear), 4 exponential, 5 its square, 6
+    // reverse exponential and 7 its square. This SDK writes the projection bit 0 and the type in 3 bits, so the
+    // orthographic types fog as their perspective ones.
+    uint32_t function;
+    float a;              // GXSetFog's A over 2 to b_shift, with the register's 11 mantissa bits
+    float c;              // GXSetFog's C, the same way
+    uint32_t b_magnitude; // B's mantissa in 24 bits
+    uint32_t b_shift;     // B's exponent plus 1, in 5 bits
+    uint8_t color[3];     // RGB
+    uint8_t range;        // 1: GXSetFogRangeAdj enabled the range adjustment
+    int16_t range_center; // its center as the register keeps it, 10 bits over -342
+    uint16_t range_k[10]; // its table, GXInitFogAdjTable's, in 12 bits each, as GXSetFogRangeAdj wrote it
+    uint32_t changes;     // the calls of GXSetFog and GXSetFogRangeAdj that changed it
+} preburst_gx_fog;
+// The fog; before the game sets it, GXInit's: none, from depths 0 to 1 with planes at 0.1 and 1, black, and no range
+// adjustment. The game's thread.
+const preburst_gx_fog* preburst_gx_fog_state(void);
+// What the light and fog seams counted since the start (the adapter's "preburst_lights:" line).
+typedef struct preburst_gx_light_counts {
+    uint64_t inits;   // calls of GXInitLight*
+    uint64_t loads;   // calls of GXLoadLightObjImm
+    uint64_t changed; // those that changed their slot's values
+    uint64_t held;    // per frame, the slots drawn with one value through it (preburst_gx_frame_end)
+    uint64_t between; // per frame, the slots drawn with more than one, changed between draws
+    uint64_t values;  // the values those slots were drawn with, together
+    uint64_t fogs;    // calls of GXSetFog
+    uint64_t fog_set; // those that changed the fog
+    uint64_t ranges;  // calls of GXSetFogRangeAdj
+    uint64_t colors;  // calls of GXSetChanAmbColor and GXSetChanMatColor
+} preburst_gx_light_counts;
+void preburst_gx_light_get_counts(preburst_gx_light_counts* out);
+// A draw on the kits took the lights (seam/lights.c), which counts as a draw for held and between, as GX's draws do
+// (preburst_gx_draws). The game's thread.
+void preburst_gx_lights_drawn(void);
+// The frame ends (seam/frame.c): each slot's values drawn with in it are counted, held or between. The game's thread.
+void preburst_gx_frame_end(void);
+// What the lights' seam (seam/lights.c) counted since the start (the adapter's "preburst_lights:" line, after the
+// counts above).
+typedef struct preburst_lights_counts {
+    uint64_t draws;   // draws on the kits that took the lights
+    uint64_t lights;  // the frames' lights they made
+    uint64_t refused; // those a frame refused, or whose view could not be inverted
+} preburst_lights_counts;
+void preburst_lights_get_counts(preburst_lights_counts* out);
+
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
 // The GX state the game's draws are drawn in. Each override that substitutes one of the game's GX state calls hands the

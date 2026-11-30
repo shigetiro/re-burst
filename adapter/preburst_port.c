@@ -50,13 +50,19 @@
 // "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
-// goldens line. Then "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or
-// "preburst_player: -" with none (preburst_seam.h, The players). A headless run without --goldens then prints the
-// card in slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files
-// in directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000),
-// and an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy"
-// when a call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a
-// problem, the card could not be read or a call failed, or 2 on a usage error.
+// goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F>
+// fog_set <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the calls of GXInitLight*, of GXLoadLightObjImm
+// and those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and the
+// lights those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and
+// those of GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the
+// kits that took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then
+// "preburst_player: <x> <y> <z>", where the game's player in slot 0 stands, to two decimals, or "preburst_player: -"
+// with none (preburst_seam.h, The players). A headless run without --goldens then prints the card in slot A, which is
+// in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
+// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
+// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
+// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be read
+// or a call failed, or 2 on a usage error.
 #include "preburst_seam.h"
 
 #include <sonar/audio.h>
@@ -254,6 +260,15 @@ static int report(void) {
            " cuts %" PRIu64 " gx_draws %" PRIu64 "\n",
            view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws());
     report_screen();
+    preburst_gx_light_counts lights;
+    preburst_gx_light_get_counts(&lights);
+    preburst_lights_counts taken;
+    preburst_lights_get_counts(&taken);
+    printf("preburst_lights: inits %" PRIu64 " loads %" PRIu64 " changed %" PRIu64 " held %" PRIu64 " between %" PRIu64
+           " values %" PRIu64 " fogs %" PRIu64 " fog_set %" PRIu64 " ranges %" PRIu64 " colors %" PRIu64
+           " draws %" PRIu64 " lights %" PRIu64 " refused %" PRIu64 "\n",
+           lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, lights.fogs,
+           lights.fog_set, lights.ranges, lights.colors, taken.draws, taken.lights, taken.refused);
     float position[3];
     if (preburst_player_position(0, position))
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);

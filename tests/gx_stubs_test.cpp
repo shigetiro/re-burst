@@ -1,6 +1,7 @@
 // pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
 // arithmetic against values worked by hand from its tiling, copy scaling, overscan and projection; the state its
-// getters give back; the render modes; the draws counted for the scene's view; and a stub that logs once.
+// getters give back; the render modes; the draws counted for the scene's view; a stub that logs once; and the lights,
+// the channels' colors and the fog kept as the SDK computes them, with the lights' changes counted (step 17f).
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
@@ -8,10 +9,11 @@
 #include <cstdio>
 #include <cstring>
 
+#include "preburst_seam.h"
+
 extern "C" {
 void GXGetViewportv(f32* vp);
 void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
-uint64_t preburst_gx_draws(void);
 }
 
 namespace {
@@ -30,6 +32,16 @@ void equal(const char* what, f32 got, f32 want) {
     if (std::memcmp(&got, &want, sizeof got) != 0) {
         ++failures;
         std::printf("%s: %a, not %a\n", what, got, want);
+    }
+}
+
+// For a value from the console's cosine, whose last bits the test does not work by hand. (The game's units' headers
+// take fabs and cos to the console's, as macros, so the test keeps to plain arithmetic.)
+void near(const char* what, f32 got, double want) {
+    const double off = got > want ? got - want : want - got;
+    if (!(off <= 1e-5 * (1.0 + (want < 0 ? -want : want)))) {
+        ++failures;
+        std::printf("%s: %.9g, not %.9g\n", what, (double)got, want);
     }
 }
 
@@ -261,6 +273,271 @@ void draws_counted() {
     equal("the draws counted", (unsigned long)(preburst_gx_draws() - before), 2ul);
 }
 
+// --- The lights, the channels' colors and the fog -----------------------------------------------------------------
+
+void equal_light(const char* what, const preburst_gx_light* light, const u8 color[4], const f32 a[3], const f32 k[3],
+                 const f32 pos[3], const f32 dir[3]) {
+    char name[96];
+    for (int i = 0; i < 4; i++) {
+        std::snprintf(name, sizeof name, "%s color %d", what, i);
+        equal(name, (unsigned long)light->color[i], (unsigned long)color[i]);
+    }
+    for (int i = 0; i < 3; i++) {
+        std::snprintf(name, sizeof name, "%s angle attenuation %d", what, i);
+        equal(name, light->angle_attenuation[i], a[i]);
+        std::snprintf(name, sizeof name, "%s distance attenuation %d", what, i);
+        equal(name, light->distance_attenuation[i], k[i]);
+        std::snprintf(name, sizeof name, "%s position %d", what, i);
+        equal(name, light->position[i], pos[i]);
+        std::snprintf(name, sizeof name, "%s direction %d", what, i);
+        equal(name, light->direction[i], dir[i]);
+    }
+}
+
+// GXInitLight* compute the SDK's values into the object, and GXLoadLightObjImm hands them to its slot.
+void lights_kept() {
+    static u8 fifo[0x10000];
+    GXInit(fifo, sizeof fifo);
+    preburst_gx_light_counts before;
+    preburst_gx_light_get_counts(&before);
+
+    GXLightObj light;
+    std::memset(&light, 0, sizeof light);
+    // A spot's cutoff out of (0, 90] turns it off, as does GX_SP_OFF.
+    GXInitLightSpot(&light, 180.0f, GX_SP_COS);
+    GXInitLightDistAttn(&light, 100.0f, 0.5f, GX_DA_GENTLE);
+    GXInitLightPos(&light, 1.0f, 2.0f, 3.0f);
+    GXInitLightDir(&light, 0.0f, 0.5f, 1.0f); // kept negated
+    GXInitLightColor(&light, GXColor{10, 20, 30, 40});
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    const u8 color[4] = {10, 20, 30, 40};
+    const f32 off[3] = {1.0f, 0.0f, 0.0f};
+    const f32 gentle[3] = {1.0f, 0.01f, 0.0f}; // (1 - 0.5) / (0.5 * 100)
+    const f32 pos[3] = {1.0f, 2.0f, 3.0f};
+    const f32 dir[3] = {-0.0f, -0.5f, -1.0f};
+    const preburst_gx_light* slot3 = preburst_gx_light_slot(3);
+    equal_light("slot 3", slot3, color, off, gentle, pos, dir);
+    equal("slot 3's changes", (unsigned long)slot3->changes, 1ul);
+    equal("slot 0 not loaded", (unsigned long)preburst_gx_light_slot(0)->changes, 0ul);
+    equal("no slot 8", (unsigned long)(preburst_gx_light_slot(8) == nullptr), 1ul);
+
+    // The same values loaded again change nothing.
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal("slot 3 loaded unchanged", (unsigned long)slot3->changes, 1ul);
+
+    // The distance attenuation's functions, and a brightness out of (0, 1) or a negative distance turning it off.
+    GXInitLightDistAttn(&light, 100.0f, 0.5f, GX_DA_MEDIUM);
+    const f32 medium[3] = {1.0f, 0.005f, 0.00005f};
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal_light("medium", slot3, color, off, medium, pos, dir);
+    equal("slot 3's changes after medium", (unsigned long)slot3->changes, 2ul);
+    GXInitLightDistAttn(&light, 100.0f, 0.5f, GX_DA_STEEP);
+    const f32 steep[3] = {1.0f, 0.0f, 0.0001f};
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal_light("steep", slot3, color, off, steep, pos, dir);
+    GXInitLightDistAttn(&light, 100.0f, 1.0f, GX_DA_STEEP);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal_light("bright", slot3, color, off, off, pos, dir);
+    GXInitLightDistAttn(&light, -1.0f, 0.5f, GX_DA_GENTLE);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal_light("negative distance", slot3, color, off, off, pos, dir);
+    GXInitLightAttnK(&light, 0.25f, 0.5f, 0.75f);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    const f32 k[3] = {0.25f, 0.5f, 0.75f};
+    equal_light("attenuation set", slot3, color, off, k, pos, dir);
+
+    // The spot functions, from the console's cosine of 60 degrees.
+    const double c = 0.5;
+    GXInitLightSpot(&light, 60.0f, GX_SP_FLAT);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    near("flat a0", slot3->angle_attenuation[0], -1000.0 * c);
+    equal("flat a1", slot3->angle_attenuation[1], 1000.0f);
+    equal("flat a2", slot3->angle_attenuation[2], 0.0f);
+    GXInitLightSpot(&light, 60.0f, GX_SP_COS);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    near("cos a0", slot3->angle_attenuation[0], -c / (1.0 - c));
+    near("cos a1", slot3->angle_attenuation[1], 1.0 / (1.0 - c));
+    equal("cos a2", slot3->angle_attenuation[2], 0.0f);
+    GXInitLightSpot(&light, 60.0f, GX_SP_COS2);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal("cos2 a0", slot3->angle_attenuation[0], 0.0f);
+    near("cos2 a1", slot3->angle_attenuation[1], -c / (1.0 - c));
+    near("cos2 a2", slot3->angle_attenuation[2], 1.0 / (1.0 - c));
+    const double d = (1.0 - c) * (1.0 - c);
+    GXInitLightSpot(&light, 60.0f, GX_SP_SHARP);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    near("sharp a0", slot3->angle_attenuation[0], c * (c - 2.0) / d);
+    near("sharp a1", slot3->angle_attenuation[1], 2.0 / d);
+    near("sharp a2", slot3->angle_attenuation[2], -1.0 / d);
+    GXInitLightSpot(&light, 60.0f, GX_SP_RING1);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    near("ring1 a0", slot3->angle_attenuation[0], -4.0 * c / d);
+    near("ring1 a1", slot3->angle_attenuation[1], 4.0 * (1.0 + c) / d);
+    near("ring1 a2", slot3->angle_attenuation[2], -4.0 / d);
+    GXInitLightSpot(&light, 60.0f, GX_SP_RING2);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    near("ring2 a0", slot3->angle_attenuation[0], 1.0 - 2.0 * c * c / d);
+    near("ring2 a1", slot3->angle_attenuation[1], 4.0 * c / d);
+    near("ring2 a2", slot3->angle_attenuation[2], -2.0 / d);
+    GXInitLightSpot(&light, 0.0f, GX_SP_SHARP);
+    GXLoadLightObjImm(&light, GX_LIGHT3);
+    equal_light("cutoff 0", slot3, color, off, k, pos, dir);
+    // A light other than GX_LIGHT0 to 7 loads into slot 0.
+    GXLoadLightObjImm(&light, GX_LIGHT_NULL);
+    equal("GX_LIGHT_NULL's slot", (unsigned long)preburst_gx_light_slot(0)->changes, 1ul);
+
+    preburst_gx_light_counts after;
+    preburst_gx_light_get_counts(&after);
+    equal("inits", (unsigned long)(after.inits - before.inits), 17ul);
+    equal("loads", (unsigned long)(after.loads - before.loads), 15ul);
+    equal("changed", (unsigned long)(after.changed - before.changed),
+          13ul); // the negative distance repeats the bright one
+}
+
+// A slot's values drawn with in a frame: one is held, two or more change between draws.
+void lights_counted() {
+    static u8 fifo[0x10000];
+    GXInit(fifo, sizeof fifo);
+    preburst_gx_frame_end();
+    preburst_gx_light_counts before;
+    preburst_gx_light_get_counts(&before);
+    GXLightObj light;
+    std::memset(&light, 0, sizeof light);
+    GXInitLightColor(&light, GXColor{1, 1, 1, 1});
+    // Slot 1: a value drawn with, then another drawn with: between, with 2 values.
+    GXLoadLightObjImm(&light, GX_LIGHT1);
+    GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
+    GXEnd();
+    GXInitLightColor(&light, GXColor{2, 2, 2, 2});
+    GXLoadLightObjImm(&light, GX_LIGHT1);
+    // Slot 2: two values with no draw between them, the second drawn with by a kit's draw: held.
+    GXLoadLightObjImm(&light, GX_LIGHT2);
+    GXInitLightColor(&light, GXColor{3, 3, 3, 3});
+    GXLoadLightObjImm(&light, GX_LIGHT2);
+    preburst_gx_lights_drawn();
+    // Slot 4: loaded after the frame's last draw: not drawn with, so neither.
+    GXLoadLightObjImm(&light, GX_LIGHT4);
+    preburst_gx_frame_end();
+    preburst_gx_light_counts after;
+    preburst_gx_light_get_counts(&after);
+    equal("held", (unsigned long)(after.held - before.held), 1ul);
+    equal("between", (unsigned long)(after.between - before.between), 1ul);
+    equal("values between", (unsigned long)(after.values - before.values), 2ul);
+    // In the next frame, each slot's value is held if a draw takes it.
+    GXCallDisplayList(fifo, 32);
+    preburst_gx_frame_end();
+    preburst_gx_light_get_counts(&before);
+    equal("held in the next frame", (unsigned long)(before.held - after.held), 3ul);
+    equal("between in the next frame", (unsigned long)(before.between - after.between), 0ul);
+}
+
+void equal_color(const char* what, const u8 got[4], u8 r, u8 g, u8 b, u8 a) {
+    char name[96];
+    const u8 want[4] = {r, g, b, a};
+    for (int i = 0; i < 4; i++) {
+        std::snprintf(name, sizeof name, "%s %d", what, i);
+        equal(name, (unsigned long)got[i], (unsigned long)want[i]);
+    }
+}
+
+// GXSetChanAmbColor and GXSetChanMatColor write their channel's register as the SDK does.
+void channel_colors() {
+    static u8 fifo[0x10000];
+    GXInit(fifo, sizeof fifo);
+    u8 ambient[2][4];
+    u8 material[2][4];
+    preburst_gx_channel_colors(ambient, material);
+    equal_color("GXInit's ambient 0", ambient[0], 0, 0, 0, 0);
+    equal_color("GXInit's material 1", material[1], 255, 255, 255, 255);
+    GXSetChanAmbColor(GX_COLOR0, GXColor{1, 2, 3, 4});   // keeps the alpha
+    GXSetChanAmbColor(GX_ALPHA0, GXColor{9, 9, 9, 5});   // sets the alpha alone
+    GXSetChanMatColor(GX_COLOR1A1, GXColor{6, 7, 8, 9}); // sets all four
+    GXSetChanMatColor(GX_ALPHA1, GXColor{0, 0, 0, 1});
+    GXSetChanAmbColor(GX_COLOR_NULL, GXColor{7, 7, 7, 7}); // changes nothing
+    preburst_gx_channel_colors(ambient, material);
+    equal_color("ambient 0", ambient[0], 1, 2, 3, 5);
+    equal_color("ambient 1", ambient[1], 0, 0, 0, 0);
+    equal_color("material 0", material[0], 255, 255, 255, 255);
+    equal_color("material 1", material[1], 6, 7, 8, 1);
+}
+
+f32 from_bits(u32 bits) {
+    f32 x;
+    std::memcpy(&x, &bits, sizeof x);
+    return x;
+}
+
+// GXSetFog, GXInitFogAdjTable and GXSetFogRangeAdj keep the registers' values, worked from the SDK's arithmetic.
+void fog_kept() {
+    static u8 fifo[0x10000];
+    GXInit(fifo, sizeof fifo);
+    const preburst_gx_fog* fog = preburst_gx_fog_state();
+    equal("GXInit's fog", (unsigned long)fog->function, 0ul);
+    equal("GXInit's range", (unsigned long)fog->range, 0ul);
+    preburst_gx_light_counts before;
+    preburst_gx_light_get_counts(&before);
+    const uint32_t changes = fog->changes;
+
+    // A = 1001 / (1000 * 100), B = 1.001 = 0.5005 * 2^1, C = 0.1: A is scaled by 2^-(1 + 1), and A and C keep their top
+    // 11 mantissa bits.
+    GXSetFog(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
+    equal("function", (unsigned long)fog->function, 2ul);
+    equal("a", fog->a, from_bits(0x3B240000u)); // 0x1.48p-9
+    equal("c", fog->c, from_bits(0x3DCCC000u)); // 0x1.998p-4
+    equal("b magnitude", (unsigned long)fog->b_magnitude, 4198513ul);
+    equal("b shift", (unsigned long)fog->b_shift, 2ul);
+    equal("color", (unsigned long)(fog->color[0] + (fog->color[1] << 8) + (fog->color[2] << 16)),
+          10ul + (20ul << 8) + (30ul << 16));
+    equal("changes", (unsigned long)(fog->changes - changes), 1ul);
+    // The same fog again is no change; an orthographic type is its perspective one in the register's 3 bits.
+    GXSetFog(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
+    equal("changes after the same", (unsigned long)(fog->changes - changes), 1ul);
+    GXSetFog(GX_FOG_ORTHO_EXP2, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
+    equal("orthographic function", (unsigned long)fog->function, 5ul);
+    // Equal distances: A 0, B 0.5, C 0.
+    GXSetFog(GX_FOG_PERSP_EXP, 5.0f, 5.0f, 1.0f, 1001.0f, GXColor{0, 0, 0, 0});
+    equal("equal a", fog->a, 0.0f);
+    equal("equal c", fog->c, 0.0f);
+    equal("equal b magnitude", (unsigned long)fog->b_magnitude, 4194319ul);
+    equal("equal b shift", (unsigned long)fog->b_shift, 1ul);
+
+    // A projection with a near plane of 1 and x scaled by 1: at 640 wide, the table's i-th entry is 256 times
+    // sqrt(1 + (0.1 (i + 1))^2), truncated.
+    f32 projection[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f},
+                            {0.0f, 1.0f, 0.0f, 0.0f},
+                            {0.0f, 0.0f, -1.0f / 999.0f, -1000.0f / 999.0f},
+                            {0.0f, 0.0f, -1.0f, 0.0f}};
+    GXFogAdjTable table;
+    GXInitFogAdjTable(&table, 640, projection);
+    const unsigned long want[10] = {257, 261, 267, 275, 286, 298, 312, 327, 344, 362};
+    char name[64];
+    for (int i = 0; i < 10; i++) {
+        std::snprintf(name, sizeof name, "range table %d", i);
+        equal(name, (unsigned long)table.r[i], want[i]);
+    }
+    GXSetFogRangeAdj(GX_ENABLE, 320, &table);
+    equal("range", (unsigned long)fog->range, 1ul);
+    equal("range center", (unsigned long)(fog->range_center + 1000), 1320ul);
+    for (int i = 0; i < 10; i++) {
+        std::snprintf(name, sizeof name, "range k %d", i);
+        equal(name, (unsigned long)fog->range_k[i], want[i]);
+    }
+    // The center's register holds center + 342 in 10 bits.
+    GXSetFogRangeAdj(GX_ENABLE, 700, &table);
+    equal("wrapped range center", (unsigned long)(fog->range_center + 1000), 676ul);
+    // Off keeps the table's registers.
+    GXSetFogRangeAdj(GX_DISABLE, 160, nullptr);
+    equal("range off", (unsigned long)fog->range, 0ul);
+    equal("range center off", (unsigned long)(fog->range_center + 1000), 1160ul);
+    equal("range k kept", (unsigned long)fog->range_k[9], 362ul);
+
+    preburst_gx_light_counts after;
+    preburst_gx_light_get_counts(&after);
+    equal("fog calls", (unsigned long)(after.fogs - before.fogs), 4ul);
+    equal("fog changes", (unsigned long)(after.fog_set - before.fog_set), 6ul);
+    equal("range calls", (unsigned long)(after.ranges - before.ranges), 3ul);
+}
+
 } // namespace
 
 int main() {
@@ -273,6 +550,10 @@ int main() {
     render_modes();
     kept_state();
     draws_counted();
+    lights_kept();
+    lights_counted();
+    channel_colors();
+    fog_kept();
     if (failures == 0)
         std::printf("preburst_gx_stubs: passed\n");
     return failures != 0;

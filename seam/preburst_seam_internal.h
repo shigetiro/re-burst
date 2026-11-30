@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models and its chunk
-// draws hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp and chunk.cpp), on sonarlib's types.
-// Only the seams and the tests include it; the game's overrides reach them through preburst_seam.h.
+// What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models, its chunk draws
+// and its lights hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp, chunk.cpp and lights.c), on
+// sonarlib's types. Only the seams and their tests include it; the game's overrides reach them through preburst_seam.h.
 #ifndef PREBURST_SEAM_INTERNAL_H
 #define PREBURST_SEAM_INTERNAL_H
 
@@ -80,6 +80,20 @@ uint32_t preburst_chunk_frame_ids(const uint64_t** out);
 // Releases the kit's draw and the materials it made, before core's render module stops: for the tests, as the port
 // ends without stopping it. The next chunk draw makes another. The game's thread.
 void preburst_chunk_release(void);
+
+// The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for GX's light
+// n as GXLoadLightObjImm last loaded it, becomes a light of the open frame, turned from the eye space the game computed
+// it in to the world by the inverse of `view`, the view the draw's desc takes (world to eye; NULL is the identity):
+// lights[n] is its handle, the zero handle for a light not in the mask, one never loaded, or one the frame refused. A
+// light of the frame with the same values in the same view is taken again. Returns the lights filled, the highest in
+// the mask plus 1, and 0 with no frame open or an empty mask. Each call counts as a draw for the lights' held and
+// between counts (preburst_gx_lights_drawn). The game's thread.
+uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light lights[8]);
+// The fog GX's registers hold, as core's: *fog its sl_fog, *fog_range 1 with the range adjustment, and params' fog
+// values; the rest of params is left as it is. The game's thread.
+void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params* params);
+// The camera's view, world to view, as the scene's views take it (seam/view.c). The game's thread.
+const sl_mat34* preburst_view_current_camera(void);
 
 #ifdef __cplusplus
 }

@@ -90,8 +90,9 @@ target_include_directories(preburst_model_store PUBLIC "${CMAKE_CURRENT_SOURCE_D
 target_compile_features(preburst_model_store PUBLIC cxx_std_20)
 target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
-# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the heap
-# each block of the game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's;
+# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the lights
+# and the fog its draws on the kits take, turned from GX's stubs' to core's (seam/lights.c), the heap each block of
+# the game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's;
 # the boot, which runs the game's main and records the phases it enters, MusyX's sound groups, converted through
 # kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, the
 # integrity record the game's integrity check reads instead of the converted files, and the compiled models bound to
@@ -99,7 +100,8 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # on the Ninja kit, of the models bound. They call the game's main and MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
-            seam/chunk.cpp)
+            seam/chunk.cpp
+            seam/lights.c)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 
@@ -401,7 +403,9 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # the draws' (tests/game_view.cpp, preburst_view_*), and the chunk draws' seam (seam/chunk.cpp) through the game's
 # draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), and
 # the Ginja draws' through draw_ginja_object, draw_ginja_model, Ginja's queue and draw_ginja_model_lists
-# (tests/game_ginja.cpp, preburst_ginja_*), each check in a process of its own.
+# (tests/game_ginja.cpp, preburst_ginja_*), each check in a process of its own. The lights and the fog the draws on the
+# kits take (seam/lights.c), through the game's light and fog functions (tests/game_lights.cpp,
+# preburst_light_world_space, preburst_light_spot_attn_kept and preburst_fog_from_scene), each in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -409,7 +413,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_sets.cpp tests/game_quest.cpp tests/game_motions.cpp tests/game_items.cpp
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
-               tests/disc_image.cpp)
+               tests/disc_image.cpp tests/game_lights.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -436,6 +440,9 @@ foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable no_c
 endforeach()
 foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
+endforeach()
+foreach(check IN ITEMS light_world_space light_spot_attn_kept fog_from_scene)
+    add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
@@ -543,10 +550,11 @@ target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl s
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
-# modes, and a stub that logs once.
+# modes, a stub that logs once, and the lights, channels' colors and fog kept (with MSL's cosf, which GXInitLightSpot
+# calls).
 add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
-preburst_port_includes(preburst_gx_stubs)
-target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam sonar::legacy)
+preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)
 add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
 # section of its own, which preburst_game cannot give without building all of it, linked with the unused sections

@@ -60,6 +60,7 @@ void preburst_frame_end(void) {
         return;
     preburst_chunk_frame_end();
     preburst_screen_frame_end();
+    preburst_gx_frame_end();
     sl_frame* frame = open_frame;
     open_frame = NULL;
     (void)sl_frame_submit(frame);
