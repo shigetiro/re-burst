@@ -1,7 +1,7 @@
 # Architecture
 
-pre:burst compiles Phantasy Star Online Episode I & II Plus's own code for PC and runs it on sonarlib. The code
-comes from the decompilation, which the port never edits. sonarlib replaces the console under it. The rules come
+pre:burst, re:burst's GameCube sub-build ([README](../README.md)), compiles Phantasy Star Online Episode I & II
+Plus's own code for PC and runs it on sonarlib. The code comes from the decompilation, which the port never edits. sonarlib replaces the console under it. The rules come
 from [sonarlib's porting guide](https://github.com/zeroz41/sonarlib/blob/master/docs/porting.md). This page says how
 they apply here.
 

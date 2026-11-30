@@ -1,8 +1,12 @@
-# pre:burst
+# re:burst
 
-A native PC port of Phantasy Star Online Episode I & II Plus (GameCube, USA, `GPOE8P`). It compiles the game's own
-code, from the [pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on
-[sonarlib](https://github.com/zeroz41/sonarlib), a library for native ports of GameCube games.
+re:burst is Phantasy Star Online Blue Burst, ported in full into the GameCube game's engine, with a full Blue Burst
+kit in [sonarlib](https://github.com/zeroz41/sonarlib) and the Blue Burst client's API accounted for. It is planned.
+
+This repository builds its GameCube sub-build, **pre:burst**: a native PC port of Phantasy Star Online Episode I & II
+Plus (GameCube, USA, `GPOE8P`), the engine re:burst builds on. It compiles the game's own code, from the
+[pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on sonarlib, a library for native ports of
+GameCube games. The `./preburst` commands below build and run it.
 
 The game boots to its title, and past it through the menus and the character maker to a character saved on the card,
 then into Pioneer 2 offline, where the character walks.
@@ -10,8 +14,9 @@ then into Pioneer 2 offline, where the character walks.
 disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
 window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
 the 2D of the logos, the agreement, the title, the menus, the maker and the town's HUD, reach sonarlib's renderer
-through seams on its Ninja kit, with no GX translation and no TEV interpretation. The game's 3D, the characters and the
-town among it, waits for step 17. The port's goals and what comes next are in
+through seams on its Ninja kit, with no GX translation and no TEV interpretation. Step 17 moves the game's 3D onto
+the kit: the chunk models draw there now, and the maps (Ginja models), the lights and fog, and the models the game
+writes, the player among them, follow in its next parts. The port's goals and what comes next are in
 [docs/architecture.md](docs/architecture.md), under Goals and Steps.
 
 ## Getting it
