@@ -58,14 +58,18 @@ edit for them. `./preburst build --no-host64` leaves it out, as a 32-bit target 
 On every host the build also runs sonarlib's `layout` rewrite pass. Where the decompilation reads or writes a record
 at the console's raw offset, `*(u32 *)((u8 *)this + 0x10)`, it names the field there, and where it allocates a record
 by the console's size, it names the record's `sizeof`, so the code still finds its fields once they move on the host.
+Where it gives `memcpy`, `memset` or one of the game's own such functions a count of the console's bytes over
+pointers or records the host sizes otherwise, as the item registry's `(item_registry_count - lo) * 4`, it names the
+count by `sizeof` too, so a clear or a move reaches every object it reached on the console.
 `./preburst build --no-layout` leaves it out and `--layout` turns it back on.
 
 On every host the build runs sonarlib's `convert` rewrite pass as well. Where the decompilation converts a float to an
 unsigned 32-bit integer, it calls `__cvt_fp2unsigned`, CodeWarrior's runtime conversion, and where it converts one to
 a signed or narrow integer, `sl_fp_fctiwz_i32`, the integer of the console's `fctiwz`, as the console's code did: the
-host's own conversion of a value out of the type's range is undefined. `./preburst build --no-convert` leaves it out and
-`--convert` turns it back on. Each choice stays until it is changed, and `test` and `gate` take the same
-options.
+host's own conversion of a value out of the type's range is undefined. The port's overrides are converted the same
+way, in a copy of each the build compiles; the file in `override/` stays as written. `./preburst build --no-convert`
+leaves it out and `--convert` turns it back on. Each choice stays until it is changed, and `test` and `gate` take the
+same options.
 
 `./preburst build --clang` and `./preburst test --clang` build with Clang, in `build-clang/`, beside the default
 compiler's `build/`.
@@ -265,8 +269,8 @@ The decompilation is never edited. Every change the port makes is one of these:
 - a whole unit, replaced;
 - on a 64-bit host, the integers that hold addresses and their casts, widened by sonarlib's `host64` pass as the
   build runs;
-- the raw offsets at a field and the allocations by the console's size, named by sonarlib's `layout` pass as the
-  build runs.
+- the raw offsets at a field, and the allocations and counts of bytes by the console's size, named by sonarlib's
+  `layout` pass as the build runs.
 
 Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call sonarlib's
 systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few

@@ -90,6 +90,54 @@ signed = "saddr"
 # which its boot, constructors and packets take in the console's bytes. Each takes one argument, the size.
 [rewrite.layout]
 allocators = ["alloc", "alloc_from_heap", "sys_alloc", "xmalloc"]
+# The game's own functions that take a count of bytes, beside the C library's six, each '<function>(<p, n or - for
+# each argument>)': a pointer the count covers, the count, or neither (sonarlib's docs/porting.md, the layout pass).
+# A call of one is judged as a call of memcpy is: a count of the console's bytes over objects the host sizes
+# otherwise is named by sizeof or offsetof, or is a fault. The pass lists each function that gives its own pointer
+# and count to one of these and is not named here, so the list is whole when that section of its report is empty.
+byte_counts = [
+    "fill_memory(p, -, n)",
+    "move_data(p, p, n)",
+    "restore_switch_table(p, n)",
+    "SubtractiveRng::unshuffle(p, p, n)",
+    "SubtractiveRng::permute_save_blocks(p, p, n)",
+    "header_put_bytes(-, p, n)",
+    "stream_put_bytes(-, p, n)",
+    "sys_heap_realloc(p, n)",
+    "copy_texture_data_and_flush(p, p, n)",
+    "load_sin_board_image(p, n)",
+    "TLanguage::read_into_buffer(p, n)",
+    "add_floor_event_set(-, p, n)",
+    "TQuestVmDownLoadServer::encrypt_download_data(p, n)",
+    "TQuestVmDownLoadServer::unshuffle_and_decrypt(p, n)",
+    "TQuestVmDownLoadServer::verify_checksum(p, n)",
+    # The set files' rows, which the importer converts to the host's records: each caller's count is judged.
+    "init_quest_floor_enemies(-, p, n)",
+    "TLobby::load_floor_enemy_group_entries(-, p, n)",
+    "TLobby::init_floor_enemy_count(-, p, n)",
+    "TLobby::load_object_set_entries(-, p, n)",
+    # The network settings' strings, each copied into the caller's buffer of n bytes.
+    "get_network_config_login_user(p, n)",
+    "get_network_config_login_password(p, n)",
+    "get_network_config_outside_line_number(p, n)",
+    "get_network_config_phone_number(-, p, n)",
+    "get_network_config_modem_command(p, n)",
+    "get_network_config_pc_name(p, n)",
+    "get_network_config_mail_name(p, n)",
+    "get_network_config_mail_address(p, n)",
+    "get_network_config_mail_server(p, n)",
+    "get_network_config_pop_server(p, n)",
+    "get_network_config_pop_id(p, n)",
+    "get_network_config_pop_password(p, n)",
+]
+# The counts over objects the host sizes otherwise that a review found count bytes as the console's did, which
+# `rewrite --faults` passes, each '<file> <function> <the function called>: <the count>'.
+bytes = [
+    # The pool's whole arena, the size bytes xmalloc gave: its nodes are laid in it by their addresses.
+    "src/pso/system/THeap.cpp THeap::THeap memset: size",
+    # A block's bytes past its node, which the node's own size counts.
+    "../override/THeap_heap_alloc.cpp THeap::heap_alloc memset: node_size - sizeof(heap_node)",
+]
 # The casts of a variable's address to a larger type that stay in the variable's bytes, which `rewrite --faults`
 # passes (sonarlib's docs/porting.md, the layout pass). Each is a method called on a local, cast to the method's class.
 in_bounds = [

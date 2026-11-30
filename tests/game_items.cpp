@@ -14,9 +14,26 @@
 // each returns must be in the host's data and hold the console's bytes; a record one past a list's count must be the
 // host's address of the console object it reads. Skipped (77) without the disc. Pioneer 2's counters' files are read
 // the same way, by their own check (preburst_counter_files, at its entry below).
+//
+// The item registry (preburst_item_registry): the game's table of every live item, 1024 pointers sorted by id
+// (init_item_system, TItem.cpp:316-318), which TItem::insert_sorted_by_id fills and TItem::unregister_item empties,
+// each moving the entries past a slot by a count of the console's bytes, four an entry (TItem.cpp:708, :735), and
+// find_item_by_id searches. A host's entry is 8 bytes, so the console's count moves half of them and the table loses
+// and doubles items; sonarlib's layout pass writes each such count by sizeof for the build (docs/porting.md, The
+// layout pass). Here the game's functions fill every slot, twice the 512 host pointers the console's bytes of the
+// table hold, each new entry going inside the table, and empty it in another order, and after each step the table
+// must hold exactly the items in it, in order, each found by its id, and at the end no entry at all. The items are
+// storage of TItem's size with the id set, which is all of an item the three functions read; a TItem's constructor
+// needs the game's item tables, pools and tasks. Its first word is TItem's table of virtual functions where the
+// host's C++ ABI is the Itanium one, so a build with UndefinedBehaviorSanitizer, which checks an object's type by
+// that word at each use, takes the storage as an item too. The table is the test's, allocated and cleared as
+// init_item_system does: that function also loads the items' models, so its own clear, a count of the same kind, is
+// not run here.
 #include "types.h"
 #include "pso/audio/Adxf.h"
+#include "pso/item/TItem.h"
 #include "pso/item/TItemData.h"
+#include "pso/item/TItemDisconnectCtrl.h"
 #include "pso/item/TItemObject.h"
 #include "pso/item/TRelDataFile.h"
 #include "pso/item/armor/TItemProArmor.h"
@@ -57,13 +74,19 @@
 // The counters' text the game reads (CounterTextLookup.cpp:16), which no header declares.
 extern const char**** shop_text_groups;
 
+// TItem's table of virtual functions by its name in the Itanium C++ ABI, where the offset to the object's top and its
+// type come before the first function: the word an item's storage begins with (preburst_item_registry).
+#if defined(__GXX_ABI_VERSION)
+extern void* const preburst_titem_vtable[] __asm__("_ZTV5TItem");
+#endif
+
 namespace {
 
 using preburst_import::Order;
 
 int failures = 0;
 std::string where;
-// The check whose lines fail prints: preburst_item_files or preburst_counter_files.
+// The check whose lines fail prints: preburst_item_files, preburst_item_registry or preburst_counter_files.
 const char* check = "preburst_item_files";
 
 void fail(const std::string& what) {
@@ -996,7 +1019,119 @@ void compare_text_shop(Tree& tree, const TextShopFile& f, size_t& strings) {
     shop_text_groups = game_groups;
 }
 
+// The registry's slots, as init_item_system allocates them.
+constexpr int registry_slots = 1024;
+
+// The storage that stands for item `index`, and its id: ids are spread, so one a step apart is no other item's.
+unsigned char* registry_storage = nullptr;
+TItem* registry_item(int index) {
+    return reinterpret_cast<TItem*>(registry_storage + static_cast<size_t>(index) * sizeof(TItem));
+}
+s32 registry_id(int index) { return 0x00210000 + index * 3; }
+
+// Makes cleared storage of TItem's size stand for the item of `id`.
+TItem* registry_stand_in(unsigned char* storage, s32 id) {
+#if defined(__GXX_ABI_VERSION)
+    void* const functions = const_cast<void**>(&preburst_titem_vtable[2]);
+    std::memcpy(storage, &functions, sizeof(functions));
+#endif
+    TItem* const item = reinterpret_cast<TItem*>(storage);
+    item->item_id = static_cast<u32>(id);
+    return item;
+}
+
+// Whether the game's table holds exactly the items `in` marks, in the order of their ids, each found by its id, the
+// others not found, and nothing in the slots past its count.
+bool registry_holds(const std::vector<bool>& in) {
+    int at = 0;
+    for (int index = 0; index < registry_slots; ++index) {
+        TItem* const item = registry_item(index);
+        if (!in[static_cast<size_t>(index)]) {
+            if (find_item_by_id(registry_id(index)) == item)
+                return false;
+            continue;
+        }
+        if (at >= get_item_registry_count() || get_sorted_item_registry_entry(at) != item ||
+            find_item_by_id(registry_id(index)) != item)
+            return false;
+        ++at;
+    }
+    if (at != get_item_registry_count())
+        return false;
+    for (int slot = at; slot < registry_slots; ++slot)
+        if (item_registry_sorted_entries[slot] != nullptr)
+            return false;
+    return true;
+}
+
 } // namespace
+
+int preburst_check_item_registry() {
+    check = "preburst_item_registry";
+    where = "the item registry";
+    TItem** const game_entries = item_registry_sorted_entries;
+    const int game_count = item_registry_count;
+    const s32 game_desync = item_desync_detected;
+    std::vector<unsigned char> storage(static_cast<size_t>(registry_slots) * sizeof(TItem) + alignof(TItem));
+    registry_storage = storage.data();
+    while (reinterpret_cast<uintptr_t>(registry_storage) % alignof(TItem) != 0)
+        ++registry_storage;
+    for (int index = 0; index < registry_slots; ++index)
+        registry_stand_in(registry_storage + static_cast<size_t>(index) * sizeof(TItem), registry_id(index));
+    item_registry_count = 0;
+    item_registry_sorted_entries = new TItem*[registry_slots];
+    std::fill_n(item_registry_sorted_entries, registry_slots, nullptr);
+    item_desync_detected = 0;
+
+    // Filled: 389 and 1024 share no factor, so the order names each item once, and all but the first few go inside
+    // the table, moving the entries past them.
+    std::vector<bool> in(registry_slots, false);
+    int moved = 0, bad_step = -1;
+    for (int step = 0; step < registry_slots && bad_step < 0; ++step) {
+        const int index = (step * 389 + 17) % registry_slots;
+        const int count = get_item_registry_count();
+        if (count > 0 && registry_id(index) < static_cast<s32>(get_sorted_item_registry_entry(count - 1)->item_id))
+            ++moved;
+        const s32 id = registry_item(index)->insert_sorted_by_id();
+        in[static_cast<size_t>(index)] = true;
+        if (id != registry_id(index) || get_item_registry_count() != step + 1 || !registry_holds(in))
+            bad_step = step;
+    }
+    if (bad_step >= 0)
+        fail("after insert " + std::to_string(bad_step + 1) + " the table is not the items inserted, in order");
+    if (get_item_registry_count() != registry_slots || moved < registry_slots / 2)
+        fail("the table was not filled past the console's bytes of it, with entries moved");
+    // An item that is not in the table is not taken out of it.
+    alignas(TItem) static unsigned char other_storage[sizeof(TItem)];
+    TItem* const other = registry_stand_in(other_storage, registry_id(500));
+    if (other->unregister_item() != -1 || get_item_registry_count() != registry_slots || !registry_holds(in))
+        fail("an item the table does not hold was taken out of it");
+
+    // Emptied, in another order: 621 shares no factor with 1024 either.
+    bad_step = -1;
+    for (int step = 0; step < registry_slots && bad_step < 0; ++step) {
+        const int index = (step * 621 + 300) % registry_slots;
+        const s32 id = registry_item(index)->unregister_item();
+        in[static_cast<size_t>(index)] = false;
+        if (id != registry_id(index) || get_item_registry_count() != registry_slots - step - 1 || !registry_holds(in))
+            bad_step = step;
+    }
+    if (bad_step >= 0)
+        fail("after removal " + std::to_string(bad_step + 1) + " the table is not the items left, in order");
+    if (item_desync_detected != 0)
+        fail("the game saw two items of one id");
+    std::printf("preburst_item_registry: %d items of %zu-byte entries inserted, %d inside the table, and removed\n",
+                registry_slots, sizeof(TItem*), moved);
+
+    delete[] item_registry_sorted_entries;
+    item_registry_sorted_entries = game_entries;
+    item_registry_count = game_count;
+    item_desync_detected = game_desync;
+    registry_storage = nullptr;
+    if (failures != 0)
+        std::printf("preburst_item_registry: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
 
 int preburst_check_item_files(const char* dir) {
     preburst_test::DiscImage disc;

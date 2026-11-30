@@ -5,9 +5,10 @@
 // nothing of its boot: byte_order (tests/game_byte_order.cpp, preburst_byte_order), formats (tests/game_formats.cpp,
 // preburst_formats), order (tests/game_order.cpp, preburst_order), heap, the game's operator new and delete on the heap
 // seam (tests/game_heap.cpp, preburst_heap), card_serial, the card's serial number in the system file on cards the test
-// makes in memory (tests/game_card.cpp, preburst_card_serial), adx and adx_disc (tests/game_adx.cpp, preburst_adx and
-// preburst_adx_disc), prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and ninja_bml_disc,
-// ninja_shapes_disc, ninja_afs_disc, ninja_parts_disc and ninja_objects_disc (tests/game_ninja.cpp,
+// makes in memory (tests/game_card.cpp, preburst_card_serial), item_registry, the item registry filled and emptied by
+// the game's own functions (tests/game_items.cpp, preburst_item_registry), adx and adx_disc (tests/game_adx.cpp,
+// preburst_adx and preburst_adx_disc), prs and prs_disc (tests/game_prs.cpp, preburst_prs and preburst_prs_disc), and
+// ninja_bml_disc, ninja_shapes_disc, ninja_afs_disc, ninja_parts_disc and ninja_objects_disc (tests/game_ninja.cpp,
 // preburst_ninja_bml_disc, preburst_ninja_shapes_disc, preburst_ninja_afs_disc, preburst_ninja_parts_disc and
 // preburst_ninja_objects_disc), scene_files (tests/game_scene.cpp, preburst_scene_files), set_rows
 // (tests/game_sets.cpp, preburst_set_rows), area_scripts (tests/game_quest.cpp, preburst_area_scripts), motion_files
@@ -86,6 +87,7 @@ int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
 int preburst_check_item_files(const char* dir);
 int preburst_check_counter_files(const char* dir);
+int preburst_check_item_registry();
 int preburst_check_table_files(const char* dir);
 int preburst_check_word_files(const char* dir);
 int preburst_check_integrity(const char* package);
@@ -107,6 +109,8 @@ int main(int argc, char** argv) {
         return preburst_check_heap();
     if (std::strcmp(argv[1], "card_serial") == 0)
         return preburst_check_card_serial();
+    if (std::strcmp(argv[1], "item_registry") == 0)
+        return preburst_check_item_registry();
     if (std::strcmp(argv[1], "adx") == 0)
         return preburst_check_adx();
     if (std::strcmp(argv[1], "prs") == 0)

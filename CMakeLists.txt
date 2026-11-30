@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 42f54bcfa0d51f9aafeccdf206685e9c3dcd582f
+    GIT_TAG 34d3923e75b001f61bf1d996e159b20def8ef064
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -496,8 +496,10 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_motion_files). The item files, which the importer converts, are read by the game's item types and readers,
 # each pointer inside its file and each count within it (tests/game_items.cpp, preburst_item_files), and so are Pioneer
 # 2's counters' files, the shops' stock tables, the tekker's rules and the counters' text, with the tekker's and the
-# text's readers run on them (preburst_counter_files). The tables the areas read, converted or copied, are read by the
-# game's types and swaps, each field the console's
+# text's readers run on them (preburst_counter_files); the item registry, filled and emptied by the game's own
+# functions, holds each item once, in order, where a host's pointers are wider than the console's bytes the game
+# counts them by (preburst_item_registry). The tables the areas read, converted or copied, are read by the game's
+# types and swaps, each field the console's
 # (tests/game_tables.cpp, preburst_table_files). The word select data, which the importer converts, is read by the
 # game's WordSelectDataUS and WordSelectDataEU, each pointer inside its file and each count within it
 # (tests/game_words.cpp, preburst_word_files). The integrity check reads the importer's record, on a disc the test
@@ -537,6 +539,7 @@ add_test(NAME preburst_formats COMMAND preburst_game_test formats)
 add_test(NAME preburst_order COMMAND preburst_game_test order)
 add_test(NAME preburst_heap COMMAND preburst_game_test heap)
 add_test(NAME preburst_card_serial COMMAND preburst_game_test card_serial)
+add_test(NAME preburst_item_registry COMMAND preburst_game_test item_registry)
 add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
