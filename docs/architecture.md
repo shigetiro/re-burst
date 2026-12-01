@@ -135,6 +135,12 @@ The seams the adapter's run reaches, through overrides:
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
   `preburst_strip_swap` checks a strip's swap reaches the screen's state and its draw's material, and goes back with
   `init_tev_swap`.
+  Between two ticks the screen's runs blend: the kit gives each run an id of what it draws and its place among the
+  frame's runs alike, so with smooth motion on (`sonar.video.smooth_motion`, the default) a run the tick before drew
+  as well moves and fades from there to the tick's, as the chat balloon moving into place over the head and its name
+  plate fading in. A run that types a glyph more, scrolls its texture or crops it to a new size shows as the tick drew
+  it, as the balloon's body does while it opens (`TWindowFukidasi::draw_body` crops its rounded ends to its size under
+  64); off, all the 2D does.
   The game's windows, the field's HUD and the in-game menus alike, keep to the display's edges and corners on a display
   of another shape than the console's frame: the override of `TWindowCtrlScreen::render`, the one place each
   viewport's windows are drawn, draws them by the one rule of `seam/windows.cpp` (`preburst_windows_render`). The
@@ -367,9 +373,11 @@ The seams the adapter's run reaches, through overrides:
 - **Looping motions**, `seam/chunk.cpp`. `draw_model_motion`, `draw_ginja_motion` and `draw_ginja_model_with_motion`
   give the draw they open their motion's frame and `nbFrame` (`preburst_draw_motion`), which the kit gives each node as
   its phase (`motion_frame`, `sl_xform_set_phase`). Where the frame wraps and a node's pose restarts, as a warp's beam
-  does each loop (`TObjAreaWarpForest::run_task` adds 4 a tick and goes back to 0 past 30), sonarlib holds the pose
-  the loop restarts to between the two ticks instead of blending back across the whole loop; a loop that closes
-  blends on. The two-motion blends, `draw_model_blend_motion` and `draw_ginja_motion_link`, give none.
+  does each loop (`TObjAreaWarpForest::run_task` adds 4 a tick and goes back to 0 past 30), sonarlib does not blend
+  back across the whole loop: with smooth motion on (`sonar.video.smooth_motion`, the default) the pair goes on at the
+  step before to the loop's last key, then comes in from before the restarted pose to it; off, it holds the restarted
+  pose between the two ticks. A loop that closes blends on. The two-motion blends, `draw_model_blend_motion` and
+  `draw_ginja_motion_link`, give none.
 - **The game's 3D strips**, `seam/strip.cpp` (step 17i). The particle strips, trails, lines and fans the game writes
   with `GXBegin` each frame, drawn on sonarlib's Ninja kit as frame meshes in the scene's view (`preburst_view_draw`),
   with no GX call. The overrides of the four functions that write them, `emit_particle_strip_vertices`,
