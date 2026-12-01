@@ -5,13 +5,11 @@
 // (preburst_view_draw), drawn through the screen's seam in the draws' state (preburst_screen_draw_world), which is the
 // only file that calls the kit.
 //
-// A draw's id is its family's, its caller's and its object's, hashed, with a count of that hash's draws in the frame:
-// the caller's code address (the code the override returns to, or the code its caller returns to where the compiler
-// inlines the override into it, the same in one build) as an offset from this file's code, which the program keeps
-// wherever it is loaded, and the vertices' address as an offset in the console's memory, which the game's heap gives
-// the same from run to run, or 0 for vertices elsewhere, on the host's stack or heap, whose draws the count tells
-// apart. The same strip of the same object so has the same id from frame to frame and from run to run, and the
-// presenter blends it with its last frame.
+// A draw's key is its family and its vertices' address as an offset in the console's memory, which the game's heap
+// gives the same from run to run, or 0 for vertices elsewhere, on the host's stack or heap, whose draws the count tells
+// apart; its id is the game's object that draws it with that key and a count of the pair's draws in the frame
+// (seam/objects.cpp, preburst_object_draw_id). The same strip of the same object so has the same id from frame to frame
+// and from run to run, whatever the frame drew before it, and the presenter blends it with its last frame.
 // The game's thread, one draw at a time.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
@@ -23,7 +21,6 @@
 #include <sonar/render.h>
 
 #include <cstring>
-#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -40,9 +37,8 @@ uint32_t open_count;                          // the open draw's vertices; 0 wit
 int32_t open_family;
 int32_t open_primitive;
 uint32_t open_width;
-uint64_t open_owner;
-std::unordered_map<uint64_t, uint32_t> ordinals; // each owner's draws in the frame
-std::vector<uint64_t> frame_ids, last_ids;       // the draws' ids in this frame and the last, in their order
+uint64_t open_key;
+std::vector<uint64_t> frame_ids, last_ids; // the draws' ids in this frame and the last, in their order
 preburst_strip_counts counts;
 
 // Whether GXBegin's primitive is one the screen's seam draws: GX_QUADS to GX_LINESTRIP, without GX_POINTS.
@@ -59,12 +55,11 @@ bool takes(int32_t primitive) {
     }
 }
 
-// The draw's owner for its id (sl_id_make): the same in every run for the same family, caller and object.
-uint64_t owner_of(int32_t family, const void* caller, const void* object) {
-    uint64_t key[3] = {static_cast<uint64_t>(family),
-                       reinterpret_cast<uintptr_t>(caller) - reinterpret_cast<uintptr_t>(&preburst_strip_begin), 0};
+// The draw's key for its id (preburst_object_draw_id): the same in every run for the same family and vertices.
+uint64_t key_of(int32_t family, const void* object) {
+    uint64_t key[2] = {static_cast<uint64_t>(family), 0};
     if (preburst_heap_owns(object))
-        key[2] = reinterpret_cast<uintptr_t>(object) - reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base());
+        key[1] = reinterpret_cast<uintptr_t>(object) - reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base());
     return sl_hash_xxh3(key, sizeof key, 0);
 }
 
@@ -77,8 +72,8 @@ extern "C" int32_t preburst_strip_on_stubs(void) {
     return 1;
 }
 
-extern "C" preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* caller, const void* object,
-                                                        int32_t gx_primitive, uint32_t count, uint32_t line_width) {
+extern "C" preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* object, int32_t gx_primitive,
+                                                        uint32_t count, uint32_t line_width) {
     open_count = 0;
     if (count == 0)
         return nullptr;
@@ -102,7 +97,7 @@ extern "C" preburst_screen_vertex* preburst_strip_begin(int32_t family, const vo
     open_family = family;
     open_primitive = gx_primitive;
     open_width = line_width;
-    open_owner = owner_of(family, caller, object);
+    open_key = key_of(family, object);
     return vertices.data();
 }
 
@@ -118,7 +113,7 @@ extern "C" void preburst_strip_end(void) {
         return;
     }
     const HostScope scope;
-    const uint64_t id = sl_id_make(open_owner, ordinals[open_owner]++);
+    const uint64_t id = preburst_object_draw_id(open_key);
     int untextured = 0;
     const sl_result result =
         preburst_screen_draw_world(view, camera, id, open_width, open_primitive, vertices.data(), count, &untextured);
@@ -143,7 +138,6 @@ extern "C" void preburst_strip_end(void) {
 
 extern "C" void preburst_strip_frame_end(void) {
     const HostScope scope;
-    ordinals.clear();
     last_ids.swap(frame_ids);
     frame_ids.clear();
 }

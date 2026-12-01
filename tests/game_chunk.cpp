@@ -5,7 +5,8 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable, chunk_no_cpu_vertices, chunk_shape_blend and chunk_written_values (preburst_chunk_*).
+// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend and chunk_written_values
+// (preburst_chunk_*).
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -15,6 +16,7 @@
 #include "pso/render/RenderSbssGlobals.h"
 #include "pso/system/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
+#include "pso/system/task/TObject.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 
@@ -35,6 +37,7 @@
 #include <cstring>
 #include <functional>
 #include <initializer_list>
+#include <new>
 #include <vector>
 
 namespace {
@@ -566,6 +569,99 @@ int preburst_check_chunk_ids_stable() {
         CHECK(frame_ids() == std::vector<uint64_t>(first.begin(), first.begin() + 2));
     }
     return finish("chunk_ids_stable", {&a, &b, &c});
+}
+
+namespace {
+
+// One of the game's objects that draws a tree moved x along x, as the game's walk draws it (TObject::render_nodes).
+struct Drawer : TObject {
+    Tree* tree;
+    float x;
+    Drawer(TObject* parent, Tree* t, float at) : TObject(parent), tree(t), x(at) {}
+    void render() override {
+        push_matrix();
+        const f32 v[3] = {x, 0.0f, 0.0f};
+        post_translate_matrix(v);
+        draw_chunk_object(tree->root());
+        pop_matrix();
+    }
+};
+
+bool near(float a, float b) { return a - b < 1e-3f && b - a < 1e-3f; }
+
+// The x of each transform the present resolved, in order.
+std::vector<float> xs(const sl_resolved_frame& r) {
+    std::vector<float> out;
+    for (uint32_t i = 0; i < r.xform_count; ++i)
+        out.push_back(r.xforms[i].m[0][3]);
+    return out;
+}
+
+} // namespace
+
+// Two of the game's objects that draw the same tree, walked by the game's TObject::render_nodes
+// (override/TObject_render_nodes.cpp): each object's draws take ids of their own (seam/objects.cpp), none of them a
+// draw's outside every object, and keep them when the walk takes the objects in the other order, so the present blends
+// each object's matrices with its own last frame's, not with the other's. An object made where another ended takes
+// ids of its own.
+int preburst_check_chunk_object_owners() {
+    if (!start())
+        return 1;
+    Tree a;
+    if (two_nodes(a, 0x17D0008)) {
+        TObject root(nullptr);
+        Drawer one(&root, &a, 0.0f);
+        Drawer two(&root, &a, 10.0f);
+        scene();
+        root.render_nodes();
+        end_frame();
+        const std::vector<uint64_t> first = frame_ids();
+        CHECK(first.size() == 2);
+        if (first.size() == 2) {
+            CHECK(first[0] != first[1]);
+            CHECK(first[0] != id_of(a, 0) && first[0] != id_of(a, 1));
+            CHECK(first[1] != id_of(a, 0) && first[1] != id_of(a, 1));
+        }
+
+        // The next tick, the walk takes two first, and each moved 1 along x: halfway, each object's transforms lie
+        // halfway along its own way, none snapped.
+        one.set_parent(&root);
+        one.x = 1.0f;
+        two.x = 11.0f;
+        scene();
+        root.render_nodes();
+        preburst_frame_end();
+        sl_resolved_frame r{};
+        CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+        const std::vector<uint64_t> swapped = frame_ids();
+        CHECK(swapped.size() == 2);
+        if (first.size() == 2 && swapped.size() == 2) {
+            CHECK(swapped[0] == first[1]);
+            CHECK(swapped[1] == first[0]);
+        }
+        CHECK(r.xform_count == 4);
+        for (uint32_t i = 0; i < r.xform_count; ++i)
+            CHECK(r.snaps[i] == SL_SNAP_NONE && r.xform_history[i] == 1);
+        const std::vector<float> x = xs(r);
+        if (x.size() == 4) {
+            CHECK(near(x[0], 10.5f) && near(x[1], 10.5f));
+            CHECK(near(x[2], 0.5f) && near(x[3], 0.5f));
+        }
+
+        // One ends, and another is made where it lay: two keeps its ids, the new one takes its own.
+        one.~Drawer();
+        ::new (static_cast<void*>(&one)) Drawer(&root, &a, 1.0f);
+        scene();
+        root.render_nodes();
+        end_frame();
+        const std::vector<uint64_t> again = frame_ids();
+        CHECK(again.size() == 2);
+        if (first.size() == 2 && again.size() == 2) {
+            CHECK(again[0] == first[1]);
+            CHECK(again[1] != first[0] && again[1] != first[1]);
+        }
+    }
+    return finish("chunk_object_owners", {&a});
 }
 
 // A draw transforms no vertex on the CPU: a triangle whose vertices two nodes weigh is skinned by core, and a tree

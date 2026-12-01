@@ -17,9 +17,8 @@ void draw_line_list(NJS_POINT3COL *l, s32 count, u32 flags) {
     } else {
         setup_opaque_color_draw();
     }
-    out = preburst_strip_begin(PREBURST_STRIP_LINE, __builtin_return_address(0), l->p,
-                               (flags & 0x10) ? GX_LINESTRIP : GX_LINES, count > 0 ? (u32)count * 2 : 0,
-                               (u8)current_line_width);
+    out = preburst_strip_begin(PREBURST_STRIP_LINE, l->p, (flags & 0x10) ? GX_LINESTRIP : GX_LINES,
+                               count > 0 ? (u32)count * 2 : 0, (u8)current_line_width);
     p = l->p;
     c = l->col;
     while (out != NULL && count > 0) {

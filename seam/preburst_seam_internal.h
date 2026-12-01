@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models, its chunk draws
-// and its lights and 3D strips hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp, chunk.cpp,
-// lights.c and strip.cpp), on sonarlib's types. Only the seams and their tests include it; the game's overrides reach
-// them through preburst_seam.h.
+// What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models, its chunk draws,
+// its lights and 3D strips and its objects hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp,
+// chunk.cpp, lights.c, strip.cpp and objects.cpp), on sonarlib's types. Only the seams and their tests include it; the
+// game's overrides reach them through preburst_seam.h.
 #ifndef PREBURST_SEAM_INTERNAL_H
 #define PREBURST_SEAM_INTERNAL_H
 
@@ -101,6 +101,13 @@ int preburst_models_shape(const sl_ninja_binding* binding, const sl_ninja_morph*
 // Destroys the morphs preburst_models_shaped made, before core's render module stops: for the tests, through
 // preburst_chunk_release. The game's thread.
 void preburst_models_release_shapes(void);
+
+// The id of a draw of `key` (a model's binding's owner, a strip's key) in the innermost object open (seam/objects.cpp,
+// preburst_object_begin): the object's with the key, or the key's alone outside every object, with a count of that
+// owner's draws in the frame (sl_id_make). The game's thread.
+uint64_t preburst_object_draw_id(uint64_t key);
+// Ends the objects' frame: the ids' counts start again. The game's thread.
+void preburst_object_frame_end(void);
 
 // Ends the strips' frame (seam/strip.cpp): the ids' counts start again. The game's thread.
 void preburst_strip_frame_end(void);

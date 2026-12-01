@@ -24,8 +24,7 @@ void draw_tri_fan_3d(NJS_POINT3COL *fan, s32 count, u32 flags) {
     } else {
         setup_opaque_color_draw();
     }
-    out = preburst_strip_begin(PREBURST_STRIP_FAN, __builtin_return_address(0), fan->p, GX_TRIANGLEFAN,
-                               count > 0 ? (u32)count : 0, 0);
+    out = preburst_strip_begin(PREBURST_STRIP_FAN, fan->p, GX_TRIANGLEFAN, count > 0 ? (u32)count : 0, 0);
     c = fan->col;
     p = fan->p;
     uv = fan->tex;

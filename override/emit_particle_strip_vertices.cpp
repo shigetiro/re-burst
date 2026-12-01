@@ -32,8 +32,7 @@ void emit_particle_strip_vertices(ParticleStripVertex *vertices, s32 count) {
         }
         return;
     }
-    out = preburst_strip_begin(PREBURST_STRIP_PARTICLE, __builtin_return_address(0), vertices, GX_TRIANGLESTRIP,
-                               count > 0 ? (u32)count : 0, 0);
+    out = preburst_strip_begin(PREBURST_STRIP_PARTICLE, vertices, GX_TRIANGLESTRIP, count > 0 ? (u32)count : 0, 0);
     for (i = 0; out != NULL && i < count; i++) {
         f32 x;
         f32 y;

@@ -1349,6 +1349,58 @@
       "unit": "psov3/pso/render/ChunkModelDraw"
     },
     {
+      "address": ".text:0x8022AA70",
+      "begin": 3110,
+      "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
+      "end": 3278,
+      "file": "override/TObject__TObject.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/task/TObject.cpp",
+      "symbol": "__dt__7TObjectFv",
+      "text_sha256": "935ca8f6348c0f093af4822fdccce72eddefeb00ae0da98d24c654b4eea47839",
+      "unit": "psov3/pso/system/task/TObject"
+    },
+    {
+      "address": ".text:0x8022A7B4",
+      "begin": 5055,
+      "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
+      "end": 5350,
+      "file": "override/TObject_render_deferred_nodes.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/task/TObject.cpp",
+      "symbol": "render_deferred_nodes__7TObjectFv",
+      "text_sha256": "e3f3086dc8f019f91c048c0c3407c661797e6fb34508ca8fae40a7390ad674ac",
+      "unit": "psov3/pso/system/task/TObject"
+    },
+    {
+      "address": ".text:0x8022A87C",
+      "begin": 4517,
+      "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
+      "end": 4760,
+      "file": "override/TObject_render_nodes.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/task/TObject.cpp",
+      "symbol": "render_nodes__7TObjectFv",
+      "text_sha256": "9eb84272be7d616832f037b0c7f7fe8f6bcb2bbf83a1e86fef1c3f47e9354cf5",
+      "unit": "psov3/pso/system/task/TObject"
+    },
+    {
+      "address": ".text:0x8022A81C",
+      "begin": 4762,
+      "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
+      "end": 5053,
+      "file": "override/TObject_render_shadows_for_each_node.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/task/TObject.cpp",
+      "symbol": "render_shadows_for_each_node__7TObjectFv",
+      "text_sha256": "664a4f550a7f4dac031fd639925c6b386fae1b4633cf9ce292bd9de93b548359",
+      "unit": "psov3/pso/system/task/TObject"
+    },
+    {
       "address": ".text:0x801F8694",
       "begin": 12462,
       "blob": "cf7efc8ecb8efd3eeab176e0c9b836677288d888",

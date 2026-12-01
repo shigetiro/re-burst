@@ -2,7 +2,8 @@
 // through the game's own light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own
 // GXInitLightSpot and GXInitLightDistAttn, load_gx_light_slot, and apply_scene_fog with the scene's fog setters. The
 // lights a draw takes are read back from the present's resolved frame. Each check runs in a process of its own, as the
-// seams' state lives for the program: light_world_space, light_spot_attn_kept and fog_from_scene (preburst_*).
+// seams' state lives for the program: light_world_space, light_object_owners, light_spot_attn_kept and
+// fog_from_scene (preburst_*).
 #include "types.h"
 #include "pso/object/TSceneDirectionalLight.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
@@ -226,6 +227,56 @@ int preburst_check_light_world_space() {
     preburst_lights_get_counts(&counts);
     CHECK(counts.lights == 5 && counts.refused == 0);
     return finish("light_world_space");
+}
+
+// A light is the game's object's that takes it (seam/objects.cpp): two objects each place a point light in slot 1 and
+// take it; the next tick the other takes its own first, each light moved 1 along x. Halfway between the ticks each
+// light lies halfway along its own way, none snapped.
+int preburst_check_light_object_owners() {
+    if (!start())
+        return 1;
+    look(0.0f, 10.0f, 50.0f);
+    static char one, two;
+    const auto take = [](const void* object, float x, sl_light lights[8]) {
+        const Vec point = {x, 0.0f, 0.0f};
+        Vec in_eye;
+        PSMTXMultVec(camera_matrix, &point, &in_eye);
+        GXInitLightPos(&gx_light_objects[1], in_eye.x, in_eye.y, in_eye.z);
+        GXInitLightColor(&gx_light_objects[1], GXColor{255, 255, 255, 255});
+        load_gx_light_slot(1);
+        preburst_object_begin(object);
+        const uint32_t n = draw(2, lights);
+        preburst_object_end();
+        return n;
+    };
+    sl_light a[8], b[8];
+    CHECK(take(&one, 0.0f, a) == 2 && take(&two, 100.0f, b) == 2);
+    CHECK(a[1].id != 0 && b[1].id != 0 && a[1].id != b[1].id);
+    sl_resolved_frame r;
+    if (!end_frame(r))
+        return finish("light_object_owners");
+    CHECK(r.light_count == 2);
+
+    CHECK(take(&two, 101.0f, b) == 2 && take(&one, 1.0f, a) == 2);
+    preburst_frame_end();
+    r = sl_resolved_frame{};
+    CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+    CHECK(r.light_count == 2);
+    const sl_light* taken[2] = {&a[1], &b[1]};
+    const float want[2] = {0.5f, 100.5f};
+    for (int i = 0; i < 2; i++) {
+        const uint32_t n = sl_frame_number(taken[i]->id);
+        CHECK(n != 0 && n <= r.light_count);
+        if (n == 0 || n > r.light_count)
+            continue;
+        const uint32_t x = sl_frame_number(r.lights[n - 1].xform.id);
+        CHECK(x != 0 && x <= r.xform_count);
+        if (x == 0 || x > r.xform_count)
+            continue;
+        CHECK(r.snaps[x - 1] == SL_SNAP_NONE && r.xform_history[x - 1] == 1);
+        CHECK(near(r.xforms[x - 1].m[0][3], want[i], 1e-4f));
+    }
+    return finish("light_object_owners");
 }
 
 // The scene's light keeps the spot and distance attenuation of TSceneDirectionalLight::render's own GXInitLightSpot

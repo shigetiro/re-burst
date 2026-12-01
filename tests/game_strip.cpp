@@ -178,10 +178,8 @@ void draw_families() {
     draw_tri_fan_3d(&f, 4, 8 | 4);
 }
 
-// Draws each trail by draw_trail_strip from this one call site: a draw's caller is the code it returns to, which is
-// draw_trail_strip's own or, where the compiler inlines the override into it, the code draw_trail_strip returns to.
-// The ids test so sees the same callers in every frame under each compiler.
-[[gnu::noinline]] void draw_trails(std::initializer_list<TrailStripVertex*> list) {
+// Draws each trail by draw_trail_strip.
+void draw_trails(std::initializer_list<TrailStripVertex*> list) {
     for (TrailStripVertex* v : list)
         draw_trail_strip(v, 5, 1);
 }
@@ -286,10 +284,11 @@ int preburst_check_strip_two_stages() {
     return finish("strip_two_stages");
 }
 
-// The ids: one a draw, by family, caller and object, with a count of the same draws in the frame. Two trails in the
-// console's memory, one drawn twice, and one on the host's stack, each draw's id distinct; the same draws next frame
-// keep their ids and blend from the last frame's meshes; drawn in another order, each keeps its object's id; the same
-// vertices through another caller take another id.
+// The ids: one a draw, by the game's object that draws it, family and vertices, with a count of the same draws in the
+// frame. Two trails in the console's memory, one drawn twice, and one on the host's stack, each draw's id distinct; the
+// same draws next frame keep their ids and blend from the last frame's meshes; drawn in another order, each keeps its
+// vertices' id; the same vertices drawn by two of the game's objects (seam/objects.cpp) take an id each, which each
+// keeps when the objects draw in the other order.
 int preburst_check_strip_ids_stable() {
     if (sl_dolphin_os_memory_create(0x100000u, nullptr) != SL_OK) {
         CHECK(!"sl_dolphin_os_memory_create");
@@ -336,21 +335,40 @@ int preburst_check_strip_ids_stable() {
         CHECK(moved[2] == first[2]);
     }
 
-    // a's vertices drawn by the test's own call, not draw_trail_strip's: another id; through draw_trail_strip again,
-    // its first id.
+    // a's vertices drawn by two objects, each with an id of its own and none of the draws outside them; the objects
+    // drawn in the other order, each keeps its id.
+    const void* one = base + 0x20000;
+    const void* two = base + 0x20100;
     scene();
-    setup_world_color_draw(1);
-    draw_untextured_trail_strip(a, 5);
+    preburst_object_begin(one);
     draw_trails({a});
+    preburst_object_end();
+    preburst_object_begin(two);
+    draw_trails({a});
+    preburst_object_end();
     end_frame();
-    const std::vector<uint64_t> callers = frame_ids();
-    CHECK(callers.size() == 2);
-    if (first.size() == 4 && callers.size() == 2) {
-        CHECK(callers[0] != first[0]);
-        CHECK(callers[1] == first[0]);
+    const std::vector<uint64_t> owned = frame_ids();
+    scene();
+    preburst_object_begin(two);
+    draw_trails({a});
+    preburst_object_end();
+    preburst_object_begin(one);
+    draw_trails({a});
+    preburst_object_end();
+    r = end_frame(0.5f);
+    const std::vector<uint64_t> swapped = frame_ids();
+    CHECK(owned.size() == 2 && swapped.size() == 2);
+    if (first.size() == 4 && owned.size() == 2 && swapped.size() == 2) {
+        CHECK(owned[0] != owned[1]);
+        CHECK(owned[0] != first[0] && owned[1] != first[0]);
+        CHECK(swapped[0] == owned[1]);
+        CHECK(swapped[1] == owned[0]);
     }
+    CHECK(r.frame_mesh_count == 2);
+    for (uint32_t i = 0; i < r.frame_mesh_count; i++)
+        CHECK(r.frame_mesh_snaps[i] == SL_SNAP_NONE);
     const preburst_strip_counts c = counts();
-    CHECK(c.trail == 13 && c.dropped == 0 && c.refused == 0);
+    CHECK(c.trail == 15 && c.dropped == 0 && c.refused == 0);
     const int result = finish("strip_ids_stable");
     sl_dolphin_os_memory_destroy();
     return result;

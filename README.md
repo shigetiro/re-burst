@@ -240,6 +240,10 @@ The keyboard is controller 1, and each gamepad takes the next free one. On the k
 I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.
 F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen.
 
+The game draws one frame a tick, 30 a second at its usual interval. A display faster than that shows frames between two
+ticks, each of the game's objects blended between where it was at the two, with its own draws, whatever order the game
+drew in ([docs/architecture.md](docs/architecture.md), The game's objects).
+
 The window shows the SEGA and Sonic Team logos, the middleware's logos, and on the first run, while the card in slot
 A is new, the trial's agreement and the time set: press the Up arrow, then Space, to agree, and Space takes the time
 set's first entry. The game then formats the card, keeps it with your saves as `card-a`, and goes on to the title,

@@ -6,7 +6,9 @@
 // position to, its stored direction along its transform's z axis, so core, which takes both through the draw's view
 // again, lights the draw as GX does. The frame's lights are kept for the draws after them: a light that holds through
 // the frame is one light of the frame, and a light changed between draws is one for each of its values, each in the
-// draws that took it. The fog is GX's registers' as GXSetFog and GXSetFogRangeAdj last set them, as core's.
+// draws that took it. A light's id is the game's object's that takes it first (seam/objects.cpp), so it pairs with
+// the light the same object took in the last frame, whatever the frame drew before it. The fog is GX's registers' as
+// GXSetFog and GXSetFogRangeAdj last set them, as core's.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -15,8 +17,9 @@
 
 #include <string.h>
 
-// The lights' transforms' owner, an integer, so that their ids, and so the frames' hashes, are the same from run to
-// run.
+// The lights' transforms' key, an integer, so that their ids, and so the frames' hashes, are the same from run to run:
+// with the slot in its low 3 bits, the key of a light's id in the game's object that takes it first
+// (preburst_object_draw_id).
 #define LIGHTS_OWNER 0x6C69676874ull // "light"
 
 // The frame's lights so far, by their values and views, which the draws after them take again (preburst_lights_record).
@@ -34,7 +37,6 @@ static struct {
     uint32_t slot_changes[8]; // each slot's changes and view when a draw last took it, and the light it was
     sl_mat34 slot_view[8];
     sl_light slot_light[8];
-    uint32_t ordinals[8]; // each slot's lights made this frame, which number their transforms
 } frame_lights;
 static preburst_lights_counts counts;
 
@@ -85,10 +87,11 @@ static sl_light make_light(sl_frame* frame, uint32_t slot, const preburst_gx_lig
             world.m[i][2] = r[0] * value->direction[0] + r[1] * value->direction[1] + r[2] * value->direction[2];
             world.m[i][3] = r[0] * value->position[0] + r[1] * value->position[1] + r[2] * value->position[2] + r[3];
         }
-        // Its transform blends element by element, as a direction and a place do, and is numbered by its slot and
-        // the slot's lights before it this frame.
-        const uint32_t ordinal = slot | (frame_lights.ordinals[slot]++ & 0x1FFFFFu) << 3;
-        const sl_xform xform = sl_xform_set(frame, SL_ID(LIGHTS_OWNER, ordinal), &world, SL_XFORM_LERP);
+        // Its transform blends element by element, as a direction and a place do. Its id is the game's object's that
+        // takes it first, with its slot and a count of that object's lights of the slot this frame, so it pairs with
+        // the light the same object took the frame before whatever the frame drew before it.
+        const uint64_t id = preburst_object_draw_id(LIGHTS_OWNER << 3 | slot);
+        const sl_xform xform = sl_xform_set(frame, id, &world, SL_XFORM_LERP);
         if (xform.id != 0) {
             sl_light_desc desc = {SL_SIZE(sl_light_desc)};
             desc.xform = xform;

@@ -9,8 +9,9 @@
 // and the game's flags. A node's callback that draws another tree opens a draw over the open one: the open draws are a
 // stack, and the inner draw is recorded first, when it closes.
 //
-// The draws' ids are the binding's owner (preburst_models_owner) with a count of its draws in the frame, so the same
-// scene draws with the same ids from frame to frame, and a second draw of a tree in a frame has one of its own.
+// The draws' ids are the game's object that draws them with the binding's owner (preburst_models_owner) and a count of
+// the pair's draws in the frame (seam/objects.cpp, preburst_object_draw_id), so each object draws its trees with the
+// same ids from frame to frame whatever the frame drew before it, and a second draw of a tree has one of its own.
 //
 // A tree the game blends draws its morph at the blend's weights (preburst_models_shape, step 17g), and a tree with a
 // model the game writes draws with the values written (preburst_models_tree_values): the scrolls' sums as the kit's
@@ -41,7 +42,6 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -105,7 +105,6 @@ struct Open {
 std::vector<Open> stack;
 uint32_t depth;
 sl_ninja_draw* draw;
-std::unordered_map<uint64_t, uint32_t> ordinals; // each owner's draws in the frame
 std::map<std::pair<uintptr_t, int32_t>, sl_mat34> poses;
 std::vector<sl_ninja_draw_texture> textures;
 std::vector<uint64_t> frame_ids, last_ids; // the kit calls' ids in this frame and the last, in their order
@@ -222,7 +221,7 @@ void record(Open& o) {
         desc.and_mask = seg.state.and_mask;
         desc.or_mask = seg.state.or_mask;
         desc.start = carried;
-        desc.id = sl_id_make(owner, ordinals[owner]++);
+        desc.id = preburst_object_draw_id(owner);
         desc.drawn_nodes = seg.drawn.data();
         desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;
@@ -419,7 +418,6 @@ extern "C" void preburst_chunk_close(void) {
 extern "C" void preburst_chunk_frame_end(void) {
     const HostScope scope;
     sl_ninja_draw_advance(draw);
-    ordinals.clear();
     carried = first_state;
     ginja_frame_end();
     last_ids.swap(frame_ids);
@@ -715,7 +713,7 @@ void record_ginja(Open& o) {
         desc.flags = seg.state.render_flags & ginja_known_flags;
         desc.ginja_flags = (seg.state.ginja_flags & SL_NINJA_GINJA_SHADOW) | (o.queued ? SL_NINJA_GINJA_QUEUED : 0u);
         desc.blend_override = static_cast<uint16_t>(seg.state.blend_override);
-        desc.id = sl_id_make(owner, ordinals[owner]++);
+        desc.id = preburst_object_draw_id(owner);
         desc.drawn_nodes = seg.drawn.data();
         desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;

@@ -103,7 +103,7 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
-            seam/lights.c seam/strip.cpp seam/pool_marks.c)
+            seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 
@@ -525,8 +525,8 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), each check in a
 # process of its own; preburst_strip_hash runs its check twice for the same frame hash (tests/strip_hash_test.cmake).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
-# (tests/game_lights.cpp, preburst_light_world_space, preburst_light_spot_attn_kept and preburst_fog_from_scene),
-# each in a process of its own.
+# (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
+# preburst_fog_from_scene), each in a process of its own.
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -559,14 +559,14 @@ add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
-foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable no_cpu_vertices shape_blend
-                       written_values)
+foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
+                       shape_blend written_values)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
 foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable lights_fog radar_view written_values)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
-foreach(check IN ITEMS light_world_space light_spot_attn_kept fog_from_scene)
+foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept fog_from_scene)
     add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
 foreach(check IN ITEMS families two_stages ids_stable)

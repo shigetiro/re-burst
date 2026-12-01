@@ -13,8 +13,7 @@ void draw_untextured_trail_strip(TrailStripVertex *vertices, int count) {
     preburst_screen_vertex *out;
     v = vertices;
     n = (s32)count;
-    out = preburst_strip_begin(PREBURST_STRIP_TRAIL, __builtin_return_address(0), vertices, GX_TRIANGLESTRIP,
-                               n > 0 ? (u32)n : 0, 0);
+    out = preburst_strip_begin(PREBURST_STRIP_TRAIL, vertices, GX_TRIANGLESTRIP, n > 0 ? (u32)n : 0, 0);
     for (; out != NULL && n != 0; n--) {
         c = v->color;
         preburst_screen_put(out, v->x, v->y, v->z, ((c & 0xFFFFFF) << 8) | ((c & 0xFF000000) >> 24), 0.0f, 0.0f);
