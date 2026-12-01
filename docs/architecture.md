@@ -978,8 +978,9 @@ a unit that files of two classes held would be two entries at one path, which so
 it; on the disc no unit is (`preburst_model_classes`). A model converter's entry
 version mixes in the store's version and `sl_ninja_compile_version()` (`model_entry_version`), so either change
 compiles again. A compile that fails is printed in the import's summary with its recipe's counts. It does not fail
-the import. On the disc, the 1,956 distinct units come to 534,300,252 bytes of entries, 316,418,876 of them the 94
-units of the scenes with gaps (The scenes' gaps, below). The cold import, its pass included, took about 46 s, 19 s of
+the import. On the disc, the 1,956 distinct units come to 549,398,160 bytes of entries at the kit's compile version
+4; at version 3 they came to 534,300,252, 316,418,876 of them the 94 units of the scenes with gaps (The scenes'
+gaps, below). The cold import, its pass included, took about 46 s, 19 s of
 it on the CPU and the rest waiting on the disk, when it was timed at step 16d, before those scenes were converted.
 
 The class table (`importer/rules.cpp`, step 17f) is the classes of the models each file holds, as the rules, ordered,
