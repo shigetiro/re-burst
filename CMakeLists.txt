@@ -123,13 +123,14 @@ target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk
 target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
-# (seam/player.cpp), the floor the game stands on and a test's start floor (seam/floor.cpp), and the textures of the
-# game's lists the chunk draws take (seam/texlist.cpp). They read the game's data, so they link only with the game.
-add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp)
+# (seam/player.cpp), the floor the game stands on and a test's start floor (seam/floor.cpp), the textures of the
+# game's lists the chunk draws take (seam/texlist.cpp), and the boot's logos a press ends, read from the game's
+# controllers under port.skip_logos (seam/logos.cpp). They read the game's data, so they link only with the game.
+add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
-target_link_libraries(preburst_players PRIVATE sonar::legacy)
+target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
 # mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
@@ -161,6 +162,15 @@ add_test(NAME preburst_boot
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_test.cmake")
 set_tests_properties(preburst_boot PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_boot: skipped, " TIMEOUT 1800)
+# The boot's logos (seam/logos.cpp): preburst_port --headless three times to the same tick, the console's boot with
+# tests/boot_input.txt's presses; with a press at each logo and port.skip_logos off (tests/logos_off_input.txt), which
+# must be the same run; and with it on (tests/logos_input.txt), which must reach the title, and the opening movie it
+# then plays, sooner (tests/logos_test.cmake).
+add_test(NAME preburst_logos
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/tests" -DTICKS=1920
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/logos_test.cmake")
+set_tests_properties(preburst_logos PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_logos: skipped, " TIMEOUT 900)
 # The calendar: preburst_port --headless once, answering YES to the time set's first message with
 # tests/calendar_input.txt's presses, which returns to the console's menu: the program ends cleanly, once, and does not
 # launch the game again into the same message (tests/calendar_test.cmake).

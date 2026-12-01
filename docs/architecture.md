@@ -394,6 +394,17 @@ The seams the adapter's run reaches, through overrides:
   message into Pioneer 2, phase 14 from frame 3308, and walks there from frame 7500; `preburst_city` checks it. By hand:
   `SDL_VIDEO_DRIVER=offscreen build/preburst_port --package preburst.pkg --headless --ticks 9000 --input-script
   tests/city_input.txt --check-texels`, whose line ends in the phases `1 10 3 5 6 14`.
+- **The boot's logos**, `seam/logos.cpp`. `TLogo` shows every logo of the boot in turn, SEGA's, Sonic Team's and the
+  middleware's (Sofdec, ADX and Dolby), each a screen that fades in for 32 frames, holds for 61, counted in its own
+  `run_task`, and fades out for 32. Its override (`override/TLogo_run_task.cpp`, a change) asks `preburst_logo_skip`
+  each frame, before the screen runs: with the port's setting `port.skip_logos` on, the default, a press of Start or A
+  on any controller, or the keyboard's confirm key, ends the screen at once. While it holds, its count is put at its
+  end, so it fades out by its own code; while it fades in, its fade-in is put away and the screen's fade-out, with the
+  screen's own callback, starts from the fade-in's level. The fade-out is the console's, 8 levels a frame, and the game
+  goes on by its own steps; a file read the game queued holds the press until it is done. Off, each logo holds its full
+  time, as on the console. The overlay's page for the game has the setting; `--set port.skip_logos=false`, or a device
+  script's step `0 set port.skip_logos=false`, turns it off for a run. `preburst_logos` checks it
+  (`tests/logos_test.cmake`).
 - **The players**, `seam/player.cpp`. Where the game's player in slot 0 of `player_slot_table` stands, read through the
   game's headers for the run's `preburst_player` line, which `preburst_city` reads to see the walk move the player;
   and, for the `preburst_items` line, the floor, the player's HP, TP, level, experience and meseta and its inventory's
@@ -520,7 +531,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 294 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 295 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -553,6 +564,7 @@ kind; by cause they are:
 | 5 | One-offs: an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
 | 6 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render` and `CameraDistanceFade::update_visibility`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
+| 1 `change` | The boot's logo sequence, `TLogo::run_task`, whose logos a press of Start or A ends under the setting `port.skip_logos` (The boot's logos above) | Nothing: it is the port's change of behavior, kept while the setting is |
 
 Shadowed headers are there for a layout or a type as well: `pso/ui/charcreate/CharacterLoadBuffer.h` and
 `pso/item/TItemLoad.h`, which pso-decomp names each slot's size in once, set the sizes for the host. The character

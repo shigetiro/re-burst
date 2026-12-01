@@ -863,6 +863,18 @@ uint32_t preburst_phases(int32_t* phases, uint32_t capacity);
 // reset fails. The game's thread.
 void preburst_game_run(void);
 
+// --- The boot's logos (seam/logos.cpp) ----------------------------------------------------------------------------
+
+// Registers port.skip_logos, on by default: Start or A ends the boot's logo showing (preburst_logo_skip). Returns
+// sl_settings_register's result. The main thread, before os starts.
+int32_t preburst_logo_skip_register(void);
+// For TLogo's run_task, each frame of a logo screen's (TAdSEGAlogo, TAdSoniclogo, TAdADXlogo), before the screen runs,
+// with the screen's `stage`, its state: 0 while it fades in, 1 while it holds, 2 while it fades out. 1 when the screen
+// is to end now, fading out from the level it shows, because Start or A on any controller, or the game's keyboard's
+// confirm key, was pressed while it fades in or holds and no file read the game queued is left. 0 otherwise, and
+// always with port.skip_logos off or not registered. The game's thread.
+int32_t preburst_logo_skip(int32_t stage);
+
 // --- The players (seam/player.cpp) --------------------------------------------------------------------------------
 
 // The position of player_slot_table[slot], the game's player in that slot, as x, y and z in `xyz`: 1, or 0 when the

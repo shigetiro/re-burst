@@ -1,0 +1,17 @@
+# The boot with logos_input.txt's presses at the logos and port.skip_logos off (tests/logos_test.cmake): each logo
+# holds its full time, as on the console, so the presses that answer the agreement and the time set are
+# boot_input.txt's, and the run must be boot_input.txt's to the frame.
+0 set port.skip_logos=false
+0 0 add gamepad
+280 0 press start
+290 0 release start
+420 0 press south
+430 0 release south
+510 0 press start
+520 0 release start
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south

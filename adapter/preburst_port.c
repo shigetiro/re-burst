@@ -987,8 +987,8 @@ static int check_assignments(void) {
 }
 
 // A window's overlay, after the window's, audio's and input's binds: sonarlib's pages and a page for the game, with
-// the controls as input's GameCube profile binds them by default, and the files' host paths. Returns 0, or main's exit
-// code.
+// the controls as input's GameCube profile binds them by default, the port's setting and the files' host paths. Returns
+// 0, or main's exit code.
 static int start_overlay(void) {
     static char settings_line[sizeof settings_path + 32];
     static char user_line[sizeof user_path + 32];
@@ -1012,6 +1012,10 @@ static int start_overlay(void) {
     items[count++].text = "F1: shows or hides this overlay.";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "F11 or Alt+Enter: switches between a window and fullscreen.";
+    items[count].type = SL_UI_ITEM_SECTION;
+    items[count++].text = "Boot";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.skip_logos";
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Files";
     items[count].type = SL_UI_ITEM_TEXT;
@@ -1354,6 +1358,11 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    // The port's setting, port.skip_logos (seam/logos.cpp), with the settings file's value or a --set over it, before a
+    // device script, whose set steps may name it, and before a replay puts the recorded settings in effect.
+    result = (sl_result)preburst_logo_skip_register();
+    if (result != SL_OK)
+        return failed("sl_settings_register", result);
     {
         // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
         // gamepad on the first free one, as the window's pump reports them. Headless, no device connects but a device

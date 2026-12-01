@@ -881,6 +881,19 @@
       "unit": "psov3/pso/network/TLobby"
     },
     {
+      "address": ".text:0x8013F294",
+      "begin": 4393,
+      "blob": "a90e8bb2d12477e92145c2fd4e64f3a9725f9681",
+      "end": 6067,
+      "file": "override/TLogo_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/TLogo.cpp",
+      "symbol": "run_task__5TLogoFv",
+      "text_sha256": "aadfe106bff364c1d8bc1ebd86b56df994d5316510c16d62bbb7c97350805e22",
+      "unit": "psov3/pso/ui/TLogo"
+    },
+    {
       "address": ".text:0x8013B524",
       "begin": 40931,
       "blob": "72e96adca2a072cd82d15b50a9ff92c8dc4f8837",

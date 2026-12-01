@@ -1,0 +1,19 @@
+# The boot with each logo ended by a press (tests/logos_test.cmake): Start while SEGA's logo fades in, A while Sonic
+# Team's holds and Start while the middleware's fades in. A logo pressed in its fade-in fades out at once from the level
+# it reached, by the console's fade-out, and one pressed in its hold fades out from there; none holds out its 61 frames.
+# The agreement so comes 464 retraces sooner than in boot_input.txt, a frame every two retraces; the presses that
+# answer it and the time set are boot_input.txt's, 464 retraces sooner, which come before the agreement opens unless the
+# two logos pressed in their fade-ins ended there.
+0 0 add gamepad
+280 0 press start
+290 0 release start
+420 0 press south
+430 0 release south
+510 0 press start
+520 0 release start
+736 0 press dpad-up
+746 0 release dpad-up
+776 0 press south
+786 0 release south
+856 0 press south
+866 0 release south

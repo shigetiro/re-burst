@@ -251,17 +251,19 @@ The game draws one frame a tick, 30 a second at its usual interval. A display fa
 ticks, each of the game's objects blended between where it was at the two, with its own draws, whatever order the game
 drew in ([docs/architecture.md](docs/architecture.md), The game's objects).
 
-The window shows the SEGA and Sonic Team logos, the middleware's logos, and on the first run, while the card in slot
-A is new, the trial's agreement and the time set: press the Up arrow, then Space, to agree, and Space takes the time
-set's first entry. The game then formats the card, keeps it with your saves as `card-a`, and goes on to the title,
-its background, rings, logo and PRESS START. Left to wait, the title plays its opening movie, which ends at once until
-step 19 reads the game's movies, and goes back to the logos. `tests/boot_input.txt` times each press as the boot test
-makes them. Past the title, Start, OFFLINE GAME and SINGLE MODE lead to the character select, and an empty slot to the
-character maker, whose classes, pages and soft keyboard show, and whose confirmation saves the character to the card
-and opens the episode select; `tests/menus_input.txt` times each press as the maker's test makes them. The episode
-select leads to the principal's opening message and then Pioneer 2, where the status window shows at the top left;
-`tests/city_input.txt` times each press, and the walk, as the town's test makes them. The characters and the town
-themselves, and the game's other GX calls no seam takes, wait for step 17.
+The window shows the SEGA and Sonic Team logos, the middleware's logos (Sofdec, ADX and Dolby), and on the first run,
+while the card in slot A is new, the trial's agreement and the time set. Start or A ends the logo showing at once, even
+while it fades in: it fades out from where it is, and the next comes; the setting `port.skip_logos`, on the overlay's
+page for the game, turns that off, so each logo shows its full time, as on the console. At the agreement, press the Up
+arrow, then Space, to agree, and Space takes the time set's first entry. The game then formats the card, keeps it with
+your saves as `card-a`, and goes on to the title, its background, rings, logo and PRESS START. Left to wait, the title
+plays its opening movie, which ends at once until step 19 reads the game's movies, and goes back to the logos.
+`tests/boot_input.txt` times each press as the boot test makes them. Past the title, Start, OFFLINE GAME and SINGLE MODE
+lead to the character select, and an empty slot to the character maker, whose classes, pages and soft keyboard show, and
+whose confirmation saves the character to the card and opens the episode select; `tests/menus_input.txt` times each
+press as the maker's test makes them. The episode select leads to the principal's opening message and then Pioneer 2,
+where the status window shows at the top left; `tests/city_input.txt` times each press, and the walk, as the town's test
+makes them. The characters and the town themselves, and the game's other GX calls no seam takes, wait for step 17.
 
 When the game stops or crashes, the window's log and a crash report are in `logs/` under your user directory, which
 the overlay's page names (on Linux `~/.local/share/sonarlib/preburst/logs/`), the last five of each kept:
