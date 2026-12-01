@@ -124,9 +124,11 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
 # (seam/player.cpp), the floor the game stands on and a test's start floor (seam/floor.cpp), the textures of the
-# game's lists the chunk draws take (seam/texlist.cpp), and the boot's logos a press ends, read from the game's
-# controllers under port.skip_logos (seam/logos.cpp). They read the game's data, so they link only with the game.
-add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp)
+# game's lists the chunk draws take (seam/texlist.cpp), the boot's logos a press ends, read from the game's
+# controllers under port.skip_logos (seam/logos.cpp), and the game's draw state the draw distance's runs keep and put
+# back (seam/draw_state.cpp). They read the game's data, so they link only with the game.
+add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
+            seam/draw_state.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)

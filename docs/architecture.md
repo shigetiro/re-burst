@@ -510,25 +510,29 @@ The seams the adapter's run reaches, through overrides:
   no id, so the object's draws keep the ids of its one drawn run, The game's objects above), so the game keeps what
   its own render writes. The drawing's bytes of the block are kept for the frame's deferred pass. An
   object the game alone would draw the same is drawn once. `THeap`'s alloc and free tell the seam of each block.
-  What a render writes outside its block and rand is not put back, and a render that takes or frees a block while it
-  draws for the drawing keeps the drawing's state, which the log says once.
+  The game's draw state is put back with them (`seam/draw_state.cpp`): what the Ginja and chunk model draws read, the
+  render flags, polygon masks, material colour, alpha compare reference and unlit flag, and the copies a render keeps
+  of them (`pso/render/model_render_state.h`, `render_util.h`, `MaterialAlphaCompare.h`, `RenderSbssGlobals.h`). A
+  render sets them for the draws after it and they carry from one object to the next, so an object the game hides,
+  drawn for the drawing alone, would otherwise hand the next object's render its own colour, which `TObjPlayer` keeps
+  in its block (`RenderMaterialState::save`). State whose setters write GX's as well, as the depth and alpha settings
+  (`depth_buffer_settings`) do, stays as the drawing set it, with GX's own. What a render writes elsewhere outside its
+  block is not put back, and a render that takes or frees a block while it draws for the drawing keeps the drawing's
+  state, which the log says once.
 
   The proof is a replay's state: `--state-hashes <file>` writes, at each tick, a hash of every live block of the
-  game's pools, their sizes and bytes in address order, and of rand's state (sonarlib's `sonar/dev/state.h`). The
-  host's pointers are left out as values (a pointer into a block counts as that block's rank and offset, any other
-  word in the host's pointer ranges as one mark), as they move with what the drawing allocates. Two runs of the same
-  presses, one with the setting and one without, both under `setarch -R`, must write the same file (and so must one
-  with `--set sonar.video.widescreen=true` and one with `=false`, at a 16:9 `--display` on the GPU, the null sink
-  widening nothing):
+  game's pools, their sizes and bytes in address order, of rand's state and of the draw state (sonarlib's
+  `sonar/dev/state.h`). The host's pointers are left out as values (a pointer into a block counts as that block's
+  rank and offset, any other word in the host's pointer ranges as one mark), as they move with what the drawing
+  allocates. Two runs of the same presses, one with the setting and one without, both under `setarch -R`, must write
+  the same file (and so must one with `--set sonar.video.widescreen=true` and one with `=false`, at a 16:9 `--display`
+  on the GPU, the null sink widening nothing):
   `setarch -R build/preburst_port --package preburst.pkg --headless --ticks 14600 --input-script
   tests/forest_fight_input.txt --goldens <scenes> <dir> --display 640x480 --set sonar.video.draw_distance=far_plane
   --state-hashes far.txt`, and the same without the `--set` into `game.txt`. Two runs at `game` differ as well in
   the few ticks a file load's block lives that holds bytes the game does not write the same each run (Forest 1, about
   tick 3530), and from the first item on, at every tick, when the pools landed apart, as they do in some runs (64 MB):
-  an item's amount is kept xor the low 32 bits of its own address (`TItemObject::encoded_amount`). With the setting
-  they differ too where the player's body draw saves Ninja's constant material colour as the draw before it left it
-  (`RenderMaterialState::save` into `TObjPlayer::render_material_state.color`, which only its `restore` reads) and a
-  newly drawn object drew last (Forest 1, ticks 12026 to 12029). Not hooked yet:
+  an item's amount is kept xor the low 32 bits of its own address (`TItemObject::encoded_amount`). Not hooked yet:
   the ambient particle sources and pods the game spawns and updates by distance in their `run_task`
   (`spawn_decorations_in_range`, `TObjParticle::run_task`, `TParticleCtrl::run_task`), which decide what updates, not
   only what draws. Parts a parent draws itself, the near hides (the

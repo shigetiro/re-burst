@@ -3,17 +3,19 @@
 // update_object_view_visibility and classify_actor_view_detail, and is_point_on_screen for a point outside the object
 // drawn, as a mag asks at its owner's centre. An object of a pool block (preburst_distance_block, as THeap's alloc
 // tells it) beside the game's 4:3 screen, inside the side a 16:9 display adds, is drawn while the display is wider and
-// hidden at the game's 4:3, and the game keeps its own result in both: its block's bytes and rand's state are the
-// game's after the draw, and only the drawing's bytes, which the frame's later passes read (preburst_distance_drawn),
-// hold the widened answer. Beyond the added side the object is hidden at either width, and drawn once. The game's
-// projection is 60 degrees high at 4:3 on a 640 x 480 viewport, the camera at the origin looking down -z, so a point
-// x across and 100 deep lies at screen x 320 + 4.157x; the widening is set as the display would give it
-// (preburst_distance_set_widening), the null sink widening nothing (preburst_distance_edges).
+// hidden at the game's 4:3, and the game keeps its own result in both: its block's bytes, rand's state and the game's
+// draw state (the material colour its draw sets for the next) are the game's after the draw, and only the drawing's
+// bytes, which the frame's later passes read (preburst_distance_drawn), hold the widened answer. Beyond the added side
+// the object is hidden at either width, and drawn once. The game's projection is 60 degrees high at 4:3 on a 640 x 480
+// viewport, the camera at the origin looking down -z, so a point x across and 100 deep lies at screen x 320 + 4.157x;
+// the widening is set as the display would give it (preburst_distance_set_widening), the null sink widening nothing
+// (preburst_distance_edges).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/item/TItem.h"
 #include "pso/object/base/TObjBase.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/model_render_state.h"
 #include "pso/system/task/TMainTask.h"
 #include <dolphin/gx.h>
 
@@ -48,8 +50,8 @@ int renders; // the game's renders of the probes, muted or not
 Vec point;   // the point is_point_on_screen is asked for, outside every block
 
 // One of the game's objects whose render asks one of the game's tests whether it is in view, and draws when it is.
-// What it counts lies outside its block, which the seam puts back. A render that draws advances rand, which the seam
-// puts back as well.
+// What it counts lies outside its block, which the seam puts back. A render that draws advances rand and sets the
+// material colour for the next draw, as the game's draws do, which the seam puts back as well.
 struct Probe : TObjBase {
     Test test;
     Probe(Test t, float x) : TObjBase(nullptr), test(t) {
@@ -66,6 +68,8 @@ struct Probe : TObjBase {
         case Test::detail: shown = classify_actor_view_detail(50.0f, 400.0f, 1.0f); break;
         case Test::point: shown = is_point_on_screen(&point, 400.0f, 1.0f); break;
         }
+        if (shown != 0)
+            model_material_color.a += 1.0f;
         if (shown != 0 && !preburst_distance_muted()) {
             ++drawn;
             ++*preburst_rand_state();
@@ -114,7 +118,7 @@ struct Result {
     int renders; // the game's renders, muted or not
     s16 kept;    // the visibility the game keeps
     s16 later;   // the visibility the frame's later passes read
-    bool same;   // the block's bytes and rand's state as the game's own render leaves them
+    bool same;   // the block's bytes, rand's state and the draw state as the game's own render leaves them
 };
 
 // A frame of the probe drawn at x by `test` with the display's widening, as the game's walk draws it.
@@ -126,11 +130,14 @@ Result frame(Test test, float x, float widening) {
     preburst_distance_frame();
     preburst_distance_set_widening(1.0f);
     const unsigned long rand_before = *preburst_rand_state();
+    const NJS_ARGB color_before = model_material_color;
     probe->render();
     unsigned char game[sizeof block];
     std::memcpy(game, block, sizeof block);
     const unsigned long rand_game = *preburst_rand_state();
+    const NJS_ARGB color_game = model_material_color;
     *preburst_rand_state() = rand_before;
+    model_material_color = color_before;
 
     // The walk's render through the seam, at the widening asked.
     probe = ::new (static_cast<void*>(block)) Probe(test, x);
@@ -144,8 +151,10 @@ Result frame(Test test, float x, float widening) {
     r.renders = renders;
     r.kept = probe->visibility;
     preburst_distance_drawn(probe, &probe->visibility, &r.later, sizeof r.later);
-    r.same = std::memcmp(game, block, sizeof block) == 0 && *preburst_rand_state() == rand_game;
+    r.same = std::memcmp(game, block, sizeof block) == 0 && *preburst_rand_state() == rand_game &&
+             std::memcmp(&model_material_color, &color_game, sizeof color_game) == 0;
     *preburst_rand_state() = rand_before;
+    model_material_color = color_before;
 
     preburst_distance_block(block, 0);
     probe->~Probe();

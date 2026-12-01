@@ -11,13 +11,16 @@
 // the next frame begins, when the game has updated the object again. An object the game alone would draw the same is
 // drawn once.
 //
-// What a render writes outside its own block, and the game's globals, are not put back: the run's state hashes
-// (--state-hashes, preburst_distance_state_add) hash every live pool block, its pointers left out, and rand's state,
-// so a replay with the setting and one without show whether the drawing wrote anything the game keeps there. A render
-// that takes or frees a pool block while it draws for the drawing cannot be undone: its drawing's bytes are kept, and
-// the log says so once. The seam's own containers take the host's heap (a host scope: the game's operator new takes
-// the game's heap on its thread, seam/heap.c) and are never destroyed, as a pool may free a block as the process
-// ends. The game's thread.
+// The game's draw state is put back with them (seam/draw_state.cpp): what the model draws read, such as the render
+// flags and the material colour, which a render sets for the draws after it and which carry from one object to the
+// next, so that an object the game hides, drawn for the drawing alone, leaves the next object's render what the game's
+// run leaves it. What a render writes elsewhere outside its own block is not put back: the run's state hashes
+// (--state-hashes, preburst_distance_state_add) hash every live pool block, its pointers left out, rand's state and the
+// draw state, so a replay with the setting and one without show whether the drawing wrote anything the game keeps
+// there. A render that takes or frees a pool block while it draws for the drawing cannot be undone: its drawing's bytes
+// are kept, and the log says so once. The seam's own containers take the host's heap (a host scope: the game's operator
+// new takes the game's heap on its thread, seam/heap.c) and are never destroyed, as a pool may free a block as the
+// process ends. The game's thread.
 #include "preburst_seam_internal.h"
 
 #include <sonar/alloc.h>
@@ -201,6 +204,7 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         diverged = false;
         broken = false;
         saved_rand = *preburst_rand_state();
+        preburst_draw_state_keep();
         logged.clear();
         saved.clear();
     }
@@ -234,6 +238,7 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         for (auto entry = logged.rbegin(); entry != logged.rend(); ++entry)
             std::memcpy(entry->block, saved.data() + entry->at, entry->size);
         *preburst_rand_state() = saved_rand;
+        preburst_draw_state_put_back();
         mode = Mode::game;
         ++muted;
         if (game)
@@ -296,5 +301,5 @@ void preburst_distance_drawn(const void* object, const void* member, void* out, 
 int preburst_distance_state_add(void) {
     const sl_state_desc pools = {"preburst_pools", nullptr, 0, hash_pools, nullptr};
     const sl_state_desc rand_state = {"preburst_rand", preburst_rand_state(), sizeof(unsigned long), nullptr, nullptr};
-    return sl_state_add(&pools) == SL_OK && sl_state_add(&rand_state) == SL_OK;
+    return sl_state_add(&pools) == SL_OK && sl_state_add(&rand_state) == SL_OK && preburst_draw_state_state_add() != 0;
 }

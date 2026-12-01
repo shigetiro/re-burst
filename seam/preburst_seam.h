@@ -1028,11 +1028,12 @@ void preburst_distance_frame(void);
 // at `block`, or with a size of 0 the block freed.
 void preburst_distance_block(const void* block, uintptr_t size);
 // Calls fn(object), the game's draw of an object, when `game` is nonzero, the game drawing it. With the setting on and
-// the object a pool block, the object is drawn for the drawing, its block and rand's state saved, with the hooks
-// below answering by the setting and `draw` saying whether the drawing draws it, a block the drawing changed earlier
-// in the frame drawn from the drawing's bytes; when the drawing differed from the game's, the block and rand's state
-// are put back and fn is called again where `game` is nonzero, its draws muted, so the game keeps what its own draw
-// writes. Calls inside a call are drawn the way it is.
+// the object a pool block, the object is drawn for the drawing, its block, rand's state and the game's draw state
+// (preburst_draw_state_keep) saved, with the hooks below answering by the setting and `draw` saying whether the
+// drawing draws it, a block the drawing changed earlier in the frame drawn from the drawing's bytes; when the drawing
+// differed from the game's, the block, rand's state and the draw state are put back and fn is called again where
+// `game` is nonzero, its draws muted, so the game keeps what its own draw writes. Calls inside a call are drawn the
+// way it is.
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*));
 // The setting's factor on a distance of the object whose bytes hold `member`, while it is drawn for the drawing, else
 // 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs, unless it puts back all it
@@ -1057,11 +1058,31 @@ int preburst_distance_muted(void);
 // drawing's bytes when it changed the block earlier in the frame, else the bytes there.
 void preburst_distance_drawn(const void* object, const void* member, void* out, uintptr_t size);
 // Adds the state hashes' entries of the game's pools, every live block's size and bytes with its pointers left out
-// (seam/distance.cpp, hash_pools), and of rand's state (sonar/dev/state.h), for --state-hashes: 1, or 0 when
-// sonarlib refused one. After sl_init.
+// (seam/distance.cpp, hash_pools), of rand's state and of the game's draw state (preburst_draw_state_state_add;
+// sonar/dev/state.h), for --state-hashes: 1, or 0 when sonarlib refused one. After sl_init.
 int preburst_distance_state_add(void);
 // The state of the game's rand, MSL's (override/rand.c). Any time.
 unsigned long* preburst_rand_state(void);
+
+// --- The game's draw state (seam/draw_state.cpp) ---------------------------------------------------------------------
+
+// The globals the game's model draws read, which a render sets for the draws after it and which carry from one object
+// to the next: the Ginja and chunk models' render flags, polygon masks, material colour, alpha compare reference and
+// unlit flag, and the copies a render keeps of them while it draws with its own (the game's
+// pso/render/model_render_state.h, render_util.h, MaterialAlphaCompare.h and RenderSbssGlobals.h). State whose setters
+// write GX's as well, as the depth and alpha settings do, is left as the drawing set it, with GX's own. A render reads
+// them and may keep them in its block, as TObjPlayer's RenderMaterialState keeps the colour and flags it finds, so
+// preburst_distance_render puts them back with rand's state: a drawing run that sets them where the game's run does not
+// would otherwise leave the drawing's values to the objects the game renders next. On the game's types, so it links
+// only with the game. The game's thread.
+
+// Keeps the game's draw state, as a drawing run begins.
+void preburst_draw_state_keep(void);
+// Puts back the draw state preburst_draw_state_keep kept, before the game's run of the object.
+void preburst_draw_state_put_back(void);
+// Adds the state hashes' entry of the game's draw state (sonar/dev/state.h), for --state-hashes: 1, or 0 when
+// sonarlib refused it. After sl_init.
+int preburst_draw_state_state_add(void);
 
 #ifdef __cplusplus
 }
