@@ -12,6 +12,9 @@
 // The chunk draws' textures (seam/chunk.cpp) are their lists' as the game loaded them, made through the same cache by
 // preburst_texture_of, which keeps each texture by its texels for the frame.
 //
+// A texture the game loads into a slot is made then, under the load, by preburst_texture_loaded, and the cache holds
+// it until its texels change: its first draw, and a draw after any number of frames without one, decodes nothing.
+//
 // Texels the game copies the frame into (GXCopyTex) are core's copy target instead (preburst_texture_copy_target): a
 // draw that binds them samples what core's copy wrote, as the console samples what its copy wrote, and they are never
 // decoded or hashed. A copy the scene's view records only once a draw reads it (preburst_view_capture) is watched: the
@@ -224,6 +227,17 @@ sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint
 
 // --- The maps -----------------------------------------------------------------------------------------------------
 
+// The levels of a texture bound with GXInitTexObj's mipmap: every level down to 1 x 1, at most SL_GX_MAX_LEVELS;
+// without it, 1.
+static uint8_t levels_of(uint32_t width, uint32_t height, int mipmap) {
+    uint32_t side = width > height ? width : height, levels = 1;
+    while (mipmap && side > 1 && levels < SL_GX_MAX_LEVELS) {
+        side /= 2;
+        levels++;
+    }
+    return (uint8_t)levels;
+}
+
 // A level chain's levels, each half the last down to 1 x 1, as GX lays them out one after the other; how many there
 // are, at most SL_GX_MAX_LEVELS, or 0 for a format or size GX has not.
 static uint32_t chain(const bind* b, const palette* p, sl_gx_texture* levels, uint32_t count) {
@@ -317,13 +331,8 @@ void preburst_draw_texture(int32_t index, const void* texels, uint32_t width, ui
               .min_filter = SL_GX_LINEAR,
               .mag_filter = SL_GX_LINEAR};
     if (mipmap) { // GXInitTexObj's: every level down to 1 x 1, sampled between levels
-        uint32_t side = width > height ? width : height, levels = 1;
-        while (side > 1 && levels < SL_GX_MAX_LEVELS) {
-            side /= 2;
-            levels++;
-        }
-        b.levels = (uint8_t)levels;
-        b.max_lod = (float)(levels - 1);
+        b.levels = levels_of(width, height, 1);
+        b.max_lod = (float)(b.levels - 1);
         b.min_filter = SL_GX_LIN_MIP_LIN;
     }
     sl_gx_texture levels[SL_GX_MAX_LEVELS];
@@ -378,8 +387,28 @@ void preburst_draw_tlut(uint32_t name, int32_t format, uint32_t count, const voi
     palette_generation++;
 }
 
+void preburst_texture_loaded(const void* texels, uint32_t width, uint32_t height, int32_t format, int32_t mipmap) {
+    if (texels == NULL || format < 0 || format > 0xFF || is_ci((uint32_t)format))
+        return; // a CI texture reads the palette bound at its draw, so it is made then
+    if (cache == NULL && (cache = sl_gx_texture_cache_create()) == NULL)
+        return;
+    const bind b = {.texels = texels,
+                    .width = width,
+                    .height = height,
+                    .tlut = -1,
+                    .format = (uint8_t)format,
+                    .levels = levels_of(width, height, mipmap)};
+    sl_gx_texture levels[SL_GX_MAX_LEVELS];
+    const uint32_t count = chain(&b, NULL, levels, b.levels);
+    if (count == 1)
+        (void)sl_gx_texture_cache_prepare_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
+    else if (count > 1)
+        (void)sl_gx_texture_cache_prepare(cache, levels, count);
+}
+
 void preburst_draw_texels_changed(const void* texels, uint32_t size) {
     const uintptr_t begin = (uintptr_t)texels, end = begin + size;
+    sl_gx_texture_cache_texels_changed(cache, texels, size);
     for (uint32_t i = 0; i < kept_slots; i++)
         if (kept_table[i].texels != 0 && kept_table[i].texels < end &&
             kept_table[i].texels + kept_table[i].size > begin)
@@ -430,15 +459,12 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
             return (sl_texture){0}; // a CI texture without its palette decodes to nothing
         p = &palettes[tlut];
     }
-    bind b = {.texels = texels, .width = width, .height = height, .tlut = tlut, .format = (uint8_t)format, .levels = 1};
-    if (mipmap) { // every level down to 1 x 1, as GXInitTexObj's mipmap
-        uint32_t side = width > height ? width : height, levels = 1;
-        while (side > 1 && levels < SL_GX_MAX_LEVELS) {
-            side /= 2;
-            levels++;
-        }
-        b.levels = (uint8_t)levels;
-    }
+    bind b = {.texels = texels,
+              .width = width,
+              .height = height,
+              .tlut = tlut,
+              .format = (uint8_t)format,
+              .levels = levels_of(width, height, mipmap)};
     sl_gx_texture levels[SL_GX_MAX_LEVELS];
     const uint32_t count = chain(&b, p, levels, b.levels);
     if (count == 0)

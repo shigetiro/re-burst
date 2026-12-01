@@ -3481,6 +3481,19 @@
       "unit": "psov3/pso/ui/TCharSaveSequence"
     },
     {
+      "address": ".text:0x803DAB9C",
+      "begin": 4460,
+      "blob": "3f8b90f42af8856633cb64ba39bc552b68b6fccb",
+      "end": 4825,
+      "file": "override/reload_texture_slot_pixels.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/TextureState.cpp",
+      "symbol": "reload_texture_slot_pixels",
+      "text_sha256": "103d38b0b04a8513c8f20bbaafc9548838af66602dfee5c6f65672c4c56983e4",
+      "unit": "psov3/pso/render/TextureState"
+    },
+    {
       "address": ".text:0x80290B3C",
       "begin": 285,
       "blob": "31867789efd6a24cd772850cab166efb7cd88c59",

@@ -227,8 +227,11 @@ The seams the adapter's run reaches, through overrides:
   `load_context_texture_obj`, `init_and_load_tlut`) hand their texels, format and palette to the seam, which makes
   core's texture from them through sonarlib's `formats/gx` and keeps it by its texels' hash. The overrides of the
   functions that write or free texels the game has drawn with (`copy_texture_data_and_flush`, `upload_font_glyph`,
-  `free_texture_pixels`) tell it, so a texture is made again only when its texels change. `--check-texels` hashes
-  every bind again and counts the stale ones; `preburst_boot` runs with it and wants none.
+  `free_texture_pixels`) tell it, so a texture is made again only when its texels change. A texture the game loads
+  into a slot (`reload_texture_slot_pixels`) is made then, under the load, and held until its texels change
+  (sonarlib's `sl_gx_texture_cache_prepare`), so that no draw decodes it, the first after the load or one after any
+  number of frames without one; a CI texture, whose palette is bound at its draw, is made at its draw. `--check-texels`
+  hashes every bind again and counts the stale ones; `preburst_boot` runs with it and wants none.
 - **The heap**, `seam/heap.c`. The game's global `operator new` and `delete`, and their array forms, replace the
   process's, so sonarlib's C++ code, RmlUi's and the GPU driver's reach them too. A block for a thread that is not the
   game's, for code inside sonarlib's host scope, or from before the game's heap exists comes from the host's heap. Every
