@@ -26,8 +26,9 @@
 // (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask,
 // ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap (preburst_ginja_*); the
 // lights and the fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_object_owners,
-// light_spot_attn_kept and fog_from_scene (preburst_*); and the game's 3D strips (tests/game_strip.cpp):
-// strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash (preburst_strip_*).
+// light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips (tests/game_strip.cpp): strip_families,
+// strip_two_stages, strip_swap, strip_ids_stable and strip_hash (preburst_strip_*); and the draw distance's seam on
+// the game's tests of the screen's edges (tests/game_distance.cpp): distance_edges (preburst_distance_edges).
 #include "types.h"
 
 #include <cstdio>
@@ -92,6 +93,7 @@ int preburst_check_strip_two_stages();
 int preburst_check_strip_swap();
 int preburst_check_strip_ids_stable();
 int preburst_check_strip_hash();
+int preburst_check_distance_edges();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -166,6 +168,7 @@ int main(int argc, char** argv) {
         {"strip_swap", preburst_check_strip_swap},
         {"strip_ids_stable", preburst_check_strip_ids_stable},
         {"strip_hash", preburst_check_strip_hash},
+        {"distance_edges", preburst_check_distance_edges},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)

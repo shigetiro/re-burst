@@ -490,6 +490,17 @@ The seams the adapter's run reaches, through overrides:
     draws with the opaque pass's marks. Mode 1 (online, and split-screen Forest 1), mode 3 (the reflection pass
     alone) and the 10000 view depth of a room's objects (`update_room_object_visibility`) stay the game's.
 
+  The display's wider sides take the same hooks. The game hides an object past the left or right edge of its 4:3
+  screen, x 0 and 640 (`near_dist` beyond them for the doors), in `TObjBase::update_object_view_visibility`,
+  `classify_actor_view_detail`, `is_point_on_screen` and the classes' own copies (`TObjCamera`, `TObjContainerIdo`,
+  `TObjHashiBase`, `TObjDoor::is_visible`); a display wider than 4:3 (sonarlib's `sl_render_get_widening` above 1)
+  shows 320 times the widening less 1 more on each side, where those objects popped in and out as the camera turned,
+  right beside the player. Each edge test asks `preburst_distance_on_screen` after the game's own fails, which
+  answers the drawing out to the display's edges, by the widening read once a frame. It is a condition of its own,
+  apart from the draw distance's factor: at `game` too. `is_point_on_screen` asks for the object drawn now rather
+  than the point's block, as a mag asks at its owner's centre. Widescreen off, or a 4:3 window, every hook gives the
+  game's answer (`tests/game_distance.cpp`, `preburst_distance_edges`).
+
   The game decides in an object's render, and the render writes the object: the visibility the simulation reads (a
   door's, a boss's `is_visible`), a box's in-view mark the lock-on cursor reads, the flag that defers its draw, a fade's
   alpha, and `rand()`. So the task tree's walks (`TObject::render_nodes` and `render_deferred_nodes`) draw each object
@@ -506,7 +517,9 @@ The seams the adapter's run reaches, through overrides:
   game's pools, their sizes and bytes in address order, and of rand's state (sonarlib's `sonar/dev/state.h`). The
   host's pointers are left out as values (a pointer into a block counts as that block's rank and offset, any other
   word in the host's pointer ranges as one mark), as they move with what the drawing allocates. Two runs of the same
-  presses, one with the setting and one without, both under `setarch -R`, must write the same file:
+  presses, one with the setting and one without, both under `setarch -R`, must write the same file (and so must one
+  with `--set sonar.video.widescreen=true` and one with `=false`, at a 16:9 `--display` on the GPU, the null sink
+  widening nothing):
   `setarch -R build/preburst_port --package preburst.pkg --headless --ticks 14600 --input-script
   tests/forest_fight_input.txt --goldens <scenes> <dir> --display 640x480 --set sonar.video.draw_distance=far_plane
   --state-hashes far.txt`, and the same without the `--set` into `game.txt`. Two runs at `game` differ as well in
@@ -608,7 +621,7 @@ kind; by cause they are:
 | 6 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5), and the read of `is_trap_stock_empty`'s result as a word, defined as a `bool` (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
 | 1 | A call through a cast of a function's name to another function type that changes a value on the host: `TWindowSubMag::create_action_menu` reads `is_mag_full`'s `bool` as an `s32`, whose upper bits are what the call before left, so the Clang build grayed the mag's feed entry and the GCC build, which inlines the callee, did not. No link finds these (Declarations that disagree) | A rule of sonarlib's rewrite passes that makes such a call by the function's own type, or pso-decomp calling `is_mag_full(item)` by its own type |
 | 5 | One-offs: an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
-| 16 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`), `TEF_LensFlare::is_player_out_of_range` and the map's cull radius in `TScene::render`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
+| 16 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`), `TEF_LensFlare::is_player_out_of_range` and the map's cull radius in `TScene::render`, and the tests of the screen's edges in the first three, the classes' own view tests and `TObjDoor::is_visible`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 | 1 `change` | The boot's logo sequence, `TLogo::run_task`, whose logos a press of Start or A ends under the setting `port.skip_logos` (The boot's logos above) | Nothing: it is the port's change of behavior, kept while the setting is |
 

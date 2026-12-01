@@ -3,9 +3,11 @@
 // it, with its depth test asking the draw distance's seam (seam/preburst_seam.h, The draw distance), as
 // override/TObjBase_update_object_view_visibility.cpp's: past far_depth an object being drawn for the drawing that
 // sonar.video.draw_distance reaches is not hidden, and takes the far detail where the game has one, near_depth short
-// of far_depth, else the near, so the drawing never gets a detail the game's own calls cannot. With the setting at
-// its default the seam answers 0 and every line is the game's. Nothing in the decompilation retires it: the hook is
-// the port's enhancement.
+// of far_depth, else the near, so the drawing never gets a detail the game's own calls cannot. Its tests of the
+// screen's left and right edges ask the seam too, as that file's: past an edge of the game's 4:3 screen an object
+// being drawn for the drawing that the wider display still shows is not hidden (preburst_distance_on_screen).
+// With the settings at their defaults (the game's draw distance, widescreen off) the seam answers 0 and every line is
+// the game's. Nothing in the decompilation retires it: the hook is the port's enhancement.
 #include "preburst_seam.h"
 
 s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radius) {
@@ -39,7 +41,7 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
         probe.point.y = (camera_right.y * radius) + position.y;
         probe.point.z = (camera_right.z * radius) + position.z;
         project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] < 0.0f) {
+        if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;
             return 0;
         }
@@ -48,7 +50,7 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
         probe.point.y = -((camera_right.y * radius) - position.y);
         probe.point.z = -((camera_right.z * radius) - position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] > 640.0f) {
+        if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;
             return 0;
         }

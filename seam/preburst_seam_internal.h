@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the seams of the game's frame, its screen's draws, its scene's view, its textures, its models, its chunk draws,
-// its lights and 3D strips and its objects hand one another (seam/frame.c, screen.c, view.c, texture.c, models.cpp,
-// chunk.cpp, lights.c, strip.cpp and objects.cpp), on sonarlib's types. Only the seams and their tests include it; the
-// game's overrides reach them through preburst_seam.h.
+// its lights and 3D strips, its objects and its draw distance hand one another (seam/frame.c, screen.c, view.c,
+// texture.c, models.cpp, chunk.cpp, lights.c, strip.cpp, objects.cpp and distance.cpp), on sonarlib's types. Only the
+// seams and their tests include it; the game's overrides reach them through preburst_seam.h.
 #ifndef PREBURST_SEAM_INTERNAL_H
 #define PREBURST_SEAM_INTERNAL_H
 
@@ -135,6 +135,11 @@ uint32_t preburst_chunk_frame_ids(const uint64_t** out);
 // Releases the kit's draw and the materials it made, before core's render module stops: for the tests, as the port
 // ends without stopping it. The next chunk draw makes another. The game's thread.
 void preburst_chunk_release(void);
+
+// The display's widening the draw distance's hooks answer by (seam/distance.cpp, preburst_distance_on_screen), in place
+// of the sl_render_get_widening that preburst_distance_frame read, until the next preburst_distance_frame: for the
+// tests, whose null sink widens nothing. The game's thread.
+void preburst_distance_set_widening(float widening);
 
 // The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for GX's light
 // n as GXLoadLightObjImm last loaded it, becomes a light of the open frame, turned from the eye space the game computed

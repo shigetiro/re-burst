@@ -1016,10 +1016,13 @@ int preburst_player_state_get(uint32_t slot, preburst_player_state* state);
 // of a distance (the view depth in TObjBase::update_object_view_visibility and classify_actor_view_detail and in
 // is_point_on_screen, the corpse marks' TDeadSpot::render, the boxes' CameraDistanceFade::update_visibility, the map's
 // cull in TScene::render) ask preburst_distance_within or preburst_distance_factor whether the drawing reaches further.
-// The game's thread.
+// With the display wider than the game's 4:3 (sl_render_get_widening above 1, widescreen on), the same walks run, and
+// the game's tests of the screen's left and right edges (TObjBase::update_object_view_visibility,
+// classify_actor_view_detail, is_point_on_screen, and the camera's, the well's, the bridges' and the doors' own) ask
+// preburst_distance_on_screen whether the drawing shows what the game hides past them. The game's thread.
 
-// As the game's frame begins its render (override/render_tick.cpp): reads the setting and drops the drawing's bytes
-// the frame before kept.
+// As the game's frame begins its render (override/render_tick.cpp): reads the setting and the display's widening, and
+// drops the drawing's bytes the frame before kept.
 void preburst_distance_frame(void);
 // From THeap's alloc and free (override/THeap_heap_alloc.cpp, THeap_heap_free.cpp): a block of `size` bytes taken
 // at `block`, or with a size of 0 the block freed.
@@ -1039,8 +1042,14 @@ float preburst_distance_factor(const void* member);
 void preburst_distance_differs(void);
 // Whether the drawing draws what the game hides past `limit`, at `distance`, both squared when `squared` is nonzero:
 // 1 while the object whose bytes hold `member` is drawn for the drawing and `distance` is within the limit times the
-// factor (squared), else 0, the game's answer.
+// factor (squared), else 0, the game's answer. A NULL member asks for the object drawn now, whatever it is: for a test
+// that writes nothing and that only renders call (is_point_on_screen, which asks for a mag at its owner's centre).
 int preburst_distance_within(const void* member, float distance, float limit, int squared);
+// Whether the drawing shows what the game hides past the screen's edges `left` and `right`, at screen x `x` (the
+// game's screen is 640 wide): 1 while the object whose bytes hold `member` (NULL as for preburst_distance_within) is
+// drawn for the drawing, the display is wider than 4:3, and x is within the edges moved out by 320 times the widening
+// less 1, the display's added side; else 0, the game's answer. The widening is the one preburst_distance_frame read.
+int preburst_distance_on_screen(const void* member, float x, float left, float right);
 // 1 while the game's draw of an object runs again for the game alone: the chunk, Ginja, strip and screen seams record
 // nothing and take no id (preburst_object_draw_id), so the object's draws keep the ids of its one drawn run.
 int preburst_distance_muted(void);

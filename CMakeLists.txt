@@ -545,7 +545,9 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # its check twice for the same frame hash (tests/strip_hash_test.cmake).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
-# preburst_fog_from_scene), each in a process of its own.
+# preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
+# tests of the screen's edges, an object beside the 4:3 screen drawn at 16:9 with the game's result kept
+# (tests/game_distance.cpp, preburst_distance_edges).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -554,7 +556,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
                tests/game_strip.cpp
-               tests/disc_image.cpp tests/game_lights.cpp)
+               tests/disc_image.cpp tests/game_lights.cpp tests/game_distance.cpp)
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -592,6 +594,7 @@ endforeach()
 foreach(check IN ITEMS families two_stages swap ids_stable)
     add_test(NAME preburst_strip_${check} COMMAND preburst_game_test strip_${check})
 endforeach()
+add_test(NAME preburst_distance_edges COMMAND preburst_game_test distance_edges)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

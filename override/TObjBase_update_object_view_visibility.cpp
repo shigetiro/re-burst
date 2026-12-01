@@ -3,8 +3,10 @@
 // test asking the draw distance's seam (seam/preburst_seam.h, The draw distance): an object past far_depth in front of
 // the camera is hidden, the game's result, unless the object is being drawn for the drawing and
 // sonar.video.draw_distance reaches it (preburst_distance_within), when the screen's edges decide as for any other.
-// With the setting at its default the seam answers 0 and every line is the game's. Nothing in the decompilation
-// retires it: the hook is the port's enhancement.
+// Its tests of the screen's left and right edges ask the seam too: past an edge of the game's 4:3 screen an object
+// being drawn for the drawing that the wider display still shows is not hidden (preburst_distance_on_screen).
+// With the settings at their defaults (the game's draw distance, widescreen off) the seam answers 0 and every line is
+// the game's. Nothing in the decompilation retires it: the hook is the port's enhancement.
 #include "preburst_seam.h"
 
 s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
@@ -34,7 +36,7 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.y = (camera_right.y * radius) + position.y;
         probe.point.z = (camera_right.z * radius) + position.z;
         project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] < 0.0f) {
+        if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;
             return 0;
         }
@@ -43,7 +45,7 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.y = -((camera_right.y * radius) - position.y);
         probe.point.z = -((camera_right.z * radius) - position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] > 640.0f) {
+        if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;
             return 0;
         }

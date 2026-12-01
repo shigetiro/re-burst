@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The draw distance (preburst_seam.h, The draw distance): sonarlib's sonar.video.draw_distance on the game's own hiding
-// by distance, in the drawing alone (sonarlib's docs/rendering.md, Distance and detail: D40's draw-only mode). The game
-// decides what it hides inside each object's render, which also writes the object: the stored visibility, a flag that
-// defers its draw, a box's in-view mark the lock-on reads, a fade's alpha. So an object whose hooks would answer the
-// drawing otherwise than the game is drawn twice in one pass: first for the drawing, its pool block and the game's
-// rand state saved, with the hooks answering by the setting, then, those bytes put back, again as the game draws it
-// with every draw muted, so what the game keeps is what its own run writes. The drawing's bytes of the block are kept
-// for the frame's later passes (the deferred pass reads the flag the first pass set) and dropped as the next frame
-// begins, when the game has updated the object again. An object the game alone would draw the same is drawn once.
+// by distance, and the display's wider sides (sl_render_get_widening) on its hiding at the screen's 4:3 edges, in the
+// drawing alone (sonarlib's docs/rendering.md, Distance and detail: D40's draw-only mode, and Culling at the wider
+// edges). The game decides what it hides inside each object's render, which also writes the object: the stored
+// visibility, a flag that defers its draw, a box's in-view mark the lock-on reads, a fade's alpha. So an object whose
+// hooks would answer the drawing otherwise than the game is drawn twice in one pass: first for the drawing, its pool
+// block and the game's rand state saved, with the hooks answering by the setting, then, those bytes put back, again as
+// the game draws it with every draw muted, so what the game keeps is what its own run writes. The drawing's bytes of
+// the block are kept for the frame's later passes (the deferred pass reads the flag the first pass set) and dropped as
+// the next frame begins, when the game has updated the object again. An object the game alone would draw the same is
+// drawn once.
 //
 // What a render writes outside its own block, and the game's globals, are not put back: the run's state hashes
 // (--state-hashes, preburst_distance_state_add) hash every live pool block, its pointers left out, and rand's state,
@@ -16,7 +18,7 @@
 // the log says so once. The seam's own containers take the host's heap (a host scope: the game's operator new takes
 // the game's heap on its thread, seam/heap.c) and are never destroyed, as a pool may free a block as the process
 // ends. The game's thread.
-#include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include <sonar/alloc.h>
 #include <sonar/dev/state.h>
@@ -68,6 +70,7 @@ Containers& made() {
 }
 
 float factor = 1.0f;    // sl_render_get_draw_distance, read as each frame begins
+float widening = 1.0f;  // sl_render_get_widening, read as each frame begins
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
@@ -88,6 +91,12 @@ const Logged* logged_holding(const void* at) {
             return &entry;
     }
     return nullptr;
+}
+
+// Whether a hook asks for the object being drawn for the drawing: one whose bytes hold `member`, or with NULL, for a
+// test that writes nothing and that only a render calls, the open run's.
+bool drawing(const void* member) {
+    return mode == Mode::draw && (member == nullptr || logged_holding(member) != nullptr);
 }
 
 // Keeps the block's bytes as the drawing left them, for the frame's later passes.
@@ -151,6 +160,8 @@ void hash_pools(void*, sl_state_hasher* hasher) {
 
 void preburst_distance_frame(void) {
     factor = sl_render_get_draw_distance();
+    // Read once a frame, so that all of the frame's objects answer alike (it changes only as a window frame begins).
+    widening = sl_render_get_widening();
     copies.clear();
     copy_bytes.clear();
 }
@@ -167,9 +178,10 @@ void preburst_distance_block(const void* block, uintptr_t size) {
 }
 
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*)) {
-    const auto found = mode == Mode::game || factor == 1.0f ? blocks.end() : blocks.find(object);
+    const bool hooked = factor != 1.0f || widening > 1.0f;
+    const auto found = mode == Mode::game || !hooked ? blocks.end() : blocks.find(object);
     if (found == blocks.end()) {
-        // The setting's default, the game's own run of a drawn object, or no pool block to put back: the game's.
+        // The settings' defaults, the game's own run of a drawn object, or no pool block to put back: the game's.
         if (game)
             fn(object);
         return;
@@ -217,8 +229,8 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         const HostScope scope;
         broken_told = true;
         SL_WARN("preburst.distance",
-                "a render at %p took or freed a pool block while it drew for sonar.video.draw_distance: its drawing's "
-                "state is kept",
+                "a render at %p took or freed a pool block while it drew for sonar.video.draw_distance or the wider "
+                "display: its drawing's state is kept",
                 object);
     }
     mode = Mode::idle;
@@ -236,7 +248,7 @@ void preburst_distance_differs(void) {
 }
 
 int preburst_distance_within(const void* member, float distance, float limit, int squared) {
-    if (mode != Mode::draw || factor == 1.0f || !(limit > 0.0f) || logged_holding(member) == nullptr)
+    if (factor == 1.0f || !(limit > 0.0f) || !drawing(member))
         return 0;
     const float reach = squared ? limit * factor * factor : limit * factor;
     if (!(distance < reach))
@@ -244,6 +256,19 @@ int preburst_distance_within(const void* member, float distance, float limit, in
     diverged = true;
     return 1;
 }
+
+int preburst_distance_on_screen(const void* member, float x, float left, float right) {
+    if (!(widening > 1.0f) || !drawing(member))
+        return 0;
+    // The game's screen is 640 wide; the display shows its middle widened by `widening` about its centre.
+    const float added = 320.0f * (widening - 1.0f);
+    if (!(x >= left - added && x <= right + added))
+        return 0;
+    diverged = true;
+    return 1;
+}
+
+void preburst_distance_set_widening(float value) { widening = value; }
 
 int preburst_distance_muted(void) { return muted > 0; }
 
