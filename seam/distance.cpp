@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
-#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -50,11 +49,13 @@ struct Logged {
     size_t at;
 };
 
-// The seam's containers, made on the host's heap and never destroyed.
+// The seam's containers, made on the host's heap and never destroyed. Every drawn object of a run looks up `blocks` and
+// logs its block, so `blocks` is hashed and the log is reserved as it is made: a run takes the host's heap only when
+// the log must grow.
 struct Containers {
-    std::vector<Logged> logged;                     // the open drawing run's blocks, in the order they were saved
+    std::vector<Logged> logged;                     // the open drawing run's blocks, in the order saved
     std::vector<unsigned char> saved;               // their bytes before it
-    std::map<const void*, size_t> blocks;           // every live block of the game's pools, by address, and its size
+    std::unordered_map<const void*, size_t> blocks; // every live block of the game's pools, and its size
     std::unordered_map<const void*, size_t> copies; // a block's drawing bytes this frame, at their offset in copy_bytes
     std::vector<unsigned char> copy_bytes;
     std::vector<std::pair<uintptr_t, size_t>> order; // hash_pools's blocks in address order
@@ -64,7 +65,11 @@ struct Containers {
 Containers& made() {
     static Containers* const containers = [] {
         const HostScope scope;
-        return new Containers;
+        auto* made = new Containers;
+        made->logged.reserve(64);
+        made->saved.reserve(64 * 1024);
+        made->blocks.reserve(4096);
+        return made;
     }();
     return *containers;
 }
@@ -79,7 +84,7 @@ bool broken_told;
 unsigned long saved_rand; // rand's state as the open drawing run began
 std::vector<Logged>& logged = made().logged;
 std::vector<unsigned char>& saved = made().saved;
-std::map<const void*, size_t>& blocks = made().blocks;
+std::unordered_map<const void*, size_t>& blocks = made().blocks;
 std::unordered_map<const void*, size_t>& copies = made().copies;
 std::vector<unsigned char>& copy_bytes = made().copy_bytes;
 
@@ -135,6 +140,7 @@ void hash_pools(void*, sl_state_hasher* hasher) {
     order.clear();
     for (const auto& [block, size] : blocks)
         order.emplace_back(reinterpret_cast<uintptr_t>(block), size);
+    std::sort(order.begin(), order.end());
     for (const auto& [address, size] : order) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(address);
         const size_t whole = size / sizeof(uint64_t);
@@ -170,7 +176,8 @@ void preburst_distance_block(const void* block, uintptr_t size) {
     const HostScope scope;
     if (mode == Mode::draw)
         broken = true;
-    copies.erase(block);
+    if (!copies.empty())
+        copies.erase(block);
     if (size != 0)
         blocks[block] = static_cast<size_t>(size);
     else
@@ -199,12 +206,19 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     }
     // An object drawn again inside the run keeps the bytes it had first.
     if (logged_holding(block) == nullptr) {
-        const HostScope scope;
+        if (logged.size() == logged.capacity() || saved.capacity() - saved.size() < size) {
+            const HostScope scope;
+            if (logged.size() == logged.capacity())
+                logged.reserve(2 * logged.capacity());
+            if (saved.capacity() - saved.size() < size)
+                saved.reserve(2 * (saved.size() + size));
+        }
         logged.push_back({block, size, saved.size()});
         saved.insert(saved.end(), block, block + size);
     }
-    // A block the drawing changed earlier in the frame is drawn from the drawing's bytes.
-    const auto copy = copies.find(block);
+    // A block the drawing changed earlier in the frame is drawn from the drawing's bytes (a frame has none until its
+    // first difference).
+    const auto copy = copies.empty() ? copies.end() : copies.find(block);
     const bool run = copy != copies.end() ? draw != 0 : game != 0;
     if (copy != copies.end()) {
         std::memcpy(block, copy_bytes.data() + copy->second, size);
@@ -273,7 +287,7 @@ void preburst_distance_set_widening(float value) { widening = value; }
 int preburst_distance_muted(void) { return muted > 0; }
 
 void preburst_distance_drawn(const void* object, const void* member, void* out, uintptr_t size) {
-    const auto copy = copies.find(object);
+    const auto copy = copies.empty() ? copies.end() : copies.find(object);
     const auto offset =
         static_cast<size_t>(static_cast<const unsigned char*>(member) - static_cast<const unsigned char*>(object));
     std::memcpy(out, copy != copies.end() ? copy_bytes.data() + copy->second + offset : member, size);
