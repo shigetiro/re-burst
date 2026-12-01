@@ -647,6 +647,32 @@
       "unit": "psov3/pso/effect/TEF_LensFlare"
     },
     {
+      "address": ".text:0x802A8A94",
+      "begin": 9734,
+      "blob": "a9e21509bbd24442bdf67af5226d54a848731d98",
+      "end": 9865,
+      "file": "override/TEffIndirectCtrl_copy_and_flush_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffIndirectCtrl.cpp",
+      "symbol": "copy_and_flush_texture__16TEffIndirectCtrlFPUc",
+      "text_sha256": "647567deeb5b4b9e06f8cbbd50af45be261c2d2fc161035025494c34c38d3fce",
+      "unit": "psov3/pso/effect/TEffIndirectCtrl"
+    },
+    {
+      "address": ".text:0x803280E8",
+      "begin": 1311,
+      "blob": "da9893a65378f743b790a212e4eedad48565c553",
+      "end": 1459,
+      "file": "override/TEffIndirectSampler_disable_indirect_tev.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TTelepipeMarker.cpp",
+      "symbol": "disable_indirect_tev__19TEffIndirectSamplerFv",
+      "text_sha256": "f5d6ed0c40c56592d87d6d3a585355ebe7e202a611bbec93bc6c4695eba9de4c",
+      "unit": "psov3/pso/effect/particle/TTelepipeMarker"
+    },
+    {
       "address": ".text:0x80084EBC",
       "begin": 6096,
       "blob": "7fb88f367fe1d2ce757f826854185c45287deabc",
@@ -1570,6 +1596,19 @@
       "unit": "psov3/pso/system/task/TObject"
     },
     {
+      "address": ".text:0x80086248",
+      "begin": 4539,
+      "blob": "4c3a1283072ad95679736409f9e676889b60bbe0",
+      "end": 6215,
+      "file": "override/TParticle_draw_particle_refraction_quad.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TParticle.cpp",
+      "symbol": "draw_particle_refraction_quad__9TParticleFv",
+      "text_sha256": "cc326a7939e80430ca9235a01e75d84cdec08c65665b2604a548211a44d64ee9",
+      "unit": "psov3/pso/effect/particle/TParticle"
+    },
+    {
       "address": ".text:0x802AF83C",
       "begin": 10912,
       "blob": "84ad6af0ea295dacdbe2f0bb35f720b3e1dd07bd",
@@ -1711,6 +1750,19 @@
       "symbol": "set_ip_address__7TSocketFUl",
       "text_sha256": "fce1713055af1378e8a28daf51eaa518227984fb4934d6a71d06774dacdd6d9a",
       "unit": "psov3/pso/network/TTcpSocket"
+    },
+    {
+      "address": ".text:0x80327D30",
+      "begin": 2830,
+      "blob": "da9893a65378f743b790a212e4eedad48565c553",
+      "end": 4546,
+      "file": "override/TTelepipeMarker_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TTelepipeMarker.cpp",
+      "symbol": "render__15TTelepipeMarkerFv",
+      "text_sha256": "db3a57a35bad5435a5238638d9368402d081552c7497116883ac318298936afe",
+      "unit": "psov3/pso/effect/particle/TTelepipeMarker"
     },
     {
       "address": ".text:0x801E4BCC",
@@ -2077,6 +2129,19 @@
       "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
+      "address": ".text:0x8008453C",
+      "begin": 7657,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 8261,
+      "file": "override/capture_viewport_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "capture_viewport_texture__Fv",
+      "text_sha256": "d778f3d7ed84c1d0ae61f8d81f9b93e0ade4851bf6a22f325760c9818367e6cd",
+      "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
       "address": ".text:0x801FD770",
       "begin": 35009,
       "blob": "0b06aaa683081fdf804f908a49cf0a451dd8188a",
@@ -2244,6 +2309,19 @@
       "symbol": "decrypt_network_info_cipher_block__FPUlP22NetworkInfoCipherBlockP22NetworkInfoCipherBlock",
       "text_sha256": "a7cc90be66390bd0f8380b53ece51784f63692d658d40647bc7b79c04298b333",
       "unit": "psov3/pso/network/NetworkInfoCodec"
+    },
+    {
+      "address": ".text:0x802A8140",
+      "begin": 15738,
+      "blob": "a9e21509bbd24442bdf67af5226d54a848731d98",
+      "end": 15981,
+      "file": "override/disable_indirect_tev.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffIndirectCtrl.cpp",
+      "symbol": "disable_indirect_tev__FP12TEffIndirectl",
+      "text_sha256": "7d58b367a749f4b1b958122976e825888e0c8ad78b25d28e78e91f41a655aced",
+      "unit": "psov3/pso/effect/TEffIndirectCtrl"
     },
     {
       "address": ".text:0x803BF500",
@@ -3520,6 +3598,19 @@
       "unit": "psov3/pso/render/TextureLoad"
     },
     {
+      "address": ".text:0x80328048",
+      "begin": 1692,
+      "blob": "da9893a65378f743b790a212e4eedad48565c553",
+      "end": 1923,
+      "file": "override/reset_indirect_tev.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TTelepipeMarker.cpp",
+      "symbol": "reset_indirect_tev__Fl",
+      "text_sha256": "3c59917bdaf20472b4e440207ee5a116d4116846d990603fb578d5f0631072ee",
+      "unit": "psov3/pso/effect/particle/TTelepipeMarker"
+    },
+    {
       "address": ".text:0x801036CC",
       "begin": 2100,
       "blob": "ebaacdefa8baf01333705d6a505349e669155d87",
@@ -3897,6 +3988,45 @@
       "unit": "psov3/pso/render/render_util"
     },
     {
+      "address": ".text:0x80083594",
+      "begin": 20521,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 21006,
+      "file": "override/setup_capture_blend_tev.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "setup_capture_blend_tev__Fv",
+      "text_sha256": "4116abfd8278533866a0e3b0535b479151d658633d511377c3001b1d8f9235cc",
+      "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
+      "address": ".text:0x802A85F0",
+      "begin": 11674,
+      "blob": "a9e21509bbd24442bdf67af5226d54a848731d98",
+      "end": 12598,
+      "file": "override/setup_indirect_tev_alternate.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffIndirectCtrl.cpp",
+      "symbol": "setup_indirect_tev_alternate__FP16TEffIndirectCtrllll",
+      "text_sha256": "832db1b6b6580d3cc592d896c00b6e83592827465d06ff2823a819a75a37670d",
+      "unit": "psov3/pso/effect/TEffIndirectCtrl"
+    },
+    {
+      "address": ".text:0x802A8448",
+      "begin": 12601,
+      "blob": "a9e21509bbd24442bdf67af5226d54a848731d98",
+      "end": 13767,
+      "file": "override/setup_indirect_tev_ordinary.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffIndirectCtrl.cpp",
+      "symbol": "setup_indirect_tev_ordinary__FP16TEffIndirectCtrllll",
+      "text_sha256": "734a034f5769dd357c1676d2570d3977c5334d81780cc52138f7cfc6a4af1125",
+      "unit": "psov3/pso/effect/TEffIndirectCtrl"
+    },
+    {
       "address": ".text:0x803E4354",
       "begin": 25276,
       "blob": "ed02132391be3f5ac95c5c583cf59ba1b7256380",
@@ -3908,6 +4038,19 @@
       "symbol": "setup_model_draw_state__FPv",
       "text_sha256": "062dee61baf54810814fc9698cdd724364737fc1bd1add9e8bd096f106e3795b",
       "unit": "psov3/pso/render/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x8008362C",
+      "begin": 19916,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 20519,
+      "file": "override/setup_particle_tev.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "setup_particle_tev__Fl",
+      "text_sha256": "6a3d5ba541fdf25f8c8c538215fcf5b75af36354ca9a5e6b69e2092f90e2d3cc",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x803D64C0",

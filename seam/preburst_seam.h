@@ -58,11 +58,6 @@ const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
 // Sets texture matrix index, 0 to 9, as a load of it would: the Ginja draws leave matrix 4 as Ginja's last
 // environment load leaves it.
 void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
-// The TEV stages the game last set with GXSetNumTevStages, 1 until set, or since a one-stage setup of the draws' state
-// (preburst_draw_textured) set it back to 1: the game's 3D strips leave a draw of more than one stage on GX's stubs
-// (preburst_strip_on_stubs). The game's thread, as the next.
-int32_t preburst_gx_tev_stages(void);
-void preburst_gx_set_tev_stages(int32_t count);
 
 // GX's light objects are the lights' seam (step 17f): GXInitLight* keep their values in the object, as the SDK's do,
 // and GXLoadLightObjImm hands them to the draws in the slot it names, the SDK's 8, read here. The values are the
@@ -213,8 +208,32 @@ void preburst_draw_position_matrix(const float matrix[3][4]);
 // GXSetProjection's matrix and type: 1 GX_ORTHOGRAPHIC, 0 GX_PERSPECTIVE.
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
-// vertex color alone (GX_PASSCLR).
+// vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it.
 void preburst_draw_textured(int32_t textured);
+// GX's TEV past that one stage, which the game's 3D strips are drawn through (seam/strip.cpp; step 17j): the telepipe's
+// and the refractions' second stage, which samples the scene's capture (preburst_view_capture) through a projected
+// matrix, its coordinates offset by an indirect lookup. Each call takes its GX call's arguments, in GX's values, and is
+// held as GX holds its registers: a stage, generator or use set once is read by every draw of enough stages after it.
+// A call with an argument out of GX's range changes nothing. Stage 0 is the one stage above, which
+// preburst_draw_textured sets again. The screen's 2D reads none of it. GXSetNumTevStages' and GXSetNumTexGens' counts,
+// 1 and 1 until set.
+void preburst_draw_tev_counts(int32_t stages, int32_t texgens);
+// GXSetTevOrder's stage, coordinates, map and channel (0xFF each for none) with GXSetTevOp's mode, a
+// sl_ninja_tev_mode (sonarlib's kits/ninja/ninja.h): GX_MODULATE 0, GX_DECAL 1, GX_BLEND 2, GX_REPLACE 3, GX_PASSCLR 4.
+void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode);
+// GXSetTexCoordGen's coordinates, function, source and matrix, with no normalizing and GX_PTIDENTITY.
+void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix);
+// GXSetNumIndStages' count, 0 until set.
+void preburst_draw_indirect_stages(int32_t count);
+// GXSetIndTexOrder's indirect stage, coordinates and map, with GXSetIndTexCoordScale's scales.
+void preburst_draw_indirect(int32_t ind_stage, int32_t texcoord, int32_t map, int32_t scale_s, int32_t scale_t);
+// GXSetTevIndirect's arguments, which GXSetTevIndWarp and the rest make: a stage's use of an indirect stage.
+void preburst_draw_tev_indirect(int32_t stage, int32_t ind_stage, int32_t format, int32_t bias, int32_t matrix,
+                                int32_t wrap_s, int32_t wrap_t, int32_t add_prev, int32_t utc_lod, int32_t alpha);
+// GXSetTevDirect's: the stage uses no indirect stage.
+void preburst_draw_tev_direct(int32_t stage);
+// GXSetIndTexMtx's: matrix GX_ITM_0 to GX_ITM_2 (1 to 3), its floats and its scale exponent.
+void preburst_draw_indirect_matrix(int32_t matrix, const float m[2][3], int32_t exp);
 // 1 while the game draws a font's glyphs, which the draws then carry as text (SL_DRAW_TEXT), for a sink that draws
 // text its own way; 0 after. Each override of one of the game's functions that draws glyphs sets it around them.
 void preburst_draw_text(int32_t on);
@@ -397,9 +416,6 @@ enum {
     PREBURST_STRIP_FAN = 3       // position, color, a texture coordinate when textured: draw_tri_fan_3d
 };
 
-// 1 when the draw that comes stays on GX's stubs, counted: the draws' state has more than one TEV stage
-// (preburst_gx_tev_stages), as the two particles that blend through an indirect texture set it (step 17j).
-int32_t preburst_strip_on_stubs(void);
 // Begins a draw of count vertices of a GX primitive (GX_QUADS to GX_LINESTRIP) of a family, for `object` (the vertices
 // the game wrote), with GXSetLineWidth's width in sixths of a pixel for lines (0 draws lines one pixel wide): returns
 // the count vertices, zeroed, for the override to fill before preburst_strip_end, as the vertices after GXBegin. NULL
@@ -417,7 +433,7 @@ typedef struct preburst_strip_counts {
     uint64_t trail;      // trails drawn
     uint64_t line;       // line lists drawn
     uint64_t fan;        // fans drawn
-    uint64_t stubs;      // draws left on GX's stubs (preburst_strip_on_stubs)
+    uint64_t tev;        // of them, draws through TEV past the state's one stage (preburst_draw_tev_counts)
     uint64_t dropped;    // draws that reached no frame or view, or that preburst_strip_begin did not take
     uint64_t refused;    // draws core refused
     uint64_t untextured; // textured draws whose texels made no texture, drawn with the vertex color alone
@@ -457,16 +473,25 @@ void preburst_view_shadow_begin(const float light_view[3][4]);
 // (preburst_texture_copy_target). The copy clears what it copied to the copy's clear, opaque. Nothing happens without
 // a pass begun. The game's thread.
 void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t height, uint32_t format);
+// The game's capture of the scene (capture_viewport_texture), GXCopyTex's: the width x height pixels at the frame's top
+// left as the 3D drawn so far left them, in GX's RGB565, to the texels at texels of the GX texture format `format`,
+// which draws then sample from core's copy target (preburst_texture_copy_target). The 3D drawn after it goes in a view
+// after the one it copies. The copy is recorded at the first draw in the frame that reads the texels, so a frame that
+// reads none copies nothing; with clear, GXCopyTex's clear, at once, the copied view's color and depth cleared to the
+// copy's clear (GXSetCopyClear's), opaque. Nothing happens in the shadow pass. The game's thread.
+void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear);
 
 // The scene's counts since the start, for the port's report.
 typedef struct preburst_view_counts {
-    uint64_t scenes;        // scene views the frames took
-    uint64_t after_screen;  // of them, those opened after a screen draw in their frame: 3D drawn after 2D
-    uint64_t tiles;         // of them, a split screen's tiles
-    uint64_t refused;       // scene views core refused
-    uint64_t cuts;          // frames that blend nothing, begun in a new phase
-    uint64_t shadow_passes; // the game's shadow passes (preburst_view_shadow_begin)
-    uint64_t shadow_copies; // their copies to the shadow map that core took
+    uint64_t scenes;         // scene views the frames took
+    uint64_t after_screen;   // of them, those opened after a screen draw in their frame: 3D drawn after 2D
+    uint64_t tiles;          // of them, a split screen's tiles
+    uint64_t refused;        // scene views core refused
+    uint64_t cuts;           // frames that blend nothing, begun in a new phase
+    uint64_t shadow_passes;  // the game's shadow passes (preburst_view_shadow_begin)
+    uint64_t shadow_copies;  // their copies to the shadow map that core took
+    uint64_t captures;       // the game's captures of the scene (preburst_view_capture)
+    uint64_t capture_copies; // their copies that core took, those a draw read
 } preburst_view_counts;
 void preburst_view_get_counts(preburst_view_counts* out);
 

@@ -277,12 +277,6 @@ void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]) {
             texture_matrices[index][r][c] = matrix[r][c];
 }
 
-static int32_t tev_stages = 1; // GXSetNumTevStages' count (preburst_gx_tev_stages)
-
-int32_t preburst_gx_tev_stages(void) { return tev_stages; }
-
-void preburst_gx_set_tev_stages(int32_t count) { tev_stages = count; }
-
 void GXSetProjection(f32 m[4][4], GXProjectionType type) {
     PREBURST_GX_STUB();
     preburst_gx_census_projection((const float (*)[4])m, type == GX_ORTHOGRAPHIC, PREBURST_GX_CALLER);
@@ -865,11 +859,9 @@ void GXSetNumIndStages(u8 nIndStages) {
     (void)nIndStages;
     PREBURST_GX_STUB();
 }
-// The count is kept (preburst_gx_tev_stages): the game's 3D strips leave a draw of two stages on the stubs
-// (seam/strip.cpp).
 void GXSetNumTevStages(u8 nStages) {
+    (void)nStages;
     PREBURST_GX_STUB();
-    tev_stages = nStages;
 }
 void GXSetNumTexGens(u8 nTexGens) {
     (void)nTexGens;

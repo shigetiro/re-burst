@@ -3,7 +3,9 @@
 // sprites, fades, windows, text and lines. The overrides of the game's draws keep the game's arithmetic and hand the
 // vertices they wrote to GX here (preburst_screen_begin and preburst_screen_end), and the overrides of its GX state
 // calls hand the state (preburst_draw_*). The game's 3D strips (seam/strip.cpp, step 17i) draw in the same state
-// through preburst_screen_draw_world. This is the only file that calls the kit.
+// through preburst_screen_draw_world, with the TEV the game sets past the state's one stage for them, its further
+// stages, generators and indirect stages (step 17j): the telepipe's and the refraction's. This is the only file that
+// calls the kit.
 //
 // The kit's object and the textures' cache live until the program ends, by _Exit, with the render module, which never
 // stops before it.
@@ -57,6 +59,7 @@ static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
 static uint64_t dropped, untextured, text, left, right, edges, over;
+static uint64_t tev_draws; // the world's draws recorded with a tev (preburst_screen_tev_draws)
 
 // The overrides mark their draws with preburst_seam.h's values, which are sonarlib's.
 _Static_assert(PREBURST_ANCHOR_RIGHT == SL_ANCHOR_RIGHT, "the anchors are sonarlib's");
@@ -135,10 +138,150 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     preburst_gx_census_projection(matrix, orthographic, NULL);
 }
 
+// --- GX's TEV past the state's one stage (step 17j) ---------------------------------------------------------------
+
+// The TEV the game set for its 3D strips past the state's one stage: GXInit's counts, one stage, one generator and no
+// indirect stage, until the game sets them; the stages, generators, indirect stages and the stages' uses of them the
+// game set, each by its bit, held as GX holds its registers; and the indirect matrices. Stage 0 is the state's from
+// each one-stage setup on (preburst_draw_textured), which sets stage 0's order and op.
+static struct {
+    uint8_t stage_count, texgen_count, indirect_count;
+    uint32_t stages_set, texgens_set, uses_set;
+    sl_ninja_ginja_stage stages[16];
+    sl_ninja_ginja_texgen texgens[8];
+    sl_ninja_indirect_stage indirects[4];
+    sl_ninja_tev_indirect uses[16];
+    float matrices[3][2][3];
+    int8_t exps[3];
+} tev = {.stage_count = 1, .texgen_count = 1};
+
 // The game's one-stage setups (set_tev_stage_mode(1), set_tev_passclr) set one TEV stage on the console.
 void preburst_draw_textured(int32_t on) {
     textured = on != 0;
-    preburst_gx_set_tev_stages(1);
+    tev.stage_count = 1;
+    tev.stages_set &= ~1u;
+}
+
+void preburst_draw_tev_counts(int32_t stages, int32_t texgens) {
+    if (stages >= 1 && stages <= 16)
+        tev.stage_count = (uint8_t)stages;
+    if (texgens >= 0 && texgens <= 8)
+        tev.texgen_count = (uint8_t)texgens;
+}
+
+void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode) {
+    if (stage < 0 || stage >= 16 || mode < SL_NINJA_TEV_MODULATE || mode > SL_NINJA_TEV_PASSCLR)
+        return;
+    tev.stages[stage] = (sl_ninja_ginja_stage){
+        .stage = (uint8_t)stage,
+        .texcoord = (uint8_t)(texcoord >= 0 && texcoord < 8 ? texcoord : 0xFF),
+        .texture_map = (uint8_t)(map >= 0 && map < PREBURST_TEXTURE_MAPS ? map : 0xFF),
+        .channel = (uint8_t)(channel >= 0 && channel <= 8 ? channel : 0xFF),
+        .mode = (uint8_t)mode,
+    };
+    tev.stages_set |= 1u << stage;
+}
+
+void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix) {
+    if (texcoord < 0 || texcoord >= 8 || function < 0 || function > 10 || source < 0 || source > 20 || matrix < 30 ||
+        matrix > 60 || matrix % 3 != 0)
+        return;
+    tev.texgens[texcoord] =
+        (sl_ninja_ginja_texgen){(uint8_t)texcoord, (uint8_t)function, (uint8_t)source, (uint8_t)matrix};
+    tev.texgens_set |= 1u << texcoord;
+}
+
+void preburst_draw_indirect_stages(int32_t count) {
+    if (count >= 0 && count <= 4)
+        tev.indirect_count = (uint8_t)count;
+}
+
+void preburst_draw_indirect(int32_t ind_stage, int32_t texcoord, int32_t map, int32_t scale_s, int32_t scale_t) {
+    if (ind_stage < 0 || ind_stage >= 4 || texcoord < 0 || texcoord >= 8 || map < 0 || map >= PREBURST_TEXTURE_MAPS ||
+        scale_s < 0 || scale_s > 8 || scale_t < 0 || scale_t > 8)
+        return;
+    tev.indirects[ind_stage] = (sl_ninja_indirect_stage){.texcoord = (uint8_t)texcoord,
+                                                         .texture_map = (uint8_t)map,
+                                                         .scale_s = (uint8_t)scale_s,
+                                                         .scale_t = (uint8_t)scale_t};
+}
+
+void preburst_draw_tev_indirect(int32_t stage, int32_t ind_stage, int32_t format, int32_t bias, int32_t matrix,
+                                int32_t wrap_s, int32_t wrap_t, int32_t add_prev, int32_t utc_lod, int32_t alpha) {
+    if (stage < 0 || stage >= 16 || ind_stage < 0 || ind_stage >= 4 || format < 0 || format > 3 || bias < 0 ||
+        bias > 7 || matrix < 0 || matrix > 11 || matrix == 4 || matrix == 8 || wrap_s < 0 || wrap_s > 6 || wrap_t < 0 ||
+        wrap_t > 6 || alpha < 0 || alpha > 3)
+        return;
+    tev.uses[stage] = (sl_ninja_tev_indirect){.stage = (uint8_t)stage,
+                                              .ind_stage = (uint8_t)ind_stage,
+                                              .format = (uint8_t)format,
+                                              .bias = (uint8_t)bias,
+                                              .matrix = (uint8_t)matrix,
+                                              .wrap_s = (uint8_t)wrap_s,
+                                              .wrap_t = (uint8_t)wrap_t,
+                                              .add_prev = (uint8_t)(add_prev != 0),
+                                              .utc_lod = (uint8_t)(utc_lod != 0),
+                                              .bump_alpha = (uint8_t)alpha};
+    // GXSetTevDirect's use, all zero, is no use.
+    if (ind_stage == 0 && format == 0 && bias == 0 && matrix == 0 && wrap_s == 0 && wrap_t == 0 && add_prev == 0 &&
+        utc_lod == 0 && alpha == 0)
+        tev.uses_set &= ~(1u << stage);
+    else
+        tev.uses_set |= 1u << stage;
+}
+
+void preburst_draw_tev_direct(int32_t stage) { preburst_draw_tev_indirect(stage, 0, 0, 0, 0, 0, 0, 0, 0, 0); }
+
+void preburst_draw_indirect_matrix(int32_t matrix, const float m[2][3], int32_t exp) {
+    if (matrix < 1 || matrix > 3 || exp < -17 || exp > 14)
+        return;
+    memcpy(tev.matrices[matrix - 1], m, sizeof tev.matrices[0]);
+    tev.exps[matrix - 1] = (int8_t)exp;
+}
+
+// Whether the next draw reads TEV past the state's one stage: a second stage, or the first's use of an indirect stage.
+static int tev_past_one(void) { return tev.stage_count > 1 || (tev.indirect_count > 0 && (tev.uses_set & 1u) != 0); }
+
+// The world's tev of the TEV the game set, with the textures bound to the maps its stages and indirect stages read.
+// The arrays are filled for the draw and read by it.
+static void world_tev(sl_ninja_screen_tev* out, sl_ninja_ginja_stage stages[16], sl_ninja_ginja_texgen texgens[8],
+                      sl_ninja_indirect_stage indirects[4], sl_ninja_tev_indirect uses[16]) {
+    *out = (sl_ninja_screen_tev){SL_SIZE(sl_ninja_screen_tev), .stage_count = tev.stage_count,
+                                 .texgen_count = tev.texgen_count, .indirect_count = tev.indirect_count};
+    uint32_t n = 0;
+    for (uint32_t s = 1; s < tev.stage_count; s++) {
+        if ((tev.stages_set & 1u << s) == 0)
+            continue;
+        stages[n] = tev.stages[s];
+        if (stages[n].mode != SL_NINJA_TEV_PASSCLR && stages[n].texture_map != 0xFF)
+            stages[n].texture.texture = preburst_texture_bound(stages[n].texture_map, &stages[n].texture.sampler);
+        n++;
+    }
+    out->stages = n ? stages : NULL;
+    out->stage_entries = n;
+    n = 0;
+    for (uint32_t t = 0; t < tev.texgen_count; t++)
+        if (tev.texgens_set & 1u << t)
+            texgens[n++] = tev.texgens[t];
+    out->texgens = n ? texgens : NULL;
+    out->texgen_entries = n;
+    for (uint32_t i = 0; i < tev.indirect_count; i++) {
+        indirects[i] = tev.indirects[i];
+        indirects[i].texture.texture = preburst_texture_bound(indirects[i].texture_map, &indirects[i].texture.sampler);
+    }
+    out->indirects = tev.indirect_count ? indirects : NULL;
+    n = 0;
+    for (uint32_t s = 0; s < tev.stage_count; s++)
+        if (tev.uses_set & 1u << s)
+            uses[n++] = tev.uses[s];
+    out->stage_indirects = n ? uses : NULL;
+    out->stage_indirect_count = n;
+    out->texture_matrices = (const sl_mat34*)preburst_gx_texture_matrices(NULL);
+    out->texture_matrix_count = 10;
+    memcpy(out->indirect_matrices, tev.matrices, sizeof tev.matrices);
+    memcpy(out->indirect_scale_exp, tev.exps, sizeof tev.exps);
+    for (uint32_t m = 0; m < PREBURST_TEXTURE_MAPS; m++)
+        preburst_texture_bound_size(m, out->map_sizes[m]);
 }
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
@@ -369,11 +512,25 @@ sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint6
     // The view's viewport, scissor, offset and projection, read by preburst_view_draw, and the rest of the state.
     preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     *untextured_out = !bind_texture();
-    const sl_ninja_screen_world world = {SL_SIZE(sl_ninja_screen_world), .view = camera, .id = id,
-                                         .line_width = line_width, .cls = SL_DRAW_CLASS_EFFECT};
-    return sl_ninja_screen_draw_world(screen, frame, view, &world, &state, (sl_ninja_screen_primitive)primitive,
-                                      (const sl_ninja_screen_vertex*)vertices, count);
+    sl_ninja_screen_world world = {SL_SIZE(sl_ninja_screen_world), .view = camera, .id = id, .line_width = line_width,
+                                   .cls = SL_DRAW_CLASS_EFFECT};
+    sl_ninja_screen_tev t;
+    sl_ninja_ginja_stage stages[16];
+    sl_ninja_ginja_texgen texgens[8];
+    sl_ninja_indirect_stage indirects[4];
+    sl_ninja_tev_indirect uses[16];
+    if (tev_past_one()) {
+        world_tev(&t, stages, texgens, indirects, uses);
+        world.tev = &t;
+    }
+    const sl_result result =
+        sl_ninja_screen_draw_world(screen, frame, view, &world, &state, (sl_ninja_screen_primitive)primitive,
+                                   (const sl_ninja_screen_vertex*)vertices, count);
+    tev_draws += result == SL_OK && world.tev != NULL;
+    return result;
 }
+
+uint64_t preburst_screen_tev_draws(void) { return tev_draws; }
 
 void preburst_screen_flush(void) {
     if (screen != NULL)

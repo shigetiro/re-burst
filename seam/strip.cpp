@@ -3,7 +3,8 @@
 // strips): its particle strips, trails, lines and fans. The overrides of the four functions that write them keep the
 // game's arithmetic and write the vertices into the buffer here; each draw is one frame mesh in the scene's view
 // (preburst_view_draw), drawn through the screen's seam in the draws' state (preburst_screen_draw_world), which is the
-// only file that calls the kit.
+// only file that calls the kit. A strip of more than the state's one TEV stage, the telepipe's and the refraction's
+// (step 17j), draws the same way, with the stages the TEV seams set (preburst_draw_tev_counts).
 //
 // A draw's key is its family and its vertices' address as an offset in the console's memory, which the game's heap
 // gives the same from run to run, or 0 for vertices elsewhere, on the host's stack or heap, whose draws the count tells
@@ -64,13 +65,6 @@ uint64_t key_of(int32_t family, const void* object) {
 }
 
 } // namespace
-
-extern "C" int32_t preburst_strip_on_stubs(void) {
-    if (preburst_gx_tev_stages() == 1)
-        return 0;
-    counts.stubs++;
-    return 1;
-}
 
 extern "C" preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* object, int32_t gx_primitive,
                                                         uint32_t count, uint32_t line_width) {
@@ -149,6 +143,8 @@ extern "C" uint32_t preburst_strip_frame_ids(const uint64_t** out) {
 }
 
 extern "C" void preburst_strip_get_counts(preburst_strip_counts* out) {
-    if (out != nullptr)
-        *out = counts;
+    if (out == nullptr)
+        return;
+    *out = counts;
+    out->tev = preburst_screen_tev_draws(); // the strips are the screen's only 3D draws
 }

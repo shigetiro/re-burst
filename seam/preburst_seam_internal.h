@@ -42,6 +42,8 @@ void preburst_screen_flush(void);
 sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint64_t id, uint32_t line_width,
                                      int32_t gx_primitive, const preburst_screen_vertex* vertices, uint32_t count,
                                      int* untextured);
+// The draws preburst_screen_draw_world recorded with GX's TEV past the state's one stage (preburst_draw_tev_counts).
+uint64_t preburst_screen_tev_draws(void);
 
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
 // (preburst_gx_draws) and no scene view of the state is open; each of the draws' state setters for the projection,
@@ -53,11 +55,21 @@ void preburst_view_screen(void);
 // The frame begins, with its clear's view `clear`, to which it gives the clear's id: the views' counts start again,
 // and a frame of a new phase blends nothing. The game's thread.
 void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear);
+// A draw reads the texels of the scene's capture (preburst_view_capture) that no draw read yet in the frame: its copy
+// is recorded. Called by the textures' watch (preburst_texture_watch). The game's thread.
+void preburst_view_capture_read(void);
 
 // The texture bound to map, as core's, and how it is sampled into *sampler: the zero handle, with *sampler zeroed,
 // when nothing is bound or its texels make no texture. Made again only when the map was bound to other texels or
 // sampling, its palette was loaded, its texels changed, or a frame began since it was last made. The game's thread.
 sl_texture preburst_texture_bound(uint32_t map, sl_sampler_desc* sampler);
+// The size in texels of the texture bound to map, width then height, as its GXTexObj gives it, into size: 0 and 0 with
+// nothing bound. The game's thread.
+void preburst_texture_bound_size(uint32_t map, uint16_t size[2]);
+// Watches texels, a copy target's, until the first read of them, by a map's texture (preburst_texture_bound) or a
+// list's (preburst_texture_of), which calls preburst_view_capture_read once; NULL, or a write to the texels
+// (preburst_draw_texels_changed), ends the watch. The game's thread.
+void preburst_texture_watch(const void* texels);
 // Ends the textures' frame: core's textures nothing has drawn for 30 frames are released, and each map's texture is
 // found again when next drawn. The game's thread.
 void preburst_texture_frame_end(void);

@@ -75,9 +75,10 @@
 // phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
 // PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
 // "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G> shadow_passes <P>
-// shadow_copies <Y>": the scene's views the frames took, those of them opened after a screen draw in their frame, a
-// split screen's tiles, the views core refused, the frames begun in a new phase, the 3D draws GX's stubs counted, the
-// game's shadow passes and their copies to the shadow map core took (preburst_seam.h, The scene's view). Then
+// shadow_copies <Y> captures <K> capture_copies <Q>": the scene's views the frames took, those of them opened after a
+// screen draw in their frame, a split screen's tiles, the views core refused, the frames begun in a new phase, the 3D
+// draws GX's stubs counted, the game's shadow passes and their copies to the shadow map core took, and the game's
+// captures of the scene and their copies core took (preburst_seam.h, The scene's view). Then
 // "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
@@ -87,8 +88,8 @@
 // those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and those of
 // GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the kits that
 // took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then "preburst_strip:
-// particle <P> trail <T> line <L> fan <F> stubs <S> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
-// as frame meshes, by family, those left on GX's stubs for their two TEV stages, those dropped, those core refused and
+// particle <P> trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
+// as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
 // those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
 // player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then
 // "preburst_gx_census: leaks <L> viewport <calls>/<changes>/<leaks> ...": the census of GX's state stubs by family,
@@ -457,9 +458,10 @@ static int report(void) {
     preburst_view_counts view;
     preburst_view_get_counts(&view);
     printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
-           " cuts %" PRIu64 " gx_draws %" PRIu64 " shadow_passes %" PRIu64 " shadow_copies %" PRIu64 "\n",
+           " cuts %" PRIu64 " gx_draws %" PRIu64 " shadow_passes %" PRIu64 " shadow_copies %" PRIu64
+           " captures %" PRIu64 " capture_copies %" PRIu64 "\n",
            view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws(), view.shadow_passes,
-           view.shadow_copies);
+           view.shadow_copies, view.captures, view.capture_copies);
     report_screen();
     preburst_gx_light_counts lights;
     preburst_gx_light_get_counts(&lights);
@@ -472,9 +474,9 @@ static int report(void) {
            lights.fog_set, lights.ranges, lights.colors, taken.draws, taken.lights, taken.refused);
     preburst_strip_counts strip;
     preburst_strip_get_counts(&strip);
-    printf("preburst_strip: particle %" PRIu64 " trail %" PRIu64 " line %" PRIu64 " fan %" PRIu64 " stubs %" PRIu64
+    printf("preburst_strip: particle %" PRIu64 " trail %" PRIu64 " line %" PRIu64 " fan %" PRIu64 " tev %" PRIu64
            " dropped %" PRIu64 " refused %" PRIu64 " untextured %" PRIu64 "\n",
-           strip.particle, strip.trail, strip.line, strip.fan, strip.stubs, strip.dropped, strip.refused,
+           strip.particle, strip.trail, strip.line, strip.fan, strip.tev, strip.dropped, strip.refused,
            strip.untextured);
     float position[3];
     if (preburst_player_position(0, position))

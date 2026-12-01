@@ -103,13 +103,15 @@ endfunction()
 
 # preburst_check_stubs(<test> <run> <errors>) fails the test when the run's stderr <errors> shows a draw, texture or
 # draw state call reaching GX's stubs, each of which logs its first call (seam/gx_stubs.c): the GX calls that the
-# overrides hand to the seams (seam/screen.c, texture.c and chunk.cpp) and never to GX's stubs. GXSetProjection and
+# overrides hand to the seams (seam/screen.c, texture.c and chunk.cpp) and never to GX's stubs, the indirect lookups'
+# with them (step 17j). GXSetProjection and
 # GXSetViewport are left out: the overrides still set them in GX's state as well, which GXGetProjectionv and
 # GXGetViewportv read back until step 17.
 function(preburst_check_stubs test run errors)
     set(drawn GXBegin GXLoadTexObj GXInitTexObj GXInitTexObjCI GXInitTexObjLOD GXInitTlutObj GXLoadTlut GXSetBlendMode
               GXSetZMode GXSetZCompLoc GXSetAlphaCompare GXSetCullMode GXSetScissorBoxOffset GXLoadPosMtxImm
-              GXSetCurrentMtx GXSetTevOp GXSetTevOrder GXSetNumTevStages GXSetLineWidth)
+              GXSetCurrentMtx GXSetTevOp GXSetTevOrder GXSetNumTevStages GXSetLineWidth GXSetTevIndWarp GXSetTevDirect
+              GXSetNumIndStages GXSetIndTexOrder GXSetIndTexCoordScale GXSetIndTexMtx)
     foreach(function IN LISTS drawn)
         if(errors MATCHES "preburst\\.gx: ${function} does nothing")
             preburst_fail("${test}: ${run} reached GX's stub ${function}, which the seams replace")

@@ -259,29 +259,62 @@ int preburst_check_strip_families() {
     }
     const preburst_strip_counts c = counts();
     CHECK(c.particle == 1 && c.trail == 1 && c.line == 3 && c.fan == 1);
-    CHECK(c.stubs == 0 && c.dropped == 0 && c.refused == 0 && c.untextured == 0);
+    CHECK(c.tev == 0 && c.dropped == 0 && c.refused == 0 && c.untextured == 0);
     return finish("strip_families");
 }
 
-// A particle strip after two TEV stages are set, as TTelepipeMarker::render and
-// TParticle::draw_particle_refraction_quad set them for an indirect texture, stays on GX's stubs (step 17j), counted;
-// the next strip, whose setup sets one stage, is drawn.
+// The telepipe's marker as TTelepipeMarker::render draws it (step 17j), its TEV through the seams its overrides call:
+// the scene captured (capture_viewport_texture), two stages, the second the capture's texels at map 1 through texture
+// matrix 0's projection over the first (setup_particle_tev), its coordinates offset by an indirect lookup of map 5
+// (setup_indirect_tev_ordinary). The strip is one frame mesh drawn with the three maps' textures and the combiner's
+// values, in a view after the captured one, the capture copied once, at the draw that reads it, and no GX draw; the
+// indirect lookup ended, the next strip, whose setup sets one stage, draws with the one texture.
+alignas(32) uint8_t capture_texels[640 * 480 * 2];
+alignas(32) uint8_t indirect_texels[64 * 64];
+
 int preburst_check_strip_two_stages() {
     if (!start())
         return 1;
     scene();
     const uint64_t gx_before = preburst_gx_draws();
+    preburst_view_counts v0{};
+    preburst_view_get_counts(&v0);
+    preburst_view_capture(capture_texels, 640, 480, GX_TF_RGB565, 0);
+    float projected[3][4] = {{0.5f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}};
+    preburst_gx_set_texture_matrix(0, projected);
     setup_particle_draw(1);
-    GXSetNumTevStages(2);
+    preburst_draw_tev_counts(2, 2);
+    preburst_draw_indirect_stages(1);
+    preburst_draw_indirect(GX_INDTEXSTAGE0, GX_TEXCOORD0, GX_TEXMAP5, GX_ITS_1, GX_ITS_1);
+    preburst_draw_tev_indirect(GX_TEVSTAGE1, GX_INDTEXSTAGE0, GX_ITF_8, GX_ITB_NONE, GX_ITM_0, GX_ITW_OFF, GX_ITW_OFF,
+                               GX_FALSE, GX_FALSE, GX_ITBA_OFF);
+    const float half[2][3] = {{0.5f, 0, 0}, {0, 0.5f, 0}};
+    preburst_draw_indirect_matrix(GX_ITM_0, half, -2);
+    preburst_draw_texture(GX_TEXMAP5, indirect_texels, 64, 64, GX_TF_I8, GX_REPEAT, GX_REPEAT, 0, -1);
+    preburst_draw_tev_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
+    preburst_draw_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
+    preburst_draw_texture(GX_TEXMAP1, capture_texels, 640, 480, GX_TF_RGB565, GX_CLAMP, GX_CLAMP, 0, -1);
     emit_particle_strip_vertices(particle, 4);
     end_particle_draw();
-    CHECK(preburst_gx_draws() == gx_before + 1);
-    draw_particle_strip(particle, 4, 0);
-    CHECK(preburst_gx_draws() == gx_before + 1);
+    preburst_draw_tev_direct(GX_TEVSTAGE1);
+    preburst_draw_indirect_stages(0);
+    draw_particle_strip(particle, 4, 1);
+    CHECK(preburst_gx_draws() == gx_before);
     const sl_resolved_frame r = end_frame();
-    CHECK(r.frame_mesh_count == 1);
+    CHECK(r.frame_mesh_count == 2);
+    if (r.frame_mesh_count == 2) {
+        sl_view first{}, second{};
+        const sl_draw_desc* d = draw_of_mesh(r, 0, &first);
+        CHECK(d != nullptr && d->texture_count == 3 && d->combiner_params != nullptr);
+        const sl_draw_desc* e = draw_of_mesh(r, 1, &second);
+        CHECK(e != nullptr && e->texture_count == 1 && e->combiner_params == nullptr);
+        CHECK(first.id != 0 && first.id == second.id);
+    }
+    preburst_view_counts v{};
+    preburst_view_get_counts(&v);
+    CHECK(v.captures == v0.captures + 1 && v.capture_copies == v0.capture_copies + 1);
     const preburst_strip_counts c = counts();
-    CHECK(c.stubs == 1 && c.particle == 1 && c.dropped == 0);
+    CHECK(c.tev == 1 && c.particle == 2 && c.dropped == 0 && c.refused == 0);
     return finish("strip_two_stages");
 }
 

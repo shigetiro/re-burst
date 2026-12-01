@@ -380,14 +380,33 @@ The seams the adapter's run reaches, through overrides:
   matrix. A line's width, `current_line_width` in sixths of a pixel, is drawn as quads that wide. A strip's id is the
   game's object that draws it (The game's objects, below) with its family and its vertices' offset in the console's
   memory, hashed, and its count of that key's strips in the object in the frame, so a strip has the same id from frame
-  to frame and run to run and the presenter blends it with its last frame. A particle strip drawn through two TEV stages
-  and an indirect texture (`TTelepipeMarker::render`, `TParticle::draw_particle_refraction_quad`) keeps the game's lines
-  on GX's stubs until step 17j, counted; the strips are drawn without the scene's fog, which 17f's
-  `preburst_lighting_for_draw` can now give. Each run's report prints a `preburst_strip: particle <P> trail <T> line <L>
-  fan <F> stubs <S> dropped <X> refused <R> untextured <U>` line, which `preburst_city` compares between its two runs;
-  neither route reaches the four functions yet.
-  `preburst_strip_families`, `_two_stages` and `_ids_stable` check the meshes, the stubs' strips and the ids on the null
-  sink, two objects' strips of the same vertices among them, and `preburst_strip_hash` the frames' hash over two runs.
+  to frame and run to run and the presenter blends it with its last frame. The strips are drawn without the scene's
+  fog, which 17f's `preburst_lighting_for_draw` can now give. Each run's report prints a `preburst_strip: particle <P>
+  trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>` line, which `preburst_city` compares
+  between its two runs; neither route reaches the four functions yet.
+  `preburst_strip_families`, `_two_stages` and `_ids_stable` check the meshes, the telepipe's strip and the ids on the
+  null sink, two objects' strips of the same vertices among them, and `preburst_strip_hash` the frames' hash over two
+  runs.
+- **The telepipe and the refractions**, `seam/screen.c`, `seam/view.c` and `seam/texture.c` (step 17j). The
+  telepipe's marker (`TTelepipeMarker::render`) and a refracting particle
+  (`TParticle::draw_particle_refraction_quad`) are particle strips drawn through two TEV stages: the particle's
+  texture, then the scene's capture at map 1, by coordinates projected from the positions through texture matrix 0,
+  over it (DECAL, `setup_particle_tev`) or blended in (BLEND, `setup_capture_blend_tev`), its coordinates offset by an
+  indirect lookup of the indirect control's texture at map 5 (`setup_indirect_tev_ordinary`, a half of each texel
+  through the indirect matrix). Their overrides hand GX's TEV calls, in GX's values, to the TEV seams
+  (`preburst_draw_tev_counts`, `_tev_stage`, `_texgen`, `_indirect_stages`, `_indirect`, `_tev_indirect`,
+  `_tev_direct` and `_indirect_matrix`), which hold them as GX holds its registers, and the strip's draw gives them to
+  the Ninja kit as the world's `sl_ninja_screen_tev`, with the textures bound to the maps they read, the texture
+  matrices and the maps' sizes; the kit draws them through core's combiner, its indirect stages included, so no GX
+  call is left on the path. The scene's capture (`capture_viewport_texture`, 640x480 of the frame as RGB565) goes to
+  `preburst_view_capture`, which ends the scene's view there, so that the 3D drawn after it goes in a view after the
+  copy, and records core's copy of that view to the capture's copy target (`preburst_texture_copy_target`) at the
+  first draw that reads the capture's texels (the textures' watch, `preburst_texture_watch`), or at once with the
+  game's clear: a frame whose capture nothing reads copies nothing. The indirect control's texture, which the game
+  writes each tick (`TEffIndirectCtrl::copy_and_flush_texture`), is made again when next drawn
+  (`preburst_draw_texels_changed`). A run's end prints the strips drawn so on its `preburst_strip:` line (`tev`) and
+  the captures and their copies on its `preburst_view:` line (`captures`, `capture_copies`).
+  `preburst_strip_two_stages` draws the telepipe's strip on the null sink.
 - **The game's objects**, `seam/objects.cpp`. The owners of the draws' ids, so that the presenter, which blends a draw
   between two ticks with the draw of the same id in the last, blends each of the game's objects with itself. The
   overrides of the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and
@@ -594,7 +613,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 305 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 316 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -602,6 +621,7 @@ kind; by cause they are:
 | 74 `seam` | The game's draws, their state and textures, the frame and its end's wait for the next tick (`present_frame_and_wait_vsync`), the camera's look-at and split tiles, the windows' anchors (`TWindowCtrlScreen::render`, `seam/windows.cpp`), the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d), the UV scroll hands the models' seam its steps as values of the models whose list it is, which their draws give the kit, and neither reads nor writes the list (`scroll_chunk_plist_uvs`, step 17g), and the character maker's blend hands each tree's weights to a morph of its samples on the kit (`blend_creation_proportion_shapes`, step 17g), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which hand the models' seam the change as a value the draw gives the kit (step 17g) | Nothing: they are the draws' seams |
 | 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
+| 11 `seam` | The telepipe and the refractions (step 17j, The telepipe and the refractions above): `TTelepipeMarker::render` and `TParticle::draw_particle_refraction_quad`, which set two TEV stages and two coordinates; `setup_particle_tev` and `setup_capture_blend_tev`, the second stage; `setup_indirect_tev_ordinary` and `setup_indirect_tev_alternate`, the indirect lookup, and `TEffIndirectSampler::disable_indirect_tev`, `reset_indirect_tev` and `disable_indirect_tev`, its end; `capture_viewport_texture`, the scene's capture; and `TEffIndirectCtrl::copy_and_flush_texture`, the indirect texture's writes | Nothing: they are the draws' seams |
 | 4 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor, and its `render`, which marks the radar's box for its draws' anchor and its view's tie | Nothing: they are the view's seams |
 | 4 `interpolation` | The owners of the draws' ids (The game's objects above): the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and `render_shadows_for_each_node`, which mark each object's draws, and `TObject`'s destructor, which retires its place; the first two also draw each object through the draw distance's seam (The draw distance above), an enhancement whose default is the game's draw | Nothing: the presenter's identity is not the console's |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |

@@ -16,6 +16,11 @@
 // marked SL_VIEW_SHADOW_MAP, in the light's view and laid out against the frame in its pixels: a clear's, where the
 // casters draw over the EFB as the last copy cleared it, the casters', and the copy of the pass's last view to the
 // shadow map's copy target (preburst_texture_copy_target), which clears what it copied as GXCopyTex does.
+//
+// The game's capture of the scene (capture_viewport_texture, every frame of a floor) copies the EFB as the 3D drawn so
+// far left it, which the telepipe and the refractions then sample (step 17j). The 3D drawn after it goes in a view
+// after the copied one, as the copy runs after its view's draws; the copy itself is recorded at the first draw that
+// reads its texels (preburst_texture_watch), so a frame that reads none copies nothing.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -49,6 +54,12 @@ static preburst_view_counts counts;
 static int shadow_pass;        // the game's shadow pass is open
 static sl_mat34 shadow_camera; // its light's view, world to eye
 static sl_view shadow_last;    // the pass's last view, which its copy follows
+// The game's capture of the scene (preburst_view_capture) that no draw has read yet: the view it copies and its copy.
+static struct {
+    sl_view view;
+    sl_texture target;
+    uint32_t width, height;
+} capture;
 
 // Whether two views of the scene show the same: their camera, rectangles, anchor and flags.
 static int same_view(const sl_view_desc* a, const sl_view_desc* b) {
@@ -222,6 +233,60 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         counts.shadow_copies++;
 }
 
+// The copy of the scene's view `view` to target, width x height of the frame's top left, in RGB565 as the game's
+// capture copies it; with clear, the view's color and depth cleared after it, as GXCopyTex clears.
+static void record_capture(sl_view view, sl_texture target, uint32_t width, uint32_t height, int32_t clear) {
+    sl_frame* frame = preburst_frame_open();
+    if (frame == NULL)
+        return;
+    sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
+    c.view = view;
+    c.source = (sl_rect){0, 0, width, height};
+    c.texture = target;
+    c.format = SL_COPY_RGB565;
+    if (clear) {
+        uint8_t rgba[4];
+        uint32_t depth;
+        preburst_gx_copy_clear(rgba, &depth);
+        c.flags = SL_COPY_FLAG_CLEAR_COLOR | SL_COPY_FLAG_CLEAR_DEPTH;
+        // As the shadow pass's copy: the display never shows the EFB's alpha, so the frame stays opaque.
+        c.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
+        c.clear_depth = (float)depth / 16777215.0f;
+    }
+    if (sl_frame_copy(frame, &c) == SL_OK)
+        counts.capture_copies++;
+}
+
+void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear) {
+    preburst_view_sync();
+    if (shadow_pass)
+        return;
+    counts.captures++;
+    // The scene drawn so far is the copy's: the view open now, made for the copy when none is.
+    if (!open_scene())
+        return;
+    const sl_texture target = preburst_texture_copy_target(texels, width, height, format);
+    open = 0; // the 3D drawn after the copy, which it does not hold, goes in a view after it
+    if (target.id == 0)
+        return;
+    if (clear) { // the clear changes the frame whether or not a draw reads the copy
+        record_capture(shown_view, target, width, height, 1);
+        return;
+    }
+    capture.view = shown_view;
+    capture.target = target;
+    capture.width = width;
+    capture.height = height;
+    preburst_texture_watch(texels);
+}
+
+void preburst_view_capture_read(void) {
+    if (capture.view.id == 0)
+        return;
+    record_capture(capture.view, capture.target, capture.width, capture.height, 0);
+    capture.view = (sl_view){0};
+}
+
 void preburst_view_screen(void) {
     preburst_view_sync();
     open = 0;
@@ -235,6 +300,8 @@ void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear) {
     sl_view_ids_begin(ids, PREBURST_VIEW_OWNER);
     open = 0;
     screen_drawn = 0;
+    capture.view = (sl_view){0};
+    preburst_texture_watch(NULL);
     clear->id = sl_view_ids_next(ids, clear, tag_clear);
     const int32_t phase = preburst_phase_current();
     if (phase != last_phase) {

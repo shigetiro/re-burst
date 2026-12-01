@@ -14,7 +14,8 @@
 //
 // Texels the game copies the frame into (GXCopyTex) are core's copy target instead (preburst_texture_copy_target): a
 // draw that binds them samples what core's copy wrote, as the console samples what its copy wrote, and they are never
-// decoded or hashed.
+// decoded or hashed. A copy the scene's view records only once a draw reads it (preburst_view_capture) is watched: the
+// first read of its texels, by a map's bind or a list's texture, has the view record it.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -162,6 +163,15 @@ static uint64_t kept_hash(const void* texels, size_t size) {
 }
 
 // --- The copy targets ---------------------------------------------------------------------------------------------
+
+// The texels of a copy the scene's view holds until a draw reads them (preburst_texture_watch), or NULL.
+static const void* watched;
+
+// A draw reads the watched texels: the view records its copy (preburst_view_capture_read), once.
+static void read_watched(void) {
+    watched = NULL;
+    preburst_view_capture_read();
+}
 
 // The copy target the copies write at texels, or NULL.
 static const copy_target* target_at(const void* texels) {
@@ -388,6 +398,8 @@ void preburst_draw_texels_changed(const void* texels, uint32_t size) {
     for (uint32_t i = 0; i < copy_slots; i++) {
         const uintptr_t at = (uintptr_t)targets[i].texels;
         if (at != 0 && at < end && at + targets[i].size > begin) {
+            if (watched == targets[i].texels)
+                watched = NULL; // its copy is the game's texels' no more
             sl_texture_release(targets[i].texture);
             targets[i] = (copy_target){0};
         }
@@ -399,8 +411,11 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
     if (texels == NULL || format > 0xFF)
         return (sl_texture){0};
     const copy_target* target = target_at(texels);
-    if (target != NULL)
+    if (target != NULL) {
+        if (watched != NULL && target->texels == watched)
+            read_watched();
         return target->texture;
+    }
     tlut = is_ci(format) ? tlut : -1;
     made_texture* slot = &made[((uint64_t)(uintptr_t)texels * 0x9E3779B97F4A7C15ull >> 40) & (made_slots - 1)];
     if (slot->texels == texels && slot->frame == frame_stamp && slot->generation == palette_generation &&
@@ -455,9 +470,20 @@ sl_texture preburst_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
     map* m = &maps[index];
     if (m->stale || (checking && m->bind.levels == 1))
         make(m);
+    if (watched != NULL && m->bind.texels == watched)
+        read_watched();
     *sampler = m->sampler;
     return m->texture;
 }
+
+void preburst_texture_bound_size(uint32_t index, uint16_t size[2]) {
+    const bind* b = index < PREBURST_TEXTURE_MAPS ? &maps[index].bind : NULL;
+    const int given = b != NULL && b->texels != NULL && b->width <= 0xFFFF && b->height <= 0xFFFF;
+    size[0] = given ? (uint16_t)b->width : 0;
+    size[1] = given ? (uint16_t)b->height : 0;
+}
+
+void preburst_texture_watch(const void* texels) { watched = texels; }
 
 void preburst_texture_frame_end(void) {
     sl_gx_texture_cache_frame(cache);
