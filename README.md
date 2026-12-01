@@ -221,6 +221,10 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
   picture in its middle, with `--set` taking the video settings, as the wide tests run it;
 - `--check-texels`: each texture the game draws has its texels hashed again at each bind, and the run's line counts a
   bind whose texels changed without the port hearing of it as stale;
+- `--state-hashes <file>`: writes a hash a tick of the game's pools and of `rand()`'s state, so that two runs of the
+  same presses can be compared tick by tick, as one with the overlay's Draw distance at Far plane and one without
+  (docs/architecture.md, The draw distance, which says what differs between two runs of one setting too); the
+  host's pointers are left out of it; run both under `setarch -R`;
 - `--headless --ticks <n> --start-floor <episode>:<floor>`, for the tests: once the menus have opened Pioneer 2 of
   episode 1 or 2, the game is asked for floor 0 to 17 of it as its quests' `go_floor` asks, and loads it as its
   teleporter does, as `tests/episode1_input.txt` and `tests/episode2_input.txt` reach Pioneer 2.

@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 394cf5ca26e180652f4d2e166c0ff81648cebab3
+    GIT_TAG d25a17acaa0df24da7814948195563b79af88f25
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -103,7 +103,7 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
-            seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c)
+            seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c seam/distance.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
                       sonar::fmt_gx preburst_model_store)
 

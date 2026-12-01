@@ -1,0 +1,62 @@
+// sonar-override: psov3 .text:0x801A212C enhancement
+// The game's test of whether an object is in view and at which detail, near (1) or far (2), as most enemies draw by
+// it, with its depth test asking the draw distance's seam (seam/preburst_seam.h, The draw distance), as
+// override/TObjBase_update_object_view_visibility.cpp's: past far_depth an object being drawn for the drawing that
+// sonar.video.draw_distance reaches is not hidden, and takes the far detail where the game has one, near_depth short
+// of far_depth, else the near, so the drawing never gets a detail the game's own calls cannot. With the setting at
+// its default the seam answers 0 and every line is the game's. Nothing in the decompilation retires it: the hook is
+// the port's enhancement.
+#include "preburst_seam.h"
+
+s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radius) {
+    ViewProbe probe;
+    f32 z;
+    int beyond;
+    if (this->m_flags & 0x400) {
+        if (is_in_shadow_range(&position, radius)) {
+            visibility = 1;
+            return 1;
+        }
+        visibility = 0;
+        return 0;
+    }
+    if (TMainTask::get_render_pass() == 1) {
+        return visibility;
+    }
+    transform_point_by_current_matrix(&position.x, &probe.point);
+    z = probe.point.z;
+    if (z > 0.0f) {
+        visibility = 0;
+        return 0;
+    }
+    beyond = z < -far_depth;
+    if (beyond && !preburst_distance_within(this, -z, far_depth, 0)) {
+        visibility = 0;
+        return 0;
+    }
+    if (probe.point.x < 0.0f) {
+        probe.point.x = (camera_right.x * radius) + position.x;
+        probe.point.y = (camera_right.y * radius) + position.y;
+        probe.point.z = (camera_right.z * radius) + position.z;
+        project_world_to_screen(0, &probe.point, probe.screen);
+        if (probe.screen[0] < 0.0f) {
+            visibility = 0;
+            return 0;
+        }
+    } else {
+        probe.point.x = -((camera_right.x * radius) - position.x);
+        probe.point.y = -((camera_right.y * radius) - position.y);
+        probe.point.z = -((camera_right.z * radius) - position.z);
+        project_world_to_screen(0, &probe.point, probe.screen);
+        if (probe.screen[0] > 640.0f) {
+            visibility = 0;
+            return 0;
+        }
+    }
+    if (z < -near_depth && (!beyond || near_depth < far_depth)) {
+        visibility = 2;
+        return 2;
+    }
+    visibility = 1;
+    return 1;
+}

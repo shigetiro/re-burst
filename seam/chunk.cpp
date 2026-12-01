@@ -427,7 +427,7 @@ extern "C" void preburst_chunk_close(void) {
         return;
     const HostScope scope;
     Open& o = stack[depth - 1];
-    if (o.binding != nullptr && o.segment_count > 0)
+    if (o.binding != nullptr && o.segment_count > 0 && !preburst_distance_muted())
         record(o);
     if (o.binding != nullptr)
         counts.gx_calls += preburst_gx_calls() - o.gx_at_open;
@@ -879,7 +879,7 @@ extern "C" void preburst_ginja_close(void) {
         return;
     const HostScope scope;
     Open& o = stack[depth - 1];
-    if (o.binding != nullptr && o.segment_count > 0)
+    if (o.binding != nullptr && o.segment_count > 0 && !preburst_distance_muted())
         record_ginja(o);
     if (o.binding != nullptr)
         counts.ginja_gx_calls += preburst_gx_calls() - o.gx_at_open;

@@ -7,6 +7,10 @@
 // run. Everything else is the game's. Nothing in the decompilation retires it: the console's stale bytes are not the
 // host's, whatever the game's code.
 //
+// Each block taken is told to the draw distance's seam (seam/preburst_seam.h, The draw distance), which puts back a
+// pool object an enhancement drew for the drawing. Nothing in the decompilation retires that line: the hook is the
+// port's enhancement.
+//
 // In a build with AddressSanitizer (./preburst sanitize) it also marks the pool for it (seam/preburst_seam.h, The
 // heap), as sonarlib's dolphin_sdk kit marks the system heap the pool lies in: the pool at its first allocation, its
 // header and its free nodes poisoned, and each block, addressable for the bytes asked for and no more, its header and
@@ -52,6 +56,7 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
             preburst_pool_unpoison(node + 1, node_size - sizeof(heap_node));
 #endif
             memset(node + 1, 0, node_size - sizeof(heap_node));
+            preburst_distance_block(node + 1, node_size - sizeof(heap_node));
 #ifdef PREBURST_POOL_MARKS
             preburst_pool_poison((u8 *)(node + 1) + size, node_size - sizeof(heap_node) - size);
 #endif

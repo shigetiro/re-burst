@@ -297,9 +297,9 @@ static inline void preburst_screen_put(preburst_screen_vertex* vertex, float x, 
 // Begins a draw of count vertices of a GX primitive (GX_QUADS to GX_LINESTRIP) in the draws' state: returns the count
 // vertices, zeroed, for the caller to fill before preburst_screen_end, as the vertices after GXBegin. The draw goes to
 // the open frame, or with none open, as after a copy, to the next, which it begins (preburst_frame_begin), as GX's goes
-// to the EFB the copy cleared. NULL for a count of 0, which draws nothing, as GX draws nothing; NULL, with the draw
-// counted as dropped, when the render module gives no frame, the primitive is not one of these, the count is past
-// 65535, or memory runs out.
+// to the EFB the copy cleared. NULL for a count of 0, which draws nothing, as GX draws nothing, and while the draw
+// distance mutes the draws (preburst_distance_muted); NULL, with the draw counted as dropped, when the render module
+// gives no frame, the primitive is not one of these, the count is past 65535, or memory runs out.
 preburst_screen_vertex* preburst_screen_begin(int32_t primitive, uint32_t count);
 // Draws the vertices preburst_screen_begin returned, on sonarlib's Ninja kit (kits/ninja/screen.h). Nothing happens
 // after a begin that returned NULL.
@@ -376,8 +376,9 @@ int32_t preburst_strip_on_stubs(void);
 // Begins a draw of count vertices of a GX primitive (GX_QUADS to GX_LINESTRIP) of a family, for `object` (the vertices
 // the game wrote), with GXSetLineWidth's width in sixths of a pixel for lines (0 draws lines one pixel wide): returns
 // the count vertices, zeroed, for the override to fill before preburst_strip_end, as the vertices after GXBegin. NULL
-// for a count of 0, which draws nothing, as GX draws nothing; NULL, counted as dropped, for a family, primitive or
-// count past 65535 it does not take, or no memory.
+// for a count of 0, which draws nothing, as GX draws nothing, and while the draw distance mutes the draws
+// (preburst_distance_muted); NULL, counted as dropped, for a family, primitive or count past 65535 it does not take,
+// or no memory.
 preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* object, int32_t gx_primitive, uint32_t count,
                                              uint32_t line_width);
 // Draws the vertices preburst_strip_begin returned. Nothing happens after a begin that returned NULL.
@@ -651,7 +652,8 @@ void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4
 // its own path: a blended tree with no morph (preburst_models_shaped) or a shape motion's.
 int preburst_chunk_leaf(const void* model, const float matrix[3][4], const preburst_chunk_state* state,
                         uint32_t cache_flags, int32_t* cache_index);
-// Closes the draw preburst_chunk_open opened last: draws its tree on the kit.
+// Closes the draw preburst_chunk_open opened last: draws its tree on the kit, unless the draw distance mutes the draws
+// (preburst_distance_muted).
 void preburst_chunk_close(void);
 // The looping motion that poses the draw preburst_chunk_open or preburst_ginja_open opened last: the frame its walk
 // poses the nodes at and the motion's length, its nbFrame. Each node takes them as its phase (the kit's motion_frame),
@@ -779,8 +781,9 @@ void preburst_ginja_leaf(const void* model, const float matrix[3][4], const preb
 // flush_model_draw_queue's draw of the queue in the game's state: the nodes queued since the tenth are drawn in it.
 // Outside a Ginja entry point's walk it does nothing, as nothing is queued there.
 void preburst_ginja_flush(const preburst_ginja_state* state);
-// Closes the draw preburst_ginja_open opened last: draws its tree on the kit, and leaves GX's blend, depth and alpha
-// test (preburst_draw_*) and texture matrix 4 as the console's draw leaves them.
+// Closes the draw preburst_ginja_open opened last: draws its tree on the kit, unless the draw distance mutes the
+// draws (preburst_distance_muted), and leaves GX's blend, depth and alpha test (preburst_draw_*) and texture matrix 4
+// as the console's draw leaves them.
 void preburst_ginja_close(void);
 
 // --- The set rows (seam/set_rows.c) ------------------------------------------------------------------------------
@@ -931,6 +934,51 @@ typedef struct preburst_player_state {
 // The items come from the player's TPlyItem::run_state_query, as a character save takes them, which uses the game's
 // globals: call it on the game's thread, as at the retrace that ends a headless run (watch_run).
 int preburst_player_state_get(uint32_t slot, preburst_player_state* state);
+
+// --- The draw distance (seam/distance.cpp) ---------------------------------------------------------------------------
+
+// sonarlib's sonar.video.draw_distance on the game's hiding by distance, for the drawing alone (seam/distance.cpp;
+// sonarlib's docs/rendering.md, Distance and detail). Off, the default, every function here gives the game's own
+// answer and changes nothing. On, the game's tree walks (override/TObject_render_nodes.cpp and
+// TObject_render_deferred_nodes.cpp) draw each object of a pool through preburst_distance_render, and the game's tests
+// of a distance (the view depth in TObjBase::update_object_view_visibility and classify_actor_view_detail and in
+// is_point_on_screen, the corpse marks' TDeadSpot::render, the boxes' CameraDistanceFade::update_visibility) ask
+// preburst_distance_within or preburst_distance_factor whether the drawing reaches further. The game's thread.
+
+// As the game's frame begins its render (override/render_tick.cpp): reads the setting and drops the drawing's bytes
+// the frame before kept.
+void preburst_distance_frame(void);
+// From THeap's alloc and free (override/THeap_heap_alloc.cpp, THeap_heap_free.cpp): a block of `size` bytes taken
+// at `block`, or with a size of 0 the block freed.
+void preburst_distance_block(const void* block, uintptr_t size);
+// Calls fn(object), the game's draw of an object, when `game` is nonzero, the game drawing it. With the setting on and
+// the object a pool block, the object is drawn for the drawing, its block and rand's state saved, with the hooks
+// below answering by the setting and `draw` saying whether the drawing draws it, a block the drawing changed earlier
+// in the frame drawn from the drawing's bytes; when the drawing differed from the game's, the block and rand's state
+// are put back and fn is called again where `game` is nonzero, its draws muted, so the game keeps what its own draw
+// writes. Calls inside a call are drawn the way it is.
+void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*));
+// The setting's factor on a distance of the object whose bytes hold `member`, while it is drawn for the drawing, else
+// 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs.
+float preburst_distance_factor(const void* member);
+// Tells preburst_distance_render that the drawing differs from the game's.
+void preburst_distance_differs(void);
+// Whether the drawing draws what the game hides past `limit`, at `distance`, both squared when `squared` is nonzero:
+// 1 while the object whose bytes hold `member` is drawn for the drawing and `distance` is within the limit times the
+// factor (squared), else 0, the game's answer.
+int preburst_distance_within(const void* member, float distance, float limit, int squared);
+// 1 while the game's draw of an object runs again for the game alone: the chunk, Ginja, strip and screen seams record
+// nothing and take no id (preburst_object_draw_id), so the object's draws keep the ids of its one drawn run.
+int preburst_distance_muted(void);
+// Copies the `size` bytes at `member`, inside `object`'s block, into `out` as the drawing holds them this frame: the
+// drawing's bytes when it changed the block earlier in the frame, else the bytes there.
+void preburst_distance_drawn(const void* object, const void* member, void* out, uintptr_t size);
+// Adds the state hashes' entries of the game's pools, every live block's size and bytes with its pointers left out
+// (seam/distance.cpp, hash_pools), and of rand's state (sonar/dev/state.h), for --state-hashes: 1, or 0 when
+// sonarlib refused one. After sl_init.
+int preburst_distance_state_add(void);
+// The state of the game's rand, MSL's (override/rand.c). Any time.
+unsigned long* preburst_rand_state(void);
 
 #ifdef __cplusplus
 }

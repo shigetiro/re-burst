@@ -22,6 +22,10 @@
 // Nothing in the decompilation retires it: its walk is right for the console's header, which a matching decompilation
 // keeps, and the marks are the host's sanitizer's. A host of 4-byte pointers has the console's header and needs the
 // marks alone.
+//
+// Each block freed is told to the draw distance's seam (seam/preburst_seam.h, The draw distance), as
+// override/THeap_heap_alloc.cpp tells it of each block taken. Nothing in the decompilation retires that line: the hook
+// is the port's enhancement.
 #include "preburst_seam.h"
 
 PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
@@ -31,6 +35,7 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
     if (ptr == NULL) {
         return;
     } else {
+        preburst_distance_block(ptr, 0);
         heap_node *prev_node = heap_nodes;
         heap_node *node;
 

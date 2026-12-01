@@ -9392,6 +9392,22 @@ The fix: the colour written as the importer's two host-order 16-bit words of the
 (sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
 
 [[safe]]
+function = "TObject::render_deferred_nodes()"
+pattern = "cast"
+types = "unsigned char from TObject through preburst_distance_drawn"
+reason = """
+The draw distance's seam copies a child's deferral flag out of the bytes the drawing left in its pool block this
+frame (seam/distance.cpp): the host's bytes of the host's object copied as bytes, never the console's"""
+
+[[safe]]
+function = "TObject::render_deferred_nodes()"
+pattern = "cast"
+types = "unsigned char from u16 through preburst_distance_drawn"
+reason = """
+The child's u16 deferral flag, copied as bytes from the drawing's copy of its pool block into a u16 on the same
+machine (seam/distance.cpp): the host's order on both sides"""
+
+[[safe]]
 function = "TQuestManager::TQuestManager(TObject *, char *)"
 pattern = "cast"
 types = "u8 from QuestBinHeader through read_disc_file"
@@ -9915,6 +9931,17 @@ function = "upload_font_glyph(u16, MenuGlyphEntry *)"
 pattern = "cast"
 types = "u8 from u32"
 reason = "A glyph's pixel buffer viewed as its bytes, which the glyph's texture is uploaded from as it was written."
+
+
+# --- seam/distance.cpp ---
+
+[[safe]]
+function = "hash_pools(void *, sl_state_hasher *) [seam/distance.cpp]"
+pattern = "copy"
+types = "unsigned long from unsigned char by memcpy"
+reason = """
+The state hashes read each live pool block's bytes as the host's 64-bit words to find the host's pointers among
+them (--state-hashes): the host's bytes read in the host's order, hashed and never written back"""
 
 
 # --- seam/player.cpp ---

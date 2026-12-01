@@ -171,7 +171,7 @@ static int primitive_of(int32_t gx) {
 
 preburst_screen_vertex* preburst_screen_begin(int32_t gx_primitive, uint32_t count) {
     open_count = 0;
-    if (count == 0)
+    if (count == 0 || preburst_distance_muted())
         return NULL;
     // A draw after the copy goes to the next frame, as GX's goes to the EFB the copy cleared, which the next copy
     // shows.

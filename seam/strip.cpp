@@ -75,7 +75,7 @@ extern "C" int32_t preburst_strip_on_stubs(void) {
 extern "C" preburst_screen_vertex* preburst_strip_begin(int32_t family, const void* object, int32_t gx_primitive,
                                                         uint32_t count, uint32_t line_width) {
     open_count = 0;
-    if (count == 0)
+    if (count == 0 || preburst_distance_muted())
         return nullptr;
     const char* why = family < PREBURST_STRIP_PARTICLE || family > PREBURST_STRIP_FAN ? "a family it has not"
                       : !takes(gx_primitive)                                          ? "a primitive GX does not take"

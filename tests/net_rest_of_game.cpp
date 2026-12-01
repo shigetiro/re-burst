@@ -3,7 +3,8 @@
 // the pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp,
 // bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies, and the
 // models' seam, which the heap's free calls, the screen's kind, which the particles' draw marks, and the objects' seam,
-// which TObject's walks and destructor call, do nothing.
+// which TObject's walks and destructor call, do nothing; the draw distance's seam, which the heap and the walks call,
+// draws as the game draws.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "pso/network/NetworkInfoEntry.h"
@@ -29,6 +30,7 @@
 
 #include <sonar/endian.h>
 #include <sonar/os.h>
+#include <cstring>
 
 // The game's state these units read.
 s32 actor_frame_tick;
@@ -91,6 +93,17 @@ TTcpSocket::TTcpSocket(TObject* parent) : TSocket(parent) { m_name = TTcpSocket_
 // The models' seam (seam/models.cpp), which the system heap's free tells of each block it frees
 // (override/free_to_sys_heap.cpp): the network loads no models, so nothing is bound to unbind.
 extern "C" void preburst_models_free(const void*, uint32_t) {}
+
+// The draw distance's seam (seam/distance.cpp), which the heap's alloc and free tell of each block and the task tree's
+// walks draw through: the network draws nothing, so its blocks need no keeping and a draw is the game's.
+extern "C" void preburst_distance_block(const void*, uintptr_t) {}
+extern "C" void preburst_distance_render(void* object, int game, int, void (*fn)(void*)) {
+    if (game)
+        fn(object);
+}
+extern "C" void preburst_distance_drawn(const void*, const void* member, void* out, uintptr_t size) {
+    memcpy(out, member, size);
+}
 
 // The screen's seam (seam/screen.c), whose kind TMainTask::render_particle_effects marks around the particles' draw
 // (override/TMainTask_render_particle_effects.cpp): the network draws nothing, so there is no kind to hold.

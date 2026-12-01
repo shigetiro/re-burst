@@ -88,6 +88,19 @@
       "unit": "psov3/pso/boss/olgaflow/TBoss6PlotFalz"
     },
     {
+      "address": ".text:0x80156BBC",
+      "begin": 371,
+      "blob": "8b3c3da40be4b1a3ccd1550a3e531ab16bf28b96",
+      "end": 681,
+      "file": "override/CameraDistanceFade_update_visibility.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/camera/CameraDistanceFade.cpp",
+      "symbol": "update_visibility__18CameraDistanceFadeFPC3Vec",
+      "text_sha256": "cc56baaafb37931ca2162ab3a871ddb2a0b389a3cb061963ec4cb9ab1e17616e",
+      "unit": "psov3/pso/camera/CameraDistanceFade"
+    },
+    {
       "address": ".text:0x803BED6C",
       "begin": 2759,
       "blob": "668836753a1560e3053779f44c1176e5cb7945ce",
@@ -608,6 +621,19 @@
       "unit": "psov3/pso/object/TDeadSpot"
     },
     {
+      "address": ".text:0x800D8188",
+      "begin": 5165,
+      "blob": "9453bc9b8d5fd8ff00cf60c82a388ca051845b05",
+      "end": 5690,
+      "file": "override/TDeadSpot_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/TDeadSpot.cpp",
+      "symbol": "render__9TDeadSpotFv",
+      "text_sha256": "6cb3bd7c5418b57cb0b7fd14fac33ccf9e8d7c4757755bd648a710e6995ad875",
+      "unit": "psov3/pso/object/TDeadSpot"
+    },
+    {
       "address": ".text:0x80084EBC",
       "begin": 6096,
       "blob": "7fb88f367fe1d2ce757f826854185c45287deabc",
@@ -918,6 +944,32 @@
       "symbol": "init_collision_params__17TOSymbolchatColliFv",
       "text_sha256": "b48bdd883541298e9efbf94097c8cd00522e1ab44c2e76ec522b3e6965e59ba5",
       "unit": "psov3/pso/object/collision/TOSymbolchatColli"
+    },
+    {
+      "address": ".text:0x801A212C",
+      "begin": 3412,
+      "blob": "42ac17039ffa7ea4f5c795405437a3d92a563e0d",
+      "end": 4913,
+      "file": "override/TObjBase_classify_actor_view_detail.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/base/TObjBase.cpp",
+      "symbol": "classify_actor_view_detail__8TObjBaseFfff",
+      "text_sha256": "c5400563b6d6b65a3a8c8b386f66da6c24dcd75b41b5110796430f84cd80601f",
+      "unit": "psov3/pso/object/base/TObjBase"
+    },
+    {
+      "address": ".text:0x801A2340",
+      "begin": 5020,
+      "blob": "42ac17039ffa7ea4f5c795405437a3d92a563e0d",
+      "end": 6423,
+      "file": "override/TObjBase_update_object_view_visibility.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/base/TObjBase.cpp",
+      "symbol": "update_object_view_visibility__8TObjBaseFff",
+      "text_sha256": "96033fe96c05c1e6a60eb669a31796b387174db5196691aac08af5345ee34a2b",
+      "unit": "psov3/pso/object/base/TObjBase"
     },
     {
       "address": ".text:0x80297DB8",
@@ -2584,6 +2636,19 @@
       "unit": "psov3/pso/ui/TCharSaveSequence"
     },
     {
+      "address": ".text:0x80100A40",
+      "begin": 35944,
+      "blob": "d6c154bb8dc4f2d6f68518524ef13b02870f2942",
+      "end": 36793,
+      "file": "override/is_point_on_screen.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/item/TItem.cpp",
+      "symbol": "is_point_on_screen__FPC3Vecff",
+      "text_sha256": "a3dfb9b2ec5e0bfebbc2a306d52e08a45a044f52d7a3ec7cc55f079ef340b441",
+      "unit": "psov3/pso/item/TItem"
+    },
+    {
       "address": ".text:0x8015C680",
       "begin": 9300,
       "blob": "14cfd0a4086485dbd3c8c8ad2f5ac43b1eb0e3d2",
@@ -3128,6 +3193,19 @@
       "symbol": "queue_model_draw_matrix",
       "text_sha256": "2903404315f02e45a652d66b3eef032cab5b79a48e98bf5b40acc86209191586",
       "unit": "psov3/pso/render/GinjaModelQueue"
+    },
+    {
+      "address": ".text:0x8039C880",
+      "begin": 36,
+      "blob": "61e6ea8658583da95e038305587206994b5a96fa",
+      "end": 126,
+      "file": "override/rand.c",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/rand.c",
+      "symbol": "rand",
+      "text_sha256": "a6f71e5c425c4471a3e662a4ba26efa16c6a37a39d77e386f6b473b09cb5d6c0",
+      "unit": "psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/rand"
     },
     {
       "address": ".text:0x801E38A0",

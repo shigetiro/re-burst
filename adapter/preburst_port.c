@@ -2,9 +2,9 @@
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
 //          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms]] [--record <recording>]
 //          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
-//          [--models-report]
+//          [--models-report] [--state-hashes <file>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
-//          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report]
+//          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report] [--state-hashes <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -51,6 +51,12 @@
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
 //   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print), then the
 //   chunk draws' counts, "preburst_chunk:" lines (preburst_chunk_print).
+// - --state-hashes, in any run: at each tick boundary a line "<tick> <hash>" into the file, the tick and the state hash
+//   (sonar/dev/state.h) of every live block of the game's pools, its objects, items and particles, with the host's
+//   pointers left out (seam/distance.cpp, hash_pools), and of rand's state (preburst_seam.h, The draw distance), so
+//   that two runs of the same presses, a deterministic run's script or recording, can be compared tick by tick, as a
+//   run with sonar.video.draw_distance on and one without are (the draws a run makes, which differ, are in no pool).
+//   Compare the files of runs with no address randomization (setarch -R).
 // - --start-floor, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
 //   for floor 0 to 17 of that episode as its quests' go_floor opcode asks, and loads it as its teleporter does
 //   (preburst_seam.h, The floors). Without it nothing is asked.
@@ -122,6 +128,7 @@
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
 #include <sonar/dev/goldens.h>
+#include <sonar/dev/state.h>
 #include <sonar/dev/input_script.h>
 #include <sonar/fs.h>
 #include <sonar/hash.h>
@@ -185,6 +192,7 @@ static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
 static int check_texels;            // --check-texels
 static int models_report;           // --models-report
+static const char* state_hashes;    // --state-hashes
 static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
 static int start_floor;             // and its floor, 0 to 17
 static int rooms_pass;              // --rooms
@@ -218,9 +226,16 @@ static int usage_error(void) {
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
-          "                                [--check-texels] [--models-report]\n",
+          "                                [--check-texels] [--models-report] [--state-hashes <file>]\n",
           stderr);
     return 2;
+}
+
+// --state-hashes's listener: the tick and its state hash, a line.
+static void write_state_hash(void* user, uint64_t tick, uint64_t hash) {
+    FILE* file = (FILE*)user;
+    fprintf(file, "%" PRIu64 " %016" PRIx64 "\n", tick, hash);
+    fflush(file);
 }
 
 static int failed(const char* call, sl_result result) {
@@ -1180,6 +1195,8 @@ int main(int argc, char** argv) {
             display_given = 1;
         } else if (strcmp(argv[i], "--check-texels") == 0) {
             check_texels = 1;
+        } else if (strcmp(argv[i], "--state-hashes") == 0 && i + 1 < argc && state_hashes == NULL) {
+            state_hashes = argv[++i];
         } else if (strcmp(argv[i], "--models-report") == 0) {
             models_report = 1;
         } else if (strcmp(argv[i], "--start-floor") == 0 && i + 1 < argc && start_episode == 0) {
@@ -1235,6 +1252,19 @@ int main(int argc, char** argv) {
         result = sl_init(&desc);
         if (result != SL_OK)
             return failed("sl_init", result);
+    }
+    if (state_hashes != NULL) {
+        // The state hashes' file, a line a boundary, flushed as written: the port ends through _Exit.
+        FILE* file = fopen(state_hashes, "w");
+        if (file == NULL) {
+            fprintf(stderr, "preburst_port: %s: %s\n", state_hashes, strerror(errno));
+            return 1;
+        }
+        if (!preburst_distance_state_add())
+            return failed("sl_state_add", SL_ERROR_INVALID_ARGUMENT);
+        result = sl_state_listen(write_state_hash, file);
+        if (result != SL_OK)
+            return failed("sl_state_listen", result);
     }
     if (!headless) {
         // The player's files before the render module, which finds the GPU sink's pipeline list in their cache; the
