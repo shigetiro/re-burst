@@ -212,8 +212,9 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
 # I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six resources and spawns its crawfish
 # (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of their archives
 # (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene holds gaps, the
-# bytes its root does not reach (docs/architecture.md, The scenes' gaps).
-foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3")
+# bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7, the floor that
+# holds the most models while standing: past core's default capacities, which the adapter's sl_render_desc raises.
+foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "jungle 2 2:7 25")
     string(REPLACE " " ";" floor "${floor}")
     list(GET floor 0 name)
     list(GET floor 1 episode)

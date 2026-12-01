@@ -1228,6 +1228,16 @@ int main(int argc, char** argv) {
         desc.sink = headless && goldens == NULL ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
         desc.max_frame_mesh_bytes = 4u << 20;
+        // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
+        // 4,500 ticks, and 12,000 on a random walk), with room for the floors that do not load yet and for four
+        // players. 4,939 meshes and 4,799 models were alive at the end of the walk of 1:7: core's 4,096 left the models
+        // bound last on that walk, on 2:8's and on 2:7 without a core model, so the kit refused their draws and 2:7's
+        // players could not be blended. A frame of 2:12 holds 284 frame meshes, each streak of its rain one: core's
+        // 256 refused the rest. A frame of the walk of 2:5 holds 23 views: core's 16 refused the HUD's last.
+        desc.max_meshes = 8192;
+        desc.max_models = 8192;
+        desc.max_frame_meshes = 1024;
+        desc.max_views = 64;
         result = sl_render_init(&desc);
         if (result != SL_OK)
             return failed("sl_render_init", result);

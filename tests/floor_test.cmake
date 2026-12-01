@@ -7,7 +7,9 @@
 # entering phases 1, 10, 5, 6 and 14 in that order, the last 14, the offline game, the sound and the screen's draws as
 # preburst_city's must, and its floor line the episode and floor of FLOOR, the area AREA (floor_map_registry's), the
 # ask and an arrival on the floor; its models' lines must show no entry that failed to read and no draw of a model no
-# load bound: unbound 0. The two runs' lines must be the same, the last frame's hash included, and so must their view,
+# load bound: unbound 0; and its kits' lines no draw the Ninja kit failed and no blend that could not be made, which is
+# what a model bound past the renderer's capacities gives (adapter/preburst_port.c, sl_render_desc): failures 0 and
+# shape_failures 0. The two runs' lines must be the same, the last frame's hash included, and so must their view,
 # player, floor and card lines. It prints every line. When PACKAGE names no file, as before `./preburst import` has
 # written one, it prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
@@ -59,6 +61,16 @@ foreach(run IN ITEMS first second)
         message(FATAL_ERROR "${NAME}: the run drew ${CMAKE_MATCH_1} times a model no load bound (the "
                             "preburst_models_unbound lines above)")
     endif()
+    foreach(kit IN ITEMS "preburst_chunk: calls [0-9]+ failures ([0-9]+) " "preburst_ginja: [^\n]* failures ([0-9]+) "
+                         "preburst_models: [^\n]* shape_failures ([0-9]+) ")
+        if(NOT "${${run}_output}" MATCHES "${kit}")
+            message(FATAL_ERROR "${NAME}: the run gave no line of ${kit}:\n${${run}_output}")
+        endif()
+        if(NOT CMAKE_MATCH_1 EQUAL 0)
+            message(FATAL_ERROR "${NAME}: ${CMAKE_MATCH_1} draws or blends failed in the Ninja kit (${kit}), as "
+                                "when a model is bound past the renderer's capacities:\n${errors}")
+        endif()
+    endforeach()
 endforeach()
 
 foreach(kind IN ITEMS "" _view _player _floor _card)
