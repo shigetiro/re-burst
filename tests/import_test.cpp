@@ -459,15 +459,10 @@ void rows_and_registry() {
             CHECK(converter != nullptr);
         }
     }
-    // The rows left for later are the online lobby's (E11) and those step 16d reports: the archives whose motions are
-    // shape motions, and the dolphin's, whose motions' keys are of two kinds.
-    const std::set<std::string> later_rows = {
-        // The online lobby.
-        "bm_obj_lobby_*.bml", "bm_butterfly_lobby.bml", "bm_sakana_obj_lobby.bml", "biri_ball.bml",
-        "Scene/map_lobby_*.rel", "Scene/map_soccer*.rel", "SET/map_lobby_*.dat",
-        // Reported by step 16d.
-        "gsl_*.gsl/bm_fs_obj_kurage.bml", "gsl_*.gsl/bm4_ps_ma_body.bml", "gsl_*.gsl/bm_obj_seabed_dolphin.bml",
-        "bm_o_door_vo_ship.bml", "bm_fs_obj_kurage.bml", "bm_obj_seabed_dolphin.bml"};
+    // The rows left for later are the online lobby's (E11).
+    const std::set<std::string> later_rows = {"bm_obj_lobby_*.bml", "bm_butterfly_lobby.bml", "bm_sakana_obj_lobby.bml",
+                                              "biri_ball.bml",      "Scene/map_lobby_*.rel",  "Scene/map_soccer*.rel",
+                                              "SET/map_lobby_*.dat"};
     for (const Rule& rule : rules()) {
         if (rule.kind == Kind::later && later_rows.count(rule.pattern) == 0)
             std::fprintf(stderr, "import_test: %s is left for later\n", rule.pattern);
@@ -497,14 +492,15 @@ void rows_and_registry() {
     CHECK(find_converter("ninja.chunks")->convert == convert_ninja_file);
     CHECK(find_converter("bml.ninja")->convert == convert_bml_ninja);
     CHECK(find_converter("bml-sector.ninja")->convert == convert_bml_sector_ninja);
+    CHECK(find_converter("bml-dolphin.ninja")->convert == convert_bml_dolphin_ninja);
     CHECK(find_converter("rel.shape_samples")->convert == convert_shape_samples);
     CHECK(find_converter("afs.ninja")->convert == convert_afs_ninja);
     // A converter of files alone converts a GSL's members, by its host function.
     for (const char* recipe :
-         {"bml.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja", "rel.scene", "rel.collision",
-          "table.texture_animation", "table.room_visibility", "table.material_info", "rel.set_data_table",
-          "rel.njs_object", "ninja.chunks", "cpt.chat_sensor_table", "table.fog_entry", "rel.camera_bank",
-          "rel.credit_lines", "rel.motion_list"})
+         {"bml.ninja", "bml-packed.ninja", "bml-dolphin.ninja", "bml-sector.ninja", "rel.shape_samples", "afs.ninja",
+          "rel.scene", "rel.collision", "table.texture_animation", "table.room_visibility", "table.material_info",
+          "rel.set_data_table", "rel.njs_object", "ninja.chunks", "cpt.chat_sensor_table", "table.fog_entry",
+          "rel.camera_bank", "rel.credit_lines", "rel.motion_list"})
         CHECK(find_converter(recipe)->host != nullptr && find_converter(recipe)->inputs == Inputs::file);
     CHECK(find_converter("gsl")->convert == convert_gsl && find_converter("gsl")->host == nullptr);
 }
@@ -2137,9 +2133,10 @@ void package_holds(const Package& package, const Source& source) {
         CHECK(package.left_out(path, none) == (want_members.count(path) != 0));
     }
     left_members = want_members.size();
-    // 61 files await a later step and 755 are of no use; of the names of the 13 members left out, one is no file's.
-    CHECK(left_files == 816 && left_members == 1);
-    if (left_files != 816 || left_members != 1)
+    // 58 files await a later step and 755 are of no use; no archive leaves a member out, since the slimes', the
+    // jellyfish's and the dolphin's archives are converted.
+    CHECK(left_files == 813 && left_members == 0);
+    if (left_files != 813 || left_members != 0)
         note("left out: " + std::to_string(left_files) + " files, " + std::to_string(left_members) + " members");
     // A path the disc never had has no record.
     Left none{};
@@ -2147,14 +2144,14 @@ void package_holds(const Package& package, const Source& source) {
     CHECK(!package.left_out("files/Scene", none));
 }
 
-// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6136 they lay out,
-// 4187 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, an NPC's
+// The units the disc's model converters lay out, each kept once by its host bytes' hash: of the 6173 they lay out,
+// 4217 repeat one of another file, such as a character's parts loose as .nj and again in a .bml or .afs, an NPC's
 // models at the disc's root again in an area's archive, or an area's archive's models again in another area's.
-constexpr size_t disc_model_units = 1949;
+constexpr size_t disc_model_units = 1956;
 
 // The outputs the import writes by a converter: one for each file and each archive's member a row converts, and the
-// integrity record, converted from 1110 distinct inputs.
-constexpr size_t disc_outputs = 1526;
+// integrity record, converted from 1113 distinct inputs.
+constexpr size_t disc_outputs = 1529;
 
 // Each entry of the compiled models: a store of one unit, at the path its hash gives, for this host. The count of them.
 size_t model_entries(const Package& package) {
@@ -2457,8 +2454,8 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
                 distinct.emplace(rule->recipe, file.sha1);
         }
         const size_t converts = distinct.size() + 1; // and the integrity record
-        CHECK(converts == 1110);
-        if (converts != 1110)
+        CHECK(converts == 1113);
+        if (converts != 1113)
             note("distinct conversions: " + std::to_string(converts));
         const std::string first = (work / "first.pkg").string(), second = (work / "second.pkg").string();
         const std::string cache = (work / "cache").string();

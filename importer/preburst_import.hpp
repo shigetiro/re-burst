@@ -332,16 +332,26 @@ sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const 
 // the photon blasts' pm_mdl.bml (TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43 and the other photon blasts' draws),
 // each NMDM read as NinjaMotions::packed says.
 sl_result convert_bml_packed_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
+// bml-dolphin.ninja: bml.ninja for the dolphin's archive, bm_obj_seabed_dolphin.bml, whose readers sample its motions
+// both ways: d_dolf.njm, the body's, with packed rotation (TObjPathObj.cpp:197 and 246-248), read as
+// NinjaMotions::packed, and the five paths the dolphin swims without (sample_clamped_path_position, :149-164), read as
+// full. A recipe that names one archive, since no class decides it: a motion's bytes do not say how its reader samples
+// it (d_dolf.njm's own angle keys are 16 bytes a key, which the console reads 8 bytes a key all the same), and of the
+// disc's archives only this one's readers sample its members both ways.
+sl_result convert_bml_dolphin_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out);
 // The converters' work: the archive the game reads on the host, laid out from the console's file for reader, its
-// motions read as motions says.
+// motions read as motions says, but for the members packed names (a null-terminated list, when given), which are read
+// as NinjaMotions::packed. A shape motion (NSSM) is laid out alike for either. false, with error set, also for a
+// name in packed that no member has or that is not an NMDM's.
 // How a reader samples a Ninja motion (host_ninja_chunks, below).
 enum class NinjaMotions { full, packed };
 bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error,
-              NinjaMotions motions = NinjaMotions::full);
+              NinjaMotions motions = NinjaMotions::full, const char* const* packed = nullptr);
 // bml.ninja's and bml-sector.ninja's work, host_bml for the constructor and for LoadBmlExec.
 bool host_bml_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 bool host_bml_sector_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 bool host_bml_packed_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
+bool host_bml_dolphin_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error);
 // The members' count of a BML of at least 8 bytes, the header's big-endian word at byte 4.
 uint32_t bml_count(const uint8_t* file);
 

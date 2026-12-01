@@ -214,7 +214,14 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
 # (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene holds gaps, the
 # bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7, the floor that
 # holds the most models while standing: past core's default capacities, which the adapter's sl_render_desc raises.
-foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "jungle 2 2:7 25")
+# The other four are floors that load an archive with a shape motion, or the one whose motion of full angle keys is
+# sampled as packed ones: Cave 2 the jellyfish's, bm_fs_obj_kurage.bml, Cave 3 the slimes', bm4_ps_ma_body.bml, Vol
+# Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
+# bm_obj_seabed_dolphin.bml. The Seabed's lower floor, 2:11, loads the dolphin's too and stands, but has no test here
+# while it draws a terminal's screen unbound: a tree's child drawn as a tree of its own (TObjComputer::draw_model,
+# TObjComputer.cpp:172).
+foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "jungle 2 2:7 25" "cave2 1 1:4 4"
+                       "cave3 1 1:5 5" "volopt 1 1:13 13" "seabed_upper 2 2:10 28")
     string(REPLACE " " ";" floor "${floor}")
     list(GET floor 0 name)
     list(GET floor 1 episode)
@@ -229,15 +236,16 @@ foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "
                          SKIP_REGULAR_EXPRESSION "preburst_floor_${name}: skipped, " TIMEOUT 1800)
 endforeach()
 # A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
-# 2, asking by --start-floor for Cave 2, whose archive bm_fs_obj_kurage.bml the package leaves out until step 16
-# converts shape motions: the run ends there, not with 0, and names the file and the step; the stop is an abort, whose
-# crash report then names the abort, the port's version and the importer's, the stack's functions, and the adapter's
-# lines of the run, its phase and its floor (tests/pending_test.cmake). The floor is another once that archive is
-# converted, and the test goes with the last pending file.
+# 2, asking by --start-floor for floor 15, the online lobby, whose scene Scene/map_lobby_06n.rel the package leaves
+# out until step 16 lays out the lobby: the run ends there, not with 0, and names the file and the step; the stop is an
+# abort, whose crash report then names the abort, the port's version and the importer's, the stack's functions, and
+# the adapter's lines of the run, its phase and its floor (tests/pending_test.cmake). The lobby's files are the last
+# the package leaves for a later step: once they are converted, the test takes a file the importer leaves out on
+# purpose.
 add_test(NAME preburst_pending_file
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
-                 -DTICKS=4500 -DFLOOR=1:4 "-DFILE=bm_fs_obj_kurage\\.bml" -DSTEP=16
+                 -DTICKS=4500 -DFLOOR=1:15 "-DFILE=Scene/map_lobby_06n\\.rel" -DSTEP=16
                  "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
 set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
@@ -249,7 +257,7 @@ add_test(NAME preburst_replay
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
                  "-DBOOT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DBOOT_TICKS=2100
-                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:4
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:15
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
 set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
 # Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from

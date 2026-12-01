@@ -193,6 +193,21 @@ std::string member_text(const BmlMember& m, size_t index) {
     return "member " + std::to_string(index) + ", " + std::string(name, strnlen(name, sizeof m.name)) + ",";
 }
 
+// Whether a member is a motion: a node motion (NMDM) or a shape motion (NSSM).
+bool motion_member(const BmlMember& m) {
+    return tag_is(m.data.data(), m.data.size(), "NMDM") || tag_is(m.data.data(), m.data.size(), "NSSM");
+}
+
+// Whether names, a null-terminated list, holds a member's name.
+bool named(const BmlMember& m, const char* const* names) {
+    const char* name = reinterpret_cast<const char*>(m.name);
+    const std::string text(name, strnlen(name, sizeof m.name));
+    for (; *names != nullptr; ++names)
+        if (text == *names)
+            return true;
+    return false;
+}
+
 // A member's chunks laid out for the host, which reader reads alike: its m.data replaced, and the stored size checked
 // against the buffer the reader reads it into. A motion is read as motions says its reader samples it.
 bool host_member(const Bml& bml, size_t index, BmlMember& m, NinjaMotions motions, std::string& error) {
@@ -200,9 +215,10 @@ bool host_member(const Bml& bml, size_t index, BmlMember& m, NinjaMotions motion
     const std::string who = member_text(m, index);
     NinjaChunks chunks;
     std::string why;
-    if (tag_is(m.data.data(), m.data.size(), "NMDM")) {
-        // LoadBinMotionSub reads the first chunk (BmlResource.cpp:453-466), and LoadBinModelSub would read every one
-        // (:468-490): a member that holds only its motion reads alike as either, whichever the descriptor makes it.
+    if (motion_member(m)) {
+        // LoadBinMotionSub reads the first chunk, whatever its tag (BmlResource.cpp:453-466), and LoadBinModelSub would
+        // read every one (:468-490): a member that holds only its motion reads alike as either, whichever the
+        // descriptor makes it.
         if (bml.reader == BmlReader::sectors && prs) {
             error = who + " a motion, is in a compressed archive LoadBmlExec reads, which stores the motion past its "
                           "motions and never counts it read (BmlResource.cpp:282)";
@@ -297,20 +313,24 @@ bool host_member(const Bml& bml, size_t index, BmlMember& m, NinjaMotions motion
 }
 
 sl_result convert_bml(void* user, const void* const* inputs, const size_t* sizes, BmlReader reader,
-                      sl_import_output* out, NinjaMotions motions = NinjaMotions::full) {
+                      sl_import_output* out, NinjaMotions motions = NinjaMotions::full,
+                      const char* const* packed = nullptr) {
     std::string error;
     Bytes host;
-    if (!host_bml(static_cast<const uint8_t*>(inputs[0]), sizes[0], reader, host, error, motions))
+    if (!host_bml(static_cast<const uint8_t*>(inputs[0]), sizes[0], reader, host, error, motions, packed))
         return convert_failed(user, SL_ERROR_IO, error);
     return sl_import_write(out, host.data(), host.size());
 }
+
+// The dolphin's one motion its draw samples with packed rotation (TObjPathObj.cpp:197 and 246-248).
+constexpr const char* dolphin_packed[] = {"d_dolf.njm", nullptr};
 
 } // namespace
 
 uint32_t bml_count(const uint8_t* file) { return load32(file + 4, Order::console); }
 
-bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error,
-              NinjaMotions motions) {
+bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, std::string& error, NinjaMotions motions,
+              const char* const* packed) {
     if (size < 8) {
         error = "shorter than a BML header's count";
         return false;
@@ -319,9 +339,29 @@ bool host_bml(const uint8_t* file, size_t size, BmlReader reader, Bytes& out, st
     Bml bml;
     if (!read_bml(file, size, count, 0, reader, Order::console, bml, error))
         return false;
-    for (size_t i = 0; i < bml.members.size(); ++i)
-        if (!host_member(bml, i, bml.members[i], motions, error))
+    size_t found = 0;
+    for (size_t i = 0; i < bml.members.size(); ++i) {
+        BmlMember& m = bml.members[i];
+        NinjaMotions as = motions;
+        if (packed != nullptr && named(m, packed)) {
+            if (!tag_is(m.data.data(), m.data.size(), "NMDM")) {
+                error = member_text(m, i) + " named as a motion sampled with packed rotation, is not an NMDM";
+                return false;
+            }
+            as = NinjaMotions::packed;
+            ++found;
+        }
+        if (!host_member(bml, i, m, as, error))
             return false;
+    }
+    size_t names = 0;
+    while (packed != nullptr && packed[names] != nullptr)
+        ++names;
+    if (found != names) {
+        error = "holds " + std::to_string(found) + " of the " + std::to_string(names) +
+                " members named as motions sampled with packed rotation";
+        return false;
+    }
     return write_bml(bml, count, Order::host, out, error);
 }
 
@@ -343,6 +383,14 @@ bool host_bml_packed_ninja(const uint8_t* file, size_t size, Bytes& out, std::st
 
 sl_result convert_bml_packed_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
     return convert_bml(user, inputs, sizes, BmlReader::constructor, out, NinjaMotions::packed);
+}
+
+bool host_bml_dolphin_ninja(const uint8_t* file, size_t size, Bytes& out, std::string& error) {
+    return host_bml(file, size, BmlReader::constructor, out, error, NinjaMotions::full, dolphin_packed);
+}
+
+sl_result convert_bml_dolphin_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {
+    return convert_bml(user, inputs, sizes, BmlReader::constructor, out, NinjaMotions::full, dolphin_packed);
 }
 
 sl_result convert_bml_sector_ninja(void* user, const void* const* inputs, const size_t* sizes, sl_import_output* out) {

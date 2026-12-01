@@ -86,6 +86,7 @@ constexpr sl_schema_target motion2_root = root_of(&preburst_NjsMotion2_type);
 constexpr sl_schema_target motion3_root = root_of(&preburst_NjsMotion3_type);
 constexpr sl_schema_target packed_motion_root = root_of(&preburst_PackedMotion_type);
 constexpr sl_schema_target packed_motion3_root = root_of(&preburst_PackedMotion3_type);
+constexpr sl_schema_target shape_motion_root = root_of(&preburst_NjsShapeMotion_type);
 constexpr sl_schema_target object_root = root_of(&preburst_NjsChunkObject_type);
 constexpr sl_schema_target texture_list_root = root_of(&preburst_NjsTexList_type);
 constexpr sl_schema_target ginja_object_root = root_of(&preburst_GinjaObject_type);
@@ -126,6 +127,33 @@ const MotionKind* motion_kind(const uint8_t* body, uint32_t size, std::string& e
     }
     error = "a motion of type " + hex(type) + ", a kind no file on the disc was found to use";
     return nullptr;
+}
+
+// A shape motion's kind, the only one the disc holds: keys for the vertices and for the normals, two channels a row
+// (sample_shape_vertices, ShapeMotionDraw.cpp:72-106).
+constexpr uint16_t shape_type = NJD_MTYPE_VERT_4 | NJD_MTYPE_NORM_5;
+constexpr uint32_t shape_channels = 2;
+
+// Whether an NSSM body is of that kind, from NJS_MOTION's type and inp_fn as an NMDM's are read (bind_shape_motion,
+// ShapeMotionDraw.cpp:269-276). false, with error set, for another.
+bool shape_motion_kind(const uint8_t* body, uint32_t size, std::string& error) {
+    if (size < PREBURST_NJSSHAPEMOTION_CONSOLE_SIZE) {
+        error = "an NSSM of " + std::to_string(size) + " bytes, shorter than its NJS_MOTION";
+        return false;
+    }
+    const uint16_t type = load16(body + 8, Order::console);
+    const uint16_t inp_fn = load16(body + 0xA, Order::console);
+    const uint32_t channels = inp_fn & ~0xC0u;
+    if (type != shape_type) {
+        error = "a shape motion of type " + hex(type) + ", a kind no file on the disc was found to use";
+        return false;
+    }
+    if (channels != shape_channels) {
+        error = "a shape motion of type " + hex(type) + " with " + std::to_string(channels) + " channels in inp_fn " +
+                hex(inp_fn) + ", where its type has keys for " + std::to_string(shape_channels);
+        return false;
+    }
+    return true;
 }
 
 // ---- One body's walk ----
@@ -211,6 +239,28 @@ int count_motion_keys(void* user, const sl_schema_call_query* query, uint64_t* c
     return 1;
 }
 
+// A shape motion's keys of one channel, the vertices' or the normals': its row's nb of NJS_MKEY_P.
+int count_shape_keys(void* user, const sl_schema_call_query* query, uint64_t* count) {
+    BodyWalk& walk = *static_cast<BodyWalk*>(user);
+    if (query->holder != &preburst_NjsShapeRow_type || query->holder_host == nullptr) {
+        walk.why = "shape keys outside a shape motion's row";
+        return 0;
+    }
+    const uint64_t channel = (query->pointer_offset - query->holder_offset) / 4;
+    if (channel >= shape_channels) {
+        walk.why = "a key pointer past its row's channels, at " + hex(query->pointer_offset);
+        return 0;
+    }
+    const uint32_t nb = static_cast<const NJS_MDATA2*>(query->holder_host)->nb[channel];
+    if (nb == 0) {
+        walk.why = "the row at " + hex(query->holder_offset) + " points channel " + std::to_string(channel) +
+                   " at keys, at " + hex(query->target_offset) + ", but counts none";
+        return 0;
+    }
+    *count = nb;
+    return 1;
+}
+
 // A scene motion's rows: one for each node the plays of its objects step, which scene_checks counted from their trees.
 int count_scene_motion_rows(void* user, const sl_schema_call_query* query, uint64_t* count) {
     BodyWalk& walk = *static_cast<BodyWalk*>(user);
@@ -282,12 +332,12 @@ struct NinjaWalked {
 };
 
 // The size bytes of console data laid out at the host's sizes from the root at root_offset, whose target is root, by
-// sonarlib's schema walker with importer/preburst.schema's Ninja structures: each chunk list and each motion's keys
-// counted for the walk, and each chunk list then put in the host's order by the Ninja kit. slots are the data's
-// pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions or for a scene's, whose
-// motions are each of kind 3, 7 or 0x2001 by their rows; scene is a scene's motions' rows, or nullptr for other data;
-// end_alignment is what the data's end is padded to. false, with error set, for a walk that fails its checks or a list
-// that is not one of its objects.
+// sonarlib's schema walker with importer/preburst.schema's Ninja structures: each chunk list and each motion's and
+// shape motion's keys counted for the walk, and each chunk list then put in the host's order by the Ninja kit. slots
+// are the data's pointers, each an offset in it; motion is an NMDM's kind, or nullptr for data without motions, for a
+// shape motion or for a scene's, whose motions are each of kind 3, 7 or 0x2001 by their rows; scene is a scene's
+// motions' rows, or nullptr for other data; end_alignment is what the data's end is padded to. false, with error set,
+// for a walk that fails its checks or a list that is not one of its objects.
 //
 // The console's tools put each Ginja display list on 32 bytes, as GXCallDisplayList reads one, and leave the bytes
 // before it, after the object before, as their buffer held them: fe_obj_sekigai4m_moto.gj has 74 0B 00 00 07 00 00 80
@@ -310,6 +360,7 @@ bool ninja_walk(const uint8_t* data, size_t size, const std::vector<uint32_t>& s
         {"ninja_vertex_list", count_vertex_list, &state},
         {"ninja_polygon_list", count_polygon_list, &state},
         {"ninja_motion_keys", count_motion_keys, &state},
+        {"ninja_shape_keys", count_shape_keys, &state},
         {"scene_motion_rows", count_scene_motion_rows, &state},
         {"ginja_display_list", count_ginja_display_list, &state},
         {"ginja_vertex_data", count_ginja_vertex_data, &state},
@@ -478,8 +529,11 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
     } else if (tag_is(tag, "GJTL")) {
         root = &texture_list_root;
     } else if (tag_is(tag, "NSSM")) {
-        error = "a shape motion, NSSM, which step 16d converts";
-        return false;
+        // A shape motion's keys are pointers to floats, which no reader samples packed: laid out alike for either
+        // reading of the archive's other motions.
+        if (!shape_motion_kind(body, size, error))
+            return false;
+        root = &shape_motion_root;
     } else {
         error = "a chunk of tag " + tag_text(tag) + ", which no converter knows";
         return false;

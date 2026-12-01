@@ -4,24 +4,20 @@
 # main menu's item pack in Pioneer 2 and End game. A frame is two retraces. preburst_forest's presses
 # (tests/forest_test.cmake).
 #
-# From retrace 18479 on, the presses were not written by hand: a driver in gdb (Python, in the developer's scratch, not
-# part of the build) read the game's state at each of pad 0's reads, the player's position, facing, motion and HP,
-# the enemies' entities and HP, the floor's item records, the item registry and the lock-on cursor's target, and in
-# Pioneer 2 the main menu's windows, their lists' rows and cursors and the main phase, and chose the stick and the
-# buttons for that read. Its choices were written down as they were made, and this file is them replayed: a headless
-# run is deterministic from its inputs, whatever the host's load, so the same presses give the same game. A change to
-# the game that moves a frame or a position can make them miss; the test then fails on what it checks, and the driver
-# records them again.
+# `./preburst record-forest` wrote this file (tests/record_forest.py): record it again rather than edit it. After the
+# presses to Forest 1, the presses were not written by hand: a driver in gdb (tests/record_forest_gdb.py) read the
+# game's state at each of pad 0's reads, the player's position, facing, motion and HP, the enemies' entities and HP,
+# the floor's item records, the item registry and the lock-on cursor's target, and in Pioneer 2 the main menu's
+# windows, their lists' rows and cursors and the main phase, and chose the stick and the buttons for that read. Its
+# choices were written down as they were made, and this file is them replayed: a headless run is deterministic from
+# its inputs, whatever the host's load, so the same presses give the same game. A change that moves a frame or a
+# position can make them miss; the test then fails on what it checks, and the command records them again. The driver's
+# comments give the retrace, the read (a read a tick), the player's position and the HP where each stage starts.
 #
-# tests/forest_input.txt's presses, each from the title's Start on six retraces later than there. The game seeds what
-# its enemies and boxes drop once, as the offline game starts (TItemDrop::create_drop, at retrace 6709 here), from
-# rand(), whose state there follows the retraces of the presses before it. At forest_input.txt's own retraces the
-# fight and the boxes left one item on the floor, a box's Monomate: no weapon to equip and no meseta. Six retraces
-# later an enemy of the room drops a Handgun and the second box 10 meseta.
-#
-# tests/boot_input.txt's to the title, then Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on
-# SINGLE MODE, the entry the game mode's menu starts on, and A on the first of slot A's empty characters, which asks
-# whether to create one.
+# First tests/forest_input.txt's presses, which its comments explain, each from the title's Start (retrace 1600
+# there) on 6 retraces later. The game seeds what its enemies and boxes drop once, as the offline game starts
+# (TItemDrop::create_drop), from rand(), whose state there follows the retraces of the presses before it; this shift
+# leaves a weapon and meseta for the test (tests/record_forest.py, SHIFT).
 0 0 add gamepad
 1200 0 press dpad-up
 1210 0 release dpad-up
@@ -39,14 +35,10 @@
 2314 0 release south
 2506 0 press south
 2514 0 release south
-# Up to YES and A: the character maker opens on its classes (TCharaMaking).
 2606 0 press dpad-up
 2614 0 release dpad-up
 2706 0 press south
 2714 0 release south
-# A on HUNTER, the class list the cursor starts on, then down past HUmar, HUnewearl and HUcast to HUcaseal, and A:
-# the creation menu opens. HUcaseal's shape samples, plJsmp.rel, are larger on the host than the console's buffer
-# (override/load_creation_shape_rel.cpp).
 3206 0 press south
 3214 0 release south
 3266 0 press dpad-down
@@ -57,15 +49,12 @@
 3354 0 release dpad-down
 3406 0 press south
 3414 0 release south
-# A on HEAD, right to the next head, and A to take it, back to the menu on HEAD.
 3606 0 press south
 3614 0 release south
 3806 0 press dpad-right
 3814 0 release dpad-right
 3906 0 press south
 3914 0 release south
-# Down past BODY and PROPORTION to CHARACTER NAME, and A: the soft keyboard opens (TWindowKeyBoardSoft), its cursor
-# on 1.
 4106 0 press dpad-down
 4114 0 release dpad-down
 4146 0 press dpad-down
@@ -74,7 +63,6 @@
 4194 0 release dpad-down
 4406 0 press south
 4414 0 release south
-# Down to A, and A three times: the name is AAA.
 4606 0 press dpad-down
 4614 0 release dpad-down
 4706 0 press south
@@ -83,8 +71,6 @@
 4774 0 release south
 4826 0 press south
 4834 0 release south
-# Up three rows, the rows wrapping from the top to the bottom, to SPACE; right, past SPACE's columns, to OK; and A,
-# which takes the name (key_enter), back to the menu.
 5406 0 press dpad-up
 5414 0 release dpad-up
 5446 0 press dpad-up
@@ -95,21 +81,16 @@
 5554 0 release dpad-right
 5626 0 press south
 5634 0 release south
-# Down past AUTO to OK, and A: the confirmation shows the class, the name and the section ID.
 5806 0 press dpad-down
 5814 0 release dpad-down
 5846 0 press dpad-down
 5854 0 release dpad-down
 5906 0 press south
 5914 0 release south
-# A on CONFIRM: the game saves the character to PSO_CHARACTER on the card and opens the episode select.
 6106 0 press south
 6114 0 release south
-# Episode select: A on the first entry, and Pioneer 2 opens (phase 14).
 6606 0 press south
 6614 0 release south
-# A presses through the principal's opening message, a balloon at a time (qst_op_message); the last, at retrace
-# 14006, closes the last balloon (qst_op_mesend), and a press after it would start the message again.
 7006 0 press south
 7014 0 release south
 7406 0 press south
@@ -146,10 +127,6 @@
 13614 0 release south
 14006 0 press south
 14014 0 release south
-# The walk to Ragol's teleporter: the stick back, the left trigger, forward and A; then a wait of 200 frames, while the
-# citizen who walks the deck ahead (one of the root's bm_nc*/bm_n_* models) passes: walked at once, the rest of the
-# walk ran into her and its A talked to her. Then forward, left, the trigger, forward again and A twice, the last at
-# retrace 17206. At retrace 18479 the player stands in Forest 1 where it starts them, at (-9.7, 23.0, 22.8).
 15006 0 axis left-y 32767
 15026 0 axis left-y 0
 15046 0 axis left-trigger 32767
@@ -170,9 +147,10 @@
 17114 0 release south
 17206 0 press south
 17214 0 release south
-# The walk from where Forest 1 starts the player to the first room, by the driver: the stick steered along a route's
-# points, with A pressed at two of them, the plan's two gates, at retraces 18656 and 19838. At retrace 20245 the
-# player stands at (-540.9, 10.5, 77.6), short of the room's enemies; preburst_forest's run to BEFORE ends there.
+#
+# Retrace 18479, read 9240, at -9.7 23.0 22.8 hp 44. The player stands where Forest 1 starts them.
+# The walk to the first room, by the driver: the stick steered along a route's points, with A pressed at two of them,
+# the switches of the way's two gates.
 18479 0 axis left-x 12539
 18479 0 axis left-y -30273
 18491 0 axis left-x 9512
@@ -549,12 +527,12 @@
 20201 0 axis left-y -32137
 20204 0 axis left-x 0
 20204 0 axis left-y 0
-# The fight, by the driver: the room's enemies, three of the Rappy kind (TObjEneLappy) and five of the Booma kind
-# (TObjEneBeast), attacked with the starting saber's A, turning to each, and a Monomate, on the action palette's B,
-# used when the HP fell low, until the four the character starts with were gone. The game rolled an enemy's drop five
-# times, at retraces 21863, 23059, 23192, 23443 and 25009, and the last left a Handgun on the floor, picked up after
-# the fight by turning until the cursor's target was the item and pressing A. At retrace 25495 the fight is over, the
-# Handgun in the inventory and the HP 13 of 44.
+#
+# Retrace 20245, read 10123, at -540.9 10.5 77.6 hp 44. Short of the room's enemies: preburst_forest's run to BEFORE ends here.
+# The fight, by the driver: the room's enemies of the Rappy kind (TObjEneLappy) and the Booma kind (TObjEneBeast)
+# attacked with the starting saber's A, turning to each, and a Monomate, on the action palette's B, used when the HP
+# falls under 24. Then what the fight left on the floor picked up: for each item, the stick tapped toward it until the
+# lock-on cursor's target is the item, and A.
 20245 0 axis left-x -9512
 20245 0 axis left-y -31356
 20252 0 axis left-x -6393
@@ -1165,10 +1143,10 @@
 25237 0 release west
 25411 0 press south
 25412 0 release south
-# The way back, by the driver: the route's points in reverse to the area's start, A on two boxes there, which break,
-# the first empty, the second leaving 10 meseta that an A next to it picks up, then to the warp where the area starts
-# the player and A twice, at retraces 27980 and 28106: Pioneer 2. At retrace 28712 the player stands there;
-# preburst_forest's run to MIDDLE ends there.
+#
+# Retrace 25495, read 12748, at -556.8 15.1 -9.9 hp 13. The fight is over and the room's items are in the inventory.
+# The way back, by the driver: the route's points in reverse to the area's start, A on the two boxes there, which
+# break, and on what they leave, then to the warp where the area starts the player and A twice: Pioneer 2.
 25495 0 axis left-x 0
 25495 0 axis left-y -32767
 25595 0 axis left-x 3212
@@ -1649,14 +1627,15 @@
 27986 0 release south
 28106 0 press south
 28112 0 release south
-# The item pack, by the driver, standing in Pioneer 2: Start opens the main menu, and A on two of its entries opens the
-# item pack's list (TWindowSubItem), its rows the game's names: Saber, Frame, Mag, Monofluid, Handgun and three traps.
-# Down to the Handgun, A, and A on the first entry of its menu, which equips it and takes the starting saber off; to
-# the Frame, A, and A on its menu's unequip; to the Monofluid, A, and A on use, which the game refuses, as a HUcaseal
-# has no TP. Then B twice back to the main menu, A on its mag entry (TWindowSubMag), A on the Mag, A on feed, the
-# entry a build that read is_mag_full's bool as a word grayed out (override/TWindowSubMag_create_action_menu.cpp),
-# and A on the Monofluid, which the mag takes; and B four times, which closes the menus, the last at retrace 31315.
-# At retrace 31601 the menus are closed; preburst_forest's run to AFTER ends there.
+#
+# Retrace 28712, read 14357, at 285.8 0.0 22.5 hp 21. In Pioneer 2 after the warp: preburst_forest's run to MIDDLE ends here.
+# The item pack, by the driver: Start opens the main menu, and A on two of its entries opens the item pack's list
+# (TWindowSubItem). Down to the weapon the fight left, A, and A on the first entry of its menu, which equips it and
+# takes the starting saber off; to the Frame, A, and A on its menu's unequip; to the Monofluid, A, and A on use, which
+# the game refuses, as a HUcaseal has no TP. Then B twice back to the main menu, A on its mag entry (TWindowSubMag), A
+# on the Mag, A on feed, the entry a build that read is_mag_full's bool as a word grayed out
+# (override/TWindowSubMag_create_action_menu.cpp), and A on the Monofluid, which the mag takes; and B four times, which
+# closes the menus.
 28832 0 press start
 28838 0 release start
 28957 0 press south
@@ -1723,10 +1702,12 @@
 31235 0 release west
 31315 0 press west
 31321 0 release west
-# End game, by the driver: Start, down five entries to End game and A, up from NO to YES and A at retrace 32017. The
-# game saves the character to PSO_CHARACTER on the card in slot A and goes to the character select (phase 18 from
-# retrace 32096) and from it to the time set scene (TAdTimeSetGC, phase 9 from retrace 32221), which checks the card.
-# No press follows: preburst_forest's runs to TICKS end in that scene, which the game later leaves by itself.
+#
+# Retrace 31601, read 15801, at 285.8 0.0 22.5 hp 44. The menus are closed: preburst_forest's run to AFTER ends here.
+# End game, by the driver: Start, down the main menu to End game and A, up from NO to YES and A. The game saves the
+# character to PSO_CHARACTER on the card in slot A and goes to the character select (phase 18) and from it to the time
+# set scene (TAdTimeSetGC, phase 9), which checks the card. No press follows: preburst_forest's runs to TICKS end in
+# that scene, which the game later leaves by itself.
 31661 0 press start
 31667 0 release start
 31784 0 press dpad-down

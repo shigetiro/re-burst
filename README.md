@@ -9,10 +9,10 @@ Plus (GameCube, USA, `GPOE8P`), the engine re:burst builds on. It compiles the g
 GameCube games. The `./preburst` commands below build and run it.
 
 The game boots to its title, and past it through the menus and the character maker to a character saved on the card,
-then into Pioneer 2 offline, where the character walks. Asked for by a test's `--start-floor`, 30 of the two episodes'
-36 floors load and stand for 4,500 ticks. The other six stop at a file the package does not hold yet, which the run
-names: Cave 2 and 3, Vol Opt's room and the Seabed's two floors at an archive with a shape motion or mixed keys, and
-the lobby at its scene.
+then into Pioneer 2 offline, where the character walks. Asked for by a test's `--start-floor`, 35 of the two episodes'
+36 floors load and stand for 4,500 ticks. The online lobby stops at its scene, a file the package does not hold yet,
+which the run names. A model a shape motion moves, the jellyfish, a slime and Vol Opt's door, is loaded and not drawn
+yet, and the Seabed's lower floor draws a terminal's screen the load did not bind.
 `./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` writes from your
 disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
 window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
@@ -96,6 +96,12 @@ in `build-asan/sanitize/`. Left out are the checks the game breaks by design: un
 allow; calls through a cast function pointer, which both ABIs allow; and signed overflow, which the game's units
 define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `sanitize` is not part of the gate.
 
+`./preburst record-forest` records `tests/forest_fight_input.txt` again, the presses the test `preburst_forest`
+replays through a fight. A change that moves a frame or a position, in the game, in sonarlib or in what the importer
+writes, can make fixed presses miss. The command builds, plays the fight again under gdb with no window and no
+sound, writes the presses down and prints the ticks the test's entry in `CMakeLists.txt` takes
+(`tests/record_forest.py`). It needs gdb, and it is not part of `test` or the gate.
+
 `test` builds and runs the tests. They check that:
 
 - the decompilation is untouched at its pinned commit, and each edit is in place;
@@ -173,7 +179,7 @@ is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, 
 release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
 as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
 file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed. From
-the release the package is 1,926,006,400 bytes in 4,649 entries.
+the release the package is 1,927,463,712 bytes in 4,659 entries.
 
 The package also records each file it leaves out, with the reason. A file the port does not convert yet is pending:
 when the game opens one, the run stops and names the file and the step that converts it, in place of a crash
@@ -182,6 +188,8 @@ and the pending ones by rule.
 
 `./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
 `./preburst build` imports again, as that import did, whenever the importer it builds is newer than `preburst.pkg`.
+`./preburst test` does not, so `preburst_forest`, and the other tests where their headless run fails, say in the
+failure when the package is older than the importer: import again before reading it as the build's failure.
 
 No converter of the importer waits for a later step now. A converter that does fails the import on its files and
 names it; `./preburst import --leave-out-unconverted` leaves them out of the package instead.

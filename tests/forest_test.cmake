@@ -39,6 +39,12 @@
 # It does not look for GX's stubs in the runs' stderr (preburst_check_stubs): the draws are left to their tests. It
 # prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line the
 # test's SKIP_REGULAR_EXPRESSION matches and returns.
+#
+# The presses are fixed, recorded on the package the importer wrote then, so a failure's text says so when PACKAGE is
+# older than the preburst-import built beside PREBURST_PORT (run_port.cmake, preburst_fail): import again before
+# reading it. When a change moves a frame or a position, in the game, in sonarlib or in what the importer writes, the
+# presses miss on a fresh package too, and `./preburst record-forest` records them again (tests/record_forest.py),
+# printing the ticks for TICKS, AFTER, MIDDLE and BEFORE.
 cmake_minimum_required(VERSION 3.25)
 
 foreach(variable IN ITEMS PREBURST_PORT PACKAGE SCRIPT TICKS AFTER MIDDLE BEFORE)
@@ -71,18 +77,18 @@ preburst_check_line(preburst_forest "${first}" 1 10 5 6 14 18 9)
 preburst_check_line(preburst_forest "${after}" 1 10 5 6 14)
 string(REGEX MATCH "${PREBURST_LINE}" matched "${first}")
 if(NOT CMAKE_MATCH_8 MATCHES "(^| )9$")
-    message(FATAL_ERROR "preburst_forest: the run did not end in the time set scene, phase 9:\n${first}")
+    preburst_fail("preburst_forest: the run did not end in the time set scene, phase 9:\n${first}")
 endif()
 foreach(run IN ITEMS after middle before)
     string(REGEX MATCH "${PREBURST_LINE}" matched "${${run}}")
     if(NOT CMAKE_MATCH_8 MATCHES "(^| )14$")
-        message(FATAL_ERROR "preburst_forest: the run left the offline game, phase 14, before its end:\n${${run}}")
+        preburst_fail("preburst_forest: the run left the offline game, phase 14, before its end:\n${${run}}")
     endif()
 endforeach()
 foreach(kind IN ITEMS "" _view _player _items _card)
     if(NOT "${first${kind}}" STREQUAL "${second${kind}}")
-        message(FATAL_ERROR "preburst_forest: the two runs differ, so the run is not deterministic:\n"
-                            "${first${kind}}\n${second${kind}}")
+        preburst_fail("preburst_forest: the two runs differ, so the run is not deterministic:\n"
+                      "${first${kind}}\n${second${kind}}")
     endif()
 endforeach()
 
@@ -96,7 +102,7 @@ set(saber "000100000000000000000000:00000000")
 set(frame "010100000000000000000000:00000000")
 foreach(run IN ITEMS after middle before)
     if(NOT "${${run}_items}" MATCHES "${items}")
-        message(FATAL_ERROR "preburst_forest: the run gave no items line for the player in slot 0:\n${${run}_items}")
+        preburst_fail("preburst_forest: the run gave no items line for the player in slot 0:\n${${run}_items}")
     endif()
     set(${run}_floor "${CMAKE_MATCH_1}")
     set(${run}_exp "${CMAKE_MATCH_2}")
@@ -125,12 +131,12 @@ foreach(run IN ITEMS after middle before)
     endforeach()
 endforeach()
 if(NOT before_floor EQUAL 1 OR NOT middle_floor EQUAL 0 OR NOT after_floor EQUAL 0)
-    message(FATAL_ERROR "preburst_forest: the run was not in Forest 1 (floor 1) before the fight and in Pioneer 2 "
-                        "(floor 0) after it and after the item pack:\n${before_items}\n${middle_items}\n${after_items}")
+    preburst_fail("preburst_forest: the run was not in Forest 1 (floor 1) before the fight and in Pioneer 2 "
+                  "(floor 0) after it and after the item pack:\n${before_items}\n${middle_items}\n${after_items}")
 endif()
 if(NOT middle_exp GREATER before_exp)
-    message(FATAL_ERROR "preburst_forest: the fight gave no experience, so no enemy was killed:\n${before_items}\n"
-                        "${middle_items}")
+    preburst_fail("preburst_forest: the fight gave no experience, so no enemy was killed:\n${before_items}\n"
+                  "${middle_items}")
 endif()
 set(picked 0)
 foreach(item IN LISTS middle_gear)
@@ -139,34 +145,34 @@ foreach(item IN LISTS middle_gear)
     endif()
 endforeach()
 if(NOT middle_meseta GREATER before_meseta OR NOT picked)
-    message(FATAL_ERROR "preburst_forest: no meseta or no item was picked up:\n${before_items}\n${middle_items}")
+    preburst_fail("preburst_forest: no meseta or no item was picked up:\n${before_items}\n${middle_items}")
 endif()
 if(NOT middle_monomates LESS before_monomates)
-    message(FATAL_ERROR "preburst_forest: no Monomate was used:\n${before_items}\n${middle_items}")
+    preburst_fail("preburst_forest: no Monomate was used:\n${before_items}\n${middle_items}")
 endif()
 
 # The item pack, then End game's save.
 if(NOT after_exp EQUAL middle_exp OR NOT after_meseta EQUAL middle_meseta OR NOT after_count EQUAL middle_count)
-    message(FATAL_ERROR "preburst_forest: the experience, the meseta or the items' count changed in the item pack:\n"
-                        "${middle_items}\n${after_items}")
+    preburst_fail("preburst_forest: the experience, the meseta or the items' count changed in the item pack:\n"
+                  "${middle_items}\n${after_items}")
 endif()
 if(NOT "${saber}*" IN_LIST middle_list OR NOT saber IN_LIST after_list OR NOT after_other_weapon)
-    message(FATAL_ERROR "preburst_forest: the starting saber was not taken off for another weapon:\n${middle_items}\n"
-                        "${after_items}")
+    preburst_fail("preburst_forest: the starting saber was not taken off for another weapon:\n${middle_items}\n"
+                  "${after_items}")
 endif()
 if(NOT "${frame}*" IN_LIST middle_list OR NOT frame IN_LIST after_list)
-    message(FATAL_ERROR "preburst_forest: the Frame was not taken off:\n${middle_items}\n${after_items}")
+    preburst_fail("preburst_forest: the Frame was not taken off:\n${middle_items}\n${after_items}")
 endif()
 math(EXPR fed "${middle_monofluids} - 1")
 if(middle_mag STREQUAL "" OR after_mag STREQUAL "" OR after_mag STREQUAL middle_mag OR NOT after_monofluids EQUAL fed)
-    message(FATAL_ERROR "preburst_forest: the mag was not fed a Monofluid:\n${middle_items}\n${after_items}")
+    preburst_fail("preburst_forest: the mag was not fed a Monofluid:\n${middle_items}\n${after_items}")
 endif()
 foreach(run IN ITEMS first after)
     if(NOT "${${run}_card}" MATCHES " PSO_CHARACTER ([0-9]+ [0-9]+ [0-9a-f]+)")
-        message(FATAL_ERROR "preburst_forest: the card in slot A holds no character:\n${${run}_card}")
+        preburst_fail("preburst_forest: the card in slot A holds no character:\n${${run}_card}")
     endif()
     set(${run}_character "${CMAKE_MATCH_1}")
 endforeach()
 if(first_character STREQUAL after_character)
-    message(FATAL_ERROR "preburst_forest: End game saved no character to the card:\n${after_card}\n${first_card}")
+    preburst_fail("preburst_forest: End game saved no character to the card:\n${after_card}\n${first_card}")
 endif()

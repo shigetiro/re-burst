@@ -297,6 +297,34 @@ struct NjsMotion3 size 0xC type "NJS_MOTION"
     u16  inp_fn             0x0A
 end
 
+# ---- Shape motions (importer/ninja.cpp) ----
+# A shape key (NJS_MKEY_P, pso/system/NinjaTypes.h): a frame, and the positions or the normals at it of every vertex
+# of its node's vertex list, three floats a vertex in the list's order, which the game blends between the two keys
+# around the frame into a copy of the list (interpolate_shape_vertices, ShapeMotionDraw.cpp:115-236). How many floats
+# a key holds only its node's model tells, in another member of the archive: the disc's four shape motions put their
+# arrays one after the other up to the body's end, so each runs up to the next object the walk finds.
+struct NjsMKeyP size 8 type "NJS_MKEY_P"
+    u32  keyframe           0x00        # ShapeMotionDraw.cpp:141,147 (find_motion_key_interval)
+    ptr  key                0x04 -> f32 [extent]                   # ShapeMotionDraw.cpp:143-144,149-150
+end
+
+# A shape motion's row for a node, which the game reads as NJS_MDATA2 (sample_shape_vertices, ShapeMotionDraw.cpp:
+# 72-106): the vertex keys and the normal keys, then their counts. A node without keys has a row of zeros, and the
+# draw steps a row for every node that does not skip its shape (draw_shape_motion_node_tree, :36-65).
+struct NjsShapeRow size 0x10 type "NJS_MDATA2"
+    u32  nb[2]              0x08        # ShapeMotionDraw.cpp:85,94
+    ptr  p[2]               0x00 -> NjsMKeyP [call ninja_shape_keys]   # ShapeMotionDraw.cpp:83,92
+end
+
+# An NSSM's root, an NJS_MOTION of vertex and normal keys (bind_shape_motion, ShapeMotionDraw.cpp:269-276). Its rows
+# run up to the first keys, as an NMDM's do.
+struct NjsShapeMotion size 0xC type "NJS_MOTION"
+    ptr  mdata              0x00 -> NjsShapeRow [extent]           # ShapeMotionDraw.cpp:270
+    u32  nbFrame            0x04        # ShapeMotionDraw.cpp:271
+    u16  type               0x08        # ShapeMotionDraw.cpp:274
+    u16  inp_fn             0x0A        # ShapeMotionDraw.cpp:275
+end
+
 # ---- Ginja's models (importer/ninja.cpp) ----
 # A Ginja model as the scene's and a GJCM's nodes hold it (pso/render/GinjaModel.h), which the game draws in place
 # (draw_ginja_model, GinjaMaterial.cpp:430-500). The vertex arrays' data and the display lists are GX's own streams,

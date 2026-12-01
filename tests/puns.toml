@@ -6623,8 +6623,8 @@ function = "advance_shape_motion_row()"
 pattern = "cast"
 types = "u32 from u8"
 reason = """
-A shape motion row's key counts, 32-bit words after its key pointers; no row reaches the host yet (the import refuses
-NSSM until step 16d), and the rows' 4-byte pointer stride is a host64 matter for 16d"""
+A shape motion row's key counts, 32-bit words after its key pointers, as the import lays the row out at the host's
+pointer size and set_shape_motion_row_stride's override strides it"""
 
 [[safe]]
 function = "cache_chunk_vertex_colors(ChunkVertexJob *, GC_Mtx *)"
@@ -6763,14 +6763,6 @@ types = "NJS_TEXNAME::<anonymous union>.global_index u32 against texaddr"
 reason = """
 A texture name's global_index written and read as the u32 the loaders write; texaddr's reads elsewhere take its low
 32 bits, global_index's bytes on the little-endian host"""
-
-[[safe]]
-function = "set_shape_motion_row_stride(s32)"
-pattern = "cast"
-types = "u32 from u8"
-reason = """
-A shape motion row's key counts, 32-bit words after its key pointers; no row reaches the host yet (the import refuses
-NSSM until step 16d), and the rows' 4-byte pointer stride is a host64 matter for 16d"""
 
 [[safe]]
 function = "set_texture_name(NJS_TEXNAME *, GinjaTextureInput *, u32, u32)"
@@ -9851,6 +9843,14 @@ types = "u32 from u8"
 reason = """
 The buffer holds a motion row's key counts after its key list, as the importer converted the motion: the cast reads
 the records the game read, as their own type."""
+
+[[safe]]
+function = "set_shape_motion_row_stride(s32)"
+pattern = "cast"
+types = "u32 from u8"
+reason = """
+The buffer holds a shape motion row's key counts after its key list, as the importer converted the shape motion: the
+cast reads the records the game read, as their own type."""
 
 [[safe]]
 function = "sin_table_lookup(s32)"

@@ -3494,6 +3494,19 @@
       "unit": "psov3/pso/render/gjSystem"
     },
     {
+      "address": ".text:0x803E5378",
+      "begin": 8161,
+      "blob": "2952222a7d6728c98545143e9f595f32a99161de",
+      "end": 8621,
+      "file": "override/set_shape_motion_row_stride.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/render/ShapeMotionDraw.cpp",
+      "symbol": "set_shape_motion_row_stride__Fl",
+      "text_sha256": "0daae5e4b1aa309ff63601ce8851179386a13ba3fab31f69985dd4be243b3889",
+      "unit": "psov3/pso/render/ShapeMotionDraw"
+    },
+    {
       "address": ".text:0x803E2528",
       "begin": 3207,
       "blob": "a70ea003a3cf63b39cffe78275a0db7adf8398d3",

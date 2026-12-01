@@ -28,18 +28,11 @@ constexpr const char* symbol_chat_colli =
     "host, their words little-endian as bswap_entry reads them (TOSymbolchatColli.cpp:144-159, "
     "SymbolChatPreset.cpp:248-261)";
 
-// A BML archive that holds a shape motion, whose keys move the model's vertices and normals (NSSM, drawn by
-// draw_chunk_model_with_shape_motion: TOKurage.cpp:298, TODoorVoShip.cpp:74, TObjEneSlimeOne.cpp:99-108).
-constexpr const char* nssm_motion =
-    "a BML archive one of whose motions is a shape motion (NSSM), whose vertex and normal keys neither BML recipe "
-    "walks: left for the step that converts shape motions";
-
-// A BML archive whose motions mix 16-byte angle keys, packed ones and quaternions under one reader, which neither BML
-// recipe takes whole. The text is short enough for a member's record, which names its row before it
-// (left_by_rule).
-constexpr const char* mixed_motion =
-    "the dolphin's models and motions (TObjPathObj.cpp:43), a BML archive whose motions mix 16-byte angle keys, "
-    "packed ones and quaternions: left for the step that reads each by its key size";
+// The dolphin's archive, in the seabed's archives and at the disc's root: the one BML whose readers sample its motions
+// both ways, which its own recipe lays out (bml-dolphin.ninja).
+constexpr const char* dolphin_bml =
+    "the dolphin's models and motions (TObjPathObj.cpp:43), a BML archive whose body's motion, d_dolf.njm, its draw "
+    "samples with packed rotation (:246-248) and whose five paths it samples without (:149-164)";
 
 // The lobby's archives, online only (pso-16.md's E11).
 constexpr const char* lobby_bml =
@@ -93,9 +86,11 @@ const std::vector<Rule> table = {
      "an area's archive: its NPCs', enemies' and objects' models, their textures and the area's dialogue scripts, "
      "named by the area tables of either episode, normal, ultimate and the multi-player jungle and seabed "
      "(TGStream.cpp:22-74, area_gsl_filename_table and its three siblings)"},
-    {"gsl_*.gsl/bm_fs_obj_kurage.bml", later, nullptr, 16, false, 16, nssm_motion},
-    {"gsl_*.gsl/bm4_ps_ma_body.bml", later, nullptr, 16, false, 16, nssm_motion},
-    {"gsl_*.gsl/bm_obj_seabed_dolphin.bml", later, nullptr, 16, false, 16, mixed_motion},
+    {"gsl_*.gsl/bm4_ps_ma_body.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "the slimes' models and motions, an enemy's BML archive by another name (TObjEneSlimeTailAttack.cpp:85), its "
+     "motions sampled with packed rotation (TObjEneSlimeOne.cpp:114-137) but those drawn with a shape motion "
+     "(:99-108), which hold no angle keys"},
+    {"gsl_*.gsl/bm_obj_seabed_dolphin.bml", convert, "bml-dolphin.ninja", 0, false, 16, dolphin_bml},
     {"gsl_*.gsl/bm_ene_*.bml", convert, "bml-packed.ninja", 0, false, 16,
      "an enemy's models and motions, a BML archive whose motions TObjMotion::draw samples with packed rotation "
      "(TObjMotion.cpp:261-262): their angle keys are NJS_MKEY_SA, 8 bytes a key"},
@@ -107,7 +102,8 @@ const std::vector<Rule> table = {
      "(TObjFish.cpp:75-103 and 178)"},
     {"gsl_*.gsl/*.bml", convert, "bml.ninja", 0, false, 16,
      "an NPC's or an object's models and motions, a BML archive whose models are Ninja or Ginja chunks and whose "
-     "motions' keys are 16 bytes a key, are quaternions, or hold no angle keys"},
+     "motions' keys are 16 bytes a key, are quaternions, hold no angle keys, or are a shape motion's (NSSM: the "
+     "jellyfish's, TOKurage.cpp:298)"},
     {"gsl_*.gsl/npc_*_data.rel", convert, "rel.njs_object", 0, false, 16, "an NPC's model, relocatable Ninja objects"},
     {"gsl_*.gsl/map_*.bin", copy, nullptr, 0, false, 16,
      "the area's dialogue scripts, read as the quest VM's bytes (AreaDialogueScripts.cpp:3-16)"},
@@ -137,9 +133,7 @@ const std::vector<Rule> table = {
     {"bm_butterfly_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
     {"bm_sakana_obj_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
     {"biri_ball.bml", later, nullptr, 16, false, 16, lobby_bml},
-    {"bm_o_door_vo_ship.bml", later, nullptr, 16, false, 16, nssm_motion},
-    {"bm_fs_obj_kurage.bml", later, nullptr, 16, false, 16, nssm_motion},
-    {"bm_obj_seabed_dolphin.bml", later, nullptr, 16, false, 16, mixed_motion},
+    {"bm_obj_seabed_dolphin.bml", convert, "bml-dolphin.ninja", 0, false, 16, dolphin_bml},
     {"ad_f_moyouring.bml", leave, nullptr, 0, false, 16, unnamed_bml},
     {"bm_eff_freeze.bml", leave, nullptr, 0, false, 16, unnamed_bml},
     {"bm_gee_needle_body.bml", leave, nullptr, 0, false, 16, unnamed_bml},
@@ -165,7 +159,8 @@ const std::vector<Rule> table = {
      "(TObjFreezeShell.cpp:41)"},
     {"*.bml", convert, "bml.ninja", 0, false, 16,
      "an object's, an effect's or a player's models and motions, a BML archive whose models are Ninja or Ginja "
-     "chunks and whose motions' keys are 16 bytes a key, are quaternions, or hold no angle keys"},
+     "chunks and whose motions' keys are 16 bytes a key, are quaternions, hold no angle keys, or are a shape motion's "
+     "(NSSM: the jellyfish's and Vol Opt's door's, TOKurage.cpp:298, TODoorVoShip.cpp:74)"},
     {"map_*d.dat", copy, nullptr, 0, false, 16,
      "a room's decoration rows, which load_map_decoration_rows steps from the console's rows into the host's "
      "(TSetManager.cpp:1223-1257, step 16b's E3)"},
@@ -420,6 +415,7 @@ const std::vector<ClassRule> class_table = {
      "the mark an enemy's corpse leaves (corpse_mark_resource_descriptor, EnemyEffectHelpers.cpp:23-25)"},
     {"**/bm_ene_*.bml", character, "an enemy's models and motions, the Chao's among them"},
     {"**/bm7_s_paa_body.bml", character, "Pan Arms' models and motions (TObjEnePanarms.cpp:60-94)"},
+    {"**/bm4_ps_ma_body.bml", character, "the slimes' models and motions (TObjEneSlimeTailAttack.cpp:85-131)"},
     {"bm_boss3_volopt*.bml", unknown,
      "Vol Opt's room, its monitors, ceiling and pillars, beside the boss's own parts (TBoss3Volopt.cpp:63-168)"},
     {"bm_boss*.bml", character, "a boss's models and motions, the pieces of its shell and helm among them"},

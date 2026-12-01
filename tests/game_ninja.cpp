@@ -6,10 +6,11 @@
 // load_nj_chunk_model_resource into a block of xmalloc's, here the host's heap. The game's own types then read each
 // host body, and every value they read is checked against the console's bytes, read big-endian, NJS_OBJECT by
 // sonarlib's Ninja kit: each node's transform and links, each chunk model's bounds and lists (put in the host's order
-// by the kit), each texture's name and fields, and each motion's fields, rows and keys. Each pointer must land in its
-// body, and one console offset must become one host address wherever it is pointed at. The members' chunks are those
-// the game's loops read, up to the same bound (BmlResource.cpp:427, :475; one chunk for a motion, :459). Skipped (77)
-// without the disc.
+// by the kit), each texture's name and fields, each motion's fields, rows and keys, and each shape motion's rows, keys
+// and floats. Each pointer must land in its body, and one console offset must become one host address wherever it is
+// pointed at. The members' chunks are those the game's loops read, up to the same bound (BmlResource.cpp:427, :475; one
+// chunk for a motion, :459). The dolphin's archive is read as its recipe lays it out, bml-dolphin.ninja: its body's
+// motion with packed angle keys. Skipped (77) without the disc.
 #include "types.h"
 #include "pso/render/GinjaMaterialState.h"
 #include "pso/render/GinjaModel.h"
@@ -97,7 +98,8 @@ bool same_bits(float a, uint32_t b) { return std::memcmp(&a, &b, sizeof a) == 0;
 struct Totals {
     size_t archives = 0, members = 0, chunks = 0, nodes = 0, models = 0, lists = 0, list_bytes = 0, textures = 0,
            motions = 0, rows = 0, keys = 0, shape_files = 0, samples = 0, afs_files = 0, afs_archives = 0,
-           part_files = 0, object_files = 0, prs_members = 0;
+           part_files = 0, object_files = 0, prs_members = 0, shape_motions = 0, shape_rows = 0, shape_keys = 0,
+           shape_floats = 0;
 };
 Totals totals;
 
@@ -152,6 +154,9 @@ class Compare {
             break;
         case 0x4E4D444D: // NMDM
             motion();
+            break;
+        case 0x4E53534D: // NSSM
+            shape_motion();
             break;
         default: fail("a chunk of type " + hex(tag) + ", which the test does not read"); break;
         }
@@ -583,6 +588,99 @@ class Compare {
             fail("a motion with no rows");
     }
 
+    // ---- NSSM ----
+
+    // A shape motion (importer/preburst.schema, NjsShapeMotion): its rows, which the game reads as NJS_MDATA2
+    // (sample_shape_vertices, ShapeMotionDraw.cpp:72-106), each channel's NJS_MKEY_P, and each key's floats, which run
+    // up to the next object of the body as the importer lays them out.
+    void shape_motion() {
+        if (console_size_ < 0xC) {
+            fail("an NSSM shorter than its NJS_MOTION");
+            return;
+        }
+        ++totals.shape_motions;
+        const auto& host = *reinterpret_cast<const NJS_MOTION*>(host_);
+        const Target rows_at = target_at(0);
+        const uint32_t mdata = rows_at.offset;
+        const uint16_t type = be16(console_ + 8), inp_fn = be16(console_ + 0xA);
+        if (host.nbFrame != be32(console_ + 4) || host.type != type || host.inp_fn != inp_fn)
+            fail("the shape motion's nbFrame, type or inp_fn differs");
+        constexpr uint32_t channels = 2, row_size = 8 * channels, key_size = 8;
+        if (type != (NJD_MTYPE_VERT_4 | NJD_MTYPE_NORM_5) || (inp_fn & ~0xC0u) != channels) {
+            fail("a shape motion of type " + hex(type) + " and " + std::to_string(inp_fn & ~0xC0u) +
+                 " channels, which the test does not read");
+            return;
+        }
+        if (!link(rows_at, host.mdata, 0, "the shape motion's rows"))
+            return;
+        // The rows run up to the first keys or the body's end, one a node. The body's objects, where a key's floats
+        // end: the rows, each channel's keys, each key's floats and the body's end.
+        std::set<uint32_t> marks = {mdata, console_size_};
+        uint32_t limit = console_size_;
+        uint32_t rows = 0;
+        for (uint32_t at = mdata; at + row_size <= limit; at += row_size, ++rows) {
+            for (uint32_t c = 0; c < channels; ++c) {
+                const uint32_t keys = be32(console_ + at + 4 * c), nb = be32(console_ + at + 4 * channels + 4 * c);
+                if (keys == 0)
+                    continue;
+                marks.insert(keys);
+                if (keys > mdata && keys < limit)
+                    limit = keys;
+                if (keys > console_size_ || console_size_ - keys < size_t{nb} * key_size)
+                    continue;
+                for (uint32_t k = 0; k < nb; ++k) {
+                    const uint32_t floats = be32(console_ + keys + key_size * k + 4);
+                    if (floats != 0)
+                        marks.insert(floats);
+                }
+            }
+        }
+        const auto* host_rows = static_cast<const NJS_MDATA2*>(host.mdata);
+        if (!in_host(host_rows, size_t{rows} * sizeof(NJS_MDATA2))) {
+            fail("the shape motion's " + std::to_string(rows) + " rows pass the host's body");
+            return;
+        }
+        for (uint32_t r = 0; r < rows; ++r) {
+            const uint32_t at = mdata + row_size * r;
+            for (uint32_t c = 0; c < channels; ++c) {
+                const std::string which = "row " + std::to_string(r) + " channel " + std::to_string(c);
+                const Target keys_at = target_at(at + 4 * c);
+                const uint32_t keys = keys_at.offset, nb = be32(console_ + at + 4 * channels + 4 * c);
+                if (host_rows[r].nb[c] != nb)
+                    fail(which + ": nb differs");
+                const auto* host_keys = static_cast<const NJS_MKEY_P*>(host_rows[r].p[c]);
+                if (!link(keys_at, host_keys, size_t{nb} * sizeof(NJS_MKEY_P), "a channel's shape keys"))
+                    continue;
+                if (console_size_ - keys < size_t{nb} * key_size) {
+                    fail(which + ": its keys pass the console's body");
+                    continue;
+                }
+                for (uint32_t k = 0; k < nb; ++k) {
+                    const uint32_t key = keys + key_size * k;
+                    if (host_keys[k].keyframe != be32(console_ + key))
+                        fail(which + " key " + std::to_string(k) + ": keyframe differs");
+                    const Target floats_at = target_at(key + 4);
+                    const uint32_t floats = floats_at.offset;
+                    const auto next = marks.upper_bound(floats);
+                    const size_t count = floats_at.points && next != marks.end() ? (*next - floats) / 4 : 0;
+                    if (!link(floats_at, host_keys[k].key, count * sizeof(f32), "a shape key's floats"))
+                        continue;
+                    for (size_t w = 0; w < count; ++w) {
+                        if (!same_bits(host_keys[k].key[w], be32(console_ + floats + 4 * w))) {
+                            fail(which + " key " + std::to_string(k) + ": float " + std::to_string(w) + " differs");
+                            break;
+                        }
+                    }
+                    totals.shape_floats += count;
+                }
+                totals.shape_keys += nb;
+            }
+        }
+        totals.shape_rows += rows;
+        if (rows == 0)
+            fail("a shape motion with no rows");
+    }
+
     const uint8_t* console_;
     uint32_t console_size_;
     const uint8_t* host_;
@@ -620,12 +718,14 @@ size_t model_bound(const Bml& bml, size_t member) {
 }
 
 // The chunks of one member: the console's stepped through by the kit, the host's by both of the game's relocators,
-// up to the bound each archive gives, and compared one by one.
-void compare_member(const Bml& console, const Bml& host, size_t index) {
+// up to the bound each archive gives, and compared one by one. A motion's angle keys are read packed when packed says
+// its reader samples it so.
+void compare_member(const Bml& console, const Bml& host, size_t index, bool packed) {
     const std::vector<uint8_t>& c = console.members[index].data;
     std::vector<uint8_t> h = host.members[index].data;
     sl_ninja_chunk first{};
-    const bool motion = sl_ninja_chunk_at(c.data(), c.size(), 0, &first) && std::memcmp(first.tag, "NMDM", 4) == 0;
+    const bool motion = sl_ninja_chunk_at(c.data(), c.size(), 0, &first) &&
+                        (std::memcmp(first.tag, "NMDM", 4) == 0 || std::memcmp(first.tag, "NSSM", 4) == 0);
     const size_t console_bound = motion ? 1 : model_bound(console, index);
     const size_t host_bound = motion ? 1 : model_bound(host, index);
     size_t at = 0;
@@ -670,8 +770,12 @@ void compare_member(const Bml& console, const Bml& host, size_t index) {
             fail("the host's chunk is of type " + hex(type) + ", the console's " + hex(tag_word(chunk.tag)));
         else {
             const uint8_t* body = static_cast<const uint8_t*>(chunk.body);
-            Compare(body, chunk.size, c.data() + c.size(), a, read).chunk(body_type(tag_word(chunk.tag)));
-            Compare(body, chunk.size, c.data() + c.size(), b, read).chunk(body_type(tag_word(chunk.tag)));
+            for (const void* relocated : {a, b}) {
+                Compare compare(body, chunk.size, c.data() + c.size(), relocated, read);
+                if (packed)
+                    compare.packed_angles();
+                compare.chunk(body_type(tag_word(chunk.tag)));
+            }
         }
         std::free(b);
         ++totals.chunks;
@@ -698,8 +802,11 @@ int preburst_check_ninja_bml_disc(const char* dir) {
         const preburst_import::Rule* rule = preburst_import::match(path.c_str());
         if (rule == nullptr || rule->recipe == nullptr)
             continue;
+        // The dolphin's archive, whose body's motion its draw samples with packed rotation (TObjPathObj.cpp:197 and
+        // 246-248).
+        const bool dolphin = std::strcmp(rule->recipe, "bml-dolphin.ninja") == 0;
         BmlReader reader;
-        if (std::strcmp(rule->recipe, "bml.ninja") == 0)
+        if (std::strcmp(rule->recipe, "bml.ninja") == 0 || dolphin)
             reader = BmlReader::constructor;
         else if (std::strcmp(rule->recipe, "bml-sector.ninja") == 0)
             reader = BmlReader::sectors;
@@ -712,7 +819,7 @@ int preburst_check_ninja_bml_disc(const char* dir) {
             continue;
         }
         preburst_import::Bytes host_file;
-        if (!preburst_import::host_bml(file.data(), file.size(), reader, host_file, why)) {
+        if (!preburst_import::find_converter(rule->recipe)->host(file.data(), file.size(), host_file, why)) {
             fail("the importer refuses it: " + why);
             continue;
         }
@@ -738,17 +845,19 @@ int preburst_check_ninja_bml_disc(const char* dir) {
             if (raw_is_size ? host.members[i].raw_size != host.members[i].data.size()
                             : host.members[i].raw_size != console.members[i].raw_size)
                 fail("the host's rawSize is neither its member's size nor the console's rawSize");
-            compare_member(console, host, i);
+            const std::string member(name, strnlen(name, sizeof console.members[i].name));
+            compare_member(console, host, i, dolphin && member == "d_dolf.njm");
             ++totals.members;
         }
     }
     global_allocator = game_heap;
     std::printf(
         "preburst_ninja_bml_disc: %zu archives, %zu members, %zu chunks read by both relocators: %zu objects, %zu "
-        "chunk models, %zu lists of %zu bytes, %zu textures, %zu motions of %zu rows and %zu keys, alike on "
-        "the console and the host\n",
+        "chunk models, %zu lists of %zu bytes, %zu textures, %zu motions of %zu rows and %zu keys, %zu shape "
+        "motions of %zu rows, %zu keys and %zu floats, alike on the console and the host\n",
         totals.archives, totals.members, totals.chunks, totals.nodes, totals.models, totals.lists, totals.list_bytes,
-        totals.textures, totals.motions, totals.rows, totals.keys);
+        totals.textures, totals.motions, totals.rows, totals.keys, totals.shape_motions, totals.shape_rows,
+        totals.shape_keys, totals.shape_floats);
     if (totals.archives == 0)
         fail("no archive of the disc is converted by a Ninja BML row");
     if (failures != 0)

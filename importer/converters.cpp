@@ -27,6 +27,7 @@ const std::vector<Converter> table = {
     {"bml.ninja", 1, convert_bml_ninja, Inputs::file, nullptr, host_bml_ninja},
     {"bml-sector.ninja", 1, convert_bml_sector_ninja, Inputs::file, nullptr, host_bml_sector_ninja},
     {"bml-packed.ninja", 1, convert_bml_packed_ninja, Inputs::file, nullptr, host_bml_packed_ninja},
+    {"bml-dolphin.ninja", 1, convert_bml_dolphin_ninja, Inputs::file, nullptr, host_bml_dolphin_ninja},
     {"rel.shape_samples", 1, convert_shape_samples, Inputs::file, nullptr, host_shape_samples},
     {"afs.ninja", 1, convert_afs_ninja, Inputs::file, nullptr, host_afs_ninja},
     {"afs-prs.ninja", 1, convert_afs_prs_ninja, Inputs::file, nullptr, host_afs_prs_ninja},
