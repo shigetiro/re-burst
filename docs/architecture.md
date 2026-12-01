@@ -438,7 +438,7 @@ The seams the adapter's run reaches, through overrides:
   Distance and detail) on the game's hiding by distance, for the drawing alone. At `game`, the default, every hook
   gives the game's answer. At `far_plane` the game's tests of a distance answer the drawing out to the view's far
   plane, while the game keeps its own answer. The hooks are the tests the census found behind the enemies, the
-  objects, the items, the boxes and the blood:
+  objects, the items, the boxes, the blood and the map:
   - the view depth of `TObjBase::update_object_view_visibility` and `classify_actor_view_detail`, which the set
     objects, most enemies, the bosses and the sunbeams (`TKomorebi`, 400) test in their render, each with its own far
     depth (400 to 650 for most, 1000 for bosses), and of `is_point_on_screen`, which the items on the floor and the
@@ -451,7 +451,14 @@ The seams the adapter's run reaches, through overrides:
     gates' 400 (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`) and the lens flares' 10 x scale.x
     from the player (`TEF_LensFlare::is_player_out_of_range`; a range of zero stays hidden). Each open-codes its
     test with helpers and a camera that the near hides and the geometry share, so no callee carries the far limit:
-    each hook is one condition on `preburst_distance_within`.
+    each hook is one condition on `preburst_distance_within`;
+  - the map's sections and listed rooms farther than the scene root's radius, which cull modes 0 and 2 hide
+    (`cull_sections_within_map_radius`, `update_room_visibility_from_camera` with `check_object_in_view_cone`), in
+    `TScene::render`, where the cull is chosen: the drawing culls with the radius times the factor, draws, and culls
+    again with the game's radius, so the sections' marks, which lie in the scene file outside the scene's block, are
+    the game's when its draw ends and the scene is drawn once. It culls in the translucent pass too, which the game
+    draws with the opaque pass's marks. Mode 1 (online, and split-screen Forest 1), mode 3 (the reflection pass
+    alone) and the 10000 view depth of a room's objects (`update_room_object_visibility`) stay the game's.
 
   The game decides in an object's render, and the render writes the object: the visibility the simulation reads (a
   door's, a boss's `is_visible`), a box's in-view mark the lock-on cursor reads, the flag that defers its draw, a fade's
@@ -475,9 +482,11 @@ The seams the adapter's run reaches, through overrides:
   --state-hashes far.txt`, and the same without the `--set` into `game.txt`. Two runs at `game` differ as well in
   the few ticks a file load's block lives that holds bytes the game does not write the same each run (Forest 1, about
   tick 3530), and from the first item on, at every tick, when the pools landed apart, as they do in some runs (64 MB):
-  an item's amount is kept xor the low 32 bits of its own address (`TItemObject::encoded_amount`). Not hooked yet:
-  the map's culling, and the ambient
-  particle sources and pods the game spawns and updates by distance in their `run_task`
+  an item's amount is kept xor the low 32 bits of its own address (`TItemObject::encoded_amount`). With the setting
+  they differ too where the player's body draw saves Ninja's constant material colour as the draw before it left it
+  (`RenderMaterialState::save` into `TObjPlayer::render_material_state.color`, which only its `restore` reads) and a
+  newly drawn object drew last (Forest 1, ticks 12026 to 12029). Not hooked yet:
+  the ambient particle sources and pods the game spawns and updates by distance in their `run_task`
   (`spawn_decorations_in_range`, `TObjParticle::run_task`, `TParticleCtrl::run_task`), which decide what updates, not
   only what draws. Parts a parent draws itself, the near hides (the
   sunbeams' within 40 of the camera, `TObjMapObject::is_in_view_depth`) and the tombstones' labels, shown by the
@@ -538,7 +547,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 304 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 305 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -569,7 +578,7 @@ kind; by cause they are:
 | 6 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5), and the read of `is_trap_stock_empty`'s result as a word, defined as a `bool` (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
 | 1 | A call through a cast of a function's name to another function type that changes a value on the host: `TWindowSubMag::create_action_menu` reads `is_mag_full`'s `bool` as an `s32`, whose upper bits are what the call before left, so the Clang build grayed the mag's feed entry and the GCC build, which inlines the callee, did not. No link finds these (Declarations that disagree) | A rule of sonarlib's rewrite passes that makes such a call by the function's own type, or pso-decomp calling `is_mag_full(item)` by its own type |
 | 5 | One-offs: an inline key function, MSL's lone `%`, the sound banks' console offsets, `LaunchDol`, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
-| 15 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`) and `TEF_LensFlare::is_player_out_of_range`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
+| 16 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`), `TEF_LensFlare::is_player_out_of_range` and the map's cull radius in `TScene::render`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 | 1 `change` | The boot's logo sequence, `TLogo::run_task`, whose logos a press of Start or A ends under the setting `port.skip_logos` (The boot's logos above) | Nothing: it is the port's change of behavior, kept while the setting is |
 

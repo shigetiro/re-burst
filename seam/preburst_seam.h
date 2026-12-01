@@ -977,8 +977,9 @@ int preburst_player_state_get(uint32_t slot, preburst_player_state* state);
 // answer and changes nothing. On, the game's tree walks (override/TObject_render_nodes.cpp and
 // TObject_render_deferred_nodes.cpp) draw each object of a pool through preburst_distance_render, and the game's tests
 // of a distance (the view depth in TObjBase::update_object_view_visibility and classify_actor_view_detail and in
-// is_point_on_screen, the corpse marks' TDeadSpot::render, the boxes' CameraDistanceFade::update_visibility) ask
-// preburst_distance_within or preburst_distance_factor whether the drawing reaches further. The game's thread.
+// is_point_on_screen, the corpse marks' TDeadSpot::render, the boxes' CameraDistanceFade::update_visibility, the map's
+// cull in TScene::render) ask preburst_distance_within or preburst_distance_factor whether the drawing reaches further.
+// The game's thread.
 
 // As the game's frame begins its render (override/render_tick.cpp): reads the setting and drops the drawing's bytes
 // the frame before kept.
@@ -994,7 +995,8 @@ void preburst_distance_block(const void* block, uintptr_t size);
 // writes. Calls inside a call are drawn the way it is.
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*));
 // The setting's factor on a distance of the object whose bytes hold `member`, while it is drawn for the drawing, else
-// 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs.
+// 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs, unless it puts back all it
+// changed before the object's draw ends, as the map's cull does (override/TScene_render.cpp).
 float preburst_distance_factor(const void* member);
 // Tells preburst_distance_render that the drawing differs from the game's.
 void preburst_distance_differs(void);
