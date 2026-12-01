@@ -245,7 +245,9 @@ own run: what failed in the window's presents, on the GPU or online is not in a 
 
 The keyboard is controller 1, and each gamepad takes the next free one. On the keyboard, W A S D is the control stick,
 I J K L the C-stick, Space A, Left Shift B, E X, Q Y, R Z, Return Start, the arrow keys the D-pad, and 1 and 3 L and R.
-F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen.
+F1 shows sonarlib's overlay, with the settings and the controls, and F11 or Alt+Enter switches to fullscreen. Its
+Added lights let a technique, a lamp or a glow of the map light the characters near it, and with Made normals the
+ground and the walls too; with it off, nothing changes.
 
 The game draws one frame a tick, 30 a second at its usual interval. A display faster than that shows frames between two
 ticks, each of the game's objects blended between where it was at the two, with its own draws, whatever order the game

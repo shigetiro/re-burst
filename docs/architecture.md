@@ -171,7 +171,11 @@ The seams the adapter's run reaches, through overrides:
   view and each tile are `SL_ANCHOR_STRETCH`, and a view drawn while a window's rectangle is marked is tied to it
   (sonarlib's `sl_view_tie_to_rect`); the views' ids are their kinds' counts by sonarlib's `sl_view_ids`; a
   frame begun in another phase than the last blends nothing (`sl_frame_snap_all`). The run prints the counts on a
-  line of its own. `preburst_view_*` check them on the null sink.
+  line of its own. `preburst_view_*` check them on the null sink. The effects' frame meshes, whose vertices are in eye
+  space already, draw in a view of the same lens whose camera is none: sonarlib's added lights
+  (`sonar.video.added_lights`) take a light given in such a view at its place in the eye, so a technique's fire lights
+  the ground it flies over, and a map's lamp lights the ground and the walls around it (sonarlib's docs/rendering.md,
+  What gives light); the prelit ground receives them with `sonar.video.made_normals` on.
   The radar's map and markers are drawn in a view of the radar's window: the overrides of `TRaderMapCore`'s
   `configure_viewport`, `set_view_scissor` and `setup_view` hand the screen the viewport, the scissor box offset and the
   scissor they set (`preburst_draw_viewport`, `preburst_draw_scissor_offset`, `preburst_draw_scissor`) in place of GX's
