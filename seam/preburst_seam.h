@@ -438,14 +438,28 @@ void preburst_view_camera(const float view[3][4]);
 // The split screen's tile set_split_viewport sets: view `view`, from 0, of `views`; one view or fewer is the whole
 // screen, as set_fullscreen_viewport sets it. The game's thread.
 void preburst_view_tile(int32_t views, int32_t view);
+// The game's shadow pass begins (begin_shadow_map_pass), after its viewport, scissor and projection are set, with its
+// light's view, world to eye, as the pass made it current: the 3D drawn until its end is drawn in views of the light,
+// marked SL_VIEW_SHADOW_MAP and laid out against the frame (SL_ANCHOR_CENTER), after a view that clears the shadow
+// map's 256 x 256 square at the frame's top left to the copy's clear (GXSetCopyClear's, alpha and all). The game's
+// thread.
+void preburst_view_shadow_begin(const float light_view[3][4]);
+// The game's shadow pass ends (end_shadow_map_pass) with its copy, GXCopyTex's: the width x height pixels at the
+// frame's top left, as GX's intensity of red and alpha in 4 bits each (GX_TF_IA4's copy), to the shadow map's texels
+// at texels, of the GX texture format `format`, which draws then sample from core's copy target
+// (preburst_texture_copy_target). The copy clears what it copied to the copy's clear, opaque. Nothing happens without
+// a pass begun. The game's thread.
+void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t height, uint32_t format);
 
 // The scene's counts since the start, for the port's report.
 typedef struct preburst_view_counts {
-    uint64_t scenes;       // scene views the frames took
-    uint64_t after_screen; // of them, those opened after a screen draw in their frame: 3D drawn after 2D
-    uint64_t tiles;        // of them, a split screen's tiles
-    uint64_t refused;      // scene views core refused
-    uint64_t cuts;         // frames that blend nothing, begun in a new phase
+    uint64_t scenes;        // scene views the frames took
+    uint64_t after_screen;  // of them, those opened after a screen draw in their frame: 3D drawn after 2D
+    uint64_t tiles;         // of them, a split screen's tiles
+    uint64_t refused;       // scene views core refused
+    uint64_t cuts;          // frames that blend nothing, begun in a new phase
+    uint64_t shadow_passes; // the game's shadow passes (preburst_view_shadow_begin)
+    uint64_t shadow_copies; // their copies to the shadow map that core took
 } preburst_view_counts;
 void preburst_view_get_counts(preburst_view_counts* out);
 
@@ -740,7 +754,8 @@ typedef struct preburst_chunk_counts {
     uint64_t ginja_hidden_sections; // the sections of nodes not drawn they passed over
     uint64_t ginja_passed_over;     // the sections their lists' blend and depth mode passed over
     uint64_t ginja_missing_textures;
-    uint64_t ginja_extra_stages;
+    uint64_t ginja_extra_stages; // sections drawn without the stages the game adds after their records'
+    uint64_t ginja_extra_drawn;  // sections drawn with them (preburst_ginja_post_stage)
     uint64_t ginja_logic_blends;
     uint64_t ginja_hidden_nodes; // the nodes of bound Ginja draws not drawn
     uint64_t ginja_gx_calls;     // GX stubs called inside bound Ginja draws (preburst_gx_calls)
@@ -780,7 +795,8 @@ void preburst_chunk_print(void);
 
 // The game's Ginja draw state at a leaf, which the kit's desc carries: model_render_flags, ginja_draw_flags,
 // ginja_draw_list_mask, model_material_color as r, g, b, a (1 the console's 256), material_alpha_compare_reference,
-// ginja_blend_override, the texture list in current_render_context, and ginja_texcoord_gen_enabled.
+// ginja_blend_override, the texture list in current_render_context, ginja_texcoord_gen_enabled, and Ginja's post counts
+// (ginja_material_cache's post_tev_stage_count and post_texgen_count).
 typedef struct preburst_ginja_state {
     uint32_t render_flags;
     uint32_t ginja_flags;
@@ -790,6 +806,8 @@ typedef struct preburst_ginja_state {
     uint32_t blend_override;
     const void* textures; // an NJS_TEXLIST*, or NULL
     int32_t texgen_fixed;
+    int32_t post_stages;
+    int32_t post_texgens;
 } preburst_ginja_state;
 
 // Opens a draw of the tree at root by the walk, PREBURST_CHUNK_STATIC, _MOTION or _MODEL, with PREBURST_GINJA_QUEUED
@@ -801,6 +819,18 @@ void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4
 // last, or of preburst_ginja_flush, as the console's queue draws it.
 void preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
                          int32_t queued);
+// The TEV stage the game adds after each Ginja record's under the render flag 0x80000 and Ginja's post counts
+// (set_ginja_post_tev_stage_count), as GXSetTevOrder and GXSetTevOp set it: stage, texture coordinate, texture map,
+// channel and mode as GX numbers them (sl_ninja_ginja_stage, sl_ninja_tev_mode). It is held, its texture the one its
+// map holds at the draw, until preburst_ginja_post_clear or the frame's end, and drawn by the runs whose leaves carry
+// post counts (preburst_ginja_state). A site that sets the stages on GX's stubs instead draws its records alone, as
+// before. The game's thread.
+void preburst_ginja_post_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode);
+// The texture generator the game adds with them, as GXSetTexCoordGen2 sets it: coordinate, function, source and
+// matrix as GX numbers them (sl_ninja_ginja_texgen), held as the stages are. The game's thread.
+void preburst_ginja_post_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix);
+// The held stages and generators are dropped, as the game sets its post counts back to 0. The game's thread.
+void preburst_ginja_post_clear(void);
 // flush_model_draw_queue's draw of the queue in the game's state: the nodes queued since the tenth are drawn in it.
 // Outside a Ginja entry point's walk it does nothing, as nothing is queued there.
 void preburst_ginja_flush(const preburst_ginja_state* state);

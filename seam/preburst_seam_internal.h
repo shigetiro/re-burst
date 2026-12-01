@@ -63,6 +63,12 @@ sl_texture preburst_texture_bound(uint32_t map, sl_sampler_desc* sampler);
 void preburst_texture_frame_end(void);
 // The binds preburst_texture_check found stale since the start. The game's thread.
 uint64_t preburst_texture_stale(void);
+// Core's texture that a copy of the frame writes in place of the game's width x height texels at texels, which the game
+// copies to in the GX texture format `format` (GXSetTexCopyDst's): made at the first copy, and again at a copy of
+// another size. A map bound to the texels, and a list's texture of them (preburst_texture_of), sample it from then on,
+// until the game writes or frees them (preburst_draw_texels_changed). The zero handle when core refuses it, or past 8
+// targets. The game's thread.
+sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint32_t height, uint32_t format);
 // The texture of the texels at texels as the game loaded them, width x height of the GX format, with their levels when
 // mipmapped and the palette named tlut for a CI format (preburst_draw_tlut), as core's, through the same cache as the
 // bound maps': the zero handle when they make no texture, or a CI format's palette is not loaded. Made again only when

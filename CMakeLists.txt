@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 38c6ef0f0f95f3bc708b46c814f8065dbf454a02
+    GIT_TAG cb91fb58ecdbaa61e155a8df85d5062b527f6808
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -574,14 +574,15 @@ add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CUR
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
-foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty hud_anchors)
+foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
                        shape_blend written_values)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
-foreach(check IN ITEMS queue_one_call texture_matrix4 lists_mask ids_stable lights_fog radar_view written_values)
+foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids_stable lights_fog radar_view
+                       written_values)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
 foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept fog_from_scene)

@@ -1674,6 +1674,19 @@
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
     },
     {
+      "address": ".text:0x800838C4",
+      "begin": 18172,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 18402,
+      "file": "override/TScene_apply_single_screen_state.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "apply_single_screen_state__6TSceneFv",
+      "text_sha256": "392032e69341b6514ca7916c509dbecc028a2eb3501fe65733b65b93976483e5",
+      "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
       "address": ".text:0x80205920",
       "begin": 38463,
       "blob": "3241069d2c79dd60ef58e84e7a9b2c09581af46e",
@@ -1971,6 +1984,19 @@
       "symbol": "begin_gx_frame",
       "text_sha256": "25d146ce92471d9f24ab4cf366533047578e93c0d28547a8aac9ce3f13efc1c4",
       "unit": "psov3/pso/render/gjSystem"
+    },
+    {
+      "address": ".text:0x80083D54",
+      "begin": 13375,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 15005,
+      "file": "override/begin_shadow_map_pass.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "begin_shadow_map_pass__Fv",
+      "text_sha256": "39aa38fe30ce9221c4531ddefc32d5ff48d6a3e0f69709a3985d824acffdf5fb",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x8028F2A0",
@@ -2660,6 +2686,19 @@
       "symbol": "end_ginja_model_draw__Fv",
       "text_sha256": "be664d6e8de7ca2c6f6715560ceda7cd8c1f1260e20e9c4ff165c140435f5c7f",
       "unit": "psov3/pso/render/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x80083B8C",
+      "begin": 15240,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 16313,
+      "file": "override/end_shadow_map_pass.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "end_shadow_map_pass__Fv",
+      "text_sha256": "9e8184f192d84262ae513938e7f7e0192640af67ef3b6e88668af93114d99a3b",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x803D9C98",
@@ -3401,6 +3440,19 @@
       "symbol": "render_model_tree__FP10NJS_OBJECT",
       "text_sha256": "724cabfd4f3d6cfa5a9364e7cfc2c280f97241a517288d30cdbc203a24495221",
       "unit": "psov3/pso/render/GinjaMotionDraw"
+    },
+    {
+      "address": ".text:0x80083914",
+      "begin": 17015,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 18159,
+      "file": "override/render_projected_shadow_receiver.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "render_projected_shadow_receiver__FPCfPCl",
+      "text_sha256": "141dd19cd883b06a0f9136f54b0c85db39b61c92aff66988d4ff81a2855d57bb",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x803EB4D4",

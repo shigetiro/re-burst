@@ -4,7 +4,7 @@
 // which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
 // game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
 // seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
-// view_hor_plus, view_no_empty and view_hud_anchors (preburst_view_*).
+// view_hor_plus, view_no_empty, view_shadow_map and view_hud_anchors (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/render/GinjaView.h"
@@ -18,6 +18,7 @@
 #include <dolphin/mtx.h>
 
 #include "preburst_seam.h"
+#include "preburst_seam_internal.h"
 
 #include <sonar/dev/render.h>
 #include <sonar/render.h>
@@ -412,6 +413,60 @@ int preburst_check_view_no_empty() {
     preburst_view_get_counts(&counts);
     CHECK(counts.scenes == 1 && counts.refused == 0);
     return finish("view_no_empty");
+}
+
+// The game's shadow pass (begin_shadow_map_pass to end_shadow_map_pass) before the scene: a clear of the shadow map's
+// square to the copy clear, the casters in the light's view in its 254-pixel scissor, both marked SL_VIEW_SHADOW_MAP
+// and laid out against the frame's pixels, and then the scene in the camera's, unmarked. The pass's copy goes to the
+// shadow map's copy target, which the texels' texture is from then on. The views keep their ids from frame to frame,
+// and the pass's views are not counted as the scene's.
+int preburst_check_view_shadow_map() {
+    if (!start())
+        return 1;
+    static uint8_t texels[256 * 256]; // IA4: a byte a texel
+    GC_Mtx light = {{1, 0, 0, 0}, {0, 0.5f, -0.8660254f, 0}, {0, 0.8660254f, 0.5f, -15000}};
+    std::vector<uint64_t> first;
+    for (int frame = 0; frame < 2; frame++) {
+        whole_screen();
+        look(5.0f);
+        const GXColor clear = {0, 0, 0, 0};
+        GXSetCopyClear(clear, 0xFFFFFF);
+        preburst_draw_viewport(0, 0, 256, 256, 0, 1);
+        preburst_draw_scissor(1, 1, 254, 254);
+        perspective();
+        preburst_view_shadow_begin(light);
+        draw_3d();
+        preburst_view_shadow_end(texels, 256, 256, GX_TF_IA4);
+        whole_screen();
+        perspective();
+        draw_3d();
+        const std::vector<sl_view_desc> views = end_frame();
+        CHECK(views.size() == 4);
+        if (views.size() != 4)
+            continue;
+        const uint32_t clears = SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH;
+        CHECK((views[1].flags & (SL_VIEW_SHADOW_MAP | clears)) == (SL_VIEW_SHADOW_MAP | clears));
+        CHECK(same_rect(views[1].viewport, 0, 0, 256, 256) && same_rect(views[1].scissor, 0, 0, 256, 256));
+        CHECK(views[1].clear_color.w == 0.0f && views[1].clear_depth == 1.0f);
+        CHECK((views[2].flags & (SL_VIEW_SHADOW_MAP | clears)) == SL_VIEW_SHADOW_MAP);
+        CHECK(views[2].anchor == SL_ANCHOR_CENTER);
+        CHECK(same_rect(views[2].scissor, 1, 1, 254, 254));
+        CHECK(std::memcmp(views[2].camera.view.m, light, sizeof light) == 0);
+        CHECK((views[3].flags & SL_VIEW_SHADOW_MAP) == 0 && in_perspective(views[3]));
+        CHECK(std::memcmp(views[3].camera.view.m, camera_matrix, sizeof camera_matrix) == 0);
+        const std::vector<uint64_t> ids = ids_of(views);
+        CHECK(distinct(ids));
+        if (frame == 0)
+            first = ids;
+        CHECK(ids == first);
+        const sl_texture target = preburst_texture_copy_target(texels, 256, 256, GX_TF_IA4);
+        CHECK(target.id != 0);
+        CHECK(preburst_texture_of(texels, 256, 256, GX_TF_IA4, 0, -1).id == target.id);
+    }
+    preburst_view_counts counts{};
+    preburst_view_get_counts(&counts);
+    CHECK(counts.scenes == 2 && counts.shadow_passes == 2 && counts.shadow_copies == 2 && counts.refused == 0);
+    return finish("view_shadow_map");
 }
 
 // The HUD windows' descriptors, which the game's units define and no header declares.

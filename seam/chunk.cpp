@@ -79,6 +79,7 @@ struct Segment {
 struct GinjaSegment {
     preburst_ginja_state state{};
     uint8_t cull = 0;
+    uint32_t post = 0; // the generation of the post stages held when the run was drawn (preburst_ginja_post_stage)
     uint32_t last = 0;
     std::vector<uint32_t> drawn;
 };
@@ -482,18 +483,18 @@ extern "C" void preburst_chunk_print(void) {
                 c.pose_draws);
     uint64_t ignored = 0;
     (void)preburst_gx_texture_matrices(&ignored);
-    std::printf("preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64
-                " leaves %" PRIu64 " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64
-                " value_draws %" PRIu64 " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64
-                " sections %" PRIu64 " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64
-                " extra_stages %" PRIu64 " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64
-                " no_view %" PRIu64 " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 "\n",
-                c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_nested, c.ginja_leaves,
-                c.ginja_queued, c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_value_draws,
-                c.ginja_flushes, c.ginja_calls, c.ginja_failures, c.ginja_no_lists, c.ginja_sections,
-                c.ginja_hidden_sections, c.ginja_passed_over, c.ginja_missing_textures, c.ginja_extra_stages,
-                c.ginja_logic_blends, c.ginja_hidden_nodes, c.ginja_gx_calls, c.ginja_no_view, c.ginja_texgen_fixed,
-                ignored);
+    std::printf(
+        "preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64 " leaves %" PRIu64
+        " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64 " value_draws %" PRIu64
+        " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64 " sections %" PRIu64
+        " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64 " extra_stages %" PRIu64
+        " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64
+        " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 " extra_drawn %" PRIu64 "\n",
+        c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_nested, c.ginja_leaves, c.ginja_queued,
+        c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_value_draws, c.ginja_flushes, c.ginja_calls,
+        c.ginja_failures, c.ginja_no_lists, c.ginja_sections, c.ginja_hidden_sections, c.ginja_passed_over,
+        c.ginja_missing_textures, c.ginja_extra_stages, c.ginja_logic_blends, c.ginja_hidden_nodes, c.ginja_gx_calls,
+        c.ginja_no_view, c.ginja_texgen_fixed, ignored, c.ginja_extra_drawn);
     std::fflush(stdout);
 }
 
@@ -512,6 +513,13 @@ constexpr size_t queue_size = 10;
 // The failed kit calls logged; the rest are counted.
 constexpr uint64_t ginja_failures_logged = 8;
 
+// The TEV stages and texture generators the game set for Ginja's post counts through their seams
+// (preburst_ginja_post_stage and preburst_ginja_post_texgen), each held by its stage or coordinate until
+// preburst_ginja_post_clear, the bits of those held, and the generation of what is held, which each run keeps.
+sl_ninja_ginja_stage post_stages[16];
+sl_ninja_ginja_texgen post_texgens[8];
+uint32_t post_stage_set, post_texgen_set, post_generation;
+
 // Ginja's cache and GX's state where the last Ginja draw ended: each draw begins there, as on the console, from
 // GXInit's at the frame's first. The material colour is the chunk draws' carried one, GX's one register, and the blend,
 // depth and alpha test are the draws' seam's (preburst_screen_state), which every draw on GX's state sets.
@@ -526,7 +534,7 @@ bool same_ginja(const preburst_ginja_state& a, const preburst_ginja_state& b) {
     return a.render_flags == b.render_flags && a.ginja_flags == b.ginja_flags && a.lists == b.lists &&
            std::memcmp(a.material_color, b.material_color, sizeof a.material_color) == 0 &&
            a.alpha_reference == b.alpha_reference && a.blend_override == b.blend_override && a.textures == b.textures &&
-           a.texgen_fixed == b.texgen_fixed;
+           a.texgen_fixed == b.texgen_fixed && a.post_stages == b.post_stages && a.post_texgens == b.post_texgens;
 }
 
 // Ginja's environment matrix of a node's matrix, as queue_model_draw_matrix and load_ginja_model_matrices load it:
@@ -559,13 +567,15 @@ void ginja_assign(Open& o, const preburst_ginja_state& state) {
     preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     if (o.segment_count == 0 || !same_ginja(o.ginja_segments[o.segment_count - 1].state, state) ||
-        o.ginja_segments[o.segment_count - 1].cull != cull) {
+        o.ginja_segments[o.segment_count - 1].cull != cull ||
+        o.ginja_segments[o.segment_count - 1].post != post_generation) {
         const HostScope scope;
         if (o.segment_count == o.ginja_segments.size())
             o.ginja_segments.emplace_back();
         GinjaSegment& seg = o.ginja_segments[o.segment_count++];
         seg.state = state;
         seg.cull = cull;
+        seg.post = post_generation;
         seg.drawn.assign(o.drawn.size(), 0u);
     }
     GinjaSegment& seg = o.ginja_segments[o.segment_count - 1];
@@ -648,7 +658,40 @@ void add_ginja(const sl_ninja_ginja_result& r) {
     counts.ginja_passed_over += r.passed_over;
     counts.ginja_missing_textures += r.missing_textures;
     counts.ginja_extra_stages += r.extra_stages;
+    counts.ginja_extra_drawn += r.extra_drawn;
     counts.ginja_logic_blends += r.logic_blends;
+}
+
+// The game's own stages and generators after each record's, under the render flag 0x80000 (SL_NINJA_DRAW_EXTRA_STAGES)
+// with the post counts at the run's leaves, into desc: those their seams held when the run was drawn, each stage with
+// the texture its map holds now, which no draw of the kit changes. A run with no counts, or drawn while the seams held
+// no stage, as the game's draws that set their stages on GX's stubs are, is left as it was: the kit draws its records
+// alone and counts them (sl_ninja_ginja_result.extra_stages).
+void add_post_stages(const GinjaSegment& seg, sl_ninja_ginja_desc& desc, sl_ninja_ginja_stage (&stages)[16],
+                     sl_ninja_ginja_texgen (&texgens)[8]) {
+    const int32_t stage_count = seg.state.post_stages, texgen_count = seg.state.post_texgens;
+    if ((desc.flags & SL_NINJA_DRAW_EXTRA_STAGES) == 0 || seg.post != post_generation || post_stage_set == 0 ||
+        stage_count < 0 || texgen_count < 0 || (stage_count == 0 && texgen_count == 0))
+        return;
+    desc.extra_stage_count = static_cast<uint8_t>(std::min(stage_count, 15));
+    desc.extra_texgen_count = static_cast<uint8_t>(std::min(texgen_count, 8));
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < 16; ++k) {
+        if ((post_stage_set >> k & 1u) == 0)
+            continue;
+        stages[n] = post_stages[k];
+        if (stages[n].texture_map < PREBURST_TEXTURE_MAPS && stages[n].mode != SL_NINJA_TEV_PASSCLR)
+            stages[n].texture.texture = preburst_texture_bound(stages[n].texture_map, &stages[n].texture.sampler);
+        ++n;
+    }
+    desc.stages = stages;
+    desc.stage_count = n;
+    n = 0;
+    for (uint32_t k = 0; k < 8; ++k)
+        if ((post_texgen_set >> k & 1u) != 0)
+            texgens[n++] = post_texgens[k];
+    desc.texgens = n != 0 ? texgens : nullptr;
+    desc.texgen_count = n;
 }
 
 // Draws the bound Ginja tree o on the kit, a call a run.
@@ -742,6 +785,9 @@ void record_ginja(Open& o) {
         desc.texture_write_count = written.texture_write_count;
         desc.motion_frame = o.motion_frame;
         desc.motion_frames = o.motion_frames;
+        sl_ninja_ginja_stage post_given[16];
+        sl_ninja_ginja_texgen texgen_given[8];
+        add_post_stages(seg, desc, post_given, texgen_given);
         counts.ginja_value_draws += valued;
         sl_ninja_ginja_result result{};
         const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);
@@ -768,9 +814,45 @@ void record_ginja(Open& o) {
 void ginja_frame_end() {
     ginja_carried_set = false;
     ginja_list = nullptr;
+    post_stage_set = post_texgen_set = 0;
+    ++post_generation;
 }
 
 } // namespace
+
+extern "C" void preburst_ginja_post_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode) {
+    if (stage < 0 || stage >= 16 || mode < SL_NINJA_TEV_MODULATE || mode > SL_NINJA_TEV_PASSCLR)
+        return;
+    sl_ninja_ginja_stage& g = post_stages[stage];
+    g = sl_ninja_ginja_stage{};
+    g.stage = static_cast<uint8_t>(stage);
+    g.texcoord = static_cast<uint8_t>(texcoord >= 0 && texcoord < 8 ? texcoord : 0xFF);
+    g.texture_map = static_cast<uint8_t>(map >= 0 && map < 8 ? map : 0xFF);
+    g.channel = static_cast<uint8_t>(channel >= 0 && channel <= 8 ? channel : 0xFF);
+    g.mode = static_cast<uint8_t>(mode);
+    post_stage_set |= 1u << stage;
+    ++post_generation;
+}
+
+extern "C" void preburst_ginja_post_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix) {
+    if (texcoord < 0 || texcoord >= 8 || function < 0 || function > 10 || source < 0 || source > 20 || matrix < 30 ||
+        matrix > 60)
+        return;
+    sl_ninja_ginja_texgen& g = post_texgens[texcoord];
+    g.texcoord = static_cast<uint8_t>(texcoord);
+    g.function = static_cast<uint8_t>(function);
+    g.source = static_cast<uint8_t>(source);
+    g.matrix = static_cast<uint8_t>(matrix);
+    post_texgen_set |= 1u << texcoord;
+    ++post_generation;
+}
+
+extern "C" void preburst_ginja_post_clear(void) {
+    if (post_stage_set == 0 && post_texgen_set == 0)
+        return;
+    post_stage_set = post_texgen_set = 0;
+    ++post_generation;
+}
 
 extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4]) {
     const HostScope scope;

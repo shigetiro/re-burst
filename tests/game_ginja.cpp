@@ -6,8 +6,8 @@
 // game's host structures, NJS_OBJECTs whose Ginja models are poisoned bytes, bound to the compile by
 // preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
 // check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
-// ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view and
-// ginja_written_values (preburst_ginja_*).
+// ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view
+// and ginja_written_values (preburst_ginja_*).
 #include "types.h"
 #include "pso/camera/RadarMapViewState.h"
 #include "pso/camera/TCameraCtrl.h"
@@ -720,6 +720,96 @@ int preburst_check_ginja_texture_matrix4() {
                     "game's without\n");
     }
     return finish("ginja_texture_matrix4", {&t});
+}
+
+// The receivers' extra stage, as render_projected_shadow_receiver hands it to the seams: under the render flag 0x80000
+// with the post counts at 1 and 1, each record draws one stage and one generator more, the stage DECAL of map 1's
+// texture by coordinates 1 and the generator the positions through texture matrix 0, as GXLoadTexMtxImm loaded it.
+// The game's draws that set their stages on GX's stubs, which hand the seams none, and those after
+// preburst_ginja_post_clear draw their records alone, counted so.
+int preburst_check_ginja_post_stages() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture;
+    Tree t;
+    // Map 1's texture: 4 x 4 texels of IA4, the shadow map's format.
+    static uint8_t shadow[16] = {0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F,
+                                 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F};
+    if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::environment}}, 0x17E000A)) {
+        PSMTXIdentity(*current_matrix);
+        preburst_draw_texture(1, shadow, 4, 4, GX_TF_IA4, GX_CLAMP, GX_CLAMP, 0, -1);
+        float m[3][4] = {{1, 0, 0, 0.5f}, {0, 1, 0, 0.25f}, {0, 0, 0, 1}};
+        GXLoadTexMtxImm(m, GX_TEXMTX0, GX_MTX3x4);
+        model_render_flags = 0x80000;
+        set_ginja_post_tev_stage_count(1);
+        set_ginja_post_texgen_count(1);
+
+        // Counts and no stages held: the record alone.
+        preburst_chunk_counts before = counts();
+        draw_ginja_object(t.root());
+        preburst_chunk_counts after = counts();
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_sections) == 1);
+        CHECK(D(ginja_extra_stages) == 1);
+        CHECK(D(ginja_extra_drawn) == 0);
+        CHECK(end_frame() == 1);
+        sl_capture* c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count == 1 && c->draws[0].combiner.stage_count == 1);
+        sl_capture_destroy(c);
+
+        // The receiver's stage and generator held: one stage more, sampling map 1 by the positions through matrix 0.
+        preburst_ginja_post_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
+        preburst_ginja_post_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
+        before = counts();
+        draw_ginja_object(t.root());
+        after = counts();
+        CHECK(D(ginja_calls) == 1);
+        CHECK(D(ginja_extra_stages) == 0);
+        CHECK(D(ginja_extra_drawn) == 1);
+        CHECK(D(ginja_failures) == 0);
+        CHECK(end_frame() == 1);
+        c = sl_capture_take();
+        CHECK(c != nullptr);
+        if (c != nullptr) {
+            CHECK(c->draw_count == 1);
+            if (c->draw_count == 1) {
+                const sl_capture_draw& d = c->draws[0];
+                CHECK(d.combiner.stage_count == 2);
+                CHECK(d.texture_count >= 2);
+            }
+            // The triangle's corners (0, 0), (1, 0) and (0, 1) moved by (0.5, 0.25).
+            uint32_t seen = 0;
+            for (uint32_t k = 0; k < c->triangle_count; ++k) {
+                const sl_capture_triangle& tri = c->triangles[k];
+                const float corners[3][2] = {{0.5f, 0.25f}, {1.5f, 0.25f}, {0.5f, 1.25f}};
+                for (uint32_t v = 0; v < tri.vertex_count; ++v, ++seen)
+                    if (!near(tri.v[v].texcoord[1][0], corners[v][0]) ||
+                        !near(tri.v[v].texcoord[1][1], corners[v][1])) {
+                        std::printf("game_ginja.cpp: vertex %u's coordinates 1 are (%g, %g), not (%g, %g)\n", v,
+                                    tri.v[v].texcoord[1][0], tri.v[v].texcoord[1][1], corners[v][0], corners[v][1]);
+                        ++failures;
+                    }
+            }
+            CHECK(seen == 3);
+            sl_capture_destroy(c);
+        }
+
+        // Cleared, as apply_single_screen_state clears them: the record alone again.
+        preburst_ginja_post_clear();
+        before = counts();
+        draw_ginja_object(t.root());
+        after = counts();
+        CHECK(D(ginja_extra_stages) == 1);
+        CHECK(D(ginja_extra_drawn) == 0);
+        CHECK(end_frame() == 1);
+        sl_capture_destroy(sl_capture_take());
+        model_render_flags = 0;
+        set_ginja_post_tev_stage_count(0);
+        set_ginja_post_texgen_count(0);
+        std::printf("preburst_ginja_post_stages: the receiver's stage drawn with its record, and alone without it\n");
+    }
+    return finish("ginja_post_stages", {&t});
 }
 
 // The lists set_ginja_draw_list_mask sets, through draw_ginja_model: none draws nothing and makes no call; 1 runs the

@@ -19,15 +19,15 @@
 // which are given the package's path; the checks named _disc, scene_files, set_rows, area_scripts, motion_files,
 // item_files, counter_files, table_files and word_files are given the player's disc folder; a scene the test builds,
 // scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
-// view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty and
-// view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp): chunk_one_call_per_tree,
-// chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices,
-// chunk_shape_blend and chunk_written_values (preburst_chunk_*); the Ginja draws (tests/game_ginja.cpp):
-// ginja_queue_one_call, ginja_texture_matrix4, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view
-// and ginja_written_values (preburst_ginja_*); the lights and the fog the draws on the kits take
-// (tests/game_lights.cpp): light_world_space, light_object_owners, light_spot_attn_kept and fog_from_scene
-// (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages, strip_ids_stable and
-// strip_hash (preburst_strip_*).
+// view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
+// view_shadow_map and view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp):
+// chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_object_owners,
+// chunk_no_cpu_vertices, chunk_shape_blend and chunk_written_values (preburst_chunk_*); the Ginja draws
+// (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask,
+// ginja_ids_stable, ginja_lights_fog, ginja_radar_view and ginja_written_values (preburst_ginja_*); the lights and the
+// fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_object_owners, light_spot_attn_kept
+// and fog_from_scene (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages,
+// strip_ids_stable and strip_hash (preburst_strip_*).
 #include "types.h"
 
 #include <cstdio>
@@ -63,6 +63,7 @@ int preburst_check_view_ids_stable();
 int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
+int preburst_check_view_shadow_map();
 int preburst_check_view_hud_anchors();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
@@ -74,6 +75,7 @@ int preburst_check_chunk_shape_blend();
 int preburst_check_chunk_written_values();
 int preburst_check_ginja_queue_one_call();
 int preburst_check_ginja_texture_matrix4();
+int preburst_check_ginja_post_stages();
 int preburst_check_ginja_lists_mask();
 int preburst_check_ginja_ids_stable();
 int preburst_check_ginja_lights_fog();
@@ -132,6 +134,7 @@ int main(int argc, char** argv) {
         {"view_split_tiles", preburst_check_view_split_tiles},
         {"view_hor_plus", preburst_check_view_hor_plus},
         {"view_no_empty", preburst_check_view_no_empty},
+        {"view_shadow_map", preburst_check_view_shadow_map},
         {"view_hud_anchors", preburst_check_view_hud_anchors},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},
@@ -143,6 +146,7 @@ int main(int argc, char** argv) {
         {"chunk_written_values", preburst_check_chunk_written_values},
         {"ginja_queue_one_call", preburst_check_ginja_queue_one_call},
         {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
+        {"ginja_post_stages", preburst_check_ginja_post_stages},
         {"ginja_lists_mask", preburst_check_ginja_lists_mask},
         {"ginja_ids_stable", preburst_check_ginja_ids_stable},
         {"ginja_lights_fog", preburst_check_ginja_lights_fog},

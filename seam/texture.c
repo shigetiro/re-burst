@@ -11,6 +11,10 @@
 //
 // The chunk draws' textures (seam/chunk.cpp) are their lists' as the game loaded them, made through the same cache by
 // preburst_texture_of, which keeps each texture by its texels for the frame.
+//
+// Texels the game copies the frame into (GXCopyTex) are core's copy target instead (preburst_texture_copy_target): a
+// draw that binds them samples what core's copy wrote, as the console samples what its copy wrote, and they are never
+// decoded or hashed.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -66,7 +70,15 @@ typedef struct made_texture {
     sl_texture texture;
 } made_texture;
 
-enum { made_slots = 1024 };
+// A copy target: the texels the game copies the frame into, and core's texture the copy writes in their place.
+typedef struct copy_target {
+    const void* texels;
+    size_t size; // the bytes the game's texels take, which a write to them overlaps
+    uint32_t width, height;
+    sl_texture texture;
+} copy_target;
+
+enum { made_slots = 1024, copy_slots = 8 };
 
 static map maps[PREBURST_TEXTURE_MAPS];
 static made_texture made[made_slots];
@@ -77,6 +89,7 @@ static uint32_t kept_slots, kept_used;
 static sl_gx_texture_cache* cache;
 static int checking;
 static uint64_t stale_binds;
+static copy_target targets[copy_slots];
 
 static int is_ci(uint32_t format) {
     return format == SL_GX_TF_CI4 || format == SL_GX_TF_CI8 || format == SL_GX_TF_CI14X2;
@@ -148,6 +161,57 @@ static uint64_t kept_hash(const void* texels, size_t size) {
     return slot->hash;
 }
 
+// --- The copy targets ---------------------------------------------------------------------------------------------
+
+// The copy target the copies write at texels, or NULL.
+static const copy_target* target_at(const void* texels) {
+    if (texels == NULL)
+        return NULL;
+    for (uint32_t i = 0; i < copy_slots; i++)
+        if (targets[i].texels == texels)
+            return &targets[i];
+    return NULL;
+}
+
+sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint32_t height, uint32_t format) {
+    if (texels == NULL || width == 0 || height == 0)
+        return (sl_texture){0};
+    const size_t size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
+    copy_target* free_slot = NULL;
+    for (uint32_t i = 0; i < copy_slots; i++) {
+        copy_target* t = &targets[i];
+        if (t->texels == texels) {
+            if (t->width == width && t->height == height) {
+                t->size = size;
+                return t->texture;
+            }
+            sl_texture_release(t->texture); // copied at another size: made again
+            *t = (copy_target){0};
+        }
+        if (t->texels == NULL && free_slot == NULL)
+            free_slot = t;
+    }
+    if (free_slot == NULL) {
+        SL_WARN("preburst.texture", "more than %d copy targets: the copy to %p is not drawn", copy_slots, texels);
+        return (sl_texture){0};
+    }
+    sl_texture_desc d = {SL_SIZE(sl_texture_desc)};
+    d.width = width;
+    d.height = height;
+    d.format = SL_TEXTURE_RGBA8;
+    d.flags = SL_TEXTURE_COPY_TARGET;
+    d.debug_name = "preburst copy target";
+    const sl_texture texture = sl_texture_create(&d);
+    if (texture.id == 0)
+        return texture;
+    *free_slot = (copy_target){.texels = texels, .size = size, .width = width, .height = height, .texture = texture};
+    // A map bound to the texels samples the copy from now on.
+    for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
+        if (maps[i].bind.texels == texels)
+            maps[i].stale = 1;
+    return texture;
+}
+
 // --- The maps -----------------------------------------------------------------------------------------------------
 
 // A level chain's levels, each half the last down to 1 x 1, as GX lays them out one after the other; how many there
@@ -190,22 +254,28 @@ static void make(map* m) {
     const bind* b = &m->bind;
     if (b->texels == NULL)
         return;
-    if (cache == NULL && (cache = sl_gx_texture_cache_create()) == NULL)
-        return;
-    const palette* p = NULL;
-    if (is_ci(b->format)) {
-        if (b->tlut < 0 || b->tlut >= PREBURST_TLUT_NAMES || palettes[b->tlut].count == 0)
-            return; // a CI texture without its palette decodes to nothing
-        p = &palettes[b->tlut];
+    uint32_t count = 1;
+    const copy_target* target = target_at(b->texels);
+    if (target != NULL) { // what core's copy wrote, one level
+        m->texture = target->texture;
+    } else {
+        if (cache == NULL && (cache = sl_gx_texture_cache_create()) == NULL)
+            return;
+        const palette* p = NULL;
+        if (is_ci(b->format)) {
+            if (b->tlut < 0 || b->tlut >= PREBURST_TLUT_NAMES || palettes[b->tlut].count == 0)
+                return; // a CI texture without its palette decodes to nothing
+            p = &palettes[b->tlut];
+        }
+        sl_gx_texture levels[SL_GX_MAX_LEVELS];
+        count = chain(b, p, levels, b->levels);
+        if (count == 0)
+            return;
+        if (count == 1)
+            m->texture = sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
+        else
+            m->texture = sl_gx_texture_cache_get(cache, levels, count);
     }
-    sl_gx_texture levels[SL_GX_MAX_LEVELS];
-    const uint32_t count = chain(b, p, levels, b->levels);
-    if (count == 0)
-        return;
-    if (count == 1)
-        m->texture = sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
-    else
-        m->texture = sl_gx_texture_cache_get(cache, levels, count);
     if (m->texture.id == 0)
         return;
     const sl_gx_texmap texmap = {.width = b->width,
@@ -314,12 +384,23 @@ void preburst_draw_texels_changed(const void* texels, uint32_t size) {
         if (at != 0 && at < end && at + made[i].size > begin)
             made[i].texels = NULL;
     }
+    // Texels the game writes or frees are its own again, until it next copies to them.
+    for (uint32_t i = 0; i < copy_slots; i++) {
+        const uintptr_t at = (uintptr_t)targets[i].texels;
+        if (at != 0 && at < end && at + targets[i].size > begin) {
+            sl_texture_release(targets[i].texture);
+            targets[i] = (copy_target){0};
+        }
+    }
 }
 
 sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t height, uint32_t format, int mipmap,
                                int32_t tlut) {
     if (texels == NULL || format > 0xFF)
         return (sl_texture){0};
+    const copy_target* target = target_at(texels);
+    if (target != NULL)
+        return target->texture;
     tlut = is_ci(format) ? tlut : -1;
     made_texture* slot = &made[((uint64_t)(uintptr_t)texels * 0x9E3779B97F4A7C15ull >> 40) & (made_slots - 1)];
     if (slot->texels == texels && slot->frame == frame_stamp && slot->generation == palette_generation &&

@@ -277,8 +277,27 @@ The seams the adapter's run reaches, through overrides:
   for the game's own sampler (The importer, below); a blended tree whose walk has no morph; and a blended model drawn
   alone. A tree nothing bound draws nothing, and each of its leaves counts as unbound. The objects' shadow pass
   (`render_shadows`)
-  draws its trees a second time, each with an id of its own, in the scene's view, until step 17j makes them core's
-  shadows. Each takes the game's lights and fog when it closes (The lights and the fog, above).
+  draws its trees a second time, each with an id of its own, in the shadow pass's views (The game's shadow pass,
+  below). Each takes the game's lights and fog when it closes (The lights and the fog, above).
+- **The game's shadow pass**, `seam/view.c`, `seam/texture.c` and `seam/chunk.cpp`. The game draws its casters from
+  a light above the camera into the EFB's top left square of 256 pixels (`begin_shadow_map_pass`), copies them to its
+  shadow map as IA4, clearing what it copied (`end_shadow_map_pass`), and projects the map onto the receivers, the
+  scene's sections of flag 0x10, the shadowed objects' nodes and the first boss's floor, by an extra TEV stage after
+  their records' (`render_projected_shadow_receiver` to `TScene::apply_single_screen_state`). Their overrides are seams
+  with the game's lines: the pass's viewport, scissor and frustum go to the draws' state, and the light's view to
+  `preburst_view_shadow_begin`, which opens a view clearing the square to the copy clear and gives the casters' draws
+  views in the light's view, all marked `SL_VIEW_SHADOW_MAP` and laid out against the frame's pixels;
+  `preburst_view_shadow_end` copies the pass's last view to the shadow map's copy target
+  (`preburst_texture_copy_target`), RA4 with the copy's clear, and the maps bound to the map's texels sample the
+  target from then on. The receiver's stage, DECAL of map 1 by coordinates 1, the positions through texture matrix 0,
+  goes to `preburst_ginja_post_stage` and `preburst_ginja_post_texgen`, which hold it for the Ginja draws under the
+  render flag 0x80000 until `preburst_ginja_post_clear`; the kit draws it after each record's stages
+  (`SL_NINJA_DRAW_EXTRA_STAGES`). The game's other users of Ginja's post counts set their stages on GX's stubs, hand
+  the seams none, and are drawn without them, counted, as before. With `sonar.video.shadows` on, core hides the
+  pass's draws (class `SL_DRAW_CLASS_BLOB_SHADOW`, reason `shadow_map`), so the copy holds the clear and the
+  receivers show nothing of the game's own shadow under core's. A run's end prints the passes and their copies on its
+  `preburst_view:` line (`shadow_passes`, `shadow_copies`), and `--models-report` the Ginja sections drawn with the
+  stage (`extra_drawn`). `preburst_view_shadow_map` and `preburst_ginja_post_stages` check them on the null sink.
   `--models-report` prints the counts as a `preburst_chunk:` line: the trees, the nodes drawn, the kit's calls and
   sections, the draws unbound and those left to the game's path (`written_draws`), the vertices the kit summed on the
   CPU, the blended trees drawn by their morph and those on the game's path (`shaped`, `shape_misses`), and the kit's
@@ -382,9 +401,9 @@ The seams the adapter's run reaches, through overrides:
   are counted and never pending, as no draw on the seams reads it. Each run's report prints a `preburst_gx_census:
   leaks <L> viewport <calls>/<changes>/<leaks> ...` line by family, and `--models-report` a
   `preburst_gx_census_caller:` line for each caller and family, the caller and the first draw that read one of its
-  calls as offsets from `preburst_gx_census_read`, for `addr2line`. On the routes the leaks left are the shadow
-  pass's, whose `begin_shadow_map_pass` sets its viewport, scissor and projection on the stubs while its casters draw
-  in the scene's view (step 17j). No blend leaks: a Ginja tree the game writes draws on the kit with its written
+  calls as offsets from `preburst_gx_census_read`, for `addr2line`. The shadow pass's leaks are gone: its overrides
+  set its viewport, scissor and projection on the draws' state, and its casters draw in views of their own (The game's
+  shadow pass, above). No blend leaks: a Ginja tree the game writes draws on the kit with its written
   values (step 17g), so `apply_ginja_material_params` no longer runs on the game's path, and since the proportions'
   blend draws on the kit, `set_chunk_blend_depth_mode` sets none. `preburst_gx_stubs` checks the census's counts.
 - **The boot**, `seam/boot.cpp`. `main`'s override records each phase of `main_phase_table` the game enters, for

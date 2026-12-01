@@ -74,9 +74,10 @@
 // preburst_screen_counts), the draws of a model no load bound a compiled model to (preburst_seam.h, The models), the
 // phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
 // PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
-// "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G>": the scene's views the
-// frames took, those of them opened after a screen draw in their frame, a split screen's tiles, the views core refused,
-// the frames begun in a new phase, and the 3D draws GX's stubs counted (preburst_seam.h, The scene's view). Then
+// "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G> shadow_passes <P>
+// shadow_copies <Y>": the scene's views the frames took, those of them opened after a screen draw in their frame, a
+// split screen's tiles, the views core refused, the frames begun in a new phase, the 3D draws GX's stubs counted, the
+// game's shadow passes and their copies to the shadow map core took (preburst_seam.h, The scene's view). Then
 // "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
@@ -456,8 +457,9 @@ static int report(void) {
     preburst_view_counts view;
     preburst_view_get_counts(&view);
     printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
-           " cuts %" PRIu64 " gx_draws %" PRIu64 "\n",
-           view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws());
+           " cuts %" PRIu64 " gx_draws %" PRIu64 " shadow_passes %" PRIu64 " shadow_copies %" PRIu64 "\n",
+           view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws(), view.shadow_passes,
+           view.shadow_copies);
     report_screen();
     preburst_gx_light_counts lights;
     preburst_gx_light_get_counts(&lights);

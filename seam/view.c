@@ -10,6 +10,12 @@
 //
 // The views' ids come from core's counts by kind (sl_view_ids): each kind's views count from 0 in each frame, so a view
 // keeps its id from frame to frame while the game draws the same kinds, and one the game adds or drops moves no other.
+//
+// The game's shadow pass (begin_shadow_map_pass to end_shadow_map_pass) draws its casters from its light into the
+// EFB's top left and copies them to its shadow map, which the receivers then project onto the scene. Its views are
+// marked SL_VIEW_SHADOW_MAP, in the light's view and laid out against the frame in its pixels: a clear's, where the
+// casters draw over the EFB as the last copy cleared it, the casters', and the copy of the pass's last view to the
+// shadow map's copy target (preburst_texture_copy_target), which clears what it copied as GXCopyTex does.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -24,7 +30,7 @@
 enum { frame_width = 640, frame_height = 480 };
 
 // The views' tags (sl_view_ids_next): the kind in the low two bits, the tile above them, 0 for the whole screen.
-enum { tag_clear = 0, tag_scene = 1 };
+enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2 };
 
 // The ids' owner: "preburst" in bytes.
 #define PREBURST_VIEW_OWNER 0x7072656275727374ull
@@ -40,6 +46,9 @@ static uint32_t shown_tile;
 static int screen_drawn; // a screen draw came in this frame
 static int32_t last_phase = INT32_MIN;
 static preburst_view_counts counts;
+static int shadow_pass;        // the game's shadow pass is open
+static sl_mat34 shadow_camera; // its light's view, world to eye
+static sl_view shadow_last;    // the pass's last view, which its copy follows
 
 // Whether two views of the scene show the same: their camera, rectangles, anchor and flags.
 static int same_view(const sl_view_desc* a, const sl_view_desc* b) {
@@ -84,7 +93,7 @@ static sl_view_desc scene_view(void) {
     const sl_ninja_screen_state* s = preburst_screen_state();
     sl_view_desc d = {SL_SIZE(sl_view_desc)};
     d.target = SL_TARGET_MAIN;
-    d.camera.view = camera;
+    d.camera.view = shadow_pass ? shadow_camera : camera;
     sl_gx_projection_to_core(s->projection.m, s->orthographic, &d.camera.projection);
     // GX places the viewport and scissor at their coordinates less the offset, which the hardware keeps in steps of 2
     // pixels, as the Ninja kit takes it for the screen's views.
@@ -95,7 +104,12 @@ static sl_view_desc scene_view(void) {
     d.scissor = s->scissor;
     d.scissor.x -= ox;
     d.scissor.y -= oy;
-    anchor_view(&d);
+    if (shadow_pass) { // the shadow map's pixels, which its copy reads where the frame has them
+        d.flags = SL_VIEW_SHADOW_MAP;
+        d.anchor = SL_ANCHOR_CENTER;
+    } else {
+        anchor_view(&d);
+    }
     return d;
 }
 
@@ -111,7 +125,7 @@ static int open_scene(void) {
         return 1;
     // The screen's open run goes before the scene's view, and its next draw makes a view of its own after it.
     preburst_screen_flush();
-    d.id = sl_view_ids_next(ids, &d, tag_scene | tile << 2);
+    d.id = sl_view_ids_next(ids, &d, shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2);
     const sl_view view = sl_frame_view(frame, &d);
     if (view.id == 0) {
         counts.refused++;
@@ -122,6 +136,10 @@ static int open_scene(void) {
     shown_view = view;
     shown_tile = tile;
     open = 1;
+    if (shadow_pass) {
+        shadow_last = view;
+        return 1;
+    }
     counts.scenes++;
     counts.after_screen += screen_drawn != 0;
     counts.tiles += tile != 0;
@@ -146,6 +164,62 @@ sl_view preburst_view_draw(const sl_mat34** view) {
         return (sl_view){0};
     *view = &shown.camera.view;
     return shown_view;
+}
+
+void preburst_view_shadow_begin(const float light_view[3][4]) {
+    preburst_view_sync();
+    open = 0;
+    preburst_frame_begin();
+    sl_frame* frame = preburst_frame_open();
+    if (frame == NULL)
+        return;
+    preburst_screen_flush();
+    memcpy(shadow_camera.m, light_view, sizeof shadow_camera.m);
+    shadow_pass = 1;
+    // The EFB the casters draw over: the last copy's clear, alpha and all, in the shadow map's square, which the
+    // casters' scissor (1 to 254) leaves at its edges.
+    uint8_t rgba[4];
+    uint32_t depth;
+    preburst_gx_copy_clear(rgba, &depth);
+    sl_view_desc d = scene_view();
+    d.viewport = (sl_viewport){0.0f, 0.0f, 256.0f, 256.0f, 0.0f, 1.0f};
+    d.scissor = (sl_rect){0, 0, 256, 256};
+    d.flags |= SL_VIEW_CLEAR_COLOR | SL_VIEW_CLEAR_DEPTH;
+    d.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, rgba[3] / 255.0f};
+    d.clear_depth = (float)depth / 16777215.0f;
+    d.id = sl_view_ids_next(ids, &d, tag_shadow);
+    shadow_last = sl_frame_view(frame, &d);
+    if (shadow_last.id == 0)
+        counts.refused++;
+    counts.shadow_passes++;
+}
+
+void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t height, uint32_t format) {
+    preburst_view_sync();
+    open = 0;
+    const int was_open = shadow_pass;
+    shadow_pass = 0;
+    sl_frame* frame = preburst_frame_open();
+    if (!was_open || frame == NULL || shadow_last.id == 0)
+        return;
+    const sl_texture target = preburst_texture_copy_target(texels, width, height, format);
+    if (target.id == 0)
+        return;
+    uint8_t rgba[4];
+    uint32_t depth;
+    preburst_gx_copy_clear(rgba, &depth);
+    sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
+    c.view = shadow_last;
+    c.source = (sl_rect){0, 0, width, height};
+    c.texture = target;
+    c.format = SL_COPY_RA4;
+    c.flags = SL_COPY_FLAG_INTENSITY | SL_COPY_FLAG_CLEAR_COLOR | SL_COPY_FLAG_CLEAR_DEPTH;
+    // The EFB the copy clears is the scene's from here, whose alpha the display never shows: the window's frame is
+    // opaque, as the frame's clear makes it (seam/frame.c).
+    c.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
+    c.clear_depth = (float)depth / 16777215.0f;
+    if (sl_frame_copy(frame, &c) == SL_OK)
+        counts.shadow_copies++;
 }
 
 void preburst_view_screen(void) {

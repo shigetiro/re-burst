@@ -14,7 +14,8 @@ s32 draw_ginja_model_lists(void *model_data) {
       model_render_flags, ginja_draw_flags, ginja_draw_list_mask,
       {model_material_color.r, model_material_color.g, model_material_color.b, model_material_color.a},
       material_alpha_compare_reference, ginja_blend_override,
-      current_render_context != NULL ? current_render_context->textures : NULL, ginja_texcoord_gen_enabled};
+      current_render_context != NULL ? current_render_context->textures : NULL, ginja_texcoord_gen_enabled,
+      ginja_material_cache.post_tev_stage_count, ginja_material_cache.post_texgen_count};
   preburst_ginja_leaf(model_data, *current_matrix, &state, 0);
   return 0;
 }
