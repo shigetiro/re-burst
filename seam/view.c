@@ -20,8 +20,8 @@
 #include <limits.h>
 #include <string.h>
 
-// The game's EFB is 640 wide in each render mode it sets.
-enum { frame_width = 640 };
+// The game's EFB, 640 x 480 in each render mode it sets.
+enum { frame_width = 640, frame_height = 480 };
 
 // The views' tags (sl_view_ids_next): the kind in the low two bits, the tile above them, 0 for the whole screen.
 enum { tag_clear = 0, tag_scene = 1 };
@@ -41,11 +41,42 @@ static int screen_drawn; // a screen draw came in this frame
 static int32_t last_phase = INT32_MIN;
 static preburst_view_counts counts;
 
-// Whether two views of the scene show the same: their camera, rectangles and anchor.
+// Whether two views of the scene show the same: their camera, rectangles, anchor and flags.
 static int same_view(const sl_view_desc* a, const sl_view_desc* b) {
     return memcmp(&a->camera, &b->camera, sizeof a->camera) == 0 &&
            memcmp(&a->viewport, &b->viewport, sizeof a->viewport) == 0 &&
-           memcmp(&a->scissor, &b->scissor, sizeof a->scissor) == 0 && a->anchor == b->anchor;
+           memcmp(&a->scissor, &b->scissor, sizeof a->scissor) == 0 && a->anchor == b->anchor && a->flags == b->flags;
+}
+
+// Whether a view is a perspective view of the frame's size, moved or not, whose scissor holds its whole viewport: the
+// scene as the in-game menu moves it to its side (TWindowCtrlScreen), as well as in its place. The character maker's
+// preview is such a view too, moved by its own camera beside the maker's menu, so it is the menu's moved scene only
+// while the menu has moved it (preburst_windows_scene_moved).
+static int whole_scene(const sl_view_desc* d) {
+    const sl_mat44* p = &d->camera.projection;
+    const sl_viewport* v = &d->viewport;
+    const sl_rect* s = &d->scissor;
+    return (p->m[3][0] != 0.0f || p->m[3][1] != 0.0f || p->m[3][2] != 0.0f) && v->width == (float)frame_width &&
+           v->height == (float)frame_height && (float)s->x <= v->x && (float)s->y <= v->y &&
+           (float)s->x + (float)s->width >= v->x + v->width && (float)s->y + (float)s->height >= v->y + v->height;
+}
+
+// The anchor of a view of the whole screen. A view drawn in a window's or the radar's rectangle is tied to it
+// (preburst_draw_tie, sl_view_tie_to_rect): the radar's map keeps to its box's corner at the HUD's scale. A tile of the
+// split screen stretches, and so does the scene the in-game menu has moved to its side (whole_scene, while
+// preburst_windows_scene_moved), whose backdrop stretches with it (TWindowCtrlScreen's override). Any other view takes
+// sl_view_default_anchor's.
+static void anchor_view(sl_view_desc* d) {
+    float rect[4];
+    int held = 0;
+    if (preburst_draw_tie(rect, &held)) {
+        sl_view_tie_to_rect(d, rect[0], rect[1], rect[2], rect[3], frame_width, frame_height);
+        if (held)
+            d->anchor = (sl_anchor)((uint32_t)d->anchor & ~(uint32_t)(SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM));
+        return;
+    }
+    const int moved = whole_scene(d) && preburst_windows_scene_moved();
+    d->anchor = tile != 0 || moved ? SL_ANCHOR_STRETCH : sl_view_default_anchor(d, frame_width);
 }
 
 // The scene's view of the state the draws were drawn in.
@@ -64,7 +95,7 @@ static sl_view_desc scene_view(void) {
     d.scissor = s->scissor;
     d.scissor.x -= ox;
     d.scissor.y -= oy;
-    d.anchor = tile != 0 ? SL_ANCHOR_STRETCH : sl_view_default_anchor(&d, frame_width);
+    anchor_view(&d);
     return d;
 }
 

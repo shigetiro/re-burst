@@ -125,7 +125,7 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # Where the game's players stand, read from the game's player_slot_table through its headers for the run's line
 # (seam/player.cpp), the floor the game stands on and a test's start floor (seam/floor.cpp), and the textures of the
 # game's lists the chunk draws take (seam/texlist.cpp). They read the game's data, so they link only with the game.
-add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp)
+add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
@@ -377,26 +377,34 @@ if(TARGET sl-capture)
                              SKIP_REGULAR_EXPRESSION "preburst_${run}_${aspect}: skipped, " TIMEOUT 1800
                              FIXTURES_REQUIRED preburst_${run}_4x3)
     endforeach()
-    # The HUD at the display's corners: Pioneer 2 at 21:9, the player's status, anchored LEFT and TOP, at the frame's
-    # left edge as it is at 4:3, not moved by the 240 columns a centered draw is. The action palette, RIGHT and BOTTOM,
-    # joins it in the field, where the game opens it. Both runs hide the scene's 3D, every class but the HUD's
-    # (sonar.video.hidden_classes): behind the status the wider frame shows more of the scene than the 4:3 one, the
-    # models' draws since steps 17d and 17e, so the reference is a 4:3 run with the same setting, not preburst_pioneer2's.
+    # The game's windows and the radar at the display's edges (seam/windows.cpp, TRaderMapCore::render's override):
+    # Forest 1 at 21:9, the player's status, anchored LEFT and TOP, at the frame's left edge as it is at 4:3, not moved
+    # by the 240 columns a centered draw is, and the radar's map, its view tied to the radar's box, and the action
+    # palette at the right edge, RIGHT and TOP and RIGHT and BOTTOM; then the main menu opened with Start
+    # (tests/hud_menu_input.txt, after tests/forest_input.txt's presses), its column with the status at the left edge
+    # and its status display and clock at the right, a block of windows each. Each run is a few seconds past the boot's
+    # walk to the forest. Both runs hide the scene's 3D, every class but the HUD's (sonar.video.hidden_classes): behind
+    # the windows the wider frame shows more of the scene than the 4:3 one, so the reference is a 4:3 run with the same
+    # setting. The two regions are the frame's left and right columns, each anchored to its edge: in each scene each
+    # holds the windows' or the radar's draws.
     set(hud_alone "sonar.video.hidden_classes=world,character,sky,water,effect,blob_shadow")
+    set(hud_presses "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt$<SEMICOLON>")
+    string(APPEND hud_presses "${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_menu_input.txt")
     foreach(aspect IN ITEMS 4x3 21x9)
         if(aspect STREQUAL "4x3")
             set(name preburst_hud_corners_4x3)
             set(compare -DDISPLAY=640x480)
         else()
             set(name preburst_hud_corners)
-            set(compare -DDISPLAY=1120x480 -DTHRESHOLD=8 "-DREGIONS=status,0,0,256,117,left"
+            set(compare -DDISPLAY=1120x480 -DTHRESHOLD=8
+                        "-DREGIONS=left,0,0,256,480,left$<SEMICOLON>right,384,64,256,416,right"
                         "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_4x3/run1"
                         "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>")
         endif()
         add_test(NAME ${name}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
-                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
-                         -DTICKS=7500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/pioneer2.scenes"
+                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}"
+                         -DTICKS=9400 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_corners.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" "-DSETTINGS=${hud_alone}" ${compare}
                          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")

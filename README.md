@@ -154,9 +154,12 @@ sound, writes the presses down and prints the ticks the test's entry in `CMakeLi
 - the boot's and the menus' frames drawn as a 16:9 or a 21:9 window shows them, the game's picture in the middle the
   4:3 run's within a small threshold and the added columns one color; the menus with the UI scale at 150 the 4:3 run's
   byte for byte, as the centered menus are held at 100, and with smooth text on the same on two runs and differing from
-  the 4:3 run; and the town's status window at a 21:9 window's left edge, the 4:3 run's byte for byte;
+  the 4:3 run; and in the forest at a 21:9 window, the status window at its left edge and the radar and the action
+  palette at its right, and then the main menu's windows at the same edges, each the 4:3 run's within a small
+  threshold;
 - the scene's views, from the game's own camera, viewport and split screen functions: the clear and the 3D stretched
-  across a wide window, the 3D before the 2D drawn after it, and the HUD's windows anchored to their corners;
+  across a wide window, the 3D before the 2D drawn after it, the HUD's windows anchored to their corners, and the
+  radar's map in its window's corner;
 - with your disc, Pioneer 2's scene, collision and visibility files, its set rows, dialogue scripts, motions,
   players' parts, items, tables and word select, as the importer converts them, read back through the game's own
   types as the console's bytes read, and each converted file checked against the release on the importer's record;

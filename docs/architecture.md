@@ -131,13 +131,24 @@ The seams the adapter's run reaches, through overrides:
   (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
   `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
-  The field's HUD keeps to the display's corners on a wider display: the overrides of the player's status, alone and
-  in split screen, the party's status and the action palette (`TWindowStatus`, `TWindowSimpleStatus`,
-  `TWindowPartyStatus` and `TWindowActionPalette`'s `render`) anchor their draws by where each window rests on the console's frame (`preburst_draw_anchor_window`, by
-  sonarlib's `sl_anchor_of_rect`), so they grow with a UI scale past 100 as well; everything else, the menus and the
-  message log among it, stays centered.
-  `preburst_hud_corners` checks the player's status at the left edge in Pioneer 2 at 21:9. A town does not open the
-  action palette, so its corner is checked in the field.
+  The game's windows, the field's HUD and the in-game menus alike, keep to the display's edges and corners on a display
+  of another shape than the console's frame: the override of `TWindowCtrlScreen::render`, the one place each
+  viewport's windows are drawn, draws them by the one rule of `seam/windows.cpp` (`preburst_windows_render`). The
+  windows whose rectangles touch, or stand within 10 pixels of each other, are one block, and each block's draws take
+  the anchor of where its union rests on the console's frame (`preburst_draw_anchor_window`, by sonarlib's
+  `sl_anchor_of_rect`): a block in a corner keeps to the display's corner and grows with a UI scale past 100, one at
+  an edge keeps to it, one across the middle centers, and a menu and its sub-windows move as one. A balloon
+  (`TWindowFukidasi`) stays in the frame's middle with the scene it belongs to, and a window of no size, as the
+  `TWindowCallBack` that draws the menu's clock, is anchored by where its first draw lands
+  (`preburst_draw_anchor_by_first_draw`). While the menu's backdrop is up the windows are drawn at the console's size
+  (`preburst_draw_anchor_hold`), as the menu fills the frame's height, and the backdrop's strips and the scene the
+  game moves beside the menu are stretched, so the two meet on any display. The rule is the play session's
+  (`is_game_scene_phase`: the offline game, and online the lobby and its games). The title's windows, which
+  `TWindowCtrlMain` draws, stay centered, and so do a viewport's windows in every other phase, as the character
+  maker's name keyboard, which belongs to the centered screen the maker draws around it.
+  `preburst_hud_corners` checks Forest 1 at 21:9, where the game shows the radar and opens the action palette: the
+  player's status at the left edge and the radar and the action palette at the right, then the main menu open, its
+  column at the left edge and its status display and clock at the right, each the 4:3 run's at its edge's place.
   The menus' rules, the main menu's footer line and the character creation's wall strips reach the display's edges
   (`preburst_draw_kind(PREBURST_KIND_EDGES)`, sonarlib's `SL_NINJA_SCREEN_EDGES`, in the overrides of
   `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render`), while their joins stay
@@ -157,7 +168,8 @@ The seams the adapter's run reaches, through overrides:
   kit ask for the view they draw in (`preburst_view_draw`); the 3D that still reaches GX's stubs, the draws left on
   the game's path, still opens its view by the stubs' count of `GXBegin` and `GXCallDisplayList`, and draws nothing
   in it. A full-width perspective
-  view and each tile are `SL_ANCHOR_STRETCH`; the views' ids are their kinds' counts by sonarlib's `sl_view_ids`; a
+  view and each tile are `SL_ANCHOR_STRETCH`, and a view drawn while a window's rectangle is marked is tied to it
+  (sonarlib's `sl_view_tie_to_rect`); the views' ids are their kinds' counts by sonarlib's `sl_view_ids`; a
   frame begun in another phase than the last blends nothing (`sl_frame_snap_all`). The run prints the counts on a
   line of its own. `preburst_view_*` check them on the null sink.
   The radar's map and markers are drawn in a view of the radar's window: the overrides of `TRaderMapCore`'s
@@ -165,7 +177,11 @@ The seams the adapter's run reaches, through overrides:
   scissor they set (`preburst_draw_viewport`, `preburst_draw_scissor_offset`, `preburst_draw_scissor`) in place of GX's
   stubs, so the view the next model draw opens is the radar's box, `radar_backdrop_origin` and `radar_backdrop_size`'s
   for each of its three modes, with the depth kept as GX keeps it, and `setup_view` puts the whole screen back for the
-  draws after it. The map's regions are Ginja models (`render_region_records`, by `draw_ginja_model`), drawn once the
+  draws after it. The override of `TRaderMapCore::render` marks that box (`preburst_draw_anchor_window`) around the
+  radar's draws, so its backdrop and compass keep to the box's corner as the HUD's windows do, and its map's view is
+  tied to the box (`sl_view_tie_to_rect`): its viewport and scissor take the box's anchor and the UI scale, and its
+  draws are the HUD's, which no effect or added light reaches. On any display and at any UI scale the radar sits in
+  the HUD's corner at the HUD's size. The map's regions are Ginja models (`render_region_records`, by `draw_ginja_model`), drawn once the
   player comes near enough for `TObjRaderCol` to show them. `preburst_ginja_radar_view` checks a marker drawn between
   two scene draws through the game's `begin_map_view`, `draw_player_markers` and `setup_view` on the null sink: in a
   view of the radar's box with its projection and no clear in each mode, the views in the draws' order, the draws
@@ -504,15 +520,15 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 296 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 294 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
 |---|---|---|
-| 77 `seam` | The game's draws, their state and textures, the frame and its end's wait for the next tick (`present_frame_and_wait_vsync`), the camera's look-at and split tiles, the HUD windows' anchors, the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d), the UV scroll hands the models' seam its steps as values of the models whose list it is, which their draws give the kit, and neither reads nor writes the list (`scroll_chunk_plist_uvs`, step 17g), and the character maker's blend hands each tree's weights to a morph of its samples on the kit (`blend_creation_proportion_shapes`, step 17g), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
+| 74 `seam` | The game's draws, their state and textures, the frame and its end's wait for the next tick (`present_frame_and_wait_vsync`), the camera's look-at and split tiles, the windows' anchors (`TWindowCtrlScreen::render`, `seam/windows.cpp`), the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d), the UV scroll hands the models' seam its steps as values of the models whose list it is, which their draws give the kit, and neither reads nor writes the list (`scroll_chunk_plist_uvs`, step 17g), and the character maker's blend hands each tree's weights to a morph of its samples on the kit (`blend_creation_proportion_shapes`, step 17g), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which hand the models' seam the change as a value the draw gives the kit (step 17g) | Nothing: they are the draws' seams |
 | 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
-| 3 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor | Nothing: they are the view's seams |
+| 4 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor, and its `render`, which marks the radar's box for its draws' anchor and its view's tie | Nothing: they are the view's seams |
 | 4 `interpolation` | The owners of the draws' ids (The game's objects above): the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and `render_shadows_for_each_node`, which mark each object's draws, and `TObject`'s destructor, which retires its place; the first two also draw each object through the draw distance's seam (The draw distance above), an enhancement whose default is the game's draw | Nothing: the presenter's identity is not the console's |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |

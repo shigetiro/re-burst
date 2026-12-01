@@ -9,6 +9,9 @@
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/system/MainPhase.h"
+#include "pso/system/MainPhaseState.h"
+#include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/WindowLayout.h"
 #include "pso/ui/window/WindowLayoutRecord.h"
 #include <dolphin/gx.h>
@@ -417,10 +420,17 @@ extern WindowDescriptor simple_status_window_layout;
 extern WindowDescriptor twindow_action_palette_layout;
 extern WindowDescriptor party_status_window_params;
 
-// The HUD's anchors at 21:9, as the HUD windows' overrides set them, from the game's own layout: the player's status
-// at layout point 0x1C (create_status_window) at its window's size alone and in split screen, the party's at 0xAB,
-// all to the display's top left, and the action palette at 0x1F to its bottom right. A draw after the mark is cleared
-// is centered. Each window's draws make a 2D view of its anchor, and the screen's counts take them by side.
+// The HUD's anchors at 21:9, as the windows' rule (preburst_windows_render) marks a window alone, from the game's own
+// layout: the player's status at layout point 0x1C (create_status_window) at its window's size alone and in split
+// screen, the party's at 0xAB, all to the display's top left, and the action palette at 0x1F to its bottom right. A
+// draw after the mark is cleared is centered. Each window's draws make a 2D view of its anchor, and the screen's counts
+// take them by side. Then the 3D views: the radar's map, drawn in perspective inside its box at the top right
+// (TRaderMapCore::render's override), is tied to the box, a view of the game's 2D at the box's anchor with its
+// viewport and scissor as the game set them; the scene moved to the side of the in-game menu, a perspective view of
+// the frame's size whose scissor holds it, stretches as the whole scene does while the menu's view rectangle is set
+// (TWindowCtrlMain::set_left) in the play session, and the same view without it, as the character maker's preview,
+// takes the default anchor, centered. A scene's view is opened when the state its draws were drawn in changes, so the
+// scissor set again closes the moved scene's before the rectangle is cleared.
 int preburst_check_view_hud_anchors() {
     if (!start(21, 9))
         return 1;
@@ -438,13 +448,43 @@ int preburst_check_view_hud_anchors() {
     draw_2d();
     window(0xAB, party_status_window_params);
     draw_2d();
+    const float radar_at[2] = {480.0f, 64.0f}, radar_size[2] = {128.0f, 128.0f};
+    preburst_draw_anchor_window(radar_at, radar_size);
+    perspective();
+    preburst_draw_viewport(224.0f, -112.0f, 640.0f, 480.0f, 0.0f, 1.0f);
+    preburst_draw_scissor(480, 64, 128, 128);
+    draw_3d();
+    preburst_draw_anchor(0);
+    preburst_draw_viewport(80.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
+    preburst_draw_scissor(80, 0, 640, 480);
+    const int32_t phase = main_phase_state.cur;
+    main_phase_state.cur = MAIN_PHASE_OFFLINE_GAME;
+    TWindowCtrlMain::set_left(160.0f, 0);
+    draw_3d();
+    preburst_draw_scissor(80, 0, 640, 480);
+    TWindowCtrlMain::set_left(0.0f, 0);
+    draw_3d();
+    preburst_draw_scissor(80, 0, 640, 480);
+    main_phase_state.cur = phase;
     std::vector<int> anchors;
-    for (const sl_view_desc& v : end_frame())
-        if (is_2d(v))
+    std::vector<sl_view_desc> scenes;
+    for (const sl_view_desc& v : end_frame()) {
+        if (in_perspective(v))
+            scenes.push_back(v);
+        else if (is_2d(v))
             anchors.push_back((int)v.anchor);
+    }
     const int left_top = SL_ANCHOR_LEFT | SL_ANCHOR_TOP, right_bottom = SL_ANCHOR_RIGHT | SL_ANCHOR_BOTTOM;
     const int center = SL_ANCHOR_CENTER;
     CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, center, left_top, center}));
+    CHECK(scenes.size() == 3);
+    if (scenes.size() == 3) {
+        CHECK(is_2d(scenes[0]) && scenes[0].anchor == (SL_ANCHOR_RIGHT | SL_ANCHOR_TOP));
+        CHECK(same_rect(scenes[0].viewport, 224.0f, -112.0f, 640.0f, 480.0f));
+        CHECK(same_rect(scenes[0].scissor, 480, 64, 128, 128));
+        CHECK(!is_2d(scenes[1]) && scenes[1].anchor == SL_ANCHOR_STRETCH);
+        CHECK(!is_2d(scenes[2]) && scenes[2].anchor == SL_ANCHOR_CENTER);
+    }
     preburst_screen_counts counts{};
     preburst_screen_get_counts(&counts);
     CHECK(counts.left == 3 && counts.right == 1 && counts.draws == 6);

@@ -219,18 +219,38 @@ void preburst_draw_textured(int32_t textured);
 // text its own way; 0 after. Each override of one of the game's functions that draws glyphs sets it around them.
 void preburst_draw_text(int32_t on);
 // The anchor of the game's 2D drawn until the next call, for a display wider than the console's frame: an sl_anchor,
-// 0 for the middle, the kit's own. The overrides of the HUD windows' render set it around their draws and 0 after.
+// 0 for the middle, the kit's own. The overrides of what the game draws at an edge set it around their draws and 0
+// after. It ends a window's tie (preburst_draw_anchor_window).
 void preburst_draw_anchor(int32_t anchor);
-// Sets the anchor nearest a window placed at position, of size, on the console's 640 x 480 frame
-// (sl_anchor_of_rect): a window in a corner keeps to the display's corner. The HUD windows' overrides pass their
-// target_position and target_size, where the window rests, so a window sliding in keeps one anchor.
+// Sets the anchor nearest a rectangle placed at position, of size, on the console's 640 x 480 frame
+// (sl_anchor_of_rect), a window's or the radar's: what is drawn in a corner keeps to the display's corner. The game's
+// windows (preburst_windows_render) pass where their block rests, so a window sliding in keeps one anchor; the radar's
+// render passes its box. Until the next preburst_draw_anchor, the views of the 3D drawn meanwhile are tied to the
+// rectangle (seam/view.c, sonarlib's sl_view_tie_to_rect), so a radar's map is placed and scaled with its box.
 void preburst_draw_anchor_window(const float position[2], const float size[2]);
+// For a window that gives no rectangle, a callback's that draws where its callback places it: its draws until the next
+// preburst_draw_anchor are anchored by the first one's rectangle on the frame, as preburst_draw_anchor_window would
+// anchor that rectangle; until that draw, centered.
+void preburst_draw_anchor_by_first_draw(void);
+// 1 while the in-game menu's backdrop is up: the windows anchored meanwhile keep to their column's edge in the middle
+// row, so they are drawn at the console's size whatever sonar.video.ui_scale is, as a menu that fills the frame's
+// height has no room to grow (sonarlib's docs/rendering.md, The game's 2D and the UI scale); 0 after.
+void preburst_draw_anchor_hold(int32_t held);
 // What the game draws until the next call is, for a display wider than the console's frame: an sl_ninja_screen_kind
 // (sonarlib's kits/ninja/screen.h), 0 for the game's 2D, the kit's automatic kind. PREBURST_KIND_EDGES for the game's
 // 2D whose content reaches the frame's left or right edge, a rule or a bar with no artwork, which then reaches the
 // display's; PREBURST_KIND_OVER_SCENE for what is drawn over the 3D at the places the game projected it, the particles'
 // sprites. The overrides of the functions that draw them set it around their draws and 0 after.
 void preburst_draw_kind(int32_t kind);
+// Draws the windows of root, a viewport's window root (get_viewport_window_root), as TObject::render_nodes draws them,
+// each anchored with the windows its rectangle touches (seam/windows.cpp): the in-game menus and the HUD by one rule,
+// in the play session (is_game_scene_phase); in any other phase, as the character maker's, centered as the game draws
+// them. held is preburst_draw_anchor_hold's, for the menu's backdrop. TWindowCtrlScreen's render calls it.
+void preburst_windows_render(void* root, int32_t held);
+// 1 while the in-game menu has moved the scene to its side, its view rectangle set in the play session
+// (seam/windows.cpp): the scene's view stretches as the menu's backdrop does (seam/view.c). 0 for every other scene,
+// the character maker's among them.
+int32_t preburst_windows_scene_moved(void);
 
 // The marks' values for the overrides, which include none of sonarlib's headers: sonarlib's sl_anchor
 // (sonar/render/frame.h) and sl_ninja_screen_kind, which seam/screen.c checks them against.
@@ -405,10 +425,13 @@ void preburst_strip_get_counts(preburst_strip_counts* out);
 // projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor offset taken off, so the
 // view's rectangle carries a tile and core is handed no offset; anchored by sl_view_default_anchor for the whole
 // screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen widens (Hor+) and which shows as
-// SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile. A change with no 3D draw after it makes no
+// SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile, and for a perspective view of the frame's
+// size whose scissor holds it while the in-game menu has moved it to its side (preburst_windows_scene_moved); a view
+// drawn while a window's or the radar's rectangle is marked (preburst_draw_anchor_window) tied to it
+// (sl_view_tie_to_rect), one of the game's 2D at the rectangle's anchor. A change with no 3D draw after it makes no
 // view. Each view's id is its kind's count in the frame (sl_view_ids): the clear, the scene and each tile are kinds of
-// their own. A frame begun in another phase of the main loop than the last (preburst_phase_current) is a cut:
-// nothing in it blends (sl_frame_snap_all), and core's SL_SNAP_AUTO_CUT finds the cuts within a phase.
+// their own. A frame begun in another phase of the main loop than the last (preburst_phase_current) is a cut: nothing
+// in it blends (sl_frame_snap_all), and core's SL_SNAP_AUTO_CUT finds the cuts within a phase.
 
 // The camera's view the game made in set_camera_look_at, C_MTXLookAt's: world to view, GX's Mtx. The game's thread.
 void preburst_view_camera(const float view[3][4]);

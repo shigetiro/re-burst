@@ -31,6 +31,9 @@
 # top left pixel: a rule or a strip from the frame's edge reaches the display's. With DISPLAY and no REFERENCE the
 # pictures are written and checked as above but not compared.
 #
+# SCRIPT may name several scripts, -DSCRIPT=<presses>[;...], each one's retraces past the last before's: they are joined
+# in their order in OUT_DIR/input.txt, as one run of the presses of each after the last's.
+#
 # Each run prints the screen's line, "preburst_screen: left <L> right <R> edges <E> over <O>" (adapter/preburst_port.c),
 # which the test prints too. -DCOUNTS="<name> ..." names those of its counts that must be above 0 in each run.
 #
@@ -53,6 +56,19 @@ endif()
 if("${LAVAPIPE_ICD}" STREQUAL "")
     message("${NAME}: skipped, no lavapipe ICD for the offscreen driver's Vulkan")
     return()
+endif()
+
+# The scripts, joined in one.
+list(LENGTH SCRIPT script_count)
+if(script_count GREATER 1)
+    set(joined "")
+    foreach(script IN LISTS SCRIPT)
+        file(READ "${script}" presses)
+        string(APPEND joined "${presses}")
+    endforeach()
+    file(MAKE_DIRECTORY "${OUT_DIR}")
+    file(WRITE "${OUT_DIR}/input.txt" "${joined}")
+    set(SCRIPT "${OUT_DIR}/input.txt")
 endif()
 
 # The scenes: each line's first word, less comments and blank lines.

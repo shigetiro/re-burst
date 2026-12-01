@@ -1,0 +1,7 @@
+# preburst_hud_corners' scenes (tests/goldens_test.cmake), the frames of tests/forest_input.txt's and
+# tests/hud_menu_input.txt's presses: Forest 1 at frame 9200, where the run starts the player, with the player's status
+# at the top left, the radar at the top right and the action palette at the bottom right, and the main menu at frame
+# 9370, open since the Start at frame 9250 and done sliding in, with the player's status and the menu's column at the
+# left and the status display and the clock at the bottom right.
+forest phase=e frame=23f0
+menu phase=e frame=249a

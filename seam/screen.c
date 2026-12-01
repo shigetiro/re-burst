@@ -143,13 +143,50 @@ void preburst_draw_textured(int32_t on) {
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
 
-void preburst_draw_anchor(int32_t anchor) { state.anchor = (uint8_t)anchor; }
+// The rectangle of the game's 2D the draws are anchored by (preburst_draw_anchor_window), which the views opened
+// meanwhile are tied to (preburst_draw_tie); and whether the windows' rows are held (preburst_draw_anchor_hold).
+static float tie[4];
+static int tied, rows_held;
+// A window that gives no rectangle is anchored by its first draw's (preburst_draw_anchor_by_first_draw).
+static int by_first_draw;
+
+// The anchor is a view's too: the 3D drawn before it changes was drawn under the last one, as the setters of the view's
+// state sync first.
+void preburst_draw_anchor(int32_t anchor) {
+    preburst_view_sync();
+    state.anchor = (uint8_t)anchor;
+    tied = 0;
+    by_first_draw = 0;
+}
+
+void preburst_draw_anchor_by_first_draw(void) {
+    preburst_draw_anchor(0);
+    by_first_draw = 1;
+}
 
 void preburst_draw_kind(int32_t kind) { state.kind = (uint8_t)kind; }
 
 void preburst_draw_anchor_window(const float position[2], const float size[2]) {
-    preburst_draw_anchor(
-        (int32_t)sl_anchor_of_rect(position[0], position[1], size[0], size[1], frame_width, frame_height));
+    uint32_t anchor =
+        (uint32_t)sl_anchor_of_rect(position[0], position[1], size[0], size[1], frame_width, frame_height);
+    if (rows_held)
+        anchor &= ~(uint32_t)(SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM);
+    preburst_draw_anchor((int32_t)anchor);
+    tie[0] = position[0];
+    tie[1] = position[1];
+    tie[2] = size[0];
+    tie[3] = size[1];
+    tied = 1;
+}
+
+void preburst_draw_anchor_hold(int32_t held) { rows_held = held != 0; }
+
+int preburst_draw_tie(float rect[4], int* held) {
+    if (!tied)
+        return 0;
+    memcpy(rect, tie, sizeof tie);
+    *held = rows_held;
+    return 1;
 }
 
 const sl_ninja_screen_state* preburst_screen_state(void) { return &state; }
@@ -225,12 +262,49 @@ static int bind_texture(void) {
     return !textured || (state.texture = preburst_texture_bound(0, &state.sampler)).id != 0;
 }
 
+// The rectangle on the frame of count vertices drawn in the state: each through the position matrix, the projection
+// and the viewport with the scissor offset taken off, as the kit places them. 0 when one is behind the eye.
+static int frame_rect(const sl_ninja_screen_vertex* v, uint32_t count, float position[2], float size[2]) {
+    const sl_mat34* m = &state.position;
+    const sl_mat44* p = &state.projection;
+    const float vx = state.viewport.x - (float)(state.scissor_offset_x & ~1);
+    const float vy = state.viewport.y - (float)(state.scissor_offset_y & ~1);
+    float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+    for (uint32_t i = 0; i < count; i++) {
+        float eye[4] = {0.0f, 0.0f, 0.0f, 1.0f}, clip[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        for (int r = 0; r < 3; r++)
+            eye[r] = m->m[r][0] * v[i].position[0] + m->m[r][1] * v[i].position[1] + m->m[r][2] * v[i].position[2] +
+                     m->m[r][3];
+        for (int r = 0; r < 4; r++)
+            clip[r] = p->m[r][0] * eye[0] + p->m[r][1] * eye[1] + p->m[r][2] * eye[2] + p->m[r][3] * eye[3];
+        if (!(clip[3] > 0.0f))
+            return 0;
+        const float x = vx + (clip[0] / clip[3] + 1.0f) * 0.5f * state.viewport.width;
+        const float y = vy + (1.0f - clip[1] / clip[3]) * 0.5f * state.viewport.height;
+        x0 = i == 0 || x < x0 ? x : x0;
+        y0 = i == 0 || y < y0 ? y : y0;
+        x1 = i == 0 || x > x1 ? x : x1;
+        y1 = i == 0 || y > y1 ? y : y1;
+    }
+    position[0] = x0;
+    position[1] = y0;
+    size[0] = x1 - x0;
+    size[1] = y1 - y0;
+    return 1;
+}
+
 void preburst_screen_end(void) {
     const uint32_t count = open_count;
     open_count = 0;
     sl_frame* frame = preburst_frame_open();
     if (count == 0 || frame == NULL)
         return;
+    if (by_first_draw) {
+        float position[2], size[2];
+        by_first_draw = 0;
+        if (frame_rect(vertices, count, position, size))
+            preburst_draw_anchor_window(position, size);
+    }
     preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     if (!made()) {
         dropped++;

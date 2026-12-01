@@ -1505,6 +1505,19 @@
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
     },
     {
+      "address": ".text:0x801FAC78",
+      "begin": 17295,
+      "blob": "94455bb909b56e2c031425a119ada920092dc2ba",
+      "end": 18995,
+      "file": "override/TRaderMapCore_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "render__13TRaderMapCoreFv",
+      "text_sha256": "3ccd365836a062adf741348a09d81987a8422e87229cca6da10e70e2f5fd3744",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
       "address": ".text:0x801F9228",
       "begin": 43995,
       "blob": "94455bb909b56e2c031425a119ada920092dc2ba",
@@ -1609,17 +1622,17 @@
       "unit": "psov3/pso/network/TUdpSocket"
     },
     {
-      "address": ".text:0x80243DC0",
-      "begin": 7503,
-      "blob": "0701c4af316fb2d7af216d761042363e18b0729d",
-      "end": 7775,
-      "file": "override/TWindowActionPalette_render.cpp",
+      "address": ".text:0x8024CA5C",
+      "begin": 23247,
+      "blob": "cfd6b8c4ef62fa3f90c281a184d63d5b6e6b39c6",
+      "end": 23851,
+      "file": "override/TWindowCtrlScreen_render.cpp",
       "kind": "seam",
       "module": "psov3",
-      "source": "src/pso/ui/window/TWindowActionPalette.cpp",
-      "symbol": "render__20TWindowActionPaletteFv",
-      "text_sha256": "4bbe31d0b7fea207beaeb75ad9fb8f6187cae4dff93f75a5e4aa85ed433e5f1e",
-      "unit": "psov3/pso/ui/window/TWindowActionPalette"
+      "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
+      "symbol": "render__17TWindowCtrlScreenFv",
+      "text_sha256": "491590e203216c427d15376695c3b5ec2ead222f84065391fe31b003bb19d9af",
+      "unit": "psov3/pso/ui/window/TWindowCtrlMain"
     },
     {
       "address": ".text:0x8024F094",
@@ -1648,19 +1661,6 @@
       "unit": "psov3/pso/ui/window/TWindowDuelResult"
     },
     {
-      "address": ".text:0x8030C1BC",
-      "begin": 2099,
-      "blob": "c04329a4e91ce27867da3132966b8b6d375a795c",
-      "end": 2285,
-      "file": "override/TWindowPartyStatus_render.cpp",
-      "kind": "seam",
-      "module": "psov3",
-      "source": "src/pso/ui/window/TWindowPartyStatus.cpp",
-      "symbol": "render__18TWindowPartyStatusFv",
-      "text_sha256": "663eac47735fdc01eead071001ed02d332a3f85fa63fc72f9ac89eaf8af89f26",
-      "unit": "psov3/pso/ui/window/TWindowPartyStatus"
-    },
-    {
       "address": ".text:0x8026D000",
       "begin": 2088,
       "blob": "668d667db2ea682717f836c5f87d3966f9aaf3a9",
@@ -1672,32 +1672,6 @@
       "symbol": "__ct__15TWindowQuantityFl",
       "text_sha256": "0541c69d2c073c9163c7f26d4fe6a1041d9254f2e7d791f2989cc450c6addd32",
       "unit": "psov3/pso/ui/window/TWindowQuantity"
-    },
-    {
-      "address": ".text:0x80270514",
-      "begin": 14090,
-      "blob": "62ea6e6eed25f87018ad88e380c918379cf2ec5e",
-      "end": 14277,
-      "file": "override/TWindowSimpleStatus_render.cpp",
-      "kind": "seam",
-      "module": "psov3",
-      "source": "src/pso/ui/window/TWindowSimpleStatus.cpp",
-      "symbol": "render__19TWindowSimpleStatusFv",
-      "text_sha256": "281b55bbe9dfa213030e1c2c554b87c3b4b891e205244285143f88d3fbf32cbd",
-      "unit": "psov3/pso/ui/window/TWindowSimpleStatus"
-    },
-    {
-      "address": ".text:0x80271280",
-      "begin": 5083,
-      "blob": "6765236db686ef550c92dd9438971de40bf8135e",
-      "end": 5417,
-      "file": "override/TWindowStatus_render.cpp",
-      "kind": "seam",
-      "module": "psov3",
-      "source": "src/pso/ui/window/TWindowStatus.cpp",
-      "symbol": "render__13TWindowStatusFv",
-      "text_sha256": "c9b7754a7134c72886f72250eeb9d35860821c0f6e8162b6f6a53d62d30dfa9e",
-      "unit": "psov3/pso/ui/window/TWindowStatus"
     },
     {
       "address": ".text:0x8027B62C",
