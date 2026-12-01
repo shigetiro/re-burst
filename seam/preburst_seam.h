@@ -331,14 +331,16 @@ void preburst_texture_check(int32_t on);
 // object's render() and render_shadows() by a begin and an end (override/TObject_render_nodes.cpp,
 // TObject_render_deferred_nodes.cpp, TObject_render_shadows_for_each_node.cpp), and every draw on the kits between them
 // takes an id of the innermost object open, the key of what it draws (a model's binding, a strip's family and
-// vertices) and a count of that pair's draws in the frame (seam/chunk.cpp, seam/strip.cpp). A draw so pairs with the
-// same object's draw of the last frame whatever else the frame drew before it, as the presenter blends it
-// (docs/architecture.md, The draws' ids). An object is its place, its offset in the console's memory (or in the
-// program's data, for one the program holds), with a count of the objects that ended there (preburst_object_gone,
-// from TObject's destructor), so an object made where another ended never pairs with it. A draw outside every object
-// has its key's id, with a count of that key's draws in the frame. The game's thread.
+// vertices) and a count of that pair's draws in the frame (seam/chunk.cpp, seam/strip.cpp), core's keyed owners
+// (sl_owner_begin_keyed, sl_owner_id). A draw so pairs with the same object's draw of the last frame whatever else the
+// frame drew before it, as the presenter blends it (docs/architecture.md, The draws' ids). An object is its place, its
+// offset in the console's memory (or in the program's data, for one the program holds), retired when it ends
+// (preburst_object_gone, from TObject's destructor; sl_owner_retire), so an object made where another ended never
+// pairs with it. A draw outside every object has its key's id, with a count of that key's draws in the frame. The
+// game's thread.
 
-// Opens the draws of `object`, over any open: the draws until its end are its own.
+// Opens the draws of `object`, over any open: the draws until its end are its own, in this frame and the next if a
+// copy ends the frame before it ends.
 void preburst_object_begin(const void* object);
 // Ends the draws of the object last opened.
 void preburst_object_end(void);

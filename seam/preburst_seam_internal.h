@@ -102,12 +102,14 @@ int preburst_models_shape(const sl_ninja_binding* binding, const sl_ninja_morph*
 // preburst_chunk_release. The game's thread.
 void preburst_models_release_shapes(void);
 
-// The id of a draw of `key` (a model's binding's owner, a strip's key) in the innermost object open (seam/objects.cpp,
-// preburst_object_begin): the object's with the key, or the key's alone outside every object, with a count of that
-// owner's draws in the frame (sl_id_make). The game's thread.
+// The id of a draw of `key` (a model's binding's owner, a strip's key, a light's slot) in the innermost object open
+// (seam/objects.cpp, preburst_object_begin): core's of the object and the key, or of the key alone outside every
+// object, with a count of that pair's draws in the frame (sl_owner_id); 0 with no frame open. The game's thread.
 uint64_t preburst_object_draw_id(uint64_t key);
-// Ends the objects' frame: the ids' counts start again. The game's thread.
-void preburst_object_frame_end(void);
+// Begins in `frame`, which has just opened, the objects open (preburst_object_begin) as core's owners, and ends them
+// before it is submitted, to begin them again in the next. The game's thread.
+void preburst_object_frame_begin(sl_frame* frame);
+void preburst_object_frame_end(sl_frame* frame);
 
 // Ends the strips' frame (seam/strip.cpp): the ids' counts start again. The game's thread.
 void preburst_strip_frame_end(void);

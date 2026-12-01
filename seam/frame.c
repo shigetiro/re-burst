@@ -49,6 +49,8 @@ void preburst_frame_begin(void) {
     view.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
     view.clear_depth = (float)depth / 16777215.0f;
     (void)sl_frame_view(open_frame, &view);
+    // The objects that began before their first draw opened the frame own its draws from here (seam/objects.cpp).
+    preburst_object_frame_begin(open_frame);
 }
 
 void preburst_frame_end(void) {
@@ -60,10 +62,10 @@ void preburst_frame_end(void) {
         return;
     preburst_chunk_frame_end();
     preburst_strip_frame_end();
-    preburst_object_frame_end();
     preburst_screen_frame_end();
     preburst_gx_frame_end();
     sl_frame* frame = open_frame;
+    preburst_object_frame_end(frame);
     open_frame = NULL;
     (void)sl_frame_submit(frame);
     const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;

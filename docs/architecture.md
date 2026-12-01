@@ -348,14 +348,15 @@ The seams the adapter's run reaches, through overrides:
   `render_shadows_for_each_node`, mark each object's `render()` and `render_shadows()` by `preburst_object_begin` and
   `preburst_object_end`, and every chunk and Ginja draw, 3D strip and light between them takes an id of the innermost
   object open, the key of what it draws (a binding's owner, a strip's key, a light's slot) and a count of that pair's
-  draws in the frame. An object is its offset in the console's memory (or in the program's data, for one the program
-  holds) with a count of the objects that ended there, which `TObject`'s destructor's override tells the seam
-  (`preburst_object_gone`), so an object made where another ended never blends with it. The model's owner alone, which
-  every object that draws the model shares, would blend one object with another's matrices, texture scrolls and fades
-  whenever the frame's order changed. A draw outside every object (one that `TMainTask` or the main loop makes itself)
-  keeps its key's id, with a count of the key's draws in the frame; an object the game renders by calling its `render()`
-  itself, outside the walks (`TDeferredRenderQueue::render_queued`, a mag's child, `TObjControl`), draws as part of the
-  object open then, with ids in that object's order.
+  draws in the frame: core's keyed owners (`sl_owner_begin_keyed`, `sl_owner_id`), which the seam only marks, beginning
+  those still open again in each frame that opens after them. An object is its offset in the console's memory (or in the
+  program's data, for one the program holds), retired in core (`sl_owner_retire`) when `TObject`'s destructor's override
+  tells the seam it ended (`preburst_object_gone`), so an object made where another ended never blends with it. The
+  model's owner alone, which every object that draws the model shares, would blend one object with another's matrices,
+  texture scrolls and fades whenever the frame's order changed. A draw outside every object (one that `TMainTask` or the
+  main loop makes itself) keeps its key's id, with a count of the key's draws in the frame; an object the game renders
+  by calling its `render()` itself, outside the walks (`TDeferredRenderQueue::render_queued`, a mag's child,
+  `TObjControl`), draws as part of the object open then, with ids in that object's order.
 - **The census of GX's state**, `seam/gx_census.c`. Each call of a stub of GX's view and draw state, the viewport,
   scissor, scissor box offset, projection, current position matrix, z mode, z compare's place, blend, alpha compare
   and culling, that sets another value than the draws' state holds is pending, by its caller, until a setter of the
@@ -471,7 +472,7 @@ kind; by cause they are:
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which hand the models' seam the change as a value the draw gives the kit (step 17g) | Nothing: they are the draws' seams |
 | 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
 | 3 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor | Nothing: they are the view's seams |
-| 4 `interpolation` | The owners of the draws' ids (The game's objects above): the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and `render_shadows_for_each_node`, which mark each object's draws, and `TObject`'s destructor, which ends its place's generation | Nothing: the presenter's identity is not the console's |
+| 4 `interpolation` | The owners of the draws' ids (The game's objects above): the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and `render_shadows_for_each_node`, which mark each object's draws, and `TObject`'s destructor, which retires its place | Nothing: the presenter's identity is not the console's |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |
 | 11 | CRI's ADX reads its streams in place, big-endian | Nothing: the streams stay the disc's bytes (sonarlib's D55) |
 | 14 | Byte order: the game's swaps, the network's ports and addresses, `SubtractiveRng`'s words | Nothing: they are right on either byte order |
