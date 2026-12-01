@@ -634,6 +634,19 @@
       "unit": "psov3/pso/object/TDeadSpot"
     },
     {
+      "address": ".text:0x800811AC",
+      "begin": 1716,
+      "blob": "9bdf542c972b128cabfeefc4f11b9b7c987a7d9b",
+      "end": 1994,
+      "file": "override/TEF_LensFlare_is_player_out_of_range.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/effect/TEF_LensFlare.cpp",
+      "symbol": "is_player_out_of_range__13TEF_LensFlareFf",
+      "text_sha256": "a41d79b44c0ca697d4935470917373f7e93fa5e56cbddda5c7face5cf471968a",
+      "unit": "psov3/pso/effect/TEF_LensFlare"
+    },
+    {
       "address": ".text:0x80084EBC",
       "begin": 6096,
       "blob": "7fb88f367fe1d2ce757f826854185c45287deabc",
@@ -998,6 +1011,19 @@
       "unit": "psov3/pso/ui/charcreate/TObjCMName"
     },
     {
+      "address": ".text:0x8017F6C0",
+      "begin": 3413,
+      "blob": "ed5ba9126a23dd81d0087884e9d672eb7a9c4742",
+      "end": 4190,
+      "file": "override/TObjCamera_update_object_view_visibility.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/camera/TObjCamera.cpp",
+      "symbol": "update_object_view_visibility__10TObjCameraFff",
+      "text_sha256": "db925780c84d20538b1e9f30faf4bb28dbfa4f5065e882de7b291273e6de3f6c",
+      "unit": "psov3/pso/camera/TObjCamera"
+    },
+    {
       "address": ".text:0x80019038",
       "begin": 11435,
       "blob": "409128c91ceb098b8b2ca9fd672c8dda58b02f9a",
@@ -1009,6 +1035,45 @@
       "symbol": "__ct__9TObjCharaFP7TObject",
       "text_sha256": "d649c236ebf9f8d831477e0e7e9ec42aed522762e10605b0e8011c1481c50fab",
       "unit": "psov3/pso/object/base/TObjChara"
+    },
+    {
+      "address": ".text:0x80187930",
+      "begin": 4743,
+      "blob": "e4b33e76efc544c5da55da4668bfaf48a28f017c",
+      "end": 5457,
+      "file": "override/TObjCityMainWarpChallenge_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjCityMainWarpChallenge.cpp",
+      "symbol": "render__25TObjCityMainWarpChallengeFv",
+      "text_sha256": "7ad3d940b6099da05dd107b428a3af05fc578218047bc6cd46acfdc5efd79f79",
+      "unit": "psov3/pso/object/warp/TObjCityMainWarpChallenge"
+    },
+    {
+      "address": ".text:0x8018BEE4",
+      "begin": 2272,
+      "blob": "ee7a08f266c54836679b81a6fe3d7aa24055405d",
+      "end": 3235,
+      "file": "override/TObjContainerIdo_update_object_view_visibility.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/container/TObjContainerIdo.cpp",
+      "symbol": "update_object_view_visibility__16TObjContainerIdoFff",
+      "text_sha256": "c52e35ee7b0f158dd5dd64ac85ff55e513cd6d2b6bbf4fe0fee4b5714b2e5a5b",
+      "unit": "psov3/pso/object/container/TObjContainerIdo"
+    },
+    {
+      "address": ".text:0x8018EA2C",
+      "begin": 7917,
+      "blob": "c50811eccac31137bc2fbc24684172429227e014",
+      "end": 8369,
+      "file": "override/TObjDoor_is_visible.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/door/TObjDoor.cpp",
+      "symbol": "is_visible__8TObjDoorFff",
+      "text_sha256": "11bacd05c3911275e6c2262591bb6f091e4b5128d2df13e152e78f14ad2d0a76",
+      "unit": "psov3/pso/object/door/TObjDoor"
     },
     {
       "address": ".text:0x80091EA4",
@@ -1362,6 +1427,19 @@
       "unit": "psov3/pso/object/ambient/TObjGrass"
     },
     {
+      "address": ".text:0x80191874",
+      "begin": 6144,
+      "blob": "5ac1d32a68f8811ca83b0ecd600eea0dedd511de",
+      "end": 7429,
+      "file": "override/TObjHashiBase_update_object_view_visibility.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/TObjHashi.cpp",
+      "symbol": "update_object_view_visibility__13TObjHashiBaseFff",
+      "text_sha256": "4bc096086c65fdd801998c7299ff93d7b5d899e935214db0930cc3e697df043e",
+      "unit": "psov3/pso/object/TObjHashi"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2753,
       "blob": "e78062a589c683b284be51ae2912d5813703591c",
@@ -1414,6 +1492,32 @@
       "unit": "psov3/pso/render/ChunkModelDraw"
     },
     {
+      "address": ".text:0x8019DEF8",
+      "begin": 26832,
+      "blob": "70e3b4b46db2468393602c625279d86c79054b44",
+      "end": 27610,
+      "file": "override/TObjWarpBossMulti_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjWarpBossMulti.cpp",
+      "symbol": "render__17TObjWarpBossMultiFv",
+      "text_sha256": "13a3571e1fca1f51b560fb522f70937e26baf2a564831bb36c70fa121691f573",
+      "unit": "psov3/pso/object/warp/TObjWarpBossMulti"
+    },
+    {
+      "address": ".text:0x8019F358",
+      "begin": 9383,
+      "blob": "70e3b4b46db2468393602c625279d86c79054b44",
+      "end": 10061,
+      "file": "override/TObjWarpBoss_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjWarpBossMulti.cpp",
+      "symbol": "render__12TObjWarpBossFv",
+      "text_sha256": "aa8480f513cb375d2dafa4813ed45ef436d1479339833c5f06dbd21b07bc7c18",
+      "unit": "psov3/pso/object/warp/TObjWarpBossMulti"
+    },
+    {
       "address": ".text:0x8022AA70",
       "begin": 3110,
       "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
@@ -1464,6 +1568,19 @@
       "symbol": "render_shadows_for_each_node__7TObjectFv",
       "text_sha256": "664a4f550a7f4dac031fd639925c6b386fae1b4633cf9ce292bd9de93b548359",
       "unit": "psov3/pso/system/task/TObject"
+    },
+    {
+      "address": ".text:0x802AF83C",
+      "begin": 10912,
+      "blob": "84ad6af0ea295dacdbe2f0bb35f720b3e1dd07bd",
+      "end": 11423,
+      "file": "override/TPlayerFootStamp_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/player/TPlayerFootStamp.cpp",
+      "symbol": "render__16TPlayerFootStampFv",
+      "text_sha256": "b623545e8fa7f8b0e36efa87f395f6af1d331233517bca26a8c7e241fe843f45",
+      "unit": "psov3/pso/player/TPlayerFootStamp"
     },
     {
       "address": ".text:0x801F8694",
