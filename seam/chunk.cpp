@@ -68,10 +68,31 @@ constexpr uint32_t chunk_flags = SL_NINJA_DRAW_ALPHA | SL_NINJA_DRAW_MATERIAL_CO
 // blended tree with no morph (preburst_models_shape).
 enum : int32_t { kind_unbound = -1, kind_written = -2 };
 
+// GX's swap for stage 0 as the draws' seam holds it (seam/screen.c): what set_tev_swap_channels and the game's other
+// swap calls left, as a model's leaves are drawn under it (the Gol Dragon's flash reads alpha in every channel).
+struct StageSwap {
+    uint8_t swapped = 0;
+    uint8_t ras[4] = {};
+    uint8_t texture[4] = {};
+    bool operator==(const StageSwap&) const = default;
+};
+
+StageSwap stage_swap() {
+    const sl_ninja_screen_state* gx = preburst_screen_state();
+    StageSwap s;
+    if (gx->swapped != 0) {
+        s.swapped = 1;
+        std::memcpy(s.ras, gx->ras_swap, sizeof s.ras);
+        std::memcpy(s.texture, gx->texture_swap, sizeof s.texture);
+    }
+    return s;
+}
+
 // A run of a draw's leaves in one state: one kit call.
 struct Segment {
     preburst_chunk_state state{};
     uint8_t cull = 0;
+    StageSwap swap;
     std::vector<uint32_t> drawn;
 };
 
@@ -79,6 +100,7 @@ struct Segment {
 struct GinjaSegment {
     preburst_ginja_state state{};
     uint8_t cull = 0;
+    StageSwap swap;
     uint32_t post = 0; // the generation of the post stages held when the run was drawn (preburst_ginja_post_stage)
     uint32_t last = 0;
     std::vector<uint32_t> drawn;
@@ -220,6 +242,9 @@ void record(Open& o) {
         const int32_t ref = seg.state.alpha_reference;
         desc.alpha_reference = static_cast<uint8_t>(ref < 0 ? 0 : ref > 255 ? 255 : ref);
         desc.cull = seg.cull;
+        desc.swapped = seg.swap.swapped;
+        std::memcpy(desc.ras_swap, seg.swap.ras, sizeof desc.ras_swap);
+        std::memcpy(desc.texture_swap, seg.swap.texture, sizeof desc.texture_swap);
         desc.fog = lit.fog;
         desc.fog_range = lit.fog_range;
         desc.params = &lit.params;
@@ -396,14 +421,16 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
     }
     preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
+    const StageSwap swap = stage_swap();
     if (o.segment_count == 0 || !same_state(o.segments[o.segment_count - 1].state, *state) ||
-        o.segments[o.segment_count - 1].cull != cull) {
+        o.segments[o.segment_count - 1].cull != cull || !(o.segments[o.segment_count - 1].swap == swap)) {
         const HostScope scope;
         if (o.segment_count == o.segments.size())
             o.segments.emplace_back();
         Segment& seg = o.segments[o.segment_count++];
         seg.state = *state;
         seg.cull = cull;
+        seg.swap = swap;
         seg.drawn.assign(o.drawn.size(), 0u);
     }
     set_bit(o.segments[o.segment_count - 1].drawn, index);
@@ -562,12 +589,13 @@ sl_mat34 environment_of(const sl_mat34& m) {
 }
 
 // The leaves the queue holds, or a leaf drawn at once, into a run of the state they are drawn in: the last run, when
-// the state and GX's cull are its, else a new one.
+// the state, GX's cull and its swap are its, else a new one.
 void ginja_assign(Open& o, const preburst_ginja_state& state) {
     preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
+    const StageSwap swap = stage_swap();
     if (o.segment_count == 0 || !same_ginja(o.ginja_segments[o.segment_count - 1].state, state) ||
-        o.ginja_segments[o.segment_count - 1].cull != cull ||
+        o.ginja_segments[o.segment_count - 1].cull != cull || !(o.ginja_segments[o.segment_count - 1].swap == swap) ||
         o.ginja_segments[o.segment_count - 1].post != post_generation) {
         const HostScope scope;
         if (o.segment_count == o.ginja_segments.size())
@@ -575,6 +603,7 @@ void ginja_assign(Open& o, const preburst_ginja_state& state) {
         GinjaSegment& seg = o.ginja_segments[o.segment_count++];
         seg.state = state;
         seg.cull = cull;
+        seg.swap = swap;
         seg.post = post_generation;
         seg.drawn.assign(o.drawn.size(), 0u);
     }
@@ -768,6 +797,9 @@ void record_ginja(Open& o) {
         const int32_t ref = seg.state.alpha_reference;
         desc.alpha_reference = static_cast<uint8_t>(ref < 0 ? 0 : ref > 255 ? 255 : ref);
         desc.cull = seg.cull;
+        desc.swapped = seg.swap.swapped;
+        std::memcpy(desc.ras_swap, seg.swap.ras, sizeof desc.ras_swap);
+        std::memcpy(desc.texture_swap, seg.swap.texture, sizeof desc.texture_swap);
         desc.fog = lit.fog;
         desc.fog_range = lit.fog_range;
         desc.params = &lit.params;

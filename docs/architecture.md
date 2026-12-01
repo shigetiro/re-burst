@@ -128,8 +128,9 @@ The seams the adapter's run reaches, through overrides:
   interpreted: the overrides of the functions that drew it with `GXBegin` hand the screen their vertices, and those of
   the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices, its one TEV stage's two
   modes and GX's swap tables (`init_tev_swap`, `set_tev_swap_mode`, `set_tev_swap_channels`, which a particle strip
-  uses to read alpha in every channel), hand it their state. They still set GX's projection and viewport, which the game reads back
-  (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
+  uses to read alpha in every channel), hand it their state. They still set GX's projection and viewport, which the
+  game reads back (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the
+  seam's state.
   `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
   `preburst_strip_swap` checks a strip's swap reaches the screen's state and its draw's material, and goes back with
@@ -285,7 +286,10 @@ The seams the adapter's run reaches, through overrides:
   alone. A tree nothing bound draws nothing, and each of its leaves counts as unbound. The objects' shadow pass
   (`render_shadows`)
   draws its trees a second time, each with an id of its own, in the shadow pass's views (The game's shadow pass,
-  below). Each takes the game's lights and fog when it closes (The lights and the fog, above).
+  below). Each takes the game's lights and fog when it closes (The lights and the fog, above). A run of leaves also
+  takes GX's culling and stage 0's swap as the screen's seam holds them when its leaves are drawn (a queued Ginja
+  node's at the queue's draw), so the Gol Dragon's flash, which `set_tev_swap_channels(3, 3, 3, 3)` reads in alpha
+  until `init_tev_swap`, draws so on the kit; `preburst_chunk_swap` and `preburst_ginja_swap` check it.
 - **The game's shadow pass**, `seam/view.c`, `seam/texture.c` and `seam/chunk.cpp`. The game draws its casters from
   a light above the camera into the EFB's top left square of 256 pixels (`begin_shadow_map_pass`), copies them to its
   shadow map as IA4, clearing what it copied (`end_shadow_map_pass`), and projects the map onto the receivers, the

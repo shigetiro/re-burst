@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 5e60fe218cda747784fac5b9d03b4da959f21339
+    GIT_TAG d501eaaac0edb6f8aabb9f6fb02bf4e84eed5b2f
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -579,11 +579,11 @@ foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
-                       shape_blend written_values)
+                       shape_blend written_values swap)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
 foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids_stable lights_fog radar_view
-                       written_values)
+                       written_values swap)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
 foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept fog_from_scene)

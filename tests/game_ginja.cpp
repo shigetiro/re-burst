@@ -7,7 +7,7 @@
 // preburst_models_bind_compiled as a load binds a file's. A draw that read a model's bytes would read the poison. Each
 // check runs in a process of its own, as the seams' state lives for the program: ginja_queue_one_call,
 // ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view
-// and ginja_written_values (preburst_ginja_*).
+// ginja_written_values and ginja_swap (preburst_ginja_*).
 #include "types.h"
 #include "pso/camera/RadarMapViewState.h"
 #include "pso/camera/TCameraCtrl.h"
@@ -21,6 +21,7 @@
 #include "pso/render/GinjaUvScroll.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/render_util.h"
 #include "pso/render/SceneFog.h"
 #include "pso/render/gjLight.h"
 #include "pso/render/gjSystem.h"
@@ -1219,4 +1220,44 @@ int preburst_check_ginja_written_values() {
                     counts().ginja_value_draws, counts().ginja_gx_calls);
     }
     return finish("ginja_written_values", {&tree, &plain, &stepped, &repeated, &slotted});
+}
+
+// GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),
+// its motion's draw, init_tev_swap): the draw reads stage 0's color and sample alpha in every channel, in a material of
+// its own, and the tree drawn again after init_tev_swap reads each channel as itself.
+int preburst_check_ginja_swap() {
+    if (!start(true))
+        return 1;
+    scene();
+    Tree t;
+    if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::plain}}, 0x17F0003)) {
+        ginja_draw_flags = 0;
+        preburst_chunk_counts before = counts();
+        set_tev_swap_channels(3, 3, 3, 3);
+        draw_ginja_object(t.root());
+        init_tev_swap();
+        draw_ginja_object(t.root());
+        preburst_chunk_counts after = counts();
+        CHECK(D(ginja_calls) == 2 && D(ginja_failures) == 0);
+        end_frame();
+        sl_capture* c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count >= 2);
+        const uint8_t alpha[4] = {3, 3, 3, 3};
+        uint32_t swapped = 0, plain = 0;
+        for (uint32_t i = 0; c != nullptr && i < c->draw_count; ++i) {
+            const sl_combiner_desc& x = c->draws[i].combiner;
+            const uint8_t ras = x.stages[0].ras_swap, tex = x.stages[0].tex_swap;
+            if (x.stage_count != 0 && ras == 0 && tex == 0)
+                plain++;
+            else if (x.stage_count != 0 && ras < 4 && tex < 4 && std::memcmp(x.swap[ras], alpha, sizeof alpha) == 0 &&
+                     std::memcmp(x.swap[tex], alpha, sizeof alpha) == 0)
+                swapped++;
+        }
+        CHECK(c != nullptr && swapped != 0 && swapped == plain && swapped + plain == c->draw_count);
+        sl_capture_destroy(c);
+        std::printf("preburst_ginja_swap: %u draws swapped to alpha in every channel, %u after init_tev_swap as "
+                    "themselves\n",
+                    swapped, plain);
+    }
+    return finish("ginja_swap", {&t});
 }

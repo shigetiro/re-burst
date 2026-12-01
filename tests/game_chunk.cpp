@@ -5,8 +5,8 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend and chunk_written_values
-// (preburst_chunk_*).
+// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values and
+// chunk_swap (preburst_chunk_*).
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -14,6 +14,7 @@
 #include "pso/render/GinjaUvScroll.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/render_util.h"
 #include "pso/system/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/task/TObject.h"
@@ -986,4 +987,43 @@ int preburst_check_chunk_written_values() {
                     counts().value_draws, counts().gx_calls);
     }
     return finish("chunk_written_values", {&tree, &plain, &once, &twice});
+}
+
+// GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),
+// its motion's draw, init_tev_swap): the draw reads stage 0's color and sample alpha in every channel, in a material of
+// its own, and the tree drawn again after init_tev_swap reads each channel as itself.
+int preburst_check_chunk_swap() {
+    if (!start(true))
+        return 1;
+    scene();
+    Tree t;
+    if (two_nodes(t, 0x17D000A)) {
+        preburst_chunk_counts before = counts();
+        set_tev_swap_channels(3, 3, 3, 3);
+        draw_chunk_object(t.root());
+        init_tev_swap();
+        draw_chunk_object(t.root());
+        preburst_chunk_counts after = counts();
+        CHECK(D(calls) == 2 && D(failures) == 0);
+        end_frame();
+        sl_capture* c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count >= 2);
+        const uint8_t alpha[4] = {3, 3, 3, 3};
+        uint32_t swapped = 0, plain = 0;
+        for (uint32_t i = 0; c != nullptr && i < c->draw_count; ++i) {
+            const sl_combiner_desc& x = c->draws[i].combiner;
+            const uint8_t ras = x.stages[0].ras_swap, tex = x.stages[0].tex_swap;
+            if (x.stage_count != 0 && ras == 0 && tex == 0)
+                plain++;
+            else if (x.stage_count != 0 && ras < 4 && tex < 4 && std::memcmp(x.swap[ras], alpha, sizeof alpha) == 0 &&
+                     std::memcmp(x.swap[tex], alpha, sizeof alpha) == 0)
+                swapped++;
+        }
+        CHECK(c != nullptr && swapped != 0 && swapped == plain && swapped + plain == c->draw_count);
+        sl_capture_destroy(c);
+        std::printf("preburst_chunk_swap: %u draws swapped to alpha in every channel, %u after init_tev_swap as "
+                    "themselves\n",
+                    swapped, plain);
+    }
+    return finish("chunk_swap", {&t});
 }
