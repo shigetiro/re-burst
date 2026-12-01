@@ -224,6 +224,11 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
 - `--headless --ticks <n> --start-floor <episode>:<floor>`, for the tests: once the menus have opened Pioneer 2 of
   episode 1 or 2, the game is asked for floor 0 to 17 of it as its quests' `go_floor` asks, and loads it as its
   teleporter does, as `tests/episode1_input.txt` and `tests/episode2_input.txt` reach Pioneer 2.
+- `--rooms` after `--start-floor`, for a run under the sanitizers: once the floor has settled, the player is put at
+  each of its object rows, rooms and enemy rows in turn as a quest's `p_setpos` puts it, the waves no event made are
+  made as a quest's unhide opcodes make them, and the run ends with a `preburst_rooms:` line of what was reached. No
+  enemy is killed, so what follows a wave's end is not run. Not with `--record` or `--goldens`. Run on Forest 1 so
+  far (16 of 16 rooms); no test runs it yet.
 
 `./preburst replay <recording>` builds and runs a recording again with no window, to the tick where the recorded run
 ended or stopped: a crash, a hang or a kill leaves a recording up to the tick it stopped in, and the game's own code

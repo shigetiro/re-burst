@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
-//          [--input-script <script>] [--start-floor <episode>:<floor>] [--record <recording>]
+//          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms]] [--record <recording>]
 //          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
 //          [--models-report]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
@@ -54,6 +54,10 @@
 // - --start-floor, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
 //   for floor 0 to 17 of that episode as its quests' go_floor opcode asks, and loads it as its teleporter does
 //   (preburst_seam.h, The floors). Without it nothing is asked.
+// - --rooms, with --start-floor, for a run under the sanitizer: once that floor has settled, the player is put at each
+//   of its object rows, rooms and enemy rows in turn, as a quest's p_setpos opcode puts it, and the waves no event of
+//   the floor made are made as a quest's unhide opcodes make them (preburst_seam.h, preburst_floor_rooms). The run ends
+//   when the pass does, or at --ticks's limit when that comes first. Such a run is not recorded and has no goldens.
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
@@ -86,7 +90,13 @@
 // state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
 // <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
 // on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
-// for none, and at the end (preburst_seam.h, The floors). A recorded run that ends and a replay then print
+// for none, and at the end (preburst_seam.h, The floors). With --rooms, "preburst_rooms: <state> rooms <r>/<n> missed
+// <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g> unhidden <o>+<e> events <b>/<n>" follows: the pass's state,
+// waiting, running, done, or left when the game took the player off the floor; the scene's rooms the game found the
+// player in of all of them, and the lowest room's id it did not, or "-"; the stays; the floor's object rows and enemy
+// rows seen with an object of all of them; the room-and-wave groups the pass had the game make, with the objects and
+// enemies made for them; and the floor's events begun of all of them (preburst_seam.h, preburst_rooms_state). A
+// recorded run that ends and a replay then print
 // "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with its
 // terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
 // before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
@@ -177,6 +187,7 @@ static int check_texels;            // --check-texels
 static int models_report;           // --models-report
 static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
 static int start_floor;             // and its floor, 0 to 17
+static int rooms_pass;              // --rooms
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -201,7 +212,7 @@ static atomic_int run_code;
 
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
-          "                                  [--input-script <script>] [--start-floor <episode>:<floor>]\n"
+          "                                  [--input-script <script>] [--start-floor <episode>:<floor> [--rooms]]\n"
           "                                  [--record <recording>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
@@ -475,6 +486,21 @@ static int report(void) {
             printf(" %s %" PRId32, names[i], ticks[i]);
     }
     printf(" tick %" PRId32 "\n", floor.tick);
+    if (rooms_pass) {
+        static const char* const states[] = {"off", "waiting", "running", "done", "left"};
+        preburst_rooms_state rooms;
+        preburst_floor_rooms_get(&rooms);
+        printf("preburst_rooms: %s rooms %" PRId32 "/%" PRId32 " missed ", states[rooms.state], rooms.reached,
+               rooms.rooms);
+        if (rooms.missed < 0)
+            printf("-");
+        else
+            printf("%" PRId32, rooms.missed);
+        printf(" stops %" PRId32 " objects %" PRId32 "/%" PRId32 " enemies %" PRId32 "/%" PRId32 " groups %" PRId32
+               " unhidden %" PRId32 "+%" PRId32 " events %" PRId32 "/%" PRId32 "\n",
+               rooms.stops, rooms.objects_made, rooms.objects, rooms.enemies_made, rooms.enemies, rooms.groups,
+               rooms.unhidden_objects, rooms.unhidden_enemies, rooms.events_begun, rooms.events);
+    }
     fflush(stdout);
     if (models_report) {
         preburst_models_print();
@@ -641,15 +667,24 @@ static void finish_run(int code) {
     atomic_store(&run_ended, 1);
 }
 
+// Whether --rooms's pass has ended: its last stay is over, or the game took the player off the floor.
+static int rooms_ended(void) {
+    preburst_rooms_state rooms;
+    if (!rooms_pass)
+        return 0;
+    preburst_floor_rooms_get(&rooms);
+    return rooms.state == PREBURST_ROOMS_DONE || rooms.state == PREBURST_ROOMS_LEFT;
+}
+
 // A deterministic run's end, at each retrace on the game thread. The run ends once the runtime has begun --ticks's
-// limit's ticks or its window was closed, and a replay also once its recording has ended; a replay of a recording cut
-// short that comes to its end says so first, since the recorded run stopped in that tick. A recorded run first ends
-// its recording, which takes until the next tick begins, then closes the file. The run's lines follow, a recorded
-// run's and a replay's with the saves' line, a headless run's with the items' and the card's. With --goldens, the
-// limit stops the captures instead, once, and the main thread ends the run (serve).
+// limit's ticks, its window was closed or --rooms's pass has ended, and a replay also once its recording has ended; a
+// replay of a recording cut short that comes to its end says so first, since the recorded run stopped in that tick. A
+// recorded run first ends its recording, which takes until the next tick begins, then closes the file. The run's lines
+// follow, a recorded run's and a replay's with the saves' line, a headless run's with the items' and the card's. With
+// --goldens, the limit stops the captures instead, once, and the main thread ends the run (serve).
 static void watch_run(void* user, uint64_t retrace) {
     static int stopped;
-    const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked);
+    const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked) || rooms_ended();
     int code;
     (void)user;
     (void)retrace;
@@ -1150,6 +1185,8 @@ int main(int argc, char** argv) {
         } else if (strcmp(argv[i], "--start-floor") == 0 && i + 1 < argc && start_episode == 0) {
             if (!parse_floor(argv[++i], &start_episode, &start_floor))
                 return usage_error();
+        } else if (strcmp(argv[i], "--rooms") == 0) {
+            rooms_pass = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -1178,6 +1215,8 @@ int main(int argc, char** argv) {
         return usage_error(); // a replay starts as its recording says, and the game takes the recorded pads
     if (goldens != NULL && (record_path != NULL || replay_path != NULL))
         return usage_error(); // the goldens' runs are neither recorded nor replays
+    if (rooms_pass && (start_episode == 0 || record_path != NULL || goldens != NULL))
+        return usage_error(); // the rooms' pass is a start floor's, and neither recorded nor the goldens'
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1412,6 +1451,8 @@ int main(int argc, char** argv) {
     }
     if (start_episode != 0)
         preburst_floor_start(start_episode, start_floor);
+    if (rooms_pass)
+        preburst_floor_rooms();
     if (record_path != NULL) {
         const int code = start_record();
         if (code != 0)

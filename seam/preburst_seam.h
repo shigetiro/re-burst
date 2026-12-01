@@ -840,6 +840,44 @@ typedef struct preburst_floor_state {
     int32_t tick;
 } preburst_floor_state;
 void preburst_floor_get(preburst_floor_state* state);
+// Asks for the rooms' pass on the floor preburst_floor_start named, for a test under the sanitizer (--rooms). Before
+// the game's thread starts. 300 updates after the floor's load, preburst_floor_poll puts the local player at each
+// object row of the floor for 15 updates (so an event's collision is stood on and begins its room's first wave), at
+// each room's middle of the scene for 60 and at the enemy rows 50 units apart for 60, each time as the quest VM's
+// p_setpos does, kept from harm as its set_slot_invincible does; then, for each room and wave with a row no event
+// made, at that row for 90, where the rows are made as its unhide_obj and unhide_ene do. No enemy is killed, so what an
+// event does after its wave's end (a door, the next wave by the event's own stream) is not run. Never called, nothing
+// changes.
+void preburst_floor_rooms(void);
+// The pass: its state; the scene's rooms and those the game found the player in at a stay's end
+// (find_section_at_position), with the lowest room id not among them or -1; the stays begun; the floor's object and
+// enemy rows and those seen with an object at a stay's end; the room-and-wave groups the pass asked the game to make
+// and the objects and enemies it made for them; the floor's events and those begun. A moment's values, read without a
+// lock. Any thread.
+enum {
+    PREBURST_ROOMS_OFF = 0,     // never asked for
+    PREBURST_ROOMS_WAITING = 1, // asked for, the floor not yet settled
+    PREBURST_ROOMS_RUNNING = 2,
+    PREBURST_ROOMS_DONE = 3, // every stay ended
+    PREBURST_ROOMS_LEFT = 4  // the game took the player off the floor before that
+};
+typedef struct preburst_rooms_state {
+    int32_t state;
+    int32_t rooms;
+    int32_t reached;
+    int32_t missed;
+    int32_t stops;
+    int32_t objects;
+    int32_t objects_made;
+    int32_t enemies;
+    int32_t enemies_made;
+    int32_t groups;
+    int32_t unhidden_objects;
+    int32_t unhidden_enemies;
+    int32_t events;
+    int32_t events_begun;
+} preburst_rooms_state;
+void preburst_floor_rooms_get(preburst_rooms_state* state);
 
 // One item of a player's inventory, as the game's own records of it (TPlyInventoryItem, the records a character save
 // keeps): its data1 bytes, which lie in the wire's order on either machine, its id, its data2, a word the game holds by
