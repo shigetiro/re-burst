@@ -318,6 +318,12 @@ The seams the adapter's run reaches, through overrides:
   blends between ticks, a slot or a wrap another texture or sampler of the same sections. A load or free over a model
   forgets its values. A scroll of a list no bound model has is counted (`unresolved_writes` on the
   `preburst_models:` line, with `written`, the models whose values are held) and moves nothing.
+- **Looping motions**, `seam/chunk.cpp`. `draw_model_motion`, `draw_ginja_motion` and `draw_ginja_model_with_motion`
+  give the draw they open their motion's frame and `nbFrame` (`preburst_draw_motion`), which the kit gives each node as
+  its phase (`motion_frame`, `sl_xform_set_phase`). Where the frame wraps and a node's pose restarts, as a warp's beam
+  does each loop (`TObjAreaWarpForest::run_task` adds 4 a tick and goes back to 0 past 30), sonarlib holds the pose
+  the loop restarts to between the two ticks instead of blending back across the whole loop; a loop that closes
+  blends on. The two-motion blends, `draw_model_blend_motion` and `draw_ginja_motion_link`, give none.
 - **The game's 3D strips**, `seam/strip.cpp` (step 17i). The particle strips, trails, lines and fans the game writes
   with `GXBegin` each frame, drawn on sonarlib's Ninja kit as frame meshes in the scene's view (`preburst_view_draw`),
   with no GX call. The overrides of the four functions that write them, `emit_particle_strip_vertices`,

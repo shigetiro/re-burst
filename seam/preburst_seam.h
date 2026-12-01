@@ -651,6 +651,11 @@ int preburst_chunk_leaf(const void* model, const float matrix[3][4], const prebu
                         uint32_t cache_flags, int32_t* cache_index);
 // Closes the draw preburst_chunk_open opened last: draws its tree on the kit.
 void preburst_chunk_close(void);
+// The looping motion that poses the draw preburst_chunk_open or preburst_ginja_open opened last: the frame its walk
+// poses the nodes at and the motion's length, its nbFrame. Each node takes them as its phase (the kit's motion_frame),
+// so its pose is never blended back across the whole loop where the frame wraps. An open sets none; a draw of a blend
+// of two motions gives none. With no draw open it does nothing.
+void preburst_draw_motion(float frame, uint32_t frames);
 
 // The textures of the game's list at list (an NJS_TEXLIST*): how many, and the i'th as the game loaded it. Returns 0
 // for a texture the list does not hold or that is not loaded. seam/texlist.cpp, on the game's types.

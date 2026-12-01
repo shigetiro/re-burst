@@ -27,6 +27,9 @@
 // a queued node is drawn in the state of the queue's draw, at its tenth or its flush, as on the console. Each takes
 // the lights, both channels' colors and the fog GX holds at its close, after the queue's flush, and its binding's
 // class, as the chunk draws do.
+//
+// A tree a looping motion poses gives the kit its frame and length (preburst_draw_motion), so core never blends its
+// wrap back across the loop.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -39,6 +42,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -95,6 +99,9 @@ struct Open {
     // The morph of a tree the game blends, and its weights (preburst_models_shape), or NULL.
     const sl_ninja_morph* morph = nullptr;
     float weights[3] = {};
+    // The looping motion that poses the nodes (preburst_draw_motion): its frame and length, 0 for none.
+    float motion_frame = 0.0f;
+    float motion_frames = 0.0f;
     // A Ginja draw's (preburst_ginja_open): ginja set, its runs, and the nodes queued since the queue's last draw.
     bool ginja = false;
     bool queued = false;
@@ -230,6 +237,8 @@ void record(Open& o) {
         desc.morph_weight_count = o.morph != nullptr ? 3u : 0u;
         desc.uv_offsets = written.uv_offsets;
         desc.uv_offset_count = written.uv_offset_count;
+        desc.motion_frame = o.motion_frame;
+        desc.motion_frames = o.motion_frames;
         counts.value_draws += valued;
         sl_ninja_chunk_result result{};
         const sl_result r = sl_ninja_draw_chunk(draw, frame, shown, o.binding->model, &desc, &result);
@@ -266,6 +275,7 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
     o.start = to_mat(matrix);
     o.gx_at_open = preburst_gx_calls();
     o.morph = nullptr;
+    o.motion_frame = o.motion_frames = 0.0f;
     if (walk == PREBURST_CHUNK_SHAPE) {
         counts.shape_trees++;
         return;
@@ -401,6 +411,15 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
     o.cursor = index + 1;
     counts.nodes++;
     return 1;
+}
+
+extern "C" void preburst_draw_motion(float frame, uint32_t frames) {
+    // A frame the kit would refuse leaves the draw without a phase rather than undrawn.
+    if (depth == 0 || !std::isfinite(frame))
+        return;
+    Open& o = stack[depth - 1];
+    o.motion_frame = frame;
+    o.motion_frames = static_cast<float>(frames);
 }
 
 extern "C" void preburst_chunk_close(void) {
@@ -721,6 +740,8 @@ void record_ginja(Open& o) {
         desc.uv_offset_count = written.uv_offset_count;
         desc.texture_writes = written.texture_writes;
         desc.texture_write_count = written.texture_write_count;
+        desc.motion_frame = o.motion_frame;
+        desc.motion_frames = o.motion_frames;
         counts.ginja_value_draws += valued;
         sl_ninja_ginja_result result{};
         const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);
@@ -772,6 +793,7 @@ extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float 
     o.pending.reserve(queue_size);
     o.start = to_mat(matrix);
     o.gx_at_open = preburst_gx_calls();
+    o.motion_frame = o.motion_frames = 0.0f;
     const uint32_t kit_walk = kind == PREBURST_CHUNK_MOTION  ? SL_NINJA_COMPILE_MOTION
                               : kind == PREBURST_CHUNK_MODEL ? SL_NINJA_COMPILE_MODEL
                                                              : 0u;
