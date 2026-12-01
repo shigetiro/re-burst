@@ -218,6 +218,13 @@ void preburst_draw_textured(int32_t textured);
 // 1 while the game draws a font's glyphs, which the draws then carry as text (SL_DRAW_TEXT), for a sink that draws
 // text its own way; 0 after. Each override of one of the game's functions that draws glyphs sets it around them.
 void preburst_draw_text(int32_t on);
+// GXSetTevSwapModeTable's: the channel each of red, green, blue and alpha reads in swap table table (0 to 3), 0 red to
+// 3 alpha. The tables start as GXInit fills them. A table or a channel past 3 is ignored.
+void preburst_draw_swap_table(int32_t table, int32_t red, int32_t green, int32_t blue, int32_t alpha);
+// GXSetTevSwapMode's for stage 0, the screen draws' one stage: the tables its rasterized colour and its texture read
+// through, 0 to 3; GX_TEV_SWAP0 for both until the game sets others. The draws carry the two tables' swaps (sonarlib's
+// kits/ninja/screen.h, sl_ninja_screen_state's swapped). A table past 3 is ignored.
+void preburst_draw_swap_mode(int32_t ras_table, int32_t texture_table);
 // The anchor of the game's 2D drawn until the next call, for a display wider than the console's frame: an sl_anchor,
 // 0 for the middle, the kit's own. The overrides of what the game draws at an edge set it around their draws and 0
 // after. It ends a window's tie (preburst_draw_anchor_window).

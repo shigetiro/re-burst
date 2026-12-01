@@ -2,14 +2,15 @@
 // overrides: draw_particle_strip, draw_trail_strip, draw_line_list and draw_tri_fan_3d, each in the camera's space
 // that load_camera_view_matrix loads, with the context's texture where the game binds it. Each frame ends as the game's
 // copy ends it, and the present's resolved frame meshes and draws are read back. Each check runs in a process of its
-// own, as the seams' state lives for the program: strip_families, strip_two_stages, strip_ids_stable and strip_hash
-// (preburst_strip_*); strip_hash prints the last frame's hash, which tests/strip_hash_test.cmake compares over two
-// runs.
+// own, as the seams' state lives for the program: strip_families, strip_two_stages, strip_swap, strip_ids_stable and
+// strip_hash (preburst_strip_*); strip_hash prints the last frame's hash, which tests/strip_hash_test.cmake compares
+// over two runs.
 #include "types.h"
 #include "pso/effect/particle/ParticleStrip.h"
 #include "pso/render/GinjaMaterialState.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
+#include "pso/render/render_util.h"
 #include "pso/render/ScreenPrimitiveDraw.h"
 #include "pso/render/ScreenSpriteDraw.h"
 #include "pso/render/TriangleFan3D.h"
@@ -282,6 +283,48 @@ int preburst_check_strip_two_stages() {
     const preburst_strip_counts c = counts();
     CHECK(c.stubs == 1 && c.particle == 1 && c.dropped == 0);
     return finish("strip_two_stages");
+}
+
+// GX's swaps through the game's own functions (render_util_head.cpp's, the port's overrides), as
+// begin_window_sweep_draw and the Gol Dragon's flash set them: set_tev_swap_channels(3, 3, 3, 3) reads alpha in every
+// channel of stage 0's color and sample, set_tev_swap_mode(0) GXInit's red table, and init_tev_swap and
+// set_tev_swap_mode(3) read each channel as itself again. A strip drawn swapped takes a material of its own, the
+// strips drawn unswapped before and after it one material; none reaches GX's stubs.
+int preburst_check_strip_swap() {
+    if (!start())
+        return 1;
+    scene();
+    const uint8_t alpha[4] = {3, 3, 3, 3}, red[4] = {0, 0, 0, 3};
+    const sl_ninja_screen_state* s = preburst_screen_state();
+    CHECK(s->swapped == 0);
+    const uint64_t gx_before = preburst_gx_draws();
+    draw_particle_strip(particle, 4, 1);
+    set_tev_swap_channels(3, 3, 3, 3);
+    CHECK(s->swapped == 1);
+    CHECK(std::memcmp(s->ras_swap, alpha, 4) == 0 && std::memcmp(s->texture_swap, alpha, 4) == 0);
+    draw_particle_strip(particle, 4, 1);
+    init_tev_swap();
+    CHECK(s->swapped == 0);
+    draw_particle_strip(particle, 4, 1);
+    CHECK(preburst_gx_draws() == gx_before);
+    set_tev_swap_mode(0);
+    CHECK(s->swapped == 1);
+    CHECK(std::memcmp(s->ras_swap, red, 4) == 0 && std::memcmp(s->texture_swap, red, 4) == 0);
+    set_tev_swap_mode(3);
+    CHECK(s->swapped == 0);
+    set_tev_swap_mode(4); // past the game's table: ignored, as the original ignores it
+    CHECK(s->swapped == 0);
+    const sl_resolved_frame r = end_frame();
+    CHECK(r.frame_mesh_count == 3);
+    if (r.frame_mesh_count == 3) {
+        const sl_draw_desc* d[3] = {draw_of_mesh(r, 0), draw_of_mesh(r, 1), draw_of_mesh(r, 2)};
+        CHECK(d[0] != nullptr && d[1] != nullptr && d[2] != nullptr);
+        if (d[0] != nullptr && d[1] != nullptr && d[2] != nullptr) {
+            CHECK(d[0]->material.id == d[2]->material.id);
+            CHECK(d[1]->material.id != d[0]->material.id);
+        }
+    }
+    return finish("strip_swap");
 }
 
 // The ids: one a draw, by the game's object that draws it, family and vertices, with a count of the same draws in the

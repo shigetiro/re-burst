@@ -126,11 +126,14 @@ The seams the adapter's run reaches, through overrides:
 - **The screen**, `seam/screen.c`. The game's 2D, the logos, the agreement, the time set, the title, its fades and its
   debug text, is drawn on sonarlib's Ninja kit (`kits/ninja/screen.h`) on core, with no GX call and no TEV stage
   interpreted: the overrides of the functions that drew it with `GXBegin` hand the screen their vertices, and those of
-  the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices and its one TEV stage's two
-  modes, hand it their state. They still set GX's projection and viewport, which the game reads back
+  the game's state calls, its blend, depth, alpha test, cull, viewport, scissor, matrices, its one TEV stage's two
+  modes and GX's swap tables (`init_tev_swap`, `set_tev_swap_mode`, `set_tev_swap_channels`, which a particle strip
+  uses to read alpha in every channel), hand it their state. They still set GX's projection and viewport, which the game reads back
   (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the seam's state.
   `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
+  `preburst_strip_swap` checks a strip's swap reaches the screen's state and its draw's material, and goes back with
+  `init_tev_swap`.
   The game's windows, the field's HUD and the in-game menus alike, keep to the display's edges and corners on a display
   of another shape than the console's frame: the override of `TWindowCtrlScreen::render`, the one place each
   viewport's windows are drawn, draws them by the one rule of `seam/windows.cpp` (`preburst_windows_render`). The

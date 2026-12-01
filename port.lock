@@ -2792,6 +2792,19 @@
       "unit": "psov3/pso/ui/TCharSaveSequence"
     },
     {
+      "address": ".text:0x80141404",
+      "begin": 1626,
+      "blob": "6b0e23aadafffbcac18ec66410b058c55562645c",
+      "end": 1801,
+      "file": "override/init_tev_swap.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/render_util_head.cpp",
+      "symbol": "init_tev_swap__Fv",
+      "text_sha256": "20250ef88bd40e46d728142d2750ca4ca188a2bfab462813f6a402dc4d70f078",
+      "unit": "psov3/pso/render/render_util_head"
+    },
+    {
       "address": ".text:0x80100A40",
       "begin": 35944,
       "blob": "d6c154bb8dc4f2d6f68518524ef13b02870f2942",
@@ -3830,6 +3843,32 @@
       "symbol": "set_tev_stage_mode__Fl",
       "text_sha256": "b218d06e2a7969ed07da11b41eaf1f3b1305f5c68d9823f4796f0e47f1135d09",
       "unit": "psov3/pso/render/ScreenPrimitiveDraw"
+    },
+    {
+      "address": ".text:0x801414B0",
+      "begin": 1996,
+      "blob": "6b0e23aadafffbcac18ec66410b058c55562645c",
+      "end": 2428,
+      "file": "override/set_tev_swap_channels.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/render_util_head.cpp",
+      "symbol": "set_tev_swap_channels__FUcUcUcUc",
+      "text_sha256": "b61ca2e3cc7377d4230a734b5d67d3d4c58febe8140392b6394fb2b8b2125390",
+      "unit": "psov3/pso/render/render_util_head"
+    },
+    {
+      "address": ".text:0x80141448",
+      "begin": 1803,
+      "blob": "6b0e23aadafffbcac18ec66410b058c55562645c",
+      "end": 1994,
+      "file": "override/set_tev_swap_mode.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/render_util_head.cpp",
+      "symbol": "set_tev_swap_mode__FUc",
+      "text_sha256": "b7beed6233be62271f3d95e5186177b8cc71e5ef0142bd01c5f51c28207f49fc",
+      "unit": "psov3/pso/render/render_util_head"
     },
     {
       "address": ".text:0x801E317C",

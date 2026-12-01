@@ -143,6 +143,39 @@ void preburst_draw_textured(int32_t on) {
 
 void preburst_draw_text(int32_t on) { state.text = on != 0; }
 
+// GX's four swap tables, as GXInit fills them (each the channel red, green, blue and alpha read, 0 red to 3 alpha), and
+// the two stage 0 reads its rasterized colour and its texture through (GXSetTevSwapMode's ras_sel and tex_sel).
+static uint8_t swap_tables[4][4] = {{0, 1, 2, 3}, {0, 0, 0, 3}, {1, 1, 1, 3}, {2, 2, 2, 3}};
+static uint8_t swap_ras, swap_texture;
+
+// The draws' swaps follow the tables and the selection: unswapped while both read each channel as itself.
+static void swap_sync(void) {
+    static const uint8_t identity[4] = {0, 1, 2, 3};
+    memcpy(state.ras_swap, swap_tables[swap_ras], sizeof state.ras_swap);
+    memcpy(state.texture_swap, swap_tables[swap_texture], sizeof state.texture_swap);
+    state.swapped = memcmp(state.ras_swap, identity, sizeof identity) != 0 ||
+                    memcmp(state.texture_swap, identity, sizeof identity) != 0;
+}
+
+void preburst_draw_swap_table(int32_t table, int32_t red, int32_t green, int32_t blue, int32_t alpha) {
+    if ((uint32_t)table > 3 || (uint32_t)red > 3 || (uint32_t)green > 3 || (uint32_t)blue > 3 || (uint32_t)alpha > 3)
+        return;
+    uint8_t* swap = swap_tables[table];
+    swap[0] = (uint8_t)red;
+    swap[1] = (uint8_t)green;
+    swap[2] = (uint8_t)blue;
+    swap[3] = (uint8_t)alpha;
+    swap_sync();
+}
+
+void preburst_draw_swap_mode(int32_t ras_table, int32_t texture_table) {
+    if ((uint32_t)ras_table > 3 || (uint32_t)texture_table > 3)
+        return;
+    swap_ras = (uint8_t)ras_table;
+    swap_texture = (uint8_t)texture_table;
+    swap_sync();
+}
+
 // The rectangle of the game's 2D the draws are anchored by (preburst_draw_anchor_window), which the views opened
 // meanwhile are tied to (preburst_draw_tie); and whether the windows' rows are held (preburst_draw_anchor_hold).
 static float tie[4];

@@ -27,7 +27,7 @@
 // ginja_ids_stable, ginja_lights_fog, ginja_radar_view and ginja_written_values (preburst_ginja_*); the lights and the
 // fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_object_owners, light_spot_attn_kept
 // and fog_from_scene (preburst_*); and the game's 3D strips (tests/game_strip.cpp): strip_families, strip_two_stages,
-// strip_ids_stable and strip_hash (preburst_strip_*).
+// strip_swap, strip_ids_stable and strip_hash (preburst_strip_*).
 #include "types.h"
 
 #include <cstdio>
@@ -87,6 +87,7 @@ int preburst_check_light_spot_attn_kept();
 int preburst_check_fog_from_scene();
 int preburst_check_strip_families();
 int preburst_check_strip_two_stages();
+int preburst_check_strip_swap();
 int preburst_check_strip_ids_stable();
 int preburst_check_strip_hash();
 int preburst_check_set_rows(const char* dir);
@@ -158,6 +159,7 @@ int main(int argc, char** argv) {
         {"fog_from_scene", preburst_check_fog_from_scene},
         {"strip_families", preburst_check_strip_families},
         {"strip_two_stages", preburst_check_strip_two_stages},
+        {"strip_swap", preburst_check_strip_swap},
         {"strip_ids_stable", preburst_check_strip_ids_stable},
         {"strip_hash", preburst_check_strip_hash},
     };

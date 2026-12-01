@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 03d31c6640611d698cd365554faf316ef5d0fe33
+    GIT_TAG 5e60fe218cda747784fac5b9d03b4da959f21339
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -540,8 +540,9 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # draw_chunk_object, walk and leaf on trees the test compiles and binds (tests/game_chunk.cpp, preburst_chunk_*), and
 # the Ginja draws' through draw_ginja_object, draw_ginja_model, Ginja's queue and draw_ginja_model_lists
 # (tests/game_ginja.cpp, preburst_ginja_*), and the game's 3D strips' (seam/strip.cpp) through draw_particle_strip,
-# draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), each check in a
-# process of its own; preburst_strip_hash runs its check twice for the same frame hash (tests/strip_hash_test.cmake).
+# draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), and GX's swaps
+# through the game's swap functions (preburst_strip_swap), each check in a process of its own; preburst_strip_hash runs
+# its check twice for the same frame hash (tests/strip_hash_test.cmake).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
 # preburst_fog_from_scene), each in a process of its own.
@@ -588,7 +589,7 @@ endforeach()
 foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept fog_from_scene)
     add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
-foreach(check IN ITEMS families two_stages ids_stable)
+foreach(check IN ITEMS families two_stages swap ids_stable)
     add_test(NAME preburst_strip_${check} COMMAND preburst_game_test strip_${check})
 endforeach()
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
