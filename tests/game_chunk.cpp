@@ -5,8 +5,8 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values and
-// chunk_swap (preburst_chunk_*).
+// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values, chunk_swap
+// and chunk_code_tree (preburst_chunk_*), the last on a tree of the test's own data, as the game's code defines some.
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -1026,4 +1026,82 @@ int preburst_check_chunk_swap() {
                     swapped, plain);
     }
     return finish("chunk_swap", {&t});
+}
+
+namespace {
+
+// A tree of the game's code, as debug_cylinder_object's is: host structures in the executable's data, which no load
+// binds, the same tree as two_nodes builds, with its words in the host's order.
+struct CodeVertices {
+    uint32_t head[2];
+    float v[4][6];
+    uint32_t end;
+};
+CodeVertices code_vertices_a = {{0x29u | (1u + 4u * 6u) << 16, 4u << 16},
+                                {{0, 0, 0, 0, 1, 0}, {1, 0, 0, 0, 1, 0}, {0, 1, 0, 0, 1, 0}, {1, 1, 0, 0, 1, 0}},
+                                0xFFu};
+CodeVertices code_vertices_b = {{0x29u | (1u + 4u * 6u) << 16, 4u << 16},
+                                {{0, 0, 1, 0, 1, 0}, {1, 0, 1, 0, 1, 0}, {0, 1, 1, 0, 1, 0}, {1, 1, 1, 0, 1, 0}},
+                                0xFFu};
+int16_t code_strips[] = {0x40 | 0x01 << 8, 1 + 1 + 4, 1, 4, 0, 1, 2, 3, 0x00FF, 0};
+NJS_CNK_MODEL code_model_a = {&code_vertices_a, code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
+NJS_CNK_MODEL code_model_b = {&code_vertices_b, code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
+NJS_OBJECT code_child = {0x16,    &code_model_b, {0.0f, 0.0f, 3.0f}, {0, 0, 0}, {1.0f, 1.0f, 1.0f}, nullptr,
+                         nullptr, 1.0f};
+NJS_OBJECT code_root = {0x7,     &code_model_a, {0.0f, 0.0f, 0.0f}, {0, 0, 0}, {1.0f, 1.0f, 1.0f}, &code_child,
+                        nullptr, 1.0f};
+
+} // namespace
+
+// A tree of the game's code, which no load binds, is compiled from its host structures at its first draw, once, as the
+// same model a load of its console bytes binds, and drawn by the kit from then on; a tree on the host's heap is not
+// compiled, and its poisoned models are not read.
+int preburst_check_chunk_code_tree() {
+    if (!start())
+        return 1;
+    scene();
+    Tree console, heap;
+    if (two_nodes(console, 0x17D0010) &&
+        build(heap, {{0x7, {0, 0, 0}, -1, Body::square}, {0x16, {0, 0, 3}, 0, Body::square}}, 0x17D0011, false)) {
+        const uint64_t gx = preburst_gx_calls();
+        const preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before = counts();
+        draw_chunk_object(&code_root);
+        draw_chunk_object(&code_root);
+        preburst_chunk_counts after = counts();
+        const preburst_models_counts ma = model_counts();
+        CHECK(D(trees) == 2);
+        CHECK(D(bound_trees) == 2);
+        CHECK(D(unbound_trees) == 0);
+        CHECK(D(unbound_draws) == 0);
+        CHECK(D(calls) == 2);
+        CHECK(D(nodes) == 4);
+        CHECK(preburst_gx_calls() == gx);
+        CHECK(ma.host_tries - mb.host_tries == 1);
+        CHECK(ma.host_compiles - mb.host_compiles == 1);
+        CHECK(ma.host_failures == mb.host_failures);
+        const sl_ninja_binding* code = preburst_models_find(&code_root, 0);
+        CHECK(code != nullptr);
+        CHECK(code != nullptr && sl_ninja_model_key(code->model) == sl_ninja_model_key(console.compiled));
+        // A walk the game begins at the child draws the tree's node.
+        CHECK(preburst_models_find(&code_child, 0) == code);
+        CHECK(preburst_models_owner(code) != preburst_models_owner(preburst_models_find(console.root(), 0)));
+
+        before = counts();
+        draw_chunk_object(heap.root());
+        draw_chunk_object(heap.root());
+        after = counts();
+        const preburst_models_counts mh = model_counts();
+        CHECK(D(unbound_trees) == 2);
+        CHECK(D(calls) == 0);
+        CHECK(mh.host_tries - ma.host_tries == 1);
+        CHECK(mh.host_compiles == ma.host_compiles);
+        CHECK(mh.host_failures == ma.host_failures);
+        CHECK(preburst_gx_calls() == gx);
+        CHECK(end_frame() != 0);
+        std::printf("preburst_chunk_code_tree: a tree of the executable's data compiled at its first draw, %" PRIu64
+                    " compile for 2 draws of %" PRIu64 " kit calls; a tree on the heap left unbound\n",
+                    ma.host_compiles - mb.host_compiles, uint64_t{2});
+    }
+    return finish("chunk_code_tree", {&console, &heap});
 }

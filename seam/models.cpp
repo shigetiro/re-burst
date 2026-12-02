@@ -13,7 +13,8 @@
 // the kit's table requires; the lock is for the report's counts, which the main thread reads in a window. A draw of a
 // bound model only searches the table, without the lock.
 //
-// The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find). What the game
+// The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), or by the node
+// a walk of one node's subtree begins at, which the kit finds in the tree that holds it. What the game
 // writes to a bound model at run time is kept here as values, in place of the bytes (step 17g): the steps of a scroll
 // of its texture coordinates summed, and the wraps and the texture index set in a Ginja model's records
 // (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_ginja_slot). Each draw of a tree
@@ -22,6 +23,11 @@
 // proportions' blend is drawn the same way (preburst_models_shaped): each
 // walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
 // are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape).
+//
+// A chunk tree or model the game's code defines in its own data, in the host's memory where no load binds it, is
+// compiled once, at its first draw, from the host structures (preburst_models_compile_host,
+// sl_ninja_compile_chunk_host) and bound at its root like a load's, for as long as the run; each one so compiled, or
+// refused, is logged and counted.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -51,6 +57,10 @@
 #include <unordered_set>
 #include <vector>
 
+#if defined(__unix__) || defined(__APPLE__)
+#include <dlfcn.h>
+#endif
+
 namespace {
 
 using namespace preburst_import;
@@ -59,6 +69,9 @@ using namespace preburst_import;
 constexpr uint64_t idle_budget = 16u << 20;
 // The distinct missed files and unbound models the report lists; the counts go on past them.
 constexpr size_t misses_kept = 4096, unbound_kept = 4096;
+// The roots of the host's memory tried for a compile (preburst_models_compile_host) whose logs are kept; tries past
+// them are counted alone.
+constexpr size_t host_tried_kept = 4096;
 constexpr size_t name_most = 24;
 
 const char* const relocator_names[PREBURST_RELOCATORS] = {"chunk", "resource", "rel", "pointers", "data_block"};
@@ -77,13 +90,14 @@ void copy_name(char (&out)[name_most], const char* name) {
 }
 
 // One compile of a unit, ready to bind at a block's address: the root's offset, the walk the kit takes, the model,
-// and the offsets of the nodes' models with their indices in it.
+// the offsets of the nodes' models with their indices in it, and a tree's NJS_OBJECTs' other than its root's.
 struct Compile {
     uint32_t root;
     uint32_t walk;
     bool tree;
     uint32_t model;
     std::vector<std::pair<uint32_t, uint32_t>> nodes;
+    std::vector<uint32_t> inner;
 };
 
 // The models read from one entry, kept by the hash of the bytes they were compiled from.
@@ -95,6 +109,7 @@ struct Unit {
     uint64_t sections = 0;
     uint64_t vertices = 0;
     sl_draw_class cls = SL_DRAW_CLASS_UNKNOWN; // its file's, as the entry gives it (step 17f)
+    uintptr_t image = 0; // for a tree compiled from a loaded image's data, the image's base; 0 for the rest
     std::vector<Compile> compiles;
     std::vector<sl_ninja_model*> models;
     uint64_t refs = 0; // bindings held
@@ -186,8 +201,11 @@ struct State {
     uintptr_t written_low = UINTPTR_MAX, written_high = 0; // the addresses `written` has held lie between them
     // The chunk models bound whose polygon list is at the key, found at the list's first scroll.
     std::map<uintptr_t, std::vector<uintptr_t>> plists;
-    // The models preburst_models_bind_compiled bound, which no block holds: the tests' trees.
+    // The models preburst_models_bind_compiled and preburst_models_compile_host bound, which no block holds: the
+    // tests' trees and the game's code's.
     std::set<uintptr_t> compiled;
+    // The roots and walks preburst_models_compile_host tried, bound or not: each is tried once.
+    std::set<std::pair<uintptr_t, uint32_t>> host_tried;
     // What preburst_models_tree_values gave last.
     std::vector<sl_ninja_uv_offset> uv_offsets;
     std::vector<sl_ninja_texture_write> texture_writes;
@@ -221,6 +239,23 @@ State& state() {
         state_now.store(s, std::memory_order_release);
     }
     return *s;
+}
+
+// The base of the loaded image, the executable or a library, whose own data or code holds p, or 0 where none does: the
+// host's stack and heap, the console's memory, and every host whose loader gives no such answer.
+uintptr_t image_of(const void* p) {
+#if defined(__unix__) || defined(__APPLE__)
+    Dl_info info{};
+    if (p != nullptr && dladdr(p, &info) != 0)
+        return reinterpret_cast<uintptr_t>(info.dli_fbase);
+#else
+    (void)p;
+#endif
+    return 0;
+}
+
+const char* walk_name(uint32_t walk) {
+    return walk == SL_NINJA_COMPILE_MOTION ? "motion" : walk == SL_NINJA_COMPILE_MODEL ? "model" : "static";
 }
 
 uint64_t elapsed_ns(std::chrono::steady_clock::time_point since) {
@@ -445,6 +480,8 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
                 const StoredNode& node = store.nodes[c.first_node + n];
                 if (node.model != no_offset && node.model >= size)
                     refused = "a node's model lies past the unit's bytes";
+                else if (node.object != no_offset && node.object >= size)
+                    refused = "a node lies past the unit's bytes";
             }
         }
     }
@@ -491,11 +528,14 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
                                                          : 0u,
                         c.walk != ModelWalk::model,
                         c.model,
+                        {},
                         {}};
         for (uint32_t n = 0; n < c.node_count; ++n) {
             const StoredNode& node = store.nodes[c.first_node + n];
             if (node.model != no_offset)
                 compile.nodes.emplace_back(node.model, n);
+            if (compile.tree && node.object != no_offset && node.object != c.host)
+                compile.inner.push_back(node.object);
         }
         unit->compiles.push_back(std::move(compile));
     }
@@ -508,10 +548,14 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
 // Binds each of the unit's compiles at the block at data.
 void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts& counts) {
     std::vector<sl_ninja_binding_node> nodes;
+    std::vector<uint64_t> inner;
     for (const Compile& c : unit.compiles) {
         nodes.clear();
         for (const auto& [model, index] : c.nodes)
             nodes.push_back(sl_ninja_binding_node{uint64_t{data} + model, index, 0});
+        inner.clear();
+        for (uint32_t object : c.inner)
+            inner.push_back(uint64_t{data} + object);
         sl_ninja_binding_desc desc{};
         desc.walk = c.walk;
         desc.root = uint64_t{data} + c.root;
@@ -519,6 +563,8 @@ void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts
         desc.nodes = nodes.empty() ? nullptr : nodes.data();
         desc.node_count = static_cast<uint32_t>(nodes.size());
         desc.user = &unit;
+        desc.inner = inner.empty() ? nullptr : inner.data();
+        desc.inner_count = static_cast<uint32_t>(inner.size());
         const sl_result r = sl_ninja_bindings_bind(s.table, &desc, nullptr);
         if (r != SL_OK) {
             ++s.counts.failures;
@@ -863,20 +909,29 @@ extern "C" const sl_ninja_binding* preburst_models_find(const void* root, uint32
     State* s = state_now.load(std::memory_order_acquire);
     if (s == nullptr || root == nullptr)
         return nullptr;
-    return sl_ninja_bindings_find(s->table, reinterpret_cast<uintptr_t>(root), walk);
+    // A walk the game begins at a node of a bound tree, as its draw of one part of a model does (njDrawObject of a
+    // node's child), draws that tree's nodes it reaches.
+    const uint64_t at = reinterpret_cast<uintptr_t>(root);
+    const sl_ninja_binding* binding = sl_ninja_bindings_find(s->table, at, walk);
+    if (binding == nullptr && walk != SL_NINJA_COMPILE_MODEL)
+        binding = sl_ninja_bindings_find_inner(s->table, at, walk);
+    return binding;
 }
 
 extern "C" uint64_t preburst_models_owner(const sl_ninja_binding* binding) {
     if (binding == nullptr)
         return 0;
     // The unit's hash, the root's offset in the console's memory, which the game's heap gives the same from run to
-    // run, and the walk: an integer, so the ids made of it are the same in every run. A root in the host's memory
-    // gives its address, the same from frame to frame.
+    // run, and the walk: an integer, so the ids made of it are the same in every run. A root in a loaded image's
+    // data gives its offset in the image, the same too, and a root elsewhere in the host's memory its address, the
+    // same from frame to frame.
     const Unit* unit = static_cast<const Unit*>(binding->user);
     uint64_t key[3] = {unit != nullptr ? unit->hash : 0, binding->root, binding->walk};
     const void* root = reinterpret_cast<const void*>(static_cast<uintptr_t>(binding->root));
     if (preburst_heap_owns(root))
         key[1] -= reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base());
+    else if (unit != nullptr && unit->image != 0)
+        key[1] -= unit->image; // a tree of the game's code: its offset in its image, the same in every run
     return sl_hash_xxh3(key, sizeof key, 0);
 }
 
@@ -907,6 +962,106 @@ extern "C" int preburst_models_bind_compiled(const void* root, uint32_t walk, co
     take_from_idle(s, *kept);
     ++kept->refs;
     return 1;
+}
+
+extern "C" const sl_ninja_binding* preburst_models_compile_host(const void* root, uint32_t walk) {
+    if (root == nullptr || preburst_heap_owns(root))
+        return nullptr;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    if (s.table == nullptr || s.host_tried.count({reinterpret_cast<uintptr_t>(root), walk}) != 0)
+        return nullptr;
+    const bool logged = s.host_tried.size() < host_tried_kept;
+    if (logged)
+        s.host_tried.emplace(reinterpret_cast<uintptr_t>(root), walk);
+    ++s.counts.host_tries;
+    // Only a loaded image's data holds a tree whose bytes stay the same for the run, as a binding by its root needs:
+    // a tree on the host's stack or heap is left unbound, counted as such where it draws.
+    const uintptr_t image = image_of(root);
+    if (image == 0)
+        return nullptr;
+    const uint64_t offset = reinterpret_cast<uintptr_t>(root) - image;
+    const uint32_t flags = walk | SL_NINJA_COMPILE_ALL_NODES;
+    sl_ninja_model* model = nullptr;
+    std::vector<sl_ninja_host_node> nodes(16);
+    sl_result r = sl_ninja_compile_chunk_host(root, flags, &model, nodes.data(), static_cast<uint32_t>(nodes.size()));
+    if (r == SL_OK && sl_ninja_model_nodes(model, nullptr) > nodes.size()) {
+        nodes.resize(sl_ninja_model_nodes(model, nullptr));
+        sl_ninja_model_release(model);
+        r = sl_ninja_compile_chunk_host(root, flags, &model, nodes.data(), static_cast<uint32_t>(nodes.size()));
+    }
+    const char* refused = r != SL_OK ? sl_result_string(r) : nullptr;
+    const uint32_t count = r == SL_OK ? sl_ninja_model_nodes(model, nullptr) : 0;
+    nodes.resize(count);
+    std::vector<sl_ninja_binding_node> bound;
+    std::vector<uint64_t> inner;
+    for (uint32_t i = 0; i < count && refused == nullptr; ++i) {
+        const sl_ninja_host_node& n = nodes[i];
+        const auto* m = static_cast<const sl_ninja_host_chunk_model*>(n.model);
+        // Every part the draws take must stay as the compile read it: in an image's data, as the root is.
+        if ((n.object != nullptr && image_of(n.object) == 0) ||
+            (m != nullptr && (image_of(m) == 0 || (m->vertices != nullptr && image_of(m->vertices) == 0) ||
+                              (m->polygons != nullptr && image_of(m->polygons) == 0))))
+            refused = "a node, model or list of it lies outside the images' data";
+        else if (m != nullptr)
+            bound.push_back(sl_ninja_binding_node{reinterpret_cast<uintptr_t>(m), i, 0});
+        if (n.object != nullptr && n.object != root && walk != SL_NINJA_COMPILE_MODEL)
+            inner.push_back(reinterpret_cast<uintptr_t>(n.object));
+    }
+    const uint64_t key[3] = {sl_ninja_model_key(model), offset, walk};
+    const uint64_t hash = sl_hash_xxh3(key, sizeof key, 0);
+    if (refused == nullptr && s.units.count(hash) != 0)
+        refused = "a unit of its hash is held already";
+    const sl_ninja_binding* binding = nullptr;
+    if (refused == nullptr) {
+        sl_ninja_binding_desc desc{};
+        desc.walk = walk;
+        desc.root = reinterpret_cast<uintptr_t>(root);
+        desc.model = model;
+        desc.nodes = bound.empty() ? nullptr : bound.data();
+        desc.node_count = static_cast<uint32_t>(bound.size());
+        desc.inner = inner.empty() ? nullptr : inner.data();
+        desc.inner_count = static_cast<uint32_t>(inner.size());
+        auto unit = std::make_unique<Unit>();
+        desc.user = unit.get();
+        if ((r = sl_ninja_bindings_bind(s.table, &desc, &binding)) != SL_OK)
+            refused = sl_result_string(r);
+        else {
+            unit->hash = hash;
+            unit->image = image;
+            unit->models.push_back(model);
+            unit->refs = 1;
+            sl_ninja_model_counts c{};
+            c.struct_size = sizeof c;
+            if (sl_ninja_model_get_counts(model, &c) == SL_OK) {
+                unit->sections = c.sections;
+                unit->vertices = c.vertices;
+            }
+            ++s.counts.class_bindings[unit->cls];
+            s.units.emplace(hash, std::move(unit));
+            for (const sl_ninja_binding_node& n : bound)
+                s.compiled.insert(static_cast<uintptr_t>(n.model));
+            s.plists.clear();
+        }
+    }
+    if (refused != nullptr) {
+        sl_ninja_model_release(model);
+        ++s.counts.host_failures;
+        if (logged)
+            SL_WARN("preburst.models",
+                    "the chunk %s at +0x%" PRIx64 " of a loaded image cannot be compiled from the "
+                    "host's memory under the %s walk: %s; it draws nothing",
+                    walk == SL_NINJA_COMPILE_MODEL ? "model" : "tree", offset, walk_name(walk), refused);
+        return nullptr;
+    }
+    ++s.counts.host_compiles;
+    if (logged)
+        SL_INFO("preburst.models",
+                "the chunk %s at +0x%" PRIx64 " of a loaded image, which no load binds, compiled "
+                "from the host's memory at its first draw under the %s walk: %u nodes, %016" PRIx64,
+                walk == SL_NINJA_COMPILE_MODEL ? "model" : "tree", offset, walk_name(walk), count, hash);
+    return binding;
 }
 
 extern "C" void preburst_models_get_counts(preburst_models_counts* out) {
@@ -968,6 +1123,8 @@ extern "C" void preburst_models_print(void) {
                 c.shape_blends, c.shape_unbound, c.shapes, c.shape_morphs, c.shape_reused, c.shape_failures,
                 c.shape_held, c.shape_unmatched_nodes, c.shape_spread_vertices, c.shape_weight_changes,
                 c.shape_unmatched_models, c.shape_shared);
+    std::printf("preburst_models: host_tries %" PRIu64 " host_compiles %" PRIu64 " host_failures %" PRIu64 "\n",
+                c.host_tries, c.host_compiles, c.host_failures);
     for (int r = 0; r < PREBURST_RELOCATORS; ++r) {
         const preburst_models_relocator_counts& k = c.relocators[r];
         std::printf("preburst_models: %s files %" PRIu64 " found %" PRIu64 " empty %" PRIu64 " trees %" PRIu64

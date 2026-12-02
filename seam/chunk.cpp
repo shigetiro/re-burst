@@ -22,6 +22,12 @@
 // unbound. Each chunk draw takes the game's lights, channel colors and fog as GX holds them when it closes, and its
 // binding's class (seam/lights.c, seam/models.cpp; step 17f). The game's thread, one draw at a time.
 //
+// A leaf whose model the open draw's tree does not hold, or a leaf of a tree nothing bound, draws its model alone by
+// the model's own binding (SL_NINJA_COMPILE_MODEL, which the import makes for every model body), as a draw opened and
+// closed over the open one: the game's walk reaches models its tree's bytes do not, where it changed the tree as it
+// runs (clear_chain_flags hangs one tree under another's leaves, NodeChainFlags.cpp) or a walk begins at a tree it did
+// not load whole. Only a model no load bound, in the host's memory or a unit the import missed, counts as unbound.
+//
 // The Ginja draws (step 17e; preburst_seam.h, The Ginja draws) are the block at the end, on the same stack, ids, kit
 // draw and counts: their leaves are Ginja's queue and draw_ginja_model_lists, their close is their entry point's, and
 // a queued node is drawn in the state of the queue's draw, at its tenth or its flush, as on the console. Each takes
@@ -284,6 +290,20 @@ void record(Open& o) {
     }
 }
 
+// Draws a leaf's model alone, by its own binding, at the leaf's matrix: a draw opened, its one leaf, and closed. The
+// chunk leaf's answer (0 where the game's path draws it), or -1 and false where nothing bound the model alone or its
+// binding does not hold it, which the caller counts as unbound.
+int chunk_alone(const void* model, const sl_mat34& m, const preburst_chunk_state* state);
+bool ginja_alone(const void* model, const float matrix[3][4], const preburst_ginja_state* state);
+
+const sl_ninja_binding* alone_binding(const void* model) {
+    const sl_ninja_binding* binding = preburst_models_find(model, SL_NINJA_COMPILE_MODEL);
+    uint32_t first = 0;
+    if (binding == nullptr || sl_ninja_binding_find_node(binding, reinterpret_cast<uintptr_t>(model), &first) == 0)
+        return nullptr;
+    return binding;
+}
+
 } // namespace
 
 extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4]) {
@@ -313,6 +333,8 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
                               : walk == PREBURST_CHUNK_MODEL ? SL_NINJA_COMPILE_MODEL
                                                              : 0u;
     o.binding = preburst_models_find(root, kit_walk);
+    if (o.binding == nullptr) // a tree of the game's code, no load's: compiled at its first draw
+        o.binding = preburst_models_compile_host(root, kit_walk);
     if (o.binding == nullptr) {
         o.kind = kind_unbound;
         counts.unbound_trees++;
@@ -344,28 +366,21 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
     // where the game's leaf would read address 0: no node has it, and nothing is drawn.
     if (model == nullptr)
         return 1;
-    if (depth == 0) {
-        // No entry point opened a draw: the game's leaf runs outside its walks, which no caller does.
+    // No entry point opened a draw (the game's leaf outside its walks, which no caller does), or a chunk leaf in a
+    // Ginja draw's walk: the model is drawn alone.
+    if (depth == 0 || stack[depth - 1].ginja) {
+        const int drawn = chunk_alone(model, to_mat(matrix), state);
+        if (drawn >= 0)
+            return drawn;
         preburst_models_unbound(model, 0);
         counts.unbound_draws++;
         return 1;
     }
     Open& o = stack[depth - 1];
-    if (o.ginja) {
-        // A chunk leaf in a Ginja draw's walk, outside a chunk entry point: no chunk draw is open to take it.
-        preburst_models_unbound(model, 0);
-        counts.unbound_draws++;
-        return 1;
-    }
     counts.leaves++;
     if (o.kind == PREBURST_CHUNK_SHAPE) {
         counts.shape_draws++;
         return 0;
-    }
-    if (o.kind == kind_unbound) {
-        preburst_models_unbound(model, 0);
-        counts.unbound_draws++;
-        return 1;
     }
     if (o.kind == kind_written) {
         counts.written_draws++;
@@ -396,9 +411,15 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
             ++*cache_index;
         }
     }
+    // A model its tree does not hold, or any model of a tree nothing bound, is drawn alone; the draw that opens over
+    // this one may move the stack, so o is not used after it.
     uint32_t first = 0;
-    const uint32_t found = sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
+    const uint32_t found =
+        o.kind == kind_unbound ? 0u : sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
     if (found == 0) {
+        const int drawn = chunk_alone(model, m, state);
+        if (drawn >= 0)
+            return drawn;
         preburst_models_unbound(model, 0);
         counts.unbound_draws++;
         return 1;
@@ -464,6 +485,20 @@ extern "C" void preburst_chunk_close(void) {
         counts.gx_calls += preburst_gx_calls() - o.gx_at_open;
     --depth;
 }
+
+namespace {
+
+int chunk_alone(const void* model, const sl_mat34& m, const preburst_chunk_state* state) {
+    if (alone_binding(model) == nullptr)
+        return -1;
+    // The pose the leaf's cache gave, already taken: the leaf of the draw alone has no cache.
+    preburst_chunk_open(model, PREBURST_CHUNK_MODEL, m.m);
+    const int drawn = preburst_chunk_leaf(model, m.m, state, 0, nullptr);
+    preburst_chunk_close();
+    return drawn;
+}
+
+} // namespace
 
 extern "C" void preburst_chunk_frame_end(void) {
     const HostScope scope;
@@ -957,27 +992,26 @@ extern "C" void preburst_ginja_leaf(const void* model, const float matrix[3][4],
     // A node with no model is not drawn by the walks; the queue's NULL would read address 0: nothing is drawn.
     if (model == nullptr)
         return;
-    if (depth == 0 || !stack[depth - 1].ginja) {
-        // A Ginja leaf outside a Ginja entry point's walk: no draw is open to take it.
-        preburst_models_unbound(model, 1);
-        counts.ginja_unbound_draws++;
+    // A Ginja leaf outside a Ginja entry point's walk, a model its tree does not hold, or any model of a tree nothing
+    // bound, is drawn alone, at once; the draw that opens over the open one may move the stack, so o is not used after.
+    const bool open = depth > 0 && stack[depth - 1].ginja;
+    uint32_t first = 0;
+    uint32_t found = 0;
+    if (open) {
+        const Open& o = stack[depth - 1];
+        counts.ginja_leaves++;
+        counts.ginja_queued += queued != 0;
+        if (o.kind != kind_unbound)
+            found = sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
+    }
+    if (found == 0) {
+        if (!ginja_alone(model, matrix, state)) {
+            preburst_models_unbound(model, 1);
+            counts.ginja_unbound_draws++;
+        }
         return;
     }
     Open& o = stack[depth - 1];
-    counts.ginja_leaves++;
-    counts.ginja_queued += queued != 0;
-    if (o.kind == kind_unbound) {
-        preburst_models_unbound(model, 1);
-        counts.ginja_unbound_draws++;
-        return;
-    }
-    uint32_t first = 0;
-    const uint32_t found = sl_ninja_binding_find_node(o.binding, reinterpret_cast<uintptr_t>(model), &first);
-    if (found == 0) {
-        preburst_models_unbound(model, 1);
-        counts.ginja_unbound_draws++;
-        return;
-    }
     // The first of the model's nodes not drawn yet at or after the last drawn, else the first not drawn.
     uint32_t index = UINT32_MAX, earlier = UINT32_MAX;
     for (uint32_t n = first; n < first + found; ++n) {
@@ -1028,3 +1062,16 @@ extern "C" void preburst_ginja_close(void) {
         counts.ginja_gx_calls += preburst_gx_calls() - o.gx_at_open;
     --depth;
 }
+
+namespace {
+
+bool ginja_alone(const void* model, const float matrix[3][4], const preburst_ginja_state* state) {
+    if (alone_binding(model) == nullptr)
+        return false;
+    preburst_ginja_open(model, PREBURST_CHUNK_MODEL, matrix);
+    preburst_ginja_leaf(model, matrix, state, 0);
+    preburst_ginja_close();
+    return true;
+}
+
+} // namespace

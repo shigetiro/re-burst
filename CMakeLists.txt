@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 425397a6f17215e7a40030ac3cafc4697327429c
+    GIT_TAG 36605084ce8ad6ef674edfc81cd911e6e3e3af6f
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -115,7 +115,7 @@ add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/tex
             seam/chunk.cpp
             seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c seam/distance.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
-                      sonar::fmt_gx preburst_model_store)
+                      sonar::fmt_gx preburst_model_store ${CMAKE_DL_LIBS})
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(PREBURST_GAME_UNITS ${PREBURST_PORT_UNITS})
@@ -142,7 +142,7 @@ add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
-target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core)
+target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
 # mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
@@ -620,7 +620,7 @@ foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
-                       shape_blend written_values swap)
+                       shape_blend written_values swap code_tree)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
 foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids_stable lights_fog radar_view

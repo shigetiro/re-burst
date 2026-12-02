@@ -672,6 +672,10 @@ typedef struct preburst_models_counts {
     uint64_t shape_unmatched_models; // blended models no node of the tree's binding has
     uint64_t shape_shared; // blended models another binding binds too: drawn alone, the game's path; in another tree,
                            // unblended
+    // The chunk trees and models of the host's memory drawn with no binding (preburst_models_compile_host).
+    uint64_t host_tries;    // roots and walks tried, each once
+    uint64_t host_compiles; // of them, those in a loaded image's data compiled and bound: each logged
+    uint64_t host_failures; // and those whose compile or bind failed: each logged
 } preburst_models_counts;
 void preburst_models_get_counts(preburst_models_counts* out);
 // Prints the counts as "preburst_models:" lines on stdout, each relocator's, and lists the misses by name and hash and

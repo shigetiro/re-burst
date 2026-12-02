@@ -115,7 +115,16 @@ sl_view preburst_view_draw(const sl_mat34** view);
 // The binding of the tree at root under the kit's walk (0, SL_NINJA_COMPILE_MOTION or SL_NINJA_COMPILE_MODEL), or
 // NULL. A search of the table, without the lock. The game's thread.
 const sl_ninja_binding* preburst_models_find(const void* root, uint32_t walk);
-// The binding's owner for its draws' ids (sl_id_make): the same in every run for a root in the console's memory.
+// A chunk tree or model the game's code defines in its own data, at root in a loaded image's data in the host's memory,
+// which no load binds (the NJS_OBJECT debug_cylinder_object points at, the executable's), compiled once at its first
+// draw under walk (0, SL_NINJA_COMPILE_MOTION or SL_NINJA_COMPILE_MODEL) from the host structures
+// (sl_ninja_compile_chunk_host) and bound at root for the run: the binding, or NULL. A root and walk is tried once, and
+// each compiled or failed is logged and counted (host_compiles, host_failures). A root in the console's memory, or on
+// the host's stack or heap, whose bytes may change under the same address, is never compiled here: NULL. The game's
+// thread, as the draws.
+const sl_ninja_binding* preburst_models_compile_host(const void* root, uint32_t walk);
+// The binding's owner for its draws' ids (sl_id_make): the same in every run for a root in the console's memory or
+// in a loaded image's data.
 uint64_t preburst_models_owner(const sl_ninja_binding* binding);
 // Binds a model the caller compiled, under the unit hash `hash`, as a load's bind does: for the tests, whose trees no
 // relocator loads. 1, or 0 when the bind fails.

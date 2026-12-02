@@ -314,8 +314,17 @@ The seams the adapter's run reaches, through overrides:
   game's writes into a model, below). What the kit does not draw yet takes the game's own path, on GX's stubs,
   counted: a shape motion's draw, the jellyfish's, the slimes' and Vol Opt's door's, whose keys the import lays out
   for the game's own sampler (The importer, below); a blended tree whose walk has no morph; and a blended model drawn
-  alone. A tree nothing bound draws nothing, and each of its leaves counts as unbound. The objects' shadow pass
-  (`render_shadows`)
+  alone. A walk begun at a node inside a bound tree (a lid's light node, `TOCapsuleLabo::render`) draws that tree's
+  binding from the node, found by any of its nodes (sonarlib's `sl_ninja_bindings_find_inner`). A leaf whose model the
+  open tree does not hold (a tree the game hung another under, `clear_chain_flags`), and each leaf of a tree no load
+  bound (a copy of a tree's nodes, the De Rol Le's tentacle), draws its model alone by the model's own binding, which
+  the import compiles for every model body, at the leaf's node, as a draw opened over the open one. A chunk tree of
+  the game's code, which the host build keeps in the executable's data where no load binds it
+  (`debug_cylinder_object`, the rope's colliders' `debug_chunk_b_object`), is compiled from its host structures once,
+  at its first draw, and bound at its root for the run (`preburst_models_compile_host`, sonarlib's
+  `sl_ninja_compile_chunk_host`): each is logged and counted (`host_compiles` in `--models-report`), and a tree on the
+  host's stack or heap is not compiled. Only a model nothing bound draws nothing, and counts as unbound. The objects'
+  shadow pass (`render_shadows`)
   draws its trees a second time, each with an id of its own, in the shadow pass's views (The game's shadow pass,
   below). Each takes the game's lights and fog when it closes (The lights and the fog, above). A run of leaves also
   takes GX's culling and stage 0's swap as the screen's seam holds them when its leaves are drawn (a queued Ginja

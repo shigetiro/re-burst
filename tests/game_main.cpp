@@ -22,13 +22,14 @@
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
 // view_shadow_map and view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp):
 // chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_object_owners,
-// chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values and chunk_swap (preburst_chunk_*); the Ginja draws
-// (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask,
-// ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap (preburst_ginja_*); the
-// lights and the fog the draws on the kits take (tests/game_lights.cpp): light_world_space, light_object_owners,
-// light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips (tests/game_strip.cpp): strip_families,
-// strip_two_stages, strip_swap, strip_ids_stable and strip_hash (preburst_strip_*); and the draw distance's seam on
-// the game's tests of the screen's edges (tests/game_distance.cpp): distance_edges (preburst_distance_edges).
+// chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*);
+// the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
+// ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap
+// (preburst_ginja_*); the lights and the fog the draws on the kits take (tests/game_lights.cpp): light_world_space,
+// light_object_owners, light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips
+// (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
+// (preburst_strip_*); and the draw distance's seam on the game's tests of the screen's edges (tests/game_distance.cpp):
+// distance_edges (preburst_distance_edges).
 #include "types.h"
 
 #include <cstdio>
@@ -75,6 +76,7 @@ int preburst_check_chunk_no_cpu_vertices();
 int preburst_check_chunk_shape_blend();
 int preburst_check_chunk_written_values();
 int preburst_check_chunk_swap();
+int preburst_check_chunk_code_tree();
 int preburst_check_ginja_queue_one_call();
 int preburst_check_ginja_texture_matrix4();
 int preburst_check_ginja_post_stages();
@@ -150,6 +152,7 @@ int main(int argc, char** argv) {
         {"chunk_shape_blend", preburst_check_chunk_shape_blend},
         {"chunk_written_values", preburst_check_chunk_written_values},
         {"chunk_swap", preburst_check_chunk_swap},
+        {"chunk_code_tree", preburst_check_chunk_code_tree},
         {"ginja_queue_one_call", preburst_check_ginja_queue_one_call},
         {"ginja_texture_matrix4", preburst_check_ginja_texture_matrix4},
         {"ginja_post_stages", preburst_check_ginja_post_stages},
