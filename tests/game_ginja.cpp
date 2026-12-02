@@ -723,11 +723,14 @@ int preburst_check_ginja_texture_matrix4() {
     return finish("ginja_texture_matrix4", {&t});
 }
 
-// The receivers' extra stage, as render_projected_shadow_receiver hands it to the seams: under the render flag 0x80000
+// GX's TEV the game set on the TEV seams, as the receivers and the refractions set it: under the render flag 0x80000
 // with the post counts at 1 and 1, each record draws one stage and one generator more, the stage DECAL of map 1's
-// texture by coordinates 1 and the generator the positions through texture matrix 0, as GXLoadTexMtxImm loaded it.
-// The game's draws that set their stages on GX's stubs, which hand the seams none, and those after
-// preburst_ginja_post_clear draw their records alone, counted so.
+// texture by coordinates 1 and the generator the positions through texture matrix 0, as GXLoadTexMtxImm loaded it; with
+// no stage set, the records alone, counted so; with the counts at 0 again, as apply_single_screen_state sets them, the
+// records alone, not counted. With an indirect stage and stage 1's use of it, as setup_indirect_tev_ordinary sets them,
+// the added stage's coordinates are offset by its lookup of map 5, until GXSetTevDirect's.
+alignas(32) uint8_t ginja_lookup[64 * 64];
+
 int preburst_check_ginja_post_stages() {
     if (!start(true))
         return 1;
@@ -746,7 +749,7 @@ int preburst_check_ginja_post_stages() {
         set_ginja_post_tev_stage_count(1);
         set_ginja_post_texgen_count(1);
 
-        // Counts and no stages held: the record alone.
+        // Counts and no stage set: the record alone.
         preburst_chunk_counts before = counts();
         draw_ginja_object(t.root());
         preburst_chunk_counts after = counts();
@@ -759,9 +762,9 @@ int preburst_check_ginja_post_stages() {
         CHECK(c != nullptr && c->draw_count == 1 && c->draws[0].combiner.stage_count == 1);
         sl_capture_destroy(c);
 
-        // The receiver's stage and generator held: one stage more, sampling map 1 by the positions through matrix 0.
-        preburst_ginja_post_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
-        preburst_ginja_post_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
+        // The receiver's stage and generator set: one stage more, sampling map 1 by the positions through matrix 0.
+        preburst_draw_tev_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
+        preburst_draw_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
         before = counts();
         draw_ginja_object(t.root());
         after = counts();
@@ -778,6 +781,7 @@ int preburst_check_ginja_post_stages() {
                 const sl_capture_draw& d = c->draws[0];
                 CHECK(d.combiner.stage_count == 2);
                 CHECK(d.texture_count >= 2);
+                CHECK(d.combiner.indirect_count == 0);
             }
             // The triangle's corners (0, 0), (1, 0) and (0, 1) moved by (0.5, 0.25).
             uint32_t seen = 0;
@@ -796,19 +800,55 @@ int preburst_check_ginja_post_stages() {
             sl_capture_destroy(c);
         }
 
-        // Cleared, as apply_single_screen_state clears them: the record alone again.
-        preburst_ginja_post_clear();
+        // The refraction's lookup: stage 1's coordinates offset by map 5's texels through matrix 0.
+        preburst_draw_indirect_stages(1);
+        preburst_draw_indirect(GX_INDTEXSTAGE0, GX_TEXCOORD0, GX_TEXMAP5, GX_ITS_1, GX_ITS_1);
+        preburst_draw_tev_indirect(GX_TEVSTAGE1, GX_INDTEXSTAGE0, GX_ITF_8, GX_ITB_NONE, GX_ITM_0, GX_ITW_OFF,
+                                   GX_ITW_OFF, GX_FALSE, GX_FALSE, GX_ITBA_OFF);
+        const float half[2][3] = {{0.5f, 0, 0}, {0, 0.5f, 0}};
+        preburst_draw_indirect_matrix(GX_ITM_0, half, -2);
+        preburst_draw_texture(GX_TEXMAP5, ginja_lookup, 64, 64, GX_TF_I8, GX_REPEAT, GX_REPEAT, 0, -1);
         before = counts();
         draw_ginja_object(t.root());
         after = counts();
-        CHECK(D(ginja_extra_stages) == 1);
-        CHECK(D(ginja_extra_drawn) == 0);
+        CHECK(D(ginja_extra_drawn) == 1);
+        CHECK(D(ginja_missing_textures) == 0);
         CHECK(end_frame() == 1);
-        sl_capture_destroy(sl_capture_take());
+        c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count == 1);
+        if (c != nullptr && c->draw_count == 1) {
+            const sl_combiner_desc& cd = c->draws[0].combiner;
+            CHECK(cd.stage_count == 2 && cd.indirect_count == 1);
+            CHECK(cd.indirect_count == 1 && cd.stages[1].indirect.matrix == SL_ITM_0 &&
+                  cd.stages[0].indirect.matrix == SL_ITM_OFF);
+            CHECK(c->draws[0].params.ind_scale_exp[0] == -2);
+        }
+        sl_capture_destroy(c);
+
+        // GXSetTevDirect's and no indirect stage: no lookup.
+        preburst_draw_tev_direct(GX_TEVSTAGE1);
+        preburst_draw_indirect_stages(0);
+        draw_ginja_object(t.root());
+        CHECK(end_frame() == 1);
+        c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count == 1 && c->draws[0].combiner.indirect_count == 0);
+        sl_capture_destroy(c);
+
+        // The counts at 0 and the flag off, as apply_single_screen_state sets them: the record alone again, the stage
+        // still set as GX holds it.
         model_render_flags = 0;
         set_ginja_post_tev_stage_count(0);
         set_ginja_post_texgen_count(0);
-        std::printf("preburst_ginja_post_stages: the receiver's stage drawn with its record, and alone without it\n");
+        before = counts();
+        draw_ginja_object(t.root());
+        after = counts();
+        CHECK(D(ginja_extra_stages) == 0);
+        CHECK(D(ginja_extra_drawn) == 0);
+        CHECK(end_frame() == 1);
+        c = sl_capture_take();
+        CHECK(c != nullptr && c->draw_count == 1 && c->draws[0].combiner.stage_count == 1);
+        sl_capture_destroy(c);
+        std::printf("preburst_ginja_post_stages: GX's stages and lookup drawn with the records, and alone without\n");
     }
     return finish("ginja_post_stages", {&t});
 }

@@ -140,24 +140,18 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
 
 // --- GX's TEV past the state's one stage (step 17j) ---------------------------------------------------------------
 
-// The TEV the game set for its 3D strips past the state's one stage: GXInit's counts, one stage, one generator and no
-// indirect stage, until the game sets them; the stages, generators, indirect stages and the stages' uses of them the
-// game set, each by its bit, held as GX holds its registers; and the indirect matrices. Stage 0 is the state's from
-// each one-stage setup on (preburst_draw_textured), which sets stage 0's order and op.
-static struct {
-    uint8_t stage_count, texgen_count, indirect_count;
-    uint32_t stages_set, texgens_set, uses_set;
-    sl_ninja_ginja_stage stages[16];
-    sl_ninja_ginja_texgen texgens[8];
-    sl_ninja_indirect_stage indirects[4];
-    sl_ninja_tev_indirect uses[16];
-    float matrices[3][2][3];
-    int8_t exps[3];
-} tev = {.stage_count = 1, .texgen_count = 1};
+// The TEV the game set (preburst_tev), for its 3D strips past the state's one stage and for the Ginja draws: GXInit's
+// counts, one stage, one generator and no indirect stage, until the game sets them. Stage 0 is the state's from each
+// one-stage setup on (preburst_draw_textured), which sets stage 0's order and op.
+static preburst_tev tev = {.stage_count = 1, .texgen_count = 1};
+
+const preburst_tev* preburst_draw_tev(void) { return &tev; }
 
 // The game's one-stage setups (set_tev_stage_mode(1), set_tev_passclr) set one TEV stage on the console.
 void preburst_draw_textured(int32_t on) {
     textured = on != 0;
+    if (tev.stage_count != 1 || (tev.stages_set & 1u) != 0)
+        tev.generation++;
     tev.stage_count = 1;
     tev.stages_set &= ~1u;
 }
@@ -167,6 +161,7 @@ void preburst_draw_tev_counts(int32_t stages, int32_t texgens) {
         tev.stage_count = (uint8_t)stages;
     if (texgens >= 0 && texgens <= 8)
         tev.texgen_count = (uint8_t)texgens;
+    tev.generation++;
 }
 
 void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode) {
@@ -180,6 +175,7 @@ void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32
         .mode = (uint8_t)mode,
     };
     tev.stages_set |= 1u << stage;
+    tev.generation++;
 }
 
 void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix) {
@@ -189,11 +185,14 @@ void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, in
     tev.texgens[texcoord] =
         (sl_ninja_ginja_texgen){(uint8_t)texcoord, (uint8_t)function, (uint8_t)source, (uint8_t)matrix};
     tev.texgens_set |= 1u << texcoord;
+    tev.generation++;
 }
 
 void preburst_draw_indirect_stages(int32_t count) {
-    if (count >= 0 && count <= 4)
+    if (count >= 0 && count <= 4 && tev.indirect_count != (uint8_t)count) {
         tev.indirect_count = (uint8_t)count;
+        tev.generation++;
+    }
 }
 
 void preburst_draw_indirect(int32_t ind_stage, int32_t texcoord, int32_t map, int32_t scale_s, int32_t scale_t) {
@@ -204,6 +203,7 @@ void preburst_draw_indirect(int32_t ind_stage, int32_t texcoord, int32_t map, in
                                                          .texture_map = (uint8_t)map,
                                                          .scale_s = (uint8_t)scale_s,
                                                          .scale_t = (uint8_t)scale_t};
+    tev.generation++;
 }
 
 void preburst_draw_tev_indirect(int32_t stage, int32_t ind_stage, int32_t format, int32_t bias, int32_t matrix,
@@ -228,6 +228,7 @@ void preburst_draw_tev_indirect(int32_t stage, int32_t ind_stage, int32_t format
         tev.uses_set &= ~(1u << stage);
     else
         tev.uses_set |= 1u << stage;
+    tev.generation++;
 }
 
 void preburst_draw_tev_direct(int32_t stage) { preburst_draw_tev_indirect(stage, 0, 0, 0, 0, 0, 0, 0, 0, 0); }
@@ -237,6 +238,7 @@ void preburst_draw_indirect_matrix(int32_t matrix, const float m[2][3], int32_t 
         return;
     memcpy(tev.matrices[matrix - 1], m, sizeof tev.matrices[0]);
     tev.exps[matrix - 1] = (int8_t)exp;
+    tev.generation++;
 }
 
 // Whether the next draw reads TEV past the state's one stage: a second stage, or the first's use of an indirect stage.

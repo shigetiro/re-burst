@@ -1,8 +1,9 @@
 // sonar-override: psov3 .text:0x80083914 seam
 // A receiver of the shadow map: the game's lines, its texture matrix 0 loaded as the game loads it, and its extra
 // stage (the shadow map on map 1 in DECAL over the model's colour, by texcoord 1 from the positions through texture
-// matrix 0) handed to the Ginja draws' seam (seam/chunk.cpp), which gives it to the kit with the receiver's draws.
-// Nothing retires it: it is the receivers' seam.
+// matrix 0): GXSetTevOrder, GXSetTevOp and GXSetTexCoordGen2 go to the TEV seams (preburst_draw_tev_stage,
+// preburst_draw_texgen), which the Ginja draws read under the render flag 0x80000 (seam/chunk.cpp). Nothing retires
+// it: it is the receivers' seam.
 #include "preburst_seam.h"
 
 void render_projected_shadow_receiver(const f32 *pos, const s32 *ang) {
@@ -23,8 +24,8 @@ void render_projected_shadow_receiver(const f32 *pos, const s32 *ang) {
         load_current_tex_matrix(0);
         pop_matrix();
         load_current_pos_matrix(0);
-        preburst_ginja_post_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
-        preburst_ginja_post_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
+        preburst_draw_tev_stage(GX_TEVSTAGE1, GX_TEXCOORD1, GX_TEXMAP1, GX_COLOR0A0, GX_DECAL);
+        preburst_draw_texgen(GX_TEXCOORD1, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
         model_render_flags |= 0x80000;
         set_ginja_post_tev_stage_count(1);
         set_ginja_post_texgen_count(1);

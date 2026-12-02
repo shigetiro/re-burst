@@ -210,11 +210,14 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
 // vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it.
 void preburst_draw_textured(int32_t textured);
-// GX's TEV past that one stage, which the game's 3D strips are drawn through (seam/strip.cpp; step 17j): the telepipe's
-// and the refractions' second stage, which samples the scene's capture (preburst_view_capture) through a projected
-// matrix, its coordinates offset by an indirect lookup. Each call takes its GX call's arguments, in GX's values, and is
-// held as GX holds its registers: a stage, generator or use set once is read by every draw of enough stages after it.
-// A call with an argument out of GX's range changes nothing. Stage 0 is the one stage above, which
+// GX's TEV past that one stage, which the game's 3D strips (seam/strip.cpp; step 17j) and its Ginja draws
+// (seam/chunk.cpp) are drawn through: the telepipe's and the refractions' second stage, which samples the scene's
+// capture (preburst_view_capture) through a projected matrix, its coordinates offset by an indirect lookup, and the
+// shadow receivers' and the floor reflection's. Each call takes its GX call's arguments, in GX's values, and is held as
+// GX holds its registers: a stage, generator or use set once is read by every draw of enough stages after it. A Ginja
+// draw reads the stages and generators under the render flag 0x80000 with Ginja's post counts, after each record's,
+// and the uses of the indirect stages by its records' stages, each as they stand when the console would draw it. A
+// call with an argument out of GX's range changes nothing. Stage 0 is the one stage above, which
 // preburst_draw_textured sets again. The screen's 2D reads none of it. GXSetNumTevStages' and GXSetNumTexGens' counts,
 // 1 and 1 until set.
 void preburst_draw_tev_counts(int32_t stages, int32_t texgens);
@@ -792,7 +795,7 @@ typedef struct preburst_chunk_counts {
     uint64_t ginja_passed_over;     // the sections their lists' blend and depth mode passed over
     uint64_t ginja_missing_textures;
     uint64_t ginja_extra_stages; // sections drawn without the stages the game adds after their records'
-    uint64_t ginja_extra_drawn;  // sections drawn with them (preburst_ginja_post_stage)
+    uint64_t ginja_extra_drawn;  // sections drawn with them (preburst_draw_tev_stage)
     uint64_t ginja_logic_blends;
     uint64_t ginja_hidden_nodes; // the nodes of bound Ginja draws not drawn
     uint64_t ginja_gx_calls;     // GX stubs called inside bound Ginja draws (preburst_gx_calls)
@@ -856,18 +859,6 @@ void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4
 // last, or of preburst_ginja_flush, as the console's queue draws it.
 void preburst_ginja_leaf(const void* model, const float matrix[3][4], const preburst_ginja_state* state,
                          int32_t queued);
-// The TEV stage the game adds after each Ginja record's under the render flag 0x80000 and Ginja's post counts
-// (set_ginja_post_tev_stage_count), as GXSetTevOrder and GXSetTevOp set it: stage, texture coordinate, texture map,
-// channel and mode as GX numbers them (sl_ninja_ginja_stage, sl_ninja_tev_mode). It is held, its texture the one its
-// map holds at the draw, until preburst_ginja_post_clear or the frame's end, and drawn by the runs whose leaves carry
-// post counts (preburst_ginja_state). A site that sets the stages on GX's stubs instead draws its records alone, as
-// before. The game's thread.
-void preburst_ginja_post_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode);
-// The texture generator the game adds with them, as GXSetTexCoordGen2 sets it: coordinate, function, source and
-// matrix as GX numbers them (sl_ninja_ginja_texgen), held as the stages are. The game's thread.
-void preburst_ginja_post_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix);
-// The held stages and generators are dropped, as the game sets its post counts back to 0. The game's thread.
-void preburst_ginja_post_clear(void);
 // flush_model_draw_queue's draw of the queue in the game's state: the nodes queued since the tenth are drawn in it.
 // Outside a Ginja entry point's walk it does nothing, as nothing is queued there.
 void preburst_ginja_flush(const preburst_ginja_state* state);

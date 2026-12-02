@@ -317,21 +317,25 @@ The seams the adapter's run reaches, through overrides:
   a light above the camera into the EFB's top left square of 256 pixels (`begin_shadow_map_pass`), copies them to its
   shadow map as IA4, clearing what it copied (`end_shadow_map_pass`), and projects the map onto the receivers, the
   scene's sections of flag 0x10, the shadowed objects' nodes and the first boss's floor, by an extra TEV stage after
-  their records' (`render_projected_shadow_receiver` to `TScene::apply_single_screen_state`). Their overrides are seams
-  with the game's lines: the pass's viewport, scissor and frustum go to the draws' state, and the light's view to
+  their records' (`render_projected_shadow_receiver` to `TScene::apply_single_screen_state`). The pass's overrides are
+  seams with the game's lines: the pass's viewport, scissor and frustum go to the draws' state, and the light's view to
   `preburst_view_shadow_begin`, which opens a view clearing the square to the copy clear and gives the casters' draws
   views in the light's view, all marked `SL_VIEW_SHADOW_MAP` and laid out against the frame's pixels;
   `preburst_view_shadow_end` copies the pass's last view to the shadow map's copy target
   (`preburst_texture_copy_target`), RA4 with the copy's clear, and the maps bound to the map's texels sample the
   target from then on. The receiver's stage, DECAL of map 1 by coordinates 1, the positions through texture matrix 0,
-  goes to `preburst_ginja_post_stage` and `preburst_ginja_post_texgen`, which hold it for the Ginja draws under the
-  render flag 0x80000 until `preburst_ginja_post_clear`; the kit draws it after each record's stages
-  (`SL_NINJA_DRAW_EXTRA_STAGES`). The game's other users of Ginja's post counts set their stages on GX's stubs, hand
-  the seams none, and are drawn without them, counted, as before. With `sonar.video.shadows` on, core hides the
+  goes to the TEV seams (`preburst_draw_tev_stage`, `preburst_draw_texgen`), whose state is GX's one TEV state for the
+  screen's strips and the Ginja draws alike (seam/screen.c, `preburst_draw_tev`); the receiver's end is the game's own
+  `TScene::apply_single_screen_state`, which ends the counts and the flag and leaves the stage set, as GX does. A
+  Ginja run takes the state as it stands when the console draws it (`ginja_assign`): under the render flag 0x80000
+  and Ginja's post counts, the stages and generators the counts add, which the kit draws after each record's
+  (`SL_NINJA_DRAW_EXTRA_STAGES`), and while indirect stages are set, those and the stages' uses of them, which offset
+  the records' coordinates (the desc's `indirects`). With `sonar.video.shadows` on, core hides the
   pass's draws (class `SL_DRAW_CLASS_BLOB_SHADOW`, reason `shadow_map`), so the copy holds the clear and the
   receivers show nothing of the game's own shadow under core's. A run's end prints the passes and their copies on its
   `preburst_view:` line (`shadow_passes`, `shadow_copies`), and `--models-report` the Ginja sections drawn with the
-  stage (`extra_drawn`). `preburst_view_shadow_map` and `preburst_ginja_post_stages` check them on the null sink.
+  stage (`extra_drawn`). `preburst_view_shadow_map` and `preburst_ginja_post_stages` check them on the null sink,
+  the latter with an indirect stage held over a record.
   `--models-report` prints the counts as a `preburst_chunk:` line: the trees, the nodes drawn, the kit's calls and
   sections, the draws unbound and those left to the game's path (`written_draws`), the vertices the kit summed on the
   CPU, the blended trees drawn by their morph and those on the game's path (`shaped`, `shape_misses`), and the kit's
@@ -432,6 +436,17 @@ The seams the adapter's run reaches, through overrides:
   (`preburst_draw_texels_changed`). A run's end prints the strips drawn so on its `preburst_strip:` line (`tev`) and
   the captures and their copies on its `preburst_view:` line (`captures`, `capture_copies`).
   `preburst_strip_two_stages` draws the telepipe's strip on the null sink.
+- **The water and the floor reflection**, `seam/chunk.cpp`, `seam/screen.c` and `seam/view.c`. The game's water is
+  Ginja draws under the TEV state the refractions set: the rivers' and the seabed's sections of flag 0x200 are drawn
+  under `setup_indirect_tev_ordinary`'s indirect stage, and the 0x400 sections' models
+  (`TIndirectEffectDrawTask::render`) and the ripple rings (`setup_particle_tev`) add a stage that reads the scene's
+  capture at map 2 or 1. A Ginja run takes that state as it stands at its draw (The game's shadow pass, above), so
+  the kit draws the warp and the capture's stage as the console does; the rings drew black while the capture's stage
+  went to GX's stubs. The floor reflection (`TFloorReflection`, the areas whose floors mirror the scene) draws the
+  mirrored layers, copies them with a clear to its render target (`GinjaRenderTarget::copy_efb_to_texture`, to
+  `preburst_view_capture` with its clear), and the floors' setup (`setup_projection_texture`) blends the copy over
+  them by the same projection as the refractions'. Their overrides hand the stage and its generator to the TEV seams
+  and keep the game's lines.
 - **The game's objects**, `seam/objects.cpp`. The owners of the draws' ids, so that the presenter, which blends a draw
   between two ticks with the draw of the same id in the last, blends each of the game's objects with itself. The
   overrides of the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and
@@ -641,7 +656,7 @@ A conflict is left in `.sl_port/update/`. Resolve it there and run `./preburst u
 
 ### What the overrides are
 
-There are 316 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
+There are 326 overrides, and each is there because nothing else can do its job yet. `./preburst status` counts them by
 kind; by cause they are:
 
 | Overrides | Cause | What retires them |
@@ -649,7 +664,7 @@ kind; by cause they are:
 | 74 `seam` | The game's draws, their state and textures, the frame and its end's wait for the next tick (`present_frame_and_wait_vsync`), the camera's look-at and split tiles, the windows' anchors (`TWindowCtrlScreen::render`, `seam/windows.cpp`), the menus' rules and the loads' marks (step 2d-5: `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render` to the display's edges, `draw_loading_compass` to its bottom right corner, the particle tree over the scene in `run_frame` and `TMainTask::render_particle_effects`, and the quests' load and the cutscenes' bars stretched in `TAdLoadQuestCellGC::render_state` and `TCineCtrl::render`, whose bars' color word is built by value as well), `main` and two sound-bank hooks reach sonarlib, the five relocators bind the models compiled at import where the game loads them and the system heap's free unbinds them (`seam/models.cpp`, step 17c), the five chunk draws' entries, their model setup and end and their leaf draw the bound models on the Ninja kit (`seam/chunk.cpp`, step 17d), the UV scroll hands the models' seam its steps as values of the models whose list it is, which their draws give the kit, and neither reads nor writes the list (`scroll_chunk_plist_uvs`, step 17g), and the character maker's blend hands each tree's weights to a morph of its samples on the kit (`blend_creation_proportion_shapes`, step 17g), and the integrity check reads the importer's record of the player's disc instead of the converted files (`seam/integrity.c`, step 16b's E10) | Nothing: they are the port. Step 17 adds the rest of the game's GX callers |
 | 14 `seam` | The Ginja draws (step 17e, The Ginja draws above): the five entry points `draw_ginja_object`, `draw_ginja_model_with_motion`, `draw_ginja_model`, `draw_ginja_motion` and `draw_ginja_motion_link`; the leaves `queue_model_draw_matrix` and `draw_ginja_model_lists`, which keeps its return of 0 where the original falls off its end (a one-off before); the queue's `flush_model_draw_queue`; the draw's end `end_ginja_model_draw`; the walks' matrix loads `load_ginja_model_matrices`, `render_matrix_chain` and `render_model_tree`, left out; and the writes to a model `scroll_ginja_mesh_uvs` and `set_ginja_model_texture_slot`, which hand the models' seam the change as a value the draw gives the kit (step 17g) | Nothing: they are the draws' seams |
 | 5 `seam` | The game's 3D strips (step 17i, The game's 3D strips above): the four functions that write them with `GXBegin`, `emit_particle_strip_vertices`, `draw_untextured_trail_strip`, `draw_line_list` and `draw_tri_fan_3d`, and the camera's matrix they load, `load_camera_view_matrix` | Nothing: they are the draws' seams |
-| 11 `seam` | The telepipe and the refractions (step 17j, The telepipe and the refractions above): `TTelepipeMarker::render` and `TParticle::draw_particle_refraction_quad`, which set two TEV stages and two coordinates; `setup_particle_tev` and `setup_capture_blend_tev`, the second stage; `setup_indirect_tev_ordinary` and `setup_indirect_tev_alternate`, the indirect lookup, and `TEffIndirectSampler::disable_indirect_tev`, `reset_indirect_tev` and `disable_indirect_tev`, its end; `capture_viewport_texture`, the scene's capture; and `TEffIndirectCtrl::copy_and_flush_texture`, the indirect texture's writes | Nothing: they are the draws' seams |
+| 14 `seam` | The telepipe and the refractions (step 17j, The telepipe and the refractions above): `TTelepipeMarker::render` and `TParticle::draw_particle_refraction_quad`, which set two TEV stages and two coordinates; `setup_particle_tev` and `setup_capture_blend_tev`, the second stage; `setup_indirect_tev_ordinary` and `setup_indirect_tev_alternate`, the indirect lookup, and `TEffIndirectSampler::disable_indirect_tev`, `reset_indirect_tev` and `disable_indirect_tev`, its end; `capture_viewport_texture`, the scene's capture; and `TEffIndirectCtrl::copy_and_flush_texture`, the indirect texture's writes; and the water's (The water and the floor reflection above): `GinjaRenderTarget::copy_efb_to_texture`, the floor reflection's copy, and `setup_projection_texture` and `TIndirectEffectDrawTask::setup_projection_tex_matrix`, the projected stages | Nothing: they are the draws' seams |
 | 4 `seam` | The radar's view (The scene's views above): `TRaderMapCore`'s `configure_viewport`, `set_view_scissor` and `setup_view`, which hand the screen the radar's viewport, scissor box offset and scissor, and its `render`, which marks the radar's box for its draws' anchor and its view's tie | Nothing: they are the view's seams |
 | 4 `interpolation` | The owners of the draws' ids (The game's objects above): the game's walks of its objects' draws, `TObject::render_nodes`, `render_deferred_nodes` and `render_shadows_for_each_node`, which mark each object's draws, and `TObject`'s destructor, which retires its place; the first two also draw each object through the draw distance's seam (The draw distance above), an enhancement whose default is the game's draw | Nothing: the presenter's identity is not the console's |
 | 31 | C fallbacks for functions the decompilation keeps as assembly: paired-single math, MusyX's DSP effects | Each goes when pso-decomp writes its function in C |

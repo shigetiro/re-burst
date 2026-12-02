@@ -12,7 +12,9 @@ The game boots to its title, and past it through the menus and the character mak
 then into Pioneer 2 offline, where the character walks. Asked for by a test's `--start-floor`, 35 of the two episodes'
 36 floors load and stand for 4,500 ticks. The online lobby stops at its scene, a file the package does not hold yet,
 which the run names. A model a shape motion moves, the jellyfish, a slime and Vol Opt's door, is loaded and not drawn
-yet, and the Seabed's lower floor draws a terminal's screen the load did not bind.
+yet, and the Seabed's lower floor draws a terminal's screen the load did not bind. The water, the Jungle's rivers and
+the Seabed's floors, draws warped by the game's indirect stages, and the floor reflections and the refraction rings
+sample the copies of the frame the game takes for them.
 `./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` writes from your
 disc. The game boots through the logos, the trial agreement and the time set to the title, with its sound, and the
 window shows them. Its calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,

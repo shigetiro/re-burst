@@ -140,6 +140,19 @@
       "unit": "psov3/pso/technique/TTecLuker"
     },
     {
+      "address": ".text:0x8029F5F8",
+      "begin": 16172,
+      "blob": "a28aae901d8bc58b47ed8779504e3df376df7e47",
+      "end": 16550,
+      "file": "override/GinjaRenderTarget_copy_efb_to_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/reflection.cpp",
+      "symbol": "copy_efb_to_texture__17GinjaRenderTargetFv",
+      "text_sha256": "f6d9c20b7d9c0375856ee6608ff9b2115390091abada4005d1cf55217b6a771c",
+      "unit": "psov3/pso/render/reflection"
+    },
+    {
       "address": ".text:0x803BEEFC",
       "begin": 2888,
       "blob": "668836753a1560e3053779f44c1176e5cb7945ce",
@@ -736,6 +749,19 @@
       "symbol": "heap_free__5THeapFPv",
       "text_sha256": "2455ef689e07f5898bbe100393250fd05e3091aa2263d646079a4e66bda034d0",
       "unit": "psov3/pso/system/THeap"
+    },
+    {
+      "address": ".text:0x8033E988",
+      "begin": 3809,
+      "blob": "3e17493aefcba3ada96db9c335efeba384ff886b",
+      "end": 4904,
+      "file": "override/TIndirectEffectDrawTask_setup_projection_tex_matrix.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TIndirectEffectDrawTask.cpp",
+      "symbol": "setup_projection_tex_matrix__23TIndirectEffectDrawTaskFv",
+      "text_sha256": "0a57815996eba09c0c513f7d2be703994a452f1268ce27608950b2ad99382b78",
+      "unit": "psov3/pso/effect/TIndirectEffectDrawTask"
     },
     {
       "address": ".text:0x8010D614",
@@ -1711,19 +1737,6 @@
       "symbol": "setup_view__13TRaderMapCoreFl",
       "text_sha256": "748a6167976af8c07b4ff6c6d642ee6422f769372588f7ddb399ed16664852e1",
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
-    },
-    {
-      "address": ".text:0x800838C4",
-      "begin": 18172,
-      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
-      "end": 18402,
-      "file": "override/TScene_apply_single_screen_state.cpp",
-      "kind": "seam",
-      "module": "psov3",
-      "source": "src/pso/render/CameraCapture.cpp",
-      "symbol": "apply_single_screen_state__6TSceneFv",
-      "text_sha256": "392032e69341b6514ca7916c509dbecc028a2eb3501fe65733b65b93976483e5",
-      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x80205920",
@@ -4064,6 +4077,19 @@
       "symbol": "setup_particle_tev__Fl",
       "text_sha256": "6a3d5ba541fdf25f8c8c538215fcf5b75af36354ca9a5e6b69e2092f90e2d3cc",
       "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
+      "address": ".text:0x8029EEAC",
+      "begin": 8771,
+      "blob": "a28aae901d8bc58b47ed8779504e3df376df7e47",
+      "end": 10011,
+      "file": "override/setup_projection_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/reflection.cpp",
+      "symbol": "setup_projection_texture__FP3VecP6Angle3Ul",
+      "text_sha256": "2b620e535bfea5bb8354a4fb554ca595e5c3168a40a8f30436e93f954b9c2c79",
+      "unit": "psov3/pso/render/reflection"
     },
     {
       "address": ".text:0x803D64C0",

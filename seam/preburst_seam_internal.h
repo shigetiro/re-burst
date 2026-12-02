@@ -45,6 +45,25 @@ sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint6
 // The draws preburst_screen_draw_world recorded with GX's TEV past the state's one stage (preburst_draw_tev_counts).
 uint64_t preburst_screen_tev_draws(void);
 
+// GX's TEV as the game set it through the TEV seams (preburst_draw_tev_stage, preburst_draw_texgen,
+// preburst_draw_indirect_stages, preburst_draw_indirect, preburst_draw_tev_indirect, preburst_draw_indirect_matrix,
+// preburst_draw_tev_counts), one state for every draw, held as GX holds its registers: the counts, the stages,
+// generators and stages' uses of the indirect stages the game set, each by its bit, the indirect stages and matrices.
+// generation moves at each change. The screen's strips and the Ginja draws (seam/chunk.cpp) read it.
+typedef struct preburst_tev {
+    uint8_t stage_count, texgen_count, indirect_count;
+    uint32_t stages_set, texgens_set, uses_set;
+    sl_ninja_ginja_stage stages[16];
+    sl_ninja_ginja_texgen texgens[8];
+    sl_ninja_indirect_stage indirects[4];
+    sl_ninja_tev_indirect uses[16];
+    float matrices[3][2][3];
+    int8_t exps[3];
+    uint32_t generation;
+} preburst_tev;
+// The TEV the game set (seam/screen.c). The game's thread.
+const preburst_tev* preburst_draw_tev(void);
+
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
 // (preburst_gx_draws) and no scene view of the state is open; each of the draws' state setters for the projection,
 // viewport, scissor and scissor offset calls it before it changes the state. The game's thread.

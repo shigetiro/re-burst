@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <cinttypes>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -96,12 +97,14 @@ struct Segment {
     std::vector<uint32_t> drawn;
 };
 
+constexpr uint32_t no_tev = UINT32_MAX;
+
 // A run of a Ginja draw's leaves in one state: one kit call. last is the node drawn last in it.
 struct GinjaSegment {
     preburst_ginja_state state{};
     uint8_t cull = 0;
     StageSwap swap;
-    uint32_t post = 0; // the generation of the post stages held when the run was drawn (preburst_ginja_post_stage)
+    uint32_t tev = no_tev; // the TEV the run was drawn under past its records' own (ginja_tevs), or no_tev
     uint32_t last = 0;
     std::vector<uint32_t> drawn;
 };
@@ -540,12 +543,29 @@ constexpr size_t queue_size = 10;
 // The failed kit calls logged; the rest are counted.
 constexpr uint64_t ginja_failures_logged = 8;
 
-// The TEV stages and texture generators the game set for Ginja's post counts through their seams
-// (preburst_ginja_post_stage and preburst_ginja_post_texgen), each held by its stage or coordinate until
-// preburst_ginja_post_clear, the bits of those held, and the generation of what is held, which each run keeps.
-sl_ninja_ginja_stage post_stages[16];
-sl_ninja_ginja_texgen post_texgens[8];
-uint32_t post_stage_set, post_texgen_set, post_generation;
+// The TEV a run of Ginja's leaves was drawn under past its records' own, from GX's the game set (preburst_draw_tev) at
+// the draw, as the console's draw reads its registers: under the render flag 0x80000 with the post counts, the stages
+// and generators set, which the kit adds after each record's (SL_NINJA_DRAW_EXTRA_STAGES); with indirect stages and a
+// stage's use of one, those, the stages' uses and the matrices, which offset the records' stages that take a use. Each
+// stage and indirect stage with the texture its map held at the draw, and each map's size. Zeroed whole before it is
+// filled, so that two compare by their bytes. A frame's are kept in ginja_tevs, which a run indexes, until its end.
+struct GinjaTev {
+    sl_ninja_ginja_stage stages[16];
+    sl_ninja_indirect_stage indirects[4];
+    sl_ninja_ginja_texgen texgens[8];
+    sl_ninja_tev_indirect uses[16];
+    float matrices[3][2][3];
+    uint16_t map_sizes[8][2];
+    uint32_t stage_count, texgen_count, indirect_count, use_count;
+    uint32_t extra; // 1 when the stages and generators are added
+    int8_t exps[3];
+    uint8_t reserved;
+};
+static_assert(sizeof(GinjaTev) == sizeof(GinjaTev::stages) + sizeof(GinjaTev::indirects) + sizeof(GinjaTev::texgens) +
+                                      sizeof(GinjaTev::uses) + sizeof(GinjaTev::matrices) +
+                                      sizeof(GinjaTev::map_sizes) + 5 * sizeof(uint32_t) + 4,
+              "GinjaTev has no padding, compared by its bytes");
+std::vector<GinjaTev> ginja_tevs;
 
 // Ginja's cache and GX's state where the last Ginja draw ended: each draw begins there, as on the console, from
 // GXInit's at the frame's first. The material colour is the chunk draws' carried one, GX's one register, and the blend,
@@ -562,6 +582,55 @@ bool same_ginja(const preburst_ginja_state& a, const preburst_ginja_state& b) {
            std::memcmp(a.material_color, b.material_color, sizeof a.material_color) == 0 &&
            a.alpha_reference == b.alpha_reference && a.blend_override == b.blend_override && a.textures == b.textures &&
            a.texgen_fixed == b.texgen_fixed && a.post_stages == b.post_stages && a.post_texgens == b.post_texgens;
+}
+
+// The TEV a leaf drawn now in state reads past its record's own (GinjaTev), as its index in ginja_tevs, the last one's
+// when it is the same: no_tev when it reads none, outside the render flag 0x80000 with post counts and the stages set,
+// and with no stage's use of an indirect stage.
+uint32_t held_tev(const preburst_ginja_state& state) {
+    const preburst_tev& g = *preburst_draw_tev();
+    const bool extra = (static_cast<uint32_t>(state.render_flags) & SL_NINJA_DRAW_EXTRA_STAGES) != 0 &&
+                       state.post_stages >= 0 && state.post_texgens >= 0 &&
+                       (state.post_stages != 0 || state.post_texgens != 0) && g.stages_set != 0;
+    const bool indirect = g.indirect_count != 0 && g.uses_set != 0;
+    if (!extra && !indirect)
+        return no_tev;
+    GinjaTev t;
+    std::memset(&t, 0, sizeof t);
+    t.extra = extra ? 1u : 0u;
+    if (extra) {
+        for (uint32_t k = 0; k < 16; ++k) {
+            if ((g.stages_set >> k & 1u) == 0)
+                continue;
+            sl_ninja_ginja_stage& st = t.stages[t.stage_count++];
+            std::memcpy(&st, &g.stages[k], offsetof(sl_ninja_ginja_stage, texture));
+            if (st.texture_map < PREBURST_TEXTURE_MAPS && st.mode != SL_NINJA_TEV_PASSCLR)
+                st.texture.texture = preburst_texture_bound(st.texture_map, &st.texture.sampler);
+        }
+        for (uint32_t k = 0; k < 8; ++k)
+            if ((g.texgens_set >> k & 1u) != 0)
+                std::memcpy(&t.texgens[t.texgen_count++], &g.texgens[k], sizeof t.texgens[0]);
+    }
+    if (indirect) {
+        t.indirect_count = g.indirect_count;
+        for (uint32_t i = 0; i < g.indirect_count; ++i) {
+            sl_ninja_indirect_stage& ind = t.indirects[i];
+            std::memcpy(&ind, &g.indirects[i], offsetof(sl_ninja_indirect_stage, texture));
+            ind.texture.texture = preburst_texture_bound(ind.texture_map, &ind.texture.sampler);
+        }
+        for (uint32_t k = 0; k < 16; ++k)
+            if ((g.uses_set >> k & 1u) != 0)
+                std::memcpy(&t.uses[t.use_count++], &g.uses[k], sizeof t.uses[0]);
+        std::memcpy(t.matrices, g.matrices, sizeof t.matrices);
+        std::memcpy(t.exps, g.exps, sizeof t.exps);
+        for (uint32_t m = 0; m < PREBURST_TEXTURE_MAPS && m < 8; ++m)
+            preburst_texture_bound_size(m, t.map_sizes[m]);
+    }
+    if (!ginja_tevs.empty() && std::memcmp(&ginja_tevs.back(), &t, sizeof t) == 0)
+        return static_cast<uint32_t>(ginja_tevs.size() - 1);
+    const HostScope scope;
+    ginja_tevs.push_back(t);
+    return static_cast<uint32_t>(ginja_tevs.size() - 1);
 }
 
 // Ginja's environment matrix of a node's matrix, as queue_model_draw_matrix and load_ginja_model_matrices load it:
@@ -594,9 +663,10 @@ void ginja_assign(Open& o, const preburst_ginja_state& state) {
     preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     const StageSwap swap = stage_swap();
+    const uint32_t tev = held_tev(state);
     if (o.segment_count == 0 || !same_ginja(o.ginja_segments[o.segment_count - 1].state, state) ||
         o.ginja_segments[o.segment_count - 1].cull != cull || !(o.ginja_segments[o.segment_count - 1].swap == swap) ||
-        o.ginja_segments[o.segment_count - 1].post != post_generation) {
+        o.ginja_segments[o.segment_count - 1].tev != tev) {
         const HostScope scope;
         if (o.segment_count == o.ginja_segments.size())
             o.ginja_segments.emplace_back();
@@ -604,7 +674,7 @@ void ginja_assign(Open& o, const preburst_ginja_state& state) {
         seg.state = state;
         seg.cull = cull;
         seg.swap = swap;
-        seg.post = post_generation;
+        seg.tev = tev;
         seg.drawn.assign(o.drawn.size(), 0u);
     }
     GinjaSegment& seg = o.ginja_segments[o.segment_count - 1];
@@ -691,36 +761,32 @@ void add_ginja(const sl_ninja_ginja_result& r) {
     counts.ginja_logic_blends += r.logic_blends;
 }
 
-// The game's own stages and generators after each record's, under the render flag 0x80000 (SL_NINJA_DRAW_EXTRA_STAGES)
-// with the post counts at the run's leaves, into desc: those their seams held when the run was drawn, each stage with
-// the texture its map holds now, which no draw of the kit changes. A run with no counts, or drawn while the seams held
-// no stage, as the game's draws that set their stages on GX's stubs are, is left as it was: the kit draws its records
-// alone and counts them (sl_ninja_ginja_result.extra_stages).
-void add_post_stages(const GinjaSegment& seg, sl_ninja_ginja_desc& desc, sl_ninja_ginja_stage (&stages)[16],
-                     sl_ninja_ginja_texgen (&texgens)[8]) {
-    const int32_t stage_count = seg.state.post_stages, texgen_count = seg.state.post_texgens;
-    if ((desc.flags & SL_NINJA_DRAW_EXTRA_STAGES) == 0 || seg.post != post_generation || post_stage_set == 0 ||
-        stage_count < 0 || texgen_count < 0 || (stage_count == 0 && texgen_count == 0))
+// The TEV the run was drawn under past its records' own (GinjaTev), into desc: under the render flag 0x80000
+// (SL_NINJA_DRAW_EXTRA_STAGES) with the post counts at its leaves, GX's stages and generators the game set, which the
+// kit draws after each record's; with a stage's use of an indirect stage, the indirect stages, the uses and the
+// matrices, which offset the records' stages that take one. A run with counts drawn while no stage was set is left as
+// it was: the kit draws its records alone and counts them (sl_ninja_ginja_result.extra_stages).
+void give_tev(const GinjaSegment& seg, sl_ninja_ginja_desc& desc) {
+    if (seg.tev >= ginja_tevs.size())
         return;
-    desc.extra_stage_count = static_cast<uint8_t>(std::min(stage_count, 15));
-    desc.extra_texgen_count = static_cast<uint8_t>(std::min(texgen_count, 8));
-    uint32_t n = 0;
-    for (uint32_t k = 0; k < 16; ++k) {
-        if ((post_stage_set >> k & 1u) == 0)
-            continue;
-        stages[n] = post_stages[k];
-        if (stages[n].texture_map < PREBURST_TEXTURE_MAPS && stages[n].mode != SL_NINJA_TEV_PASSCLR)
-            stages[n].texture.texture = preburst_texture_bound(stages[n].texture_map, &stages[n].texture.sampler);
-        ++n;
+    const GinjaTev& t = ginja_tevs[seg.tev];
+    if (t.extra != 0 && (desc.flags & SL_NINJA_DRAW_EXTRA_STAGES) != 0) {
+        desc.extra_stage_count = static_cast<uint8_t>(std::min(seg.state.post_stages, 15));
+        desc.extra_texgen_count = static_cast<uint8_t>(std::min(seg.state.post_texgens, 8));
+        desc.stages = t.stages;
+        desc.stage_count = t.stage_count;
+        desc.texgens = t.texgen_count != 0 ? t.texgens : nullptr;
+        desc.texgen_count = t.texgen_count;
     }
-    desc.stages = stages;
-    desc.stage_count = n;
-    n = 0;
-    for (uint32_t k = 0; k < 8; ++k)
-        if ((post_texgen_set >> k & 1u) != 0)
-            texgens[n++] = post_texgens[k];
-    desc.texgens = n != 0 ? texgens : nullptr;
-    desc.texgen_count = n;
+    if (t.indirect_count != 0) {
+        desc.indirects = t.indirects;
+        desc.indirect_count = t.indirect_count;
+        desc.stage_indirects = t.uses;
+        desc.stage_indirect_count = t.use_count;
+        std::memcpy(desc.indirect_matrices, t.matrices, sizeof desc.indirect_matrices);
+        std::memcpy(desc.indirect_scale_exp, t.exps, sizeof desc.indirect_scale_exp);
+        std::memcpy(desc.map_sizes, t.map_sizes, sizeof desc.map_sizes);
+    }
 }
 
 // Draws the bound Ginja tree o on the kit, a call a run.
@@ -817,9 +883,7 @@ void record_ginja(Open& o) {
         desc.texture_write_count = written.texture_write_count;
         desc.motion_frame = o.motion_frame;
         desc.motion_frames = o.motion_frames;
-        sl_ninja_ginja_stage post_given[16];
-        sl_ninja_ginja_texgen texgen_given[8];
-        add_post_stages(seg, desc, post_given, texgen_given);
+        give_tev(seg, desc);
         counts.ginja_value_draws += valued;
         sl_ninja_ginja_result result{};
         const sl_result r = sl_ninja_draw_ginja(draw, frame, shown, o.binding->model, &desc, &result);
@@ -846,45 +910,10 @@ void record_ginja(Open& o) {
 void ginja_frame_end() {
     ginja_carried_set = false;
     ginja_list = nullptr;
-    post_stage_set = post_texgen_set = 0;
-    ++post_generation;
+    ginja_tevs.clear();
 }
 
 } // namespace
-
-extern "C" void preburst_ginja_post_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode) {
-    if (stage < 0 || stage >= 16 || mode < SL_NINJA_TEV_MODULATE || mode > SL_NINJA_TEV_PASSCLR)
-        return;
-    sl_ninja_ginja_stage& g = post_stages[stage];
-    g = sl_ninja_ginja_stage{};
-    g.stage = static_cast<uint8_t>(stage);
-    g.texcoord = static_cast<uint8_t>(texcoord >= 0 && texcoord < 8 ? texcoord : 0xFF);
-    g.texture_map = static_cast<uint8_t>(map >= 0 && map < 8 ? map : 0xFF);
-    g.channel = static_cast<uint8_t>(channel >= 0 && channel <= 8 ? channel : 0xFF);
-    g.mode = static_cast<uint8_t>(mode);
-    post_stage_set |= 1u << stage;
-    ++post_generation;
-}
-
-extern "C" void preburst_ginja_post_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix) {
-    if (texcoord < 0 || texcoord >= 8 || function < 0 || function > 10 || source < 0 || source > 20 || matrix < 30 ||
-        matrix > 60)
-        return;
-    sl_ninja_ginja_texgen& g = post_texgens[texcoord];
-    g.texcoord = static_cast<uint8_t>(texcoord);
-    g.function = static_cast<uint8_t>(function);
-    g.source = static_cast<uint8_t>(source);
-    g.matrix = static_cast<uint8_t>(matrix);
-    post_texgen_set |= 1u << texcoord;
-    ++post_generation;
-}
-
-extern "C" void preburst_ginja_post_clear(void) {
-    if (post_stage_set == 0 && post_texgen_set == 0)
-        return;
-    post_stage_set = post_texgen_set = 0;
-    ++post_generation;
-}
 
 extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float matrix[3][4]) {
     const HostScope scope;
