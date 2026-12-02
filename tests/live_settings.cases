@@ -12,8 +12,7 @@
 # queries (SONAR_SDL3_RAYS; lavapipe has them from Mesa 26.2); elsewhere it draws as shadows=medium, started or live
 # alike, and the run prints so.
 # "known" marks a case that fails, until its setting applies live: the test passes while it fails and fails once it
-# passes, so the mark goes with the fix: planar reflections' mirror shows the last frame's kept scene with its own
-# reflections in it, so a live change matches a started run's from the third frame past the one that takes it.
+# passes, so the mark goes with the fix.
 # sonar.ui's settings are the overlay's, which a headless run has none of: its tests are sonarlib's
 # (tests/unit/core/ui_test.cpp).
 mode sonar.video.mode=borderless back sonar.video.mode=windowed
@@ -50,7 +49,7 @@ added_lights sonar.video.added_lights=true back sonar.video.added_lights=false
 shadows_low sonar.video.shadows=low back sonar.video.shadows=off
 shadows_high sonar.video.shadows=high back sonar.video.shadows=off
 shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off
-planar sonar.video.reflections=planar back sonar.video.reflections=off known
+planar sonar.video.reflections=planar back sonar.video.reflections=off
 screen sonar.video.reflections=screen back sonar.video.reflections=off
 draw_distance sonar.video.draw_distance=far_plane back sonar.video.draw_distance=game
 preset sonar.video.preset=ultra back sonar.video.preset=original
