@@ -81,6 +81,10 @@ same options.
 `./preburst build --clang` and `./preburst test --clang` build with Clang, in `build-clang/`, beside the default
 compiler's `build/`.
 
+`./preburst test` runs several tests at once: one for each processor the shell may use, as long as its memory holds
+3 GiB for each (a headless run on lavapipe peaks near 2.6 GiB). `--jobs <n>` sets how many; `gate` takes it too.
+The tests that build in the tree or write its `sl_port` folder take one lock and run one at a time.
+
 `./preburst sanitize` builds with Clang under AddressSanitizer and UndefinedBehaviorSanitizer, in `build-asan/`, and
 runs each test on it, going on past each report. It finds by class what the console let pass and the host does not:
 

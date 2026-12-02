@@ -36,7 +36,9 @@ usage: ./preburst <command> [arguments]
                                  --rays turn each back on; --clang builds with Clang, in build-clang/. When preburst.pkg
                                  is there and the preburst-import built is newer, it imports again, as the last import
                                  did
-  test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
+  test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang), several at
+                                 once: --jobs <n> of them, or by default as many as the processors this shell may use
+                                 and its memory holds at 3 GiB a test
   import [<option>...] [<source>]
                                  builds preburst-import and writes preburst.pkg, the package the port reads, from the
                                  disc image in decomp/orig/GPOE8P, or from <source>, an image or a directory with its
@@ -44,7 +46,8 @@ usage: ./preburst <command> [arguments]
                                  --leave-out-unconverted leaves out the files whose converters are not written yet,
                                  instead of failing (preburst-import --help); --clang builds preburst-import with Clang
   gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
-                                 then by Clang; with SONARLIB_DIR, that checkout must be the pinned commit, clean
+                                 then by Clang, with test's options (--jobs <n>); with SONARLIB_DIR, that checkout must
+                                 be the pinned commit, clean
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
@@ -120,6 +123,29 @@ build_options() {
     done
 }
 
+# How many tests `test` runs at once without --jobs: one a processor this shell may use, by nproc and the CPU quota of
+# each cgroup it is in, and no more than the memory it may take holds at 3 GiB a test (a headless run on lavapipe
+# peaks near 2.6 GiB): MemAvailable, and each cgroup's memory limit less what its processes hold. At least one.
+test_jobs() {
+    local cpus kib dir quota period max anon
+    cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)
+    kib=$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo 2>/dev/null || true)
+    [ -n "$kib" ] || kib=$((3145728 * cpus))
+    dir=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null || true)
+    while [ "$dir" != /sys/fs/cgroup ] && [ -d "$dir" ]; do
+        if read -r quota period 2>/dev/null <"$dir/cpu.max" && [ "$quota" != max ]; then
+            cpus=$((quota / period < cpus ? quota / period : cpus))
+        fi
+        if read -r max 2>/dev/null <"$dir/memory.max" && [ "$max" != max ]; then
+            anon=$(awk '/^anon / { print $2 }' "$dir/memory.stat" 2>/dev/null || true)
+            kib=$(((max - ${anon:-0}) / 1024 < kib ? (max - ${anon:-0}) / 1024 : kib))
+        fi
+        dir=${dir%/*}
+    done
+    cpus=$((kib / 3145728 < cpus ? kib / 3145728 : cpus))
+    echo $((cpus > 0 ? cpus : 1))
+}
+
 # The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
 # or the pin has changed since. A configure that fails with that sonarlib already there, as when CMakeLists.txt
 # already names units of the commit an update moves to, leaves sl_port to run from it.
@@ -189,6 +215,20 @@ command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
     build | test)
+        jobs=
+        rest=()
+        while [ $# -gt 0 ]; do
+            if [ "$1" = --jobs ]; then
+                [ "$command" = test ] || die "--jobs is test's and gate's: how many tests run at once"
+                [ $# -ge 2 ] && [[ $2 =~ ^[1-9][0-9]*$ ]] || die "--jobs takes how many tests run at once"
+                jobs=$2
+                shift 2
+            else
+                rest+=("$1")
+                shift
+            fi
+        done
+        set -- ${rest[@]+"${rest[@]}"}
         options=$(build_options "$@") || exit 1
         for option in "$@"; do
             if [ "$option" = --clang ]; then
@@ -200,7 +240,9 @@ case "$command" in
         configure $options
         cmake --build --preset "$preset" || die "the build failed (above)"
         if [ "$command" = test ]; then
-            ctest --preset "$preset" || die "the tests failed (above)"
+            [ -n "$jobs" ] || jobs=$(test_jobs)
+            say "running the tests $jobs at once"
+            ctest --preset "$preset" --parallel "$jobs" || die "the tests failed (above)"
         elif [ -f "$package" ] && [ "$tree/preburst-import" -nt "$package" ]; then
             # The package is imported again, with the last import's arguments, when the importer has changed
             # since; the cache gives back each file whose recipe is the same. A package with no record of its

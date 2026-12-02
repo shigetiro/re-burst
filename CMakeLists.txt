@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 3bcc4bf8163019f6a184b7cf3c44d65919faaa33
+    GIT_TAG 04bfed83d1dbdfa1d5b7c86c8fcaaee781c9057f
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -763,9 +763,11 @@ preburst_port_includes(preburst_avetcp_layout)
 target_link_libraries(preburst_avetcp_layout PRIVATE sonar::legacy sonar::kit_avetcp)
 add_test(NAME preburst_avetcp_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
          preburst_avetcp_layout)
-# The layout tests build in the build's own tree, which takes one build at a time.
-set_tests_properties(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_layout PROPERTIES RESOURCE_LOCK
-                     preburst_build_tree)
+# The layout tests build in the build's own tree, which takes one build at a time, and the sl_port tests above write in
+# its sl_port folder in place: each takes the tree's lock (sonarlib's sonar_port_tree_lock), as the declarations' and
+# the puns' tests do, so a parallel ctest runs them one at a time.
+sonar_port_tree_lock(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_layout preburst_headers preburst_host64
+                     preburst_rewrite_faults)
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
 # tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' and the screen's seams among it.
