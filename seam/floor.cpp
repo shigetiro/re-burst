@@ -246,15 +246,15 @@ void rooms_step() {
     stop_ends = updates + stop.ticks;
 }
 
-// The fights' pass. The updates the pass stays at a group at most, waits before it makes a wave no event made, and
-// waits after a group's last row is gone, so its drops land and the event that follows its wave runs. The player is
-// restored under a quarter of its most HP, or under one and a half times the most it lost in one update so far, so
-// that no blow seen yet can kill it (a level-1 character on a deep floor); a player killed all the same (blows of
-// several enemies in one update) is revived revive_after updates later, as a mag's Reverser at death revives its owner
-// (TItemMag::cast_support_technique), the group's stay held meanwhile. A player that moved less than reach_moved in
-// reach_ticks while the group's nearest live enemy is farther than reach_far (a wall between them, or out of the
+// The fights' pass. The updates the pass stays at a group at most unless asked, waits before it makes a wave no event
+// made, and waits after a group's last row is gone, so its drops land and the event that follows its wave runs. The
+// player is restored under a quarter of its most HP, or under one and a half times the most it lost in one update so
+// far, so that no blow seen yet can kill it (a level-1 character on a deep floor); a player killed all the same (blows
+// of several enemies in one update) is revived revive_after updates later, as a mag's Reverser at death revives its
+// owner (TItemMag::cast_support_technique), the group's stay held meanwhile. A player that moved less than reach_moved
+// in reach_ticks while the group's nearest live enemy is farther than reach_far (a wall between them, or out of the
 // script's sight) is put at that enemy, as p_setpos puts it.
-constexpr s32 fight_limit = 5400;
+constexpr s32 fight_limit_default = 5400;
 constexpr s32 fight_settle = 60;
 constexpr s32 fight_after = 90;
 constexpr s32 reach_ticks = 300;
@@ -273,6 +273,7 @@ struct Group {
 };
 preburst_fights_state fights;
 int32_t fight_level; // the level asked for (1 and up), else 0
+s32 fight_limit = fight_limit_default; // the updates a group may take
 std::vector<Group> groups;
 size_t next_group;
 s32 group_began;
@@ -477,9 +478,10 @@ extern "C" void preburst_floor_start(int episode, int floor) {
 
 extern "C" void preburst_floor_rooms(void) { rooms.state = PREBURST_ROOMS_WAITING; }
 
-extern "C" void preburst_floor_fights(int32_t level) {
+extern "C" void preburst_floor_fights(int32_t level, int32_t limit) {
     fights.state = PREBURST_ROOMS_WAITING;
     fight_level = level;
+    fight_limit = limit > 0 ? limit : fight_limit_default;
 }
 
 extern "C" void preburst_floor_poll(void) {

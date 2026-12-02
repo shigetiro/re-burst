@@ -75,7 +75,8 @@
 //   a limit, kept on its feet as a quest's restore_hp opcode keeps it, and put at the group's nearest enemy when it
 //   comes no nearer to it (preburst_seam.h, preburst_floor_fights). The run ends as with --rooms, and is likewise not
 //   recorded and has no goldens. --fights-level <level> (1 to 200) sets the player to that level first, as a battle's
-//   char_level rule sets it, so the character can clear the floor's groups.
+//   char_level rule sets it, so the character can clear the floor's groups, and --fights-limit <updates> is the
+//   updates the pass stays at a group at most (5400 unless given, 3 minutes), so a boss can be fought down.
 // - --watchdog, headless without --goldens, for the soak (tests/soak.py): when the runtime begins no tick for that many
 //   seconds of the host's time, the game is hung: a line "preburst_watchdog: no tick in <s> s after tick <T>", and the
 //   run ends by SIGABRT on the game thread "main", so the crash report names the code that thread runs, with its phase
@@ -248,6 +249,7 @@ static int rooms_pass;              // --rooms
 static int fights_pass;             // --fights
 static uint32_t watchdog_seconds;   // --watchdog's, or 0
 static int fights_level;            // --fights-level, else 0
+static int fights_limit;            // --fights-limit, else 0
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -277,7 +279,8 @@ static atomic_int game_thread_known; // once game_main has set it
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
           "                                  [--input-script <script>]\n"
-          "                                  [--start-floor <episode>:<floor> [--rooms | --fights [--fights-level <level>]]]\n"
+          "                                  [--start-floor <episode>:<floor> [--rooms | --fights [--fights-level <level>]\n"
+          "                                     [--fights-limit <updates>]]]\n"
           "                                  [--record <recording>] [--watchdog <seconds>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
@@ -1360,6 +1363,11 @@ int main(int argc, char** argv) {
             if (!parse_ticks(argv[++i], &level) || level > 200)
                 return usage_error();
             fights_level = (int)level;
+        } else if (strcmp(argv[i], "--fights-limit") == 0 && i + 1 < argc && fights_limit == 0) {
+            uint64_t limit = 0;
+            if (!parse_ticks(argv[++i], &limit) || limit == 0 || limit > 1000000)
+                return usage_error();
+            fights_limit = (int)limit;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -1394,8 +1402,8 @@ int main(int argc, char** argv) {
         return usage_error(); // and so is the fights' pass, which is not the rooms'
     if (watchdog_seconds != 0 && (!headless || goldens != NULL))
         return usage_error(); // the watchdog is a headless run's, whose main thread waits for the game's
-    if (fights_level != 0 && !fights_pass)
-        return usage_error(); // a level is the fights' pass's
+    if ((fights_level != 0 || fights_limit != 0) && !fights_pass)
+        return usage_error(); // a level and a limit are the fights' pass's
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1679,7 +1687,7 @@ int main(int argc, char** argv) {
     if (rooms_pass)
         preburst_floor_rooms();
     if (fights_pass)
-        preburst_floor_fights(fights_level);
+        preburst_floor_fights(fights_level, fights_limit);
     if (record_path != NULL) {
         const int code = start_record();
         if (code != 0)
