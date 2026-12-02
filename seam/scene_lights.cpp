@@ -9,7 +9,11 @@
 // its actor's center (get_center), in its color, with the reach sonarlib gives a light of its kind (a radius of 0, by
 // the world_meter adapter/preburst_port.c gives): at full strength through the first half of its span, while the game
 // holds the actor's light at that color, then fading to none over the second, as the game turns the actor's scalars
-// back to the scene's. With the added lights off nothing of the game's is read. The game's thread.
+// back to the scene's. As the game's turns only its actor's light, it lights its actor alone, the draws the game's
+// walks mark as that object's (seam/objects.cpp): it is given in that object's owner, a light of the owner alone
+// (SL_SCENE_LIGHT_OWNER_ONLY), and not the floor or the others around. Its place is a transform of its own in that
+// owner, which pairs with the one of the last tick, so that core moves it between the ticks with its actor at any frame
+// rate. With the added lights off nothing of the game's is read. The game's thread.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -22,6 +26,9 @@
 #include "pso/system/task/TMainTask.h"
 
 namespace {
+
+// The key of an actor's light's transform in its actor's owner (preburst_object_draw_id), apart from its draws'.
+constexpr uint64_t actor_light_key = 0x616374726C74ull; // "actrlt"
 
 // sonar.video.added_lights, found at the first frame.
 sl_setting added_lights;
@@ -51,14 +58,22 @@ extern "C" void preburst_scene_lights_give(sl_frame* frame, sl_view view) {
             get_player_by_client_id(light->actor) == NULL)
             continue;
         const float w = strength(*light);
-        const Vec* at = light->source->get_center();
         sl_scene_light_desc desc{};
-        desc.position = sl_vec3{at->x, at->y, at->z};
         desc.radius = 0.0f; // sonarlib's reach for a light that moves
         desc.color = sl_vec3{light->color.r > 0.0f ? light->color.r * w : 0.0f,
                              light->color.g > 0.0f ? light->color.g * w : 0.0f,
                              light->color.b > 0.0f ? light->color.b * w : 0.0f};
-        if (desc.color.x + desc.color.y + desc.color.z > 0.0f)
+        if (desc.color.x + desc.color.y + desc.color.z <= 0.0f)
+            continue;
+        // In the actor's owner, as its walk marks it (override/TObject_render_nodes.cpp), at its center.
+        const TObject* actor = light->source;
+        const Vec* at = light->source->get_center();
+        preburst_object_begin(actor);
+        const sl_mat34 world = {{{1.0f, 0.0f, 0.0f, at->x}, {0.0f, 1.0f, 0.0f, at->y}, {0.0f, 0.0f, 1.0f, at->z}}};
+        desc.xform = sl_xform_set(frame, preburst_object_draw_id(actor_light_key), &world, SL_XFORM_LERP);
+        desc.flags = SL_SCENE_LIGHT_OWNER_ONLY;
+        if (desc.xform.id != 0)
             (void)sl_frame_scene_light(frame, view, &desc);
+        preburst_object_end();
     }
 }

@@ -250,9 +250,12 @@ The seams the adapter's run reaches, through overrides:
   its color for its span. The first scene view of each frame hands each live one to sonarlib as a light of the scene
   that moves (`seam/scene_lights.cpp`, `sl_frame_scene_light`), at its actor's center in its color, with sonarlib's
   reach for its kind (a radius of 0): full through the first half of its span, as the game holds the color, fading
-  over the second, as the game turns it back. With the added lights off it reads nothing of the game's. Which light
-  it is, how far it reaches and what it lights are sonarlib's, as for every glow; the seam only reads the game's
-  record.
+  over the second, as the game turns it back. As the game turns only its actor's light, it is given in its actor's
+  owner (`seam/objects.cpp`) as a light of that owner alone (`SL_SCENE_LIGHT_OWNER_ONLY`), so it lights the actor's
+  draws and not the floor or the others around, at a transform of its own in that owner that sonarlib blends with the
+  last tick's, so it moves with the actor at any frame rate. With the added lights off it reads nothing of the game's.
+  Which light it is, how far it reaches and what it lights are sonarlib's, as for every glow; the seam only reads the
+  game's record and marks its owner.
   The radar's map and markers are drawn in a view of the radar's window: the overrides of `TRaderMapCore`'s
   `configure_viewport`, `set_view_scissor` and `setup_view` hand the screen the viewport, the scissor box offset and the
   scissor they set (`preburst_draw_viewport`, `preburst_draw_scissor_offset`, `preburst_draw_scissor`) in place of GX's
