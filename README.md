@@ -182,8 +182,9 @@ To build against your own sonarlib checkout, set it for one command: `SONARLIB_D
 The game reads its files from a package, `preburst.pkg`, which `import` writes from your disc. It checks that the disc
 is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, and that each file it converts is the
 release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
-as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps each converted
-file, so the next import converts only what changed. `preburst.pkg` and `import-cache/` are never committed. From
+as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps the last
+import's converted files, so the next import by the same build of `preburst-import` converts only what changed; one
+built again converts every file again. `preburst.pkg` and `import-cache/` are never committed. From
 the release the package is 1,927,463,712 bytes in 4,659 entries.
 
 The package also records each file it leaves out, with the reason. A file the port does not convert yet is pending:

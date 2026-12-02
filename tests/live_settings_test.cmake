@@ -3,7 +3,7 @@
 # and without them.
 #   cmake [-DNAME=<test>] -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DSCRIPT=<presses> -DSTART=<tick>
 #         -DCASES=<cases> -DOUT_DIR=<dir> -DDISPLAY=<width>x<height> -DLAVAPIPE_ICD=<lavapipe's ICD>
-#         (-DRUNS=reference | -DGROUP=<k> -DGROUPS=<n>) -P live_settings_test.cmake
+#         (-DRUNS=reference | -DGROUP=<k> -DGROUPS=<n>) [-DFLOOR=<episode>:<floor>] -P live_settings_test.cmake
 # NAME, preburst_live_settings by default, starts each line it prints. Each run is preburst_port --headless --goldens's
 # with SCRIPT's presses and a display of DISPLAY, on the GPU sink with no window, through SDL's offscreen video driver
 # and lavapipe's Vulkan, with SDL's dummy audio driver, as tests/goldens_test.cmake's: nothing opens on the desktop.
@@ -28,9 +28,12 @@
 # CASES marks "known" must fail one of its checks, or the test fails: the mark goes when the setting applies live. The
 # pictures of a case that passes are removed, those of one that fails kept.
 #
-# A started run takes its --sets before the render module starts, as a window takes its settings file, so what the GPU
-# sink decides as it starts is a start's: its scene of rays, which lavapipe, with no ray queries, has none of; a run
-# prints what its device cannot draw, as "the GPU has no ray queries", and a case it leaves so draws as without it.
+# A started run takes its --sets before the render module starts, as a window takes its settings file. A run prints
+# what its device cannot draw, as "the GPU has no ray queries", where shadows=rays draws as shadows=medium, started or
+# live alike.
+#
+# With FLOOR, each run asks for that floor by --start-floor after SCRIPT's presses (tests/floor_test.cmake's), so the
+# cases run where it stands; START must then be past its arrival.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -124,6 +127,9 @@ function(run label dir steps scenes settings)
     string(REGEX MATCHALL "\n" wanted "${scenes}")
     list(LENGTH wanted wanted)
     set(overrides "")
+    if(NOT "${FLOOR}" STREQUAL "")
+        set(overrides --start-floor "${FLOOR}")
+    endif()
     foreach(setting IN LISTS settings)
         list(APPEND overrides --set "${setting}")
     endforeach()
@@ -138,7 +144,7 @@ function(run label dir steps scenes settings)
     string(REGEX MATCH "preburst_port: goldens scenes [0-9]+" line "${output}")
     string(REGEX MATCHALL "script: set [^\n]*" failed_sets "${errors}")
     message("${label}: exit ${result}, ${seconds} s: ${line}")
-    # What the device cannot draw, so a case it leaves as without the setting says so: rays on lavapipe.
+    # What the device cannot draw, so a case it leaves as without the setting says so: rays without ray queries.
     string(REGEX MATCHALL "render: the GPU [^\n]*" device_notes "${errors}")
     list(REMOVE_DUPLICATES device_notes)
     foreach(note IN LISTS device_notes)

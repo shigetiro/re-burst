@@ -119,9 +119,10 @@ cases of `tests/live_settings.cases` (`tests/live_settings_test.cmake`): Pioneer
 at 854x480 on lavapipe, in a run that sets and sets back each case in turn, a run that sets none and a run started with
 each case (`--set`) that sets it back; past the frame captured to take a live change, the next is the started run's byte
 for byte, and past the one that takes it set back, the next is the run's that set none, in the frame's picture and the
-display's window's. A case that fails is marked `known` there until its setting applies live: generated mipmaps and both
-reflections. The overlay's settings, `sonar.ui`, are sonarlib's test's (`tests/unit/core/ui_test.cpp`), as a headless
-run has no overlay.
+display's window's. A case that fails is marked `known` there until its setting applies live: planar reflections, whose
+mirror shows the last frame's kept scene with its own reflections in it, so a live change matches a started run's from
+the third frame past the one that takes it. The overlay's settings, `sonar.ui`, are sonarlib's test's
+(`tests/unit/core/ui_test.cpp`), as a headless run has no overlay.
 
 The run ends at `--ticks`'s limit or when the window closes, and prints one line: the ticks, the frames, the audio
 frames mixed and those loud, the phases the game's main loop entered, and the last frame's hash headless; a line

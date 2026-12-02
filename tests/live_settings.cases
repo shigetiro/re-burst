@@ -8,11 +8,14 @@
 # passes as nothing, and the test says so: mode, pacing and frame_limit on a virtual display; interpolation,
 # present_delay and smooth_motion, as a capture presents at alpha 1; dynamic_resolution and exact_materials, which the
 # goldens hold; specialized_shaders, the same picture by design; texture_packs with none installed; made_normals and
-# smooth_cutouts alone; and draw_distance in this view. shadows=rays draws on lavapipe as without the scene of rays,
-# which it has no ray queries for (the run prints so).
+# smooth_cutouts alone; and draw_distance in this view. shadows=rays traces where the build and the device have ray
+# queries (SONAR_SDL3_RAYS; lavapipe has them from Mesa 26.2); elsewhere it draws as shadows=medium, started or live
+# alike, and the run prints so.
 # "known" marks a case that fails, until its setting applies live: the test passes while it fails and fails once it
-# passes, so the mark goes with the fix. sonar.ui's settings are the overlay's, which a headless run has none of: its
-# tests are sonarlib's (tests/unit/core/ui_test.cpp).
+# passes, so the mark goes with the fix: planar reflections' mirror shows the last frame's kept scene with its own
+# reflections in it, so a live change matches a started run's from the third frame past the one that takes it.
+# sonar.ui's settings are the overlay's, which a headless run has none of: its tests are sonarlib's
+# (tests/unit/core/ui_test.cpp).
 mode sonar.video.mode=borderless back sonar.video.mode=windowed
 pacing sonar.video.pacing=vsync back sonar.video.pacing=immediate
 frame_limit sonar.video.frame_limit=120 back sonar.video.frame_limit=0
@@ -36,7 +39,7 @@ exact_materials sonar.video.exact_materials=true back sonar.video.exact_material
 smooth_text sonar.video.smooth_text=true back sonar.video.smooth_text=false
 smooth_cutouts sonar.video.smooth_cutouts=false back sonar.video.smooth_cutouts=true
 texture_packs sonar.video.texture_packs=true back sonar.video.texture_packs=false
-mipmaps sonar.video.mipmaps=true back sonar.video.mipmaps=false known
+mipmaps sonar.video.mipmaps=true back sonar.video.mipmaps=false
 anisotropy sonar.video.anisotropy=16x back sonar.video.anisotropy=off
 lod_bias sonar.video.lod_bias=100 back sonar.video.lod_bias=0
 bloom sonar.video.bloom=strong back sonar.video.bloom=off
@@ -48,7 +51,7 @@ shadows_low sonar.video.shadows=low back sonar.video.shadows=off
 shadows_high sonar.video.shadows=high back sonar.video.shadows=off
 shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off
 planar sonar.video.reflections=planar back sonar.video.reflections=off known
-screen sonar.video.reflections=screen back sonar.video.reflections=off known
+screen sonar.video.reflections=screen back sonar.video.reflections=off
 draw_distance sonar.video.draw_distance=far_plane back sonar.video.draw_distance=game
 preset sonar.video.preset=ultra back sonar.video.preset=original
 hidden_classes sonar.video.hidden_classes=character back sonar.video.hidden_classes=""
