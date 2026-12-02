@@ -37,6 +37,8 @@
 #include "pso/network/client_id.h"
 #include "pso/network/protocol/subcmd_6x.h"
 #include "pso/npc/NpcPartnerControl.h"
+#include "pso/object/base/CollisionActorLookup.h"
+#include "pso/object/base/HitEligibility.h"
 #include "pso/object/base/TObjCharaHelpers.h"
 #include "pso/object/warp/TObjAreaWarp.h"
 #include "pso/player/LocalClientId.h"
@@ -323,21 +325,41 @@ void group_rows(const Group& group, s32* left, s32* living) {
     }
 }
 
-// The group's live enemy nearest the player (on the ground's plane), and its distance squared, or NULL.
-TObjEnemy* nearest_enemy(const Group& group, const Vec& from, f32* distance) {
+// An enemy the game's own searches take for one (find_nearest_hittable_enemy, TObjChara.cpp): it takes hits, has an
+// enemy's id, and is neither leaving (0x800) nor kept out of them (0x02000000, which a boss's controller sets for good,
+// Dark Falz's and Olga Flow's, and an enemy while it is hidden, Pan Arms' halves).
+bool is_target(TObjCollidable* actor) {
+    const u16 id = actor->get_entity_id();
+    return obj_is_hit_receivable(actor) && id >= 0x1000 && id < 0x4000 && (actor->actorFlags & 0x02000800) == 0;
+}
+
+// The group's live enemy nearest the player (on the ground's plane), and its distance squared, or NULL: of the targets
+// among the world's enemies, those of the group's live rows and those of no row, which the game makes itself (a boss's
+// forms, an enemy's young). A boss's controller stands away from its fight, Dark Falz's at its casket and Olga Flow's
+// in the first form's arena.
+TObjCollidable* nearest_enemy(const Group& group, const Vec& from, f32* distance) {
     const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
     const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
-    TObjEnemy* nearest = NULL;
-    for (s32 i = 0; i < count; i++) {
-        if (enemies[i].type == -1 || enemies[i].placement.room != group.room || enemies[i].placement.wave != group.wave)
+    TObjCollidable* nearest = NULL;
+    for (s32 e = registered_player_count; e < registered_player_count + registered_enemy_count; e++) {
+        TObjCollidable* actor = entity_table[e];
+        if (actor == NULL || !is_target(actor))
             continue;
-        if ((enemies[i].flags & row_gone) != 0 || (enemies[i].flags & row_lives) == 0 || enemies[i].enemy == NULL)
+        bool ours = true; // of no row, or of a live row of the group (a row not living keeps its gone object's address)
+        for (s32 i = 0; i < count; i++) {
+            if (enemies[i].type == -1 || (enemies[i].flags & row_lives) == 0 || enemies[i].enemy != actor)
+                continue;
+            ours = enemies[i].placement.room == group.room && enemies[i].placement.wave == group.wave &&
+                   (enemies[i].flags & row_gone) == 0;
+            break;
+        }
+        if (!ours)
             continue;
-        const f32 x = enemies[i].enemy->position.x - from.x;
-        const f32 z = enemies[i].enemy->position.z - from.z;
+        const f32 x = actor->position.x - from.x;
+        const f32 z = actor->position.z - from.z;
         const f32 d = x * x + z * z;
         if (nearest == NULL || d < *distance) {
-            nearest = enemies[i].enemy;
+            nearest = actor;
             *distance = d;
         }
     }
@@ -354,7 +376,7 @@ void reach_enemy(const Group& group, TObjPlayer* player) {
     reach_checked = updates;
     reach_from = player->position;
     f32 distance = 0.0f;
-    TObjEnemy* enemy = nearest_enemy(group, player->position, &distance);
+    TObjCollidable* enemy = nearest_enemy(group, player->position, &distance);
     if (!stayed || enemy == NULL || distance <= reach_far * reach_far)
         return;
     const Vec at = enemy->position;

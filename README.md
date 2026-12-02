@@ -265,10 +265,11 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
   once the floor has settled, the player is put at each room and wave of its enemy rows in turn and stays until each
   row of it is gone for good or 5,400 updates pass; a wave no event made is made as `unhide_ene` makes it, the player
   is restored as `restore_hp` restores it before a blow seen so far could kill it and revived as a mag's Reverser
-  revives it, and a player held behind a wall is put at the group's nearest enemy as `p_setpos` puts it. The run
-  ends with a `preburst_fights:` line of the groups and enemies reached and defeated. `--fights-level <level>` (1 to
-  200) first sets the player to that level as a battle's `char_level` rule sets it (`apply_battle_level_reset`), so
-  a new character can clear a deep floor, and `--fights-limit <updates>` stays at a group up to that many updates
+  revives it, and a player held behind a wall is put at the group's nearest enemy as `p_setpos` puts it, one the
+  game's own searches target (a boss's forms, not its controller), never while the game holds the player still. The
+  run ends with a `preburst_fights:` line of the groups and enemies reached and defeated. `--fights-level <level>` (1
+  to 200) first sets the player to that level as a battle's `char_level` rule sets it (`apply_battle_level_reset`),
+  so a new character can clear a deep floor, and `--fights-limit <updates>` stays at a group up to that many updates
   instead of 5,400, so a boss can be fought down. `--fights-exit` then goes on past the last group: the pass waits
   for an area warp the game makes on the floor (a boss arena's, after the boss's death), puts the player at it as
   `p_setpos` puts it and ends once the warp's load has taken the player to another floor, or the game to an ending
