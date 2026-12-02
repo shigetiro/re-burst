@@ -10,6 +10,16 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(SONARLIB_DIR "" CACHE PATH "A sonarlib checkout to build against instead of the pinned commit (empty: fetch it)")
 set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${SONARLIB_DIR}" CACHE PATH "" FORCE)
 
+# Ray tracing: sonarlib's pinned SDL3 built from source with its ray query patches, so sonar.video.shadows = rays
+# traces on a GPU with ray queries. Off (./preburst build --no-rays, or -DPREBURST_RAYS=OFF), an installed SDL 3.4 is
+# taken when there is one and rays draw as shadow maps. Set as plain variables, which sonarlib's options take over
+# their cache, so a tree configured before this option keeps no older choice.
+option(PREBURST_RAYS "Build sonarlib's SDL3 from source with its ray query patches (OFF: no ray tracing)" ON)
+set(SONAR_SDL3_RAYS ${PREBURST_RAYS})
+if(PREBURST_RAYS)
+    set(SONAR_FETCH_SDL3 ON)
+endif()
+
 include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib

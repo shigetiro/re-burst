@@ -40,7 +40,9 @@ You need:
 - Python 3.11 or newer, with clang's Python bindings (`clang-libs` on Arch, or `pip install libclang`);
 - GCC or Clang, for C11 and C++20 (tested: GCC 16.2 and Clang 23.1). MSVC is not supported: sonarlib's
   `sonar::legacy`, which compiles the game's units as CodeWarrior did, takes GCC's and Clang's extensions;
-- SDL 3.4, or the build fetches it.
+- for ray traced shadows (the default), what SDL 3.4 needs to build from source: the build fetches sonarlib's
+  pinned SDL and its ray query patches. `./preburst build --no-rays` takes an installed SDL 3.4 instead, or fetches
+  it, and draws `sonar.video.shadows = rays` as shadow maps.
 
 ## Building
 

@@ -31,9 +31,11 @@ usage: ./preburst <command> [arguments]
   build [<option>...]            fetches what is missing and builds; --no-host64 leaves out the rewrite pass that widens
                                  the decompilation's addresses to a 64-bit host's, --no-layout the one that names the
                                  fields it reads at the console's offsets, --no-convert the one that converts its floats
-                                 to unsigned as the console's runtime did; --host64, --layout and --convert turn each
-                                 back on; --clang builds with Clang, in build-clang/. When preburst.pkg is there and the
-                                 preburst-import built is newer, it imports again, as the last import did
+                                 to unsigned as the console's runtime did, --no-rays builds without ray tracing (an
+                                 installed SDL instead of sonarlib's patched one); --host64, --layout, --convert and
+                                 --rays turn each back on; --clang builds with Clang, in build-clang/. When preburst.pkg
+                                 is there and the preburst-import built is newer, it imports again, as the last import
+                                 did
   test [<option>...]             builds and runs the tests, by the default compiler, or by Clang (--clang)
   import [<option>...] [<source>]
                                  builds preburst-import and writes preburst.pkg, the package the port reads, from the
@@ -110,6 +112,8 @@ build_options() {
             --no-layout) printf '%s\n' -DPREBURST_LAYOUT=OFF ;;
             --convert) printf '%s\n' -DPREBURST_CONVERT=ON ;;
             --no-convert) printf '%s\n' -DPREBURST_CONVERT=OFF ;;
+            --rays) printf '%s\n' -DPREBURST_RAYS=ON ;;
+            --no-rays) printf '%s\n' -DPREBURST_RAYS=OFF ;;
             --clang) ;;
             *) die "unknown option $option (./preburst lists the commands)" ;;
         esac
