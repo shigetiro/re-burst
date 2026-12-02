@@ -14,7 +14,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 6c4d26fe98fa36c1bd636412a16ae6c6c3356ce1
+    GIT_TAG 2844b01c7a4ca7e0c7047921454b0cad065eb47a
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -440,6 +440,33 @@ if(TARGET sl-capture)
     set_tests_properties(preburst_class_hidden PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_class_hidden: skipped, "
                                                           TIMEOUT 1800 FIXTURES_REQUIRED preburst_pioneer2_4x3)
 endif()
+# Every video setting changed live gives the frames a run started with it gives, and set back live, a run started
+# without it's (tests/live_settings_test.cmake, its cases tests/live_settings.cases): Pioneer 2 after tests/
+# city_input.txt's walk, at 854x480, a run that sets and sets back each case in turn and a run that sets none, then
+# each case's run started with it, in groups.
+set(preburst_live_settings_groups 4)
+set(preburst_live_settings
+    "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+    "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DSTART=8350
+    "-DCASES=${CMAKE_CURRENT_SOURCE_DIR}/tests/live_settings.cases"
+    "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/live_settings" -DDISPLAY=854x480
+    "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}")
+add_test(NAME preburst_live_settings_runs
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_live_settings_runs ${preburst_live_settings} -DRUNS=reference
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/live_settings_test.cmake")
+set_tests_properties(preburst_live_settings_runs
+                     PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_live_settings_runs: skipped, " TIMEOUT 1800
+                                FIXTURES_SETUP preburst_live_settings)
+math(EXPR preburst_live_settings_last "${preburst_live_settings_groups} - 1")
+foreach(group RANGE ${preburst_live_settings_last})
+    add_test(NAME preburst_live_settings_${group}
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_live_settings_${group} ${preburst_live_settings}
+                     -DGROUP=${group} -DGROUPS=${preburst_live_settings_groups}
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/live_settings_test.cmake")
+    set_tests_properties(preburst_live_settings_${group}
+                         PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_live_settings_${group}: skipped, " TIMEOUT 1800
+                                    FIXTURES_REQUIRED preburst_live_settings)
+endforeach()
 
 enable_testing()
 # The port's own sources are as clang-format writes them, by .clang-format: the adapter, the seams, the importer and the

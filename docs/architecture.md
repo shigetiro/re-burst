@@ -111,6 +111,18 @@ the very run that failed. A recorded run is deterministic and has no network, an
 recorded with. `preburst_replay` checks that a replay ends with the recorded run's saves and stops in a recorded
 stop's tick, and `preburst_window` that a recorded window replays with no window.
 
+A setting changes during a headless run as a player's change in the overlay does: a `<retrace> set <key>=<value>` line
+of the `--input-script` (sonarlib's `sonar/dev/input_script.h`) sets it on the game's side at that retrace's tick, and
+with `--goldens` and a `--display` the display's next frame, which begins at the next capture, takes it, as a window's
+next refresh does (sonarlib's `sonar/dev/goldens.h`). `preburst_live_settings` checks every video setting so, by the
+cases of `tests/live_settings.cases` (`tests/live_settings_test.cmake`): Pioneer 2 after `tests/city_input.txt`'s walk,
+at 854x480 on lavapipe, in a run that sets and sets back each case in turn, a run that sets none and a run started with
+each case (`--set`) that sets it back; past the frame captured to take a live change, the next is the started run's byte
+for byte, and past the one that takes it set back, the next is the run's that set none, in the frame's picture and the
+display's window's. A case that fails is marked `known` there until its setting applies live: generated mipmaps and both
+reflections. The overlay's settings, `sonar.ui`, are sonarlib's test's (`tests/unit/core/ui_test.cpp`), as a headless
+run has no overlay.
+
 The run ends at `--ticks`'s limit or when the window closes, and prints one line: the ticks, the frames, the audio
 frames mixed and those loud, the phases the game's main loop entered, and the last frame's hash headless; a line
 of the scene's views' counts; and one of the lights' and the fog's (`preburst_lights`, below).

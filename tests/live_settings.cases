@@ -1,0 +1,56 @@
+# preburst_live_settings' cases (tests/live_settings_test.cmake): every sonar.video setting, each case a line,
+#   <name> <key>=<value>[,<key>=<value>...] back <key>=<value>[,<key>=<value>...] [known]
+# its settings set together during a run, then set back to their defaults (the window system's, src/core/runtime/
+# window.cpp's register_video_settings, and the goldens' display's pacing, immediate). A value is read as by
+# sl_settings_set_text and has no space. A case's value is one that changes Pioneer 2's frame where the setting can;
+# sharpness needs sharpening on, a scaling filter a target larger than the display, made normals per-pixel lighting
+# and smooth cutouts multisampling, so cases set those too, each also alone. A case that changes nothing in the frame
+# passes as nothing, and the test says so: mode, pacing and frame_limit on a virtual display; interpolation,
+# present_delay and smooth_motion, as a capture presents at alpha 1; dynamic_resolution and exact_materials, which the
+# goldens hold; specialized_shaders, the same picture by design; texture_packs with none installed; made_normals and
+# smooth_cutouts alone; and draw_distance in this view. shadows=rays draws on lavapipe as without the scene of rays,
+# which it has no ray queries for (the run prints so).
+# "known" marks a case that fails, until its setting applies live: the test passes while it fails and fails once it
+# passes, so the mark goes with the fix. sonar.ui's settings are the overlay's, which a headless run has none of: its
+# tests are sonarlib's (tests/unit/core/ui_test.cpp).
+mode sonar.video.mode=borderless back sonar.video.mode=windowed
+pacing sonar.video.pacing=vsync back sonar.video.pacing=immediate
+frame_limit sonar.video.frame_limit=120 back sonar.video.frame_limit=0
+interpolation sonar.video.interpolation=false back sonar.video.interpolation=true
+present_delay sonar.video.present_delay=false back sonar.video.present_delay=true
+smooth_motion sonar.video.smooth_motion=false back sonar.video.smooth_motion=true
+widescreen sonar.video.widescreen=false back sonar.video.widescreen=true
+render_scale sonar.video.render_scale=2 back sonar.video.render_scale=0
+dynamic_resolution sonar.video.dynamic_resolution=true back sonar.video.dynamic_resolution=false
+ui_scale sonar.video.ui_scale=69 back sonar.video.ui_scale=100
+smaa sonar.video.antialiasing=smaa back sonar.video.antialiasing=off
+smaa_ultra sonar.video.antialiasing=smaa_ultra back sonar.video.antialiasing=off
+upscale sonar.video.upscale=fsr1,sonar.video.supersampling=2 back sonar.video.upscale=bilinear,sonar.video.supersampling=1
+area sonar.video.upscale=area,sonar.video.supersampling=2 back sonar.video.upscale=bilinear,sonar.video.supersampling=1
+rcas sonar.video.sharpen=rcas back sonar.video.sharpen=off
+sharpness sonar.video.sharpen=rcas,sonar.video.sharpness=30 back sonar.video.sharpen=off,sonar.video.sharpness=87
+supersampling sonar.video.supersampling=2 back sonar.video.supersampling=1
+msaa sonar.video.msaa=4x back sonar.video.msaa=off
+specialized_shaders sonar.video.specialized_shaders=false back sonar.video.specialized_shaders=true
+exact_materials sonar.video.exact_materials=true back sonar.video.exact_materials=false
+smooth_text sonar.video.smooth_text=true back sonar.video.smooth_text=false
+smooth_cutouts sonar.video.smooth_cutouts=false back sonar.video.smooth_cutouts=true
+texture_packs sonar.video.texture_packs=true back sonar.video.texture_packs=false
+mipmaps sonar.video.mipmaps=true back sonar.video.mipmaps=false known
+anisotropy sonar.video.anisotropy=16x back sonar.video.anisotropy=off
+lod_bias sonar.video.lod_bias=100 back sonar.video.lod_bias=0
+bloom sonar.video.bloom=strong back sonar.video.bloom=off
+ambient_occlusion sonar.video.ambient_occlusion=true back sonar.video.ambient_occlusion=false
+pixel_lighting sonar.video.pixel_lighting=true back sonar.video.pixel_lighting=false
+made_normals sonar.video.made_normals=true back sonar.video.made_normals=false
+added_lights sonar.video.added_lights=true back sonar.video.added_lights=false
+shadows_low sonar.video.shadows=low back sonar.video.shadows=off
+shadows_high sonar.video.shadows=high back sonar.video.shadows=off
+shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off
+planar sonar.video.reflections=planar back sonar.video.reflections=off known
+screen sonar.video.reflections=screen back sonar.video.reflections=off known
+draw_distance sonar.video.draw_distance=far_plane back sonar.video.draw_distance=game
+preset sonar.video.preset=ultra back sonar.video.preset=original
+hidden_classes sonar.video.hidden_classes=character back sonar.video.hidden_classes=""
+made_normals_lit sonar.video.pixel_lighting=true,sonar.video.made_normals=true back sonar.video.pixel_lighting=false,sonar.video.made_normals=false
+cutouts_msaa sonar.video.msaa=4x,sonar.video.smooth_cutouts=false back sonar.video.msaa=off,sonar.video.smooth_cutouts=true
