@@ -1087,8 +1087,8 @@ int32_t preburst_state_trace_line(char* out, uint32_t size, int header);
 // settings that frame's start applied: reads the setting and the display's widening, and drops the drawing's bytes the
 // frame kept.
 void preburst_distance_frame(void);
-// From THeap's alloc and free (override/THeap_heap_alloc.cpp, THeap_heap_free.cpp): a block of `size` bytes taken
-// at `block`, or with a size of 0 the block freed.
+// From THeap's alloc and free (override/THeap_heap_alloc.cpp, THeap_heap_free.cpp): a block taken at `block`, `size`
+// the bytes the game asked for, or with a size of 0 the block freed.
 void preburst_distance_block(const void* block, uintptr_t size);
 // Calls fn(object), the game's draw of an object, when `game` is nonzero, the game drawing it. With the setting on and
 // the object a pool block, the object is drawn for the drawing, its block, rand's state and the game's draw state

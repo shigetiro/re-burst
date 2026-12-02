@@ -8,7 +8,8 @@
 // host's, whatever the game's code.
 //
 // Each block taken is told to the draw distance's seam (seam/preburst_seam.h, The draw distance), which puts back a
-// pool object an enhancement drew for the drawing. Nothing in the decompilation retires that line: the hook is the
+// pool object an enhancement drew for the drawing: the bytes asked for, the object's, not the ones its node rounds up
+// to, which the sanitizer's marks below leave poisoned. Nothing in the decompilation retires that line: the hook is the
 // port's enhancement.
 //
 // In a build with AddressSanitizer (./preburst sanitize) it also marks the pool for it (seam/preburst_seam.h, The
@@ -56,7 +57,7 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
             preburst_pool_unpoison(node + 1, node_size - sizeof(heap_node));
 #endif
             memset(node + 1, 0, node_size - sizeof(heap_node));
-            preburst_distance_block(node + 1, node_size - sizeof(heap_node));
+            preburst_distance_block(node + 1, size);
 #ifdef PREBURST_POOL_MARKS
             preburst_pool_poison((u8 *)(node + 1) + size, node_size - sizeof(heap_node) - size);
 #endif
