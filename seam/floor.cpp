@@ -257,7 +257,9 @@ void rooms_step() {
 // of several enemies in one update) is revived revive_after updates later, as a mag's Reverser at death revives its
 // owner (TItemMag::cast_support_technique), the group's stay held meanwhile. A player that moved less than reach_moved
 // in reach_ticks while the group's nearest live enemy is farther than reach_far (a wall between them, or out of the
-// script's sight) is put at that enemy, as p_setpos puts it.
+// script's sight) is put at that enemy, as p_setpos puts it. While the game holds the player still (its actor's hold
+// flag, TObjPlayer::is_status_locked: a boss's entrance or cut, a camera's pan, a photon blast) the pass puts it
+// nowhere, and the stay and the reach's wait start again once the game lets it go.
 constexpr s32 fight_limit_default = 5400;
 constexpr s32 fight_settle = 60;
 constexpr s32 fight_after = 90;
@@ -454,7 +456,7 @@ void leave_step(TObjPlayer* player) {
     }
     const f32 x = player->position.x - exit_position.x;
     const f32 z = player->position.z - exit_position.z;
-    if (waited % exit_check == 0 && x * x + z * z >= exit_range * exit_range) {
+    if (waited % exit_check == 0 && !player->is_status_locked() && x * x + z * z >= exit_range * exit_range) {
         send_6x24_teleport_player((u16)local_client_id, &exit_position, 0);
         reset_cameras_to_actor(player, 0);
     }
@@ -514,6 +516,13 @@ void fights_step() {
         fight_hp = player->hp;
     }
     count_fights();
+    if (player->is_status_locked()) {
+        if (group_began >= 0)
+            group_began++; // the stay does not run out while the game holds the player
+        reach_checked = updates;
+        reach_from = player->position;
+        return;
+    }
     if (group_began >= 0) {
         const Group& group = groups[next_group];
         s32 left;
