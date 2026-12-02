@@ -3,6 +3,7 @@
 //          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms | --fights]]
 //          [--record <recording>] [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]]
 //          [--check-texels] [--models-report] [--state-hashes <file>] [--state-trace <file>]
+//          [--watchdog <seconds>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
 //          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report] [--state-hashes <file>]
 //          [--state-trace <file>]
@@ -74,6 +75,10 @@
 //   a limit, kept on its feet as a quest's restore_hp opcode keeps it, and put at the group's nearest enemy when it
 //   comes no nearer to it (preburst_seam.h, preburst_floor_fights). The run ends as with --rooms, and is likewise not
 //   recorded and has no goldens.
+// - --watchdog, headless without --goldens, for the soak (tests/soak.py): when the runtime begins no tick for that many
+//   seconds of the host's time, the game is hung: a line "preburst_watchdog: no tick in <s> s after tick <T>", and the
+//   run ends by SIGABRT on the game thread "main", so the crash report names the code that thread runs, with its phase
+//   and floor. On a host without POSIX threads the run ends after the line, exit 3.
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
@@ -138,6 +143,12 @@
 // tick <t>", as the run's "preburst_floor:" line with -1 for "-" (crash_lines). The game stops this way, by an abort,
 // when it opens a file of the disc the package leaves out for a later step: the line before the report names the file
 // and the step (README.md, Importing the disc).
+
+// The watchdog (--watchdog) stops a hung game thread by pthread_kill, which is POSIX: a strict C11 build hides it.
+#if (defined(__unix__) || defined(__APPLE__)) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "preburst_seam.h"
 #include "preburst_version.h"
 
@@ -171,6 +182,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#if defined(__unix__) || defined(__APPLE__)
+#include <pthread.h>
+#include <signal.h>
+#define PREBURST_WATCHDOG_SIGNAL 1
+#endif
+
+// The sanitize build's functions reached (CMakePresets.json's asan: -fsanitize-coverage=func), which its runtime writes
+// at exit when ASAN_OPTIONS has coverage=1 (tests/soak.py): the port ends by _Exit, so end_run writes them first.
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer) && __has_include(<sanitizer/coverage_interface.h>)
+#include <sanitizer/coverage_interface.h>
+#define PREBURST_COVERAGE_DUMP 1
+#endif
+#endif
 
 // The disc's game ID: the game's code, P O E, and Sega's maker code, 8P. Sonarlib's texture packs are in a folder of
 // that name (sonarlib's docs/rendering.md, Texture replacement).
@@ -219,6 +245,7 @@ static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for
 static int start_floor;             // and its floor, 0 to 17
 static int rooms_pass;              // --rooms
 static int fights_pass;             // --fights
+static uint32_t watchdog_seconds;   // --watchdog's, or 0
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -240,12 +267,16 @@ static sl_save_store card_store;                                           // th
 static atomic_int close_asked;                                             // a deterministic run's window was closed
 static atomic_int run_ended; // the game's side printed the run's lines in a window, with this exit code
 static atomic_int run_code;
+#ifdef PREBURST_WATCHDOG_SIGNAL
+static pthread_t game_thread;        // the game thread "main", for --watchdog's signal
+static atomic_int game_thread_known; // once game_main has set it
+#endif
 
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
           "                                  [--input-script <script>]\n"
           "                                  [--start-floor <episode>:<floor> [--rooms | --fights]]\n"
-          "                                  [--record <recording>]\n"
+          "                                  [--record <recording>] [--watchdog <seconds>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
@@ -295,6 +326,9 @@ static _Noreturn void end_run(int code) {
     fflush(stdout);
     fflush(stderr);
     sl_log_flush();
+#ifdef PREBURST_COVERAGE_DUMP
+    __sanitizer_cov_dump();
+#endif
     _Exit(code);
 }
 
@@ -855,6 +889,39 @@ static int write_record(void* user, const void* data, size_t size) {
     return fwrite(data, 1, size, record_file) == size;
 }
 
+// --watchdog's wait, on the main thread of a headless run in place of the join: the runtime's ticks are looked at four
+// times a second, and when none began for the watchdog's seconds the game is hung. The line names the tick, and
+// SIGABRT on the game thread "main" ends the run through the crash report (crash_lines), which names what that thread
+// runs. A run that is not hung ends at its limit by watch_run, on the game's side, as without the watchdog.
+static _Noreturn void watch_ticks(void) {
+    uint64_t last = sl_tick_count();
+    uint64_t since = sl_time_now_ns();
+    for (;;) {
+        uint64_t ticks;
+        uint64_t now;
+        sl_time_sleep_ns(250000000u);
+        ticks = sl_tick_count();
+        now = sl_time_now_ns();
+        if (ticks != last) {
+            last = ticks;
+            since = now;
+            continue;
+        }
+        if (now - since < (uint64_t)watchdog_seconds * 1000000000u)
+            continue;
+        fprintf(stderr, "preburst_watchdog: no tick in %" PRIu32 " s after tick %" PRIu64 "\n", watchdog_seconds,
+                ticks);
+        fflush(stderr);
+#ifdef PREBURST_WATCHDOG_SIGNAL
+        if (atomic_load(&game_thread_known)) {
+            (void)pthread_kill(game_thread, SIGABRT);
+            sl_time_sleep_ns(30000000000u); // the report's time: the signal ends the process
+        }
+#endif
+        end_run(3);
+    }
+}
+
 // The game thread "main": --record's recording, from before the first tick, behind the cards' saves; the runtime, at
 // fixed ticks at the video rate, NTSC (the rates' zeros), deterministic headless, recorded or a replay, and then
 // paced by the host's clock in a window; then the game's main, which the console's reset ends (preburst_seam.h,
@@ -863,6 +930,10 @@ static void* game_main(void* arg) {
     sl_runtime_desc desc = {SL_SIZE(sl_runtime_desc)};
     sl_result result;
     (void)arg;
+#ifdef PREBURST_WATCHDOG_SIGNAL
+    game_thread = pthread_self();
+    atomic_store(&game_thread_known, 1);
+#endif
     if (record_file != NULL) {
         sl_input_record_desc record = {SL_SIZE(sl_input_record_desc)};
         record.write = write_record;
@@ -1277,6 +1348,11 @@ int main(int argc, char** argv) {
             rooms_pass = 1;
         } else if (strcmp(argv[i], "--fights") == 0) {
             fights_pass = 1;
+        } else if (strcmp(argv[i], "--watchdog") == 0 && i + 1 < argc && watchdog_seconds == 0) {
+            uint64_t seconds = 0;
+            if (!parse_ticks(argv[++i], &seconds) || seconds > 86400u)
+                return usage_error();
+            watchdog_seconds = (uint32_t)seconds;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -1309,6 +1385,8 @@ int main(int argc, char** argv) {
         return usage_error(); // the rooms' pass is a start floor's, and neither recorded nor the goldens'
     if (fights_pass && (start_episode == 0 || rooms_pass || record_path != NULL || goldens != NULL))
         return usage_error(); // and so is the fights' pass, which is not the rooms'
+    if (watchdog_seconds != 0 && (!headless || goldens != NULL))
+        return usage_error(); // the watchdog is a headless run's, whose main thread waits for the game's
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1615,6 +1693,8 @@ int main(int argc, char** argv) {
         }
         if (goldens != NULL)
             serve();
+        if (watchdog_seconds != 0)
+            watch_ticks(); // never returns
         // "main" never returns: the limit, or a recording's end, ends the run (watch_run).
         (void)sl_os_thread_join(game, NULL);
     }

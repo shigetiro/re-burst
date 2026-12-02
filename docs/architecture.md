@@ -111,6 +111,13 @@ the very run that failed. A recorded run is deterministic and has no network, an
 recorded with. `preburst_replay` checks that a replay ends with the recorded run's saves and stops in a recorded
 stop's tick, and `preburst_window` that a recorded window replays with no window.
 
+A hang is a crash too. With `--watchdog <s>`, headless, the main thread, which otherwise waits for the game's, reads
+the runtime's tick count each quarter second; when it has not moved for that many seconds of the host's time, it
+prints `preburst_watchdog:` and sends SIGABRT to the game's thread, so the crash report is of the code that thread was
+in. The soak (`tests/soak.py`, README.md) runs every floor of both episodes with it, walked and with `--rooms`, in the
+release builds and the sanitized one; there each run's end also writes the functions it reached
+(`-fsanitize-coverage=func`, dumped before `_Exit` as gcov's counters must be).
+
 A setting changes during a headless run as a player's change in the overlay does: a `<retrace> set <key>=<value>` line
 of the `--input-script` (sonarlib's `sonar/dev/input_script.h`) sets it on the game's side at that retrace's tick, and
 with `--goldens` and a `--display` the display's next frame, which begins at the next capture, takes it, as a window's

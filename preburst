@@ -46,6 +46,11 @@ usage: ./preburst <command> [arguments]
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
+  soak [--clang | --sanitize] [--floors <e:f>,...] [--ticks <n>] [--jobs <n>] [--watchdog <s>]
+                                 builds, then plays every floor of both episodes headless, walking and in its rooms'
+                                 fights, by the default compiler, by Clang (--clang) or on the build of `sanitize`
+                                 (--sanitize), with a watchdog for hangs; lists what failed in each run and by class
+                                 in soak.txt of the tree (tests/soak.py), the runs in its soak/
   record-forest                  builds, then plays preburst_forest's fight again under gdb, with no window, and
                                  writes its presses to tests/forest_fight_input.txt (tests/record_forest.py): for
                                  when a change moves a frame or a position and the test's fixed presses miss
@@ -243,6 +248,17 @@ case "$command" in
         configure
         cmake --build --preset "$preset" || die "the build failed (above)"
         exec python3 "$top/tests/sanitize.py" "$tree" "$(cat "$tree/sonarlib-dir")"
+        ;;
+    soak)
+        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
+        case "${1:-}" in
+            --clang) preset=clang tree=$top/build-clang ;;
+            --sanitize) preset=asan tree=$top/build-asan ;;
+        esac
+        [ "$tree" = "$build" ] || shift
+        configure
+        cmake --build --preset "$preset" --target preburst_port || die "the build failed (above)"
+        exec python3 "$top/tests/soak.py" "$@" "$tree" "$(cat "$tree/sonarlib-dir")"
         ;;
     record-forest)
         [ $# -eq 0 ] || die "record-forest takes no options"

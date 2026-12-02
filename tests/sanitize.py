@@ -8,10 +8,11 @@
 test runs on its own, so each report is the test's that made it, with the sanitizers recovering: a report does not stop
 the run, and a test fails only as it would unsanitized, or where the program crashed. The logs go to
 <tree>/sanitize/<test>/, and <tree>/sanitize.txt lists one line per site and check: the check, the source line, the
-function, the access or the message, how many reports and the tests that made them. A site is the first frame of the
-stack outside the sanitizers' runtime and the host's headers and libraries, so a memset past a block's end names the
-line that called it; an overflow of a heap block also names the line that allocated it. Paths are relative to the
-checkout, or start sonarlib/. Standard library only; Python 3.9 or later."""
+function, the access or the message, how many reports and the tests that made them; each test's folder holds the
+functions its programs reached too (CMakePresets.json's asan), which `tests/soak.py --coverage` counts. A site is the
+first frame of the stack outside the sanitizers' runtime and the host's headers and libraries, so a memset past a
+block's end names the line that called it; an overflow of a heap block also names the line that allocated it. Paths are
+relative to the checkout, or start sonarlib/. Standard library only; Python 3.9 or later."""
 
 import json
 import os
@@ -144,7 +145,8 @@ def main():
         for old in folder.iterdir():
             old.unlink()
         env = dict(os.environ)
-        env["ASAN_OPTIONS"] = f"{ASAN}:log_path={folder}/report"
+        # The functions each test reached go beside its logs too, for tests/soak.py --coverage.
+        env["ASAN_OPTIONS"] = f"{ASAN}:log_path={folder}/report:coverage=1:coverage_dir={folder}"
         env["UBSAN_OPTIONS"] = f"{UBSAN}:log_path={folder}/report"
         started = time.monotonic()
         with open(folder / "ctest.txt", "w") as out:

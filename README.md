@@ -93,16 +93,32 @@ runs each test on it, going on past each report. It finds by class what the cons
 - an index past the end of an array;
 - a member call or downcast on an object of another class than the one named.
 
-`build-asan/sanitize.txt` lists one line per site and check, with the tests that reached it, and each test's logs are
-in `build-asan/sanitize/`. Left out are the checks the game breaks by design: unaligned reads, which both CPUs
-allow; calls through a cast function pointer, which both ABIs allow; and signed overflow, which the game's units
-define with `sonar::legacy`'s `-fno-strict-overflow`, as CodeWarrior wrapped. `sanitize` is not part of the gate.
+`build-asan/sanitize.txt` lists one line per site and check, with the tests that reached it, and each test's logs are in
+`build-asan/sanitize/`, with the functions its programs reached, which the soak's `--coverage` counts. Left out are the
+checks the game breaks by design: unaligned reads, which both CPUs allow; calls through a cast function pointer, which
+both ABIs allow; and signed overflow, which the game's units define with `sonar::legacy`'s `-fno-strict-overflow`, as
+CodeWarrior wrapped. `sanitize` is not part of the gate.
 
 `./preburst record-forest` records `tests/forest_fight_input.txt` again, the presses the test `preburst_forest`
 replays through a fight. A change that moves a frame or a position, in the game, in sonarlib or in what the importer
 writes, can make fixed presses miss. The command builds, plays the fight again under gdb with no window and no
 sound, writes the presses down and prints the ticks the test's entry in `CMakeLists.txt` takes
 (`tests/record_forest.py`). It needs gdb, and it is not part of `test` or the gate.
+
+`./preburst soak [--clang | --sanitize] [--floors <e:f>,...] [--ticks <n>] [--jobs <n>] [--watchdog <s>]` is the
+soak: it plays every floor of both episodes, 1:0 to 1:17 and 2:0 to 2:17 with Pioneer 2, the lobby and the boss arenas
+among them, for a few minutes of the game's time each, with no window and no sound, and lists what failed by class
+(`tests/soak.py`). It builds the release of GCC (`build/`), of Clang (`--clang`, `build-clang/`) or the sanitizers'
+build of `./preburst sanitize` (`--sanitize`, `build-asan/`), and runs each floor twice from the floor tests'
+`--start-floor`: a walk, the stick held one way and buttons pressed from a seed of the floor's (attacks, techniques,
+the menu and its items), recorded with `--record`; and `--rooms`, which puts the player at each room and wave in turn,
+with the same buttons. Each run has `--watchdog`, so a hang ends with a crash report of where the game thread was.
+`<tree>/soak.txt` has a line a run and then the classes, each with the floors it breaks, the most first: a crash, a
+hang, a sanitizer's site, a file the package does not hold yet, a floor never reached, an exit that was not 0, and
+draws, views, lights, strips or models the end lines count as missed or refused; the runs are in `<tree>/soak/`.
+`python3 tests/soak.py --coverage build-asan build-asan/sanitize build-asan/soak` counts the functions the sanitized
+runs reached (SanitizerCoverage, `-fsanitize-coverage=func` in the asan preset), by kind and the game's by system.
+The soak is not part of `test` or the gate.
 
 `test` builds and runs the tests. They check that:
 
@@ -250,6 +266,9 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
   revives it, and a player held behind a wall is put at the group's nearest enemy as `p_setpos` puts it. The run
   ends with a `preburst_fights:` line of the groups and enemies reached and defeated. Not with `--rooms`, `--record`
   or `--goldens`; no test runs it yet.
+- `--watchdog <seconds>` with `--headless`, not with `--goldens`, for the soak: when the game makes no tick for that
+  many seconds of the host's time, the run prints `preburst_watchdog: no tick in <s> s after tick <t>` and ends by an
+  abort on the game thread, whose crash report names the code it was in, with the phase and the floor.
 
 `./preburst replay <recording>` builds and runs a recording again with no window, to the tick where the recorded run
 ended or stopped: a crash, a hang or a kill leaves a recording up to the tick it stopped in, and the game's own code
