@@ -551,7 +551,10 @@ The seams the adapter's run reaches, through overrides:
   gone, keeping the character standing by the game's own `restore_hp` and Reverser, so that a driver's presses fight
   every enemy of the floor (`preburst_floor_fights_get`, the `preburst_fights:` line); `--fights-level` first sets
   the player's level as a battle's `char_level` rule does (`TObjPlayer::apply_battle_level_reset`), and
-  `--fights-limit` stays longer at a group (a boss) than the 5,400 updates.
+  `--fights-limit` stays longer at a group (a boss) than the 5,400 updates; `--fights-exit` goes on after the last
+  group to the area warp the game makes on the floor (a boss arena's, after the death), for the driver to take,
+  and ends on the floor the warp's load reaches, or in the ending an ending's warp starts (the
+  `preburst_fights_exit:` line).
 - **The draw distance**, `seam/distance.cpp`. sonarlib's `sonar.video.draw_distance` (its docs/rendering.md,
   Distance and detail) on the game's hiding by distance, for the drawing alone. At `game`, the default, every hook
   gives the game's answer. At `far_plane` the game's tests of a distance answer the drawing out to the view's far

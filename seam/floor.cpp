@@ -21,7 +21,10 @@
 // them: it puts the player at each room and wave of the enemy rows in turn, the same way, and stays until each row of
 // it is gone for good (TSetManager's flag 8) or a limit; a wave no event made in a while is made as unhide_ene makes
 // it, and the player is kept on its feet as the restore_hp opcode keeps it (apply_player_slot_status). Asked with a
-// level, the pass first sets the player to that level as a battle's rules set it (apply_battle_level_reset).
+// level, the pass first sets the player to that level as a battle's rules set it (apply_battle_level_reset). Asked for
+// the way off (--fights-exit), the pass then goes on as a party leaves a boss's arena: it waits for the floor's area
+// warp (TObjAreaWarp, any of its kinds) to live, puts the player at it the same way, and leaves the confirming to the
+// presses, the warp's own window and the game's own floor change (handle_area_selection, confirm_area_transfer).
 #include "preburst_seam.h"
 
 #include "pso/camera/TCameraCtrl.h"
@@ -35,6 +38,7 @@
 #include "pso/network/protocol/subcmd_6x.h"
 #include "pso/npc/NpcPartnerControl.h"
 #include "pso/object/base/TObjCharaHelpers.h"
+#include "pso/object/warp/TObjAreaWarp.h"
 #include "pso/player/LocalClientId.h"
 #include "pso/player/PlayerCommands.h"
 #include "pso/player/PlayerSlots.h"
@@ -370,11 +374,101 @@ void count_fights() {
     }
 }
 
+// The way off the floor after its last group (--fights-exit). The updates the pass waits for an area warp to live, and
+// then for the floor to change, and the updates between its checks that the player is still in the warp's range (its
+// collision may move it); the player stays settle_ticks on the floor it lands on. An ending's warp (TObjAreaWarpEnding:
+// Dark Falz's and Olga Flow's) changes no floor but the main phase (dispatch_select_phase), which ends the pass at
+// once.
+constexpr s32 exit_limit = 3600;
+constexpr s32 exit_check = 300;
+bool fight_exit;
+s32 exit_began = -1; // the update the pass left the last group, or -1
+s32 warp_lived = -1; // the first update an area warp of the floor lived, or -1
+s32 exit_at = -1;    // the update the pass put the player at the warp, or -1
+s32 landed_at = -1;  // the first update on the floor the player landed on, or in the phase the game went to, or -1
+Vec exit_position;
+f32 exit_range;
+
+// The floor's first live area warp (in its rows' order) that leads off the floor, with its row's type, and the number
+// of them.
+TObjAreaWarp* live_area_warp(s32* type, s32* count) {
+    const FloorObjectSetRow* objects = get_active_floor_object_rows(start_floor);
+    const s32 n = objects != NULL ? get_obj_table_entry(start_floor) : 0;
+    TObjAreaWarp* found = NULL;
+    *count = 0;
+    for (s32 i = 0; i < n; i++) {
+        if (objects[i].type == -1 || (objects[i].flags & row_lives) == 0 || objects[i].object == NULL)
+            continue;
+        TObjAreaWarp* warp = dynamic_cast<TObjAreaWarp*>(objects[i].object);
+        if (warp == NULL || warp->dest_floor == start_floor)
+            continue;
+        (*count)++;
+        if (found == NULL) {
+            found = warp;
+            *type = objects[i].type;
+        }
+    }
+    return found;
+}
+
+// Once the last group is left: waits for a live area warp and puts the player at it.
+void exit_step(TObjPlayer* player) {
+    if (exit_began < 0)
+        exit_began = updates;
+    s32 type = -1;
+    s32 count = 0;
+    TObjAreaWarp* warp = live_area_warp(&type, &count);
+    if (warp == NULL) {
+        if (updates - exit_began >= exit_limit)
+            fights.state = PREBURST_ROOMS_DONE; // no way off: warp stays -1
+        return;
+    }
+    fights.warps = count;
+    fights.warp = type;
+    fights.warp_to = warp->dest_floor;
+    fights.warp_after = warp_lived - exit_began;
+    exit_position = warp->position;
+    exit_range = warp->warp_range;
+    send_6x24_teleport_player((u16)local_client_id, &exit_position, 0);
+    reset_cameras_to_actor(player, 0);
+    exit_at = updates;
+}
+
+// Once the player is at the warp: the floor's change is the way off, and the floor it lands on its end.
+void leave_step(TObjPlayer* player) {
+    if (get_key_state() != 0 || player == NULL)
+        return; // the floor's change is on its way
+    if (get_current_floor() != start_floor) {
+        if (landed_at < 0) {
+            landed_at = updates;
+            fights.landed = get_current_floor();
+        }
+        if (updates - landed_at >= settle_ticks)
+            fights.state = PREBURST_ROOMS_DONE;
+        return;
+    }
+    const s32 waited = updates - exit_at;
+    if (waited >= exit_limit) {
+        fights.state = PREBURST_ROOMS_DONE; // the warp never took the player: landed stays -1
+        return;
+    }
+    const f32 x = player->position.x - exit_position.x;
+    const f32 z = player->position.z - exit_position.z;
+    if (waited % exit_check == 0 && x * x + z * z >= exit_range * exit_range) {
+        send_6x24_teleport_player((u16)local_client_id, &exit_position, 0);
+        reset_cameras_to_actor(player, 0);
+    }
+}
+
 // One update of the pass, on the floor asked for.
 void fights_step() {
     if (fights.state != PREBURST_ROOMS_WAITING && fights.state != PREBURST_ROOMS_RUNNING)
         return;
     TObjPlayer* player = get_player_by_client_id(local_client_id);
+    if (exit_at >= 0) {
+        leave_step(player);
+        return;
+    }
     if (get_current_floor() != start_floor || get_key_state() != 0 || player == NULL) {
         fights.state = PREBURST_ROOMS_LEFT;
         return;
@@ -390,6 +484,10 @@ void fights_step() {
         if (fight_level > 0)
             player->apply_battle_level_reset(fight_level - 1);
     }
+    s32 warp_type;
+    s32 warp_count;
+    if (fight_exit && warp_lived < 0 && live_area_warp(&warp_type, &warp_count) != NULL)
+        warp_lived = updates;
     const s32 hp = player->hp;
     if (fight_hp - hp > fight_worst)
         fight_worst = fight_hp - hp;
@@ -454,7 +552,10 @@ void fights_step() {
         next_group++;
     }
     if (next_group == groups.size()) {
-        fights.state = PREBURST_ROOMS_DONE;
+        if (fight_exit)
+            exit_step(player);
+        else
+            fights.state = PREBURST_ROOMS_DONE;
         return;
     }
     const Group& group = groups[next_group];
@@ -484,10 +585,26 @@ extern "C" void preburst_floor_fights(int32_t level, int32_t limit) {
     fight_limit = limit > 0 ? limit : fight_limit_default;
 }
 
+extern "C" void preburst_floor_fights_exit(void) {
+    fight_exit = true;
+    fights.warp = -1;
+    fights.warp_to = -1;
+    fights.landed = -1;
+    fights.phase = -1;
+}
+
 extern "C" void preburst_floor_poll(void) {
     updates++;
-    if (start_episode == 0 || main_phase_state.cur != offline_game_phase)
+    if (start_episode == 0)
         return;
+    if (main_phase_state.cur != offline_game_phase) {
+        if (exit_at >= 0 && landed_at < 0 && fights.state == PREBURST_ROOMS_RUNNING) {
+            landed_at = updates; // the warp the pass took was an ending's
+            fights.phase = main_phase_state.cur;
+            fights.state = PREBURST_ROOMS_DONE;
+        }
+        return;
+    }
     if (asked_tick >= 0) {
         if (arrived_tick < 0 && get_current_floor() == start_floor && get_key_state() == 0)
             arrived_tick = updates;

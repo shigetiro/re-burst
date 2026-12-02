@@ -77,6 +77,9 @@
 //   recorded and has no goldens. --fights-level <level> (1 to 200) sets the player to that level first, as a battle's
 //   char_level rule sets it, so the character can clear the floor's groups, and --fights-limit <updates> is the
 //   updates the pass stays at a group at most (5400 unless given, 3 minutes), so a boss can be fought down.
+//   --fights-exit has the pass then go on as a party leaves a boss's arena: it puts the player at the floor's area warp
+//   once one lives, the script's A confirms the warp's own window, and the pass ends on the floor the game sends the
+//   player to, or as the game leaves the offline game for an ending (preburst_seam.h, preburst_floor_fights_exit).
 // - --watchdog, headless without --goldens, for the soak (tests/soak.py): when the runtime begins no tick for that many
 //   seconds of the host's time, the game is hung: a line "preburst_watchdog: no tick in <s> s after tick <T>", and the
 //   run ends by SIGABRT on the game thread "main", so the crash report names the code that thread runs, with its phase
@@ -125,7 +128,11 @@
 // <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted from 0, of all of them; the
 // enemy rows gone for good, made and of all of them; the stays; the groups left with every row gone and at the limit;
 // the rows it made; the times it restored the player, put it at an enemy and revived it (preburst_seam.h,
-// preburst_fights_state). A recorded
+// preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp <type>/<n> to <floor> after <u> landed
+// <floor> phase <p>" follows: the set row type of the area warp the pass took of the floor's n live ones, its
+// destination floor, the updates from the pass's leaving the last group to the first an area warp lived (0 or less: it
+// lived by then), the floor the player landed on, -1 for none, and the main phase the game went to instead (an
+// ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded
 // run that ends and a replay then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3
 // over each one's name, with its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order,
 // each seeded with the hash before; those two runs' lines are taken at the same retrace, the one after the recording's
@@ -250,6 +257,7 @@ static int fights_pass;             // --fights
 static uint32_t watchdog_seconds;   // --watchdog's, or 0
 static int fights_level;            // --fights-level, else 0
 static int fights_limit;            // --fights-limit, else 0
+static int fights_exit;             // --fights-exit
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -280,7 +288,8 @@ static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
           "                                  [--input-script <script>]\n"
           "                                  [--start-floor <episode>:<floor> [--rooms | --fights\n"
-          "                                     [--fights-level <level>] [--fights-limit <updates>]]]\n"
+          "                                     [--fights-level <level>] [--fights-limit <updates>]\n"
+          "                                     [--fights-exit]]]\n"
           "                                  [--record <recording>] [--watchdog <seconds>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
@@ -613,6 +622,12 @@ static int report(void) {
                states[fights.state], fights.group, fights.groups, fights.defeated, fights.made, fights.enemies,
                fights.stops, fights.cleared, fights.timed_out, fights.unhidden, fights.restored, fights.reached,
                fights.revived);
+        if (fights_exit && fights.warp < 0)
+            printf("preburst_fights_exit: no warp\n");
+        else if (fights_exit)
+            printf("preburst_fights_exit: warp %" PRId32 "/%" PRId32 " to %" PRId32 " after %" PRId32 " landed %" PRId32
+                   " phase %" PRId32 "\n",
+                   fights.warp, fights.warps, fights.warp_to, fights.warp_after, fights.landed, fights.phase);
     }
     fflush(stdout);
     if (models_report) {
@@ -1368,6 +1383,8 @@ int main(int argc, char** argv) {
             if (!parse_ticks(argv[++i], &limit) || limit == 0 || limit > 1000000)
                 return usage_error();
             fights_limit = (int)limit;
+        } else if (strcmp(argv[i], "--fights-exit") == 0) {
+            fights_exit = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -1402,8 +1419,8 @@ int main(int argc, char** argv) {
         return usage_error(); // and so is the fights' pass, which is not the rooms'
     if (watchdog_seconds != 0 && (!headless || goldens != NULL))
         return usage_error(); // the watchdog is a headless run's, whose main thread waits for the game's
-    if ((fights_level != 0 || fights_limit != 0) && !fights_pass)
-        return usage_error(); // a level and a limit are the fights' pass's
+    if ((fights_level != 0 || fights_limit != 0 || fights_exit) && !fights_pass)
+        return usage_error(); // a level, a limit and the way off are the fights' pass's
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1688,6 +1705,8 @@ int main(int argc, char** argv) {
         preburst_floor_rooms();
     if (fights_pass)
         preburst_floor_fights(fights_level, fights_limit);
+    if (fights_exit)
+        preburst_floor_fights_exit();
     if (record_path != NULL) {
         const int code = start_record();
         if (code != 0)

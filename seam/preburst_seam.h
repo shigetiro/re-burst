@@ -1015,10 +1015,21 @@ void preburst_floor_rooms_get(preburst_rooms_state* state);
 // (TObjPlayer::apply_battle_level_reset); 0 keeps the character's own. A limit of 1 or more is the updates a group may
 // take (a boss's), 0 the 5400. Never called, nothing changes.
 void preburst_floor_fights(int32_t level, int32_t limit);
+// Asks the fights' pass, after preburst_floor_fights, to go on past the floor's last group as a party leaves a boss's
+// arena (--fights-exit): it waits up to 3600 updates for an area warp of the floor that leads off it to live (a
+// TObjAreaWarp of any kind on a live object row), puts the player at the first such row as p_setpos does, and waits up
+// to 3600 updates more for the game's own warp window, confirmed by the input's A, to change the floor; 300 updates
+// on the floor the player lands on end the pass, as does the game's leaving the offline game for an ending (an ending's
+// warp changes the main phase, not the floor). Never called, the pass ends after the last group.
+void preburst_floor_fights_exit(void);
 // The pass: its state (PREBURST_ROOMS_*); the groups (rooms and waves) of the floor's enemy rows and the group the pass
 // is at; the rows; those made, and those gone for good; the stays begun; the groups left with every row gone and those
-// left at the limit; the rows the pass made; the times it restored the player, put it at an enemy and revived it. A
-// moment's values, read without a lock. Any thread.
+// left at the limit; the rows the pass made; the times it restored the player, put it at an enemy and revived it; with
+// preburst_floor_fights_exit, the floor's live area warps leading off it when the pass took one, that warp's row type
+// and destination floor (TObjAreaWarp::dest_floor), or -1 when none lived, the updates from the pass's leaving the last
+// group to the first update an area warp lived (0 or less: it lived by then), the floor the player landed on, or -1,
+// and the main phase the game went to instead (an ending, MainPhase.h), or -1. A moment's values, read without a lock.
+// Any thread.
 typedef struct preburst_fights_state {
     int32_t state;
     int32_t groups;
@@ -1033,6 +1044,12 @@ typedef struct preburst_fights_state {
     int32_t restored;
     int32_t reached;
     int32_t revived;
+    int32_t warps;
+    int32_t warp;
+    int32_t warp_to;
+    int32_t warp_after;
+    int32_t landed;
+    int32_t phase;
 } preburst_fights_state;
 void preburst_floor_fights_get(preburst_fights_state* state);
 
