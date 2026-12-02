@@ -426,18 +426,20 @@ class ShownBreakpoint(gdb.Breakpoint):
 
 class LabelBreakpoint(gdb.Breakpoint):
     """With RECORD_CASTS: logs the number a hit or a heal shows over a chara (draw_hp_label's value: Resta's whole
-    heal, before the HP is capped at its most)."""
+    heal, before the HP is capped at its most). Read at the function's first instruction from the x86-64 argument
+    registers (chara in rdi, value in cx): past the prologue the optimised build no longer names them."""
 
     def __init__(self, driver):
-        super().__init__("draw_hp_label", internal=True)
+        super().__init__("*draw_hp_label", internal=True)
         self.silent = True
         self.driver = driver
 
     def stop(self):
         try:
-            me = ev("chara")
+            me = ev("(TObjChara*)$rdi")
+            value = int(ev("(short)$cx"))
             self.driver.say("LABEL retrace %d to %s id %#x value %d" %
-                            (retrace_now(), me["m_name"].string(), int(me["entity_id"]), int(ev("value"))))
+                            (retrace_now(), me["m_name"].string(), int(me["entity_id"]), value))
         except gdb.error as error:
             self.driver.say("LABEL retrace %d FAILED %s" % (retrace_now(), error))
         return False
