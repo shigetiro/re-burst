@@ -905,14 +905,16 @@ The pools count the console's bytes instead (`seam/preburst_seam.h`, The heap):
   function that gives its own size to the pool, the classes' `operator new` among them, and before each allocation
   from one of a record the host sizes otherwise, a `new` of such a class or a call given `sizeof` of the record, says
   the console's size from its layout, `(sl_mem_console_size_next(sizeof(TParticle), 0x...), new TParticle(...))`
-  (sonarlib's `docs/porting.md`, Pools). `build/sl_port/rewrite/layout.txt` lists the functions, the sizes said, the
-  allocations it cannot say the size before, and the counts of all three kinds.
+  (sonarlib's `docs/porting.md`, Pools): in the game's units, in the tree's copies of the overrides, and once in a
+  macro's body for all its uses, as `TObject.cpp`'s `o` and `TTecCtrl.cpp`'s `CHARGE_LIGHT`, whose `sizeof(INIT)` is
+  each charge's. `build/sl_port/rewrite/layout.txt` lists the functions, the sizes said, the allocations it cannot
+  say the size before (none: 2,031 said), and the counts of all three kinds.
 - `heap_alloc`'s override reads it (`sl_mem_console_size`) and counts the block as the console did: its node is the
   console's header of 8 bytes and the console's size rounded to the alignment, from the console's free list. The size
   is forgotten once the block is given, before the record's constructor allocates its own; a pool that refuses leaves
   it said, as `TParticle`'s `operator new` tries the particles' pool after `alt_heap`. A size nobody said is counted
-  as the host's: a pool's bytes of no record count alike, and a record the pass leaves, which `layout.txt` lists, fills
-  the pool sooner than the console's and never past its node.
+  as the host's: a pool's bytes of no record count alike, and a record the pass would leave, which `layout.txt` would
+  list, fills the pool sooner than the console's and never past its node.
 - The host lays each node at its console offset times `PREBURST_POOL_SCALE`, the pointer's size over the console's 4:
   `THeap`'s constructor makes the arena that many times the pool's size, and a node's header, the host's pointer and
   `size_t`, is the console's 8 bytes scaled. `heap_free` joins nodes by their console sizes scaled. A 64-bit host lays
