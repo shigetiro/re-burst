@@ -52,7 +52,7 @@ shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off
 planar sonar.video.reflections=planar back sonar.video.reflections=off
 screen sonar.video.reflections=screen back sonar.video.reflections=off
 draw_distance sonar.video.draw_distance=far_plane back sonar.video.draw_distance=game
-preset sonar.video.preset=ultra back sonar.video.preset=original
+preset sonar.video.preset=ultra back sonar.video.preset=standard
 hidden_classes sonar.video.hidden_classes=character back sonar.video.hidden_classes=""
 made_normals_lit sonar.video.pixel_lighting=true,sonar.video.made_normals=true back sonar.video.pixel_lighting=false,sonar.video.made_normals=false
 cutouts_msaa sonar.video.msaa=4x,sonar.video.smooth_cutouts=false back sonar.video.msaa=off,sonar.video.smooth_cutouts=true
