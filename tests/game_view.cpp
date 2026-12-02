@@ -4,13 +4,17 @@
 // which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
 // game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
 // seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
-// view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids and view_hud_anchors (preburst_view_*).
+// view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids, view_hud_anchors and view_particles_unordered
+// (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/render/GinjaView.h"
 #include "pso/render/RenderSbssGlobals.h"
 #include "pso/system/MainPhase.h"
 #include "pso/system/MainPhaseState.h"
+#include "pso/system/THeap.h"
+#include "pso/system/task/TMainTask.h"
+#include "pso/ui/window/ScreenQuadDraw.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/WindowLayout.h"
 #include "pso/ui/window/WindowLayoutRecord.h"
@@ -553,6 +557,64 @@ int preburst_check_view_pass_ids() {
         CHECK(m.m[0][3] == 10.0f * (float)frame - 5.0f && m.m[1][3] == 0.0f);
     }
     return finish("view_pass_ids");
+}
+
+namespace {
+
+// A list the game rebuilds each tick in an order of its own, as a particle kind's sprites (TQuadSprite): two quads of
+// one texture's coordinates, drawn as the game's draw_textured_quad_at_depth draws them, at the places x gives.
+class SpriteList : public TObject {
+  public:
+    explicit SpriteList(TObject* parent) : TObject(parent) {}
+    float x[2] = {};
+    void render() override {
+        orthographic();
+        set_constant_material_color(0xFFFFFFFFu);
+        for (const float at : x) {
+            f32 q[8] = {at, 100.0f, at + 16.0f, 116.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+            draw_textured_quad_at_depth(q, -1.0f);
+        }
+    }
+};
+
+} // namespace
+
+// The particles' sprites with smooth motion on: a sprite list under tl_particle whose two quads trade places each
+// frame, drawn by the game's particle pass (override/TMainTask_render_particle_effects.cpp, marked as the loads' frame
+// marks it, override/run_frame.cpp), then the same list drawn again after the pass. The pass's run pairs with none,
+// so each frame's sprites show where that frame drew them, never blended toward another sprite's place; the list drawn
+// unmarked pairs by its signature with the last frame's, the blend the mark keeps the particles from.
+int preburst_check_view_particles_unordered() {
+    if (!start())
+        return 1;
+    CHECK(sl_render_set_smooth_motion(1) == SL_OK);
+    CHECK(obj_heap == nullptr && alt_heap == nullptr); // the main task's destructor deletes them
+    {
+        TMainTask main;
+        TObject particles(&main), models(&main);
+        SpriteList sprites(&particles);
+        TObject* const kept[2] = {tl_particle, tl_particlemodel};
+        tl_particle = &particles;
+        tl_particlemodel = &models;
+        for (int frame = 0; frame < 3; frame++) {
+            whole_screen();
+            sprites.x[0] = frame % 2 == 0 ? 100.0f : 400.0f;
+            sprites.x[1] = frame % 2 == 0 ? 400.0f : 104.0f;
+            main.render_particle_effects();
+            sprites.render();
+            preburst_frame_end();
+            sl_resolved_frame r{};
+            CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+            CHECK(r.frame_mesh_count == 2);
+            if (frame == 0 || r.frame_mesh_count != 2)
+                continue;
+            CHECK(r.frame_mesh_snaps[0] == SL_SNAP_UNMATCHED && r.previous_frame_meshes[0].vertex_count == 0);
+            CHECK(r.frame_mesh_snaps[1] == SL_SNAP_NONE && r.previous_frame_meshes[1].vertex_count != 0);
+        }
+        tl_particle = kept[0];
+        tl_particlemodel = kept[1];
+    }
+    return finish("view_particles_unordered");
 }
 
 // The HUD windows' descriptors, which the game's units define and no header declares.

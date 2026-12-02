@@ -295,6 +295,8 @@ ground and the walls too; with it off, nothing changes.
 The game draws one frame a tick, 30 a second at its usual interval. A display faster than that shows frames between two
 ticks, each of the game's objects blended between where it was at the two, with its own draws, whatever order the game
 drew in and whether its shadow was drawn in either ([docs/architecture.md](docs/architecture.md), The game's objects).
+The particles' sprites, the title's sparkles and the load's tunnel among them, show as the tick drew them, since the game
+draws them in an order of its own each tick (The screen there).
 
 The window shows the SEGA and Sonic Team logos, the middleware's logos (Sofdec, ADX and Dolby), and on the first run,
 while the card in slot A is new, the trial's agreement and the time set. Start or A ends the logo showing at once, even

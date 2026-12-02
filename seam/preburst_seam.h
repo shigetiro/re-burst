@@ -281,6 +281,11 @@ void preburst_draw_windows(int32_t on);
 // set it around their draws and 0 after, or the kind it returns, the one it replaces, where the draw may run inside
 // another's mark.
 int32_t preburst_draw_kind(int32_t kind);
+// 1 while the game draws a list it rebuilds each tick in an order of its own, the particles' sprites, whose quad k need
+// not be the last tick's quad k: their runs take no id, so with sonar.video.smooth_motion on the presenter blends none
+// of them with the last tick's and they show as the tick drew them (sonarlib's kits/ninja/screen.h,
+// sl_ninja_screen_state's unordered); 0 after. The overrides that draw the particle tree set it around it.
+void preburst_draw_unordered(int32_t on);
 // Draws the windows of root, a viewport's window root (get_viewport_window_root), as TObject::render_nodes draws them,
 // each anchored with the windows its rectangle touches (seam/windows.cpp): the in-game menus and the HUD by one rule,
 // in the play session (is_game_scene_phase); in any other phase, as the character maker's, centered as the game draws

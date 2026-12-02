@@ -367,6 +367,8 @@ int32_t preburst_draw_kind(int32_t kind) {
     return was;
 }
 
+void preburst_draw_unordered(int32_t on) { state.unordered = on != 0; }
+
 void preburst_draw_anchor_window(const float position[2], const float size[2]) {
     preburst_draw_anchor_block(position, size, position, size);
 }

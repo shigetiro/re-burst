@@ -2,7 +2,9 @@
 // The loads' frame, the game's lines, the particle tree's sprites marked as drawn over the scene (seam/screen.c,
 // preburst_draw_kind): the game projects them itself, and in a stretched view whose projection widens as the scene's
 // does they keep the places the game projected in the middle and reach further to the sides, so the floor's load's
-// warp fills a display wider than the console's frame.
+// warp fills a display wider than the console's frame. They are marked unordered too (preburst_draw_unordered): the
+// game rebuilds each sprite list every tick in an order of its own, and the warp's streaks blended with the last
+// tick's streak of the same place in the list, an unrelated one, collapsed and strewn between the ticks.
 #include "preburst_seam.h"
 
 void run_frame() {
@@ -22,7 +24,9 @@ void run_frame() {
     tl_su->render_nodes();
     tl_07->render_nodes();
     preburst_draw_kind(PREBURST_KIND_OVER_SCENE);
+    preburst_draw_unordered(1);
     tl_particle->render_nodes();
+    preburst_draw_unordered(0);
     preburst_draw_kind(0);
     fade_task = get_load_fade_task();
     if (fade_task != NULL && fade_task->all_parents_unqueued_for_destruction()) {

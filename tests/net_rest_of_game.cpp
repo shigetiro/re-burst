@@ -105,10 +105,11 @@ extern "C" void preburst_distance_drawn(const void*, const void* member, void* o
     memcpy(out, member, size);
 }
 
-// The screen's seam (seam/screen.c), whose kind TMainTask::render_particle_effects marks around the particles' draw
-// (override/TMainTask_render_particle_effects.cpp), and whose windows' layer TMainTask::render_ui marks around the
-// windows' walk (override/TMainTask_render_ui.cpp): the network draws nothing, so there is no kind or layer to hold.
+// The screen's seam (seam/screen.c), whose kind and unordered mark TMainTask::render_particle_effects sets around the
+// particles' draw (override/TMainTask_render_particle_effects.cpp), and whose windows' layer TMainTask::render_ui marks
+// around the windows' walk (override/TMainTask_render_ui.cpp): the network draws nothing, so nothing is held.
 extern "C" int32_t preburst_draw_kind(int32_t) { return 0; }
+extern "C" void preburst_draw_unordered(int32_t) {}
 extern "C" void preburst_windows_layer(int32_t) {}
 
 // The objects' seam (seam/objects.cpp), which TObject's walks and destructor tell of each object's draws and end
