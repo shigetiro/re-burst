@@ -219,7 +219,8 @@ The seams the adapter's run reaches, through overrides:
   once, lights' glares, lens flares and star lights' trails (the overrides of `TParticleBallistic::draw_sprite_quad`,
   `TLightGlare::render`, `TEF_LensFlare::render` and `TEffStarLight2D::render`, which give back the kind they
   replace). Placed as the game's 2D, centered and at the UI scale, they sat in a 4:3 box on a wide display, as Central
-  Control Area's haze did. The quests'
+  Control Area's haze did. sonarlib draws what the kind marks after the scene's bloom and ambient occlusion
+  (`SL_VIEW_OVER_SCENE`), as it drew the game's 2D, so the occlusion does not darken a fireball. The quests'
   load's stripes and bars and the cutscenes' bars are stretched (`TAdLoadQuestCellGC::render_state` and
   `TCineCtrl::render`), though no route reaches them yet. Each run's report prints the screen's draws by anchor and by
   kind (`preburst_screen: left <L> right <R> edges <E> over <O>`). `preburst_menus_21x9` checks the game mode's rules
