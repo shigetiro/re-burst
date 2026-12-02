@@ -15,7 +15,6 @@
 #include <sonar/fmt/gx/material.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/log.h>
-#include <sonar/settings.h>
 #include <sonar/sonar.h>
 
 #include <stddef.h>
@@ -329,11 +328,10 @@ void preburst_draw_swap_mode(int32_t ras_table, int32_t texture_table) {
 }
 
 // The rectangle of the game's 2D the draws are anchored by (preburst_draw_anchor_window), which the views opened
-// meanwhile are tied to (preburst_draw_tie), with the anchor its draws took; and whether the windows' rows are held
-// (preburst_draw_anchor_hold).
+// meanwhile are tied to (preburst_draw_tie), with the anchor its draws took.
 static float tie[4];
 static uint32_t tie_anchor;
-static int tied, rows_held;
+static int tied;
 // A window that gives no rectangle is anchored by its first draw's (preburst_draw_anchor_by_first_draw).
 static int by_first_draw;
 
@@ -369,28 +367,14 @@ int32_t preburst_draw_kind(int32_t kind) {
     return was;
 }
 
-// Whether the windows' rows are dropped: while they are held, at a UI scale above the game's size, where what stands at
-// a corner grows (sonarlib's docs/rendering.md, The game's 2D and the UI scale). At or below it a corner is drawn at
-// the scale everything else is, so the rows stay and nothing moves as the menu opens.
-static int rows_dropped(void) {
-    static sl_setting ui_scale;
-    if (!rows_held)
-        return 0;
-    if (ui_scale.id == 0)
-        ui_scale = sl_settings_find("sonar.video.ui_scale");
-    return ui_scale.id != 0 && sl_settings_get_int(ui_scale) > 100;
-}
-
 void preburst_draw_anchor_window(const float position[2], const float size[2]) {
     preburst_draw_anchor_block(position, size, position, size);
 }
 
 void preburst_draw_anchor_block(const float position[2], const float size[2], const float by_position[2],
                                 const float by_size[2]) {
-    uint32_t anchor =
+    const uint32_t anchor =
         (uint32_t)sl_anchor_of_rect(by_position[0], by_position[1], by_size[0], by_size[1], frame_width, frame_height);
-    if (rows_dropped())
-        anchor &= ~(uint32_t)(SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM);
     preburst_draw_anchor((int32_t)anchor);
     tie[0] = position[0];
     tie[1] = position[1];
@@ -408,8 +392,6 @@ void preburst_draw_anchor_block(const float position[2], const float size[2], co
         layer_blocks[layer_block_count++].anchor = anchor;
     }
 }
-
-void preburst_draw_anchor_hold(int32_t held) { rows_held = held != 0; }
 
 int preburst_draw_tie(float rect[4], uint32_t* anchor) {
     if (!tied)

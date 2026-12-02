@@ -8,9 +8,15 @@
 // one the game opened first, as a root keeps its windows in the order they were added (TObject's add_parent): a menu
 // opened against the HUD's status, and a sub-menu opened on the menu, join the block where it is, and no window moves
 // as they open, however far they reach. A block in a corner keeps to the display's corner and grows with
-// sonar.video.ui_scale; one across the middle centers. While the in-game menu's backdrop is up no window grows past the
-// console's size: above 100 the blocks keep to their column's edge in the middle row; at or below 100 nothing changes,
-// so no window moves as the menu opens.
+// sonar.video.ui_scale; one across the middle centers. The in-game menu's windows follow the same rule as the HUD's at
+// every UI scale, so no window of the HUD moves or changes its size as the menu opens.
+//
+// The in-game menu's backdrop (draw_menu_backdrop_gradients), the strips around the scene the menu moves to its side,
+// stretches across the display, and its inner edges stand where the windows beside them are drawn
+// (preburst_windows_backdrop): the left column's edge at its console column times the corner's UI scale from the
+// display's left edge, the bottom strip's top at its distance from the frame's bottom times that scale. The moved
+// scene's middle follows the frame the edges leave (preburst_windows_scene_moved), so on any display and at any UI
+// scale the menu's windows, the backdrop and the scene stand as on the console, the windows' corners scaled.
 //
 // What the windows' layer draws outside the windows, as a palette button's press flash, which the game places from the
 // palette's place on the console's frame, takes the anchor of the block it lands on (seam/screen.c,
@@ -30,8 +36,11 @@
 #include "pso/system/MainPhaseCheck.h"
 #include "pso/system/task/TObject.h"
 #include "pso/ui/window/TWindowBase.h"
+#include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
 #include "pso/ui/window/WindowControlState.h"
+
+#include <sonar/render.h>
 
 namespace {
 
@@ -74,9 +83,19 @@ int find(int* group, int i) {
     return i;
 }
 
+// The scale a corner's windows are drawn at, sonar.video.ui_scale over the game's 100, as the last present placed the
+// game's 2D (sl_target_layout's ui_scale); 1 before one.
+float corner_scale() {
+    sl_target_layout layout{};
+    layout.struct_size = sizeof layout;
+    return sl_render_get_target_layout(&layout) == SL_OK && layout.ui_scale != 0
+               ? static_cast<float>(layout.ui_scale) / 100.0f
+               : 1.0f;
+}
+
 } // namespace
 
-extern "C" void preburst_windows_render(void* root_object, int32_t held) {
+extern "C" void preburst_windows_render(void* root_object) {
     TObject* root = static_cast<TObject*>(root_object);
     if (!is_game_scene_phase(&main_phase_state)) {
         root->render_nodes();
@@ -119,7 +138,6 @@ extern "C" void preburst_windows_render(void* root_object, int32_t held) {
             block.y1 = block.y1 > boxes[i].y1 ? block.y1 : boxes[i].y1;
         }
     }
-    preburst_draw_anchor_hold(held);
     preburst_draw_windows(1);
     int index = 0;
     for (TObject* child = root->m_down; child != nullptr; child = child->m_next) {
@@ -146,12 +164,44 @@ extern "C" void preburst_windows_render(void* root_object, int32_t held) {
         preburst_draw_anchor(0);
     }
     preburst_draw_windows(0);
-    preburst_draw_anchor_hold(0);
+}
+
+// The backdrop's strips stretch, a console column x drawn at x times the display's widening, and its rows stay: the
+// left edge set to the column that lands at left times the corner's scale, the bottom edge to the row at bottom's
+// distance from the frame's bottom times it, for the draw alone. In any other phase than the play session's, whose
+// windows are centered, the game's edges.
+extern "C" void preburst_windows_backdrop(int32_t viewport_index) {
+    WindowControlState* state = get_window_control_state(viewport_index);
+    const float left = state->left, bottom = state->bottom;
+    if (is_game_scene_phase(&main_phase_state)) {
+        const float scale = corner_scale();
+        state->left = left * scale / sl_render_get_widening();
+        state->bottom = frame_height - (frame_height - bottom) * scale;
+    }
+    preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
+    draw_menu_backdrop_gradients(viewport_index);
+    preburst_draw_anchor(0);
+    state->left = left;
+    state->bottom = bottom;
 }
 
 // The in-game menu moves the scene to its side by its view rectangle's left edge
 // (TWindowMainMenu1P::update_backdrop_transition's set_left), which TWindowCtrlMain::update_fade_alphas fades the
-// menu's backdrop in by from 0.1: the whole screen's state, a split screen's tiles each stretching already.
-extern "C" int32_t preburst_windows_scene_moved(void) {
-    return is_game_scene_phase(&main_phase_state) && get_window_control_state(0)->left >= 0.1f;
+// menu's backdrop in by from 0.1: the whole screen's state, a split screen's tiles each stretching already. The game
+// centers the scene in the frame its backdrop leaves, left to 640 and 0 to bottom, by its viewport's place, which the
+// stretched view widens with the display, its middle at (320 + left / 2) times the widening; the backdrop's edges stand
+// at the corner's scale (preburst_windows_backdrop), the left one at left times the scale, so the middle of the frame
+// they leave is left times (scale - widening) / 2 columns from there: in clip x over w before the widening, which
+// divides it by the widening, left times (scale - widening) / 640. Rows are not widened: (480 - bottom) times
+// (scale - 1) / 2 rows up, (480 - bottom) times (scale - 1) / 480.
+extern "C" int32_t preburst_windows_scene_moved(float shift[2]) {
+    if (!is_game_scene_phase(&main_phase_state))
+        return 0;
+    const WindowControlState* state = get_window_control_state(0);
+    if (!(state->left >= 0.1f))
+        return 0;
+    const float scale = corner_scale();
+    shift[0] = state->left * (scale - sl_render_get_widening()) / frame_width;
+    shift[1] = (frame_height - state->bottom) * (scale - 1.0f) / frame_height;
+    return 1;
 }

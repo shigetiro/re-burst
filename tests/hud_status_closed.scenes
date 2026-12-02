@@ -1,0 +1,3 @@
+# preburst_hud_status_4x3's scene (tests/goldens_test.cmake): Forest 1 at frame 9200 with the HUD alone, the main menu
+# closed, as preburst_hud_corners' forest scene (tests/hud_corners.scenes), named as preburst_hud_status' open menu.
+menu phase=e frame=23f0

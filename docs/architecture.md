@@ -177,21 +177,25 @@ The seams the adapter's run reaches, through overrides:
   where it is, so no window moves as they open, however far down they reach. A balloon
   (`TWindowFukidasi`) stays in the frame's middle with the scene it belongs to, and a window of no size, as the
   `TWindowCallBack` that draws the menu's clock, is anchored by where its first draw lands
-  (`preburst_draw_anchor_by_first_draw`). While the menu's backdrop is up the windows grow no larger than the
-  console's size (`preburst_draw_anchor_hold`), as the menu fills the frame's height: at a UI scale above 100 they
-  keep to their column's edge in the middle row, at the console's size, and at or below 100, where nothing grows, they
-  keep their anchors, so no window moves as the menu opens. The backdrop's strips and the scene the game moves beside
-  the menu are stretched, so the two meet on any display. What the game's window layer draws outside the windows, as
-  a palette button's press flash, which the game places from the palette's place on the console's frame, takes the
-  anchor of the block of windows its first draw lands on: the override of `TMainTask::render_ui` marks the layer
-  (`preburst_windows_layer`), so the flash stays on the palette on any display. The rule is the play session's
-  (`is_game_scene_phase`: the offline game, and online the lobby and its games). The title's windows, which
-  `TWindowCtrlMain` draws, stay centered, and so do a viewport's windows in every other phase, as the character
-  maker's name keyboard, which belongs to the centered screen the maker draws around it.
+  (`preburst_draw_anchor_by_first_draw`). The menu's windows take the HUD's rule at every UI scale, so no window of the
+  HUD moves or changes its size as the menu opens. The menu's backdrop, the strips around the scene the game moves
+  beside the menu, is stretched across the display, and its inner edges stand where the windows beside them are drawn
+  (`preburst_windows_backdrop`): the left column's edge at the game's column times the corner's UI scale from the
+  display's left edge, the bottom strip's top at its distance from the frame's bottom times that scale; the moved scene,
+  stretched too, keeps its middle in the frame the edges leave (`preburst_windows_scene_moved`, its projection moved by
+  half of what each edge moved). So the windows, the strips and the scene meet as on the console on any display, at any
+  UI scale; at 150 the menu's column and its help window, which fill the frame's height at the console's size, overlap.
+  What the game's window layer draws outside the windows, as a palette button's press flash, which the game places from
+  the palette's place on the console's frame, takes the anchor of the block of windows its first draw lands on: the
+  override of `TMainTask::render_ui` marks the layer (`preburst_windows_layer`), so the flash stays on the palette on
+  any display. The rule is the play session's (`is_game_scene_phase`: the offline game, and online the lobby and its
+  games). The title's windows, which `TWindowCtrlMain` draws, stay centered, and so do a viewport's windows in every
+  other phase, as the character maker's name keyboard, which belongs to the centered screen the maker draws around it.
   `preburst_hud_corners` checks Forest 1 at 21:9, where the game shows the radar and opens the action palette: the
   player's status at the left edge and the radar and the action palette at the right, then the flash of the palette's
   entry A presses on that entry, then the main menu open, its column at the left edge and its status display and clock
-  at the right, each the 4:3 run's at its edge's place.
+  at the right, each the 4:3 run's at its edge's place. `preburst_hud_status` checks the player's HP bar with the main
+  menu open at 21:9 and UI scale 69 where the 4:3 run at that scale draws it with the menu closed.
   The menus' rules, the main menu's footer line and the character creation's wall strips reach the display's edges
   (`preburst_draw_kind(PREBURST_KIND_EDGES)`, sonarlib's `SL_NINJA_SCREEN_EDGES`, in the overrides of
   `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render`), while their joins stay

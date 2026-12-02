@@ -100,7 +100,9 @@ static int whole_scene(const sl_view_desc* d) {
 // (preburst_draw_tie, sl_view_tie_to_rect) with the anchor the rectangle's 2D took: the radar's map keeps to its box's
 // corner at the HUD's scale, and a view in a block of windows to the block's. A tile of the split screen stretches,
 // and so does the scene the in-game menu has moved to its side (whole_scene, while preburst_windows_scene_moved),
-// whose backdrop stretches with it (TWindowCtrlScreen's override). Any other view takes sl_view_default_anchor's.
+// whose backdrop stretches with it (TWindowCtrlScreen's override), its middle moved with the backdrop's edges: the
+// shift, in clip x and y over w, added to its projection's first two rows as that much of the last. Any other view
+// takes sl_view_default_anchor's.
 static void anchor_view(sl_view_desc* d) {
     float rect[4];
     uint32_t anchor = 0;
@@ -109,7 +111,13 @@ static void anchor_view(sl_view_desc* d) {
         d->anchor = (sl_anchor)anchor;
         return;
     }
-    const int moved = whole_scene(d) && preburst_windows_scene_moved();
+    float shift[2];
+    const int moved = whole_scene(d) && preburst_windows_scene_moved(shift);
+    if (moved && tile == 0)
+        for (int c = 0; c < 4; c++) {
+            d->camera.projection.m[0][c] += shift[0] * d->camera.projection.m[3][c];
+            d->camera.projection.m[1][c] += shift[1] * d->camera.projection.m[3][c];
+        }
     d->anchor = tile != 0 || moved ? SL_ANCHOR_STRETCH : sl_view_default_anchor(d, frame_width);
 }
 

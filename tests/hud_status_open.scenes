@@ -1,0 +1,3 @@
+# preburst_hud_status' scene (tests/goldens_test.cmake): the main menu at frame 9470, open and done sliding in, as
+# preburst_hud_corners' menu scene (tests/hud_corners.scenes).
+menu phase=e frame=24fe

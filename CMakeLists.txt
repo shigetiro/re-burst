@@ -435,6 +435,33 @@ if(TARGET sl-capture)
     endforeach()
     set_tests_properties(preburst_hud_corners_4x3 PROPERTIES FIXTURES_SETUP preburst_hud_4x3)
     set_tests_properties(preburst_hud_corners PROPERTIES FIXTURES_REQUIRED preburst_hud_4x3)
+    # The player's status as the main menu opens at a UI scale other than the game's (seam/windows.cpp): at 21:9 and
+    # sonar.video.ui_scale 69, the status's HP bar with the menu open (tests/hud_status_open.scenes) where the 4:3 run
+    # at that scale draws it with the menu closed (tests/hud_status_closed.scenes), the same presses as
+    # preburst_hud_corners': no window of the HUD moves or changes its size as the menu opens. The region is the bar's
+    # inside, which lets nothing behind it through.
+    foreach(aspect IN ITEMS 4x3 21x9)
+        if(aspect STREQUAL "4x3")
+            set(name preburst_hud_status_4x3)
+            set(compare -DDISPLAY=640x480 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_status_closed.scenes")
+        else()
+            set(name preburst_hud_status)
+            set(compare -DDISPLAY=1120x480 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_status_open.scenes"
+                        -DTHRESHOLD=8 "-DREGIONS=hp,84,43,76,2,left"
+                        "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/hud_status_4x3/run1"
+                        "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>")
+        endif()
+        add_test(NAME ${name}
+                 COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9500
+                         "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_status_${aspect}"
+                         "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                         "-DSETTINGS=${hud_alone}$<SEMICOLON>sonar.video.ui_scale=69" ${compare}
+                         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+        set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "${name}: skipped, " TIMEOUT 1800)
+    endforeach()
+    set_tests_properties(preburst_hud_status_4x3 PROPERTIES FIXTURES_SETUP preburst_hud_status_4x3)
+    set_tests_properties(preburst_hud_status PROPERTIES FIXTURES_REQUIRED preburst_hud_status_4x3)
     # A class hidden (step 17f): Pioneer 2 with sonar.video.hidden_classes=character, the same on two runs, its picture
     # not the 4:3 run's, the player's status the 4:3 run's byte for byte, the 4:3 run's frame holding CHARACTER draws
     # the kit classed, by the import's class table, and the run's draws and classes the 4:3 run's: the CHARACTER draws
