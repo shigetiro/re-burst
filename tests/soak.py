@@ -307,6 +307,9 @@ def coverage(tree, folders):
 
 
 def main(argv):
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__.split("\n\n")[1])
+        return 0
     if argv[:1] == ["--coverage"]:
         if len(argv) < 3:
             sys.exit("usage: soak.py --coverage <tree> <folder>...")

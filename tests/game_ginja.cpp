@@ -737,9 +737,10 @@ int preburst_check_ginja_post_stages() {
     scene();
     GameTexture texture;
     Tree t;
-    // Map 1's texture: 4 x 4 texels of IA4, the shadow map's format.
-    static uint8_t shadow[16] = {0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F,
-                                 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F, 0x8F};
+    // Map 1's texture: 4 x 4 texels of IA4, the shadow map's format. GX lays IA4 in tiles of 8 x 4 texels, a byte
+    // each, so a 4 x 4 texture is one tile, 32 bytes.
+    static uint8_t shadow[32];
+    std::memset(shadow, 0x8F, sizeof shadow);
     if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::environment}}, 0x17E000A)) {
         PSMTXIdentity(*current_matrix);
         preburst_draw_texture(1, shadow, 4, 4, GX_TF_IA4, GX_CLAMP, GX_CLAMP, 0, -1);

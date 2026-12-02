@@ -7,6 +7,7 @@
 
 #ifdef PREBURST_POOL_MARKS
 #include <sanitizer/asan_interface.h>
+#include <sonar/endian.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -37,27 +38,28 @@ void preburst_pool_report_bad_frees(int report) { bad_free_reports = report; }
 
 uint32_t preburst_rel_gaps_poison(const void* data, uintptr_t size) {
     // The trailer's last 12 bytes, pad_14: the importer's mark, the table's offset in the file and its count of
-    // {offset in the data, size} pairs, in the host's order (importer/relocs.cpp, write_inline).
+    // {offset in the data, size} pairs, in the host's order (importer/relocs.cpp, write_inline), read by the host's
+    // loads of them.
     const unsigned char* file = data;
     uint32_t at, count, i;
     if (size < 32 || memcmp(file + size - 12, "gaps", 4) != 0)
         return 0;
-    memcpy(&at, file + size - 8, sizeof at);
-    memcpy(&count, file + size - 4, sizeof count);
+    at = sl_load_le32(file + size - 8);
+    count = sl_load_le32(file + size - 4);
     if (at > size - 32 || (size - 32 - at) / 8 < count) {
         fprintf(stderr, "preburst: a relocatable file's table of %u gaps at byte %u is not inside its %lu bytes\n",
                 (unsigned)count, (unsigned)at, (unsigned long)size);
         return 0;
     }
     for (i = 0; i < count; i++) {
-        uint32_t gap[2];
-        memcpy(gap, file + at + 8 * (uintptr_t)i, sizeof gap);
-        if (gap[0] > at || at - gap[0] < gap[1]) {
+        const uint32_t offset = sl_load_le32(file + at + 8 * (uintptr_t)i);
+        const uint32_t bytes = sl_load_le32(file + at + 8 * (uintptr_t)i + 4);
+        if (offset > at || at - offset < bytes) {
             fprintf(stderr, "preburst: a relocatable file's gap %u, %u bytes at byte %u, is not inside its data\n",
-                    (unsigned)i, (unsigned)gap[1], (unsigned)gap[0]);
+                    (unsigned)i, (unsigned)bytes, (unsigned)offset);
             return i;
         }
-        ASAN_POISON_MEMORY_REGION(file + gap[0], gap[1]);
+        ASAN_POISON_MEMORY_REGION(file + offset, bytes);
     }
     return count;
 }
