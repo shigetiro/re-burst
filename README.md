@@ -308,7 +308,8 @@ page for the game, turns that off, so each logo shows its full time, as on the c
 arrow, then Space, to agree, and Space takes the time set's first entry. The game then formats the card, keeps it with
 your saves as `card-a`, and goes on to the title, its background, rings, logo and PRESS START, the rings with no white
 flash, as on the console. Left to wait, the title plays its opening movie, which ends at once until step 19 reads the
-game's movies, and goes back to the logos.
+game's movies, and goes back to the logos. Its WEBSITE starts the disc's web browser on the console, a program the port
+does not have: the port says so in its log and starts again at the logos, as the console did when the browser ended.
 `tests/boot_input.txt` times each press as the boot test makes them. Past the title, Start, OFFLINE GAME and SINGLE MODE
 lead to the character select, and an empty slot to the character maker, whose classes, pages and soft keyboard show, and
 whose confirmation saves the character to the card and opens the episode select; `tests/menus_input.txt` times each

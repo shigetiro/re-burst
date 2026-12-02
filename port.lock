@@ -177,7 +177,7 @@
       "blob": "781dba610e0970f1661677b86c15402b3decd1d0",
       "end": 1241,
       "file": "override/LaunchDol.cpp",
-      "kind": "portability",
+      "kind": "seam",
       "module": "psov3",
       "source": "src/pso/system/LaunchDol.cpp",
       "symbol": "LaunchDol",

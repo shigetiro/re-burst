@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 1b04ac41e2ab74f60f8eb2b0d7a259b7bb16d299
+    GIT_TAG 866eb5209d7d67b745539d4efa21a44f23cf1c70
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -102,20 +102,20 @@ target_compile_features(preburst_model_store PUBLIC cxx_std_20)
 target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
 # in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the lights
-# and the fog its draws on the kits take, turned from GX's stubs' to core's (seam/lights.c), the heap each block of
-# the game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's;
-# the boot, which runs the game's main and records the phases it enters, MusyX's sound groups, converted through
-# kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the host's, the
-# integrity record the game's integrity check reads instead of the converted files, and the compiled models bound to
-# the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model draws
-# on the Ninja kit, of the models bound, and its 3D strips, its particles, trails, lines and fans. They call the
+# and the fog its draws on the kits take, turned from GX's stubs' to core's (seam/lights.c), the heap each block of the
+# game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which
+# runs the game's main, records the phases it enters and boots again for another program, MusyX's sound groups,
+# converted through kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the
+# host's, the integrity record the game's integrity check reads instead of the converted files, and the compiled models
+# bound to the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model
+# draws on the Ninja kit, of the models bound, and its 3D strips, its particles, trails, lines and fans. They call the
 # game's main and MusyX's runtime, so they link only with the game.
 add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
             seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c seam/distance.cpp)
-target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_musyx sonar::kit_ninja
-                      sonar::fmt_gx preburst_model_store ${CMAKE_DL_LIBS})
+target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_dolphin_sdk sonar::kit_musyx
+                      sonar::kit_ninja sonar::fmt_gx preburst_model_store ${CMAKE_DL_LIBS})
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(PREBURST_GAME_UNITS ${PREBURST_PORT_UNITS})
@@ -192,6 +192,14 @@ add_test(NAME preburst_calendar
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/calendar_input.txt" -DTICKS=2100
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/calendar_test.cmake")
 set_tests_properties(preburst_calendar PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_calendar: skipped, " TIMEOUT 900)
+# The title's WEBSITE: preburst_port --headless once, choosing it with tests/website_input.txt's presses, which hands
+# the console over to the disc's web browser, a program the port does not have: the disc boots again, with a line in
+# the log, and the run, which its script drives, ends at that reset instead of panicking (tests/website_test.cmake).
+add_test(NAME preburst_website
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/website_input.txt" -DTICKS=1100
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/website_test.cmake")
+set_tests_properties(preburst_website PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_website: skipped, " TIMEOUT 900)
 # The character maker: preburst_port --headless twice through the maker to a character saved, with
 # tests/menus_input.txt's presses, the same line and card both times; and once to tick 3040, before the confirmation's
 # press at retrace 6100, whose card's PSO_CHARACTER the save then changed.

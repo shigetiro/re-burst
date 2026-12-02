@@ -957,6 +957,10 @@ uint32_t preburst_phases(int32_t* phases, uint32_t capacity);
 // Runs the game's main, which ends by resetting the console (shutdown_and_reset_system) and returns only when the
 // reset fails. The game's thread.
 void preburst_game_run(void);
+// Starts the disc's program at `path`, as the game's LaunchDol did by jumping into its image: the port has no other
+// program, so the Dolphin SDK kit names it in the log and boots the disc again, at the logos
+// (sl_dolphin_sdk_start_program). Never returns. The game's thread.
+void preburst_start_program(const char* path);
 
 // --- The boot's logos (seam/logos.cpp) ----------------------------------------------------------------------------
 

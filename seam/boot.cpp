@@ -2,7 +2,10 @@
 // The game's main and the phases it enters. The game's main compiles as preburst_game_main (CMakeLists.txt), with C++'s
 // linkage, as the game's headers declare it (object/base/TObjCharaHelpers.h), so the C adapter reaches it through
 // preburst_game_run here. main's override records each phase it enters, which the adapter prints when the run ends.
+// The game's start of another program of its disc boots the disc again, through the Dolphin SDK kit.
 #include "preburst_seam.h"
+
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 
 #include <atomic>
 
@@ -36,3 +39,5 @@ extern "C" uint32_t preburst_phases(int32_t* out, uint32_t capacity) {
 }
 
 extern "C" void preburst_game_run(void) { preburst_game_main(); }
+
+extern "C" void preburst_start_program(const char* path) { sl_dolphin_sdk_start_program(path); }

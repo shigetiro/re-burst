@@ -6913,7 +6913,7 @@ reason = "The first GSL record's name, at the record's offset 0, read and cleare
 function = "launch_switcher_dol(char *)"
 pattern = "cast"
 types = "DolHeader from u8"
-reason = "A DOL image handed to LaunchDol, whose override stops there: starting another program is not supported"
+reason = "A DOL image handed to LaunchDol, whose seam never reads it: the port has none of the disc's other programs"
 
 [[safe]]
 function = "load_encrypted_text_archive(char *, s32 *)"

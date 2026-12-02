@@ -1,0 +1,16 @@
+# The player's presses preburst_website's run needs to choose WEBSITE at the title, as a device script
+# (sonar/dev/input_script.h), on a gamepad added at retrace 0 to port 0. tests/boot_input.txt's to the title, then
+# Start at the title, up from ONLINE GAME, the entry its menu starts on, round to WEBSITE, the last, and A.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1700 0 press dpad-up
+1708 0 release dpad-up
+1760 0 press south
+1768 0 release south
