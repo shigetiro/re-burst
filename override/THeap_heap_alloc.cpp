@@ -4,8 +4,9 @@
 // constructors leave a member to it: TTitleBackground's leaves frame, which the title's pulse reads
 // (TTitleBackground.cpp). On the console those bytes are the same on every run; on the host they hold the earlier
 // objects' pointers, host addresses that differ from run to run, so the title drew its pulse at a different frame each
-// run. Everything else is the game's. Nothing in the decompilation retires it: the console's stale bytes are not the
-// host's, whatever the game's code.
+// run; the console's word, which never draws it, is TTitleBackground_TTitleBackground.cpp's. Everything else is the
+// game's. Nothing in the decompilation retires it: the console's stale bytes are not the host's, whatever the game's
+// code.
 //
 // Each block taken is told to the draw distance's seam (seam/preburst_seam.h, The draw distance), which puts back a
 // pool object an enhancement drew for the drawing: the bytes asked for, the object's, not the ones its node rounds up

@@ -1,17 +1,21 @@
 // The game's global operator new and delete, and new[] and delete[], with the port's overrides, on the seam that picks
 // a block's heap (seam/heap.c): a game thread's blocks before the game's heap exists and once it does, a host thread's
 // and those inside a host scope, each freed on the other kind of thread back to the heap it came from, and a delete of
-// null; and a THeap pool's blocks, given as zeros whatever its earlier blocks left (override/THeap_heap_alloc.cpp),
-// at the addresses and with the room the game's arithmetic gives in every build, and, in a build with
-// AddressSanitizer, with each byte's mark as THeap's two overrides set them (seam/preburst_seam.h, The heap): the
-// headers, the free nodes and a block's bytes past the size asked for poisoned, a block's own bytes not, and a free
-// of what is no live block counted. The game's heap is the system heap the game's boot makes
-// (init_system_heap_and_global_allocator, as SystemBootInit.cpp calls it), with its allocator counted. The SDK's heap
-// is not thread-safe, as on the console, so a host thread here frees a game block only while the game's thread waits.
+// null; and a THeap pool's blocks, given as zeros whatever its earlier blocks left (override/THeap_heap_alloc.cpp), the
+// title's background made in one with its frame where the console's starts
+// (override/TTitleBackground_TTitleBackground.cpp), at the addresses and with the room the game's arithmetic gives in
+// every build, and, in a build with AddressSanitizer, with each byte's mark as THeap's two overrides set them
+// (seam/preburst_seam.h, The heap): the headers, the free nodes and a block's bytes past the size asked for poisoned, a
+// block's own bytes not, and a free of what is no live block counted. The game's heap is the system heap the game's
+// boot makes (init_system_heap_and_global_allocator, as SystemBootInit.cpp calls it), with its allocator counted. The
+// SDK's heap is not thread-safe, as on the console, so a host thread here frees a game block only while the game's
+// thread waits.
 #include "types.h"
 #include "pso/system/AllocatorCallbacks.h"
 #include "pso/system/THeap.h"
 #include "pso/system/memory.h"
+#include "pso/render/render_util.h"
+#include "pso/ui/frontend/TTitleBackground.h"
 #include <dolphin/os.h>
 #include <dolphin/os/OSAlloc.h>
 #include <dolphin/os/OSArena.h>
@@ -160,6 +164,39 @@ void pool_blocks_are_zeros() {
     }
     CHECK(again == count);
     CHECK(zeros);
+    delete pool;
+}
+
+// The title's background made in the objects' pool, as the title scene makes it: its constructor leaves its frame to
+// the block, which the port's pools give as zeros, and starts it where the console's stale word does, negative
+// (override/TTitleBackground_TTitleBackground.cpp). Over the console's title, 3888 ticks of Dolphin's, its pulse
+// (frame % 300 from 150 to 170) never draws and its rings keep their color; from a zero the magic circle flashed white
+// at the title's tick 150 and every 300 after.
+void title_frame_as_the_console() {
+    THeap* const pool = new THeap(0x800, 16);
+    CHECK(pool != nullptr && pool->heap_nodes != nullptr);
+    if (pool == nullptr || pool->heap_nodes == nullptr)
+        return;
+    THeap* const objects = obj_heap;
+    obj_heap = pool;
+    TTitleBackground* const title = new TTitleBackground(nullptr);
+    CHECK(title != nullptr);
+    if (title != nullptr) {
+        CHECK(title->frame < 0);
+        const u32 teal = calc_pulse_flash_color(0, 0x58, 0x73, -1, 300, 150, 165, 180);
+        int pulses = 0;
+        int flashes = 0;
+        for (int tick = 0; tick < 3888; ++tick) {
+            const s32 n = title->frame % 300;
+            pulses += n >= 150 && n <= 170 ? 1 : 0;
+            flashes += calc_pulse_flash_color(0, 0x58, 0x73, title->frame, 300, 150, 165, 180) != teal ? 1 : 0;
+            title->run_task();
+        }
+        CHECK(pulses == 0);
+        CHECK(flashes == 0);
+        delete title;
+    }
+    obj_heap = objects;
     delete pool;
 }
 
@@ -415,6 +452,7 @@ int preburst_check_heap() {
         global_allocator = &counted_heap;
         with_the_heap();
         pool_blocks_are_zeros();
+        title_frame_as_the_console();
         pool_layout_and_marks(8);
         pool_layout_and_marks(16);
         pool_layout_and_marks(32);

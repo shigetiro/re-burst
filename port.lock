@@ -1888,6 +1888,19 @@
       "unit": "psov3/pso/render/TTextureWave"
     },
     {
+      "address": ".text:0x80336E00",
+      "begin": 4531,
+      "blob": "37b04019949a3927e17bde8dea6013c876439e54",
+      "end": 4642,
+      "file": "override/TTitleBackground_TTitleBackground.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TTitleBackground.cpp",
+      "symbol": "__ct__16TTitleBackgroundFP11TTitleScene",
+      "text_sha256": "81c8326bd8bd04efe77f32b6f88b86e621b034318b0dd7c59cdd70b04c0ff18a",
+      "unit": "psov3/pso/ui/frontend/TTitleBackground"
+    },
+    {
       "address": ".text:0x800782B8",
       "begin": 2796,
       "blob": "c7c49ff1aad6b01106935dbb219f58d71d85efc2",
