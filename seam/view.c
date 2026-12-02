@@ -146,6 +146,9 @@ static sl_view_desc scene_view(void) {
     return d;
 }
 
+// The tag of the views of the pass open: the shadow map's in the game's shadow pass, else the scene's of the tile.
+static uint32_t pass_tag(void) { return shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2; }
+
 // Opens the scene's view of the state the draws are drawn in, unless it is open: 1 when it is open.
 static int open_scene(void) {
     // A draw after the copy goes to the next frame, as GX's goes to the EFB the copy cleared.
@@ -158,8 +161,7 @@ static int open_scene(void) {
         return 1;
     // The screen's open run goes before the scene's view, and its next draw makes a view of its own after it.
     preburst_screen_flush();
-    d.id = sl_view_ids_next((d.flags & SL_VIEW_2D) ? tied_ids : ids, &d,
-                            shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2);
+    d.id = sl_view_ids_next((d.flags & SL_VIEW_2D) ? tied_ids : ids, &d, pass_tag());
     const sl_view view = sl_frame_view(frame, &d);
     if (view.id == 0) {
         counts.refused++;
@@ -198,6 +200,11 @@ sl_view preburst_view_draw(const sl_mat34** view) {
         return (sl_view){0};
     *view = &shown.camera.view;
     return shown_view;
+}
+
+uint32_t preburst_view_pass(void) {
+    const uint32_t tag = pass_tag();
+    return tag == tag_scene ? 0 : tag;
 }
 
 void preburst_view_shadow_begin(const float light_view[3][4]) {

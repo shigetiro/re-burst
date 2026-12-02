@@ -4,7 +4,7 @@
 // which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
 // game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
 // seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
-// view_hor_plus, view_no_empty, view_shadow_map and view_hud_anchors (preburst_view_*).
+// view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids and view_hud_anchors (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/render/GinjaView.h"
@@ -488,6 +488,71 @@ int preburst_check_view_shadow_map() {
     preburst_view_get_counts(&counts);
     CHECK(counts.scenes == 2 && counts.shadow_passes == 2 && counts.shadow_copies == 2 && counts.refused == 0);
     return finish("view_shadow_map");
+}
+
+// Each pass of an object counts its draws apart (seam/objects.cpp, preburst_object_draw_id). The game's walks mark an
+// object in its shadow pass as in its scene, and the pass draws it in some frames and not in others
+// (TObjEnemy::render_shadows behind its actor's flag): here the object places a transform in the light's view, 15000
+// up, in the frames the pass draws it, and one in the scene in each frame, 10 further along x a frame. Its scene
+// transform keeps its id in every frame, never the pass's, and halfway between two frames lies halfway along its own
+// way, not snapped, whether the pass drew the object in neither frame, either or both.
+int preburst_check_view_pass_ids() {
+    if (!start())
+        return 1;
+    static uint8_t texels[256 * 256]; // IA4: a byte a texel
+    static char object;
+    GC_Mtx light = {{1, 0, 0, 0}, {0, 0.5f, -0.8660254f, 0}, {0, 0.8660254f, 0.5f, -15000}};
+    struct placed {
+        uint64_t id;
+        sl_xform xform;
+    };
+    // The object's draw at (x, y), as the game's walk marks it and a draw on the kits takes its view and id.
+    const auto place = [](float x, float y) {
+        preburst_object_begin(&object);
+        placed p{};
+        const sl_mat34* view = nullptr;
+        if (preburst_view_draw(&view).id != 0) {
+            const sl_mat34 world = {{{1, 0, 0, x}, {0, 1, 0, y}, {0, 0, 1, 0}}};
+            p.id = preburst_object_draw_id(1);
+            p.xform = sl_xform_set(preburst_frame_open(), p.id, &world, 0);
+        }
+        preburst_object_end();
+        CHECK(p.id != 0 && p.xform.id != 0);
+        return p;
+    };
+    const bool shadowed[] = {true, false, false, true, true, false};
+    uint64_t scene_id = 0;
+    for (int frame = 0; frame < 6; frame++) {
+        whole_screen();
+        look(5.0f);
+        placed cast{};
+        if (shadowed[frame]) {
+            preburst_draw_viewport(0, 0, 256, 256, 0, 1);
+            preburst_draw_scissor(1, 1, 254, 254);
+            perspective();
+            preburst_view_shadow_begin(light);
+            cast = place(10.0f * (float)frame, 15000.0f);
+            preburst_view_shadow_end(texels, 256, 256, GX_TF_IA4);
+            whole_screen();
+        }
+        perspective();
+        const placed seen = place(10.0f * (float)frame, 0.0f);
+        if (frame == 0)
+            scene_id = seen.id;
+        CHECK(seen.id == scene_id);
+        CHECK(!shadowed[frame] || cast.id != seen.id);
+        preburst_frame_end();
+        sl_resolved_frame r{};
+        CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+        const uint32_t n = sl_frame_number(seen.xform.id);
+        CHECK(n != 0 && n <= r.xform_count);
+        if (frame == 0 || n == 0 || n > r.xform_count)
+            continue;
+        const sl_mat34& m = r.xforms[n - 1];
+        CHECK(r.snaps[n - 1] == SL_SNAP_NONE && r.xform_history[n - 1] == 1);
+        CHECK(m.m[0][3] == 10.0f * (float)frame - 5.0f && m.m[1][3] == 0.0f);
+    }
+    return finish("view_pass_ids");
 }
 
 // The HUD windows' descriptors, which the game's units define and no header declares.

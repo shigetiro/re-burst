@@ -644,7 +644,8 @@ add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CUR
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
-foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map hud_anchors)
+foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map pass_ids
+                       hud_anchors)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices

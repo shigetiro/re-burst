@@ -20,7 +20,7 @@
 // item_files, counter_files, table_files and word_files are given the player's disc folder; a scene the test builds,
 // scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
-// view_shadow_map and view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp):
+// view_shadow_map, view_pass_ids and view_hud_anchors (preburst_view_*); the chunk draws (tests/game_chunk.cpp):
 // chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable, chunk_object_owners,
 // chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*);
 // the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
@@ -66,6 +66,7 @@ int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
 int preburst_check_view_shadow_map();
+int preburst_check_view_pass_ids();
 int preburst_check_view_hud_anchors();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
@@ -142,6 +143,7 @@ int main(int argc, char** argv) {
         {"view_hor_plus", preburst_check_view_hor_plus},
         {"view_no_empty", preburst_check_view_no_empty},
         {"view_shadow_map", preburst_check_view_shadow_map},
+        {"view_pass_ids", preburst_check_view_pass_ids},
         {"view_hud_anchors", preburst_check_view_hud_anchors},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},

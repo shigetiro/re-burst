@@ -70,6 +70,15 @@ extern "C" void preburst_object_frame_end(sl_frame* frame) {
 
 extern "C" void preburst_object_gone(const void* object) { (void)sl_owner_retire(place_of(object)); }
 
-extern "C" uint64_t preburst_object_draw_id(uint64_t key) { return sl_owner_id(preburst_frame_open(), key); }
+// A draw's key in another pass than the whole screen's scene is mixed with the pass's tag: the game's walks mark an
+// object in its shadow pass as in its scene (TObject_render_shadows_for_each_node.cpp), and the shadow pass draws it in
+// some frames and not in others (TObjEnemy::render_shadows behind its actor's flag), so with one count of the pair's
+// draws a scene draw would pair with the last frame's shadow pass draw, in the light's view, whenever the pass left
+// the object out of one of the two frames. Each split screen tile counts its draws apart as well.
+extern "C" uint64_t preburst_object_draw_id(uint64_t key) {
+    if (const uint32_t pass = preburst_view_pass())
+        key ^= pass * 0x9E3779B97F4A7C15ull;
+    return sl_owner_id(preburst_frame_open(), key);
+}
 
 extern "C" uint64_t preburst_object_open(void) { return open_count ? open_place(open_count - 1) : 0; }

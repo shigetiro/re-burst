@@ -492,9 +492,13 @@ The seams the adapter's run reaches, through overrides:
   `preburst_object_end`, and every chunk and Ginja draw, 3D strip and light between them takes an id of the innermost
   object open, the key of what it draws (a binding's owner, a strip's key, a light's slot) and a count of that pair's
   draws in the frame: core's keyed owners (`sl_owner_begin_keyed`, `sl_owner_id`), which the seam only marks, beginning
-  those still open again in each frame that opens after them. An object is its offset in the console's memory (or in the
-  program's data, for one the program holds), retired in core (`sl_owner_retire`) when `TObject`'s destructor's override
-  tells the seam it ended (`preburst_object_gone`), so an object made where another ended never blends with it. The
+  those still open again in each frame that opens after them. Each pass counts its draws apart: in the shadow pass and
+  a split screen's tile the key is mixed with the pass's views' tag (`preburst_view_pass`), so an object the shadow
+  pass draws in one frame and not the next (`TObjEnemy::render_shadows` behind its actor's flag) blends its scene draw
+  with its scene draw, never with a draw in the light's view; `preburst_view_pass_ids` checks it. An object is its
+  offset in the console's memory (or in the program's data, for one the program holds), retired in core
+  (`sl_owner_retire`) when `TObject`'s destructor's override tells the seam it ended (`preburst_object_gone`), so an
+  object made where another ended never blends with it. The
   model's owner alone, which every object that draws the model shares, would blend one object with another's matrices,
   texture scrolls and fades whenever the frame's order changed. A draw outside every object (one that `TMainTask` or the
   main loop makes itself) keeps its key's id, with a count of the key's draws in the frame; an object the game renders

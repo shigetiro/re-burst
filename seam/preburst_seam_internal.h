@@ -120,6 +120,9 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
 // when none of the draws' state is open, with its world-to-eye matrix into *view. The zero handle when the frame or
 // core refuses it. The game's thread.
 sl_view preburst_view_draw(const sl_mat34** view);
+// The pass the draws are drawn in: 0 for the whole screen's scene, else its views' tag (sl_view_ids_next), the game's
+// shadow pass's or a split screen tile's. The game's thread.
+uint32_t preburst_view_pass(void);
 
 // The binding of the tree at root under the kit's walk (0, SL_NINJA_COMPILE_MOTION or SL_NINJA_COMPILE_MODEL), or
 // NULL. A search of the table, without the lock. The game's thread.
@@ -163,7 +166,9 @@ void preburst_models_release_shapes(void);
 
 // The id of a draw of `key` (a model's binding's owner, a strip's key, a light's slot) in the innermost object open
 // (seam/objects.cpp, preburst_object_begin): core's of the object and the key, or of the key alone outside every
-// object, with a count of that pair's draws in the frame (sl_owner_id); 0 with no frame open. The game's thread.
+// object, with a count of that pair's draws in the frame (sl_owner_id); 0 with no frame open. The key is the pass's
+// own in any pass but the whole screen's scene (preburst_view_pass), so each pass counts its draws apart. The game's
+// thread.
 uint64_t preburst_object_draw_id(uint64_t key);
 // The innermost object open (preburst_object_begin) as its place, the same in every run; 0 outside every object and
 // deeper than the objects kept. The game's thread.
