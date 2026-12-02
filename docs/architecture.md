@@ -244,7 +244,15 @@ The seams the adapter's run reaches, through overrides:
   What gives light); the prelit ground receives them with `sonar.video.made_normals` on. The adapter's `sl_render_desc`
   gives `world_meter` 10, the game's units in a meter, so a map's lamp reaches 110 units and a technique's or a blast's
   glow 50, the radii pso-rewritten's lights use (its `SceneLights.hpp`); the game's own positional lights, which the
-  lights' seam hands in (below), light the prelit world too while the added lights are on.
+  lights' seam hands in (below), light the prelit world too while the added lights are on. The lights the game keeps as
+  data and draws no glow for are the actors' light objects (`TActorLight`, children of `tl_07`): a technique's charge
+  in its element's color, a status's, an armor's or a weapon's glow, a hit's flash, each turning its actor's light to
+  its color for its span. The first scene view of each frame hands each live one to sonarlib as a light of the scene
+  that moves (`seam/scene_lights.cpp`, `sl_frame_scene_light`), at its actor's center in its color, with sonarlib's
+  reach for its kind (a radius of 0): full through the first half of its span, as the game holds the color, fading
+  over the second, as the game turns it back. With the added lights off it reads nothing of the game's. Which light
+  it is, how far it reaches and what it lights are sonarlib's, as for every glow; the seam only reads the game's
+  record.
   The radar's map and markers are drawn in a view of the radar's window: the overrides of `TRaderMapCore`'s
   `configure_viewport`, `set_view_scissor` and `setup_view` hand the screen the viewport, the scissor box offset and the
   scissor they set (`preburst_draw_viewport`, `preburst_draw_scissor_offset`, `preburst_draw_scissor`) in place of GX's

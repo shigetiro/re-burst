@@ -93,6 +93,10 @@ int preburst_view_capture_read(void);
 // The frame ends: its capture is recorded when no draw read it and a draw of this frame or the last read a capture of
 // an earlier frame, as the next frame's draws may; else it is dropped. The game's thread.
 void preburst_view_frame_end(void);
+// The lights of the scene the game keeps as data and draws no glow for, its actors' light objects, given to the
+// frame's first scene view `view` as core's lights of the scene while the added lights are on (seam/scene_lights.cpp);
+// nothing with them off. seam/view.c calls it once a frame. The game's thread.
+void preburst_scene_lights_give(sl_frame* frame, sl_view view);
 
 // The texture bound to map, as core's, and how it is sampled into *sampler: the zero handle, with *sampler zeroed,
 // when nothing is bound or its texels make no texture. Made again only when the map was bound to other texels or

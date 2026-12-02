@@ -59,6 +59,7 @@ static sl_view_desc shown;
 static sl_view shown_view; // its handle
 static uint32_t shown_tile;
 static int screen_drawn; // a screen draw came in this frame
+static int lights_given; // the frame's first scene view took the lights the game keeps as data
 static int32_t last_phase = INT32_MIN;
 static preburst_view_counts counts;
 static int shadow_pass;        // the game's shadow pass is open
@@ -184,6 +185,10 @@ static int open_scene(void) {
     counts.scenes++;
     counts.after_screen += screen_drawn != 0;
     counts.tiles += tile != 0;
+    if (!lights_given) { // in the world it shows, which every scene view of the frame shares
+        lights_given = 1;
+        preburst_scene_lights_give(frame, view);
+    }
     return 1;
 }
 
@@ -354,6 +359,7 @@ void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear) {
     sl_view_ids_begin(tied_ids, PREBURST_TIED_VIEW_OWNER);
     open = 0;
     screen_drawn = 0;
+    lights_given = 0;
     frames++;
     capture.view = (sl_view){0}; // a copy not recorded by the last frame's end is dropped, its target not holding it
     clear->id = sl_view_ids_next(ids, clear, tag_clear);
