@@ -1525,6 +1525,10 @@ int main(int argc, char** argv) {
         desc.max_views = 64;
         desc.max_draws = 16384;
         desc.max_xforms = 16384;
+        // 10 units a meter: core then gives a map's lamps 110 units of light and a glow that moves, a Foie or a
+        // photon blast, 50, the radii pso-rewritten's lights use (SceneLights.hpp, defaultEmitterRadius and
+        // defaultParticleLightRadius).
+        desc.world_meter = 10.0f;
         result = sl_render_init(&desc);
         if (result != SL_OK)
             return failed("sl_render_init", result);

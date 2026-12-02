@@ -232,7 +232,10 @@ The seams the adapter's run reaches, through overrides:
   space already, draw in a view of the same lens whose camera is none: sonarlib's added lights
   (`sonar.video.added_lights`) take a light given in such a view at its place in the eye, so a technique's fire lights
   the ground it flies over, and a map's lamp lights the ground and the walls around it (sonarlib's docs/rendering.md,
-  What gives light); the prelit ground receives them with `sonar.video.made_normals` on.
+  What gives light); the prelit ground receives them with `sonar.video.made_normals` on. The adapter's `sl_render_desc`
+  gives `world_meter` 10, the game's units in a meter, so a map's lamp reaches 110 units and a technique's or a blast's
+  glow 50, the radii pso-rewritten's lights use (its `SceneLights.hpp`); the game's own positional lights, which the
+  lights' seam hands in (below), light the prelit world too while the added lights are on.
   The radar's map and markers are drawn in a view of the radar's window: the overrides of `TRaderMapCore`'s
   `configure_viewport`, `set_view_scissor` and `setup_view` hand the screen the viewport, the scissor box offset and the
   scissor they set (`preburst_draw_viewport`, `preburst_draw_scissor_offset`, `preburst_draw_scissor`) in place of GX's
