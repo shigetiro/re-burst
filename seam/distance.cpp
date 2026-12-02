@@ -77,8 +77,8 @@ Containers& made() {
     return *containers;
 }
 
-float factor = 1.0f;    // sl_render_get_draw_distance, read as each frame begins
-float widening = 1.0f;  // sl_render_get_widening, read as each frame begins
+float factor = 1.0f;    // sl_render_get_draw_distance, read as each frame ends, for the next
+float widening = 1.0f;  // sl_render_get_widening, read as each frame ends, for the next
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's

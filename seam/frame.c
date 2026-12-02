@@ -58,25 +58,29 @@ void preburst_frame_end(void) {
     preburst_view_sync();
     // A copy with nothing drawn since the last shows the EFB that copy cleared.
     preburst_frame_begin();
-    if (open_frame == NULL)
-        return;
-    preburst_chunk_frame_end();
-    preburst_strip_frame_end();
-    preburst_screen_frame_end();
-    preburst_gx_frame_end();
-    sl_frame* frame = open_frame;
-    preburst_object_frame_end(frame);
-    open_frame = NULL;
-    (void)sl_frame_submit(frame);
-    const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;
-    if (goldens) {
-        const sl_goldens_key keys[] = {{"phase", (uint32_t)preburst_phase_current()},
-                                       {"frame", (uint32_t)number},
-                                       {"tick", (uint32_t)actor_frame_tick}};
-        const sl_goldens_rect shown = {0, 0, 640, 480};
-        // A capture that fails stops the captures, and the adapter's serve reports it.
-        (void)sl_goldens_frame(keys, 3, &shown);
+    if (open_frame != NULL) {
+        preburst_chunk_frame_end();
+        preburst_strip_frame_end();
+        preburst_screen_frame_end();
+        preburst_gx_frame_end();
+        sl_frame* frame = open_frame;
+        preburst_object_frame_end(frame);
+        open_frame = NULL;
+        (void)sl_frame_submit(frame);
+        const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;
+        if (goldens) {
+            const sl_goldens_key keys[] = {{"phase", (uint32_t)preburst_phase_current()},
+                                           {"frame", (uint32_t)number},
+                                           {"tick", (uint32_t)actor_frame_tick}};
+            const sl_goldens_rect shown = {0, 0, 640, 480};
+            // A capture that fails stops the captures, and the adapter's serve reports it.
+            (void)sl_goldens_frame(keys, 3, &shown);
+        }
     }
+    // The next frame's draws all see the settings this frame's end left, which a capture or a window's frame applies
+    // as it begins (seam/distance.cpp): the game draws its scene before its render tick, so a read there was a frame
+    // late.
+    preburst_distance_frame();
 }
 
 void preburst_frame_goldens(void) { goldens = 1; }

@@ -20,7 +20,8 @@ extern "C" {
 // the render module refuses a frame. The game's thread.
 void preburst_frame_begin(void);
 // Submits the open frame, as GX's copy to the display: with no frame open, a frame begun with nothing drawn, which
-// shows the clear the last copy left. The game's thread.
+// shows the clear the last copy left. Then begins the draw distance's next frame (preburst_distance_frame). The game's
+// thread.
 void preburst_frame_end(void);
 // The game's present interval, in retraces: the runtime ticks once each `interval` retraces, so that each tick is one
 // of the game's frames. An interval below 1 is taken as 1. Any thread.
@@ -1082,8 +1083,9 @@ int32_t preburst_state_trace_line(char* out, uint32_t size, int header);
 // classify_actor_view_detail, is_point_on_screen, and the camera's, the well's, the bridges' and the doors' own) ask
 // preburst_distance_on_screen whether the drawing shows what the game hides past them. The game's thread.
 
-// As the game's frame begins its render (override/render_tick.cpp): reads the setting and the display's widening, and
-// drops the drawing's bytes the frame before kept.
+// As the game's frame ends, after its submit (preburst_frame_end), so that all of the next frame's draws answer by the
+// settings that frame's start applied: reads the setting and the display's widening, and drops the drawing's bytes the
+// frame kept.
 void preburst_distance_frame(void);
 // From THeap's alloc and free (override/THeap_heap_alloc.cpp, THeap_heap_free.cpp): a block of `size` bytes taken
 // at `block`, or with a size of 0 the block freed.
