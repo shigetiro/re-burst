@@ -152,7 +152,10 @@ The seams the adapter's run reaches, through overrides:
   modes and GX's swap tables (`init_tev_swap`, `set_tev_swap_mode`, `set_tev_swap_channels`, which a particle strip
   uses to read alpha in every channel), hand it their state. They still set GX's projection and viewport, which the
   game reads back (`GXGetProjectionv`, `GXGetViewportv`) to place its labels, until step 17 gives those readers the
-  seam's state.
+  seam's state. The quads of the scene's capture over the screen, the motion blur's overlay (`draw_screen_quad`), De
+  Rol Le's tunnel and the capture pass's previews (`draw_textured_screen_quad`), are drawn on the screen too, in the
+  mode of their one stage (`GX_DECAL`), and a quad that reads a copy of the frame the host did not make draws nothing
+  (`seam/view.c`).
   `preburst_boot` checks no draw is dropped and none of those functions reaches GX's stubs; `preburst_goldens` checks
   six of the frames on lavapipe, and `preburst_menus` five more, from the title's menu to the character select.
   `preburst_strip_swap` checks a strip's swap reaches the screen's state and its draw's material, and goes back with

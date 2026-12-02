@@ -59,6 +59,7 @@ void preburst_frame_end(void) {
     // A copy with nothing drawn since the last shows the EFB that copy cleared.
     preburst_frame_begin();
     if (open_frame != NULL) {
+        preburst_view_frame_end();
         preburst_chunk_frame_end();
         preburst_strip_frame_end();
         preburst_screen_frame_end();

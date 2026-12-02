@@ -209,7 +209,9 @@ void preburst_draw_position_matrix(const float matrix[3][4]);
 // GXSetProjection's matrix and type: 1 GX_ORTHOGRAPHIC, 0 GX_PERSPECTIVE.
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
-// vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it.
+// vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it. A stage 0 of
+// preburst_draw_tev_stage sets that stage's map and mode instead: GX_DECAL draws map 0's texture over the vertex color
+// by the texture's alpha, the vertex alpha kept.
 void preburst_draw_textured(int32_t textured);
 // GX's TEV past that one stage, which the game's 3D strips (seam/strip.cpp; step 17j) and its Ginja draws
 // (seam/chunk.cpp) are drawn through: the telepipe's and the refractions' second stage, which samples the scene's
@@ -219,7 +221,8 @@ void preburst_draw_textured(int32_t textured);
 // draw reads the stages and generators under the render flag 0x80000 with Ginja's post counts, after each record's,
 // and the uses of the indirect stages by its records' stages, each as they stand when the console would draw it. A
 // call with an argument out of GX's range changes nothing. Stage 0 is the one stage above, which
-// preburst_draw_textured sets again. The screen's 2D reads none of it. GXSetNumTevStages' and GXSetNumTexGens' counts,
+// preburst_draw_textured sets again: a call for it sets the state's map and mode, which the screen's 2D reads, and
+// none of the rest. GXSetNumTevStages' and GXSetNumTexGens' counts,
 // 1 and 1 until set.
 void preburst_draw_tev_counts(int32_t stages, int32_t texgens);
 // GXSetTevOrder's stage, coordinates, map and channel (0xFF each for none) with GXSetTevOp's mode, a

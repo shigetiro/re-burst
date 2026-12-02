@@ -17,8 +17,9 @@
 //
 // Texels the game copies the frame into (GXCopyTex) are core's copy target instead (preburst_texture_copy_target): a
 // draw that binds them samples what core's copy wrote, as the console samples what its copy wrote, and they are never
-// decoded or hashed. A copy the scene's view records only once a draw reads it (preburst_view_capture) is watched: the
-// first read of its texels, by a map's bind or a list's texture, has the view record it.
+// decoded or hashed. The scene's capture, which the view records only once a draw reads it (preburst_view_capture), is
+// watched: each read of its texels, by a map's bind or a list's texture, tells the view, which records it at the
+// first; a map's draw asks whether the copy target holds the game's last copy (preburst_texture_held).
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -167,14 +168,8 @@ static uint64_t kept_hash(const void* texels, size_t size) {
 
 // --- The copy targets ---------------------------------------------------------------------------------------------
 
-// The texels of a copy the scene's view holds until a draw reads them (preburst_texture_watch), or NULL.
+// The texels of the scene's capture (preburst_texture_watch), or NULL.
 static const void* watched;
-
-// A draw reads the watched texels: the view records its copy (preburst_view_capture_read), once.
-static void read_watched(void) {
-    watched = NULL;
-    preburst_view_capture_read();
-}
 
 // The copy target the copies write at texels, or NULL.
 static const copy_target* target_at(const void* texels) {
@@ -442,7 +437,7 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
     const copy_target* target = target_at(texels);
     if (target != NULL) {
         if (watched != NULL && target->texels == watched)
-            read_watched();
+            (void)preburst_view_capture_read();
         return target->texture;
     }
     tlut = is_ci(format) ? tlut : -1;
@@ -497,9 +492,14 @@ sl_texture preburst_texture_bound(uint32_t index, sl_sampler_desc* sampler) {
     if (m->stale || (checking && m->bind.levels == 1))
         make(m);
     if (watched != NULL && m->bind.texels == watched)
-        read_watched();
+        (void)preburst_view_capture_read();
     *sampler = m->sampler;
     return m->texture;
+}
+
+int preburst_texture_held(uint32_t index) {
+    return index >= PREBURST_TEXTURE_MAPS || watched == NULL || maps[index].bind.texels != watched ||
+           preburst_view_capture_read();
 }
 
 void preburst_texture_bound_size(uint32_t index, uint16_t size[2]) {

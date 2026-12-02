@@ -74,9 +74,15 @@ void preburst_view_screen(void);
 // The frame begins, with its clear's view `clear`, to which it gives the clear's id: the views' counts start again,
 // and a frame of a new phase blends nothing. The game's thread.
 void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear);
-// A draw reads the texels of the scene's capture (preburst_view_capture) that no draw read yet in the frame: its copy
-// is recorded. Called by the textures' watch (preburst_texture_watch). The game's thread.
-void preburst_view_capture_read(void);
+// A draw reads the texels of the scene's last capture (preburst_view_capture): its copy is recorded when it is this
+// frame's and not yet recorded, and a read in a later frame has the captures recorded at their frames' ends from here
+// until a frame with no such read (preburst_view_frame_end). 1 when the copy target holds the capture, 0 when the host
+// did not record it, so the target holds an older copy. Called by the textures' watch (preburst_texture_watch). The
+// game's thread.
+int preburst_view_capture_read(void);
+// The frame ends: its capture is recorded when no draw read it and a draw of this frame or the last read a capture of
+// an earlier frame, as the next frame's draws may; else it is dropped. The game's thread.
+void preburst_view_frame_end(void);
 
 // The texture bound to map, as core's, and how it is sampled into *sampler: the zero handle, with *sampler zeroed,
 // when nothing is bound or its texels make no texture. Made again only when the map was bound to other texels or
@@ -85,10 +91,13 @@ sl_texture preburst_texture_bound(uint32_t map, sl_sampler_desc* sampler);
 // The size in texels of the texture bound to map, width then height, as its GXTexObj gives it, into size: 0 and 0 with
 // nothing bound. The game's thread.
 void preburst_texture_bound_size(uint32_t map, uint16_t size[2]);
-// Watches texels, a copy target's, until the first read of them, by a map's texture (preburst_texture_bound) or a
-// list's (preburst_texture_of), which calls preburst_view_capture_read once; NULL, or a write to the texels
-// (preburst_draw_texels_changed), ends the watch. The game's thread.
+// Watches texels, the copy target's of the scene's capture: each read of them, by a map's texture
+// (preburst_texture_bound) or a list's (preburst_texture_of), calls preburst_view_capture_read; NULL, or a write to the
+// texels (preburst_draw_texels_changed), ends the watch. The game's thread.
 void preburst_texture_watch(const void* texels);
+// 0 when map is bound to the watched texels and their copy target does not hold the game's last copy to them
+// (preburst_view_capture_read), which a draw then does not read; else 1. The game's thread.
+int preburst_texture_held(uint32_t map);
 // Ends the textures' frame: core's textures nothing has drawn for 30 frames are released, and each map's texture is
 // found again when next drawn. The game's thread.
 void preburst_texture_frame_end(void);

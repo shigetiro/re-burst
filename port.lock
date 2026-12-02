@@ -2668,6 +2668,19 @@
       "unit": "psov3/pso/render/ScreenPrimitiveDraw"
     },
     {
+      "address": ".text:0x80084038",
+      "begin": 10264,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 12199,
+      "file": "override/draw_screen_quad.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "draw_screen_quad__FUllf",
+      "text_sha256": "71725aca1824cb49c7848a1ad4d447fa28b1a5646b278c3b4b1b4ea43f9e366d",
+      "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
       "address": ".text:0x803E2810",
       "begin": 318,
       "blob": "b1afaf671e9b8b4b988c984fe9232666f342e4ac",
@@ -2718,6 +2731,19 @@
       "symbol": "draw_textured_quad_at_depth",
       "text_sha256": "93305b895f34425c1fdcc9f98166a588b0533eaa9a4ddb7473a684e9fab4a5d5",
       "unit": "psov3/pso/ui/window/ScreenQuadDraw"
+    },
+    {
+      "address": ".text:0x800842A4",
+      "begin": 8383,
+      "blob": "a7ee49762038b5c562f5ecfe0eda3ef55ca3318b",
+      "end": 10262,
+      "file": "override/draw_textured_screen_quad.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "draw_textured_screen_quad__FUlPfPfl",
+      "text_sha256": "0dcc81c5d14218ef46d431203b91eae7e5e83f6a709a0bfbcbf8d7712e9c8354",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x801E3784",

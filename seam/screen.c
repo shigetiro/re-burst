@@ -150,6 +150,7 @@ const preburst_tev* preburst_draw_tev(void) { return &tev; }
 // The game's one-stage setups (set_tev_stage_mode(1), set_tev_passclr) set one TEV stage on the console.
 void preburst_draw_textured(int32_t on) {
     textured = on != 0;
+    state.tev_mode = on ? SL_NINJA_TEV_MODULATE : SL_NINJA_TEV_PASSCLR;
     if (tev.stage_count != 1 || (tev.stages_set & 1u) != 0)
         tev.generation++;
     tev.stage_count = 1;
@@ -167,6 +168,11 @@ void preburst_draw_tev_counts(int32_t stages, int32_t texgens) {
 void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode) {
     if (stage < 0 || stage >= 16 || mode < SL_NINJA_TEV_MODULATE || mode > SL_NINJA_TEV_PASSCLR)
         return;
+    if (stage == 0) { // the state's one stage: map 0's texture, or none, in the mode
+        textured = map == 0 && mode != SL_NINJA_TEV_PASSCLR;
+        state.tev_mode = (uint32_t)mode;
+        return;
+    }
     tev.stages[stage] = (sl_ninja_ginja_stage){
         .stage = (uint8_t)stage,
         .texcoord = (uint8_t)(texcoord >= 0 && texcoord < 8 ? texcoord : 0xFF),
@@ -490,6 +496,9 @@ void preburst_screen_end(void) {
     }
     if (!bind_texture())
         untextured++;
+    // A copy of the frame the host did not make is not the console's texels: the draw is not drawn (seam/view.c).
+    if (textured && !preburst_texture_held(0))
+        return;
     const sl_result result = sl_ninja_screen_draw(screen, frame, &state, open_primitive, vertices, count);
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
