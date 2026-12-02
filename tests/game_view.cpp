@@ -24,6 +24,7 @@
 #include <sonar/render.h>
 #include <sonar/sonar.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -56,6 +57,7 @@ bool start(uint32_t aspect_width = 0, uint32_t aspect_height = 0) {
     desc.height = 480;
     desc.aspect_width = aspect_width;
     desc.aspect_height = aspect_height;
+    desc.max_views = 64; // the port's (adapter/preburst_port.c)
     desc.flags = SL_RENDER_HASH_FRAMES;
     return sl_render_init(&desc) == SL_OK;
 }
@@ -243,16 +245,33 @@ int preburst_check_view_scene_before_2d() {
 }
 
 // The same kinds give the same ids from frame to frame: two scenes of two cameras around a 2D draw, and an
-// orthographic 3D view (a radar's) the game adds in front of them in one frame moves none of their ids.
+// orthographic 3D view (a radar's) the game adds in front of them in one frame moves none of their ids. Nor do views
+// tied to the game's 2D (preburst_draw_anchor_window), each of whose anchors is a kind of its own: in another frame,
+// sixteen of them, in perspective and orthographic at eight anchors, as many kinds as the ids count, each with an id.
 int preburst_check_view_ids_stable() {
     if (!start())
         return 1;
     std::vector<uint64_t> first;
-    for (int frame = 0; frame < 4; frame++) {
+    for (int frame = 0; frame < 5; frame++) {
         whole_screen();
         if (frame == 2) {
             orthographic();
             draw_3d();
+        }
+        const size_t tied = frame == 4 ? 16 : 0;
+        for (size_t i = 0; i < tied / 2; i++) {
+            const int place = (int)i < 4 ? (int)i : (int)i + 1; // every third of the frame but its middle
+            const float at[2] = {280.0f * (float)(place % 3), 200.0f * (float)(place / 3)}, size[2] = {80.0f, 80.0f};
+            preburst_draw_anchor_window(at, size);
+            preburst_draw_scissor((uint32_t)at[0], (uint32_t)at[1], 80, 80);
+            perspective();
+            draw_3d();
+            orthographic();
+            draw_3d();
+        }
+        if (tied != 0) {
+            preburst_draw_anchor(0);
+            whole_screen();
         }
         look(5.0f);
         perspective();
@@ -263,12 +282,14 @@ int preburst_check_view_ids_stable() {
         draw_3d();
         draw_2d();
         std::vector<uint64_t> ids = ids_of(end_frame());
-        CHECK(ids.size() == (frame == 2 ? 6u : 5u));
+        CHECK(ids.size() == (frame == 2 ? 6u : 5u + tied));
         CHECK(distinct(ids));
         for (uint64_t id : ids)
             CHECK(id != 0);
         if (frame == 2 && ids.size() == 6)
             ids.erase(ids.begin() + 1); // the radar's
+        if (tied != 0 && ids.size() == 5 + tied)
+            ids.erase(ids.begin() + 1, ids.begin() + 1 + (std::ptrdiff_t)tied);
         if (frame == 0)
             first = ids;
         CHECK(ids == first);

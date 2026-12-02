@@ -42,10 +42,15 @@ enum { frame_width = 640, frame_height = 480 };
 // The views' tags (sl_view_ids_next): the kind in the low two bits, the tile above them, 0 for the whole screen.
 enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2 };
 
-// The ids' owner: "preburst" in bytes.
+// The ids' owner: "preburst" in bytes; and the owner of the views tied to the game's 2D, "pbtied" in bytes.
 #define PREBURST_VIEW_OWNER 0x7072656275727374ull
+#define PREBURST_TIED_VIEW_OWNER 0x0000706274696564ull
 
-static sl_view_ids* ids;
+// The ids of the views of the screen and the scene; and those of the views tied to a rectangle of the game's 2D (the
+// radar's map, a view in a window), counted apart: each anchor a tied view takes is a kind of its own, and kinds past
+// the ids' count get no id (a view paired by its place), so the kinds the 2D's placement adds must never fill the count
+// the scene's views are given their ids in.
+static sl_view_ids *ids, *tied_ids;
 static sl_mat34 camera = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
 static uint32_t tile;   // 0 the whole screen, else the split screen's view + 1
 static uint64_t synced; // preburst_gx_draws at the last sync
@@ -145,7 +150,8 @@ static int open_scene(void) {
         return 1;
     // The screen's open run goes before the scene's view, and its next draw makes a view of its own after it.
     preburst_screen_flush();
-    d.id = sl_view_ids_next(ids, &d, shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2);
+    d.id = sl_view_ids_next((d.flags & SL_VIEW_2D) ? tied_ids : ids, &d,
+                            shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2);
     const sl_view view = sl_frame_view(frame, &d);
     if (view.id == 0) {
         counts.refused++;
@@ -322,7 +328,10 @@ void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear) {
     // Without memory for the counts, every id is 0, which core pairs by the view's place.
     if (ids == NULL)
         ids = sl_view_ids_create();
+    if (tied_ids == NULL)
+        tied_ids = sl_view_ids_create();
     sl_view_ids_begin(ids, PREBURST_VIEW_OWNER);
+    sl_view_ids_begin(tied_ids, PREBURST_TIED_VIEW_OWNER);
     open = 0;
     screen_drawn = 0;
     frames++;

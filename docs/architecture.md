@@ -217,7 +217,8 @@ The seams the adapter's run reaches, through overrides:
   the game's path, still opens its view by the stubs' count of `GXBegin` and `GXCallDisplayList`, and draws nothing
   in it. A full-width perspective
   view and each tile are `SL_ANCHOR_STRETCH`, and a view drawn while a window's rectangle is marked is tied to it
-  (sonarlib's `sl_view_tie_to_rect`); the views' ids are their kinds' counts by sonarlib's `sl_view_ids`; a
+  (sonarlib's `sl_view_tie_to_rect`); the views' ids are their kinds' counts by sonarlib's `sl_view_ids`, the tied
+  views' counted apart from the scene's (each anchor a kind of its own, and kinds past the count get no id); a
   frame begun in another phase than the last blends nothing (`sl_frame_snap_all`). The run prints the counts on a
   line of its own. `preburst_view_*` check them on the null sink. The effects' frame meshes, whose vertices are in eye
   space already, draw in a view of the same lens whose camera is none: sonarlib's added lights
