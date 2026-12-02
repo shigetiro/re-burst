@@ -264,8 +264,9 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
   row of it is gone for good or 5,400 updates pass; a wave no event made is made as `unhide_ene` makes it, the player
   is restored as `restore_hp` restores it before a blow seen so far could kill it and revived as a mag's Reverser
   revives it, and a player held behind a wall is put at the group's nearest enemy as `p_setpos` puts it. The run
-  ends with a `preburst_fights:` line of the groups and enemies reached and defeated. Not with `--rooms`, `--record`
-  or `--goldens`; no test runs it yet.
+  ends with a `preburst_fights:` line of the groups and enemies reached and defeated. `--fights-level <level>` (1 to
+  200) first sets the player to that level as a battle's `char_level` rule sets it (`apply_battle_level_reset`), so
+  a new character can clear a deep floor. Not with `--rooms`, `--record` or `--goldens`; no test runs it yet.
 - `--watchdog <seconds>` with `--headless`, not with `--goldens`, for the soak: when the game makes no tick for that
   many seconds of the host's time, the run prints `preburst_watchdog: no tick in <s> s after tick <t>` and ends by an
   abort on the game thread, whose crash report names the code it was in, with the phase and the floor.

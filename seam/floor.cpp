@@ -20,7 +20,8 @@
 // The fights' pass (--fights) takes the player to the floor's enemies for a run whose presses (an input script) fight
 // them: it puts the player at each room and wave of the enemy rows in turn, the same way, and stays until each row of
 // it is gone for good (TSetManager's flag 8) or a limit; a wave no event made in a while is made as unhide_ene makes
-// it, and the player is kept on its feet as the restore_hp opcode keeps it (apply_player_slot_status).
+// it, and the player is kept on its feet as the restore_hp opcode keeps it (apply_player_slot_status). Asked with a
+// level, the pass first sets the player to that level as a battle's rules set it (apply_battle_level_reset).
 #include "preburst_seam.h"
 
 #include "pso/camera/TCameraCtrl.h"
@@ -271,6 +272,7 @@ struct Group {
     Vec position;
 };
 preburst_fights_state fights;
+int32_t fight_level; // the level asked for (1 and up), else 0
 std::vector<Group> groups;
 size_t next_group;
 s32 group_began;
@@ -382,6 +384,10 @@ void fights_step() {
         fight_groups();
         fights.state = PREBURST_ROOMS_RUNNING;
         group_began = -1;
+        // As apply_battle_rules_to_players sets a battle's players to its char_level rule (the game's level index,
+        // one under the level shown): the class's base stats and growths to that level, its EXP, HP and TP full.
+        if (fight_level > 0)
+            player->apply_battle_level_reset(fight_level - 1);
     }
     const s32 hp = player->hp;
     if (fight_hp - hp > fight_worst)
@@ -471,7 +477,10 @@ extern "C" void preburst_floor_start(int episode, int floor) {
 
 extern "C" void preburst_floor_rooms(void) { rooms.state = PREBURST_ROOMS_WAITING; }
 
-extern "C" void preburst_floor_fights(void) { fights.state = PREBURST_ROOMS_WAITING; }
+extern "C" void preburst_floor_fights(int32_t level) {
+    fights.state = PREBURST_ROOMS_WAITING;
+    fight_level = level;
+}
 
 extern "C" void preburst_floor_poll(void) {
     updates++;

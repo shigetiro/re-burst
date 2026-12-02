@@ -1010,9 +1010,10 @@ void preburst_floor_rooms_get(preburst_rooms_state* state);
 // player's HP is under a quarter of its most, or under one and a half times the most it lost in one update so far, the
 // pass restores it as the restore_hp opcode does; a player killed all the same is revived after 240 updates as a mag's
 // Reverser at death revives its owner, the stay held meanwhile; a player that moved less than 10 units in 300 updates
-// while the group's nearest live enemy is farther than 40 is put at that enemy, as p_setpos puts it. Never called,
-// nothing changes.
-void preburst_floor_fights(void);
+// while the group's nearest live enemy is farther than 40 is put at that enemy, as p_setpos puts it. A level of 1 or
+// more sets the player to that level first, as a battle's char_level rule sets it (TObjPlayer::apply_battle_level_reset);
+// 0 keeps the character's own. Never called, nothing changes.
+void preburst_floor_fights(int32_t level);
 // The pass: its state (PREBURST_ROOMS_*); the groups (rooms and waves) of the floor's enemy rows and the group the pass
 // is at; the rows; those made, and those gone for good; the stays begun; the groups left with every row gone and those
 // left at the limit; the rows the pass made; the times it restored the player, put it at an enemy and revived it. A
