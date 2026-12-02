@@ -2161,6 +2161,19 @@
       "unit": "psov3/pso/render/CameraCapture"
     },
     {
+      "address": ".text:0x8013189C",
+      "begin": 820,
+      "blob": "1c643d6db43773ac636b18f46614d511e031ffc3",
+      "end": 1330,
+      "file": "override/change_file_extension.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/FileExtension.cpp",
+      "symbol": "change_file_extension__FPcPcPCc",
+      "text_sha256": "d6a6d0aedf806c5b2cab04ee5ba83b97e6db142ddbfdbe6c92c8f77ac9203fa7",
+      "unit": "psov3/pso/system/FileExtension"
+    },
+    {
       "address": ".text:0x801FD770",
       "begin": 35009,
       "blob": "0b06aaa683081fdf804f908a49cf0a451dd8188a",
