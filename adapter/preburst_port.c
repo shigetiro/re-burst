@@ -1311,10 +1311,17 @@ int main(int argc, char** argv) {
         // bound last on that walk, on 2:8's and on 2:7 without a core model, so the kit refused their draws and 2:7's
         // players could not be blended. A frame of 2:12 holds 284 frame meshes, each streak of its rain one: core's
         // 256 refused the rest. A frame of the walk of 2:5 holds 23 views: core's 16 refused the HUD's last.
+        // Draws and transforms from the floors at sonar.video.draw_distance = far_plane (each of the 33 floors standing
+        // 4,500 ticks, 3 late frames each): Ruins 2 (1:9) draws 6,555 a frame, Seabed Lower (2:11) 5,475, Seabed Upper
+        // (2:10) 4,289, and Ruins 3 (1:10) 4,429 with more than 4,096 transforms. Core's 4,096 refused the rest, the
+        // HUD last. 16,384 leaves room for views of a floor other than its start and for four players. They cost 66 MB
+        // of peak resident size on 2:11 (445 MB -> 511 MB at the default draw distance).
         desc.max_meshes = 8192;
         desc.max_models = 8192;
         desc.max_frame_meshes = 1024;
         desc.max_views = 64;
+        desc.max_draws = 16384;
+        desc.max_xforms = 16384;
         result = sl_render_init(&desc);
         if (result != SL_OK)
             return failed("sl_render_init", result);

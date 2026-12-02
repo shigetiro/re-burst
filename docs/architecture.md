@@ -520,6 +520,9 @@ The seams the adapter's run reaches, through overrides:
     draws with the opaque pass's marks. Mode 1 (online, and split-screen Forest 1), mode 3 (the reflection pass
     alone) and the 10000 view depth of a room's objects (`update_room_object_visibility`) stay the game's.
 
+  At `far_plane` a frame holds up to 6,555 draws (Ruins 2) and more than 4,096 transforms (Ruins 3): the adapter's
+  `max_draws` and `max_xforms` of 16,384 are sized for it, and its comment has the sweep of the floors.
+
   The display's wider sides take the same hooks. The game hides an object past the left or right edge of its 4:3
   screen, x 0 and 640 (`near_dist` beyond them for the doors), in `TObjBase::update_object_view_visibility`,
   `classify_actor_view_detail`, `is_point_on_screen` and the classes' own copies (`TObjCamera`, `TObjContainerIdo`,
