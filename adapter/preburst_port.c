@@ -279,8 +279,8 @@ static atomic_int game_thread_known; // once game_main has set it
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
           "                                  [--input-script <script>]\n"
-          "                                  [--start-floor <episode>:<floor> [--rooms | --fights [--fights-level <level>]\n"
-          "                                     [--fights-limit <updates>]]]\n"
+          "                                  [--start-floor <episode>:<floor> [--rooms | --fights\n"
+          "                                     [--fights-level <level>] [--fights-limit <updates>]]]\n"
           "                                  [--record <recording>] [--watchdog <seconds>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"

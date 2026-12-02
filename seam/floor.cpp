@@ -272,7 +272,7 @@ struct Group {
     Vec position;
 };
 preburst_fights_state fights;
-int32_t fight_level; // the level asked for (1 and up), else 0
+int32_t fight_level;                   // the level asked for (1 and up), else 0
 s32 fight_limit = fight_limit_default; // the updates a group may take
 std::vector<Group> groups;
 size_t next_group;
