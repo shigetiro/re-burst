@@ -1147,6 +1147,19 @@
       "unit": "psov3/pso/enemy/beast/TObjEneBeast"
     },
     {
+      "address": ".text:0x800B2948",
+      "begin": 27069,
+      "blob": "863ae710fb698c153004ca77a0fec3bfb2e0eb18",
+      "end": 27530,
+      "file": "override/TObjEneBm3FlyNest_handle_attachment_sample.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/fly/TObjEneBm3FlyNest.cpp",
+      "symbol": "handle_attachment_sample__17TObjEneBm3FlyNestFP10NJS_OBJECT",
+      "text_sha256": "28e34d5792743e2e110c11453bf0fa08f11da82ca88a8963f25fe2452de3b333",
+      "unit": "psov3/pso/enemy/fly/TObjEneBm3FlyNest"
+    },
+    {
       "address": ".text:0x800D00F0",
       "begin": 56141,
       "blob": "be5de035c75b6f189a30e2d850b8ff4603346f90",
