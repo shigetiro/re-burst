@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 04bfed83d1dbdfa1d5b7c86c8fcaaee781c9057f
+    GIT_TAG 3169826b9e8b7a45de1005d396e3db6e68f99ebc
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -233,7 +233,7 @@ set_tests_properties(preburst_chat PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_
 add_test(NAME preburst_bind_every_draw
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DCITY_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DCITY_TICKS=9000
-                 "-DFOREST_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt" -DFOREST_TICKS=9200
+                 "-DFOREST_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt" -DFOREST_TICKS=9400
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/bind_test.cmake")
 set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_bind_every_draw: skipped, "
                      TIMEOUT 2700)
@@ -298,8 +298,8 @@ set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburs
 # to the card (tests/forest_test.cmake).
 add_test(NAME preburst_forest
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
-                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16260 -DAFTER=15801
-                 -DMIDDLE=14357 -DBEFORE=10123 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16535 -DAFTER=16076
+                 -DMIDDLE=14610 -DBEFORE=10323 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
 set_tests_properties(preburst_forest PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_forest: skipped, " TIMEOUT 1800)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
@@ -436,7 +436,7 @@ if(TARGET sl-capture)
         add_test(NAME ${name}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                          "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}"
-                         -DTICKS=9500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_corners.scenes"
+                         -DTICKS=9700 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_corners.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" "-DSETTINGS=${hud_alone}" ${compare}
                          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
@@ -462,7 +462,7 @@ if(TARGET sl-capture)
         endif()
         add_test(NAME ${name}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
-                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9500
+                         "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9700
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_status_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                          "-DSETTINGS=${hud_alone}$<SEMICOLON>sonar.video.ui_scale=69" ${compare}
@@ -477,7 +477,7 @@ if(TARGET sl-capture)
     # The regions are each window's inside, clear of its frame's edge.
     add_test(NAME preburst_hud_menu_size
              COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_hud_menu_size "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
-                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9500
+                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9700
                      "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_status_open.scenes"
                      "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_menu_size" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                      "-DSETTINGS=${hud_alone}$<SEMICOLON>sonar.video.ui_scale=69" -DDISPLAY=1120x480 -DTHRESHOLD=8

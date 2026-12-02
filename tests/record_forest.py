@@ -35,11 +35,13 @@ DRIVER = TOP / "tests" / "record_forest_gdb.py"
 # The prefix's presses from the title's Start, at retrace FROM in tests/forest_input.txt, on are moved SHIFT retraces
 # later. The game seeds what its enemies and boxes drop once, as the offline game starts (TItemDrop::create_drop), from
 # rand(), whose state there follows the retraces of the presses before it, so the shift decides what the fight leaves
-# on the floor. The test wants a weapon picked up and equipped, and meseta: at 0 the fight and the boxes left one
-# Monomate, at 6 an enemy of the room drops a Handgun and the second box 10 meseta. When a change moves the drops, try
-# other shifts, and name the weapon in the driver (WEAPON).
+# on the floor, and where Forest 1 starts the player: of the even shifts to 50, only 0, 2, 6, 18, 20, 28, 46, 48 and 50
+# start the player at (-9.7, 23.0), where the driver's route begins. The test wants a weapon picked up and equipped, and
+# meseta: at 2 and 6 the player fell in the fight, at 0, 18, 20, 28, 46 and 48 the fight left no Handgun, and at 50 an
+# enemy of the room drops one. When a change moves the drops, try other shifts, and name the weapon in the driver
+# (WEAPON).
 FROM = 1600
-SHIFT = 6
+SHIFT = 50
 # The run's limit, past the plan's end: the driver's log says where the plan ended.
 TICKS = 19500
 # preburst_forest's runs to TICKS end this many ticks after the time set scene began.

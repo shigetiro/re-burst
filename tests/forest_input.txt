@@ -2,7 +2,7 @@
 # retrace 0 to port 0: tests/city_input.txt's to Pioneer 2, the principal's opening message closed, then, in place of
 # its walk, a walk to Ragol's teleporter and into it. A frame is two retraces. The card in slot A is the one the time
 # set formatted in memory. preburst_bind_every_draw's presses (tests/bind_test.cmake): the run stands in Forest 1,
-# where it starts the player, at frame 9200.
+# where it starts the player, at frame 9400.
 #
 # tests/boot_input.txt's to the title, then Start at the title, down from ONLINE GAME to OFFLINE GAME and A, A on
 # SINGLE MODE, the entry the game mode's menu starts on, and A on the first of slot A's empty characters, which asks
@@ -131,10 +131,13 @@
 13608 0 release south
 14000 0 press south
 14008 0 release south
-# The walk to Ragol's teleporter: the stick back, the left trigger, forward and A; then a wait of 200 frames, while the
-# citizen who walks the deck ahead (one of the root's bm_nc*/bm_n_* models) passes: walked at once, the rest of the
-# walk ran into her and its A talked to her. Then forward, left, the trigger, forward again and A twice, the last at
-# frame 8604. At frame 9200 the game is in Forest 1.
+# The walk to Ragol's teleporter: the stick back, the left trigger, forward and A, which takes the deck's warp. Then
+# legs that keep clear of the two citizens who wander the deck (TObjNpcBase::update_wandering: each walks to points
+# rand() picks within 26 units of (-2, 35) and 24 of (168, 84)), so the walk does not hang on rand(), which the
+# particles of the load's tunnel draw too: the walk straight ahead to the rail, through the first one's circle, ran
+# into her whenever their count moved. Each leg is the stick pushed a moment to turn, the left trigger to set the
+# camera behind the player, then forward: left and on to x 60, right and on to the rail, left and along it, the stick
+# let go before the teleporter's wall. Then A twice, the last at frame 8804. At frame 9400 the game is in Forest 1.
 15000 0 axis left-y 32767
 15020 0 axis left-y 0
 15040 0 axis left-trigger 32767
@@ -143,15 +146,25 @@
 15460 0 axis left-y 0
 15500 0 press south
 15508 0 release south
-16300 0 axis left-y -32767
-16410 0 axis left-y 0
-16440 0 axis left-x -32767
-16460 0 axis left-x 0
-16480 0 axis left-trigger 32767
-16500 0 axis left-trigger 0
-16540 0 axis left-y -32767
-17020 0 axis left-y 0
-17100 0 press south
-17108 0 release south
-17200 0 press south
-17208 0 release south
+16300 0 axis left-x -32767
+16320 0 axis left-x 0
+16340 0 axis left-trigger 32767
+16360 0 axis left-trigger 0
+16400 0 axis left-y -32767
+16470 0 axis left-y 0
+16500 0 axis left-x 32767
+16520 0 axis left-x 0
+16540 0 axis left-trigger 32767
+16560 0 axis left-trigger 0
+16600 0 axis left-y -32767
+16800 0 axis left-y 0
+16820 0 axis left-x -32767
+16840 0 axis left-x 0
+16860 0 axis left-trigger 32767
+16880 0 axis left-trigger 0
+16920 0 axis left-y -32767
+17316 0 axis left-y 0
+17500 0 press south
+17508 0 release south
+17600 0 press south
+17608 0 release south

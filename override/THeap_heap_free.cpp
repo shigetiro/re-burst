@@ -1,14 +1,17 @@
 // sonar-override: psov3 .text:0x8014106C portability
-// THeap's free, the game's lines with the end of the list the host has and the console does not. The game's walk to
-// the first free node at or after the block has no test for the list's end, and on the console it needs none: a pool's
-// first free node is the pool's bytes less a header's 8, and a block's node is a multiple of the alignment, 16 or 32,
-// so the last free node always keeps 8 bytes or 24 that no block takes. The host's header is 16 bytes, a pointer and a
-// size_t, which leaves a pool of alignment 16 (obj_heap, alt_heap, the particles') a last free node of whole blocks:
-// a block that fits it exactly takes it whole, the list then ends below every block that lies after its last free
-// node, and the free of such a block walked off its end and read a null node's next. It is the crash of the random
-// walk on Episode II's floor 14, where Barba Ray's splashes fill alt_heap. Here the walk stops at the list's end and
-// the block becomes the last free node; every other line is the game's. The pool of alignment 8, the message log's,
-// has no such bytes on the console either.
+// THeap's free, the game's lines with the end of the list tested and the nodes' bytes scaled. The game's walk to the
+// first free node at or after the block has no test for the list's end, and for the pools of alignment 16 and 32 the
+// console needs none: a pool's first free node is the pool's bytes less a header's 8, and a block's node is a multiple
+// of the alignment, so the last free node always keeps 8 bytes or 24 that no block takes. The pool of alignment 8, the
+// message log's, has no such bytes, on the console either: a block can take its last free node whole, and the free of a
+// block after it then reads a null node's next. Before the pools counted the console's bytes
+// (override/THeap_heap_alloc.cpp) the host's header of 16 bytes left the pools of alignment 16 such a node too, the
+// crash of the random walk on Episode II's floor 14, where Barba Ray's splashes fill alt_heap. Here the walk stops at
+// the list's end and the block becomes the last free node.
+//
+// The pool counts the console's bytes (seam/preburst_seam.h, The heap), so a node's size is the console's and its
+// bytes on the host that size times PREBURST_POOL_SCALE: a node's end, where the game joins it to the next, is its
+// address and its size scaled. Every other line is the game's.
 //
 // In a build with AddressSanitizer (./preburst sanitize) the function also marks the freed block for it
 // (seam/preburst_seam.h, The heap; override/THeap_heap_alloc.cpp marks the pool and each block): the block's bytes are
@@ -19,9 +22,9 @@
 // is not instrumented. The nodes, their addresses and their sizes are those of any build, and without the sanitizer
 // the marks' lines are not compiled.
 //
-// Nothing in the decompilation retires it: its walk is right for the console's header, which a matching decompilation
-// keeps, and the marks are the host's sanitizer's. A host of 4-byte pointers has the console's header and needs the
-// marks alone.
+// Nothing in the decompilation retires it: the list's end is the console's own, the nodes' bytes are the host's scaled
+// count of the console's, and the marks are the host's sanitizer's. A host of 4-byte pointers has the console's header
+// and scale and needs the end's test and the marks alone.
 //
 // Each block freed is told to the draw distance's seam (seam/preburst_seam.h, The draw distance), as
 // override/THeap_heap_alloc.cpp tells it of each block taken. Nothing in the decompilation retires that line: the hook
@@ -44,21 +47,22 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
 #ifdef PREBURST_POOL_MARKS
         int live_block = 1;
         if ((node != NULL && (u8 *)&node->next == heap_ptr) ||
-            ((u8 *)&prev_node->next + prev_node->remaining_size) > heap_ptr ||
+            ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) > heap_ptr ||
             !preburst_pool_is_poisoned(heap_ptr)) {
             live_block = 0;
             preburst_pool_bad_free(this, ptr);
         }
 #endif
 
-        if (node != NULL && ((u8 *)&ptr_heap->next + ptr_heap->remaining_size) == (u8 *)&node->next) {
+        if (node != NULL &&
+            ((u8 *)&ptr_heap->next + ptr_heap->remaining_size * PREBURST_POOL_SCALE) == (u8 *)&node->next) {
             ptr_heap->next = node->next;
             ptr_heap->remaining_size += node->remaining_size;
         } else {
             ptr_heap->next = node;
         }
 
-        if (((u8 *)&prev_node->next + prev_node->remaining_size) == heap_ptr) {
+        if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) == heap_ptr) {
             prev_node->next = ptr_heap->next;
             prev_node->remaining_size += ptr_heap->remaining_size;
         } else {
@@ -68,10 +72,11 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
 #ifdef PREBURST_POOL_MARKS
         // The free node the block is part of now: the one before it, when the two joined, else its own.
         if (live_block) {
-            if (((u8 *)&prev_node->next + prev_node->remaining_size) <= ptr_u8) {
+            if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) <= ptr_u8) {
                 prev_node = prev_node->next;
             }
-            preburst_pool_poison(ptr, ((u8 *)&prev_node->next + prev_node->remaining_size) - ptr_u8);
+            preburst_pool_poison(ptr,
+                                 ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) - ptr_u8);
         }
 #endif
     }

@@ -15,7 +15,7 @@
 # comments give the retrace, the read (a read a tick), the player's position and the HP where each stage starts.
 #
 # First tests/forest_input.txt's presses, which its comments explain, each from the title's Start (retrace 1600
-# there) on 6 retraces later. The game seeds what its enemies and boxes drop once, as the offline game starts
+# there) on 50 retraces later. The game seeds what its enemies and boxes drop once, as the offline game starts
 # (TItemDrop::create_drop), from rand(), whose state there follows the retraces of the presses before it; this shift
 # leaves a weapon and meseta for the test (tests/record_forest.py, SHIFT).
 0 0 add gamepad
@@ -25,1610 +25,1684 @@
 1250 0 release south
 1320 0 press south
 1330 0 release south
-1606 0 press start
-1614 0 release start
-1706 0 press dpad-down
-1714 0 release dpad-down
-1766 0 press south
-1774 0 release south
-2306 0 press south
-2314 0 release south
-2506 0 press south
-2514 0 release south
-2606 0 press dpad-up
-2614 0 release dpad-up
-2706 0 press south
-2714 0 release south
-3206 0 press south
-3214 0 release south
-3266 0 press dpad-down
-3274 0 release dpad-down
-3306 0 press dpad-down
-3314 0 release dpad-down
-3346 0 press dpad-down
-3354 0 release dpad-down
-3406 0 press south
-3414 0 release south
-3606 0 press south
-3614 0 release south
-3806 0 press dpad-right
-3814 0 release dpad-right
-3906 0 press south
-3914 0 release south
-4106 0 press dpad-down
-4114 0 release dpad-down
-4146 0 press dpad-down
-4154 0 release dpad-down
-4186 0 press dpad-down
-4194 0 release dpad-down
-4406 0 press south
-4414 0 release south
-4606 0 press dpad-down
-4614 0 release dpad-down
-4706 0 press south
-4714 0 release south
-4766 0 press south
-4774 0 release south
-4826 0 press south
-4834 0 release south
-5406 0 press dpad-up
-5414 0 release dpad-up
-5446 0 press dpad-up
-5454 0 release dpad-up
-5486 0 press dpad-up
-5494 0 release dpad-up
-5546 0 press dpad-right
-5554 0 release dpad-right
-5626 0 press south
-5634 0 release south
-5806 0 press dpad-down
-5814 0 release dpad-down
-5846 0 press dpad-down
-5854 0 release dpad-down
-5906 0 press south
-5914 0 release south
-6106 0 press south
-6114 0 release south
-6606 0 press south
-6614 0 release south
-7006 0 press south
-7014 0 release south
-7406 0 press south
-7414 0 release south
-8006 0 press south
-8014 0 release south
-8406 0 press south
-8414 0 release south
-8806 0 press south
-8814 0 release south
-9206 0 press south
-9214 0 release south
-9606 0 press south
-9614 0 release south
-10006 0 press south
-10014 0 release south
-10406 0 press south
-10414 0 release south
-10806 0 press south
-10814 0 release south
-11206 0 press south
-11214 0 release south
-11606 0 press south
-11614 0 release south
-12006 0 press south
-12014 0 release south
-12406 0 press south
-12414 0 release south
-12806 0 press south
-12814 0 release south
-13206 0 press south
-13214 0 release south
-13606 0 press south
-13614 0 release south
-14006 0 press south
-14014 0 release south
-15006 0 axis left-y 32767
-15026 0 axis left-y 0
-15046 0 axis left-trigger 32767
-15066 0 axis left-trigger 0
-15106 0 axis left-y -32767
-15466 0 axis left-y 0
-15506 0 press south
-15514 0 release south
-16306 0 axis left-y -32767
-16416 0 axis left-y 0
-16446 0 axis left-x -32767
-16466 0 axis left-x 0
-16486 0 axis left-trigger 32767
-16506 0 axis left-trigger 0
-16546 0 axis left-y -32767
-17026 0 axis left-y 0
-17106 0 press south
-17114 0 release south
-17206 0 press south
-17214 0 release south
+1650 0 press start
+1658 0 release start
+1750 0 press dpad-down
+1758 0 release dpad-down
+1810 0 press south
+1818 0 release south
+2350 0 press south
+2358 0 release south
+2550 0 press south
+2558 0 release south
+2650 0 press dpad-up
+2658 0 release dpad-up
+2750 0 press south
+2758 0 release south
+3250 0 press south
+3258 0 release south
+3310 0 press dpad-down
+3318 0 release dpad-down
+3350 0 press dpad-down
+3358 0 release dpad-down
+3390 0 press dpad-down
+3398 0 release dpad-down
+3450 0 press south
+3458 0 release south
+3650 0 press south
+3658 0 release south
+3850 0 press dpad-right
+3858 0 release dpad-right
+3950 0 press south
+3958 0 release south
+4150 0 press dpad-down
+4158 0 release dpad-down
+4190 0 press dpad-down
+4198 0 release dpad-down
+4230 0 press dpad-down
+4238 0 release dpad-down
+4450 0 press south
+4458 0 release south
+4650 0 press dpad-down
+4658 0 release dpad-down
+4750 0 press south
+4758 0 release south
+4810 0 press south
+4818 0 release south
+4870 0 press south
+4878 0 release south
+5450 0 press dpad-up
+5458 0 release dpad-up
+5490 0 press dpad-up
+5498 0 release dpad-up
+5530 0 press dpad-up
+5538 0 release dpad-up
+5590 0 press dpad-right
+5598 0 release dpad-right
+5670 0 press south
+5678 0 release south
+5850 0 press dpad-down
+5858 0 release dpad-down
+5890 0 press dpad-down
+5898 0 release dpad-down
+5950 0 press south
+5958 0 release south
+6150 0 press south
+6158 0 release south
+6650 0 press south
+6658 0 release south
+7050 0 press south
+7058 0 release south
+7450 0 press south
+7458 0 release south
+8050 0 press south
+8058 0 release south
+8450 0 press south
+8458 0 release south
+8850 0 press south
+8858 0 release south
+9250 0 press south
+9258 0 release south
+9650 0 press south
+9658 0 release south
+10050 0 press south
+10058 0 release south
+10450 0 press south
+10458 0 release south
+10850 0 press south
+10858 0 release south
+11250 0 press south
+11258 0 release south
+11650 0 press south
+11658 0 release south
+12050 0 press south
+12058 0 release south
+12450 0 press south
+12458 0 release south
+12850 0 press south
+12858 0 release south
+13250 0 press south
+13258 0 release south
+13650 0 press south
+13658 0 release south
+14050 0 press south
+14058 0 release south
+15050 0 axis left-y 32767
+15070 0 axis left-y 0
+15090 0 axis left-trigger 32767
+15110 0 axis left-trigger 0
+15150 0 axis left-y -32767
+15510 0 axis left-y 0
+15550 0 press south
+15558 0 release south
+16350 0 axis left-x -32767
+16370 0 axis left-x 0
+16390 0 axis left-trigger 32767
+16410 0 axis left-trigger 0
+16450 0 axis left-y -32767
+16520 0 axis left-y 0
+16550 0 axis left-x 32767
+16570 0 axis left-x 0
+16590 0 axis left-trigger 32767
+16610 0 axis left-trigger 0
+16650 0 axis left-y -32767
+16850 0 axis left-y 0
+16870 0 axis left-x -32767
+16890 0 axis left-x 0
+16910 0 axis left-trigger 32767
+16930 0 axis left-trigger 0
+16970 0 axis left-y -32767
+17366 0 axis left-y 0
+17550 0 press south
+17558 0 release south
+17650 0 press south
+17658 0 release south
 #
-# Retrace 18479, read 9240, at -9.7 23.0 22.8 hp 44. The player stands where Forest 1 starts them.
+# Retrace 18878, read 9440, at -9.7 23.0 22.8 hp 44. The player stands where Forest 1 starts them.
 # The walk to the first room, by the driver: the stick steered along a route's points, with A pressed at two of them,
 # the switches of the way's two gates.
-18479 0 axis left-x 12539
-18479 0 axis left-y -30273
-18491 0 axis left-x 9512
-18491 0 axis left-y -31356
-18503 0 axis left-x 6393
-18503 0 axis left-y -32137
-18518 0 axis left-x 3212
-18518 0 axis left-y -32609
-18523 0 axis left-x 6393
-18523 0 axis left-y -32137
-18563 0 axis left-x 9512
-18563 0 axis left-y -31356
-18575 0 axis left-x 6393
-18575 0 axis left-y -32137
-18595 0 axis left-x 9512
-18595 0 axis left-y -31356
-18602 0 axis left-x 6393
-18602 0 axis left-y -32137
-18620 0 axis left-x 9512
-18620 0 axis left-y -31356
-18649 0 axis left-x 0
-18649 0 axis left-y 0
-18656 0 press south
-18662 0 release south
-18752 0 axis left-x 32767
-18752 0 axis left-y 0
-18757 0 axis left-x -23170
-18757 0 axis left-y 23170
-18758 0 axis left-x -25329
-18758 0 axis left-y 20787
-18763 0 axis left-x -27245
-18763 0 axis left-y 18204
-18770 0 axis left-x -28898
-18770 0 axis left-y 15446
-18776 0 axis left-x -30273
-18776 0 axis left-y 12539
-18787 0 axis left-x -31356
-18787 0 axis left-y 9512
-18788 0 axis left-x -27245
-18788 0 axis left-y 18204
-18794 0 axis left-x -28898
-18794 0 axis left-y 15446
-18806 0 axis left-x -30273
-18806 0 axis left-y 12539
-18812 0 axis left-x -31356
-18812 0 axis left-y 9512
-18818 0 axis left-x -32137
-18818 0 axis left-y 6393
-18821 0 axis left-x -32609
-18821 0 axis left-y 3212
-18823 0 axis left-x -28898
-18823 0 axis left-y -15446
-18827 0 axis left-x -27245
-18827 0 axis left-y -18204
-18830 0 axis left-x -25329
-18830 0 axis left-y -20787
-18835 0 axis left-x -23170
-18835 0 axis left-y -23170
-18842 0 axis left-x -20787
-18842 0 axis left-y -25329
-18848 0 axis left-x -18204
-18848 0 axis left-y -27245
-18854 0 axis left-x 15446
-18854 0 axis left-y -28898
-18857 0 axis left-x 20787
-18857 0 axis left-y -25329
-18859 0 axis left-x 25329
-18859 0 axis left-y -20787
-18860 0 axis left-x 27245
-18860 0 axis left-y -18204
-18863 0 axis left-x 28898
-18863 0 axis left-y -15446
-18865 0 axis left-x 30273
-18865 0 axis left-y -12539
-18866 0 axis left-x 31356
-18866 0 axis left-y -9512
-18869 0 axis left-x 25329
-18869 0 axis left-y -20787
-18871 0 axis left-x 23170
-18871 0 axis left-y -23170
-18881 0 axis left-x 20787
-18881 0 axis left-y -25329
-18890 0 axis left-x 18204
-18890 0 axis left-y -27245
-18901 0 axis left-x 15446
-18901 0 axis left-y -28898
-18911 0 axis left-x 12539
-18911 0 axis left-y -30273
-18923 0 axis left-x 9512
-18923 0 axis left-y -31356
-18931 0 axis left-x 6393
-18931 0 axis left-y -32137
-18943 0 axis left-x 9512
-18943 0 axis left-y -31356
-18973 0 axis left-x 15446
-18973 0 axis left-y -28898
-18979 0 axis left-x 18204
-18979 0 axis left-y -27245
-18980 0 axis left-x 15446
-18980 0 axis left-y -28898
-18983 0 axis left-x 9512
-18983 0 axis left-y -31356
-18991 0 axis left-x 6393
-18991 0 axis left-y -32137
-19004 0 axis left-x 9512
-19004 0 axis left-y -31356
-19010 0 axis left-x 12539
-19010 0 axis left-y -30273
-19019 0 axis left-x 9512
-19019 0 axis left-y -31356
-19022 0 axis left-x 6393
-19022 0 axis left-y -32137
-19025 0 axis left-x -12539
-19025 0 axis left-y -30273
-19027 0 axis left-x -15446
-19027 0 axis left-y -28898
-19028 0 axis left-x -20787
-19028 0 axis left-y -25329
-19031 0 axis left-x -23170
-19031 0 axis left-y -23170
-19033 0 axis left-x -25329
-19033 0 axis left-y -20787
-19034 0 axis left-x -28898
-19034 0 axis left-y -15446
-19037 0 axis left-x -20787
-19037 0 axis left-y -25329
-19046 0 axis left-x -18204
-19046 0 axis left-y -27245
-19058 0 axis left-x -15446
-19058 0 axis left-y -28898
-19069 0 axis left-x -12539
-19069 0 axis left-y -30273
-19081 0 axis left-x -9512
-19081 0 axis left-y -31356
-19091 0 axis left-x -6393
-19091 0 axis left-y -32137
-19105 0 axis left-x -9512
-19105 0 axis left-y -31356
-19121 0 axis left-x -6393
-19121 0 axis left-y -32137
-19130 0 axis left-x -9512
-19130 0 axis left-y -31356
-19136 0 axis left-x -6393
-19136 0 axis left-y -32137
-19151 0 axis left-x -9512
-19151 0 axis left-y -31356
-19160 0 axis left-x -20787
-19160 0 axis left-y -25329
-19166 0 axis left-x -23170
-19166 0 axis left-y -23170
-19169 0 axis left-x -25329
-19169 0 axis left-y -20787
-19178 0 axis left-x -23170
-19178 0 axis left-y -23170
-19184 0 axis left-x -20787
-19184 0 axis left-y -25329
-19193 0 axis left-x -18204
-19193 0 axis left-y -27245
-19201 0 axis left-x -15446
-19201 0 axis left-y -28898
-19213 0 axis left-x -12539
-19213 0 axis left-y -30273
-19219 0 axis left-x -9512
-19219 0 axis left-y -31356
-19225 0 axis left-x -12539
-19225 0 axis left-y -30273
-19226 0 axis left-x -9512
-19226 0 axis left-y -31356
-19237 0 axis left-x -6393
-19237 0 axis left-y -32137
-19250 0 axis left-x -3212
-19250 0 axis left-y -32609
-19283 0 axis left-x -6393
-19283 0 axis left-y -32137
-19285 0 axis left-x -3212
-19285 0 axis left-y -32609
-19322 0 axis left-x -6393
-19322 0 axis left-y -32137
-19333 0 axis left-x -9512
-19333 0 axis left-y -31356
-19339 0 axis left-x -12539
-19339 0 axis left-y -30273
-19345 0 axis left-x -15446
-19345 0 axis left-y -28898
-19346 0 axis left-x -9512
-19346 0 axis left-y -31356
-19349 0 axis left-x -6393
-19349 0 axis left-y -32137
-19405 0 axis left-x 3212
-19405 0 axis left-y -32609
-19415 0 axis left-x 0
-19415 0 axis left-y -32767
-19445 0 axis left-x 3212
-19445 0 axis left-y -32609
-19463 0 axis left-x 6393
-19463 0 axis left-y -32137
-19465 0 axis left-x 3212
-19465 0 axis left-y -32609
-19499 0 axis left-x 6393
-19499 0 axis left-y -32137
-19511 0 axis left-x 9512
-19511 0 axis left-y -31356
-19520 0 axis left-x 6393
+18878 0 axis left-x 12539
+18878 0 axis left-y -30273
+18890 0 axis left-x 9512
+18890 0 axis left-y -31356
+18902 0 axis left-x 6393
+18902 0 axis left-y -32137
+18919 0 axis left-x 3212
+18919 0 axis left-y -32609
+18923 0 axis left-x 6393
+18923 0 axis left-y -32137
+18962 0 axis left-x 9512
+18962 0 axis left-y -31356
+18974 0 axis left-x 6393
+18974 0 axis left-y -32137
+18995 0 axis left-x 9512
+18995 0 axis left-y -31356
+19003 0 axis left-x 6393
+19003 0 axis left-y -32137
+19021 0 axis left-x 9512
+19021 0 axis left-y -31356
+19049 0 axis left-x 0
+19049 0 axis left-y 0
+19057 0 press south
+19063 0 release south
+19153 0 axis left-x 32767
+19153 0 axis left-y 0
+19157 0 axis left-x -23170
+19157 0 axis left-y 23170
+19159 0 axis left-x -25329
+19159 0 axis left-y 20787
+19163 0 axis left-x -27245
+19163 0 axis left-y 18204
+19171 0 axis left-x -28898
+19171 0 axis left-y 15446
+19177 0 axis left-x -30273
+19177 0 axis left-y 12539
+19187 0 axis left-x -31356
+19187 0 axis left-y 9512
+19189 0 axis left-x -27245
+19189 0 axis left-y 18204
+19195 0 axis left-x -28898
+19195 0 axis left-y 15446
+19207 0 axis left-x -30273
+19207 0 axis left-y 12539
+19213 0 axis left-x -31356
+19213 0 axis left-y 9512
+19219 0 axis left-x -32137
+19219 0 axis left-y 6393
+19220 0 axis left-x -32609
+19220 0 axis left-y 3212
+19223 0 axis left-x -28898
+19223 0 axis left-y -15446
+19226 0 axis left-x -27245
+19226 0 axis left-y -18204
+19231 0 axis left-x -25329
+19231 0 axis left-y -20787
+19235 0 axis left-x -23170
+19235 0 axis left-y -23170
+19243 0 axis left-x -20787
+19243 0 axis left-y -25329
+19249 0 axis left-x -18204
+19249 0 axis left-y -27245
+19255 0 axis left-x 15446
+19255 0 axis left-y -28898
+19256 0 axis left-x 20787
+19256 0 axis left-y -25329
+19259 0 axis left-x 25329
+19259 0 axis left-y -20787
+19261 0 axis left-x 27245
+19261 0 axis left-y -18204
+19262 0 axis left-x 28898
+19262 0 axis left-y -15446
+19265 0 axis left-x 30273
+19265 0 axis left-y -12539
+19267 0 axis left-x 31356
+19267 0 axis left-y -9512
+19268 0 axis left-x 25329
+19268 0 axis left-y -20787
+19271 0 axis left-x 23170
+19271 0 axis left-y -23170
+19280 0 axis left-x 20787
+19280 0 axis left-y -25329
+19291 0 axis left-x 18204
+19291 0 axis left-y -27245
+19301 0 axis left-x 15446
+19301 0 axis left-y -28898
+19310 0 axis left-x 12539
+19310 0 axis left-y -30273
+19322 0 axis left-x 9512
+19322 0 axis left-y -31356
+19331 0 axis left-x 6393
+19331 0 axis left-y -32137
+19343 0 axis left-x 9512
+19343 0 axis left-y -31356
+19373 0 axis left-x 15446
+19373 0 axis left-y -28898
+19379 0 axis left-x 18204
+19379 0 axis left-y -27245
+19381 0 axis left-x 15446
+19381 0 axis left-y -28898
+19382 0 axis left-x 9512
+19382 0 axis left-y -31356
+19391 0 axis left-x 6393
+19391 0 axis left-y -32137
+19405 0 axis left-x 9512
+19405 0 axis left-y -31356
+19411 0 axis left-x 12539
+19411 0 axis left-y -30273
+19418 0 axis left-x 9512
+19418 0 axis left-y -31356
+19423 0 axis left-x 6393
+19423 0 axis left-y -32137
+19424 0 axis left-x -12539
+19424 0 axis left-y -30273
+19427 0 axis left-x -15446
+19427 0 axis left-y -28898
+19429 0 axis left-x -20787
+19429 0 axis left-y -25329
+19430 0 axis left-x -23170
+19430 0 axis left-y -23170
+19433 0 axis left-x -25329
+19433 0 axis left-y -20787
+19435 0 axis left-x -28898
+19435 0 axis left-y -15446
+19436 0 axis left-x -20787
+19436 0 axis left-y -25329
+19447 0 axis left-x -18204
+19447 0 axis left-y -27245
+19459 0 axis left-x -15446
+19459 0 axis left-y -28898
+19469 0 axis left-x -12539
+19469 0 axis left-y -30273
+19481 0 axis left-x -9512
+19481 0 axis left-y -31356
+19490 0 axis left-x -6393
+19490 0 axis left-y -32137
+19505 0 axis left-x -9512
+19505 0 axis left-y -31356
+19520 0 axis left-x -6393
 19520 0 axis left-y -32137
-19523 0 axis left-x 31356
-19523 0 axis left-y -9512
-19525 0 axis left-x 32609
-19525 0 axis left-y -3212
-19526 0 axis left-x 32767
-19526 0 axis left-y 0
-19529 0 axis left-x 32137
-19529 0 axis left-y 6393
-19531 0 axis left-x 30273
-19531 0 axis left-y 12539
-19532 0 axis left-x 28898
-19532 0 axis left-y 15446
-19537 0 axis left-x 27245
-19537 0 axis left-y 18204
-19538 0 axis left-x 32609
-19538 0 axis left-y -3212
-19541 0 axis left-x 32137
-19541 0 axis left-y -6393
-19547 0 axis left-x 31356
-19547 0 axis left-y -9512
-19550 0 axis left-x 30273
-19550 0 axis left-y -12539
-19556 0 axis left-x 28898
-19556 0 axis left-y -15446
-19567 0 axis left-x 27245
-19567 0 axis left-y -18204
-19577 0 axis left-x 25329
-19577 0 axis left-y -20787
-19586 0 axis left-x 23170
-19586 0 axis left-y -23170
-19597 0 axis left-x 20787
-19597 0 axis left-y -25329
-19604 0 axis left-x 18204
-19604 0 axis left-y -27245
-19613 0 axis left-x 15446
-19613 0 axis left-y -28898
-19616 0 axis left-x 32137
-19616 0 axis left-y -6393
-19619 0 axis left-x 32609
-19619 0 axis left-y -3212
-19621 0 axis left-x 32767
-19621 0 axis left-y 0
-19622 0 axis left-x 32609
-19622 0 axis left-y 3212
-19627 0 axis left-x 32767
-19627 0 axis left-y 0
-19628 0 axis left-x 32609
-19628 0 axis left-y -3212
-19634 0 axis left-x 32137
-19634 0 axis left-y -6393
-19639 0 axis left-x 31356
-19639 0 axis left-y -9512
-19649 0 axis left-x 30273
-19649 0 axis left-y -12539
-19657 0 axis left-x 28898
-19657 0 axis left-y -15446
-19664 0 axis left-x 27245
-19664 0 axis left-y -18204
-19673 0 axis left-x 25329
-19673 0 axis left-y -20787
-19679 0 axis left-x 23170
-19679 0 axis left-y -23170
-19685 0 axis left-x 20787
-19685 0 axis left-y -25329
-19693 0 axis left-x 18204
-19693 0 axis left-y -27245
-19699 0 axis left-x 15446
-19699 0 axis left-y -28898
-19700 0 axis left-x 12539
-19700 0 axis left-y -30273
-19703 0 axis left-x 3212
-19703 0 axis left-y -32609
-19705 0 axis left-x 0
-19705 0 axis left-y -32767
-19709 0 axis left-x -3212
-19709 0 axis left-y -32609
-19712 0 axis left-x -6393
-19712 0 axis left-y -32137
-19717 0 axis left-x -9512
-19717 0 axis left-y -31356
-19718 0 axis left-x -12539
-19718 0 axis left-y -30273
+19531 0 axis left-x -9512
+19531 0 axis left-y -31356
+19537 0 axis left-x -6393
+19537 0 axis left-y -32137
+19550 0 axis left-x -9512
+19550 0 axis left-y -31356
+19561 0 axis left-x -20787
+19561 0 axis left-y -25329
+19567 0 axis left-x -23170
+19567 0 axis left-y -23170
+19568 0 axis left-x -25329
+19568 0 axis left-y -20787
+19579 0 axis left-x -23170
+19579 0 axis left-y -23170
+19585 0 axis left-x -20787
+19585 0 axis left-y -25329
+19592 0 axis left-x -18204
+19592 0 axis left-y -27245
+19601 0 axis left-x -15446
+19601 0 axis left-y -28898
+19613 0 axis left-x -12539
+19613 0 axis left-y -30273
+19619 0 axis left-x -9512
+19619 0 axis left-y -31356
+19625 0 axis left-x -12539
+19625 0 axis left-y -30273
+19627 0 axis left-x -9512
+19627 0 axis left-y -31356
+19637 0 axis left-x -6393
+19637 0 axis left-y -32137
+19651 0 axis left-x -3212
+19651 0 axis left-y -32609
+19682 0 axis left-x -6393
+19682 0 axis left-y -32137
+19685 0 axis left-x -3212
+19685 0 axis left-y -32609
 19723 0 axis left-x -6393
 19723 0 axis left-y -32137
-19729 0 axis left-x -3212
-19729 0 axis left-y -32609
-19753 0 axis left-x -6393
-19753 0 axis left-y -32137
-19759 0 axis left-x -9512
-19759 0 axis left-y -31356
-19763 0 axis left-x -12539
-19763 0 axis left-y -30273
-19765 0 axis left-x -3212
-19765 0 axis left-y -32609
-19771 0 axis left-x 0
-19771 0 axis left-y -32767
-19805 0 axis left-x 9512
-19805 0 axis left-y -31356
-19807 0 axis left-x 12539
-19807 0 axis left-y -30273
-19811 0 axis left-x 15446
-19811 0 axis left-y -28898
-19814 0 axis left-x 18204
-19814 0 axis left-y -27245
-19831 0 axis left-x 0
-19831 0 axis left-y 0
-19838 0 press south
-19844 0 release south
-19934 0 axis left-x -18204
-19934 0 axis left-y -27245
-19940 0 axis left-x -20787
-19940 0 axis left-y -25329
-19945 0 axis left-x -18204
-19945 0 axis left-y -27245
-19951 0 axis left-x -15446
-19951 0 axis left-y -28898
-19957 0 axis left-x -12539
-19957 0 axis left-y -30273
-19967 0 axis left-x -9512
-19967 0 axis left-y -31356
-19979 0 axis left-x -6393
-19979 0 axis left-y -32137
-19991 0 axis left-x -9512
-19991 0 axis left-y -31356
-20003 0 axis left-x 3212
-20003 0 axis left-y -32609
-20009 0 axis left-x 6393
-20009 0 axis left-y -32137
-20021 0 axis left-x 9512
-20021 0 axis left-y -31356
-20029 0 axis left-x 12539
-20029 0 axis left-y -30273
-20039 0 axis left-x 9512
-20039 0 axis left-y -31356
-20048 0 axis left-x 6393
-20048 0 axis left-y -32137
-20057 0 axis left-x 18204
-20057 0 axis left-y -27245
-20060 0 axis left-x 20787
-20060 0 axis left-y -25329
-20066 0 axis left-x 23170
-20066 0 axis left-y -23170
-20071 0 axis left-x 20787
-20071 0 axis left-y -25329
-20083 0 axis left-x 18204
-20083 0 axis left-y -27245
-20084 0 axis left-x 15446
-20084 0 axis left-y -28898
-20087 0 axis left-x 12539
-20087 0 axis left-y -30273
-20095 0 axis left-x 9512
-20095 0 axis left-y -31356
-20105 0 axis left-x 6393
-20105 0 axis left-y -32137
-20114 0 axis left-x 3212
-20114 0 axis left-y -32609
-20125 0 axis left-x 6393
-20125 0 axis left-y -32137
-20137 0 axis left-x 9512
-20137 0 axis left-y -31356
-20143 0 axis left-x 12539
-20143 0 axis left-y -30273
-20150 0 axis left-x 3212
-20150 0 axis left-y -32609
-20180 0 axis left-x 6393
-20180 0 axis left-y -32137
-20192 0 axis left-x 9512
-20192 0 axis left-y -31356
-20201 0 axis left-x 6393
-20201 0 axis left-y -32137
-20204 0 axis left-x 0
-20204 0 axis left-y 0
+19733 0 axis left-x -9512
+19733 0 axis left-y -31356
+19739 0 axis left-x -12539
+19739 0 axis left-y -30273
+19745 0 axis left-x -15446
+19745 0 axis left-y -28898
+19747 0 axis left-x -9512
+19747 0 axis left-y -31356
+19748 0 axis left-x -6393
+19748 0 axis left-y -32137
+19805 0 axis left-x 3212
+19805 0 axis left-y -32609
+19814 0 axis left-x 0
+19814 0 axis left-y -32767
+19844 0 axis left-x 3212
+19844 0 axis left-y -32609
+19862 0 axis left-x 6393
+19862 0 axis left-y -32137
+19865 0 axis left-x 3212
+19865 0 axis left-y -32609
+19898 0 axis left-x 6393
+19898 0 axis left-y -32137
+19910 0 axis left-x 9512
+19910 0 axis left-y -31356
+19921 0 axis left-x 6393
+19921 0 axis left-y -32137
+19922 0 axis left-x 31356
+19922 0 axis left-y -9512
+19925 0 axis left-x 32609
+19925 0 axis left-y -3212
+19927 0 axis left-x 32767
+19927 0 axis left-y 0
+19928 0 axis left-x 32137
+19928 0 axis left-y 6393
+19931 0 axis left-x 30273
+19931 0 axis left-y 12539
+19933 0 axis left-x 28898
+19933 0 axis left-y 15446
+19937 0 axis left-x 27245
+19937 0 axis left-y 18204
+19939 0 axis left-x 32609
+19939 0 axis left-y -3212
+19940 0 axis left-x 32137
+19940 0 axis left-y -6393
+19946 0 axis left-x 31356
+19946 0 axis left-y -9512
+19951 0 axis left-x 30273
+19951 0 axis left-y -12539
+19957 0 axis left-x 28898
+19957 0 axis left-y -15446
+19967 0 axis left-x 27245
+19967 0 axis left-y -18204
+19976 0 axis left-x 25329
+19976 0 axis left-y -20787
+19987 0 axis left-x 23170
+19987 0 axis left-y -23170
+19997 0 axis left-x 20787
+19997 0 axis left-y -25329
+20005 0 axis left-x 18204
+20005 0 axis left-y -27245
+20012 0 axis left-x 15446
+20012 0 axis left-y -28898
+20017 0 axis left-x 32137
+20017 0 axis left-y -6393
+20018 0 axis left-x 32609
+20018 0 axis left-y -3212
+20021 0 axis left-x 32767
+20021 0 axis left-y 0
+20023 0 axis left-x 32609
+20023 0 axis left-y 3212
+20027 0 axis left-x 32767
+20027 0 axis left-y 0
+20029 0 axis left-x 32609
+20029 0 axis left-y -3212
+20035 0 axis left-x 32137
+20035 0 axis left-y -6393
+20039 0 axis left-x 31356
+20039 0 axis left-y -9512
+20048 0 axis left-x 30273
+20048 0 axis left-y -12539
+20057 0 axis left-x 28898
+20057 0 axis left-y -15446
+20065 0 axis left-x 27245
+20065 0 axis left-y -18204
+20072 0 axis left-x 25329
+20072 0 axis left-y -20787
+20078 0 axis left-x 23170
+20078 0 axis left-y -23170
+20084 0 axis left-x 20787
+20084 0 axis left-y -25329
+20093 0 axis left-x 18204
+20093 0 axis left-y -27245
+20099 0 axis left-x 15446
+20099 0 axis left-y -28898
+20101 0 axis left-x 12539
+20101 0 axis left-y -30273
+20102 0 axis left-x 3212
+20102 0 axis left-y -32609
+20105 0 axis left-x 0
+20105 0 axis left-y -32767
+20108 0 axis left-x -3212
+20108 0 axis left-y -32609
+20113 0 axis left-x -6393
+20113 0 axis left-y -32137
+20117 0 axis left-x -9512
+20117 0 axis left-y -31356
+20119 0 axis left-x -12539
+20119 0 axis left-y -30273
+20123 0 axis left-x -6393
+20123 0 axis left-y -32137
+20129 0 axis left-x -3212
+20129 0 axis left-y -32609
+20153 0 axis left-x -6393
+20153 0 axis left-y -32137
+20159 0 axis left-x -9512
+20159 0 axis left-y -31356
+20162 0 axis left-x -12539
+20162 0 axis left-y -30273
+20165 0 axis left-x -3212
+20165 0 axis left-y -32609
+20171 0 axis left-x 0
+20171 0 axis left-y -32767
+20204 0 axis left-x 9512
+20204 0 axis left-y -31356
+20207 0 axis left-x 12539
+20207 0 axis left-y -30273
+20210 0 axis left-x 15446
+20210 0 axis left-y -28898
+20215 0 axis left-x 18204
+20215 0 axis left-y -27245
+20231 0 axis left-x 0
+20231 0 axis left-y 0
+20239 0 press south
+20245 0 release south
+20335 0 axis left-x -18204
+20335 0 axis left-y -27245
+20341 0 axis left-x -20787
+20341 0 axis left-y -25329
+20345 0 axis left-x -18204
+20345 0 axis left-y -27245
+20351 0 axis left-x -15446
+20351 0 axis left-y -28898
+20357 0 axis left-x -12539
+20357 0 axis left-y -30273
+20366 0 axis left-x -9512
+20366 0 axis left-y -31356
+20378 0 axis left-x -6393
+20378 0 axis left-y -32137
+20390 0 axis left-x -9512
+20390 0 axis left-y -31356
+20402 0 axis left-x 3212
+20402 0 axis left-y -32609
+20408 0 axis left-x 6393
+20408 0 axis left-y -32137
+20420 0 axis left-x 9512
+20420 0 axis left-y -31356
+20429 0 axis left-x 12539
+20429 0 axis left-y -30273
+20438 0 axis left-x 9512
+20438 0 axis left-y -31356
+20449 0 axis left-x 6393
+20449 0 axis left-y -32137
+20456 0 axis left-x 18204
+20456 0 axis left-y -27245
+20461 0 axis left-x 20787
+20461 0 axis left-y -25329
+20467 0 axis left-x 23170
+20467 0 axis left-y -23170
+20471 0 axis left-x 20787
+20471 0 axis left-y -25329
+20483 0 axis left-x 18204
+20483 0 axis left-y -27245
+20485 0 axis left-x 15446
+20485 0 axis left-y -28898
+20486 0 axis left-x 12539
+20486 0 axis left-y -30273
+20495 0 axis left-x 9512
+20495 0 axis left-y -31356
+20504 0 axis left-x 6393
+20504 0 axis left-y -32137
+20515 0 axis left-x 3212
+20515 0 axis left-y -32609
+20525 0 axis left-x 6393
+20525 0 axis left-y -32137
+20537 0 axis left-x 9512
+20537 0 axis left-y -31356
+20543 0 axis left-x 12539
+20543 0 axis left-y -30273
+20551 0 axis left-x 3212
+20551 0 axis left-y -32609
+20581 0 axis left-x 6393
+20581 0 axis left-y -32137
+20593 0 axis left-x 9512
+20593 0 axis left-y -31356
+20600 0 axis left-x 6393
+20600 0 axis left-y -32137
+20605 0 axis left-x 0
+20605 0 axis left-y 0
 #
-# Retrace 20245, read 10123, at -540.9 10.5 77.6 hp 44. Short of the room's enemies: preburst_forest's run to BEFORE ends here.
+# Retrace 20645, read 10323, at -540.9 10.5 77.6 hp 44. Short of the room's enemies: preburst_forest's run to BEFORE ends here.
 # The fight, by the driver: the room's enemies of the Rappy kind (TObjEneLappy) and the Booma kind (TObjEneBeast)
 # attacked with the starting saber's A, turning to each, and a Monomate, on the action palette's B, used when the HP
 # falls under 24. Then what the fight left on the floor picked up: for each item, the stick tapped toward it until the
 # lock-on cursor's target is the item, and A.
-20245 0 axis left-x -9512
-20245 0 axis left-y -31356
-20252 0 axis left-x -6393
-20252 0 axis left-y -32137
-20269 0 axis left-x -3212
-20269 0 axis left-y -32609
-20276 0 axis left-x -6393
-20276 0 axis left-y -32137
-20330 0 axis left-x -9512
-20330 0 axis left-y -31356
-20341 0 axis left-x -6393
-20341 0 axis left-y -32137
-20348 0 axis left-x -9512
-20348 0 axis left-y -31356
-20378 0 axis left-x -6393
-20378 0 axis left-y -32137
-20401 0 axis left-x -9512
-20401 0 axis left-y -31356
-20405 0 axis left-x 0
-20405 0 axis left-y 0
-20405 0 press south
-20408 0 release south
-20425 0 press south
-20429 0 axis left-x -12539
-20429 0 axis left-y -30273
-20429 0 release south
-20441 0 axis left-x -9512
-20441 0 axis left-y -31356
-20462 0 axis left-x 0
-20462 0 axis left-y 0
-20462 0 press south
-20467 0 release south
-20483 0 press south
-20486 0 release south
-20503 0 press south
-20507 0 release south
-20522 0 press south
-20527 0 release south
-20543 0 press south
-20546 0 release south
-20563 0 press south
-20567 0 release south
-20582 0 press south
-20587 0 release south
-20603 0 press south
-20606 0 release south
-20623 0 press south
-20627 0 release south
-20642 0 press south
-20647 0 release south
-20663 0 press south
-20666 0 release south
-20683 0 press south
-20687 0 release south
-20702 0 press south
-20707 0 release south
-20723 0 press south
-20726 0 release south
-20743 0 press south
-20747 0 release south
-20762 0 press south
-20767 0 release south
-20771 0 axis left-x 15446
-20771 0 axis left-y -28898
-20774 0 axis left-x 18204
-20774 0 axis left-y -27245
-20822 0 axis left-x 15446
-20822 0 axis left-y -28898
-20825 0 axis left-x 0
-20825 0 axis left-y 0
-20825 0 press south
-20828 0 release south
-20845 0 press south
-20849 0 release south
-20851 0 axis left-x 15446
-20851 0 axis left-y -28898
-20852 0 axis left-x 18204
-20852 0 axis left-y -27245
-20863 0 axis left-x 15446
-20863 0 axis left-y -28898
-20879 0 axis left-x 12539
-20879 0 axis left-y -30273
-20885 0 axis left-x 0
-20885 0 axis left-y 0
-20885 0 press south
-20888 0 release south
-20905 0 press south
-20909 0 release south
-20924 0 press south
-20929 0 release south
-20945 0 press south
-20948 0 release south
-20965 0 press south
-20969 0 release south
-20984 0 press south
-20989 0 release south
-21005 0 press south
-21008 0 release south
-21025 0 press south
-21029 0 release south
-21044 0 press south
-21049 0 release south
-21065 0 press south
-21068 0 release south
-21085 0 press south
-21089 0 release south
-21104 0 press south
-21109 0 release south
-21125 0 press south
-21128 0 release south
-21131 0 axis left-x 20787
-21131 0 axis left-y -25329
-21133 0 axis left-x 23170
-21133 0 axis left-y -23170
-21145 0 axis left-x 20787
-21145 0 axis left-y -25329
-21163 0 axis left-x 18204
-21163 0 axis left-y -27245
-21164 0 axis left-x 0
-21164 0 axis left-y 0
-21164 0 press south
-21169 0 release south
-21185 0 press south
-21188 0 release south
-21193 0 axis left-x 6393
-21193 0 axis left-y -32137
-21317 0 axis left-x 12539
-21317 0 axis left-y -30273
-21319 0 axis left-x 15446
-21319 0 axis left-y -28898
-21329 0 axis left-x 0
-21329 0 axis left-y 0
-21329 0 press south
-21332 0 release south
-21349 0 press south
-21353 0 release south
-21368 0 press south
-21373 0 release south
-21389 0 press south
-21392 0 release south
-21409 0 press south
-21413 0 release south
-21428 0 press south
-21433 0 release south
-21449 0 press south
-21452 0 release south
-21469 0 press south
-21473 0 release south
-21488 0 press south
-21493 0 release south
-21509 0 press south
-21512 0 release south
-21529 0 press south
-21533 0 release south
-21548 0 press south
-21553 0 release south
-21569 0 press south
-21572 0 release south
-21589 0 press south
-21593 0 release south
-21608 0 press south
-21613 0 release south
-21629 0 press south
-21632 0 release south
-21649 0 press south
-21653 0 release south
-21668 0 press south
-21673 0 release south
-21689 0 press south
-21692 0 release south
-21709 0 press south
-21713 0 release south
-21728 0 press south
-21733 0 release south
-21749 0 press south
-21752 0 release south
-21769 0 press south
-21773 0 release south
-21788 0 press south
-21793 0 release south
-21809 0 press south
-21812 0 release south
-21818 0 press west
-21823 0 release west
-21836 0 press south
-21841 0 release south
-21857 0 press south
-21860 0 release south
-21865 0 axis left-x -31356
-21865 0 axis left-y 9512
-21866 0 axis left-x 18204
-21866 0 axis left-y -27245
-21877 0 axis left-x -30273
-21877 0 axis left-y 12539
-21908 0 axis left-x 0
-21908 0 axis left-y 0
-21908 0 press south
-21913 0 release south
-21929 0 press south
-21932 0 release south
-21949 0 press south
-21953 0 release south
-21968 0 press south
-21973 0 release south
-21989 0 press south
-21992 0 release south
-22009 0 press south
-22013 0 release south
-22028 0 press south
-22033 0 release south
-22049 0 press south
-22052 0 release south
-22069 0 press south
-22073 0 release south
-22088 0 press south
-22093 0 release south
-22109 0 press south
-22112 0 release south
-22129 0 press south
-22133 0 release south
-22148 0 press south
-22153 0 release south
-22165 0 axis left-x -18204
-22165 0 axis left-y -27245
-22166 0 axis left-x -23170
-22166 0 axis left-y -23170
-22169 0 axis left-x -25329
-22169 0 axis left-y -20787
-22183 0 axis left-x -23170
-22183 0 axis left-y -23170
-22184 0 axis left-x 0
-22184 0 axis left-y 0
-22184 0 press south
-22189 0 release south
-22205 0 press south
-22208 0 release south
-22225 0 press south
-22229 0 release south
-22244 0 press south
-22249 0 release south
-22265 0 press south
-22268 0 release south
-22285 0 press south
-22289 0 release south
-22304 0 press south
-22309 0 release south
-22325 0 press south
-22328 0 release south
-22343 0 press west
-22346 0 release west
-22352 0 press south
-22357 0 release south
-22373 0 axis left-x 9512
-22373 0 axis left-y -31356
-22381 0 axis left-x 0
-22381 0 axis left-y 0
-22381 0 press south
-22385 0 release south
-22400 0 press south
-22405 0 release south
-22421 0 press south
-22424 0 release south
-22441 0 press south
-22445 0 release south
-22460 0 axis left-x -32609
-22460 0 axis left-y -3212
-22469 0 axis left-x 0
-22469 0 axis left-y 0
+20645 0 axis left-x -9512
+20645 0 axis left-y -31356
+20653 0 axis left-x -6393
+20653 0 axis left-y -32137
+20669 0 axis left-x -3212
+20669 0 axis left-y -32609
+20675 0 axis left-x -6393
+20675 0 axis left-y -32137
+20723 0 axis left-x -9512
+20723 0 axis left-y -31356
+20729 0 axis left-x -6393
+20729 0 axis left-y -32137
+20741 0 axis left-x -9512
+20741 0 axis left-y -31356
+20767 0 axis left-x -6393
+20767 0 axis left-y -32137
+20786 0 axis left-x 0
+20786 0 axis left-y 0
+20786 0 press south
+20791 0 release south
+20807 0 press south
+20810 0 release south
+20813 0 axis left-x -6393
+20813 0 axis left-y -32137
+20846 0 axis left-x 0
+20846 0 axis left-y 0
+20846 0 press south
+20851 0 release south
+20867 0 press south
+20870 0 release south
+20887 0 press south
+20891 0 release south
+20906 0 press south
+20911 0 release south
+20927 0 press south
+20930 0 release south
+20947 0 press south
+20951 0 release south
+20953 0 axis left-x -12539
+20953 0 axis left-y -30273
+20971 0 axis left-x -9512
+20971 0 axis left-y -31356
+20984 0 axis left-x -6393
+20984 0 axis left-y -32137
+20987 0 axis left-x 0
+20987 0 axis left-y 0
+20987 0 press south
+20990 0 release south
+21007 0 press south
+21011 0 release south
+21026 0 press south
+21031 0 release south
+21047 0 press south
+21050 0 release south
+21067 0 press south
+21071 0 release south
+21086 0 press south
+21091 0 release south
+21107 0 press south
+21110 0 release south
+21127 0 press south
+21131 0 release south
+21146 0 press south
+21151 0 release south
+21155 0 axis left-x 18204
+21155 0 axis left-y -27245
+21206 0 axis left-x 15446
+21206 0 axis left-y -28898
+21233 0 axis left-x 0
+21233 0 axis left-y 0
+21233 0 press south
+21236 0 release south
+21253 0 press south
+21257 0 release south
+21272 0 press south
+21277 0 release south
+21293 0 press south
+21296 0 release south
+21313 0 press south
+21317 0 release south
+21332 0 press south
+21337 0 release south
+21353 0 press south
+21355 0 axis left-x 18204
+21355 0 axis left-y -27245
+21355 0 release south
+21359 0 axis left-x 20787
+21359 0 axis left-y -25329
+21362 0 axis left-x 18204
+21362 0 axis left-y -27245
+21377 0 axis left-x 15446
+21377 0 axis left-y -28898
+21523 0 axis left-x 0
+21523 0 axis left-y 0
+21524 0 press west
+21529 0 release west
+21530 0 axis left-x 15446
+21530 0 axis left-y -28898
+21535 0 axis left-x 0
+21535 0 axis left-y 0
+21535 0 press south
+21539 0 release south
+21554 0 press south
+21559 0 release south
+21575 0 press south
+21578 0 release south
+21595 0 press south
+21599 0 release south
+21614 0 press south
+21619 0 release south
+21635 0 press south
+21638 0 release south
+21655 0 press south
+21659 0 release south
+21674 0 press south
+21679 0 release south
+21695 0 press south
+21698 0 release south
+21715 0 press south
+21719 0 release south
+21734 0 press south
+21739 0 release south
+21755 0 press south
+21758 0 release south
+21775 0 press south
+21779 0 release south
+21794 0 press south
+21799 0 release south
+21800 0 axis left-x 20787
+21800 0 axis left-y -25329
+21803 0 axis left-x 23170
+21803 0 axis left-y -23170
+21815 0 axis left-x 20787
+21815 0 axis left-y -25329
+21829 0 axis left-x 18204
+21829 0 axis left-y -27245
+21835 0 axis left-x 0
+21835 0 axis left-y 0
+21835 0 press south
+21839 0 release south
+21854 0 press south
+21859 0 release south
+21863 0 axis left-x 9512
+21863 0 axis left-y -31356
+21905 0 axis left-x 6393
+21905 0 axis left-y -32137
+22007 0 axis left-x 15446
+22007 0 axis left-y -28898
+22013 0 axis left-x 0
+22013 0 axis left-y 0
+22013 0 press south
+22016 0 release south
+22033 0 press south
+22037 0 release south
+22052 0 press south
+22057 0 release south
+22073 0 press south
+22076 0 release south
+22093 0 press south
+22097 0 release south
+22112 0 press south
+22117 0 release south
+22133 0 press south
+22136 0 release south
+22153 0 press south
+22157 0 release south
+22172 0 axis left-x -27245
+22172 0 axis left-y -18204
+22175 0 axis left-x -28898
+22175 0 axis left-y -15446
+22177 0 axis left-x -30273
+22177 0 axis left-y -12539
+22178 0 axis left-x -31356
+22178 0 axis left-y -9512
+22181 0 axis left-x 0
+22181 0 axis left-y 0
+22181 0 press south
+22184 0 release south
+22201 0 press south
+22205 0 release south
+22211 0 axis left-x -18204
+22211 0 axis left-y 27245
+22219 0 axis left-x -20787
+22219 0 axis left-y 25329
+22249 0 axis left-x -18204
+22249 0 axis left-y 27245
+22259 0 axis left-x 0
+22259 0 axis left-y 0
+22259 0 press south
+22262 0 release south
+22279 0 press south
+22283 0 release south
+22298 0 press south
+22303 0 release south
+22319 0 axis left-x -15446
+22319 0 axis left-y 28898
+22328 0 axis left-x -18204
+22328 0 axis left-y 27245
+22333 0 axis left-x 0
+22333 0 axis left-y 0
+22333 0 press south
+22334 0 axis left-x -18204
+22334 0 axis left-y 27245
+22334 0 release south
+22340 0 axis left-x 0
+22340 0 axis left-y 0
+22340 0 press south
+22345 0 release south
+22351 0 axis left-x -20787
+22351 0 axis left-y 25329
+22352 0 axis left-x -32609
+22352 0 axis left-y -3212
+22363 0 axis left-x -32137
+22363 0 axis left-y -6393
+22369 0 axis left-x 0
+22369 0 axis left-y 0
+22369 0 press south
+22373 0 release south
+22388 0 press south
+22393 0 release south
+22409 0 press south
+22412 0 release south
+22429 0 press south
+22433 0 release south
+22448 0 press south
+22453 0 release south
 22469 0 press south
 22472 0 release south
-22489 0 press south
-22493 0 release south
-22508 0 press south
-22513 0 release south
-22529 0 press south
-22532 0 release south
-22537 0 press west
-22541 0 release west
-22556 0 press south
-22561 0 release south
-22577 0 axis left-x -25329
-22577 0 axis left-y 20787
-22585 0 axis left-x 0
-22585 0 axis left-y 0
-22585 0 press south
-22589 0 release south
-22595 0 axis left-x -23170
-22595 0 axis left-y 23170
-22597 0 axis left-x 0
-22597 0 axis left-y 0
-22597 0 press south
-22601 0 release south
-22616 0 press south
-22621 0 release south
-22637 0 press south
-22640 0 release south
-22657 0 press south
-22661 0 release south
-22676 0 press south
-22681 0 release south
-22697 0 press south
-22700 0 release south
-22717 0 press south
-22721 0 release south
-22736 0 press south
-22741 0 release south
-22757 0 press south
-22760 0 release south
-22777 0 press south
-22781 0 release south
-22796 0 press south
-22801 0 release south
-22817 0 press south
-22820 0 release south
-22837 0 press south
-22841 0 release south
-22856 0 press south
-22861 0 release south
-22877 0 press south
-22880 0 release south
-22897 0 press south
-22901 0 release south
-22916 0 press south
-22921 0 release south
-22937 0 press south
-22940 0 release south
-22957 0 press south
-22961 0 release south
-22976 0 press south
-22981 0 release south
-22997 0 press south
-23000 0 release south
-23003 0 press west
-23006 0 release west
-23024 0 axis left-x -25329
-23024 0 axis left-y 20787
-23033 0 axis left-x 0
-23033 0 axis left-y 0
-23033 0 press south
-23036 0 release south
-23042 0 axis left-x -23170
-23042 0 axis left-y 23170
-23045 0 axis left-x 0
-23045 0 axis left-y 0
-23045 0 press south
-23048 0 release south
-23060 0 axis left-x -28898
-23060 0 axis left-y -15446
-23065 0 axis left-x -30273
-23065 0 axis left-y -12539
-23069 0 axis left-x -31356
-23069 0 axis left-y -9512
-23078 0 axis left-x -32137
-23078 0 axis left-y -6393
-23081 0 axis left-x -18204
-23081 0 axis left-y 27245
-23107 0 axis left-x 0
-23107 0 axis left-y 0
-23107 0 press south
-23111 0 release south
-23126 0 press south
-23131 0 release south
-23147 0 press south
-23150 0 release south
-23167 0 press south
-23171 0 release south
-23186 0 press south
-23191 0 release south
-23195 0 axis left-x -15446
-23195 0 axis left-y -28898
-23215 0 axis left-x -12539
-23215 0 axis left-y -30273
-23221 0 axis left-x -9512
-23221 0 axis left-y -31356
-23227 0 axis left-x 0
-23227 0 axis left-y 0
-23227 0 press south
-23231 0 release south
-23246 0 press south
-23251 0 release south
-23267 0 press south
-23270 0 release south
-23287 0 press south
-23291 0 release south
-23306 0 press south
-23311 0 release south
-23327 0 press south
-23330 0 release south
-23347 0 press south
-23351 0 release south
-23366 0 press south
-23371 0 release south
-23387 0 axis left-x -9512
-23387 0 axis left-y -31356
-23405 0 axis left-x -6393
-23405 0 axis left-y -32137
-23417 0 axis left-x 0
-23417 0 axis left-y 0
+22475 0 axis left-x -32609
+22475 0 axis left-y 3212
+22477 0 axis left-x -31356
+22477 0 axis left-y 9512
+22478 0 axis left-x -23170
+22478 0 axis left-y -23170
+22481 0 axis left-x -25329
+22481 0 axis left-y -20787
+22490 0 axis left-x -23170
+22490 0 axis left-y -23170
+22495 0 axis left-x 0
+22495 0 axis left-y 0
+22495 0 press south
+22499 0 release south
+22514 0 press south
+22519 0 release south
+22535 0 press south
+22538 0 release south
+22555 0 press south
+22559 0 release south
+22574 0 press south
+22579 0 release south
+22595 0 press south
+22598 0 release south
+22615 0 press south
+22619 0 release south
+22634 0 press south
+22639 0 release south
+22640 0 press west
+22645 0 release west
+22663 0 press south
+22667 0 release south
+22682 0 press south
+22687 0 release south
+22703 0 press south
+22706 0 release south
+22723 0 press south
+22727 0 release south
+22742 0 press south
+22747 0 release south
+22763 0 press south
+22766 0 release south
+22771 0 axis left-x 20787
+22771 0 axis left-y -25329
+22775 0 axis left-x 23170
+22775 0 axis left-y -23170
+22799 0 axis left-x 0
+22799 0 axis left-y 0
+22799 0 press south
+22802 0 release south
+22819 0 press south
+22823 0 release south
+22838 0 press south
+22843 0 release south
+22859 0 press south
+22862 0 release south
+22879 0 axis left-x 3212
+22879 0 axis left-y 32609
+22880 0 axis left-x 6393
+22880 0 axis left-y 32137
+22883 0 axis left-x 0
+22883 0 axis left-y 0
+22883 0 press south
+22886 0 release south
+22903 0 axis left-x 25329
+22903 0 axis left-y 20787
+22904 0 axis left-x 27245
+22904 0 axis left-y 18204
+22909 0 axis left-x 28898
+22909 0 axis left-y 15446
+22910 0 axis left-x 0
+22910 0 axis left-y 0
+22910 0 press south
+22915 0 release south
+22931 0 press south
+22934 0 release south
+22951 0 press south
+22955 0 release south
+22970 0 press south
+22975 0 release south
+22991 0 axis left-x 32137
+22991 0 axis left-y 6393
+22999 0 axis left-x 0
+22999 0 axis left-y 0
+22999 0 press south
+23003 0 release south
+23018 0 press south
+23023 0 release south
+23039 0 press south
+23042 0 release south
+23059 0 press south
+23063 0 release south
+23078 0 axis left-x -18204
+23078 0 axis left-y 27245
+23081 0 axis left-x 0
+23081 0 axis left-y 0
+23081 0 press south
+23084 0 release south
+23101 0 axis left-x -6393
+23101 0 axis left-y 32137
+23102 0 axis left-x -9512
+23102 0 axis left-y 31356
+23108 0 axis left-x 0
+23108 0 axis left-y 0
+23108 0 press south
+23113 0 release south
+23129 0 press south
+23132 0 release south
+23149 0 press south
+23153 0 release south
+23168 0 press south
+23173 0 release south
+23189 0 press south
+23192 0 release south
+23209 0 press south
+23213 0 release south
+23228 0 press south
+23233 0 release south
+23249 0 press south
+23252 0 release south
+23269 0 press south
+23273 0 release south
+23288 0 press south
+23293 0 release south
+23306 0 press west
+23311 0 release west
+23317 0 press south
+23321 0 release south
+23336 0 press south
+23341 0 release south
+23357 0 press south
+23360 0 release south
+23377 0 press south
+23381 0 release south
+23396 0 press south
+23401 0 release south
 23417 0 press south
 23420 0 release south
 23437 0 press south
 23441 0 release south
-23444 0 axis left-x 9512
-23444 0 axis left-y -31356
-23492 0 axis left-x 6393
-23492 0 axis left-y -32137
-23579 0 axis left-x 9512
-23579 0 axis left-y -31356
-23587 0 axis left-x 6393
-23587 0 axis left-y -32137
-23624 0 axis left-x 9512
-23624 0 axis left-y -31356
-23665 0 axis left-x 6393
-23665 0 axis left-y -32137
-23689 0 axis left-x 9512
-23689 0 axis left-y -31356
-23690 0 axis left-x 0
-23690 0 axis left-y 0
-23690 0 press south
-23695 0 release south
-23711 0 press south
-23714 0 release south
-23731 0 press south
-23735 0 release south
-23750 0 press south
-23755 0 release south
-23771 0 press south
-23774 0 release south
-23791 0 press south
-23795 0 release south
-23810 0 press south
-23815 0 release south
-23831 0 press south
-23834 0 release south
-23837 0 axis left-x 15446
-23837 0 axis left-y -28898
-23857 0 axis left-x 12539
-23857 0 axis left-y -30273
-23870 0 axis left-x 0
-23870 0 axis left-y 0
-23870 0 press south
-23875 0 release south
-23891 0 press south
-23894 0 release south
-23911 0 press south
-23915 0 release south
-23930 0 press south
-23935 0 release south
-23951 0 press south
-23954 0 release south
-23971 0 press south
-23975 0 release south
-23977 0 axis left-x 15446
-23977 0 axis left-y -28898
-23978 0 axis left-x 18204
-23978 0 axis left-y -27245
-23987 0 axis left-x 15446
-23987 0 axis left-y -28898
-23990 0 axis left-x 0
-23990 0 axis left-y 0
-23993 0 press west
-23996 0 release west
-23999 0 axis left-x 15446
-23999 0 axis left-y -28898
-24005 0 axis left-x 12539
-24005 0 axis left-y -30273
-24023 0 axis left-x 0
-24023 0 axis left-y 0
-24023 0 press south
-24026 0 release south
-24043 0 press south
-24047 0 release south
-24059 0 axis left-x 9512
-24059 0 axis left-y 31356
-24097 0 axis left-x 12539
-24097 0 axis left-y 30273
-24110 0 axis left-x 15446
-24110 0 axis left-y 28898
-24121 0 axis left-x 18204
-24121 0 axis left-y 27245
-24127 0 axis left-x 20787
-24127 0 axis left-y 25329
-24134 0 axis left-x 23170
-24134 0 axis left-y 23170
-24140 0 axis left-x 25329
-24140 0 axis left-y 20787
-24146 0 axis left-x 27245
-24146 0 axis left-y 18204
-24152 0 axis left-x 28898
-24152 0 axis left-y 15446
-24161 0 axis left-x 30273
-24161 0 axis left-y 12539
-24167 0 axis left-x 31356
-24167 0 axis left-y 9512
-24175 0 axis left-x 32137
-24175 0 axis left-y 6393
-24182 0 axis left-x 32609
-24182 0 axis left-y 3212
-24193 0 axis left-x 32767
-24193 0 axis left-y 0
-24200 0 axis left-x 32609
-24200 0 axis left-y -3212
-24209 0 axis left-x 32137
-24209 0 axis left-y -6393
-24217 0 axis left-x 31356
-24217 0 axis left-y -9512
-24224 0 axis left-x 30273
-24224 0 axis left-y -12539
-24235 0 axis left-x 28898
-24235 0 axis left-y -15446
-24245 0 axis left-x 27245
-24245 0 axis left-y -18204
-24254 0 axis left-x 25329
-24254 0 axis left-y -20787
-24265 0 axis left-x 23170
-24265 0 axis left-y -23170
-24275 0 axis left-x 20787
-24275 0 axis left-y -25329
-24283 0 axis left-x 18204
-24283 0 axis left-y -27245
-24293 0 axis left-x 15446
-24293 0 axis left-y -28898
-24301 0 axis left-x 12539
-24301 0 axis left-y -30273
-24311 0 axis left-x 9512
-24311 0 axis left-y -31356
-24319 0 axis left-x 6393
-24319 0 axis left-y -32137
-24326 0 axis left-x 3212
-24326 0 axis left-y -32609
-24338 0 axis left-x 0
-24338 0 axis left-y -32767
-24355 0 axis left-x -3212
-24355 0 axis left-y -32609
-24380 0 axis left-x -6393
-24380 0 axis left-y -32137
-24407 0 axis left-x -9512
-24407 0 axis left-y -31356
-24413 0 axis left-x 0
-24413 0 axis left-y 0
-24413 0 press south
-24416 0 release south
-24425 0 axis left-x -9512
-24425 0 axis left-y -31356
-24443 0 axis left-x -6393
-24443 0 axis left-y -32137
-24457 0 axis left-x 0
-24457 0 axis left-y 0
-24457 0 press south
-24461 0 release south
-24476 0 press south
-24481 0 release south
-24497 0 press south
-24500 0 release south
-24517 0 press south
-24521 0 release south
-24536 0 press south
-24541 0 release south
-24557 0 press south
-24560 0 release south
-24577 0 press south
-24581 0 release south
-24596 0 press south
-24601 0 release south
-24617 0 axis left-x -6393
-24617 0 axis left-y -32137
-24619 0 axis left-x -9512
-24619 0 axis left-y -31356
-24626 0 axis left-x -6393
-24626 0 axis left-y -32137
-24643 0 axis left-x -9512
-24643 0 axis left-y -31356
-24649 0 axis left-x 0
-24649 0 axis left-y 0
-24649 0 press south
-24653 0 release south
-24668 0 press south
-24673 0 release south
-24689 0 press south
-24692 0 release south
-24709 0 press south
-24713 0 release south
-24728 0 press south
-24733 0 release south
-24749 0 press south
-24752 0 release south
-24769 0 press south
-24773 0 release south
-24788 0 press south
-24793 0 release south
-24809 0 press west
-24812 0 release west
-24815 0 axis left-x -9512
-24815 0 axis left-y -31356
-24824 0 axis left-x -6393
-24824 0 axis left-y -32137
-24895 0 axis left-x -9512
-24895 0 axis left-y -31356
-24983 0 axis left-x 0
-24983 0 axis left-y 0
-24983 0 press south
-24986 0 release south
-25003 0 press south
-25007 0 release south
-25051 0 press west
-25055 0 release west
-25232 0 press west
-25237 0 release west
-25411 0 press south
-25412 0 release south
+23456 0 press south
+23461 0 release south
+23477 0 press south
+23480 0 release south
+23497 0 press south
+23501 0 release south
+23516 0 press south
+23521 0 release south
+23537 0 press south
+23540 0 release south
+23557 0 press south
+23561 0 release south
+23576 0 press south
+23581 0 release south
+23597 0 press south
+23600 0 release south
+23605 0 axis left-x 31356
+23605 0 axis left-y 9512
+23606 0 axis left-x 32137
+23606 0 axis left-y 6393
+23641 0 axis left-x 28898
+23641 0 axis left-y -15446
+23642 0 axis left-x 31356
+23642 0 axis left-y -9512
+23645 0 axis left-x 32137
+23645 0 axis left-y -6393
+23659 0 axis left-x 31356
+23659 0 axis left-y -9512
+23663 0 axis left-x 30273
+23663 0 axis left-y -12539
+23669 0 axis left-x 28898
+23669 0 axis left-y -15446
+23681 0 axis left-x 0
+23681 0 axis left-y 0
+23681 0 press south
+23684 0 release south
+23701 0 press south
+23705 0 release south
+23720 0 press south
+23725 0 release south
+23741 0 press south
+23744 0 release south
+23761 0 press south
+23765 0 release south
+23780 0 press west
+23785 0 release west
+23786 0 axis left-x 30273
+23786 0 axis left-y -12539
+23792 0 axis left-x 28898
+23792 0 axis left-y -15446
+23801 0 axis left-x 27245
+23801 0 axis left-y -18204
+23804 0 axis left-x 0
+23804 0 axis left-y 0
+23804 0 press south
+23809 0 release south
+23825 0 press south
+23828 0 release south
+23845 0 press south
+23849 0 release south
+23864 0 press south
+23869 0 release south
+23885 0 press south
+23888 0 release south
+23905 0 press south
+23909 0 release south
+23924 0 press south
+23929 0 release south
+23945 0 press south
+23948 0 release south
+23960 0 axis left-x 27245
+23960 0 axis left-y -18204
+23965 0 axis left-x 28898
+23965 0 axis left-y -15446
+23971 0 axis left-x 27245
+23971 0 axis left-y -18204
+23975 0 axis left-x 0
+23975 0 axis left-y 0
+23977 0 press west
+23981 0 release west
+23983 0 axis left-x 27245
+23983 0 axis left-y -18204
+23984 0 axis left-x 25329
+23984 0 axis left-y -20787
+23996 0 axis left-x 23170
+23996 0 axis left-y -23170
+24005 0 axis left-x 0
+24005 0 axis left-y 0
+24005 0 press south
+24008 0 release south
+24025 0 press south
+24029 0 release south
+24032 0 axis left-x 32767
+24032 0 axis left-y 0
+24038 0 axis left-x 32609
+24038 0 axis left-y 3212
+24073 0 axis left-x 32137
+24073 0 axis left-y 6393
+24091 0 axis left-x 0
+24091 0 axis left-y 0
+24091 0 press south
+24095 0 release south
+24110 0 press south
+24115 0 release south
+24131 0 press south
+24134 0 release south
+24151 0 press south
+24155 0 release south
+24158 0 axis left-x -3212
+24158 0 axis left-y -32609
+24161 0 axis left-x -6393
+24161 0 axis left-y -32137
+24254 0 axis left-x -9512
+24254 0 axis left-y -31356
+24259 0 axis left-x -6393
+24259 0 axis left-y -32137
+24308 0 axis left-x -9512
+24308 0 axis left-y -31356
+24323 0 axis left-x -6393
+24323 0 axis left-y -32137
+24353 0 axis left-x -9512
+24353 0 axis left-y -31356
+24361 0 axis left-x -6393
+24361 0 axis left-y -32137
+24392 0 axis left-x -9512
+24392 0 axis left-y -31356
+24404 0 axis left-x 0
+24404 0 axis left-y 0
+24404 0 press south
+24409 0 release south
+24425 0 press south
+24428 0 release south
+24431 0 axis left-x -9512
+24431 0 axis left-y -31356
+24433 0 axis left-x -12539
+24433 0 axis left-y -30273
+24439 0 axis left-x -9512
+24439 0 axis left-y -31356
+24455 0 axis left-x -6393
+24455 0 axis left-y -32137
+24464 0 axis left-x 0
+24464 0 axis left-y 0
+24464 0 press south
+24469 0 release south
+24485 0 press south
+24488 0 release south
+24505 0 press south
+24509 0 release south
+24524 0 press south
+24529 0 release south
+24545 0 press south
+24548 0 release south
+24565 0 press south
+24569 0 release south
+24571 0 axis left-x -12539
+24571 0 axis left-y -30273
+24587 0 axis left-x -9512
+24587 0 axis left-y -31356
+24601 0 axis left-x -6393
+24601 0 axis left-y -32137
+24605 0 axis left-x 0
+24605 0 axis left-y 0
+24605 0 press south
+24608 0 release south
+24625 0 press south
+24629 0 release south
+24644 0 press south
+24649 0 release south
+24665 0 press south
+24668 0 release south
+24685 0 press south
+24689 0 release south
+24704 0 press south
+24709 0 release south
+24710 0 axis left-x -12539
+24710 0 axis left-y -30273
+24731 0 axis left-x -9512
+24731 0 axis left-y -31356
+24745 0 axis left-x 0
+24745 0 axis left-y 0
+24745 0 press south
+24749 0 release south
+24764 0 press south
+24769 0 release south
+24781 0 axis left-x -9512
+24781 0 axis left-y 31356
+24827 0 axis left-x -12539
+24827 0 axis left-y 30273
+24839 0 axis left-x -15446
+24839 0 axis left-y 28898
+24847 0 axis left-x -18204
+24847 0 axis left-y 27245
+24853 0 axis left-x -20787
+24853 0 axis left-y 25329
+24860 0 axis left-x -23170
+24860 0 axis left-y 23170
+24866 0 axis left-x -25329
+24866 0 axis left-y 20787
+24872 0 axis left-x -27245
+24872 0 axis left-y 18204
+24878 0 axis left-x -28898
+24878 0 axis left-y 15446
+24884 0 axis left-x -30273
+24884 0 axis left-y 12539
+24893 0 axis left-x -31356
+24893 0 axis left-y 9512
+24901 0 axis left-x -32137
+24901 0 axis left-y 6393
+24907 0 axis left-x -32609
+24907 0 axis left-y 3212
+24914 0 axis left-x -32767
+24914 0 axis left-y 0
+24923 0 axis left-x -32609
+24923 0 axis left-y -3212
+24931 0 axis left-x -32137
+24931 0 axis left-y -6393
+24938 0 axis left-x -31356
+24938 0 axis left-y -9512
+24947 0 axis left-x -30273
+24947 0 axis left-y -12539
+24956 0 axis left-x -28898
+24956 0 axis left-y -15446
+24967 0 axis left-x -27245
+24967 0 axis left-y -18204
+24977 0 axis left-x -25329
+24977 0 axis left-y -20787
+24991 0 axis left-x -23170
+24991 0 axis left-y -23170
+25001 0 axis left-x -20787
+25001 0 axis left-y -25329
+25015 0 axis left-x -18204
+25015 0 axis left-y -27245
+25028 0 axis left-x -15446
+25028 0 axis left-y -28898
+25109 0 axis left-x 0
+25109 0 axis left-y 0
+25109 0 press south
+25112 0 release south
+25121 0 axis left-x -15446
+25121 0 axis left-y -28898
+25123 0 axis left-x -18204
+25123 0 axis left-y -27245
+25135 0 axis left-x 0
+25135 0 axis left-y 0
+25136 0 press west
+25141 0 release west
+25142 0 axis left-x -15446
+25142 0 axis left-y -28898
+25160 0 axis left-x -12539
+25160 0 axis left-y -30273
+25166 0 axis left-x 0
+25166 0 axis left-y 0
+25166 0 press south
+25171 0 release south
+25187 0 press south
+25190 0 release south
+25207 0 press south
+25211 0 release south
+25226 0 press south
+25231 0 release south
+25247 0 press south
+25250 0 release south
+25267 0 press south
+25271 0 release south
+25286 0 press south
+25291 0 release south
+25307 0 press south
+25310 0 release south
+25327 0 press south
+25331 0 release south
+25334 0 press west
+25339 0 release west
+25355 0 press south
+25358 0 release south
+25375 0 press south
+25379 0 release south
+25394 0 press south
+25399 0 release south
+25415 0 press south
+25418 0 release south
+25435 0 press south
+25439 0 release south
+25454 0 press south
+25459 0 release south
+25475 0 press south
+25478 0 release south
+25495 0 press south
+25499 0 release south
+25543 0 press west
+25547 0 release west
+25724 0 press west
+25729 0 release west
+25903 0 press south
+25904 0 release south
 #
-# Retrace 25495, read 12748, at -556.8 15.1 -9.9 hp 13. The fight is over and the room's items are in the inventory.
+# Retrace 25987, read 12994, at -536.0 14.7 -14.9 hp 18. The fight is over and the room's items are in the inventory.
 # The way back, by the driver: the route's points in reverse to the area's start, A on the two boxes there, which
 # break, and on what they leave, then to the warp where the area starts the player and A twice: Pioneer 2.
-25495 0 axis left-x 0
-25495 0 axis left-y -32767
-25595 0 axis left-x 3212
-25595 0 axis left-y -32609
-25621 0 axis left-x 6393
-25621 0 axis left-y -32137
-25627 0 axis left-x 9512
-25627 0 axis left-y -31356
-25628 0 axis left-x 6393
-25628 0 axis left-y -32137
-25634 0 axis left-x 9512
-25634 0 axis left-y -31356
-25655 0 axis left-x 6393
-25655 0 axis left-y -32137
-25675 0 axis left-x 9512
-25675 0 axis left-y -31356
-25679 0 axis left-x 12539
-25679 0 axis left-y -30273
-25681 0 axis left-x 15446
-25681 0 axis left-y -28898
-25682 0 axis left-x 3212
-25682 0 axis left-y -32609
-25718 0 axis left-x 6393
-25718 0 axis left-y -32137
-25733 0 axis left-x 9512
-25733 0 axis left-y -31356
-25739 0 axis left-x 6393
-25739 0 axis left-y -32137
-25748 0 axis left-x 9512
-25748 0 axis left-y -31356
-25751 0 axis left-x 0
-25751 0 axis left-y -32767
-25777 0 axis left-x -15446
-25777 0 axis left-y -28898
-25783 0 axis left-x -18204
-25783 0 axis left-y -27245
-25795 0 axis left-x -15446
-25795 0 axis left-y -28898
-25799 0 axis left-x -18204
-25799 0 axis left-y -27245
-25808 0 axis left-x -15446
-25808 0 axis left-y -28898
-25819 0 axis left-x -12539
-25819 0 axis left-y -30273
-25826 0 axis left-x -9512
-25826 0 axis left-y -31356
-25829 0 axis left-x -18204
-25829 0 axis left-y -27245
-25835 0 axis left-x -15446
-25835 0 axis left-y -28898
-25843 0 axis left-x -12539
-25843 0 axis left-y -30273
-25853 0 axis left-x -9512
-25853 0 axis left-y -31356
-25862 0 axis left-x -6393
-25862 0 axis left-y -32137
-25865 0 axis left-x -9512
-25865 0 axis left-y -31356
-25868 0 axis left-x 0
-25868 0 axis left-y -32767
-25877 0 axis left-x -3212
-25877 0 axis left-y -32609
-25891 0 axis left-x 12539
-25891 0 axis left-y -30273
-25904 0 axis left-x 3212
-25904 0 axis left-y -32609
-25907 0 axis left-x 0
-25907 0 axis left-y -32767
-25913 0 axis left-x -3212
-25913 0 axis left-y -32609
-25919 0 axis left-x -6393
-25919 0 axis left-y -32137
-25933 0 axis left-x -9512
-25933 0 axis left-y -31356
-25943 0 axis left-x -6393
-25943 0 axis left-y -32137
-25945 0 axis left-x -3212
-25945 0 axis left-y -32609
-25949 0 axis left-x 0
-25949 0 axis left-y -32767
-25955 0 axis left-x -3212
-25955 0 axis left-y -32609
-25979 0 axis left-x -6393
-25979 0 axis left-y -32137
-25985 0 axis left-x -9512
-25985 0 axis left-y -31356
-25987 0 axis left-x 0
-25987 0 axis left-y -32767
-26006 0 axis left-x 15446
-26006 0 axis left-y -28898
-26009 0 axis left-x 18204
-26009 0 axis left-y -27245
-26012 0 axis left-x 20787
-26012 0 axis left-y -25329
-26023 0 axis left-x 18204
-26023 0 axis left-y -27245
-26024 0 axis left-x 15446
-26024 0 axis left-y -28898
-26035 0 axis left-x 12539
-26035 0 axis left-y -30273
-26042 0 axis left-x 9512
-26042 0 axis left-y -31356
-26054 0 axis left-x 6393
-26054 0 axis left-y -32137
-26063 0 axis left-x 3212
-26063 0 axis left-y -32609
-26072 0 axis left-x 6393
-26072 0 axis left-y -32137
-26077 0 axis left-x 9512
+25987 0 axis left-x -9512
+25987 0 axis left-y -31356
+25999 0 axis left-x -6393
+25999 0 axis left-y -32137
+26041 0 axis left-x -9512
+26041 0 axis left-y -31356
+26051 0 axis left-x -6393
+26051 0 axis left-y -32137
+26077 0 axis left-x -9512
 26077 0 axis left-y -31356
-26081 0 axis left-x 12539
-26081 0 axis left-y -30273
-26083 0 axis left-x 6393
-26083 0 axis left-y -32137
-26087 0 axis left-x 9512
-26087 0 axis left-y -31356
-26089 0 axis left-x 12539
-26089 0 axis left-y -30273
-26090 0 axis left-x 15446
-26090 0 axis left-y -28898
-26093 0 axis left-x -25329
-26093 0 axis left-y -20787
-26095 0 axis left-x -27245
-26095 0 axis left-y -18204
-26099 0 axis left-x -25329
-26099 0 axis left-y -20787
-26108 0 axis left-x -23170
-26108 0 axis left-y -23170
-26119 0 axis left-x -20787
-26119 0 axis left-y -25329
-26125 0 axis left-x -23170
-26125 0 axis left-y -23170
-26126 0 axis left-x -20787
-26126 0 axis left-y -25329
-26138 0 axis left-x -18204
-26138 0 axis left-y -27245
-26147 0 axis left-x -15446
-26147 0 axis left-y -28898
-26155 0 axis left-x -12539
-26155 0 axis left-y -30273
-26162 0 axis left-x -9512
-26162 0 axis left-y -31356
-26167 0 axis left-x -6393
-26167 0 axis left-y -32137
-26177 0 axis left-x -32609
-26177 0 axis left-y 3212
-26183 0 axis left-x -32137
-26183 0 axis left-y 6393
-26192 0 axis left-x -32609
-26192 0 axis left-y 3212
-26201 0 axis left-x -32767
-26201 0 axis left-y 0
-26209 0 axis left-x -32609
-26209 0 axis left-y -3212
-26216 0 axis left-x -32137
-26216 0 axis left-y -6393
-26221 0 axis left-x -31356
-26221 0 axis left-y -9512
-26227 0 axis left-x -30273
-26227 0 axis left-y -12539
-26237 0 axis left-x -28898
-26237 0 axis left-y -15446
-26240 0 axis left-x -27245
-26240 0 axis left-y -18204
-26251 0 axis left-x -25329
-26251 0 axis left-y -20787
-26261 0 axis left-x -23170
-26261 0 axis left-y -23170
-26270 0 axis left-x -20787
-26270 0 axis left-y -25329
-26275 0 axis left-x -18204
-26275 0 axis left-y -27245
+26096 0 axis left-x -6393
+26096 0 axis left-y -32137
+26119 0 axis left-x -9512
+26119 0 axis left-y -31356
+26123 0 axis left-x -12539
+26123 0 axis left-y -30273
+26125 0 axis left-x -15446
+26125 0 axis left-y -28898
+26126 0 axis left-x 0
+26126 0 axis left-y -32767
+26135 0 axis left-x 3212
+26135 0 axis left-y -32609
+26143 0 axis left-x 6393
+26143 0 axis left-y -32137
+26161 0 axis left-x 9512
+26161 0 axis left-y -31356
+26179 0 axis left-x 6393
+26179 0 axis left-y -32137
+26180 0 axis left-x 0
+26180 0 axis left-y -32767
+26189 0 axis left-x -3212
+26189 0 axis left-y -32609
+26222 0 axis left-x -6393
+26222 0 axis left-y -32137
+26234 0 axis left-x -9512
+26234 0 axis left-y -31356
+26240 0 axis left-x -6393
+26240 0 axis left-y -32137
+26249 0 axis left-x -3212
+26249 0 axis left-y -32609
+26269 0 axis left-x -6393
+26269 0 axis left-y -32137
+26273 0 axis left-x -9512
+26273 0 axis left-y -31356
+26275 0 axis left-x -12539
+26275 0 axis left-y -30273
 26276 0 axis left-x -15446
 26276 0 axis left-y -28898
-26281 0 axis left-x -12539
-26281 0 axis left-y -30273
-26285 0 axis left-x -9512
-26285 0 axis left-y -31356
-26291 0 axis left-x -6393
-26291 0 axis left-y -32137
-26299 0 axis left-x -12539
-26299 0 axis left-y -30273
-26315 0 axis left-x -9512
-26315 0 axis left-y -31356
+26285 0 axis left-x -12539
+26285 0 axis left-y -30273
+26299 0 axis left-x -15446
+26299 0 axis left-y -28898
+26309 0 axis left-x -12539
+26309 0 axis left-y -30273
+26317 0 axis left-x -9512
+26317 0 axis left-y -31356
 26324 0 axis left-x -6393
 26324 0 axis left-y -32137
-26333 0 axis left-x -3212
-26333 0 axis left-y -32609
-26342 0 axis left-x -6393
-26342 0 axis left-y -32137
-26348 0 axis left-x -9512
-26348 0 axis left-y -31356
-26351 0 axis left-x -12539
-26351 0 axis left-y -30273
-26354 0 axis left-x 3212
-26354 0 axis left-y -32609
-26363 0 axis left-x 6393
-26363 0 axis left-y -32137
-26371 0 axis left-x 9512
-26371 0 axis left-y -31356
-26381 0 axis left-x 6393
-26381 0 axis left-y -32137
-26402 0 axis left-x 9512
-26402 0 axis left-y -31356
-26413 0 axis left-x 6393
-26413 0 axis left-y -32137
-26414 0 axis left-x 9512
-26414 0 axis left-y -31356
-26417 0 axis left-x 0
-26417 0 axis left-y -32767
-26420 0 axis left-x -3212
-26420 0 axis left-y -32609
-26453 0 axis left-x -6393
-26453 0 axis left-y -32137
-26465 0 axis left-x -9512
-26465 0 axis left-y -31356
-26468 0 axis left-x -12539
-26468 0 axis left-y -30273
-26473 0 axis left-x -15446
-26473 0 axis left-y -28898
-26474 0 axis left-x -18204
-26474 0 axis left-y -27245
-26477 0 axis left-x 0
-26477 0 axis left-y -32767
-26483 0 axis left-x 3212
-26483 0 axis left-y -32609
-26492 0 axis left-x 6393
-26492 0 axis left-y -32137
-26510 0 axis left-x 9512
-26510 0 axis left-y -31356
-26521 0 axis left-x 6393
-26521 0 axis left-y -32137
-26528 0 axis left-x 9512
-26528 0 axis left-y -31356
-26531 0 axis left-x 12539
-26531 0 axis left-y -30273
-26533 0 axis left-x 15446
-26533 0 axis left-y -28898
-26534 0 axis left-x 9512
-26534 0 axis left-y -31356
-26537 0 axis left-x 6393
-26537 0 axis left-y -32137
-26540 0 axis left-x 0
-26540 0 axis left-y -32767
-26543 0 axis left-x 27245
-26543 0 axis left-y -18204
-26549 0 axis left-x 25329
-26549 0 axis left-y -20787
-26557 0 axis left-x 23170
-26557 0 axis left-y -23170
-26563 0 axis left-x 20787
-26563 0 axis left-y -25329
-26573 0 axis left-x 18204
-26573 0 axis left-y -27245
-26582 0 axis left-x 15446
-26582 0 axis left-y -28898
-26593 0 axis left-x 12539
-26593 0 axis left-y -30273
-26603 0 axis left-x 9512
-26603 0 axis left-y -31356
-26615 0 axis left-x 6393
-26615 0 axis left-y -32137
-26623 0 axis left-x 3212
-26623 0 axis left-y -32609
-26630 0 axis left-x 6393
-26630 0 axis left-y -32137
-26647 0 axis left-x 9512
-26647 0 axis left-y -31356
-26653 0 axis left-x 12539
-26653 0 axis left-y -30273
-26660 0 axis left-x 9512
-26660 0 axis left-y -31356
-26665 0 axis left-x 3212
-26665 0 axis left-y -32609
-26666 0 axis left-x 0
-26666 0 axis left-y -32767
-26671 0 axis left-x -3212
-26671 0 axis left-y -32609
-26672 0 axis left-x -6393
-26672 0 axis left-y -32137
-26675 0 axis left-x 18204
-26675 0 axis left-y -27245
-26678 0 axis left-x 20787
-26678 0 axis left-y -25329
-26699 0 axis left-x 18204
-26699 0 axis left-y -27245
-26708 0 axis left-x 15446
-26708 0 axis left-y -28898
-26723 0 axis left-x 12539
-26723 0 axis left-y -30273
-26725 0 axis left-x 15446
-26725 0 axis left-y -28898
-26726 0 axis left-x -3212
-26726 0 axis left-y -32609
-26731 0 axis left-x -6393
-26731 0 axis left-y -32137
-26737 0 axis left-x -9512
-26737 0 axis left-y -31356
-26761 0 axis left-x -6393
-26761 0 axis left-y -32137
-26783 0 axis left-x -9512
-26783 0 axis left-y -31356
-26789 0 axis left-x -6393
-26789 0 axis left-y -32137
-26807 0 axis left-x -9512
-26807 0 axis left-y -31356
-26831 0 axis left-x -3212
-26831 0 axis left-y -32609
-26833 0 axis left-x 0
-26833 0 axis left-y -32767
-26843 0 axis left-x -31356
-26843 0 axis left-y -9512
-26845 0 axis left-x -32137
-26845 0 axis left-y -6393
-26849 0 axis left-x -31356
-26849 0 axis left-y -9512
-26857 0 axis left-x -30273
-26857 0 axis left-y -12539
-26864 0 axis left-x -28898
-26864 0 axis left-y -15446
-26870 0 axis left-x -32609
-26870 0 axis left-y 3212
-26885 0 axis left-x -32767
-26885 0 axis left-y 0
-26897 0 axis left-x -32609
-26897 0 axis left-y -3212
-26899 0 axis left-x -31356
-26899 0 axis left-y -9512
-26903 0 axis left-x -30273
-26903 0 axis left-y -12539
-26915 0 axis left-x 18204
-26915 0 axis left-y -27245
-26917 0 axis left-x 23170
-26917 0 axis left-y -23170
-26918 0 axis left-x 25329
-26918 0 axis left-y -20787
-26921 0 axis left-x 27245
-26921 0 axis left-y -18204
-26923 0 axis left-x 28898
-26923 0 axis left-y -15446
-26927 0 axis left-x 30273
-26927 0 axis left-y -12539
-26930 0 axis left-x 28898
-26930 0 axis left-y -15446
-26939 0 axis left-x 27245
-26939 0 axis left-y -18204
-26942 0 axis left-x -3212
-26942 0 axis left-y -32609
-26945 0 axis left-x -6393
-26945 0 axis left-y -32137
-26948 0 axis left-x -9512
-26948 0 axis left-y -31356
-26959 0 axis left-x -12539
-26959 0 axis left-y -30273
-26963 0 axis left-x -9512
-26963 0 axis left-y -31356
-26965 0 axis left-x -32609
-26965 0 axis left-y -3212
-26966 0 axis left-x -32767
-26966 0 axis left-y 0
-26969 0 axis left-x -32137
-26969 0 axis left-y 6393
-26971 0 axis left-x -31356
-26971 0 axis left-y 9512
-26972 0 axis left-x -28898
-26972 0 axis left-y 15446
-26978 0 axis left-x -27245
-26978 0 axis left-y 18204
-26983 0 axis left-x 0
-26983 0 axis left-y 0
-26983 0 press south
-26987 0 release south
-27002 0 press south
-27007 0 release south
-27023 0 press south
-27026 0 release south
-27043 0 press south
-27047 0 release south
-27062 0 press south
-27067 0 release south
-27083 0 press south
-27086 0 release south
-27103 0 press south
-27107 0 release south
-27122 0 press south
-27127 0 release south
-27143 0 press south
-27146 0 release south
-27163 0 press south
-27167 0 release south
-27182 0 press south
-27187 0 release south
-27203 0 press south
-27206 0 release south
-27305 0 axis left-x 30273
-27305 0 axis left-y -12539
-27313 0 axis left-x 28898
-27313 0 axis left-y -15446
-27319 0 axis left-x 27245
-27319 0 axis left-y -18204
-27323 0 axis left-x 0
-27323 0 axis left-y 0
-27323 0 press south
-27326 0 release south
-27343 0 press south
-27347 0 release south
-27362 0 press south
-27367 0 release south
-27383 0 press south
-27386 0 release south
-27403 0 press south
-27407 0 release south
-27422 0 press south
-27427 0 release south
-27443 0 press south
-27446 0 release south
-27463 0 press south
-27467 0 release south
-27482 0 press south
-27487 0 release south
-27503 0 press south
-27506 0 release south
-27523 0 press south
-27527 0 release south
-27542 0 press south
-27547 0 release south
-27644 0 axis left-x 32767
-27644 0 axis left-y 0
-27659 0 axis left-x 32609
-27659 0 axis left-y -3212
-27667 0 axis left-x 32137
-27667 0 axis left-y -6393
-27674 0 axis left-x 31356
-27674 0 axis left-y -9512
-27683 0 axis left-x 30273
-27683 0 axis left-y -12539
-27691 0 axis left-x 28898
-27691 0 axis left-y -15446
-27698 0 axis left-x 27245
-27698 0 axis left-y -18204
-27707 0 axis left-x 25329
-27707 0 axis left-y -20787
-27715 0 axis left-x 23170
-27715 0 axis left-y -23170
-27722 0 axis left-x 20787
-27722 0 axis left-y -25329
-27728 0 axis left-x -6393
-27728 0 axis left-y -32137
-27731 0 axis left-x -9512
-27731 0 axis left-y -31356
-27761 0 axis left-x -6393
-27761 0 axis left-y -32137
-27775 0 axis left-x -9512
-27775 0 axis left-y -31356
-27785 0 axis left-x -12539
-27785 0 axis left-y -30273
-27794 0 axis left-x -9512
-27794 0 axis left-y -31356
-27800 0 axis left-x -23170
-27800 0 axis left-y -23170
-27806 0 axis left-x -20787
-27806 0 axis left-y -25329
-27815 0 axis left-x -18204
-27815 0 axis left-y -27245
-27823 0 axis left-x -15446
-27823 0 axis left-y -28898
-27830 0 axis left-x -12539
-27830 0 axis left-y -30273
-27841 0 axis left-x -9512
-27841 0 axis left-y -31356
-27848 0 axis left-x -6393
-27848 0 axis left-y -32137
-27859 0 axis left-x -9512
-27859 0 axis left-y -31356
-27860 0 axis left-x 0
-27860 0 axis left-y 0
-27980 0 press south
-27986 0 release south
-28106 0 press south
-28112 0 release south
+26329 0 axis left-x -15446
+26329 0 axis left-y -28898
+26336 0 axis left-x -18204
+26336 0 axis left-y -27245
+26341 0 axis left-x -15446
+26341 0 axis left-y -28898
+26353 0 axis left-x -12539
+26353 0 axis left-y -30273
+26363 0 axis left-x -9512
+26363 0 axis left-y -31356
+26369 0 axis left-x 0
+26369 0 axis left-y -32767
+26371 0 axis left-x 3212
+26371 0 axis left-y -32609
+26375 0 axis left-x 6393
+26375 0 axis left-y -32137
+26381 0 axis left-x 9512
+26381 0 axis left-y -31356
+26384 0 axis left-x 12539
+26384 0 axis left-y -30273
+26390 0 axis left-x 18204
+26390 0 axis left-y -27245
+26402 0 axis left-x 15446
+26402 0 axis left-y -28898
+26405 0 axis left-x 3212
+26405 0 axis left-y -32609
+26431 0 axis left-x 6393
+26431 0 axis left-y -32137
+26438 0 axis left-x 9512
+26438 0 axis left-y -31356
+26443 0 axis left-x 12539
+26443 0 axis left-y -30273
+26444 0 axis left-x 15446
+26444 0 axis left-y -28898
+26447 0 axis left-x 3212
+26447 0 axis left-y -32609
+26449 0 axis left-x 0
+26449 0 axis left-y -32767
+26455 0 axis left-x -3212
+26455 0 axis left-y -32609
+26462 0 axis left-x -6393
+26462 0 axis left-y -32137
+26474 0 axis left-x -9512
+26474 0 axis left-y -31356
+26480 0 axis left-x -6393
+26480 0 axis left-y -32137
+26486 0 axis left-x 0
+26486 0 axis left-y -32767
+26507 0 axis left-x 15446
+26507 0 axis left-y -28898
+26510 0 axis left-x 18204
+26510 0 axis left-y -27245
+26515 0 axis left-x 20787
+26515 0 axis left-y -25329
+26527 0 axis left-x 18204
+26527 0 axis left-y -27245
+26528 0 axis left-x 15446
+26528 0 axis left-y -28898
+26537 0 axis left-x 12539
+26537 0 axis left-y -30273
+26545 0 axis left-x 9512
+26545 0 axis left-y -31356
+26549 0 axis left-x 6393
+26549 0 axis left-y -32137
+26564 0 axis left-x 9512
+26564 0 axis left-y -31356
+26567 0 axis left-x 6393
+26567 0 axis left-y -32137
+26570 0 axis left-x 3212
+26570 0 axis left-y -32609
+26575 0 axis left-x 0
+26575 0 axis left-y -32767
+26594 0 axis left-x -28898
+26594 0 axis left-y -15446
+26603 0 axis left-x -27245
+26603 0 axis left-y -18204
+26609 0 axis left-x -25329
+26609 0 axis left-y -20787
+26617 0 axis left-x -23170
+26617 0 axis left-y -23170
+26624 0 axis left-x -20787
+26624 0 axis left-y -25329
+26629 0 axis left-x -23170
+26629 0 axis left-y -23170
+26636 0 axis left-x -20787
+26636 0 axis left-y -25329
+26645 0 axis left-x -18204
+26645 0 axis left-y -27245
+26657 0 axis left-x -15446
+26657 0 axis left-y -28898
+26665 0 axis left-x -12539
+26665 0 axis left-y -30273
+26671 0 axis left-x -9512
+26671 0 axis left-y -31356
+26675 0 axis left-x -6393
+26675 0 axis left-y -32137
+26678 0 axis left-x -9512
+26678 0 axis left-y -31356
+26681 0 axis left-x -32609
+26681 0 axis left-y 3212
+26683 0 axis left-x -32137
+26683 0 axis left-y 6393
+26695 0 axis left-x -32609
+26695 0 axis left-y 3212
+26702 0 axis left-x -32767
+26702 0 axis left-y 0
+26711 0 axis left-x -32609
+26711 0 axis left-y -3212
+26717 0 axis left-x -32137
+26717 0 axis left-y -6393
+26723 0 axis left-x -31356
+26723 0 axis left-y -9512
+26726 0 axis left-x -30273
+26726 0 axis left-y -12539
+26735 0 axis left-x -28898
+26735 0 axis left-y -15446
+26747 0 axis left-x -27245
+26747 0 axis left-y -18204
+26755 0 axis left-x -25329
+26755 0 axis left-y -20787
+26765 0 axis left-x -23170
+26765 0 axis left-y -23170
+26774 0 axis left-x -20787
+26774 0 axis left-y -25329
+26777 0 axis left-x -18204
+26777 0 axis left-y -27245
+26780 0 axis left-x -15446
+26780 0 axis left-y -28898
+26783 0 axis left-x -12539
+26783 0 axis left-y -30273
+26789 0 axis left-x -9512
+26789 0 axis left-y -31356
+26795 0 axis left-x -6393
+26795 0 axis left-y -32137
+26798 0 axis left-x -9512
+26798 0 axis left-y -31356
+26801 0 axis left-x -12539
+26801 0 axis left-y -30273
+26807 0 axis left-x -15446
+26807 0 axis left-y -28898
+26810 0 axis left-x -12539
+26810 0 axis left-y -30273
+26822 0 axis left-x -9512
+26822 0 axis left-y -31356
+26833 0 axis left-x -6393
+26833 0 axis left-y -32137
+26843 0 axis left-x -9512
+26843 0 axis left-y -31356
+26857 0 axis left-x -6393
+26857 0 axis left-y -32137
+26858 0 axis left-x 3212
+26858 0 axis left-y -32609
+26861 0 axis left-x 6393
+26861 0 axis left-y -32137
+26867 0 axis left-x 9512
+26867 0 axis left-y -31356
+26891 0 axis left-x 6393
+26891 0 axis left-y -32137
+26912 0 axis left-x 9512
+26912 0 axis left-y -31356
+26918 0 axis left-x 0
+26918 0 axis left-y -32767
+26921 0 axis left-x -3212
+26921 0 axis left-y -32609
+26935 0 axis left-x -6393
+26935 0 axis left-y -32137
+26954 0 axis left-x -9512
+26954 0 axis left-y -31356
+26960 0 axis left-x -6393
+26960 0 axis left-y -32137
+26972 0 axis left-x -9512
+26972 0 axis left-y -31356
+26977 0 axis left-x -12539
+26977 0 axis left-y -30273
+26978 0 axis left-x 0
+26978 0 axis left-y -32767
+26983 0 axis left-x 3212
+26983 0 axis left-y -32609
+26995 0 axis left-x 6393
+26995 0 axis left-y -32137
+27014 0 axis left-x 9512
+27014 0 axis left-y -31356
+27023 0 axis left-x 6393
+27023 0 axis left-y -32137
+27031 0 axis left-x 9512
+27031 0 axis left-y -31356
+27032 0 axis left-x 12539
+27032 0 axis left-y -30273
+27035 0 axis left-x 15446
+27035 0 axis left-y -28898
+27037 0 axis left-x 9512
+27037 0 axis left-y -31356
+27038 0 axis left-x 6393
+27038 0 axis left-y -32137
+27043 0 axis left-x 0
+27043 0 axis left-y -32767
+27044 0 axis left-x 27245
+27044 0 axis left-y -18204
+27050 0 axis left-x 25329
+27050 0 axis left-y -20787
+27059 0 axis left-x 23170
+27059 0 axis left-y -23170
+27067 0 axis left-x 20787
+27067 0 axis left-y -25329
+27073 0 axis left-x 18204
+27073 0 axis left-y -27245
+27083 0 axis left-x 15446
+27083 0 axis left-y -28898
+27092 0 axis left-x 12539
+27092 0 axis left-y -30273
+27103 0 axis left-x 9512
+27103 0 axis left-y -31356
+27113 0 axis left-x 6393
+27113 0 axis left-y -32137
+27122 0 axis left-x 9512
+27122 0 axis left-y -31356
+27128 0 axis left-x 12539
+27128 0 axis left-y -30273
+27134 0 axis left-x 6393
+27134 0 axis left-y -32137
+27146 0 axis left-x 9512
+27146 0 axis left-y -31356
+27152 0 axis left-x 12539
+27152 0 axis left-y -30273
+27167 0 axis left-x 6393
+27167 0 axis left-y -32137
+27169 0 axis left-x 3212
+27169 0 axis left-y -32609
+27170 0 axis left-x 0
+27170 0 axis left-y -32767
+27173 0 axis left-x -3212
+27173 0 axis left-y -32609
+27175 0 axis left-x -6393
+27175 0 axis left-y -32137
+27176 0 axis left-x 18204
+27176 0 axis left-y -27245
+27181 0 axis left-x 20787
+27181 0 axis left-y -25329
+27199 0 axis left-x 18204
+27199 0 axis left-y -27245
+27206 0 axis left-x 15446
+27206 0 axis left-y -28898
+27212 0 axis left-x 12539
+27212 0 axis left-y -30273
+27227 0 axis left-x 15446
+27227 0 axis left-y -28898
+27229 0 axis left-x -3212
+27229 0 axis left-y -32609
+27230 0 axis left-x -6393
+27230 0 axis left-y -32137
+27236 0 axis left-x -9512
+27236 0 axis left-y -31356
+27265 0 axis left-x -6393
+27265 0 axis left-y -32137
+27278 0 axis left-x -9512
+27278 0 axis left-y -31356
+27296 0 axis left-x -6393
+27296 0 axis left-y -32137
+27307 0 axis left-x -3212
+27307 0 axis left-y -32609
+27313 0 axis left-x -6393
+27313 0 axis left-y -32137
+27323 0 axis left-x -9512
+27323 0 axis left-y -31356
+27331 0 axis left-x -12539
+27331 0 axis left-y -30273
+27332 0 axis left-x -3212
+27332 0 axis left-y -32609
+27337 0 axis left-x 0
+27337 0 axis left-y -32767
+27344 0 axis left-x -31356
+27344 0 axis left-y -9512
+27347 0 axis left-x -32137
+27347 0 axis left-y -6393
+27353 0 axis left-x -31356
+27353 0 axis left-y -9512
+27361 0 axis left-x -30273
+27361 0 axis left-y -12539
+27368 0 axis left-x -28898
+27368 0 axis left-y -15446
+27374 0 axis left-x -32609
+27374 0 axis left-y 3212
+27389 0 axis left-x -32767
+27389 0 axis left-y 0
+27401 0 axis left-x -32609
+27401 0 axis left-y -3212
+27403 0 axis left-x -31356
+27403 0 axis left-y -9512
+27407 0 axis left-x -30273
+27407 0 axis left-y -12539
+27413 0 axis left-x -28898
+27413 0 axis left-y -15446
+27416 0 axis left-x 18204
+27416 0 axis left-y -27245
+27419 0 axis left-x 20787
+27419 0 axis left-y -25329
+27421 0 axis left-x 23170
+27421 0 axis left-y -23170
+27422 0 axis left-x 25329
+27422 0 axis left-y -20787
+27425 0 axis left-x 28898
+27425 0 axis left-y -15446
+27434 0 axis left-x 27245
+27434 0 axis left-y -18204
+27445 0 axis left-x -6393
+27445 0 axis left-y -32137
+27449 0 axis left-x -9512
+27449 0 axis left-y -31356
+27452 0 axis left-x -12539
+27452 0 axis left-y -30273
+27464 0 axis left-x -9512
+27464 0 axis left-y -31356
+27467 0 axis left-x -32767
+27467 0 axis left-y 0
+27469 0 axis left-x -32609
+27469 0 axis left-y 3212
+27470 0 axis left-x -32137
+27470 0 axis left-y 6393
+27473 0 axis left-x -30273
+27473 0 axis left-y 12539
+27475 0 axis left-x -28898
+27475 0 axis left-y 15446
+27476 0 axis left-x -27245
+27476 0 axis left-y 18204
+27482 0 axis left-x -25329
+27482 0 axis left-y 20787
+27485 0 axis left-x 0
+27485 0 axis left-y 0
+27485 0 press south
+27488 0 release south
+27505 0 press south
+27509 0 release south
+27524 0 press south
+27529 0 release south
+27545 0 press south
+27548 0 release south
+27565 0 press south
+27569 0 release south
+27584 0 press south
+27589 0 release south
+27605 0 press south
+27608 0 release south
+27625 0 press south
+27629 0 release south
+27644 0 press south
+27649 0 release south
+27665 0 press south
+27668 0 release south
+27685 0 press south
+27689 0 release south
+27704 0 press south
+27709 0 release south
+27806 0 axis left-x 28898
+27806 0 axis left-y -15446
+27818 0 axis left-x 27245
+27818 0 axis left-y -18204
+27824 0 axis left-x 0
+27824 0 axis left-y 0
+27824 0 press south
+27829 0 release south
+27845 0 press south
+27848 0 release south
+27865 0 press south
+27869 0 release south
+27884 0 press south
+27889 0 release south
+27905 0 press south
+27908 0 release south
+27925 0 press south
+27929 0 release south
+27944 0 press south
+27949 0 release south
+27965 0 press south
+27968 0 release south
+27985 0 press south
+27989 0 release south
+28004 0 press south
+28009 0 release south
+28025 0 press south
+28028 0 release south
+28045 0 press south
+28049 0 release south
+28147 0 axis left-x 32767
+28147 0 axis left-y 0
+28157 0 axis left-x 32609
+28157 0 axis left-y -3212
+28165 0 axis left-x 32137
+28165 0 axis left-y -6393
+28172 0 axis left-x 31356
+28172 0 axis left-y -9512
+28181 0 axis left-x 30273
+28181 0 axis left-y -12539
+28189 0 axis left-x 28898
+28189 0 axis left-y -15446
+28196 0 axis left-x 27245
+28196 0 axis left-y -18204
+28207 0 axis left-x 25329
+28207 0 axis left-y -20787
+28214 0 axis left-x 23170
+28214 0 axis left-y -23170
+28223 0 axis left-x 20787
+28223 0 axis left-y -25329
+28231 0 axis left-x 18204
+28231 0 axis left-y -27245
+28237 0 axis left-x -9512
+28237 0 axis left-y -31356
+28238 0 axis left-x -12539
+28238 0 axis left-y -30273
+28256 0 axis left-x -9512
+28256 0 axis left-y -31356
+28273 0 axis left-x -6393
+28273 0 axis left-y -32137
+28292 0 axis left-x -9512
+28292 0 axis left-y -31356
+28298 0 axis left-x -12539
+28298 0 axis left-y -30273
+28307 0 axis left-x -23170
+28307 0 axis left-y -23170
+28319 0 axis left-x -20787
+28319 0 axis left-y -25329
+28328 0 axis left-x -18204
+28328 0 axis left-y -27245
+28339 0 axis left-x -15446
+28339 0 axis left-y -28898
+28349 0 axis left-x -12539
+28349 0 axis left-y -30273
+28361 0 axis left-x -9512
+28361 0 axis left-y -31356
+28367 0 axis left-x 0
+28367 0 axis left-y 0
+28487 0 press south
+28493 0 release south
+28613 0 press south
+28619 0 release south
 #
-# Retrace 28712, read 14357, at 285.8 0.0 22.5 hp 21. In Pioneer 2 after the warp: preburst_forest's run to MIDDLE ends here.
+# Retrace 29219, read 14610, at 285.8 0.0 22.5 hp 26. In Pioneer 2 after the warp: preburst_forest's run to MIDDLE ends here.
 # The item pack, by the driver: Start opens the main menu, and A on two of its entries opens the item pack's list
 # (TWindowSubItem). Down to the weapon the fight left, A, and A on the first entry of its menu, which equips it and
 # takes the starting saber off; to the Frame, A, and A on its menu's unequip; to the Monofluid, A, and A on use, which
@@ -1636,93 +1710,97 @@
 # on the Mag, A on feed, the entry a build that read is_mag_full's bool as a word grayed out
 # (override/TWindowSubMag_create_action_menu.cpp), and A on the Monofluid, which the mag takes; and B four times, which
 # closes the menus.
-28832 0 press start
-28838 0 release start
-28957 0 press south
-28963 0 release south
-29057 0 press dpad-down
-29063 0 release dpad-down
-29078 0 press south
-29084 0 release south
-29179 0 press dpad-down
-29185 0 release dpad-down
-29201 0 press dpad-down
-29207 0 release dpad-down
-29222 0 press dpad-down
-29228 0 release dpad-down
-29245 0 press dpad-down
-29251 0 release dpad-down
-29267 0 press south
-29273 0 release south
-29347 0 press south
-29353 0 release south
-29546 0 press dpad-down
-29552 0 release dpad-down
-29569 0 press dpad-down
-29575 0 release dpad-down
-29591 0 press dpad-down
-29597 0 release dpad-down
-29612 0 press dpad-down
-29618 0 release dpad-down
-29635 0 press dpad-down
-29641 0 release dpad-down
-29657 0 press dpad-down
-29663 0 release dpad-down
-29678 0 press south
-29684 0 release south
-29759 0 press south
-29765 0 release south
-29959 0 press dpad-down
-29965 0 release dpad-down
-29981 0 press dpad-down
-29987 0 release dpad-down
-30002 0 press south
-30008 0 release south
-30083 0 press south
-30089 0 release south
-30283 0 press west
-30289 0 release west
-30368 0 press west
-30374 0 release west
-30455 0 press dpad-down
-30461 0 release dpad-down
-30476 0 press south
-30482 0 release south
-30577 0 press south
-30583 0 release south
-30656 0 press south
-30662 0 release south
-30737 0 press south
-30743 0 release south
-31057 0 press west
-31063 0 release west
-31142 0 press west
-31148 0 release west
-31229 0 press west
-31235 0 release west
-31315 0 press west
-31321 0 release west
+29339 0 press start
+29345 0 release start
+29462 0 press south
+29468 0 release south
+29563 0 press dpad-down
+29569 0 release dpad-down
+29585 0 press south
+29591 0 release south
+29684 0 press dpad-down
+29690 0 release dpad-down
+29707 0 press dpad-down
+29713 0 release dpad-down
+29729 0 press dpad-down
+29735 0 release dpad-down
+29750 0 press dpad-down
+29756 0 release dpad-down
+29773 0 press dpad-down
+29779 0 release dpad-down
+29795 0 press south
+29801 0 release south
+29875 0 press south
+29881 0 release south
+30074 0 press dpad-down
+30080 0 release dpad-down
+30097 0 press dpad-down
+30103 0 release dpad-down
+30119 0 press dpad-down
+30125 0 release dpad-down
+30140 0 press dpad-down
+30146 0 release dpad-down
+30163 0 press dpad-down
+30169 0 release dpad-down
+30185 0 press dpad-down
+30191 0 release dpad-down
+30206 0 press dpad-down
+30212 0 release dpad-down
+30229 0 press south
+30235 0 release south
+30308 0 press south
+30314 0 release south
+30509 0 press dpad-down
+30515 0 release dpad-down
+30530 0 press dpad-down
+30536 0 release dpad-down
+30553 0 press south
+30559 0 release south
+30632 0 press south
+30638 0 release south
+30833 0 press west
+30839 0 release west
+30919 0 press west
+30925 0 release west
+31004 0 press dpad-down
+31010 0 release dpad-down
+31027 0 press south
+31033 0 release south
+31127 0 press south
+31133 0 release south
+31207 0 press south
+31213 0 release south
+31286 0 press south
+31292 0 release south
+31607 0 press west
+31613 0 release west
+31693 0 press west
+31699 0 release west
+31778 0 press west
+31784 0 release west
+31865 0 press west
+31871 0 release west
 #
-# Retrace 31601, read 15801, at 285.8 0.0 22.5 hp 44. The menus are closed: preburst_forest's run to AFTER ends here.
+# Retrace 32150, read 16076, at 285.8 0.0 22.5 hp 44. The menus are closed: preburst_forest's run to AFTER ends here.
 # End game, by the driver: Start, down the main menu to End game and A, up from NO to YES and A. The game saves the
 # character to PSO_CHARACTER on the card in slot A and goes to the character select (phase 18) and from it to the time
 # set scene (TAdTimeSetGC, phase 9), which checks the card. No press follows: preburst_forest's runs to TICKS end in
 # that scene, which the game later leaves by itself.
-31661 0 press start
-31667 0 release start
-31784 0 press dpad-down
-31790 0 release dpad-down
-31807 0 press dpad-down
-31813 0 release dpad-down
-31829 0 press dpad-down
-31835 0 release dpad-down
-31850 0 press dpad-down
-31856 0 release dpad-down
-31873 0 press dpad-down
-31879 0 release dpad-down
-31895 0 press south
-31901 0 release south
-31994 0 press dpad-up
-32000 0 release dpad-up
-32017 0 press south
-32023 0 release south
+32210 0 press start
+32216 0 release start
+32335 0 press dpad-down
+32341 0 release dpad-down
+32357 0 press dpad-down
+32363 0 release dpad-down
+32378 0 press dpad-down
+32384 0 release dpad-down
+32401 0 press dpad-down
+32407 0 release dpad-down
+32423 0 press dpad-down
+32429 0 release dpad-down
+32444 0 press south
+32450 0 release south
+32545 0 press dpad-up
+32551 0 release dpad-up
+32567 0 press south
+32573 0 release south

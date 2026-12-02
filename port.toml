@@ -133,11 +133,14 @@ byte_counts = [
 # The counts over objects the host sizes otherwise that a review found count bytes as the console's did, which
 # `rewrite --faults` passes, each '<file> <function> <the function called>: <the count>'.
 bytes = [
-    # The pool's whole arena, the size bytes xmalloc gave: its nodes are laid in it by their addresses.
-    "src/pso/system/THeap.cpp THeap::THeap memset: size",
     # A block's bytes past its node, which the node's own size counts.
-    "../override/THeap_heap_alloc.cpp THeap::heap_alloc memset: node_size - sizeof(heap_node)",
+    "../override/THeap_heap_alloc.cpp THeap::heap_alloc memset: node_bytes - sizeof(heap_node)",
 ]
+# The game's pools, which count the console's bytes (docs/architecture.md, The pools count the console's bytes): before
+# each allocation from one of a record the host sizes otherwise the pass says the console's size, which THeap's
+# override reads (sonarlib's docs/porting.md, Pools). The functions that give their own size to one, the classes'
+# operator new among them, are found.
+pools = ["THeap::heap_alloc(n)"]
 # The casts of a variable's address to a larger type that stay in the variable's bytes, which `rewrite --faults`
 # passes (sonarlib's docs/porting.md, the layout pass). Each is a method called on a local, cast to the method's class.
 in_bounds = [

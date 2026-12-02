@@ -21,7 +21,7 @@ import gdb
 
 # The first retrace the driver plays: Forest 1 is loading there, after the prefix's last press. A plan other than the
 # forest's names its own (RECORD_START).
-START = int(os.environ.get("RECORD_START", "18400"))
+START = int(os.environ.get("RECORD_START", "18800"))
 # The video rate the script's retraces count, NTSC's, as sl_rate_count_at_ns counts them.
 RATE_NUM, RATE_DEN = 60000, 1001
 # What the game's pad reads for each of the stick's 64 directions, clockwise from forward, when a device script sets the

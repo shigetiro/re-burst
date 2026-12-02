@@ -556,6 +556,18 @@ int preburst_heap_is_host(const void* game_heap);
 // 0 for NULL and with no main memory. Any thread.
 int preburst_heap_owns(const void* block);
 
+// The game's pools (THeap) count the console's bytes (docs/architecture.md, The pools count the console's bytes): a
+// pool's arena holds PREBURST_POOL_SCALE of the host's bytes for each of the console's, the pointer's size over the
+// console's 4, and a node's offset, size and header are the console's, PREBURST_POOL_NODE bytes, laid at the host's
+// address of that offset (override/THeap_THeap.cpp, THeap_heap_alloc.cpp and THeap_heap_free.cpp). A block's size is
+// the console's that the layout pass says before each allocation of a record the host sizes otherwise (sonarlib's
+// sl_mem_console_size), so a pool takes the blocks the console's took and refuses those it refused. The host's header,
+// a pointer and a size_t, is the console's 8 bytes scaled, and its record fits a node when it is at most
+// PREBURST_POOL_SCALE times the console's, as each record a host of 64 bits lays out is; sonarlib counts a larger one
+// at the fewest bytes whose node holds it and logs and counts it (sl_mem_console_size_overruns).
+#define PREBURST_POOL_NODE 8u
+#define PREBURST_POOL_SCALE (sizeof(void*) / 4u)
+
 // The marks of the game's pools (THeap) for AddressSanitizer (seam/pool_marks.c), in a sanitized build only (./preburst
 // sanitize; docs/architecture.md, The pools under AddressSanitizer). A pool carves its blocks out of one block of the
 // system heap, which the sanitizer takes for one allocation, so THeap's two overrides (override/THeap_heap_alloc.cpp

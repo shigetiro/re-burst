@@ -5,9 +5,10 @@
 # PACKAGE to the limit <ticks>, on the null sinks, deterministic, with SCRIPT's device script (--input-script) as the
 # player's presses and with --check-texels, which hashes every texture's texels again each time it is drawn, and with
 # the arguments in the list PREBURST_RUN_ARGS after them when the caller sets it (--models-report's, say). The run
-# must exit 0 with one run line and one card line (adapter/preburst_port.c), else the test fails, naming <test> and
-# <run>. It prints the run line, and sets <line> to it, <card> to the card line, <errors> to the run's stderr and
-# <output>, when given, to its whole stdout, for the lines that follow the run line.
+# must exit 0 with one run line and one card line (adapter/preburst_port.c), and allocate no record its pool's node
+# does not hold, else the test fails, naming <test> and <run>. It prints the run line, and sets <line> to it, <card> to
+# the card line, <errors> to the run's stderr and <output>, when given, to its whole stdout, for the lines that follow
+# the run line.
 #
 # PREBURST_LINE is the run line's pattern. Its groups: 1 the ticks, 2 the frames, 3 the audio frames, 4 the loud ones, 5
 # the draws, 6 the text draws, 7 the counts "dropped <n> refused <n> untextured <n> stale <n> unbound <n>" as one
@@ -57,6 +58,12 @@ function(preburst_run_headless test run ticks line card errors)
             string(SUBSTRING "${shown}" ${from} -1 shown)
         endif()
         preburst_fail("${test}: ${run} did not exit 0 with one line and one card line:\n${output}${shown}")
+    endif()
+    # Each record from the game's pools fits its node, the console's size scaled (seam/preburst_seam.h, The heap):
+    # sonarlib logs one that does not as an error.
+    string(REGEX MATCH "[^\n]*overruns its slot[^\n]*" overrun "${stderr}")
+    if(overrun)
+        preburst_fail("${test}: ${run} allocated a record its pool's node does not hold:\n${overrun}")
     endif()
     set(${line} "${found}" PARENT_SCOPE)
     set(${card} "${cards}" PARENT_SCOPE)

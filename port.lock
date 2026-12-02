@@ -757,6 +757,19 @@
       "unit": "psov3/pso/ui/font/TFontSmallHelp"
     },
     {
+      "address": ".text:0x80141208",
+      "begin": 2140,
+      "blob": "af783da074ff1f624ff962b711c845c0988eb46a",
+      "end": 2675,
+      "file": "override/THeap_THeap.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/THeap.cpp",
+      "symbol": "__ct__5THeapFUli",
+      "text_sha256": "f9056b927d6b1fe9956730c4091966b2ae2e0242c42808eebce3416d263e5009",
+      "unit": "psov3/pso/system/THeap"
+    },
+    {
       "address": ".text:0x80141140",
       "begin": 1259,
       "blob": "af783da074ff1f624ff962b711c845c0988eb46a",

@@ -19,7 +19,19 @@
 // the bytes its node rounds up to left poisoned. The nodes, their addresses and their sizes are those of any build,
 // and without the sanitizer the lines are not compiled. Nothing in the decompilation retires that part either: the
 // marks are the host's sanitizer's, which a matching decompilation cannot carry.
+//
+// The pool counts the console's bytes (seam/preburst_seam.h, The heap; override/THeap_THeap.cpp lays its arena): a
+// block's node is the console's, its size the console's size of the record, which the layout pass says before each
+// allocation of a record the host sizes otherwise and sonarlib's sl_mem_console_size reads, and its header the
+// console's 8 bytes, so the pool takes the blocks the console's took and refuses those it refused. The node lies at its
+// console offset scaled, PREBURST_POOL_SCALE of the host's bytes for each of the console's, which leaves the host's
+// record room. A size said is forgotten once the block is given, before the record's constructor allocates its own; a
+// pool that refuses leaves it said, for the particles' pool that TParticle's operator new tries next. sonarlib checks
+// the record against its slot: one the host sizes past the scale is counted at the fewest bytes whose slot holds it,
+// logged and counted (sl_mem_console_size_overruns), never written past its node. Nothing in the decompilation retires
+// these lines either: a matching decompilation counts the host's sizes on the host.
 #include "preburst_seam.h"
+#include <sonar/mem.h>
 #include <string.h>
 
 PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
@@ -27,15 +39,18 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
     heap_node *node;
     heap_node *tmp;
 
-    u32 node_size = (sizeof(heap_node) - 1) + align + size;
+    const size_t console = sl_mem_console_size(size, PREBURST_POOL_SCALE);
+    u32 node_size = (PREBURST_POOL_NODE - 1) + align + console;
     node_size &= -align;
+    // The node's bytes on the host, its header and the record's room.
+    const size_t node_bytes = (size_t)node_size * PREBURST_POOL_SCALE;
 
 #ifdef PREBURST_POOL_MARKS
     // The pool's first allocation: the constructor's nodes lie in a block the system heap gave as addressable.
     if (prev_node != NULL && !preburst_pool_is_poisoned(prev_node)) {
         preburst_pool_poison(prev_node, sizeof(heap_node));
         for (node = prev_node->next; node != NULL; node = node->next) {
-            preburst_pool_poison(node, node->remaining_size);
+            preburst_pool_poison(node, node->remaining_size * PREBURST_POOL_SCALE);
         }
     }
 #endif
@@ -46,7 +61,7 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
                 prev_node->next = node->next;
             } else {
                 const u8 *next_u8 = (u8 *)&node->next;
-                tmp = (heap_node *)&next_u8[node_size];
+                tmp = (heap_node *)&next_u8[node_bytes];
 
                 tmp->next = node->next;
                 tmp->remaining_size = node->remaining_size - node_size;
@@ -54,13 +69,14 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
                 node->remaining_size = node_size;
                 prev_node->next = tmp;
             }
+            sl_mem_console_size_done();
 #ifdef PREBURST_POOL_MARKS
-            preburst_pool_unpoison(node + 1, node_size - sizeof(heap_node));
+            preburst_pool_unpoison(node + 1, node_bytes - sizeof(heap_node));
 #endif
-            memset(node + 1, 0, node_size - sizeof(heap_node));
+            memset(node + 1, 0, node_bytes - sizeof(heap_node));
             preburst_distance_block(node + 1, size);
 #ifdef PREBURST_POOL_MARKS
-            preburst_pool_poison((u8 *)(node + 1) + size, node_size - sizeof(heap_node) - size);
+            preburst_pool_poison((u8 *)(node + 1) + size, node_bytes - sizeof(heap_node) - size);
 #endif
             return node + 1;
         }

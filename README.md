@@ -358,11 +358,13 @@ The decompilation is never edited. Every change the port makes is one of these:
 - on a 64-bit host, the integers that hold addresses and their casts, widened by sonarlib's `host64` pass as the
   build runs;
 - the raw offsets at a field, and the allocations and counts of bytes by the console's size, named by sonarlib's
-  `layout` pass as the build runs.
+  `layout` pass as the build runs, which also says the console's size of each record the game's pools take, so a
+  pool fills where the console's did.
 
 Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call sonarlib's
 systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
-of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order. See
+of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order;
+the `layout` pass's one call, the console's size said before a pool's allocation, is its own edit (`sonar/mem.h`). See
 [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
