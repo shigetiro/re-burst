@@ -425,21 +425,22 @@ class ShownBreakpoint(gdb.Breakpoint):
 
 
 class LabelBreakpoint(gdb.Breakpoint):
-    """With RECORD_CASTS: logs the number a hit or a heal shows over a chara (draw_hp_label's value: Resta's whole
-    heal, before the HP is capped at its most). Read at the function's first instruction from the x86-64 argument
-    registers (chara in rdi, value in cx): past the prologue the optimised build no longer names them."""
+    """With RECORD_CASTS: logs each small number drawn over a chara, where the game makes it
+    (create_font_small_task_default_color, which draw_hp_label and show_tp_font call for a chara that is not the local
+    player; the port inlines both, so a breakpoint on them never stops): its text ("HP", "TP"), value and colour. Read
+    at the function's first instruction from the x86-64 argument registers (color esi, str r8, value r9d): past the
+    prologue the optimised build no longer names them."""
 
     def __init__(self, driver):
-        super().__init__("*draw_hp_label", internal=True)
+        super().__init__("*create_font_small_task_default_color", internal=True)
         self.silent = True
         self.driver = driver
 
     def stop(self):
         try:
-            me = ev("(TObjChara*)$rdi")
-            value = int(ev("(short)$cx"))
-            self.driver.say("LABEL retrace %d to %s id %#x value %d" %
-                            (retrace_now(), me["m_name"].string(), int(me["entity_id"]), value))
+            self.driver.say("LABEL retrace %d text %s value %d color %#x" %
+                            (retrace_now(), ev("(const char*)$r8").string(), int(ev("(int)$r9d")),
+                             int(ev("$esi")) & 0xFFFFFFFF))
         except gdb.error as error:
             self.driver.say("LABEL retrace %d FAILED %s" % (retrace_now(), error))
         return False
