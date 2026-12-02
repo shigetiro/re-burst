@@ -666,6 +666,19 @@
       "unit": "psov3/pso/effect/TEF_LensFlare"
     },
     {
+      "address": ".text:0x800812D0",
+      "begin": 2235,
+      "blob": "9bdf542c972b128cabfeefc4f11b9b7c987a7d9b",
+      "end": 9175,
+      "file": "override/TEF_LensFlare_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEF_LensFlare.cpp",
+      "symbol": "render__13TEF_LensFlareFv",
+      "text_sha256": "8eba28422a562fc472691632259b5275a1890dbd44d5054b0a1031a396dc66e4",
+      "unit": "psov3/pso/effect/TEF_LensFlare"
+    },
+    {
       "address": ".text:0x802A8A94",
       "begin": 9734,
       "blob": "a9e21509bbd24442bdf67af5226d54a848731d98",
@@ -702,6 +715,19 @@
       "source": "src/pso/effect/TEffStarLight2D.cpp",
       "symbol": "draw_segment__15TEffStarLight2DFP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexP15ColorLineVertexl",
       "text_sha256": "d0a08ad14a634607b222d6a105dd5d3fb6a20da6f016f1952bb3b325d5c33b5b",
+      "unit": "psov3/pso/effect/TEffStarLight2D"
+    },
+    {
+      "address": ".text:0x800850CC",
+      "begin": 5375,
+      "blob": "7fb88f367fe1d2ce757f826854185c45287deabc",
+      "end": 6030,
+      "file": "override/TEffStarLight2D_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/TEffStarLight2D.cpp",
+      "symbol": "render__15TEffStarLight2DFv",
+      "text_sha256": "b964bb2d8b54477bc363a4dd19894b7be8502eb5f15974e7e1cd7c3673bfca79",
       "unit": "psov3/pso/effect/TEffStarLight2D"
     },
     {
@@ -898,6 +924,19 @@
       "symbol": "read_file_header__9TLanguageFPUcP13GvmFileHeader",
       "text_sha256": "fac4681fffae3974f893b89dc125e4a28469e9028ecc2238301cbbfd8397da75",
       "unit": "psov3/pso/render/psoLoadTexture"
+    },
+    {
+      "address": ".text:0x800859EC",
+      "begin": 2627,
+      "blob": "c52f38ba6c8a34d751ec288712138f3a3f645bea",
+      "end": 4917,
+      "file": "override/TLightGlare_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/LightGlare.cpp",
+      "symbol": "render__11TLightGlareFv",
+      "text_sha256": "f30a4f75fb9c097a11f494d99368bf342ae0ccde4f2e8a32af8ae4e37a39c272",
+      "unit": "psov3/pso/effect/particle/LightGlare"
     },
     {
       "address": ".text:0x801F40E8",
@@ -1652,6 +1691,19 @@
       "symbol": "render_shadows_for_each_node__7TObjectFv",
       "text_sha256": "664a4f550a7f4dac031fd639925c6b386fae1b4633cf9ce292bd9de93b548359",
       "unit": "psov3/pso/system/task/TObject"
+    },
+    {
+      "address": ".text:0x80085EE4",
+      "begin": 6463,
+      "blob": "4c3a1283072ad95679736409f9e676889b60bbe0",
+      "end": 9052,
+      "file": "override/TParticleBallistic_draw_sprite_quad.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TParticle.cpp",
+      "symbol": "draw_sprite_quad__18TParticleBallisticFl",
+      "text_sha256": "8046cdba6c951ea089ccec92d98c564d8e965008eaf37a5c24ca9661e8ed7ebe",
+      "unit": "psov3/pso/effect/particle/TParticle"
     },
     {
       "address": ".text:0x80086248",

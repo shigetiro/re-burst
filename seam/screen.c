@@ -363,7 +363,11 @@ void preburst_draw_anchor_by_first_draw(void) {
     by_first_draw = 1;
 }
 
-void preburst_draw_kind(int32_t kind) { state.kind = (uint8_t)kind; }
+int32_t preburst_draw_kind(int32_t kind) {
+    const int32_t was = state.kind;
+    state.kind = (uint8_t)kind;
+    return was;
+}
 
 // Whether the windows' rows are dropped: while they are held, at a UI scale above the game's size, where what stands at
 // a corner grows (sonarlib's docs/rendering.md, The game's 2D and the UI scale). At or below it a corner is drawn at

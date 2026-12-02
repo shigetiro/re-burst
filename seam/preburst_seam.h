@@ -281,9 +281,11 @@ void preburst_draw_windows(int32_t on);
 // What the game draws until the next call is, for a display wider than the console's frame: an sl_ninja_screen_kind
 // (sonarlib's kits/ninja/screen.h), 0 for the game's 2D, the kit's automatic kind. PREBURST_KIND_EDGES for the game's
 // 2D whose content reaches the frame's left or right edge, a rule or a bar with no artwork, which then reaches the
-// display's; PREBURST_KIND_OVER_SCENE for what is drawn over the 3D at the places the game projected it, the particles'
-// sprites. The overrides of the functions that draw them set it around their draws and 0 after.
-void preburst_draw_kind(int32_t kind);
+// display's; PREBURST_KIND_OVER_SCENE for what is drawn over the 3D at the places the game projected it, the effects
+// the game draws in its 2D: the particles' sprites, glares, lens flares. The overrides of the functions that draw them
+// set it around their draws and 0 after, or the kind it returns, the one it replaces, where the draw may run inside
+// another's mark.
+int32_t preburst_draw_kind(int32_t kind);
 // Draws the windows of root, a viewport's window root (get_viewport_window_root), as TObject::render_nodes draws them,
 // each anchored with the windows its rectangle touches (seam/windows.cpp): the in-game menus and the HUD by one rule,
 // in the play session (is_game_scene_phase); in any other phase, as the character maker's, centered as the game draws
