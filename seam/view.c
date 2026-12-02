@@ -92,17 +92,16 @@ static int whole_scene(const sl_view_desc* d) {
 }
 
 // The anchor of a view of the whole screen. A view drawn in a window's or the radar's rectangle is tied to it
-// (preburst_draw_tie, sl_view_tie_to_rect): the radar's map keeps to its box's corner at the HUD's scale. A tile of the
-// split screen stretches, and so does the scene the in-game menu has moved to its side (whole_scene, while
-// preburst_windows_scene_moved), whose backdrop stretches with it (TWindowCtrlScreen's override). Any other view takes
-// sl_view_default_anchor's.
+// (preburst_draw_tie, sl_view_tie_to_rect) with the anchor the rectangle's 2D took: the radar's map keeps to its box's
+// corner at the HUD's scale, and a view in a block of windows to the block's. A tile of the split screen stretches,
+// and so does the scene the in-game menu has moved to its side (whole_scene, while preburst_windows_scene_moved),
+// whose backdrop stretches with it (TWindowCtrlScreen's override). Any other view takes sl_view_default_anchor's.
 static void anchor_view(sl_view_desc* d) {
     float rect[4];
-    int held = 0;
-    if (preburst_draw_tie(rect, &held)) {
+    uint32_t anchor = 0;
+    if (preburst_draw_tie(rect, &anchor)) {
         sl_view_tie_to_rect(d, rect[0], rect[1], rect[2], rect[3], frame_width, frame_height);
-        if (held)
-            d->anchor = (sl_anchor)((uint32_t)d->anchor & ~(uint32_t)(SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM));
+        d->anchor = (sl_anchor)anchor;
         return;
     }
     const int moved = whole_scene(d) && preburst_windows_scene_moved();

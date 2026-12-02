@@ -28,9 +28,10 @@ void preburst_screen_frame_end(void);
 // The draws' state the game set last (preburst_draw_*), which the scene's view reads. The game's thread.
 const sl_ninja_screen_state* preburst_screen_state(void);
 // The rectangle of the game's 2D the 3D drawn now belongs to: 1, with rect its x, y, width and height on the console's
-// frame and *held preburst_draw_anchor_hold's, from a preburst_draw_anchor_window to the next preburst_draw_anchor; 0
-// otherwise. The game's thread.
-int preburst_draw_tie(float rect[4], int* held);
+// frame and *anchor the sl_anchor its 2D took, its rows dropped where they are (preburst_draw_anchor_hold), from a
+// preburst_draw_anchor_window or preburst_draw_anchor_block to the next preburst_draw_anchor; 0 otherwise. The game's
+// thread.
+int preburst_draw_tie(float rect[4], uint32_t* anchor);
 // Closes the screen's open run, recording it into the open frame, so that what the frame records next comes after it
 // (sl_ninja_screen_flush). The game's thread.
 void preburst_screen_flush(void);
@@ -165,6 +166,9 @@ void preburst_models_release_shapes(void);
 // (seam/objects.cpp, preburst_object_begin): core's of the object and the key, or of the key alone outside every
 // object, with a count of that pair's draws in the frame (sl_owner_id); 0 with no frame open. The game's thread.
 uint64_t preburst_object_draw_id(uint64_t key);
+// The innermost object open (preburst_object_begin) as its place, the same in every run; 0 outside every object and
+// deeper than the objects kept. The game's thread.
+uint64_t preburst_object_open(void);
 // Begins in `frame`, which has just opened, the objects open (preburst_object_begin) as core's owners, and ends them
 // before it is submitted, to begin them again in the next. The game's thread.
 void preburst_object_frame_begin(sl_frame* frame);

@@ -402,13 +402,14 @@ if(TARGET sl-capture)
     # The game's windows and the radar at the display's edges (seam/windows.cpp, TRaderMapCore::render's override):
     # Forest 1 at 21:9, the player's status, anchored LEFT and TOP, at the frame's left edge as it is at 4:3, not moved
     # by the 240 columns a centered draw is, and the radar's map, its view tied to the radar's box, and the action
-    # palette at the right edge, RIGHT and TOP and RIGHT and BOTTOM; then the main menu opened with Start
-    # (tests/hud_menu_input.txt, after tests/forest_input.txt's presses), its column with the status at the left edge
-    # and its status display and clock at the right, a block of windows each. Each run is a few seconds past the boot's
-    # walk to the forest. Both runs hide the scene's 3D, every class but the HUD's (sonar.video.hidden_classes): behind
-    # the windows the wider frame shows more of the scene than the 4:3 one, so the reference is a 4:3 run with the same
-    # setting. The two regions are the frame's left and right columns, each anchored to its edge: in each scene each
-    # holds the windows' or the radar's draws.
+    # palette at the right edge, RIGHT and TOP and RIGHT and BOTTOM; then the flash of the palette's entry A presses,
+    # which the game's window layer draws outside the windows and which keeps to the palette; then the main menu opened
+    # with Start (tests/hud_menu_input.txt, after tests/forest_input.txt's presses), its column with the status at the
+    # left edge and its status display and clock at the right, a block of windows each. Each run is a few seconds past
+    # the boot's walk to the forest. Both runs hide the scene's 3D, every class but the HUD's
+    # (sonar.video.hidden_classes): behind the windows the wider frame shows more of the scene than the 4:3 one, so the
+    # reference is a 4:3 run with the same setting. The two regions are the frame's left and right columns, each
+    # anchored to its edge: in each scene each holds the windows' or the radar's draws.
     set(hud_alone "sonar.video.hidden_classes=world,character,sky,water,effect,blob_shadow")
     set(hud_presses "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt$<SEMICOLON>")
     string(APPEND hud_presses "${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_menu_input.txt")
@@ -426,7 +427,7 @@ if(TARGET sl-capture)
         add_test(NAME ${name}
                  COMMAND "${CMAKE_COMMAND}" -DNAME=${name} "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                          "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}"
-                         -DTICKS=9400 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_corners.scenes"
+                         -DTICKS=9500 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_corners.scenes"
                          "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_${aspect}"
                          "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" "-DSETTINGS=${hud_alone}" ${compare}
                          -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")

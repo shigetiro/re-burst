@@ -1,5 +1,8 @@
-# Start in Forest 1 after tests/forest_input.txt's walk to it, whose last step is at retrace 17208, which opens the
-# main menu (TWindowCtrlPlayer): preburst_hud_corners runs these presses after forest_input.txt's, joined by
-# tests/goldens_test.cmake, as a device script (sonar/dev/input_script.h). A frame is two retraces.
-18500 0 press start
-18508 0 release start
+# A, then Start, in Forest 1 after tests/forest_input.txt's walk to it, whose last step is at retrace 17208: A on the
+# action palette's first entry, the attack, whose press flashes its entry (TWindowCtrlPlayer), and Start, which opens
+# the main menu. preburst_hud_corners runs these presses after forest_input.txt's, joined by tests/goldens_test.cmake,
+# as a device script (sonar/dev/input_script.h). A frame is two retraces.
+18500 0 press south
+18506 0 release south
+18700 0 press start
+18708 0 release start

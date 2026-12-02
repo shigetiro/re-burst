@@ -1,13 +1,13 @@
 // sonar-override: psov3 .text:0x8024CA5C seam
 // The windows of each viewport, every one the game opens in play, the HUD's and the in-game menus': the game's lines,
 // its viewport's windows drawn by the one rule of seam/windows.cpp (preburst_windows_render), so on a display of
-// another shape than the console's frame each block of touching windows keeps to the edge or corner it rests at and
-// a menu moves as one. While the menu's backdrop is up (WindowControlState's backdrop_alpha, the frame the scene is
-// moved inside) the windows are drawn at the console's size, as the menu fills the frame's height, and the backdrop's
-// strips, which reach from the frame's edges to the moved scene, are anchored SL_ANCHOR_STRETCH (seam/screen.c), as
-// the moved scene's view is (seam/view.c), so the two meet on any display. The title's windows, in the main window
-// root TWindowCtrlMain renders, stay centered, as do a viewport's outside the play session (the character maker's).
-// Nothing retires it: it is the windows' seam.
+// another shape than the console's frame each block of touching windows keeps to the edge or corner it rests at and a
+// menu moves as one. While the menu's backdrop is up (WindowControlState's backdrop_alpha, the frame the scene is moved
+// inside) the windows grow no larger than the console's size, as the menu fills the frame's height, and the backdrop's
+// strips, which reach from the frame's edges to the moved scene, are anchored SL_ANCHOR_STRETCH (seam/screen.c), as the
+// moved scene's view is (seam/view.c), so the two meet on any display. The title's windows, in the main window root
+// TWindowCtrlMain renders, stay centered, as do a viewport's outside the play session (the character maker's). Nothing
+// retires it: it is the windows' seam.
 #include "preburst_seam.h"
 
 void TWindowCtrlScreen::render() {

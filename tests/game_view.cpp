@@ -484,8 +484,11 @@ extern WindowDescriptor party_status_window_params;
 // viewport and scissor as the game set them; the scene moved to the side of the in-game menu, a perspective view of
 // the frame's size whose scissor holds it, stretches as the whole scene does while the menu's view rectangle is set
 // (TWindowCtrlMain::set_left) in the play session, and the same view without it, as the character maker's preview,
-// takes the default anchor, centered. A scene's view is opened when the state its draws were drawn in changes, so the
-// scissor set again closes the moved scene's before the rectangle is cleared.
+// takes the default anchor, centered. A block of windows, the player's status and the item pack's menu under it as they
+// rest in Forest 1, reaching past the frame's upper third, its middle in the middle row, keeps to the top left, where
+// its first window rests, and so does a view drawn in it (preburst_draw_anchor_block). A scene's view is opened when
+// the state its draws were drawn in changes, so the scissor set again closes the moved scene's before the rectangle is
+// cleared.
 int preburst_check_view_hud_anchors() {
     if (!start(21, 9))
         return 1;
@@ -510,6 +513,13 @@ int preburst_check_view_hud_anchors() {
     preburst_draw_scissor(480, 64, 128, 128);
     draw_3d();
     preburst_draw_anchor(0);
+    const float block_at[2] = {28.0f, 37.0f}, block_size[2] = {338.0f, 250.0f}, status_size[2] = {338.0f, 76.0f};
+    preburst_draw_anchor_block(block_at, block_size, block_at, status_size);
+    draw_2d();
+    perspective();
+    preburst_draw_scissor(40, 120, 160, 120);
+    draw_3d();
+    preburst_draw_anchor(0);
     preburst_draw_viewport(80.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
     preburst_draw_scissor(80, 0, 640, 480);
     const int32_t phase = main_phase_state.cur;
@@ -531,17 +541,18 @@ int preburst_check_view_hud_anchors() {
     }
     const int left_top = SL_ANCHOR_LEFT | SL_ANCHOR_TOP, right_bottom = SL_ANCHOR_RIGHT | SL_ANCHOR_BOTTOM;
     const int center = SL_ANCHOR_CENTER;
-    CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, center, left_top, center}));
-    CHECK(scenes.size() == 3);
-    if (scenes.size() == 3) {
+    CHECK((anchors == std::vector<int>{left_top, right_bottom, left_top, center, left_top, center, left_top}));
+    CHECK(scenes.size() == 4);
+    if (scenes.size() == 4) {
         CHECK(is_2d(scenes[0]) && scenes[0].anchor == (SL_ANCHOR_RIGHT | SL_ANCHOR_TOP));
         CHECK(same_rect(scenes[0].viewport, 224.0f, -112.0f, 640.0f, 480.0f));
         CHECK(same_rect(scenes[0].scissor, 480, 64, 128, 128));
-        CHECK(!is_2d(scenes[1]) && scenes[1].anchor == SL_ANCHOR_STRETCH);
-        CHECK(!is_2d(scenes[2]) && scenes[2].anchor == SL_ANCHOR_CENTER);
+        CHECK(is_2d(scenes[1]) && scenes[1].anchor == left_top);
+        CHECK(!is_2d(scenes[2]) && scenes[2].anchor == SL_ANCHOR_STRETCH);
+        CHECK(!is_2d(scenes[3]) && scenes[3].anchor == SL_ANCHOR_CENTER);
     }
     preburst_screen_counts counts{};
     preburst_screen_get_counts(&counts);
-    CHECK(counts.left == 3 && counts.right == 1 && counts.draws == 6);
+    CHECK(counts.left == 4 && counts.right == 1 && counts.draws == 7);
     return finish("view_hud_anchors");
 }

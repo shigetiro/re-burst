@@ -175,8 +175,8 @@ The soak is not part of `test` or the gate.
   4:3 run's within a small threshold and the added columns one color; the menus with the UI scale at 150 the 4:3 run's
   byte for byte, as the centered menus are held at 100, and with smooth text on the same on two runs and differing from
   the 4:3 run; and in the forest at a 21:9 window, the status window at its left edge and the radar and the action
-  palette at its right, and then the main menu's windows at the same edges, each the 4:3 run's within a small
-  threshold;
+  palette at its right, the flash of a pressed palette entry on that entry, and then the main menu's windows at the
+  same edges, each the 4:3 run's within a small threshold;
 - the scene's views, from the game's own camera, viewport and split screen functions: the clear and the 3D stretched
   across a wide window, the 3D before the 2D drawn after it, the HUD's windows anchored to their corners, and the
   radar's map in its window's corner;

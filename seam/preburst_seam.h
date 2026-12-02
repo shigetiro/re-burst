@@ -256,19 +256,28 @@ void preburst_draw_swap_mode(int32_t ras_table, int32_t texture_table);
 // after. It ends a window's tie (preburst_draw_anchor_window).
 void preburst_draw_anchor(int32_t anchor);
 // Sets the anchor nearest a rectangle placed at position, of size, on the console's 640 x 480 frame
-// (sl_anchor_of_rect), a window's or the radar's: what is drawn in a corner keeps to the display's corner. The game's
-// windows (preburst_windows_render) pass where their block rests, so a window sliding in keeps one anchor; the radar's
-// render passes its box. Until the next preburst_draw_anchor, the views of the 3D drawn meanwhile are tied to the
-// rectangle (seam/view.c, sonarlib's sl_view_tie_to_rect), so a radar's map is placed and scaled with its box.
+// (sl_anchor_of_rect), the radar's box: what is drawn in a corner keeps to the display's corner. Until the next
+// preburst_draw_anchor, the views of the 3D drawn meanwhile are tied to the rectangle (seam/view.c, sonarlib's
+// sl_view_tie_to_rect), so a radar's map is placed and scaled with its box.
 void preburst_draw_anchor_window(const float position[2], const float size[2]);
+// As preburst_draw_anchor_window for a block of windows (preburst_windows_render): the rectangle, position and size, is
+// where the block rests, and the anchor is the one nearest the rectangle of by_position and by_size, where its first
+// window rests, so a window sliding in keeps one anchor and the windows that join a block keep it where it is.
+void preburst_draw_anchor_block(const float position[2], const float size[2], const float by_position[2],
+                                const float by_size[2]);
 // For a window that gives no rectangle, a callback's that draws where its callback places it: its draws until the next
 // preburst_draw_anchor are anchored by the first one's rectangle on the frame, as preburst_draw_anchor_window would
 // anchor that rectangle; until that draw, centered.
 void preburst_draw_anchor_by_first_draw(void);
-// 1 while the in-game menu's backdrop is up: the windows anchored meanwhile keep to their column's edge in the middle
-// row, so they are drawn at the console's size whatever sonar.video.ui_scale is, as a menu that fills the frame's
-// height has no room to grow (sonarlib's docs/rendering.md, The game's 2D and the UI scale); 0 after.
+// 1 while the in-game menu's backdrop is up: the windows anchored meanwhile do not grow past the console's size, as a
+// menu that fills the frame's height has no room to grow (sonarlib's docs/rendering.md, The game's 2D and the UI
+// scale): with sonar.video.ui_scale above 100 they keep to their column's edge in the middle row, at the console's
+// size; at or below 100, where nothing grows, they keep their anchors, so no window moves as the menu opens. 0 after.
 void preburst_draw_anchor_hold(int32_t held);
+// 1 while the windows of a root draw (preburst_windows_render), each anchored by its block; 0 after. In the windows'
+// layer (preburst_windows_layer) the blocks anchored meanwhile are those that what the layer draws outside the windows
+// is placed by.
+void preburst_draw_windows(int32_t on);
 // What the game draws until the next call is, for a display wider than the console's frame: an sl_ninja_screen_kind
 // (sonarlib's kits/ninja/screen.h), 0 for the game's 2D, the kit's automatic kind. PREBURST_KIND_EDGES for the game's
 // 2D whose content reaches the frame's left or right edge, a rule or a bar with no artwork, which then reaches the
@@ -280,6 +289,12 @@ void preburst_draw_kind(int32_t kind);
 // in the play session (is_game_scene_phase); in any other phase, as the character maker's, centered as the game draws
 // them. held is preburst_draw_anchor_hold's, for the menu's backdrop. TWindowCtrlScreen's render calls it.
 void preburst_windows_render(void* root, int32_t held);
+// 1 while the game draws its window layer, the windows and what it draws for them, 0 after: TMainTask's render_ui marks
+// it. What an object of the layer draws outside the windows (preburst_windows_render) of the game's 2D, centered and
+// tied to no window, as a palette button's press flash, which the game places from the palette's place on the
+// console's frame, takes the anchor of the block of windows its first such draw lands in, so on a display of another
+// shape it stays on the element it belongs to, at the element's UI scale; one that lands in none stays centered.
+void preburst_windows_layer(int32_t on);
 // 1 while the in-game menu has moved the scene to its side, its view rectangle set in the play session
 // (seam/windows.cpp): the scene's view stretches as the menu's backdrop does (seam/view.c). 0 for every other scene,
 // the character maker's among them.

@@ -3,9 +3,18 @@
 // in-game menus' alike, anchored for a display wider or taller than the console's frame by where it rests on that
 // frame, together with the windows it touches. The game opens a menu as sibling windows of its viewport's root, none a
 // child of another (a window's own children, which it has none of, would draw under its anchor), so the windows whose
-// rectangles touch, or stand within a few pixels of each other, are one block: they take the anchor of their union
-// (preburst_draw_anchor_window, sonarlib's sl_anchor_of_rect), and a menu and its sub-windows move as one. A block in a
-// corner keeps to the display's corner and grows with sonar.video.ui_scale; one across the middle centers.
+// rectangles touch, or stand within a few pixels of each other, are one block, and a menu and its sub-windows move as
+// one. A block keeps to where its first window rests (preburst_draw_anchor_block, sonarlib's sl_anchor_of_rect), the
+// one the game opened first, as a root keeps its windows in the order they were added (TObject's add_parent): a menu
+// opened against the HUD's status, and a sub-menu opened on the menu, join the block where it is, and no window moves
+// as they open, however far they reach. A block in a corner keeps to the display's corner and grows with
+// sonar.video.ui_scale; one across the middle centers. While the in-game menu's backdrop is up no window grows past the
+// console's size: above 100 the blocks keep to their column's edge in the middle row; at or below 100 nothing changes,
+// so no window moves as the menu opens.
+//
+// What the windows' layer draws outside the windows, as a palette button's press flash, which the game places from the
+// palette's place on the console's frame, takes the anchor of the block it lands on (seam/screen.c,
+// preburst_windows_layer), so it stays on its element on any display.
 //
 // The rule is the play session's (is_game_scene_phase: the offline game, and online the lobby and its games), where the
 // HUD is. In every other phase, the title's, the character maker's and the endings', the windows of a viewport's root,
@@ -88,7 +97,17 @@ extern "C" void preburst_windows_render(void* root_object, int32_t held) {
                 group[find(group, other)] = find(group, count);
         count++;
     }
-    // Each block's union, held at its root.
+    // Each block's first window, the one the game opened first, and where it rests; then each block's union, held at
+    // its root.
+    Box own[most];
+    int first[most];
+    for (int i = 0; i < count; ++i) {
+        own[i] = placed[i] ? boxes[i] : Box{};
+        first[i] = -1;
+    }
+    for (int i = 0; i < count; ++i)
+        if (placed[i] && first[find(group, i)] < 0)
+            first[find(group, i)] = i;
     for (int i = 0; i < count; ++i) {
         if (!placed[i])
             continue;
@@ -101,17 +120,21 @@ extern "C" void preburst_windows_render(void* root_object, int32_t held) {
         }
     }
     preburst_draw_anchor_hold(held);
+    preburst_draw_windows(1);
     int index = 0;
     for (TObject* child = root->m_down; child != nullptr; child = child->m_next) {
         if (child->m_flags & DISALLOW_RENDER)
             continue;
         const TWindowBase* w = static_cast<TWindowBase*>(child);
-        Box own{};
-        if (index < most ? placed[index] != 0 : rest(w, &own) != 0) {
-            const Box& block = index < most ? boxes[find(group, index)] : own;
+        Box alone{};
+        if (index < most ? placed[index] != 0 : rest(w, &alone) != 0) {
+            const Box& block = index < most ? boxes[find(group, index)] : alone;
+            const Box& by = index < most ? own[first[find(group, index)]] : alone;
             const float position[2] = {block.x0, block.y0};
             const float size[2] = {block.x1 - block.x0, block.y1 - block.y0};
-            preburst_draw_anchor_window(position, size);
+            const float by_position[2] = {by.x0, by.y0};
+            const float by_size[2] = {by.x1 - by.x0, by.y1 - by.y0};
+            preburst_draw_anchor_block(position, size, by_position, by_size);
         } else if (balloon(w)) {
             preburst_draw_anchor(0);
         } else {
@@ -122,6 +145,7 @@ extern "C" void preburst_windows_render(void* root_object, int32_t held) {
         child->render_nodes();
         preburst_draw_anchor(0);
     }
+    preburst_draw_windows(0);
     preburst_draw_anchor_hold(0);
 }
 

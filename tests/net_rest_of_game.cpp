@@ -2,9 +2,9 @@
 // the decompilation's headers. Frames, drawing and the pad do nothing; the adapter is there and the set-up is DHCP's;
 // the pieces that are the network's own but sit in other units (TTcpSocket's constructor in packet_classes.cpp,
 // bswap_32 in ScreenSpriteDraw.cpp with the port's override, TObject's flag helpers) have those units' bodies, and the
-// models' seam, which the heap's free calls, the screen's kind, which the particles' draw marks, and the objects' seam,
-// which TObject's walks and destructor call, do nothing; the draw distance's seam, which the heap and the walks call,
-// draws as the game draws.
+// models' seam, which the heap's free calls, the screen's kind, which the particles' draw marks, its windows' layer,
+// which the windows' walk marks, and the objects' seam, which TObject's walks and destructor call, do nothing; the draw
+// distance's seam, which the heap and the walks call, draws as the game draws.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "pso/network/NetworkInfoEntry.h"
@@ -106,8 +106,10 @@ extern "C" void preburst_distance_drawn(const void*, const void* member, void* o
 }
 
 // The screen's seam (seam/screen.c), whose kind TMainTask::render_particle_effects marks around the particles' draw
-// (override/TMainTask_render_particle_effects.cpp): the network draws nothing, so there is no kind to hold.
+// (override/TMainTask_render_particle_effects.cpp), and whose windows' layer TMainTask::render_ui marks around the
+// windows' walk (override/TMainTask_render_ui.cpp): the network draws nothing, so there is no kind or layer to hold.
 extern "C" void preburst_draw_kind(int32_t) {}
+extern "C" void preburst_windows_layer(int32_t) {}
 
 // The objects' seam (seam/objects.cpp), which TObject's walks and destructor tell of each object's draws and end
 // (override/TObject_render_nodes.cpp, override/TObject__TObject.cpp): the network draws nothing, so no id is made.

@@ -991,6 +991,19 @@
       "unit": "psov3/pso/system/task/TObject"
     },
     {
+      "address": ".text:0x80229A84",
+      "begin": 12244,
+      "blob": "570e3af7aad673130e5bcaaf987340dc8f7fab6b",
+      "end": 12696,
+      "file": "override/TMainTask_render_ui.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/task/TObject.cpp",
+      "symbol": "render_ui__9TMainTaskFv",
+      "text_sha256": "0e2bcd437c9b55bdfd9ae3a52ce662fc0a2c40db444f7c29e293827dbbe31913",
+      "unit": "psov3/pso/system/task/TObject"
+    },
+    {
       "address": ".text:0x80144910",
       "begin": 9999,
       "blob": "c590bb30b5350e26d76c41b65dbde03291b4744a",

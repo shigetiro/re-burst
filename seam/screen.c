@@ -15,6 +15,7 @@
 #include <sonar/fmt/gx/material.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/log.h>
+#include <sonar/settings.h>
 #include <sonar/sonar.h>
 
 #include <stddef.h>
@@ -328,11 +329,25 @@ void preburst_draw_swap_mode(int32_t ras_table, int32_t texture_table) {
 }
 
 // The rectangle of the game's 2D the draws are anchored by (preburst_draw_anchor_window), which the views opened
-// meanwhile are tied to (preburst_draw_tie); and whether the windows' rows are held (preburst_draw_anchor_hold).
+// meanwhile are tied to (preburst_draw_tie), with the anchor its draws took; and whether the windows' rows are held
+// (preburst_draw_anchor_hold).
 static float tie[4];
+static uint32_t tie_anchor;
 static int tied, rows_held;
 // A window that gives no rectangle is anchored by its first draw's (preburst_draw_anchor_by_first_draw).
 static int by_first_draw;
+
+// The windows' layer while it is drawn (preburst_windows_layer): the blocks its windows were anchored by so far, their
+// rectangles on the frame and anchors, while the windows draw (preburst_draw_windows); and the object of the layer
+// whose draws outside the windows were last placed, with the anchor its first draw took (layer_anchor_of).
+#define LAYER_BLOCKS 16
+static struct {
+    float rect[4];
+    uint32_t anchor;
+} layer_blocks[LAYER_BLOCKS];
+static int layer_open, windows_open, layer_block_count, layer_placed;
+static uint64_t layer_object;
+static uint8_t layer_anchor;
 
 // The anchor is a view's too: the 3D drawn before it changes was drawn under the last one, as the setters of the view's
 // state sync first.
@@ -350,28 +365,63 @@ void preburst_draw_anchor_by_first_draw(void) {
 
 void preburst_draw_kind(int32_t kind) { state.kind = (uint8_t)kind; }
 
+// Whether the windows' rows are dropped: while they are held, at a UI scale above the game's size, where what stands at
+// a corner grows (sonarlib's docs/rendering.md, The game's 2D and the UI scale). At or below it a corner is drawn at
+// the scale everything else is, so the rows stay and nothing moves as the menu opens.
+static int rows_dropped(void) {
+    static sl_setting ui_scale;
+    if (!rows_held)
+        return 0;
+    if (ui_scale.id == 0)
+        ui_scale = sl_settings_find("sonar.video.ui_scale");
+    return ui_scale.id != 0 && sl_settings_get_int(ui_scale) > 100;
+}
+
 void preburst_draw_anchor_window(const float position[2], const float size[2]) {
+    preburst_draw_anchor_block(position, size, position, size);
+}
+
+void preburst_draw_anchor_block(const float position[2], const float size[2], const float by_position[2],
+                                const float by_size[2]) {
     uint32_t anchor =
-        (uint32_t)sl_anchor_of_rect(position[0], position[1], size[0], size[1], frame_width, frame_height);
-    if (rows_held)
+        (uint32_t)sl_anchor_of_rect(by_position[0], by_position[1], by_size[0], by_size[1], frame_width, frame_height);
+    if (rows_dropped())
         anchor &= ~(uint32_t)(SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM);
     preburst_draw_anchor((int32_t)anchor);
     tie[0] = position[0];
     tie[1] = position[1];
     tie[2] = size[0];
     tie[3] = size[1];
+    tie_anchor = anchor;
     tied = 1;
+    if (!layer_open || !windows_open)
+        return;
+    for (int i = 0; i < layer_block_count; i++)
+        if (memcmp(layer_blocks[i].rect, tie, sizeof tie) == 0)
+            return;
+    if (layer_block_count < LAYER_BLOCKS) {
+        memcpy(layer_blocks[layer_block_count].rect, tie, sizeof tie);
+        layer_blocks[layer_block_count++].anchor = anchor;
+    }
 }
 
 void preburst_draw_anchor_hold(int32_t held) { rows_held = held != 0; }
 
-int preburst_draw_tie(float rect[4], int* held) {
+int preburst_draw_tie(float rect[4], uint32_t* anchor) {
     if (!tied)
         return 0;
     memcpy(rect, tie, sizeof tie);
-    *held = rows_held;
+    *anchor = tie_anchor;
     return 1;
 }
+
+void preburst_windows_layer(int32_t on) {
+    layer_open = on != 0;
+    layer_block_count = 0;
+    layer_placed = 0;
+}
+
+void preburst_draw_windows(int32_t on) { windows_open = on != 0; }
 
 const sl_ninja_screen_state* preburst_screen_state(void) { return &state; }
 
@@ -477,6 +527,34 @@ static int frame_rect(const sl_ninja_screen_vertex* v, uint32_t count, float pos
     return 1;
 }
 
+// The anchor of a draw of count vertices that an object of the windows' layer makes outside the windows, centered and
+// tied to no window: the anchor of the block the object's first such draw lands in, its rectangle's middle within the
+// block's, as a press's flash the game places from a palette's place on the console's frame lands on the palette; 0,
+// the middle's, for one that lands in none, or before any block. The block's rows are as its windows' are.
+static uint8_t layer_anchor_of(uint32_t count) {
+    if (!layer_open || windows_open || layer_block_count == 0 || state.anchor != 0 || tied || by_first_draw ||
+        state.kind != SL_NINJA_SCREEN_AUTOMATIC)
+        return 0;
+    const uint64_t object = preburst_object_open();
+    if (layer_placed && object == layer_object)
+        return layer_anchor;
+    float position[2], size[2];
+    layer_placed = 1;
+    layer_object = object;
+    layer_anchor = 0;
+    if (!frame_rect(vertices, count, position, size))
+        return 0;
+    const float x = position[0] + 0.5f * size[0], y = position[1] + 0.5f * size[1];
+    for (int i = 0; i < layer_block_count; i++) {
+        const float* r = layer_blocks[i].rect;
+        if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) {
+            layer_anchor = (uint8_t)layer_blocks[i].anchor;
+            break;
+        }
+    }
+    return layer_anchor;
+}
+
 void preburst_screen_end(void) {
     const uint32_t count = open_count;
     open_count = 0;
@@ -489,6 +567,7 @@ void preburst_screen_end(void) {
         if (frame_rect(vertices, count, position, size))
             preburst_draw_anchor_window(position, size);
     }
+    const uint8_t placed = layer_anchor_of(count);
     preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     if (!made()) {
         dropped++;
@@ -499,6 +578,9 @@ void preburst_screen_end(void) {
     // A copy of the frame the host did not make is not the console's texels: the draw is not drawn (seam/view.c).
     if (textured && !preburst_texture_held(0))
         return;
+    // A draw the windows' layer places by a block takes the block's anchor for itself; the state's stays the middle's.
+    const uint8_t kept = state.anchor;
+    state.anchor = placed != 0 ? placed : kept;
     const sl_result result = sl_ninja_screen_draw(screen, frame, &state, open_primitive, vertices, count);
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
@@ -510,6 +592,7 @@ void preburst_screen_end(void) {
         edges += state.kind == SL_NINJA_SCREEN_EDGES;
         over += state.kind == SL_NINJA_SCREEN_OVER_SCENE;
     }
+    state.anchor = kept;
 }
 
 sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint64_t id, uint32_t line_width,

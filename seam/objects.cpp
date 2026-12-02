@@ -71,3 +71,5 @@ extern "C" void preburst_object_frame_end(sl_frame* frame) {
 extern "C" void preburst_object_gone(const void* object) { (void)sl_owner_retire(place_of(object)); }
 
 extern "C" uint64_t preburst_object_draw_id(uint64_t key) { return sl_owner_id(preburst_frame_open(), key); }
+
+extern "C" uint64_t preburst_object_open(void) { return open_count ? open_place(open_count - 1) : 0; }
