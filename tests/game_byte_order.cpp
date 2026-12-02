@@ -1,7 +1,12 @@
 // The game's functions whose results hang on the console's CPU order, with the port's overrides, against what its
 // big-endian CPU gives (sonarlib's docs/porting.md, the Data row on a game's byte swaps): the swaps between
-// little-endian data and the CPU, a GVM header read through TLanguage, and the two ciphers over 32-bit words.
+// little-endian data and the CPU, a GVM header read through TLanguage, the two ciphers over 32-bit words, and the mags
+// the game's tables give new characters and challenge stages.
 #include "types.h"
+#include "pso/item/InventoryEntryCopy.h"
+#include "pso/item/MagStats.h"
+#include "pso/player/TPlyInventory.h"
+#include "pso/quest/challenge/ChallengeStageLoadouts.h"
 #include "pso/render/psoLoadTexture.h"
 #include "pso/system/SubtractiveRng.h"
 #include "pso/system/TLanguage.h"
@@ -11,6 +16,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 // psoLoadTexture.cpp's, which no header of the decompilation declares.
 extern u8* language_read_cursor;
@@ -83,6 +89,35 @@ void subtract_cipher() {
     CHECK(std::memcmp(buffer, plain, 16) == 0);
 }
 
+// The mag a new character of each class starts with, and each challenge stage's: their tables spell data2 by its
+// bytes, 0x28, 0, 0, 0x12, which the console reads as synchro 40 and colour 18 (TItemData::deserialize_mag), so the
+// port holds the console's word for them (include/pso/item/TItemData.h).
+void check_mag(const TPlyInventoryItem& item, int& mags) {
+    if (item.m_data.data1.data_u8[0] != 2)
+        return;
+    ++mags;
+    TItemData data = item.m_data;
+    MagStats mag;
+    data.deserialize_mag(&mag);
+    CHECK(data.data2.data_u32 == 0x28000012);
+    CHECK(mag.synchro == 40 && mag.iq == 0 && mag.photon_blast_flags == 0 && mag.color == 18);
+}
+
+void table_mags() {
+    int mags = 0;
+    for (s8 c = 0; c < 12; ++c)
+        for (int i = 0; i < 5; ++i)
+            check_mag(get_class_starting_inventory(c)[i], mags);
+    CHECK(mags == 12);
+    mags = 0;
+    for (const ChallengeStageStart* stages :
+         {force_stage_start_parameters, hunter_stage_start_parameters, ranger_stage_start_parameters})
+        for (int s = 0; s < 16; ++s)
+            for (s32 i = 0; stages[s].items != nullptr && i < stages[s].item_count; ++i)
+                check_mag(stages[s].items[i], mags);
+    CHECK(mags == 48);
+}
+
 } // namespace
 
 int preburst_check_byte_order() {
@@ -90,6 +125,7 @@ int preburst_check_byte_order() {
     gvm_header();
     xor_cipher();
     subtract_cipher();
+    table_mags();
     if (failures != 0)
         std::printf("preburst_byte_order: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

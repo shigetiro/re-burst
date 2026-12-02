@@ -1,0 +1,178 @@
+// sonar-shadow: portability
+// pso-decomp's pso/item/TItemData.h, with one change: data2's first member is TItemDataWordBytes, so a table that
+// spells data2 by its four bytes, as the starting inventories' and challenge stages' mags do ({ { 0x28, 0, 0, 0x12 } },
+// PlayerClassStats.cpp, Challenge*Loadouts.cpp), holds the console's word for them. pre:burst keeps data2 in the
+// host's order, its word the console's value (pso-decomp-puns-e8000a1d.md), and reads a mag's bytes from the word
+// by value (override/TItemData_deserialize_mag.cpp); the bytes in memory order made a new mag's synchro 18 and
+// colour 40 where the console's are 40 and 18. preburst_byte_order checks every table mag. A decompilation that
+// spells the tables by data2's word, u32 data_u32 its first member (pso-decomp-data2-tables-8369a016.md), would
+// retire it.
+#ifndef PSO_ITEM_TITEMDATA_H
+#define PSO_ITEM_TITEMDATA_H
+
+#include "types.h"
+#include "pso/item/item_pmt.h"
+
+struct ObjectSetData;
+struct AttackParams;
+struct ActorParamBlock;
+struct TObjPlayer;
+struct MagStats;
+
+// What an equipped item adds to its owner's stats; TItemData::apply_equip_effects
+// fills it and add_equip_stats hands each stat to TObjPlayer::add_<stat>.
+struct EquipStatBonus {
+    s16 atp;
+    s16 mst;
+    s16 evp;
+    s16 hp;
+    s16 dfp;
+    s16 ata;
+    s16 lck;
+    u8 pad_e[0x16];
+};
+
+// What an equipped item adds to its owner's HP and TP maxima
+// (add_actor_hp_bonus / add_actor_tp_bonus).
+struct EquipHpTpBonus {
+    s16 hp;
+    s16 tp;
+};
+
+// pre:burst: data2 as the item tables spell it, by its four bytes in the console's memory order, held as the
+// console's word (byte 0 its top byte), the order pre:burst keeps data2 in.
+struct TItemDataWordBytes {
+    u32 word;
+    TItemDataWordBytes() = default;
+    constexpr TItemDataWordBytes(u8 b0, u8 b1 = 0, u8 b2 = 0, u8 b3 = 0)
+        : word((u32)b0 << 24 | (u32)b1 << 16 | (u32)b2 << 8 | b3) {}
+};
+
+struct TItemData {
+    int isValidGroundDrop();
+    void init();
+    // Makes this item a meseta drop of `amount`.
+    void init_meseta(s32 amount);
+    void bswap();
+    s32 is_usable();
+    s32 lookup_item_def();
+    s32 is_wrapped();
+    s32 is_rare_item();
+    s32 is_custom_name_srank();
+    s32 is_frame();
+    s32 is_unit();
+    // Packs a mag's MagStats into its item data, and unpacks them.
+    void serialize_mag(const MagStats *mag);
+    void deserialize_mag(MagStats *mag);
+
+
+    union {
+        u8 data_u8[12];
+        s8 data_s8[12];
+        u8 data_u8_pair[6][2];
+        u16 data_u16[6];
+        s16 data_s16[6];
+        u32 data_u32[3];
+    } data1;
+    u32 id;
+    union {
+        TItemDataWordBytes data_bytes;
+        u8 data_u8[4];
+        u16 data_u16[2];
+        u32 data_u32;
+        s32 price;  // a shop stock item's price
+        s32 meseta; // a meseta item's amount
+    } data2;
+    // A letter's index in the alphabet (1 for 'a' or 'A'), 0 for anything else,
+    // and back to its capital.
+    s8 char_to_letter_index(s8 c);
+    s8 letter_index_to_char(s8 index);
+    void copy_from(TItemData *src);
+    // Empty in this build: an item received from the network is converted
+    // from the sender's version (0: DC v1, 2: v2 and later) and decoded, and
+    // one sent is encoded.
+    void convert_from_version(s32 version);
+    // 2 draws the item name in the window's alternate style; always 0 here.
+    s32 get_name_style();
+    void decode_from_network();
+    void encode_for_network();
+    // A weapon's highest grind (its WeaponParams::max_grind).
+    u8 get_max_grind();
+    void register_drop();
+    static void register_item_drop(TItemData *item);
+    s32 get_max_stack_size();
+    // A tool's stack count (data1 byte 5); 1 for an item that does not stack.
+    s32 get_stack_count();
+    void set_stack_count(u8 count);
+    void set_unit_modifier(s16 modifier);
+    // The item data's byte-swapped s16 at +6 (a unit's modifier).
+    static s16 get_unit_modifier(void *data);
+    // The byte-swapped s16s at +6 and +8 (an armor's or shield's DFP and EVP bonus).
+    static s16 get_dfp_bonus(void *data);
+    static s16 get_evp_bonus(void *data);
+    void set_evp_bonus(s16 evp_bonus);
+    void set_dfp_bonus(s16 dfp_bonus);
+    s16 get_technique_level();
+    s32 has_bonus_stats();
+    void bswap_fields();
+    f32 get_shield_set_multiplier(TObjPlayer *player);
+    f32 get_armor_set_multiplier(TObjPlayer *player);
+    f32 get_weapon_set_multiplier(TObjPlayer *player);
+    // Adds what this item gives `owner` (the local player for 0) when
+    // equipped; each item kind's part takes the same arguments.
+    void apply_equip_effects(TObjPlayer *owner, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                             EquipHpTpBonus *hp_tp);
+    void apply_custom_shield_bonus(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                                   EquipHpTpBonus *hp_tp);
+    void apply_bonuses(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                       EquipHpTpBonus *hp_tp);
+    void apply_unit_stat_bonus(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                               EquipHpTpBonus *hp_tp);
+    void add_shield_stat_contribution(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params,
+                                      EquipStatBonus *stats, EquipHpTpBonus *hp_tp);
+    void add_armor_stat_contribution(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params,
+                                     EquipStatBonus *stats, EquipHpTpBonus *hp_tp);
+    f32 calc_clock_bonus(TObjPlayer *player);
+    const char *calc_buy_price();
+    void format_item_name(char *buf);
+    int calc_display_grade();
+    s32 get_base_rarity();
+    s32 check_item_flags();
+    void clear_unidentified_flag();
+    static s32 is_item_usable(TObjPlayer *player, TItemData *item);
+    void set_present_color(s8 color);
+    s32 get_type_nibble();
+    void add_weapon_stat_bonuses(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                                 EquipHpTpBonus *hp_tp);
+    void set_wrapped();
+    void set_packed_value(u16 kill_count);
+    void unpack_from_item(ObjectSetData *set);
+    void pack_three_colors(u8 *in);
+    s32 calc_action_flags(s32 mask, TObjPlayer *player);
+    s32 calc_price();
+    // calc_price, or 0 without an item.
+    u16 get_packed_value();
+    void decode_packed_name_chars(s8 *out);
+    void add_mag_stat_bonuses(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, EquipStatBonus *stats,
+                              EquipHpTpBonus *hp_tp);
+    f32 get_set_bonus_multiplier(TObjPlayer *player);
+};
+
+// The ItemPMT record for an item's type bytes, NULL for none.
+void *lookup_item_pmt_record(u8 *item);
+void init_srank_weapon_item(TItemData *item_data, const char *name, u8 group);
+// The help text of an item: its description, with a unit's modifier or a tool's count filled in.
+const char *format_item_description(TItemData *item);
+// The inventory icon of an item: 1-3 by weapon class for a weapon, 0 otherwise.
+s32 get_item_icon_index(const TItemData *item);
+
+#include <stddef.h>
+LAYOUT_ASSERT(ItemDataSize, sizeof(TItemData) == 0x14);
+LAYOUT_ASSERT(ItemDataIDOffset, offsetof(TItemData, id) == 0xC);
+LAYOUT_ASSERT(ItemDataExtensionOffset, offsetof(TItemData, data2) == 0x10);
+
+// get_item_icon_index copies the table whole.
+struct ItemIconIndexTable { s32 w[19]; };
+
+
+#endif

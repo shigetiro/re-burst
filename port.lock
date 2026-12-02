@@ -36,6 +36,12 @@
       "original": "libs/dolphin/include/libc/math.h"
     },
     {
+      "base": "3e42b096b6f5e30d1b8fef8b94210ebdb15cb56b",
+      "file": "include/pso/item/TItemData.h",
+      "kind": "portability",
+      "original": "include/pso/item/TItemData.h"
+    },
+    {
       "base": "56429a490178dd6d0c213b796858c4060f982014",
       "file": "include/pso/item/TItemLoad.h",
       "kind": "portability",
