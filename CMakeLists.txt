@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 9db349ff47ddfa6e9f8e65de173e38260dc4a858
+    GIT_TAG 652b610446b3c3f3900d057520e510efe82948bb
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -462,6 +462,21 @@ if(TARGET sl-capture)
     endforeach()
     set_tests_properties(preburst_hud_status_4x3 PROPERTIES FIXTURES_SETUP preburst_hud_status_4x3)
     set_tests_properties(preburst_hud_status PROPERTIES FIXTURES_REQUIRED preburst_hud_status_4x3)
+    # The menus' size at a UI scale under the game's (seam/windows.cpp): at 21:9 and sonar.video.ui_scale 69, the main
+    # menu's help window at the left edge and its status display at the right, sized apart from the HUD, the 4:3 run's
+    # at the game's UI scale (preburst_hud_corners_4x3's menu scene): a menu never draws smaller than the console's.
+    # The regions are each window's inside, clear of its frame's edge.
+    add_test(NAME preburst_hud_menu_size
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_hud_menu_size "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+                     "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${hud_presses}" -DTICKS=9500
+                     "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/hud_status_open.scenes"
+                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/hud_menu_size" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                     "-DSETTINGS=${hud_alone}$<SEMICOLON>sonar.video.ui_scale=69" -DDISPLAY=1120x480 -DTHRESHOLD=8
+                     "-DREGIONS=help,24,318,192,128,left$<SEMICOLON>status,306,262,298,148,right"
+                     "-DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/hud_corners_4x3/run1"
+                     "-DSL_CAPTURE=$<TARGET_FILE:sl-capture>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+    set_tests_properties(preburst_hud_menu_size PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_hud_menu_size: skipped, "
+                         TIMEOUT 1800 FIXTURES_REQUIRED preburst_hud_4x3)
     # A class hidden (step 17f): Pioneer 2 with sonar.video.hidden_classes=character, the same on two runs, its picture
     # not the 4:3 run's, the player's status the 4:3 run's byte for byte, the 4:3 run's frame holding CHARACTER draws
     # the kit classed, by the import's class table, and the run's draws and classes the 4:3 run's: the CHARACTER draws

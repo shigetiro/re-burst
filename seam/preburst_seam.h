@@ -260,18 +260,13 @@ void preburst_draw_anchor(int32_t anchor);
 // preburst_draw_anchor, the views of the 3D drawn meanwhile are tied to the rectangle (seam/view.c, sonarlib's
 // sl_view_tie_to_rect), so a radar's map is placed and scaled with its box.
 void preburst_draw_anchor_window(const float position[2], const float size[2]);
-// As preburst_draw_anchor_window for a block of windows (preburst_windows_render): the rectangle, position and size, is
-// where the block rests, and the anchor is the one nearest the rectangle of by_position and by_size, where its first
-// window rests, so a window sliding in keeps one anchor and the windows that join a block keep it where it is.
-void preburst_draw_anchor_block(const float position[2], const float size[2], const float by_position[2],
-                                const float by_size[2]);
 // For a window that gives no rectangle, a callback's that draws where its callback places it: its draws until the next
-// preburst_draw_anchor are anchored by the first one's rectangle on the frame, as preburst_draw_anchor_window would
-// anchor that rectangle; until that draw, centered.
-void preburst_draw_anchor_by_first_draw(void);
-// 1 while the windows of a root draw (preburst_windows_render), each anchored by its block; 0 after. In the windows'
-// layer (preburst_windows_layer) the blocks anchored meanwhile are those that what the layer draws outside the windows
-// is placed by.
+// preburst_draw_anchor are anchored by the first one's rectangle on the frame, as preburst_draw_anchor_window anchors
+// that rectangle, at ui_scale, 0 for the display's rule (the scale sonarlib's sl_panel_layout gives such a window);
+// until that draw, centered.
+void preburst_draw_anchor_by_first_draw(uint32_t ui_scale);
+// 1 while the windows of a root draw (preburst_windows_render), each at its place; 0 after. What the windows' layer
+// (preburst_windows_layer) draws outside the windows is placed by the blocks laid out meanwhile.
 void preburst_draw_windows(int32_t on);
 // What the game draws until the next call is, for a display wider than the console's frame: an sl_ninja_screen_kind
 // (sonarlib's kits/ninja/screen.h), 0 for the game's 2D, the kit's automatic kind. PREBURST_KIND_EDGES for the game's
@@ -287,15 +282,17 @@ int32_t preburst_draw_kind(int32_t kind);
 // sl_ninja_screen_state's unordered); 0 after. The overrides that draw the particle tree set it around it.
 void preburst_draw_unordered(int32_t on);
 // Draws the windows of root, a viewport's window root (get_viewport_window_root), as TObject::render_nodes draws them,
-// each anchored with the windows its rectangle touches (seam/windows.cpp): the in-game menus and the HUD by one rule,
-// in the play session (is_game_scene_phase); in any other phase, as the character maker's, centered as the game draws
-// them. TWindowCtrlScreen's render calls it.
+// each at the place sonarlib's sl_panel_layout gives it (seam/windows.cpp), in the play session (is_game_scene_phase):
+// the HUD, the silent windows, at the display's UI scale, which never moves it when a menu opens; the in-game menus at
+// a scale of their own, never under the game's own 100 nor over 150, and clear of each other, the HUD and the
+// display's edges. At UI scale 100 both draw at one scale, joined as on the console. In any other phase, as the
+// character maker's, centered as the game draws them. TWindowCtrlScreen's render calls it.
 void preburst_windows_render(void* root);
 // Draws the in-game menu's backdrop of a viewport (draw_menu_backdrop_gradients), the strips around the scene the menu
 // moves to its side, stretched across the display, with its inner edges where the menu's windows beside them stand at
-// the corner's UI scale (seam/windows.cpp): the left edge at the game's left times sonar.video.ui_scale over 100 from
-// the display's left edge, the bottom edge at the game's distance from the frame's bottom times that scale. The game's
-// edges in any other phase than the play session's. TWindowCtrlScreen's render calls it.
+// the menu's scale (seam/windows.cpp): the left edge at the game's left times that scale over 100 from the display's
+// left edge, the bottom edge at the game's distance from the frame's bottom times that scale. The game's edges in any
+// other phase than the play session's. TWindowCtrlScreen's render calls it.
 void preburst_windows_backdrop(int32_t viewport_index);
 // 1 while the game draws its window layer, the windows and what it draws for them, 0 after: TMainTask's render_ui marks
 // it. What an object of the layer draws outside the windows (preburst_windows_render) of the game's 2D, centered and
@@ -309,6 +306,11 @@ void preburst_windows_layer(int32_t on);
 // backdrop's edges leave (preburst_windows_backdrop); 0, with shift untouched, for every other scene, the character
 // maker's among them.
 int32_t preburst_windows_scene_moved(float shift[2]);
+// 1 when the in-game menu's column joins the player's status above it into one frame, as on the console
+// (TWindowMenuMainMenu::is_not_split_screen's override): at sonar.video.ui_scale 100, where the menu and the HUD are
+// drawn at one scale, and outside the play session. At any other UI scale the menu is sized apart from the HUD
+// (seam/windows.cpp), so its column stands alone in its own frame, as in a split screen's tile.
+int32_t preburst_windows_menu_joins_hud(void);
 
 // The marks' values for the overrides, which include none of sonarlib's headers: sonarlib's sl_anchor
 // (sonar/render/frame.h) and sl_ninja_screen_kind, which seam/screen.c checks them against.

@@ -28,7 +28,7 @@ void preburst_screen_frame_end(void);
 // The draws' state the game set last (preburst_draw_*), which the scene's view reads. The game's thread.
 const sl_ninja_screen_state* preburst_screen_state(void);
 // The rectangle of the game's 2D the 3D drawn now belongs to: 1, with rect its x, y, width and height on the console's
-// frame and *anchor the sl_anchor its 2D took, from a preburst_draw_anchor_window or preburst_draw_anchor_block to the
+// frame and *anchor the sl_anchor its 2D took, from a preburst_draw_anchor_window or preburst_draw_anchor_place to the
 // next preburst_draw_anchor; 0 otherwise. The game's thread.
 int preburst_draw_tie(float rect[4], uint32_t* anchor);
 // Closes the screen's open run, recording it into the open frame, so that what the frame records next comes after it
@@ -44,6 +44,16 @@ sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint6
                                      int* untextured);
 // The draws preburst_screen_draw_world recorded with GX's TEV past the state's one stage (preburst_draw_tev_counts).
 uint64_t preburst_screen_tev_draws(void);
+// The 2D draws the screen's kit took since the start, for whether a window drew (seam/windows.cpp). The game's thread.
+uint64_t preburst_screen_drawn(void);
+// The game's windows laid out on the display (sonarlib's sl_panel_layout), made at the first call; NULL when it cannot
+// be made. Its blocks are those of the windows' layer since it began (preburst_windows_layer). The game's thread.
+sl_panel_layout* preburst_panel_layout(void);
+// Ties the game's 2D drawn until the next preburst_draw_anchor, and the views opened meanwhile, to a window's place
+// from preburst_panel_layout: its block's rectangle, anchor, UI scale and offset (seam/windows.cpp).
+void preburst_draw_anchor_place(const sl_panel_place* place);
+// The windows' layers begun (preburst_windows_layer), one a frame: the frame a window drew in (seam/windows.cpp).
+uint64_t preburst_windows_frame(void);
 
 // GX's TEV as the game set it through the TEV seams (preburst_draw_tev_stage, preburst_draw_texgen,
 // preburst_draw_indirect_stages, preburst_draw_indirect, preburst_draw_tev_indirect, preburst_draw_indirect_matrix,

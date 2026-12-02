@@ -634,7 +634,7 @@ extern WindowDescriptor party_status_window_params;
 // (TWindowCtrlMain::set_left) in the play session, and the same view without it, as the character maker's preview,
 // takes the default anchor, centered. A block of windows, the player's status and the item pack's menu under it as they
 // rest in Forest 1, reaching past the frame's upper third, its middle in the middle row, keeps to the top left, where
-// its first window rests, and so does a view drawn in it (preburst_draw_anchor_block). A scene's view is opened when
+// its first window rests, and so does a view drawn in it (preburst_draw_anchor_place). A scene's view is opened when
 // the state its draws were drawn in changes, so the scissor set again closes the moved scene's before the rectangle is
 // cleared.
 int preburst_check_view_hud_anchors() {
@@ -661,8 +661,13 @@ int preburst_check_view_hud_anchors() {
     preburst_draw_scissor(480, 64, 128, 128);
     draw_3d();
     preburst_draw_anchor(0);
-    const float block_at[2] = {28.0f, 37.0f}, block_size[2] = {338.0f, 250.0f}, status_size[2] = {338.0f, 76.0f};
-    preburst_draw_anchor_block(block_at, block_size, block_at, status_size);
+    sl_panel_place block{};
+    block.x = 28.0f;
+    block.y = 37.0f;
+    block.width = 338.0f;
+    block.height = 250.0f;
+    block.anchor = static_cast<uint32_t>(sl_anchor_of_rect(28.0f, 37.0f, 338.0f, 76.0f, 640, 480));
+    preburst_draw_anchor_place(&block);
     draw_2d();
     perspective();
     preburst_draw_scissor(40, 120, 160, 120);

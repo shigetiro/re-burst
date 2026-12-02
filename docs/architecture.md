@@ -170,36 +170,45 @@ The seams the adapter's run reaches, through overrides:
   `TMainTask::render_particle_effects`), so their runs pair with none and show as the tick drew them, where a sprite
   blended with another's place of the tick before strewed or collapsed the title's sparkles and the load's tunnel
   between ticks; `preburst_view_particles_unordered` checks it.
-  The game's windows, the field's HUD and the in-game menus alike, keep to the display's edges and corners on a display
-  of another shape than the console's frame: the override of `TWindowCtrlScreen::render`, the one place each
-  viewport's windows are drawn, draws them by the one rule of `seam/windows.cpp` (`preburst_windows_render`). The
-  windows whose rectangles touch, or stand within 10 pixels of each other, are one block, and each block's draws take
-  the anchor of where its first window rests on the console's frame, the one the game opened first
-  (`preburst_draw_anchor_block`, by sonarlib's `sl_anchor_of_rect`): a block in a corner keeps to the display's corner
-  and grows with a UI scale past 100, one at an edge keeps to it, one across the middle centers, and a menu and its
-  sub-windows move as one; a menu opened against the player's status, and a sub-menu opened on it, join the block
-  where it is, so no window moves as they open, however far down they reach. A balloon
-  (`TWindowFukidasi`) stays in the frame's middle with the scene it belongs to, and a window of no size, as the
-  `TWindowCallBack` that draws the menu's clock, is anchored by where its first draw lands
-  (`preburst_draw_anchor_by_first_draw`). The menu's windows take the HUD's rule at every UI scale, so no window of the
-  HUD moves or changes its size as the menu opens. The menu's backdrop, the strips around the scene the game moves
-  beside the menu, is stretched across the display, and its inner edges stand where the windows beside them are drawn
-  (`preburst_windows_backdrop`): the left column's edge at the game's column times the corner's UI scale from the
-  display's left edge, the bottom strip's top at its distance from the frame's bottom times that scale; the moved scene,
-  stretched too, keeps its middle in the frame the edges leave (`preburst_windows_scene_moved`, its projection moved by
-  half of what each edge moved). So the windows, the strips and the scene meet as on the console on any display, at any
-  UI scale; at 150 the menu's column and its help window, which fill the frame's height at the console's size, overlap.
+  The game's windows, the field's HUD and the in-game menus alike, are laid out on any display and at any UI scale by
+  sonarlib's rule (`sl_panel_layout_run`, its docs/rendering.md): the override of `TWindowCtrlScreen::render`, the
+  one place each viewport's windows are drawn, hands each window of the viewport's root to it, and `seam/windows.cpp`
+  (`preburst_windows_render`) only marks what each one is and draws it where the layout places it
+  (`preburst_draw_anchor_place`). The marks: where the window rests on the console's frame (`target_position`,
+  `target_size`); a menu's (`SL_PANEL_MENU`), one the game opens and closes with its sound, against the HUD's, which
+  it shows silently (`window_flags` 0x20: the player's status, the radar, the action palette, the lock-on); shown
+  (`SL_PANEL_SHOWN`), open and drawn in the frame before, so a HUD window closing or drawing nothing holds no place;
+  and alone (`SL_PANEL_ALONE`), a balloon (`TWindowFukidasi`), which stays in the frame's middle with the scene it
+  belongs to. A window of no size, as the `TWindowCallBack` that draws the menu's clock, is anchored by where its first
+  draw lands (`preburst_draw_anchor_by_first_draw`) at the scale its place gives. By the rule, windows that touch are
+  one block, anchored where its first window rests, so a block in a corner keeps to the display's corner and a menu
+  and its sub-windows move as one; the HUD follows `sonar.video.ui_scale` by the display's rule and never moves or
+  changes its size as a menu opens; the in-game menus are drawn at the menus' own scale, never under the console's
+  100 nor over 150, at the greatest up to the setting at which each finds a place clear of the HUD and of each other,
+  so at a UI scale under 100 only the HUD shrinks. At the game's own 100 the HUD and the menus are drawn alike, the
+  console's frame on any display, and a menu opened against the player's status joins it into one block, the main
+  menu's column one frame with the status as on the console; at any other UI scale the column stands in its own
+  frame, as in a split screen's tile (`TWindowMenuMainMenu::is_not_split_screen`'s override,
+  `preburst_windows_menu_joins_hud`, sonarlib's `sl_panel_layout_one_scale`). The menu's backdrop, the strips around
+  the scene the game moves beside the menu, is stretched across the display, and its inner edges stand where the
+  windows beside them are drawn (`preburst_windows_backdrop`): the left column's edge at the game's column times the
+  menus' scale (`sl_panel_layout_menu_scale`) from the display's left edge, the bottom strip's top at its distance
+  from the frame's bottom times that scale; the moved scene, stretched too, keeps its middle in the frame the edges
+  leave (`preburst_windows_scene_moved`, its projection moved by half of what each edge moved). So the windows, the
+  strips and the scene meet as on the console on any display, at any UI scale.
   What the game's window layer draws outside the windows, as a palette button's press flash, which the game places from
-  the palette's place on the console's frame, takes the anchor of the block of windows its first draw lands on: the
-  override of `TMainTask::render_ui` marks the layer (`preburst_windows_layer`), so the flash stays on the palette on
-  any display. The rule is the play session's (`is_game_scene_phase`: the offline game, and online the lobby and its
+  the palette's place on the console's frame, takes the place of the block of windows its first draw lands on
+  (`sl_panel_layout_place_rect`): the override of `TMainTask::render_ui` marks the layer (`preburst_windows_layer`),
+  so the flash stays on the palette on any display. The rule is the play session's (`is_game_scene_phase`: the offline game, and online the lobby and its
   games). The title's windows, which `TWindowCtrlMain` draws, stay centered, and so do a viewport's windows in every
   other phase, as the character maker's name keyboard, which belongs to the centered screen the maker draws around it.
   `preburst_hud_corners` checks Forest 1 at 21:9, where the game shows the radar and opens the action palette: the
   player's status at the left edge and the radar and the action palette at the right, then the flash of the palette's
   entry A presses on that entry, then the main menu open, its column at the left edge and its status display and clock
   at the right, each the 4:3 run's at its edge's place. `preburst_hud_status` checks the player's HP bar with the main
-  menu open at 21:9 and UI scale 69 where the 4:3 run at that scale draws it with the menu closed.
+  menu open at 21:9 and UI scale 69 where the 4:3 run at that scale draws it with the menu closed, and
+  `preburst_hud_menu_size` the main menu's help window and status display at 21:9 and UI scale 69 the 4:3 run's at the
+  game's UI scale, the console's size.
   The menus' rules, the main menu's footer line and the character creation's wall strips reach the display's edges
   (`preburst_draw_kind(PREBURST_KIND_EDGES)`, sonarlib's `SL_NINJA_SCREEN_EDGES`, in the overrides of
   `TAdDrawLineCtrl::render`, `TObjCMMainMenu::draw_footer_divider` and `TChCrEffWall::render`), while their joins stay
