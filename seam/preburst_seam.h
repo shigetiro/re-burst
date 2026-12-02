@@ -281,6 +281,16 @@ int32_t preburst_draw_kind(int32_t kind);
 // of them with the last tick's and they show as the tick drew them (sonarlib's kits/ninja/screen.h,
 // sl_ninja_screen_state's unordered); 0 after. The overrides that draw the particle tree set it around it.
 void preburst_draw_unordered(int32_t on);
+// A point of the scene the game projected to the frame (project_world_to_screen): x and y in the viewport's pixels, and
+// whether it lies before the eye (in_front; an orthographic projection's always does). What the object that projected
+// it draws next of the game's 2D in its render, centered, tied to no window and of the automatic kind, as a speech
+// balloon at its speaker's head, an item's name, a damage number or a grave's name over its place, is the game's UI at
+// that point of the scene (sonarlib's kits/ninja/screen.h, SL_NINJA_SCREEN_IN_SCENE): it lands where the widened scene
+// shows the point and is scaled at the display's UI scale about it, so it keeps to the scene on any display and UI
+// scale. Each object's draws in a frame are scaled about one point, the nearest to the projected point of the
+// rectangle its draws took in the frame before (the projected point itself in its first frame), so a balloon the game
+// moves to a slot away from its far speaker shrinks toward the speaker and stays whole. Only renders count a point.
+void preburst_draw_scene_point(const float point[2], int32_t in_front);
 // Draws the windows of root, a viewport's window root (get_viewport_window_root), as TObject::render_nodes draws them,
 // each at the place sonarlib's sl_panel_layout gives it (seam/windows.cpp), in the play session (is_game_scene_phase):
 // the HUD, the silent windows, at the display's UI scale, which never moves it when a menu opens; the in-game menus at
@@ -398,6 +408,7 @@ typedef struct preburst_screen_counts {
     uint64_t right;      // of them, anchored against its right edge
     uint64_t edges;      // of them, the game's 2D whose content reaches the frame's edges (preburst_draw_kind)
     uint64_t over;       // of them, drawn over the scene (preburst_draw_kind)
+    uint64_t in_scene;   // of them, the game's UI at a point of the scene (preburst_draw_scene_point)
     uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
     uint64_t refused;    // runs core refused
     uint64_t runs;       // runs the kit recorded

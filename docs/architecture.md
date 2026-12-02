@@ -178,8 +178,8 @@ The seams the adapter's run reaches, through overrides:
   `target_size`); a menu's (`SL_PANEL_MENU`), one the game opens and closes with its sound, against the HUD's, which
   it shows silently (`window_flags` 0x20: the player's status, the radar, the action palette, the lock-on); shown
   (`SL_PANEL_SHOWN`), open and drawn in the frame before, so a HUD window closing or drawing nothing holds no place;
-  and alone (`SL_PANEL_ALONE`), a balloon (`TWindowFukidasi`), which stays in the frame's middle with the scene it
-  belongs to. A window of no size, as the `TWindowCallBack` that draws the menu's clock, is anchored by where its first
+  and alone (`SL_PANEL_ALONE`), a balloon (`TWindowFukidasi`), which belongs to the scene (below). Each window's
+  render is marked as its own object's (`preburst_object_begin`), as the game's walk marks every other object's. A window of no size, as the `TWindowCallBack` that draws the menu's clock, is anchored by where its first
   draw lands (`preburst_draw_anchor_by_first_draw`) at the scale its place gives. By the rule, windows that touch are
   one block, anchored where its first window rests, so a block in a corner keeps to the display's corner and a menu
   and its sub-windows move as one; the HUD follows `sonar.video.ui_scale` by the display's rule and never moves or
@@ -202,6 +202,18 @@ The seams the adapter's run reaches, through overrides:
   so the flash stays on the palette on any display. The rule is the play session's (`is_game_scene_phase`: the offline game, and online the lobby and its
   games). The title's windows, which `TWindowCtrlMain` draws, stay centered, and so do a viewport's windows in every
   other phase, as the character maker's name keyboard, which belongs to the centered screen the maker draws around it.
+  The game's UI it places at a point of the scene it projects, a speech balloon at its speaker's head, an item's name
+  and a damage number (`TFontSmallTask`), a help text over an object (`TFontSmallHelp`) and a grave's name, keeps to
+  that point on any display and at any UI scale: the override of `project_world_to_screen` hands each point the
+  game projects to the screen's seam with whether it lies before the eye (`preburst_draw_scene_point`), and what the
+  object that projected it in its render draws after it of the game's 2D, centered, tied to no window and of the
+  automatic kind, is drawn as sonarlib's Ninja kit's `SL_NINJA_SCREEN_IN_SCENE`: where the widened scene shows the
+  point, at the display's UI scale for the frame's middle (sonarlib's `sl_anchor_ui_scale`), about the point. An
+  object's draws in a frame take one point, the nearest to the projected point of the rectangle its draws took in the
+  frame before, so a balloon the game moves to a slot away from its far speaker shrinks toward the speaker and stays
+  whole; an object that projects no point in a frame keeps the last frame's. The game's updates' tests of what is in
+  view project outside a render and count none; the effects that place their 2D at projected points are drawn over
+  the scene (below), not as UI. Each run's screen line counts the draws (`in_scene <I>`).
   `preburst_hud_corners` checks Forest 1 at 21:9, where the game shows the radar and opens the action palette: the
   player's status at the left edge and the radar and the action palette at the right, then the flash of the palette's
   entry A presses on that entry, then the main menu open, its column at the left edge and its status display and clock
@@ -223,7 +235,7 @@ The seams the adapter's run reaches, through overrides:
   (`SL_VIEW_OVER_SCENE`), as it drew the game's 2D, so the occlusion does not darken a fireball. The quests'
   load's stripes and bars and the cutscenes' bars are stretched (`TAdLoadQuestCellGC::render_state` and
   `TCineCtrl::render`), though no route reaches them yet. Each run's report prints the screen's draws by anchor and by
-  kind (`preburst_screen: left <L> right <R> edges <E> over <O>`). `preburst_menus_21x9` checks the game mode's rules
+  kind (`preburst_screen: left <L> right <R> edges <E> over <O> in_scene <I>`). `preburst_menus_21x9` checks the game mode's rules
   and the wall's right strip to the edges, and `preburst_load_wide` counts the compass's draws through the boot's loads
   and the warp's through the floor's load.
 - **The scene's views**, `seam/view.c`. The game's 3D as views of its own in each frame, before the 2D drawn after

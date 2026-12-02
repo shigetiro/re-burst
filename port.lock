@@ -3435,6 +3435,19 @@
       "unit": "psov3/pso/render/gjSystem"
     },
     {
+      "address": ".text:0x803D8D1C",
+      "begin": 1842,
+      "blob": "f90c9f3febb30d2467579e274f9fe8063a36455f",
+      "end": 2233,
+      "file": "override/project_world_to_screen.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/math/MatrixVector.cpp",
+      "symbol": "project_world_to_screen",
+      "text_sha256": "d908ba184358bbf696f93b329571416435369708ec5ad4d3ccca186bad3270a6",
+      "unit": "psov3/pso/math/MatrixVector"
+    },
+    {
       "address": ".text:0x803E1F98",
       "begin": 581,
       "blob": "975ec3425b92a35c5cb42475df19f9690deb5c2d",

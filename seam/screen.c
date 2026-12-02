@@ -17,6 +17,7 @@
 #include <sonar/log.h>
 #include <sonar/sonar.h>
 
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,7 +59,7 @@ static sl_ninja_screen_vertex* vertices; // the open draw's, and room for the la
 static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
-static uint64_t dropped, untextured, text, left, right, edges, over;
+static uint64_t dropped, untextured, text, left, right, edges, over, in_scene;
 static uint64_t tev_draws; // the world's draws recorded with a tev (preburst_screen_tev_draws)
 static uint64_t drawn;     // the 2D draws the kit took (preburst_screen_drawn)
 
@@ -549,6 +550,106 @@ static int layer_place_of(uint32_t count, sl_panel_place* place) {
     return layer_found;
 }
 
+// --- The game's UI at a point of the scene --------------------------------------------------------------------------
+
+// The point the open object last projected in its render (preburst_draw_scene_point), and the object and frame it was
+// projected in; 0 for none, or one behind the eye.
+static float scene_point[2];
+static uint64_t scene_point_object, scene_point_frame;
+static int scene_pointed;
+
+// The objects whose draws are in the scene, each with the rectangle on the frame its draws took in the frame before and
+// in this one (x0, y0, x1, y1), and the point they are scaled about this frame. An entry is free when its object drew
+// in neither frame; with none free, an object's draws are the game's 2D as before.
+enum { scene_kept = 64 };
+typedef struct scene_object {
+    uint64_t object; // its place (preburst_object_open)
+    uint64_t frame;  // the frame of its last draw
+    float before[4], now[4];
+    int boxed, boxing; // whether before and now hold a rectangle
+    int set;           // whether about is this frame's
+    float about[2];
+} scene_object;
+static scene_object scene_objects[scene_kept];
+
+void preburst_draw_scene_point(const float point[2], int32_t in_front) {
+    const uint64_t object = preburst_object_open();
+    if (object == 0)
+        return;
+    scene_pointed = in_front != 0 && isfinite(point[0]) && isfinite(point[1]);
+    scene_point[0] = point[0];
+    scene_point[1] = point[1];
+    scene_point_object = object;
+    scene_point_frame = preburst_frame_count();
+}
+
+// The entry of object, or with make a free one for it; NULL for none.
+static scene_object* scene_object_of(uint64_t object, uint64_t frame, int make) {
+    scene_object* free_one = NULL;
+    for (uint32_t i = 0; i < scene_kept; i++) {
+        scene_object* o = &scene_objects[i];
+        if (o->object == object && o->frame + 1 >= frame)
+            return o;
+        if (free_one == NULL && (o->object == 0 || o->frame + 1 < frame))
+            free_one = o;
+    }
+    if (!make || free_one == NULL)
+        return NULL;
+    *free_one = (scene_object){.object = object, .frame = frame};
+    return free_one;
+}
+
+// The point a draw of count vertices is scaled about as the game's UI at a point of the scene: the game's 2D, centered,
+// tied to no window and of the automatic kind, of an object that projected a point before the eye in its render this
+// frame, or whose draws were in the scene in the frame before. Each object's draws take one point a frame, fixed at its
+// first: the nearest to the point it projected of the rectangle its draws took in the frame before, or the point
+// itself without one; an object that projected none this frame keeps the last frame's. 0 for any other draw.
+static int scene_place_of(uint32_t count, float about[2]) {
+    if (state.kind != SL_NINJA_SCREEN_AUTOMATIC || state.anchor != 0 || tied || by_first_draw)
+        return 0;
+    const uint64_t object = preburst_object_open();
+    if (object == 0)
+        return 0;
+    const uint64_t frame = preburst_frame_count();
+    const int pointed = scene_pointed && scene_point_object == object && scene_point_frame == frame;
+    scene_object* o = scene_object_of(object, frame, pointed);
+    if (o == NULL)
+        return 0;
+    if (o->frame != frame) {
+        // The object's first draw this frame: the rectangle its draws took in the last one.
+        o->boxed = o->boxing && o->frame + 1 == frame;
+        memcpy(o->before, o->now, sizeof o->before);
+        o->boxing = 0;
+        o->set = 0;
+        o->frame = frame;
+    }
+    if (!o->set) {
+        if (pointed) {
+            o->about[0] = scene_point[0];
+            o->about[1] = scene_point[1];
+            for (int i = 0; o->boxed && i < 2; i++)
+                o->about[i] = o->about[i] < o->before[i]       ? o->before[i]
+                              : o->about[i] > o->before[i + 2] ? o->before[i + 2]
+                                                               : o->about[i];
+        } else if (!o->boxed) {
+            o->object = 0;
+            return 0;
+        }
+        o->set = 1;
+    }
+    float position[2], size[2];
+    if (frame_rect(vertices, count, position, size)) {
+        const float box[4] = {position[0], position[1], position[0] + size[0], position[1] + size[1]};
+        for (int i = 0; i < 2; i++) {
+            o->now[i] = o->boxing && o->now[i] < box[i] ? o->now[i] : box[i];
+            o->now[i + 2] = o->boxing && o->now[i + 2] > box[i + 2] ? o->now[i + 2] : box[i + 2];
+        }
+        o->boxing = 1;
+    }
+    memcpy(about, o->about, sizeof o->about);
+    return 1;
+}
+
 void preburst_screen_end(void) {
     const uint32_t count = open_count;
     open_count = 0;
@@ -565,8 +666,10 @@ void preburst_screen_end(void) {
                    first_draw_scale, 0, 0);
         }
     }
+    float about[2];
+    const int scened = scene_place_of(count, about);
     sl_panel_place place;
-    const int placed = layer_place_of(count, &place);
+    const int placed = !scened && layer_place_of(count, &place);
     preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     if (!made()) {
         dropped++;
@@ -577,9 +680,14 @@ void preburst_screen_end(void) {
     // A copy of the frame the host did not make is not the console's texels: the draw is not drawn (seam/view.c).
     if (textured && !preburst_texture_held(0))
         return;
-    // A draw the windows' layer places by a block takes the block's anchor, UI scale and offset for itself; the
+    // The game's UI at a point of the scene is the kit's kind for it, about its point (scene_place_of), for the draw
+    // alone. A draw the windows' layer places by a block takes the block's anchor, UI scale and offset for itself; the
     // state's stay the middle's.
     const uint8_t kept = state.anchor;
+    if (scened) {
+        state.kind = SL_NINJA_SCREEN_IN_SCENE;
+        memcpy(state.point, about, sizeof state.point);
+    }
     if (placed) {
         state.anchor = (uint8_t)place.anchor;
         state.ui_scale = place.ui_scale;
@@ -597,7 +705,10 @@ void preburst_screen_end(void) {
         right += (state.anchor & 3) == SL_ANCHOR_RIGHT;
         edges += state.kind == SL_NINJA_SCREEN_EDGES;
         over += state.kind == SL_NINJA_SCREEN_OVER_SCENE;
+        in_scene += scened;
     }
+    if (scened)
+        state.kind = SL_NINJA_SCREEN_AUTOMATIC;
     if (placed) {
         state.anchor = kept;
         state.ui_scale = 0;
@@ -658,6 +769,7 @@ void preburst_screen_get_counts(preburst_screen_counts* out) {
                                     .right = right,
                                     .edges = edges,
                                     .over = over,
+                                    .in_scene = in_scene,
                                     .dropped = dropped,
                                     .refused = stats.refused,
                                     .runs = stats.runs,

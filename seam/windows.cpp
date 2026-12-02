@@ -12,7 +12,9 @@
 // - shown (SL_PANEL_SHOWN): open (window_flags bit 0) and drawn in the frame before, so a HUD window closing, or open
 //   with nothing drawn, holds no place a menu keeps clear of;
 // - alone (SL_PANEL_ALONE): a balloon (TWindowFukidasi), which the game places at its speaker's projected head in the
-//   scene's frame.
+//   scene's frame, and draws as the game's UI at that point of the scene (seam/screen.c, preburst_draw_scene_point).
+// Each window's render is marked as its own object's (preburst_object_begin), as the game's walk marks every other
+// object's (override/TObject_render_nodes.cpp).
 // A window of no size, as TWindowCallBack's, which draws through a callback where the callback places it, as the
 // in-game menu's clock at its bottom right, is anchored by where its first draw lands
 // (preburst_draw_anchor_by_first_draw), at the scale its place gives.
@@ -159,7 +161,9 @@ extern "C" void preburst_windows_render(void* root_object) {
             preburst_draw_anchor_by_first_draw(at->ui_scale);
         index++;
         const uint64_t drawn = preburst_screen_drawn();
+        preburst_object_begin(child);
         child->render();
+        preburst_object_end();
         child->render_nodes();
         if (preburst_screen_drawn() != drawn)
             note_drew(w);

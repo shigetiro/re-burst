@@ -516,8 +516,9 @@ static int load_input_script(void) {
 static void report_screen(void) {
     preburst_screen_counts screen;
     preburst_screen_get_counts(&screen);
-    printf("preburst_screen: left %" PRIu64 " right %" PRIu64 " edges %" PRIu64 " over %" PRIu64 "\n", screen.left,
-           screen.right, screen.edges, screen.over);
+    printf("preburst_screen: left %" PRIu64 " right %" PRIu64 " edges %" PRIu64 " over %" PRIu64 " in_scene %" PRIu64
+           "\n",
+           screen.left, screen.right, screen.edges, screen.over, screen.in_scene);
 }
 
 // Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the
