@@ -1288,8 +1288,14 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_window_init", result);
     } else if (display_given) {
-        // The window system before the render module, as in a window: --display's window is virtual, and shows
+        // Each --set before the window system and the render module, where a window's settings file and --sets are
+        // taken, so what they decide as they start (the GPU sink's scene of rays) is what a window launched with
+        // those values starts with; the goldens' display's bind registers the video settings, which take them. Then
+        // the window system before the render module, as in a window: --display's window is virtual, and shows
         // nowhere.
+        const int code = override_assignments();
+        if (code != 0)
+            return code;
         result = sl_window_init(NULL);
         if (result != SL_OK)
             return failed("sl_window_init", result);
@@ -1338,13 +1344,10 @@ int main(int argc, char** argv) {
         preburst_frame_goldens();
     }
     if (display_given) {
-        // The goldens' display, whose bind registers the video settings: each --set overrides one for the run, and the
-        // main target follows the display through them from the first capture, as it follows a player's window. No
-        // settings file is read and none is written. The --sets are checked once the card's bind has registered its
-        // settings too.
-        const int code = override_assignments();
-        if (code != 0)
-            return code;
+        // The goldens' display, whose bind registers the video settings: each --set, taken above, overrides one for
+        // the run, and the main target follows the display through them from the first capture, as it follows a
+        // player's window. No settings file is read and none is written. The --sets are checked once the card's bind
+        // has registered its settings too.
         result = sl_goldens_display(display_width, display_height);
         if (result != SL_OK)
             return failed("sl_goldens_display", result);

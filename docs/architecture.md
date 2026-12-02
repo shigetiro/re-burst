@@ -67,7 +67,9 @@ port does:
 
 1. sonarlib, with the port's version, its importer's and the port's lines for a crash report (below); in a window,
    the file system with the player's directories, where the log's file opens, the settings from `settings.toml` with
-   each `--set` over them for the run, and the window system;
+   each `--set` over them for the run, and the window system; headless with `--display`, each `--set` and the window
+   system, so the GPU sink starts as a window launched with those settings does (its scene of rays, by
+   `sonar.video.shadows`);
 2. the renderer, on the GPU in a window and on the null sink headless; the package mounted as `game:`, from the
    importer `preburst` at its version, which refuses a package from another; input; the cards' save store, the
    player's saves in a window and one in memory headless and in a replay, which starts on its recording's saves; a
