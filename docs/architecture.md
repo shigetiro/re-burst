@@ -511,6 +511,22 @@ The seams the adapter's run reaches, through overrides:
   (`tests/record_forest.py`, `tests/record_forest_gdb.py`), and writes the presses down with the ticks the test's
   entry in `CMakeLists.txt` takes. It is for when a change moves a frame or a position and the fixed presses miss,
   and it is no part of `test` or the gate.
+- **The console's state**, `seam/player.cpp` and `tests/console_state.watch`. The console in Dolphin is the measure
+  of the game's behavior: the same presses on both, the same named values compared at the same game ticks.
+  `--state-trace <file>` writes a row each game tick (`actor_frame_tick`, +1 a main-loop update on both, while a load
+  counts none on either side, so the rows line up on the game's state, never on time; the game sets it back to 0 as
+  the game proper starts, phase 14, which `sl-capture` takes as the trace's next part): the phase, the floor, the pad
+  the game read for the next tick (`pad_status[0]` as its two PADStatus words), `rand()`'s state, the counts of
+  entities, players and enemies, the player's position, direction, mode, HP, max HP, TP, level, EXP, meseta and item
+  count, the first 16 entity slots' ids, enemy kinds and HP, and the 32 story-flag words of the first difficulty,
+  read from the port's objects by field name (`preburst_state_trace_line`). The row of a game tick is written at its
+  last sonarlib tick boundary, where the game has read the next tick's pad. `tests/console_state.watch` names the
+  same values at the console's addresses (pointer chains for the player's and the entities'). sonarlib's
+  `sl-capture trace --boot <the disc> --watches tests/console_state.watch --pad <the port's trace>` plays the pad
+  the port's game read into Dolphin's Pipes controller, each on the tick it was read, reads the watches each tick,
+  and `sl-capture compare-trace` names the first tick at which each value parts (sonarlib `docs/testing.md`, State
+  traced in Dolphin). The run takes a card in slot A (`--set Dolphin.Core.SlotA=1`, a raw card in the run's own
+  user folder), as the port's runs start on a newly formatted one. It is no part of `test` or the gate.
 - **The floors**, `seam/floor.cpp` (step 16d). A headless run cannot walk a new character to the Caves, so
   `--start-floor <episode>:<floor>` asks the game for a floor the way its own warps ask. Once the offline game, phase
   14, stands in Pioneer 2 of the episode the menus chose with the local player made and no floor change pending, the

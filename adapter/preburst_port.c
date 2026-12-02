@@ -2,9 +2,10 @@
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
 //          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms | --fights]]
 //          [--record <recording>] [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]]
-//          [--check-texels] [--models-report] [--state-hashes <file>]
+//          [--check-texels] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
 //          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report] [--state-hashes <file>]
+//          [--state-trace <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -57,6 +58,10 @@
 //   that two runs of the same presses, a deterministic run's script or recording, can be compared tick by tick, as a
 //   run with sonar.video.draw_distance on and one without are (the draws a run makes, which differ, are in no pool).
 //   Compare the files of runs with no address randomization (setarch -R).
+// - --state-trace, in any run: the game's state the console comparison reads (preburst_seam.h,
+//   preburst_state_trace_line), a header line, then a line for each game tick, of its last tick boundary, written as
+//   the tick moves on: sonarlib's sl-capture trace plays its pad into Dolphin and reads the same columns there
+//   (tests/console_state.watch), and its compare-trace compares the two (docs/architecture.md, The console's state).
 // - --start-floor, for the tests: once the menus have opened Pioneer 2 of episode 1 or 2, the game is asked
 //   for floor 0 to 17 of that episode as its quests' go_floor opcode asks, and loads it as its teleporter does
 //   (preburst_seam.h, The floors). Without it nothing is asked.
@@ -204,6 +209,12 @@ static uint32_t display_height;
 static int check_texels;            // --check-texels
 static int models_report;           // --models-report
 static const char* state_hashes;    // --state-hashes
+static FILE* state_hashes_file;     // and its file
+static const char* state_trace;     // --state-trace
+static FILE* state_trace_file;      // and its file
+static char state_trace_held[8192]; // the latest boundary's line, written once the game's tick moves on
+static int32_t state_trace_tick;    // and its tick
+static int state_trace_holding;     // a line is held
 static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
 static int start_floor;             // and its floor, 0 to 17
 static int rooms_pass;              // --rooms
@@ -239,16 +250,38 @@ static int usage_error(void) {
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
-          "                                [--check-texels] [--models-report] [--state-hashes <file>]\n",
+          "                                [--check-texels] [--models-report] [--state-hashes <file>]\n"
+          "                                [--state-trace <file>]\n",
           stderr);
     return 2;
 }
 
-// --state-hashes's listener: the tick and its state hash, a line.
-static void write_state_hash(void* user, uint64_t tick, uint64_t hash) {
-    FILE* file = (FILE*)user;
-    fprintf(file, "%" PRIu64 " %016" PRIx64 "\n", tick, hash);
-    fflush(file);
+// The state listener at each tick boundary: --state-hashes's line, the tick and its state hash; --state-trace's, the
+// game's state, the line of the boundary before written when the game's tick has moved on since, so a tick's line is
+// its last boundary's, as the console's last field of the tick is.
+static void write_state(void* user, uint64_t tick, uint64_t hash) {
+    (void)user;
+    if (state_hashes_file != NULL) {
+        fprintf(state_hashes_file, "%" PRIu64 " %016" PRIx64 "\n", tick, hash);
+        fflush(state_hashes_file);
+    }
+    if (state_trace_file != NULL) {
+        char line[sizeof state_trace_held];
+        const int32_t game_tick = preburst_state_trace_line(line, sizeof line, 0);
+        if (state_trace_holding && game_tick != state_trace_tick) {
+            fputs(state_trace_held, state_trace_file);
+            fflush(state_trace_file);
+        }
+        memcpy(state_trace_held, line, sizeof line);
+        state_trace_tick = game_tick;
+        state_trace_holding = 1;
+    }
+}
+
+// --state-trace's entry: nothing, so that the boundaries call the listener without hashing the pools.
+static void hash_nothing(void* user, sl_state_hasher* hasher) {
+    (void)user;
+    (void)hasher;
 }
 
 static int failed(const char* call, sl_result result) {
@@ -1233,6 +1266,8 @@ int main(int argc, char** argv) {
             check_texels = 1;
         } else if (strcmp(argv[i], "--state-hashes") == 0 && i + 1 < argc && state_hashes == NULL) {
             state_hashes = argv[++i];
+        } else if (strcmp(argv[i], "--state-trace") == 0 && i + 1 < argc && state_trace == NULL) {
+            state_trace = argv[++i];
         } else if (strcmp(argv[i], "--models-report") == 0) {
             models_report = 1;
         } else if (strcmp(argv[i], "--start-floor") == 0 && i + 1 < argc && start_episode == 0) {
@@ -1293,16 +1328,34 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_init", result);
     }
-    if (state_hashes != NULL) {
-        // The state hashes' file, a line a boundary, flushed as written: the port ends through _Exit.
-        FILE* file = fopen(state_hashes, "w");
-        if (file == NULL) {
-            fprintf(stderr, "preburst_port: %s: %s\n", state_hashes, strerror(errno));
-            return 1;
+    if (state_hashes != NULL || state_trace != NULL) {
+        // The state hashes' and the trace's files, a line a boundary or a tick, flushed as written: the port ends
+        // through _Exit.
+        if (state_hashes != NULL) {
+            state_hashes_file = fopen(state_hashes, "w");
+            if (state_hashes_file == NULL) {
+                fprintf(stderr, "preburst_port: %s: %s\n", state_hashes, strerror(errno));
+                return 1;
+            }
+            if (!preburst_distance_state_add())
+                return failed("sl_state_add", SL_ERROR_INVALID_ARGUMENT);
         }
-        if (!preburst_distance_state_add())
-            return failed("sl_state_add", SL_ERROR_INVALID_ARGUMENT);
-        result = sl_state_listen(write_state_hash, file);
+        if (state_trace != NULL) {
+            const sl_state_desc nothing = {"preburst_trace", NULL, 0, hash_nothing, NULL};
+            char header[sizeof state_trace_held];
+            state_trace_file = fopen(state_trace, "w");
+            if (state_trace_file == NULL) {
+                fprintf(stderr, "preburst_port: %s: %s\n", state_trace, strerror(errno));
+                return 1;
+            }
+            preburst_state_trace_line(header, sizeof header, 1);
+            fputs(header, state_trace_file);
+            fflush(state_trace_file);
+            result = sl_state_add(&nothing);
+            if (result != SL_OK)
+                return failed("sl_state_add", result);
+        }
+        result = sl_state_listen(write_state, NULL);
         if (result != SL_OK)
             return failed("sl_state_listen", result);
     }

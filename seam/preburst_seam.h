@@ -1059,6 +1059,15 @@ typedef struct preburst_player_state {
 // globals: call it on the game's thread, as at the retrace that ends a headless run (watch_run).
 int preburst_player_state_get(uint32_t slot, preburst_player_state* state);
 
+// The game's state the console comparison reads (sonarlib's sl-capture trace, docs/testing.md), for --state-trace:
+// into `out`, a line ending in '\n', the columns' names a tab apart when `header` is nonzero, else their values now in
+// hex as the console's memory holds them, "-" for one the game has not: the tick (actor_frame_tick), the main phase,
+// the floor, port 0's PADStatus as two words, rand's state, the object table's counts, the first player's position
+// (the floats' bits), direction, mode, HP, maximum HP, TP, level, EXP, meseta and item count, the object table's first
+// 16 slots' ids, kinds and HP, and the first difficulty's quest flags, 32 words. tests/console_state.watch names the
+// same columns at the console's addresses. Returns the tick. The game's thread, or a tick boundary.
+int32_t preburst_state_trace_line(char* out, uint32_t size, int header);
+
 // --- The draw distance (seam/distance.cpp) ---------------------------------------------------------------------------
 
 // sonarlib's sonar.video.draw_distance on the game's hiding by distance, for the drawing alone (seam/distance.cpp;
