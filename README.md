@@ -238,6 +238,13 @@ a window from it. It prints where your settings file is, `settings.toml`, which 
   made as a quest's unhide opcodes make them, and the run ends with a `preburst_rooms:` line of what was reached. No
   enemy is killed, so what follows a wave's end is not run. Not with `--record` or `--goldens`. Run on Forest 1 so
   far (16 of 16 rooms); no test runs it yet.
+- `--fights` after `--start-floor`, for a run whose presses fight (`tests/record_forest_gdb.py`'s `fights` plan):
+  once the floor has settled, the player is put at each room and wave of its enemy rows in turn and stays until each
+  row of it is gone for good or 5,400 updates pass; a wave no event made is made as `unhide_ene` makes it, the player
+  is restored as `restore_hp` restores it before a blow seen so far could kill it and revived as a mag's Reverser
+  revives it, and a player held behind a wall is put at the group's nearest enemy as `p_setpos` puts it. The run
+  ends with a `preburst_fights:` line of the groups and enemies reached and defeated. Not with `--rooms`, `--record`
+  or `--goldens`; no test runs it yet.
 
 `./preburst replay <recording>` builds and runs a recording again with no window, to the tick where the recorded run
 ended or stopped: a crash, a hang or a kill leaves a recording up to the tick it stopped in, and the game's own code

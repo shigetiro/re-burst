@@ -1001,6 +1001,37 @@ typedef struct preburst_rooms_state {
     int32_t events_begun;
 } preburst_rooms_state;
 void preburst_floor_rooms_get(preburst_rooms_state* state);
+// Asks for the fights' pass on the floor preburst_floor_start named, for a run whose input script fights (--fights).
+// Before the game's thread starts. 300 updates after the floor's load, preburst_floor_poll puts the local player at the
+// first row of each room and wave of the floor's enemy rows in their order, as p_setpos does, kept from harm for 60
+// updates as set_slot_invincible does, and stays until every row of it is gone for good, then 90 updates more, or
+// 5400 updates at most; a wave with no row made after 60 updates is made as unhide_ene makes it. Each update the
+// player's HP is under a quarter of its most, or under one and a half times the most it lost in one update so far, the
+// pass restores it as the restore_hp opcode does; a player killed all the same is revived after 240 updates as a mag's
+// Reverser at death revives its owner, the stay held meanwhile; a player that moved less than 10 units in 300 updates
+// while the group's nearest live enemy is farther than 40 is put at that enemy, as p_setpos puts it. Never called,
+// nothing changes.
+void preburst_floor_fights(void);
+// The pass: its state (PREBURST_ROOMS_*); the groups (rooms and waves) of the floor's enemy rows and the group the pass
+// is at; the rows; those made, and those gone for good; the stays begun; the groups left with every row gone and those
+// left at the limit; the rows the pass made; the times it restored the player, put it at an enemy and revived it. A
+// moment's values, read without a lock. Any thread.
+typedef struct preburst_fights_state {
+    int32_t state;
+    int32_t groups;
+    int32_t group;
+    int32_t enemies;
+    int32_t made;
+    int32_t defeated;
+    int32_t stops;
+    int32_t cleared;
+    int32_t timed_out;
+    int32_t unhidden;
+    int32_t restored;
+    int32_t reached;
+    int32_t revived;
+} preburst_fights_state;
+void preburst_floor_fights_get(preburst_fights_state* state);
 
 // One item of a player's inventory, as the game's own records of it (TPlyInventoryItem, the records a character save
 // keeps): its data1 bytes, which lie in the wire's order on either machine, its id, its data2, a word the game holds by

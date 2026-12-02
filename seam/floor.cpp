@@ -16,9 +16,15 @@
 // (unhide_room_set_objects, unhide_enemies_at). The places are the game's own data, read once the floor has settled:
 // the floor's object rows and enemy rows, which the set manager has put in the world by then, and the scene's rooms.
 // Nothing of it is a floor's script, and nothing runs unless the pass was asked for.
+//
+// The fights' pass (--fights) takes the player to the floor's enemies for a run whose presses (an input script) fight
+// them: it puts the player at each room and wave of the enemy rows in turn, the same way, and stays until each row of
+// it is gone for good (TSetManager's flag 8) or a limit; a wave no event made in a while is made as unhide_ene makes
+// it, and the player is kept on its feet as the restore_hp opcode keeps it (apply_player_slot_status).
 #include "preburst_seam.h"
 
 #include "pso/camera/TCameraCtrl.h"
+#include "pso/enemy/TObjEnemy.h"
 #include "pso/map/FloorArea.h"
 #include "pso/map/FloorMapSelection.h"
 #include "pso/map/FloorPopulation.h"
@@ -32,9 +38,11 @@
 #include "pso/player/PlayerCommands.h"
 #include "pso/player/PlayerSlots.h"
 #include "pso/player/TObjPlayer.h"
+#include "pso/player/TargetCursorList.h"
 #include "pso/system/MainPhaseState.h"
 #include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"
+#include "pso/technique/TTecReverser.h"
 #include "pso/ui/keyboard/SystemBootInit.h"
 #include "pso/ui/keyboard/TKeyBoardControl.h"
 
@@ -236,6 +244,224 @@ void rooms_step() {
     rooms.stops++;
     stop_ends = updates + stop.ticks;
 }
+
+// The fights' pass. The updates the pass stays at a group at most, waits before it makes a wave no event made, and
+// waits after a group's last row is gone, so its drops land and the event that follows its wave runs. The player is
+// restored under a quarter of its most HP, or under one and a half times the most it lost in one update so far, so
+// that no blow seen yet can kill it (a level-1 character on a deep floor); a player killed all the same (blows of
+// several enemies in one update) is revived revive_after updates later, as a mag's Reverser at death revives its owner
+// (TItemMag::cast_support_technique), the group's stay held meanwhile. A player that moved less than reach_moved in
+// reach_ticks while the group's nearest live enemy is farther than reach_far (a wall between them, or out of the
+// script's sight) is put at that enemy, as p_setpos puts it.
+constexpr s32 fight_limit = 5400;
+constexpr s32 fight_settle = 60;
+constexpr s32 fight_after = 90;
+constexpr s32 reach_ticks = 300;
+constexpr f32 reach_moved = 10.0f;
+constexpr f32 reach_far = 40.0f;
+constexpr s32 revive_after = 240;
+constexpr s32 revive_level = 0x1D; // handle_6x33_revive_player's, a Moon Atomizer's
+constexpr s16 row_gone = 8;
+constexpr s16 row_lives = 2;
+
+// A room and wave of the floor's enemy rows, at its first row.
+struct Group {
+    s16 room;
+    s16 wave;
+    Vec position;
+};
+preburst_fights_state fights;
+std::vector<Group> groups;
+size_t next_group;
+s32 group_began;
+s32 group_cleared;
+bool group_unhidden;
+s32 reach_checked;
+Vec reach_from;
+s32 fight_hp;
+s32 fight_worst;
+s32 dead_since = -1;
+
+void fight_groups() {
+    const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
+    const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
+    for (s32 i = 0; i < count; i++) {
+        if (enemies[i].type == -1 || enemies[i].placement.wave < 0)
+            continue;
+        bool known = false;
+        for (size_t k = 0; k < groups.size() && !known; k++)
+            known = groups[k].room == enemies[i].placement.room && groups[k].wave == enemies[i].placement.wave;
+        if (!known)
+            groups.push_back({enemies[i].placement.room, enemies[i].placement.wave, enemies[i].placement.position});
+        fights.enemies++;
+    }
+    fights.groups = (int32_t)groups.size();
+}
+
+// The rows of the group not gone for good, and of those the ones whose object lives.
+void group_rows(const Group& group, s32* left, s32* living) {
+    const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
+    const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
+    *left = 0;
+    *living = 0;
+    for (s32 i = 0; i < count; i++) {
+        if (enemies[i].type == -1 || enemies[i].placement.room != group.room || enemies[i].placement.wave != group.wave)
+            continue;
+        if ((enemies[i].flags & row_gone) != 0)
+            continue;
+        (*left)++;
+        *living += (enemies[i].flags & row_lives) != 0;
+    }
+}
+
+// The group's live enemy nearest the player (on the ground's plane), and its distance squared, or NULL.
+TObjEnemy* nearest_enemy(const Group& group, const Vec& from, f32* distance) {
+    const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
+    const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
+    TObjEnemy* nearest = NULL;
+    for (s32 i = 0; i < count; i++) {
+        if (enemies[i].type == -1 || enemies[i].placement.room != group.room || enemies[i].placement.wave != group.wave)
+            continue;
+        if ((enemies[i].flags & row_gone) != 0 || (enemies[i].flags & row_lives) == 0 || enemies[i].enemy == NULL)
+            continue;
+        const f32 x = enemies[i].enemy->position.x - from.x;
+        const f32 z = enemies[i].enemy->position.z - from.z;
+        const f32 d = x * x + z * z;
+        if (nearest == NULL || d < *distance) {
+            nearest = enemies[i].enemy;
+            *distance = d;
+        }
+    }
+    return nearest;
+}
+
+// Puts the player where the group's nearest live enemy stands when it has not come nearer to it for a while.
+void reach_enemy(const Group& group, TObjPlayer* player) {
+    if (updates < reach_checked + reach_ticks)
+        return;
+    const f32 x = player->position.x - reach_from.x;
+    const f32 z = player->position.z - reach_from.z;
+    const bool stayed = x * x + z * z < reach_moved * reach_moved;
+    reach_checked = updates;
+    reach_from = player->position;
+    f32 distance = 0.0f;
+    TObjEnemy* enemy = nearest_enemy(group, player->position, &distance);
+    if (!stayed || enemy == NULL || distance <= reach_far * reach_far)
+        return;
+    const Vec at = enemy->position;
+    send_6x24_teleport_player((u16)local_client_id, &at, 0);
+    reset_cameras_to_actor(player, 0);
+    fights.reached++;
+}
+
+void count_fights() {
+    const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
+    const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
+    fights.defeated = 0;
+    fights.made = 0;
+    for (s32 i = 0; i < count; i++) {
+        if (enemies[i].type == -1 || enemies[i].placement.wave < 0)
+            continue;
+        fights.defeated += (enemies[i].flags & row_gone) != 0;
+        fights.made += (enemies[i].flags & row_made) != 0;
+    }
+}
+
+// One update of the pass, on the floor asked for.
+void fights_step() {
+    if (fights.state != PREBURST_ROOMS_WAITING && fights.state != PREBURST_ROOMS_RUNNING)
+        return;
+    TObjPlayer* player = get_player_by_client_id(local_client_id);
+    if (get_current_floor() != start_floor || get_key_state() != 0 || player == NULL) {
+        fights.state = PREBURST_ROOMS_LEFT;
+        return;
+    }
+    if (updates < arrived_tick + settle_ticks || active_set_floor != start_floor)
+        return;
+    if (fights.state == PREBURST_ROOMS_WAITING) {
+        fight_groups();
+        fights.state = PREBURST_ROOMS_RUNNING;
+        group_began = -1;
+    }
+    const s32 hp = player->hp;
+    if (fight_hp - hp > fight_worst)
+        fight_worst = fight_hp - hp;
+    fight_hp = hp;
+    if (player->is_actor_dead()) {
+        if (dead_since < 0)
+            dead_since = updates;
+        if (updates - dead_since == revive_after) {
+            TargetCursorList targets;
+            targets.count = 1;
+            targets.records[0].id = (u16)player->get_entity_id();
+            targets.records[0].flag = 0;
+            TTecReverser::create(player, &player->position, &targets, revive_level);
+            fights.revived++;
+        }
+        if (group_began >= 0)
+            group_began++; // the stay does not run out while the player is down
+        return;
+    }
+    dead_since = -1;
+    if (hp < player->hpmax && (hp < player->hpmax / 4 || hp < fight_worst + fight_worst / 2)) {
+        apply_player_slot_status((s32)local_client_id, 0xA);
+        fights.restored++;
+        fight_hp = player->hp;
+    }
+    count_fights();
+    if (group_began >= 0) {
+        const Group& group = groups[next_group];
+        s32 left;
+        s32 living;
+        group_rows(group, &left, &living);
+        const s32 stayed = updates - group_began;
+        if (living == 0 && left > 0 && !group_unhidden && stayed >= fight_settle) {
+            group_unhidden = true;
+            fights.unhidden += unhide_enemies_at(start_floor, group.room, group.wave);
+        }
+        const bool unmade = living == 0 && group_unhidden && stayed >= 2 * fight_settle;
+        if (left == 0 || unmade) {
+            if (group_cleared < 0)
+                group_cleared = updates;
+            if (updates < group_cleared + fight_after)
+                return;
+            fights.cleared += left == 0;
+        } else if (stayed < fight_limit) {
+            group_cleared = -1;
+            reach_enemy(group, player);
+            return;
+        } else {
+            fights.timed_out++;
+        }
+        next_group++;
+        group_began = -1;
+    }
+    // The next group with a row not gone: an earlier group's fight may have taken a later one's.
+    while (next_group < groups.size()) {
+        s32 left;
+        s32 living;
+        group_rows(groups[next_group], &left, &living);
+        if (left > 0)
+            break;
+        fights.cleared++;
+        next_group++;
+    }
+    if (next_group == groups.size()) {
+        fights.state = PREBURST_ROOMS_DONE;
+        return;
+    }
+    const Group& group = groups[next_group];
+    send_6x24_teleport_player((u16)local_client_id, &group.position, 0);
+    reset_cameras_to_actor(player, 0);
+    update_player_field((u16)local_client_id, safe_ticks);
+    fights.stops++;
+    fights.group = (int32_t)next_group;
+    group_began = updates;
+    group_cleared = -1;
+    group_unhidden = false;
+    reach_checked = updates;
+    reach_from = group.position;
+}
 } // namespace
 
 extern "C" void preburst_floor_start(int episode, int floor) {
@@ -245,6 +471,8 @@ extern "C" void preburst_floor_start(int episode, int floor) {
 
 extern "C" void preburst_floor_rooms(void) { rooms.state = PREBURST_ROOMS_WAITING; }
 
+extern "C" void preburst_floor_fights(void) { fights.state = PREBURST_ROOMS_WAITING; }
+
 extern "C" void preburst_floor_poll(void) {
     updates++;
     if (start_episode == 0 || main_phase_state.cur != offline_game_phase)
@@ -252,8 +480,10 @@ extern "C" void preburst_floor_poll(void) {
     if (asked_tick >= 0) {
         if (arrived_tick < 0 && get_current_floor() == start_floor && get_key_state() == 0)
             arrived_tick = updates;
-        else if (arrived_tick >= 0)
+        else if (arrived_tick >= 0) {
             rooms_step();
+            fights_step();
+        }
         return;
     }
     // Pioneer 2 of the episode the menus chose (select_episode: 0 is Episode I, 1 Episode II), loaded, with the local
@@ -285,3 +515,5 @@ extern "C" void preburst_floor_get(preburst_floor_state* state) {
 }
 
 extern "C" void preburst_floor_rooms_get(preburst_rooms_state* state) { *state = rooms; }
+
+extern "C" void preburst_floor_fights_get(preburst_fights_state* state) { *state = fights; }

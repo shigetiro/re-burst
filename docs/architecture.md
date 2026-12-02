@@ -522,7 +522,10 @@ The seams the adapter's run reaches, through overrides:
   `update`; without the option it asks nothing. The run's `preburst_floor` line gives the episode, floor and area the
   game stands on and the updates at the ask, at the arrival and at the end. `tests/episode1_input.txt` and
   `tests/episode2_input.txt` are `tests/city_input.txt`'s presses to the episode select, each choosing its episode,
-  with no press after Pioneer 2's load.
+  with no press after Pioneer 2's load. Two passes for test runs follow the arrival: `--rooms` puts the player at each
+  row, room and wave as `p_setpos` puts it, and `--fights` at each room and wave of the enemy rows until they are
+  gone, keeping a level-1 character standing by the game's own `restore_hp` and Reverser, so that a driver's presses
+  fight every enemy of the floor (`preburst_floor_fights_get`, the `preburst_fights:` line).
 - **The draw distance**, `seam/distance.cpp`. sonarlib's `sonar.video.draw_distance` (its docs/rendering.md,
   Distance and detail) on the game's hiding by distance, for the drawing alone. At `game`, the default, every hook
   gives the game's answer. At `far_plane` the game's tests of a distance answer the drawing out to the view's far

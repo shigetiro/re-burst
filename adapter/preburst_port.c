@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
-//          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms]] [--record <recording>]
-//          [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]] [--check-texels]
-//          [--models-report] [--state-hashes <file>]
+//          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms | --fights]]
+//          [--record <recording>] [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]]
+//          [--check-texels] [--models-report] [--state-hashes <file>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
 //          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report] [--state-hashes <file>]
 //
@@ -64,6 +64,11 @@
 //   of its object rows, rooms and enemy rows in turn, as a quest's p_setpos opcode puts it, and the waves no event of
 //   the floor made are made as a quest's unhide opcodes make them (preburst_seam.h, preburst_floor_rooms). The run ends
 //   when the pass does, or at --ticks's limit when that comes first. Such a run is not recorded and has no goldens.
+// - --fights, with --start-floor, for a run whose input script fights: once that floor has settled, the player is put
+//   at each room and wave of its enemy rows in turn, the same way, and stays until each of its rows is gone for good or
+//   a limit, kept on its feet as a quest's restore_hp opcode keeps it, and put at the group's nearest enemy when it
+//   comes no nearer to it (preburst_seam.h, preburst_floor_fights). The run ends as with --rooms, and is likewise not
+//   recorded and has no goldens.
 //
 // A headless run and a window's end by printing one line on stdout, "preburst: ticks <T> frames <F> audio <A> loud <L>
 // draws <D> text <G> dropped <X> refused <R> untextured <U> stale <S> unbound <B> phases <P> hash <H>": the ticks the
@@ -103,18 +108,22 @@
 // waiting, running, done, or left when the game took the player off the floor; the scene's rooms the game found the
 // player in of all of them, and the lowest room's id it did not, or "-"; the stays; the floor's object rows and enemy
 // rows seen with an object of all of them; the room-and-wave groups the pass had the game make, with the objects and
-// enemies made for them; and the floor's events begun of all of them (preburst_seam.h, preburst_rooms_state). A
-// recorded run that ends and a replay then print
-// "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with its
-// terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
-// before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
-// are its record run's. A headless run without --goldens then prints the floor and what the player has, its HP, TP,
-// level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in slot A, which is in
-// memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
-// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
-// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
-// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be
-// read, a recording could not be written or a call failed, or 2 on a usage error.
+// enemies made for them; and the floor's events begun of all of them (preburst_seam.h, preburst_rooms_state). With
+// --fights, "preburst_fights: <state> groups <g>/<n> enemies <d>/<m>/<n> stops <s> cleared <c> timed-out <t> unhidden
+// <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted from 0, of all of them; the
+// enemy rows gone for good, made and of all of them; the stays; the groups left with every row gone and at the limit;
+// the rows it made; the times it restored the player, put it at an enemy and revived it (preburst_seam.h,
+// preburst_fights_state). A recorded
+// run that ends and a replay then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3
+// over each one's name, with its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order,
+// each seeded with the hash before; those two runs' lines are taken at the same retrace, the one after the recording's
+// last tick, so a replay's are its record run's. A headless run without --goldens then prints the floor and what the
+// player has, its HP, TP, level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in
+// slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in
+// directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and
+// an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a
+// call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the
+// card could not be read, a recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
@@ -198,6 +207,7 @@ static const char* state_hashes;    // --state-hashes
 static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
 static int start_floor;             // and its floor, 0 to 17
 static int rooms_pass;              // --rooms
+static int fights_pass;             // --fights
 static int virtual_window;          // --virtual
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
@@ -222,7 +232,8 @@ static atomic_int run_code;
 
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
-          "                                  [--input-script <script>] [--start-floor <episode>:<floor> [--rooms]]\n"
+          "                                  [--input-script <script>]\n"
+          "                                  [--start-floor <episode>:<floor> [--rooms | --fights]]\n"
           "                                  [--record <recording>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
@@ -520,6 +531,17 @@ static int report(void) {
                rooms.stops, rooms.objects_made, rooms.objects, rooms.enemies_made, rooms.enemies, rooms.groups,
                rooms.unhidden_objects, rooms.unhidden_enemies, rooms.events_begun, rooms.events);
     }
+    if (fights_pass) {
+        static const char* const states[] = {"off", "waiting", "running", "done", "left"};
+        preburst_fights_state fights;
+        preburst_floor_fights_get(&fights);
+        printf("preburst_fights: %s groups %" PRId32 "/%" PRId32 " enemies %" PRId32 "/%" PRId32 "/%" PRId32
+               " stops %" PRId32 " cleared %" PRId32 " timed-out %" PRId32 " unhidden %" PRId32 " restored %" PRId32
+               " reached %" PRId32 " revived %" PRId32 "\n",
+               states[fights.state], fights.group, fights.groups, fights.defeated, fights.made, fights.enemies,
+               fights.stops, fights.cleared, fights.timed_out, fights.unhidden, fights.restored, fights.reached,
+               fights.revived);
+    }
     fflush(stdout);
     if (models_report) {
         preburst_models_print();
@@ -686,21 +708,27 @@ static void finish_run(int code) {
     atomic_store(&run_ended, 1);
 }
 
-// Whether --rooms's pass has ended: its last stay is over, or the game took the player off the floor.
+// Whether --rooms's or --fights's pass has ended: its last stay is over, or the game took the player off the floor.
 static int rooms_ended(void) {
-    preburst_rooms_state rooms;
-    if (!rooms_pass)
-        return 0;
-    preburst_floor_rooms_get(&rooms);
-    return rooms.state == PREBURST_ROOMS_DONE || rooms.state == PREBURST_ROOMS_LEFT;
+    if (rooms_pass) {
+        preburst_rooms_state rooms;
+        preburst_floor_rooms_get(&rooms);
+        return rooms.state == PREBURST_ROOMS_DONE || rooms.state == PREBURST_ROOMS_LEFT;
+    }
+    if (fights_pass) {
+        preburst_fights_state fights;
+        preburst_floor_fights_get(&fights);
+        return fights.state == PREBURST_ROOMS_DONE || fights.state == PREBURST_ROOMS_LEFT;
+    }
+    return 0;
 }
 
 // A deterministic run's end, at each retrace on the game thread. The run ends once the runtime has begun --ticks's
-// limit's ticks, its window was closed or --rooms's pass has ended, and a replay also once its recording has ended; a
-// replay of a recording cut short that comes to its end says so first, since the recorded run stopped in that tick. A
-// recorded run first ends its recording, which takes until the next tick begins, then closes the file. The run's lines
-// follow, a recorded run's and a replay's with the saves' line, a headless run's with the items' and the card's. With
-// --goldens, the limit stops the captures instead, once, and the main thread ends the run (serve).
+// limit's ticks, its window was closed or --rooms's or --fights's pass has ended, and a replay also once its recording
+// has ended; a replay of a recording cut short that comes to its end says so first, since the recorded run stopped in
+// that tick. A recorded run first ends its recording, which takes until the next tick begins, then closes the file. The
+// run's lines follow, a recorded run's and a replay's with the saves' line, a headless run's with the items' and the
+// card's. With --goldens, the limit stops the captures instead, once, and the main thread ends the run (serve).
 static void watch_run(void* user, uint64_t retrace) {
     static int stopped;
     const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked) || rooms_ended();
@@ -1212,6 +1240,8 @@ int main(int argc, char** argv) {
                 return usage_error();
         } else if (strcmp(argv[i], "--rooms") == 0) {
             rooms_pass = 1;
+        } else if (strcmp(argv[i], "--fights") == 0) {
+            fights_pass = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
@@ -1242,6 +1272,8 @@ int main(int argc, char** argv) {
         return usage_error(); // the goldens' runs are neither recorded nor replays
     if (rooms_pass && (start_episode == 0 || record_path != NULL || goldens != NULL))
         return usage_error(); // the rooms' pass is a start floor's, and neither recorded nor the goldens'
+    if (fights_pass && (start_episode == 0 || rooms_pass || record_path != NULL || goldens != NULL))
+        return usage_error(); // and so is the fights' pass, which is not the rooms'
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1506,6 +1538,8 @@ int main(int argc, char** argv) {
         preburst_floor_start(start_episode, start_floor);
     if (rooms_pass)
         preburst_floor_rooms();
+    if (fights_pass)
+        preburst_floor_fights();
     if (record_path != NULL) {
         const int code = start_record();
         if (code != 0)
