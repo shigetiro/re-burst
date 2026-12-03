@@ -163,13 +163,16 @@ The seams the adapter's run reaches, through overrides:
   Between two ticks the screen's runs blend: the kit gives each run an id of what it draws and its place among the
   frame's runs alike, so with smooth motion on (`sonar.video.smooth_motion`, the default) a run the tick before drew
   as well moves and fades from there to the tick's, as the chat balloon moving into place over the head and its name
-  plate fading in. A run that types a glyph more, scrolls its texture or crops it to a new size shows as the tick drew
-  it, as the balloon's body does while it opens (`TWindowFukidasi::draw_body` crops its rounded ends to its size under
-  64); off, all the 2D does. The particle tree's sprites, which the game rebuilds each tick in an order of its own,
-  are marked unordered (`preburst_draw_unordered`, sonarlib's `unordered`, in the overrides of `run_frame` and
-  `TMainTask::render_particle_effects`), so their runs pair with none and show as the tick drew them, where a sprite
-  blended with another's place of the tick before strewed or collapsed the title's sparkles and the load's tunnel
-  between ticks; `preburst_view_particles_unordered` checks it.
+  plate fading in. A run whose id changed pairs by its place with one of the tick before that is drawn alike, where each
+  triangle shows its texture at a crop of the other's, and blends its texture coordinates as well: the balloon's body
+  opens smoothly though `TWindowFukidasi::draw_body` crops its rounded ends and middle to its size each tick while it
+  opens (its 24, 36 or 54 vertices paired triangle by triangle, the middle it opens between its ends growing out of the
+  seam between them), and text that types out keeps its glyphs. A run that scrolls its texture or turns a glyph another
+  shows as the tick drew it; off, all the 2D does. The particle tree's sprites, which the game rebuilds each tick in an
+  order of its own, are marked unordered (`preburst_draw_unordered`, sonarlib's `unordered`, in the overrides of
+  `run_frame` and `TMainTask::render_particle_effects`), so their runs pair with none and show as the tick drew them,
+  where a sprite blended with another's place of the tick before strewed or collapsed the title's sparkles and the
+  load's tunnel between ticks; `preburst_view_particles_unordered` checks it.
   The game's windows, the field's HUD and the in-game menus alike, are laid out on any display and at any UI scale by
   sonarlib's rule (`sl_panel_layout_run`, its docs/rendering.md): the override of `TWindowCtrlScreen::render`, the
   one place each viewport's windows are drawn, hands each window of the viewport's root to it, and `seam/windows.cpp`
