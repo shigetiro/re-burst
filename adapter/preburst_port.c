@@ -5,8 +5,8 @@
 //          [--check-texels] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //          [--watchdog <seconds>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
-//          [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report] [--state-hashes <file>]
-//          [--state-trace <file>]
+//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report]
+//          [--state-hashes <file>] [--state-trace <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -20,7 +20,8 @@
 //   every one under --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for
 //   the run, and shows sonarlib's overlay on F1. Its log is also a file, user:logs/log-<time>-<process>.log, the last
 //   five runs' kept, and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window
-//   virtual (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests.
+//   virtual (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests. --size
+//   opens the window at that size in pixels instead of 1280x960, as a measure at a player's size wants.
 // - --record: writes what the game takes of the pads and of the settings into the file, behind the cards' saves and
 //   the calendar as the run found them (sonarlib's sl_input_record_start), so that a run that fails can be run again
 //   (--replay). The run is deterministic, in a window too: there the game's time is virtual, paced by the host's clock
@@ -118,31 +119,36 @@
 // state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
 // <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
 // on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
-// for none, and at the end (preburst_seam.h, The floors). With --rooms, "preburst_rooms: <state> rooms <r>/<n> missed
-// <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g> unhidden <o>+<e> events <b>/<n>" follows: the pass's state,
-// waiting, running, done, or left when the game took the player off the floor; the scene's rooms the game found the
-// player in of all of them, and the lowest room's id it did not, or "-"; the stays; the floor's object rows and enemy
-// rows seen with an object of all of them; the room-and-wave groups the pass had the game make, with the objects and
-// enemies made for them; and the floor's events begun of all of them (preburst_seam.h, preburst_rooms_state). With
-// --fights, "preburst_fights: <state> groups <g>/<n> enemies <d>/<m>/<n> stops <s> cleared <c> timed-out <t> unhidden
-// <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted from 0, of all of them; the
-// enemy rows gone for good, made and of all of them; the stays; the groups left with every row gone and at the limit;
-// the rows it made; the times it restored the player, put it at an enemy and revived it (preburst_seam.h,
-// preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp <type>/<n> to <floor> after <u> landed
-// <floor> phase <p>" follows: the set row type of the area warp the pass took of the floor's n live ones, its
-// destination floor, the updates from the pass's leaving the last group to the first an area warp lived (0 or less: it
-// lived by then), the floor the player landed on, -1 for none, and the main phase the game went to instead (an
-// ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded
-// run that ends and a replay then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3
-// over each one's name, with its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order,
-// each seeded with the hash before; those two runs' lines are taken at the same retrace, the one after the recording's
-// last tick, so a replay's are its record run's. A headless run without --goldens then prints the floor and what the
-// player has, its HP, TP, level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in
-// slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in
-// directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and
-// an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a
-// call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the
-// card could not be read, a recording could not be written or a call failed, or 2 on a usage error.
+// for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P> draws <D> calls <C>
+// specialized <S> general <G>": the render module's presents that handed a frame to the sink, its draws, its draw
+// commands, and the draws drawn by shaders made for their material and by the general shader (sl_render_stats in
+// sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use (sonar.video.texture_packs),
+// "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs hold, the game's textures a
+// pack holds, those drawn from it, and the files refused, each logged with why. With --rooms, "preburst_rooms: <state>
+// rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g> unhidden <o>+<e> events <b>/<n>"
+// follows: the pass's state, waiting, running, done, or left when the game took the player off the floor; the scene's
+// rooms the game found the player in of all of them, and the lowest room's id it did not, or "-"; the stays; the
+// floor's object rows and enemy rows seen with an object of all of them; the room-and-wave groups the pass had the game
+// make, with the objects and enemies made for them; and the floor's events begun of all of them (preburst_seam.h,
+// preburst_rooms_state). With --fights, "preburst_fights: <state> groups <g>/<n> enemies <d>/<m>/<n> stops <s> cleared
+// <c> timed-out <t> unhidden <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted
+// from 0, of all of them; the enemy rows gone for good, made and of all of them; the stays; the groups left with every
+// row gone and at the limit; the rows it made; the times it restored the player, put it at an enemy and revived it
+// (preburst_seam.h, preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp <type>/<n> to <floor> after
+// <u> landed <floor> phase <p>" follows: the set row type of the area warp the pass took of the floor's n live ones,
+// its destination floor, the updates from the pass's leaving the last group to the first an area warp lived (0 or less:
+// it lived by then), the floor the player landed on, -1 for none, and the main phase the game went to instead (an
+// ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded run that ends and a replay
+// then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with
+// its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
+// before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
+// are its record run's. A headless run without --goldens then prints the floor and what the player has, its HP, TP,
+// level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in slot A, which is in
+// memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
+// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
+// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
+// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be
+// read, a recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
@@ -259,6 +265,9 @@ static int fights_level;            // --fights-level, else 0
 static int fights_limit;            // --fights-limit, else 0
 static int fights_exit;             // --fights-exit
 static int virtual_window;          // --virtual
+static int size_given;              // --size
+static uint32_t window_width;       // and the window's size in pixels
+static uint32_t window_height;
 static const char* user_dir;        // --user-dir
 static const char** assignments;    // each --set's key=value, in order
 static int assignment_count;        // and how many
@@ -294,7 +303,8 @@ static int usage_error(void) {
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
-          "                                   [--virtual] [--user-dir <dir>] [--set <key>=<value>]...]\n"
+          "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
+          "                                   [--set <key>=<value>]...]\n"
           "                                [--check-texels] [--models-report] [--state-hashes <file>]\n"
           "                                [--state-trace <file>]\n",
           stderr);
@@ -604,6 +614,12 @@ static int report(void) {
             printf(" %s %" PRId32, names[i], ticks[i]);
     }
     printf(" tick %" PRId32 "\n", floor.tick);
+    printf("preburst_render: presents %" PRIu64 " draws %" PRIu64 " calls %" PRIu64 " specialized %" PRIu64
+           " general %" PRIu64 "\n",
+           stats.frames_presented, stats.draws, stats.draw_calls, stats.draws_specialized, stats.draws_unspecialized);
+    if (stats.pack_files != 0)
+        printf("preburst_packs: files %" PRIu32 " found %" PRIu64 " replaced %" PRIu64 " refused %" PRIu64 "\n",
+               stats.pack_files, stats.pack_textures_found, stats.pack_textures_replaced, stats.pack_loads_refused);
     if (rooms_pass) {
         static const char* const states[] = {"off", "waiting", "running", "done", "left"};
         preburst_rooms_state rooms;
@@ -1394,6 +1410,10 @@ int main(int argc, char** argv) {
             fights_exit = 1;
         } else if (strcmp(argv[i], "--virtual") == 0) {
             virtual_window = 1;
+        } else if (strcmp(argv[i], "--size") == 0 && i + 1 < argc && !size_given) {
+            if (!parse_size(argv[++i], &window_width, &window_height))
+                return usage_error();
+            size_given = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
             user_dir = argv[++i];
         } else if (strcmp(argv[i], "--set") == 0 && i + 1 < argc) {
@@ -1408,7 +1428,7 @@ int main(int argc, char** argv) {
     }
     if (package == NULL)
         return usage_error();
-    if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || user_dir != NULL))
+    if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || size_given || user_dir != NULL))
         return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
     if (display_given && goldens == NULL)
         return usage_error(); // the display is the goldens'
@@ -1649,8 +1669,8 @@ int main(int argc, char** argv) {
         sl_window_desc desc = {SL_SIZE(sl_window_desc)};
         int code;
         desc.title = "Phantasy Star Online";
-        desc.width = 1280;
-        desc.height = 960;
+        desc.width = size_given ? window_width : 1280;
+        desc.height = size_given ? window_height : 960;
         desc.pacing = SL_WINDOW_PACING_VSYNC;
         if (virtual_window)
             desc.flags |= SL_WINDOW_VIRTUAL; // nothing on the desktop
