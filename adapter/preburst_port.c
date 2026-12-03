@@ -334,9 +334,8 @@ static int failed(const char* call, sl_result result) {
     return 1;
 }
 
-// Ends the process with `code`, as every run does once the game's thread runs, since that thread never returns: what
-// stdout, stderr and a window's log file still hold is written first.
-static _Noreturn void end_run(int code) {
+// Ends the process with `code` at once: what stdout, stderr and a window's log file still hold is written first.
+static _Noreturn void exit_run(int code) {
     fflush(stdout);
     fflush(stderr);
     sl_log_flush();
@@ -344,6 +343,13 @@ static _Noreturn void end_run(int code) {
     __sanitizer_cov_dump();
 #endif
     _Exit(code);
+}
+
+// Ends the process with `code`, as every run does once the game's thread runs, since that thread never returns: the
+// renderer's pipeline list and cache, which sl_render_shutdown would write, are written first.
+static _Noreturn void end_run(int code) {
+    (void)sl_render_save_pipelines();
+    exit_run(code);
 }
 
 // A crash report's line, built without the C library's formatting, which a crash handler may not call: appends `text`,
@@ -939,7 +945,7 @@ static _Noreturn void watch_ticks(void) {
             sl_time_sleep_ns(30000000000u); // the report's time: the signal ends the process
         }
 #endif
-        end_run(3);
+        exit_run(3); // a hung game may hold the renderer: nothing of it is written
     }
 }
 
