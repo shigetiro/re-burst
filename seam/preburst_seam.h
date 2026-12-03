@@ -727,6 +727,11 @@ typedef struct preburst_models_counts {
     uint64_t shape_unmatched_models; // blended models no node of the tree's binding has
     uint64_t shape_shared; // blended models another binding binds too: drawn alone, the game's path; in another tree,
                            // unblended
+    // The shape motions' (preburst_models_shape_motion, step 17g).
+    uint64_t shape_motions;         // pairs of a shape motion and a tree's binding met, each once while both are held
+    uint64_t shape_motion_morphs;   // of them, those whose morph was made
+    uint64_t shape_motion_failures; // and those whose morph could not be made: each logged, drawn on the game's path
+    uint64_t shape_motion_held;     // morphs held
     // The chunk trees and models of the host's memory drawn with no binding (preburst_models_compile_host).
     uint64_t host_tries;    // roots and walks tried, each once
     uint64_t host_compiles; // of them, those in a loaded image's data compiled and bound: each logged
@@ -753,7 +758,7 @@ enum {
     PREBURST_CHUNK_STATIC = 0, // draw_chunk_object: the tree as it lies, SL_NINJA_COMPILE_STATIC
     PREBURST_CHUNK_MOTION = 1, // draw_model_motion, draw_model_blend_motion: SL_NINJA_COMPILE_MOTION
     PREBURST_CHUNK_MODEL = 2,  // draw_chunk_model: a model alone, SL_NINJA_COMPILE_MODEL
-    PREBURST_CHUNK_SHAPE = 3,  // draw_chunk_model_with_shape_motion: its vertices move (step 17g), the game's path
+    PREBURST_CHUNK_SHAPE = 3,  // a shape motion's tree with no morph (preburst_chunk_open_shape): the game's path
 };
 
 // The game's draw state at a leaf, which the kit's desc carries: model_render_flags, chunk_render_flags,
@@ -783,10 +788,19 @@ typedef struct preburst_chunk_texture {
 
 // Opens a draw of the tree at root by the walk, one of PREBURST_CHUNK_*, with the game's current matrix at its start.
 void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4]);
+// draw_chunk_model_with_shape_motion's open (step 17g): the tree at root posed by the motion walk with its vertices
+// moved by the shape motion at shape (an NJS_MOTION*) at frame. Its binding under the motion walk draws by the morph
+// the shape motion makes of it (preburst_models_shape_motion) at the frame's weights, and the game's sampler then
+// blends no vertex (preburst_chunk_shape_on_kit); a tree with no morph opens as PREBURST_CHUNK_SHAPE, and the game's
+// path draws it. With no shape motion it opens as PREBURST_CHUNK_MOTION, as the game's walk is then the motion walk.
+void preburst_chunk_open_shape(const void* root, const void* shape, float frame, const float matrix[3][4]);
+// 1 when the draw open innermost is a shape motion's that the kit draws by its morph, so the node's vertex list the
+// game's sampler would blend is read by no draw (sample_shape_node_vertices' override); else 0.
+int preburst_chunk_shape_on_kit(void);
 // The leaf's draw of the model at model with the game's matrix and state, and chunk_vertex_cache_flags with the index
 // of chunk_vertex_cache_state (NULL without one), whose saved vertices it keeps as the matrices they were transformed
 // by, and steps as the game's leaf does. Returns 1 when the seam took the draw, 0 when the game's leaf must draw it on
-// its own path: a blended tree with no morph (preburst_models_shaped) or a shape motion's.
+// its own path: a blended tree with no morph (preburst_models_shaped) or a shape motion's with none.
 int preburst_chunk_leaf(const void* model, const float matrix[3][4], const preburst_chunk_state* state,
                         uint32_t cache_flags, int32_t* cache_index);
 // Closes the draw preburst_chunk_open opened last: draws its tree on the kit, unless the draw distance mutes the draws
@@ -812,14 +826,14 @@ typedef struct preburst_chunk_counts {
     uint64_t trees;           // draws opened
     uint64_t bound_trees;     // of them, with a binding of their root
     uint64_t unbound_trees;   // of them, with none: their leaves count unbound and draw nothing
-    uint64_t shape_trees;     // of them, a shape motion's (step 17g): the game's path
+    uint64_t shape_trees;     // of them, a shape motion's with no morph (step 17g): the game's path
     uint64_t nested;          // draws opened inside another
     uint64_t leaves;          // leaf calls inside an open draw
     uint64_t nodes;           // of them, drawn by a node of the binding
     uint64_t unbound_draws;   // of them, of a model no node of the tree's binding has, or of an unbound tree
     uint64_t repeats;         // of them, of a node drawn already in the draw
     uint64_t written_draws;   // of them, of a blended tree with no morph (shape_misses): the game's path
-    uint64_t shape_draws;     // of them, a shape motion's: the game's path
+    uint64_t shape_draws;     // of them, a shape motion's with no morph: the game's path
     uint64_t sizing;          // of them, chunk_vertex_cache_flags' sizing pass (& 1), which draws nothing
     uint64_t pose_saves;      // of them, saving a pose (chunk_vertex_cache_flags & 2)
     uint64_t pose_draws;      // of them, drawing a saved pose (chunk_vertex_cache_flags & 4)
@@ -866,6 +880,8 @@ typedef struct preburst_chunk_counts {
     uint64_t shaped_trees; // draws opened of a bound tree the game blended, drawn by its morph at the blend's weights
     uint64_t shape_misses; // of a blended tree with no morph of its walk or a blended model alone: the game's path,
                            // counted in written_trees
+    // The shape motions' (preburst_chunk_open_shape, step 17g).
+    uint64_t shape_motion_trees; // draws opened of a bound tree a shape motion moves, drawn by its morph at the frame
     // The values the game wrote to its models (preburst_models_plist_scrolled and the rest, step 17g).
     uint64_t value_draws;       // sl_ninja_draw_chunk calls of a tree with a model the game wrote, given its values
     uint64_t ginja_value_draws; // sl_ninja_draw_ginja calls of one

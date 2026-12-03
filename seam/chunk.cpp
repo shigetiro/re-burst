@@ -128,9 +128,12 @@ struct Open {
     uint32_t cursor = 0; // the node after the last drawn
     sl_mat34 start{};
     uint64_t gx_at_open = 0;
-    // The morph of a tree the game blends, and its weights (preburst_models_shape), or NULL.
+    // The morph the tree draws by, a blended tree's (preburst_models_shape) or a shape motion's
+    // (preburst_models_shape_motion), and its weights; NULL for none.
     const sl_ninja_morph* morph = nullptr;
-    float weights[3] = {};
+    float weights[SL_MESH_MAX_MORPH_TARGETS] = {};
+    uint32_t weight_count = 0;
+    bool shape_on_kit = false; // a shape motion's draw by its morph
     // The looping motion that poses the nodes (preburst_draw_motion): its frame and length, 0 for none.
     float motion_frame = 0.0f;
     float motion_frames = 0.0f;
@@ -269,7 +272,7 @@ void record(Open& o) {
         desc.draw_flags = 0;
         desc.morph = o.morph;
         desc.morph_weights = o.morph != nullptr ? o.weights : nullptr;
-        desc.morph_weight_count = o.morph != nullptr ? 3u : 0u;
+        desc.morph_weight_count = o.morph != nullptr ? o.weight_count : 0u;
         desc.uv_offsets = written.uv_offsets;
         desc.uv_offset_count = written.uv_offset_count;
         desc.motion_frame = o.motion_frame;
@@ -304,9 +307,8 @@ const sl_ninja_binding* alone_binding(const void* model) {
     return binding;
 }
 
-} // namespace
-
-extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4]) {
+// Opens a draw of the tree at root by the walk; a shape motion's (PREBURST_CHUNK_SHAPE) moves it by shape at frame.
+void open_draw(const void* root, int32_t walk, const float matrix[3][4], const void* shape, float frame) {
     const HostScope scope;
     counts.trees++;
     if (depth > 0)
@@ -324,9 +326,27 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
     o.start = to_mat(matrix);
     o.gx_at_open = preburst_gx_calls();
     o.morph = nullptr;
+    o.weight_count = 0;
+    o.shape_on_kit = false;
     o.motion_frame = o.motion_frames = 0.0f;
+    // A shape motion's tree is posed by the motion walk and drawn by the morph its shape motion makes of that walk's
+    // binding; one with no morph takes the game's path, which blends its vertices on GX's stubs.
     if (walk == PREBURST_CHUNK_SHAPE) {
-        counts.shape_trees++;
+        o.binding = preburst_models_find(root, SL_NINJA_COMPILE_MOTION);
+        o.weight_count = preburst_models_shape_motion(o.binding, shape, frame, &o.morph, o.weights);
+        if (o.weight_count == 0) {
+            o.binding = nullptr;
+            o.morph = nullptr;
+            counts.shape_trees++;
+            return;
+        }
+        o.kind = PREBURST_CHUNK_MOTION;
+        o.shape_on_kit = true;
+        counts.bound_trees++;
+        counts.shape_motion_trees++;
+        o.node_count = sl_ninja_model_nodes(o.binding->model, &o.nodes);
+        o.matrices.resize(o.node_count);
+        o.drawn.assign((o.node_count + 31) / 32, 0u);
         return;
     }
     const uint32_t kit_walk = walk == PREBURST_CHUNK_MOTION  ? SL_NINJA_COMPILE_MOTION
@@ -345,6 +365,7 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
     // path whole: one model's polygon lists cached by NJD_CB_CP are drawn by another's NJD_CB_DP
     // (dispatch_chunk_polygon_list), which a leaf on the kit never caches.
     const int shaped = preburst_models_shape(o.binding, &o.morph, o.weights);
+    o.weight_count = shaped > 0 ? 3u : 0u;
     if (shaped < 0) {
         o.kind = kind_written;
         o.binding = nullptr;
@@ -359,6 +380,18 @@ extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float 
     o.matrices.resize(o.node_count);
     o.drawn.assign((o.node_count + 31) / 32, 0u);
 }
+
+} // namespace
+
+extern "C" void preburst_chunk_open(const void* root, int32_t walk, const float matrix[3][4]) {
+    open_draw(root, walk, matrix, nullptr, 0.0f);
+}
+
+extern "C" void preburst_chunk_open_shape(const void* root, const void* shape, float frame, const float matrix[3][4]) {
+    open_draw(root, shape != nullptr ? PREBURST_CHUNK_SHAPE : PREBURST_CHUNK_MOTION, matrix, shape, frame);
+}
+
+extern "C" int preburst_chunk_shape_on_kit(void) { return depth > 0 && stack[depth - 1].shape_on_kit ? 1 : 0; }
 
 extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], const preburst_chunk_state* state,
                                    uint32_t cache_flags, int32_t* cache_index) {
@@ -537,8 +570,9 @@ extern "C" void preburst_chunk_print(void) {
                 " repeats %" PRIu64 " written_draws %" PRIu64 " shape_draws %" PRIu64 "\n",
                 c.trees, c.bound_trees, c.unbound_trees, c.shape_trees, c.written_trees, c.nested, c.leaves, c.nodes,
                 c.unbound_draws, c.repeats, c.written_draws, c.shape_draws);
-    std::printf("preburst_chunk: shaped %" PRIu64 " shape_misses %" PRIu64 " value_draws %" PRIu64 "\n", c.shaped_trees,
-                c.shape_misses, c.value_draws);
+    std::printf("preburst_chunk: shaped %" PRIu64 " shape_misses %" PRIu64 " shape_motions %" PRIu64
+                " value_draws %" PRIu64 "\n",
+                c.shaped_trees, c.shape_misses, c.shape_motion_trees, c.value_draws);
     std::printf("preburst_chunk: calls %" PRIu64 " failures %" PRIu64 " sections %" PRIu64 " hidden_sections %" PRIu64
                 " passed_over %" PRIu64 " missing_textures %" PRIu64 " path_changes %" PRIu64 " extra_stages %" PRIu64
                 " cpu_vertices %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64

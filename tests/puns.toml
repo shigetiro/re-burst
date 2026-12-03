@@ -9954,3 +9954,14 @@ reason = """
 The run's items line copies TItemData's data1, the item's code, as bytes: it lies in the wire's little-endian order on
 either machine, its bytes written and read as bytes and its 16-bit fields only through bswap_16 or bswap_fields
 (sl_load_le16, porting.md: the game's swaps), so the bytes copied are the console's."""
+
+
+# --- seam/texlist.cpp ---
+
+[[safe]]
+function = "preburst_shape_motion_rows(void *, sl_ninja_shape_row *, uint32_t, sl_ninja_shape_key *, uint32_t)"
+pattern = "copy"
+types = "uint32_t from unsigned char by memmove"
+reason = """
+A shape motion's row as set_shape_motion_row_stride's override lays it out on the host, its channels' key pointers
+and then their u32 counts, copied out of the row's bytes on the same machine: the host's order on both sides"""

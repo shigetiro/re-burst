@@ -5,13 +5,14 @@
 # Each run is preburst_city's (run_port.cmake), with SCRIPT's presses to the episode select and its entry, no press
 # after it, and --start-floor FLOOR and --models-report. Two runs end at TICKS. Each line must show the game's main loop
 # entering phases 1, 10, 5, 6 and 14 in that order, the last 14, the offline game, the sound and the screen's draws as
-# preburst_city's must, and its floor line the episode and floor of FLOOR, the area AREA (floor_map_registry's), the
-# ask and an arrival on the floor; its models' lines must show no entry that failed to read and no draw of a model no
-# load bound: unbound 0; and its kits' lines no draw the Ninja kit failed and no blend that could not be made, which is
-# what a model bound past the renderer's capacities gives (adapter/preburst_port.c, sl_render_desc): failures 0 and
-# shape_failures 0. The two runs' lines must be the same, the last frame's hash included, and so must their view,
-# player, floor and card lines. It prints every line. When PACKAGE names no file, as before `./preburst import` has
-# written one, it prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
+# preburst_city's must, and its floor line the episode and floor of FLOOR, the area AREA (floor_map_registry's), the ask
+# and an arrival on the floor; its models' lines must show no entry that failed to read and no draw of a model no load
+# bound: unbound 0; and its kits' lines no draw the Ninja kit failed and no blend that could not be made, which is what
+# a model bound past the renderer's capacities gives (adapter/preburst_port.c, sl_render_desc): failures 0,
+# shape_failures 0 and shape_motion_failures 0, a shape motion whose tree's morph could not be made. The two runs' lines
+# must be the same, the last frame's hash included, and so must their view, player, floor and card lines. It prints
+# every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line the test's
+# SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
 foreach(variable IN ITEMS NAME PREBURST_PORT PACKAGE SCRIPT TICKS FLOOR AREA)
@@ -62,7 +63,8 @@ foreach(run IN ITEMS first second)
                             "preburst_models_unbound lines above)")
     endif()
     foreach(kit IN ITEMS "preburst_chunk: calls [0-9]+ failures ([0-9]+) " "preburst_ginja: [^\n]* failures ([0-9]+) "
-                         "preburst_models: [^\n]* shape_failures ([0-9]+) ")
+                         "preburst_models: [^\n]* shape_failures ([0-9]+) "
+                         "preburst_models: [^\n]* shape_motion_failures ([0-9]+) ")
         if(NOT "${${run}_output}" MATCHES "${kit}")
             message(FATAL_ERROR "${NAME}: the run gave no line of ${kit}:\n${${run}_output}")
         endif()

@@ -3916,6 +3916,19 @@
       "unit": "psov3/pso/system/MallocLoadFilePrc"
     },
     {
+      "address": ".text:0x803E5478",
+      "begin": 9852,
+      "blob": "2952222a7d6728c98545143e9f595f32a99161de",
+      "end": 9980,
+      "file": "override/sample_shape_node_vertices.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ShapeMotionDraw.cpp",
+      "symbol": "sample_shape_node_vertices__FPPvPPv",
+      "text_sha256": "30c79df62ff2cafcb50e0e94f0a8ee006b0f4022a69b67b99c3a8c83f53ca48e",
+      "unit": "psov3/pso/render/ShapeMotionDraw"
+    },
+    {
       "address": ".text:0x803D9BA0",
       "begin": 3734,
       "blob": "4a8909c578f496a54f4580b25dfd9c0d043d7116",

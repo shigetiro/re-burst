@@ -5,8 +5,9 @@
 // structures, NJS_OBJECTs whose models are poisoned bytes, bound to the compile by preburst_models_bind_compiled as a
 // load binds a file's. A draw that read a model's bytes would read the poison. Each check runs in a process of its own,
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
-// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_written_values, chunk_swap
-// and chunk_code_tree (preburst_chunk_*), the last on a tree of the test's own data, as the game's code defines some.
+// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion,
+// chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*), the last on a tree of the test's own data,
+// as the game's code defines some.
 #include "types.h"
 #include "pso/render/ChunkMaterialState.h"
 #include "pso/render/ChunkModelDraw.h"
@@ -183,11 +184,11 @@ struct Scrolled {
     int16_t s = 0, t = 0;
 };
 
-// Builds and compiles the tree of specs (each node's parent before it), and binds it under the static walk at its
-// host root with the unit hash, unless bind is false; place moves its squares' corners, and scrolled's node has its
-// list as the console's scroll leaves it.
+// Builds and compiles the tree of specs (each node's parent before it), and binds it under the walk, the static walk's
+// (0) or the motion walk's (SL_NINJA_COMPILE_MOTION), at its host root with the unit hash, unless bind is false; place
+// moves its squares' corners, and scrolled's node has its list as the console's scroll leaves it.
 bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind = true, const Place& place = {},
-           const Scrolled& scrolled = {}) {
+           const Scrolled& scrolled = {}, uint32_t walk = 0) {
     const std::vector<Spec> specs(list);
     const size_t n = specs.size();
     Image im;
@@ -283,7 +284,8 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
     sl_ninja_source source{};
     source.memory = sl_ninja_buffer_memory;
     source.user = &buffer;
-    if (sl_ninja_compile_chunk(&source, t.console_objects[0], SL_NINJA_COMPILE_ALL_NODES, &t.compiled) != SL_OK) {
+    if (sl_ninja_compile_chunk(&source, t.console_objects[0], SL_NINJA_COMPILE_ALL_NODES | walk, &t.compiled) !=
+        SL_OK) {
         CHECK(!"the tree compiles");
         return false;
     }
@@ -297,8 +299,8 @@ bool build(Tree& t, std::initializer_list<Spec> list, uint64_t hash, bool bind =
         for (size_t i = 0; i < n; ++i)
             if (t.console_objects[i] == nodes[k].address && t.objects[i].model != nullptr)
                 bound.push_back(sl_ninja_binding_node{reinterpret_cast<uintptr_t>(t.objects[i].model), k, 0});
-    t.bound = preburst_models_bind_compiled(t.root(), 0, t.compiled, bound.data(), static_cast<uint32_t>(bound.size()),
-                                            hash) != 0;
+    t.bound = preburst_models_bind_compiled(t.root(), walk, t.compiled, bound.data(),
+                                            static_cast<uint32_t>(bound.size()), hash) != 0;
     CHECK(t.bound);
     return t.bound;
 }
@@ -906,6 +908,138 @@ int preburst_check_chunk_shape_blend() {
     }
     return finish("chunk_shape_blend",
                   {&tree, &a, &b, &c, &all, &second, &other, &unbound_sample, &alone, &sample_alone});
+}
+
+namespace {
+
+// A shape motion as the import lays it out for the host (NjsShapeMotion): a row a node of the vertex keys' pointer and
+// their count, one channel, each key the node's square's four corners as place gives them at its frame.
+struct ShapeMotion {
+    struct Row {
+        NJS_MKEY_P* keys;
+        u32 count;
+    };
+    std::vector<std::vector<f32>> values;
+    std::vector<std::vector<NJS_MKEY_P>> keys;
+    std::vector<Row> rows;
+    NJS_MOTION motion{};
+
+    // Node i's keys at frames, each corner of its square, at z i, where the k'th place puts it.
+    ShapeMotion(size_t nodes, std::initializer_list<u32> frames, const std::vector<Place>& places) {
+        values.resize(nodes * frames.size());
+        keys.resize(nodes);
+        for (size_t i = 0; i < nodes; ++i) {
+            size_t k = 0;
+            for (u32 frame : frames) {
+                std::vector<f32>& v = values[i * frames.size() + k];
+                const float z = static_cast<float>(i);
+                for (P p : {P{0, 0, z}, P{1, 0, z}, P{0, 1, z}, P{1, 1, z}}) {
+                    const P at = places[k](i, p);
+                    v.insert(v.end(), {at.x, at.y, at.z});
+                }
+                keys[i].push_back(NJS_MKEY_P{frame, v.data()});
+                ++k;
+            }
+        }
+        for (std::vector<NJS_MKEY_P>& node : keys)
+            rows.push_back(Row{node.data(), static_cast<u32>(node.size())});
+        motion.mdata = rows.data();
+        motion.nbFrame = 30;
+        motion.type = NJD_MTYPE_VERT_4;
+        motion.inp_fn = 1;
+    }
+    ShapeMotion(const ShapeMotion&) = delete;
+    ShapeMotion& operator=(const ShapeMotion&) = delete;
+};
+
+// The capture of a frame of the tree drawn by the shape motion at frame.
+sl_capture* shape_capture(Tree& t, ShapeMotion& shape, float frame) {
+    draw_chunk_model_with_shape_motion(t.root(), nullptr, &shape.motion, frame);
+    end_frame();
+    return sl_capture_take();
+}
+
+} // namespace
+
+// A shape motion's draw (draw_chunk_model_with_shape_motion, step 17g) draws the tree's binding under the motion walk
+// as a morph whose keys are the motion's keys (preburst_models_shape_motion), made once for the motion and the tree, at
+// the frame's weights: the two keys around it blended as Ninja's sampler blends them, as the bytes of that blend draw
+// when compiled, by one kit call with no GX call and no model byte read. A shape motion that makes no morph leaves the
+// draw on the game's path, counted, and a free over the motion forgets its morph.
+int preburst_check_chunk_shape_motion() {
+    if (!start(true))
+        return 1;
+    scene();
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::square}, {0x16, {0, 0, 3}, 0, Body::square}};
+    const std::vector<Place> places = {
+        [](size_t, P p) { return p; },
+        [](size_t, P p) { return P{p.x * 1.5f, p.y, p.z}; },
+        [](size_t i, P p) { return P{p.x + 0.125f, p.y * 0.5f + 0.25f * static_cast<float>(i), p.z - 0.5f}; },
+    };
+    // Ninja's blend of keys a and b at rate r (interpolate_shape_vertices).
+    const auto between = [&](int a, int b, float r) {
+        return [&places, a, b, r](size_t i, P p) {
+            const P from = places[a](i, p), to = places[b](i, p);
+            return P{from.x + (to.x - from.x) * r, from.y + (to.y - from.y) * r, from.z + (to.z - from.z) * r};
+        };
+    };
+    ShapeMotion shape(2, {0, 10, 20}, places);
+    ShapeMotion empty(2, {}, {});
+    Tree tree, at5, at17, own;
+    if (build(tree, specs, 0x17A0101, true, {}, {}, SL_NINJA_COMPILE_MOTION) &&
+        build(at5, specs, 0x17A0102, true, between(0, 1, 0.5f)) &&
+        build(at17, specs, 0x17A0103, true, between(1, 2, 0.75f)) && build(own, specs, 0x17A0104)) {
+        preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before = counts();
+        const uint64_t gx = preburst_gx_calls();
+        sl_capture* drawn = shape_capture(tree, shape, 5.0f);
+        preburst_chunk_counts after = counts();
+        preburst_models_counts ma = model_counts();
+        CHECK(ma.shape_motions - mb.shape_motions == 1);
+        CHECK(ma.shape_motion_morphs - mb.shape_motion_morphs == 1);
+        CHECK(ma.shape_motion_failures == 0);
+        CHECK(ma.shape_motion_held == 1);
+        CHECK(D(shape_motion_trees) == 1);
+        CHECK(D(shape_trees) == 0);
+        CHECK(D(calls) == 1);
+        CHECK(D(cpu_vertices) == 0);
+        CHECK(preburst_gx_calls() == gx);
+        CHECK(same_capture(drawn, capture_of(at5)));
+
+        // Another frame, between the second key and the third: the same morph at other weights.
+        CHECK(same_capture(shape_capture(tree, shape, 17.5f), capture_of(at17)));
+        CHECK(model_counts().shape_motion_morphs == ma.shape_motion_morphs);
+
+        // The first key's frame draws the tree's own corners.
+        CHECK(same_capture(shape_capture(tree, shape, 0.0f), capture_of(own)));
+
+        // A shape motion with no keys makes no morph: the game's path draws it, counted, once logged. The game's path
+        // reads the models' lists, which are poisoned, so they are emptied for those draws.
+        for (NJS_CNK_MODEL& m : tree.models)
+            m.vertex_list = nullptr, m.polygon_list = nullptr;
+        before = counts();
+        draw_chunk_model_with_shape_motion(tree.root(), nullptr, &empty.motion, 5.0f);
+        draw_chunk_model_with_shape_motion(tree.root(), nullptr, &empty.motion, 6.0f);
+        after = counts();
+        std::memset(tree.models.data(), poison, tree.models.size() * sizeof(NJS_CNK_MODEL));
+        CHECK(model_counts().shape_motion_failures == 1);
+        CHECK(D(shape_trees) == 2);
+        CHECK(D(shape_motion_trees) == 0);
+        CHECK(D(calls) == 0);
+        end_frame();
+        sl_capture_destroy(sl_capture_take());
+
+        // A free over the motion forgets its morph; its next draw makes it again.
+        preburst_models_free(&shape.motion, sizeof shape.motion);
+        CHECK(model_counts().shape_motion_held == 0);
+        mb = model_counts();
+        CHECK(same_capture(shape_capture(tree, shape, 5.0f), capture_of(at5)));
+        CHECK(model_counts().shape_motion_morphs - mb.shape_motion_morphs == 1);
+        std::printf("preburst_chunk_shape_motion: 2 nodes moved by 3 keys, %" PRIu64 " morphs made, %" PRIu64
+                    " failed\n",
+                    model_counts().shape_motion_morphs, model_counts().shape_motion_failures);
+    }
+    return finish("chunk_shape_motion", {&tree, &at5, &at17, &own});
 }
 
 // The game's scroll of a chunk list's coordinates (scroll_chunk_plist_uvs, step 17g) is a value its model's draws hand

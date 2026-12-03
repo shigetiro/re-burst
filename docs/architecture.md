@@ -375,10 +375,16 @@ The seams the adapter's run reaches, through overrides:
   (`TCMCharacter`, which blends every frame) and each character whose preview samples
   `TChCrLoadReq::load_preview_models` loads, the player among them, draw so; the game still writes their vertices,
   which no draw on the kit reads. A model the game writes is drawn by the kit as well, with the write as a value (The
-  game's writes into a model, below). What the kit does not draw yet takes the game's own path, on GX's stubs,
-  counted: a shape motion's draw, the jellyfish's, the slimes' and Vol Opt's door's, whose keys the import lays out
-  for the game's own sampler (The importer, below); a blended tree whose walk has no morph; and a blended model drawn
-  alone. A walk begun at a node inside a bound tree (a lid's light node, `TOCapsuleLabo::render`) draws that tree's
+  game's writes into a model, below). A shape motion's draw, the jellyfish's, the slimes' and Vol Opt's door's, draws
+  on the kit as well: `draw_chunk_model_with_shape_motion`'s override opens the tree's draw with the shape motion and
+  its frame (`preburst_chunk_open_shape`), and the models' seam makes a morph of the tree's compiled model whose keys
+  are the motion's keys, once for a motion and a tree (`preburst_models_shape_motion`, sonarlib's
+  `sl_ninja_shape_create`), from the rows the import lays out (The importer, below, `preburst_shape_motion_rows`); the
+  frame's weights are the two keys' around it, as Ninja's sampler finds them (`sl_ninja_shape_weights`), and core's
+  morph targets blend them on the GPU. `sample_shape_node_vertices`' override then blends no vertex list, as no draw
+  reads one, and steps the rows as the game does. What the kit does not draw yet takes the game's own path, on GX's
+  stubs, counted: a shape motion whose tree has no morph (`shape_motion_failures` in `--models-report`, logged); a
+  blended tree whose walk has no morph; and a blended model drawn alone. A walk begun at a node inside a bound tree (a lid's light node, `TOCapsuleLabo::render`) draws that tree's
   binding from the node, found by any of its nodes (sonarlib's `sl_ninja_bindings_find_inner`). A leaf whose model the
   open tree does not hold (a tree the game hung another under, `clear_chain_flags`), and each leaf of a tree no load
   bound (a copy of a tree's nodes, the De Rol Le's tentacle), draws its model alone by the model's own binding, which
@@ -419,12 +425,14 @@ The seams the adapter's run reaches, through overrides:
   the latter with an indirect stage held over a record.
   `--models-report` prints the counts as a `preburst_chunk:` line: the trees, the nodes drawn, the kit's calls and
   sections, the draws unbound and those left to the game's path (`written_draws`), the vertices the kit summed on the
-  CPU, the blended trees drawn by their morph and those on the game's path (`shaped`, `shape_misses`), and the kit's
-  calls given a written model's values (`value_draws`), with the blends' counts on the `preburst_models:` line.
+  CPU, the blended trees drawn by their morph and those on the game's path (`shaped`, `shape_misses`), the shape
+  motions' trees drawn by their morph (`shape_motions`), and the kit's calls given a written model's values
+  (`value_draws`), with the blends' and the shape motions' counts on the `preburst_models:` line.
   `preburst_chunk_*` draw trees the test compiles and binds, with poisoned models, through the game's
   `draw_chunk_object`, its walk and its leaf: one kit call a tree, a hidden node left out, a nested draw,
   stable ids, two objects' draws of one tree that keep their own ids when the game's walk takes them in the other order
-  (`_object_owners`), no vertex summed on the CPU, a blend drawn as the blended bytes compiled draw, and a scrolled
+  (`_object_owners`), no vertex summed on the CPU, a blend drawn as the blended bytes compiled draw, a shape motion
+  drawn at three frames as the bytes of its keys' blend compiled draw (`_shape_motion`), and a scrolled
   list's model drawn as the scrolled bytes compiled draw, with the list never read or written (`_written_values`).
   `preburst_bind_reads_nothing` draws the trees of a block of the package's file and draws the same frames with the
   block's bodies poisoned after the bind.
@@ -1225,9 +1233,9 @@ keys' pointers and then their counts, as the host's `NJS_MDATA2`, and each key's
 reach the next object, since only the node's model, in another member, holds their count. A shape motion of
 another type or with other channels than those two fails the import. The disc has four: the jellyfish's
 (`bm_fs_obj_kurage.bml`, in the Caves' and the Seabed's archives and at the disc's root), Vol Opt's door's
-(`bm_o_door_vo_ship.bml`) and the slimes' two. The game's own sampler reads them on the host, with
-`set_shape_motion_row_stride`'s override for the host's row. The models compiled at import (below) hold none of a
-shape motion's keys yet, so the kit draws no model a shape motion moves (The adapter, The chunk models).
+(`bm_o_door_vo_ship.bml`) and the slimes' two. The kit draws them by a morph made from those rows at the first
+draw (The adapter, The chunk models); the game's own sampler, with `set_shape_motion_row_stride`'s override for the
+host's row, reads them where a tree has no morph.
 
 A BML's compressed member is read only as far as its stored size, a chunk at a time while a chunk
 starts before it (`BmlResource.cpp:475`), so a host member that compresses to no further than its last chunk's start

@@ -22,7 +22,9 @@
 // by a texture transform and binds the texture written; a load or free over a model forgets its values. The
 // proportions' blend is drawn the same way (preburst_models_shaped): each
 // walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
-// are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape).
+// are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape). A
+// shape motion's draw is drawn so too (preburst_models_shape_motion): the motion walk's binding of the tree gets a
+// morph whose keys are the motion's, made at the pair's first draw, and its draws draw it at the frame's weights.
 //
 // A chunk tree or model the game's code defines in its own data, in the host's memory where no load binds it, is
 // compiled once, at its first draw, from the host structures (preburst_models_compile_host,
@@ -166,6 +168,14 @@ struct Shape {
     std::vector<uintptr_t> blended; // the models its blends wrote, each once
 };
 
+// A shape motion's morph of a tree's binding under the motion walk (preburst_models_shape_motion): the shape made from
+// the motion's keys for the binding's model, NULL where none could be made.
+struct ShapeMotion {
+    uintptr_t root;
+    const sl_ninja_model* base;
+    sl_ninja_shape* shape;
+};
+
 // What the game wrote to a model, as the values its draws take in place of the bytes (step 17g).
 struct Written {
     struct Scroll {
@@ -212,7 +222,8 @@ struct State {
     std::map<uintptr_t, Shape> shapes; // the blended trees, by their roots
     std::atomic<uint64_t> shape_count{0};
     uint64_t shape_uses = 0;
-    std::unordered_set<uintptr_t> shaped_models; // the blended trees' blended models
+    std::unordered_set<uintptr_t> shaped_models;                 // the blended trees' blended models
+    std::map<uintptr_t, std::vector<ShapeMotion>> shape_motions; // by the motions' addresses
     preburst_models_counts counts{};
 };
 
@@ -311,9 +322,9 @@ void destroy_shape(Shape& shape) {
         destroy_morphs(morphs);
 }
 
-// Forgets every block that overlaps [start, start + size), unbinding what each bound, and the morphs of the blended
-// trees whose roots lie in it. Blocks never overlap one another, as each load forgets those its bytes overlap before it
-// is kept.
+// Forgets every block that overlaps [start, start + size), unbinding what each bound, the morphs of the blended trees
+// whose roots lie in it, and the shape motions' morphs whose motions or trees lie in it. Blocks never overlap one
+// another, as each load forgets those its bytes overlap before it is kept.
 void forget(State& s, uintptr_t start, uint64_t size) {
     auto it = s.blocks.lower_bound(start);
     if (it != s.blocks.begin()) {
@@ -348,6 +359,49 @@ void forget(State& s, uintptr_t start, uint64_t size) {
         std::erase_if(shape.blended, [&](uintptr_t model) { return model >= start && model - start < size; });
         s.shaped_models.insert(shape.blended.begin(), shape.blended.end());
     }
+    const auto within = [&](uintptr_t at) { return at >= start && at - start < size; };
+    for (auto motion = s.shape_motions.begin(); motion != s.shape_motions.end();) {
+        std::erase_if(motion->second, [&](const ShapeMotion& m) {
+            if (!within(motion->first) && !within(m.root))
+                return false;
+            sl_ninja_shape_destroy(m.shape);
+            return true;
+        });
+        motion = motion->second.empty() ? s.shape_motions.erase(motion) : std::next(motion);
+    }
+}
+
+// The morph of the shape motion at motion for the tree bound as base, from its rows, one a node of the base's without
+// SL_NINJA_EVAL_SHAPE_SKIP: NULL, logged, where it cannot be made.
+sl_ninja_shape* make_shape_motion(State& s, const sl_ninja_binding& base, const void* motion) {
+    ++s.counts.shape_motions;
+    const sl_ninja_model_node* nodes = nullptr;
+    const uint32_t node_count = sl_ninja_model_nodes(base.model, &nodes);
+    uint32_t row_count = 0;
+    for (uint32_t n = 0; n < node_count; ++n)
+        row_count += (nodes[n].node.flags & SL_NINJA_EVAL_SHAPE_SKIP) == 0 ? 1u : 0u;
+    std::vector<sl_ninja_shape_row> rows(row_count);
+    const uint32_t key_count = preburst_shape_motion_rows(motion, rows.data(), row_count, nullptr, 0);
+    std::vector<sl_ninja_shape_key> keys(key_count);
+    preburst_shape_motion_rows(motion, rows.data(), row_count, keys.data(), key_count);
+    sl_ninja_shape_desc desc{};
+    desc.struct_size = sizeof desc;
+    desc.base = base.model;
+    desc.rows = rows.data();
+    desc.row_count = row_count;
+    sl_ninja_shape* shape = nullptr;
+    const sl_result r = key_count == 0 ? SL_ERROR_UNSUPPORTED : sl_ninja_shape_create(&desc, &shape);
+    if (r != SL_OK) {
+        ++s.counts.shape_motion_failures;
+        SL_ERROR("preburst.models",
+                 "the shape motion at %p cannot move the tree at %p on the kit (%u rows, %u keys): %s; the game's path "
+                 "draws it",
+                 motion, reinterpret_cast<const void*>(static_cast<uintptr_t>(base.root)), row_count, key_count,
+                 sl_result_string(r));
+        return nullptr;
+    }
+    ++s.counts.shape_motion_morphs;
+    return shape;
 }
 
 // The morph of the tree bound as base under walk w, of the samples at samples, moving the nodes of the blended models
@@ -892,6 +946,31 @@ extern "C" int preburst_models_shape(const sl_ninja_binding* binding, const sl_n
     return 1;
 }
 
+extern "C" uint32_t preburst_models_shape_motion(const sl_ninja_binding* binding, const void* shape, float frame,
+                                                 const sl_ninja_morph** morph, float* weights) {
+    if (binding == nullptr || shape == nullptr || morph == nullptr || weights == nullptr ||
+        binding->walk != SL_NINJA_COMPILE_MOTION)
+        return 0;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    std::vector<ShapeMotion>& made = s.shape_motions[reinterpret_cast<uintptr_t>(shape)];
+    const uintptr_t root = static_cast<uintptr_t>(binding->root);
+    auto it = std::find_if(made.begin(), made.end(), [&](const ShapeMotion& m) { return m.root == root; });
+    // A tree bound again since is another model: its morph is made again.
+    if (it != made.end() && it->base != binding->model) {
+        sl_ninja_shape_destroy(it->shape);
+        made.erase(it);
+        it = made.end();
+    }
+    if (it == made.end())
+        it = made.insert(made.end(), ShapeMotion{root, binding->model, make_shape_motion(s, *binding, shape)});
+    if (it->shape == nullptr)
+        return 0;
+    *morph = sl_ninja_shape_morph(it->shape);
+    return sl_ninja_shape_weights(it->shape, frame, weights, SL_MESH_MAX_MORPH_TARGETS);
+}
+
 extern "C" void preburst_models_release_shapes(void) {
     State* s = state_now.load(std::memory_order_acquire);
     if (s == nullptr)
@@ -903,6 +982,10 @@ extern "C" void preburst_models_release_shapes(void) {
     s->shapes.clear();
     s->shaped_models.clear();
     s->shape_count.store(0, std::memory_order_relaxed);
+    for (auto& [motion, made] : s->shape_motions)
+        for (const ShapeMotion& m : made)
+            sl_ninja_shape_destroy(m.shape);
+    s->shape_motions.clear();
 }
 
 extern "C" const sl_ninja_binding* preburst_models_find(const void* root, uint32_t walk) {
@@ -1078,6 +1161,10 @@ extern "C" void preburst_models_get_counts(preburst_models_counts* out) {
         for (const std::vector<ShapeMorph>& morphs : shape.morphs)
             for (const ShapeMorph& m : morphs)
                 out->shape_held += m.morph != nullptr ? 1u : 0u;
+    out->shape_motion_held = 0;
+    for (const auto& [motion, made] : s.shape_motions)
+        for (const ShapeMotion& m : made)
+            out->shape_motion_held += m.shape != nullptr ? 1u : 0u;
     out->bindings = out->units = out->models = out->entry_bytes = out->model_bytes = out->sections = out->vertices = 0;
     out->idle = s.idle.size();
     sl_ninja_bindings_counts table{};
@@ -1123,6 +1210,9 @@ extern "C" void preburst_models_print(void) {
                 c.shape_blends, c.shape_unbound, c.shapes, c.shape_morphs, c.shape_reused, c.shape_failures,
                 c.shape_held, c.shape_unmatched_nodes, c.shape_spread_vertices, c.shape_weight_changes,
                 c.shape_unmatched_models, c.shape_shared);
+    std::printf("preburst_models: shape_motions %" PRIu64 " shape_motion_morphs %" PRIu64
+                " shape_motion_failures %" PRIu64 " shape_motion_held %" PRIu64 "\n",
+                c.shape_motions, c.shape_motion_morphs, c.shape_motion_failures, c.shape_motion_held);
     std::printf("preburst_models: host_tries %" PRIu64 " host_compiles %" PRIu64 " host_failures %" PRIu64 "\n",
                 c.host_tries, c.host_compiles, c.host_failures);
     for (int r = 0; r < PREBURST_RELOCATORS; ++r) {

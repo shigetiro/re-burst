@@ -174,9 +174,23 @@ int preburst_models_tree_values(const sl_ninja_binding* binding, preburst_models
 // blended model's alone (SL_NINJA_COMPILE_MODEL), whose draws take the game's path; 0 when the game blended none of
 // it. A search without the lock. The game's thread.
 int preburst_models_shape(const sl_ninja_binding* binding, const sl_ninja_morph** morph, float weights[3]);
-// Destroys the morphs preburst_models_shaped made, before core's render module stops: for the tests, through
-// preburst_chunk_release. The game's thread.
+// The morph of the tree bound as binding under the motion walk that the shape motion at shape moves
+// (draw_chunk_model_with_shape_motion, step 17g), and its weights at frame into weights[0..SL_MESH_MAX_MORPH_TARGETS):
+// the count of weights, with *morph set, or 0 where none can be made, whose draw takes the game's path. The morph is
+// made at the pair's first draw from the motion's keys (sl_ninja_shape_create, by preburst_shape_motion_rows) and kept
+// until a load or free over the motion or the tree; one that cannot be made is logged and not tried again. The game's
+// thread.
+uint32_t preburst_models_shape_motion(const sl_ninja_binding* binding, const void* shape, float frame,
+                                      const sl_ninja_morph** morph, float* weights);
+// Destroys the morphs preburst_models_shaped and preburst_models_shape_motion made, before core's render module stops:
+// for the tests, through preburst_chunk_release. The game's thread.
 void preburst_models_release_shapes(void);
+// The first row_count rows of the shape motion at shape (an NJS_MOTION*) as the game's sampler reads them
+// (sample_shape_vertices, set_shape_motion_row_stride's override) into rows, and the keys they hold into
+// keys[0..key_capacity) where all fit, a row's keys pointing into the motion: the count of keys the rows hold, 0 for a
+// motion that moves no vertex and no normal. seam/texlist.cpp, on the game's types.
+uint32_t preburst_shape_motion_rows(const void* shape, sl_ninja_shape_row* rows, uint32_t row_count,
+                                    sl_ninja_shape_key* keys, uint32_t key_capacity);
 
 // The id of a draw of `key` (a model's binding's owner, a strip's key, a light's slot) in the innermost object open
 // (seam/objects.cpp, preburst_object_begin): core's of the object and the key, or of the key alone outside every
