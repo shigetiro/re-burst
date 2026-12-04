@@ -298,8 +298,8 @@ set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburs
 # to the card (tests/forest_test.cmake).
 add_test(NAME preburst_forest
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
-                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16535 -DAFTER=16076
-                 -DMIDDLE=14610 -DBEFORE=10323 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16533 -DAFTER=16074
+                 -DMIDDLE=14608 -DBEFORE=10323 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
 set_tests_properties(preburst_forest PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_forest: skipped, " TIMEOUT 1800)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)

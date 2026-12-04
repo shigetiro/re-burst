@@ -1461,6 +1461,8 @@
 27037 0 axis left-y -31356
 27038 0 axis left-x 6393
 27038 0 axis left-y -32137
+27041 0 axis left-x 3212
+27041 0 axis left-y -32609
 27043 0 axis left-x 0
 27043 0 axis left-y -32767
 27044 0 axis left-x 27245
@@ -1521,8 +1523,8 @@
 27236 0 axis left-y -31356
 27265 0 axis left-x -6393
 27265 0 axis left-y -32137
-27278 0 axis left-x -9512
-27278 0 axis left-y -31356
+27277 0 axis left-x -9512
+27277 0 axis left-y -31356
 27296 0 axis left-x -6393
 27296 0 axis left-y -32137
 27307 0 axis left-x -3212
@@ -1531,8 +1533,8 @@
 27313 0 axis left-y -32137
 27323 0 axis left-x -9512
 27323 0 axis left-y -31356
-27331 0 axis left-x -12539
-27331 0 axis left-y -30273
+27329 0 axis left-x -12539
+27329 0 axis left-y -30273
 27332 0 axis left-x -3212
 27332 0 axis left-y -32609
 27337 0 axis left-x 0
@@ -1663,46 +1665,56 @@
 28189 0 axis left-y -15446
 28196 0 axis left-x 27245
 28196 0 axis left-y -18204
-28207 0 axis left-x 25329
-28207 0 axis left-y -20787
-28214 0 axis left-x 23170
-28214 0 axis left-y -23170
-28223 0 axis left-x 20787
-28223 0 axis left-y -25329
-28231 0 axis left-x 18204
-28231 0 axis left-y -27245
-28237 0 axis left-x -9512
-28237 0 axis left-y -31356
-28238 0 axis left-x -12539
-28238 0 axis left-y -30273
-28256 0 axis left-x -9512
-28256 0 axis left-y -31356
-28273 0 axis left-x -6393
-28273 0 axis left-y -32137
+28202 0 axis left-x 25329
+28202 0 axis left-y -20787
+28211 0 axis left-x 23170
+28211 0 axis left-y -23170
+28220 0 axis left-x 20787
+28220 0 axis left-y -25329
+28229 0 axis left-x 18204
+28229 0 axis left-y -27245
+28231 0 axis left-x -6393
+28231 0 axis left-y -32137
+28232 0 axis left-x -9512
+28232 0 axis left-y -31356
+28237 0 axis left-x -12539
+28237 0 axis left-y -30273
+28249 0 axis left-x -9512
+28249 0 axis left-y -31356
+28265 0 axis left-x -6393
+28265 0 axis left-y -32137
+28274 0 axis left-x -9512
+28274 0 axis left-y -31356
+28283 0 axis left-x -6393
+28283 0 axis left-y -32137
 28292 0 axis left-x -9512
 28292 0 axis left-y -31356
 28298 0 axis left-x -12539
 28298 0 axis left-y -30273
-28307 0 axis left-x -23170
-28307 0 axis left-y -23170
-28319 0 axis left-x -20787
-28319 0 axis left-y -25329
-28328 0 axis left-x -18204
-28328 0 axis left-y -27245
-28339 0 axis left-x -15446
-28339 0 axis left-y -28898
-28349 0 axis left-x -12539
-28349 0 axis left-y -30273
-28361 0 axis left-x -9512
-28361 0 axis left-y -31356
-28367 0 axis left-x 0
-28367 0 axis left-y 0
-28487 0 press south
-28493 0 release south
-28613 0 press south
-28619 0 release south
+28303 0 axis left-x -23170
+28303 0 axis left-y -23170
+28313 0 axis left-x -20787
+28313 0 axis left-y -25329
+28319 0 axis left-x -18204
+28319 0 axis left-y -27245
+28328 0 axis left-x -15446
+28328 0 axis left-y -28898
+28337 0 axis left-x -12539
+28337 0 axis left-y -30273
+28345 0 axis left-x -9512
+28345 0 axis left-y -31356
+28352 0 axis left-x -6393
+28352 0 axis left-y -32137
+28358 0 axis left-x -9512
+28358 0 axis left-y -31356
+28363 0 axis left-x 0
+28363 0 axis left-y 0
+28483 0 press south
+28489 0 release south
+28609 0 press south
+28615 0 release south
 #
-# Retrace 29219, read 14610, at 285.8 0.0 22.5 hp 26. In Pioneer 2 after the warp: preburst_forest's run to MIDDLE ends here.
+# Retrace 29215, read 14608, at 285.8 -0.0 22.5 hp 26. In Pioneer 2 after the warp: preburst_forest's run to MIDDLE ends here.
 # The item pack, by the driver: Start opens the main menu, and A on two of its entries opens the item pack's list
 # (TWindowSubItem). Down to the weapon the fight left, A, and A on the first entry of its menu, which equips it and
 # takes the starting saber off; to the Frame, A, and A on its menu's unequip; to the Monofluid, A, and A on use, which
@@ -1710,97 +1722,97 @@
 # on the Mag, A on feed, the entry a build that read is_mag_full's bool as a word grayed out
 # (override/TWindowSubMag_create_action_menu.cpp), and A on the Monofluid, which the mag takes; and B four times, which
 # closes the menus.
-29339 0 press start
-29345 0 release start
-29462 0 press south
-29468 0 release south
-29563 0 press dpad-down
-29569 0 release dpad-down
-29585 0 press south
-29591 0 release south
-29684 0 press dpad-down
-29690 0 release dpad-down
-29707 0 press dpad-down
-29713 0 release dpad-down
-29729 0 press dpad-down
-29735 0 release dpad-down
-29750 0 press dpad-down
-29756 0 release dpad-down
-29773 0 press dpad-down
-29779 0 release dpad-down
-29795 0 press south
-29801 0 release south
-29875 0 press south
-29881 0 release south
-30074 0 press dpad-down
-30080 0 release dpad-down
-30097 0 press dpad-down
-30103 0 release dpad-down
-30119 0 press dpad-down
-30125 0 release dpad-down
-30140 0 press dpad-down
-30146 0 release dpad-down
-30163 0 press dpad-down
-30169 0 release dpad-down
-30185 0 press dpad-down
-30191 0 release dpad-down
-30206 0 press dpad-down
-30212 0 release dpad-down
-30229 0 press south
-30235 0 release south
-30308 0 press south
-30314 0 release south
-30509 0 press dpad-down
-30515 0 release dpad-down
-30530 0 press dpad-down
-30536 0 release dpad-down
-30553 0 press south
-30559 0 release south
-30632 0 press south
-30638 0 release south
-30833 0 press west
-30839 0 release west
-30919 0 press west
-30925 0 release west
-31004 0 press dpad-down
-31010 0 release dpad-down
-31027 0 press south
-31033 0 release south
-31127 0 press south
-31133 0 release south
-31207 0 press south
-31213 0 release south
-31286 0 press south
-31292 0 release south
-31607 0 press west
-31613 0 release west
-31693 0 press west
-31699 0 release west
-31778 0 press west
-31784 0 release west
-31865 0 press west
-31871 0 release west
+29335 0 press start
+29341 0 release start
+29459 0 press south
+29465 0 release south
+29558 0 press dpad-down
+29564 0 release dpad-down
+29581 0 press south
+29587 0 release south
+29681 0 press dpad-down
+29687 0 release dpad-down
+29702 0 press dpad-down
+29708 0 release dpad-down
+29725 0 press dpad-down
+29731 0 release dpad-down
+29747 0 press dpad-down
+29753 0 release dpad-down
+29768 0 press dpad-down
+29774 0 release dpad-down
+29791 0 press south
+29797 0 release south
+29870 0 press south
+29876 0 release south
+30071 0 press dpad-down
+30077 0 release dpad-down
+30092 0 press dpad-down
+30098 0 release dpad-down
+30115 0 press dpad-down
+30121 0 release dpad-down
+30137 0 press dpad-down
+30143 0 release dpad-down
+30158 0 press dpad-down
+30164 0 release dpad-down
+30181 0 press dpad-down
+30187 0 release dpad-down
+30203 0 press dpad-down
+30209 0 release dpad-down
+30224 0 press south
+30230 0 release south
+30305 0 press south
+30311 0 release south
+30505 0 press dpad-down
+30511 0 release dpad-down
+30527 0 press dpad-down
+30533 0 release dpad-down
+30548 0 press south
+30554 0 release south
+30629 0 press south
+30635 0 release south
+30829 0 press west
+30835 0 release west
+30914 0 press west
+30920 0 release west
+31001 0 press dpad-down
+31007 0 release dpad-down
+31022 0 press south
+31028 0 release south
+31123 0 press south
+31129 0 release south
+31202 0 press south
+31208 0 release south
+31283 0 press south
+31289 0 release south
+31603 0 press west
+31609 0 release west
+31688 0 press west
+31694 0 release west
+31775 0 press west
+31781 0 release west
+31861 0 press west
+31867 0 release west
 #
-# Retrace 32150, read 16076, at 285.8 0.0 22.5 hp 44. The menus are closed: preburst_forest's run to AFTER ends here.
+# Retrace 32147, read 16074, at 285.8 -0.0 22.5 hp 44. The menus are closed: preburst_forest's run to AFTER ends here.
 # End game, by the driver: Start, down the main menu to End game and A, up from NO to YES and A. The game saves the
 # character to PSO_CHARACTER on the card in slot A and goes to the character select (phase 18) and from it to the time
 # set scene (TAdTimeSetGC, phase 9), which checks the card. No press follows: preburst_forest's runs to TICKS end in
 # that scene, which the game later leaves by itself.
-32210 0 press start
-32216 0 release start
-32335 0 press dpad-down
-32341 0 release dpad-down
-32357 0 press dpad-down
-32363 0 release dpad-down
-32378 0 press dpad-down
-32384 0 release dpad-down
-32401 0 press dpad-down
-32407 0 release dpad-down
-32423 0 press dpad-down
-32429 0 release dpad-down
-32444 0 press south
-32450 0 release south
-32545 0 press dpad-up
-32551 0 release dpad-up
-32567 0 press south
-32573 0 release south
+32207 0 press start
+32213 0 release start
+32330 0 press dpad-down
+32336 0 release dpad-down
+32353 0 press dpad-down
+32359 0 release dpad-down
+32375 0 press dpad-down
+32381 0 release dpad-down
+32396 0 press dpad-down
+32402 0 release dpad-down
+32419 0 press dpad-down
+32425 0 release dpad-down
+32441 0 press south
+32447 0 release south
+32540 0 press dpad-up
+32546 0 release dpad-up
+32563 0 press south
+32569 0 release south
