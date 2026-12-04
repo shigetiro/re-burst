@@ -208,6 +208,11 @@ void preburst_draw_scissor_offset(int32_t x, int32_t y);
 void preburst_draw_position_matrix(const float matrix[3][4]);
 // GXSetProjection's matrix and type: 1 GX_ORTHOGRAPHIC, 0 GX_PERSPECTIVE.
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
+// The point of the scene through matrix (a position matrix) to the frame by the projection and viewport the draws
+// hold (preburst_draw_projection, preburst_draw_viewport), as GXProject places it: out[0] its column and out[1] its
+// row in the frame's pixels. Returns 1 when the point lies before the eye: any point of an orthographic projection, a
+// perspective one's with the eye's z below 0, as the camera looks down -z.
+int32_t preburst_draw_project(const float matrix[3][4], const float point[3], float out[2]);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
 // vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it. A stage 0 of
 // preburst_draw_tev_stage sets that stage's map and mode instead: GX_DECAL draws map 0's texture over the vertex color

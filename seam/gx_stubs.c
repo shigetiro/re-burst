@@ -7,8 +7,8 @@
 // - The copy clear is kept for the frame's seam (seam/frame.c), which clears each frame to it.
 // - GXBegin's and GXCallDisplayList's calls are counted for the scene's view (seam/view.c), which opens a view at the
 //   first 3D draw after the view's state changed.
-// - Arithmetic the game's sizes and positions read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan,
-//   GXProject) is computed as the SDK computes it, written from its behavior, in the order of its operations.
+// - Arithmetic the game's sizes read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan) is computed as the
+//   SDK computes it, written from its behavior, in the order of its operations.
 // - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
 // - The light objects are the lights' seam (step 17f): GXInitLight* compute and keep their values in the object as the
 //   SDK does, and GXLoadLightObjImm hands them to the draws in its slot (preburst_gx_light_slot). The channels' ambient
@@ -25,10 +25,6 @@
 
 #include "preburst_seam.h"
 
-// MatrixVector.cpp's declarations: the SDK's headers lack them.
-void GXGetViewportv(f32* vp);
-void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
-
 // The calls of the functions that do nothing (preburst_gx_calls), relaxed: any thread may call them.
 static uint64_t calls;
 
@@ -44,9 +40,7 @@ static uint64_t calls;
 
 // What the SDK keeps of the state its getters read.
 static struct {
-    f32 projection[7]; // GXGetProjectionv's order: the type, then the six values the SDK keeps
-    f32 viewport[6];   // left, top, width, height, near, far
-    u32 copy_height;   // GXSetDispCopySrc's height as the register keeps it: (height - 1) & 0x3FF
+    u32 copy_height; // GXSetDispCopySrc's height as the register keeps it: (height - 1) & 0x3FF
     GXTlutRegionCallback tlut_region;
     GXColor copy_clear; // GXSetCopyClear's color and depth, which the frame's seam clears to (preburst_gx_copy_clear)
     u32 copy_clear_z;
@@ -199,28 +193,6 @@ void GXAdjustForOverscan(GXRenderModeObj* rmin, GXRenderModeObj* rmout, u16 hor,
     rmout->viYOrigin = (u16)(rmin->viYOrigin + ver);
 }
 
-void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz) {
-    const f32 ex = mtx[0][3] + (mtx[0][2] * z + (mtx[0][0] * x + mtx[0][1] * y));
-    const f32 ey = mtx[1][3] + (mtx[1][2] * z + (mtx[1][0] * x + mtx[1][1] * y));
-    const f32 ez = mtx[2][3] + (mtx[2][2] * z + (mtx[2][0] * x + mtx[2][1] * y));
-    f32 xc;
-    f32 yc;
-    f32 wc;
-    if (pm[0] == 0.0f) { // GX_PERSPECTIVE
-        xc = ex * pm[1] + ez * pm[2];
-        yc = ey * pm[3] + ez * pm[4];
-        wc = 1.0f / -ez;
-    } else {
-        xc = pm[2] + ex * pm[1];
-        yc = pm[4] + ey * pm[3];
-        wc = 1.0f;
-    }
-    const f32 zc = pm[6] + ez * pm[5];
-    *sx = vp[2] / 2.0f + (vp[0] + wc * (xc * vp[2] / 2.0f));
-    *sy = vp[3] / 2.0f + (vp[1] + wc * (-yc * vp[3] / 2.0f));
-    *sz = vp[5] + wc * (zc * (vp[5] - vp[4]));
-}
-
 // --- State the getters read ---------------------------------------------------------------------------------------
 
 GXFifoObj* GXInit(void* base, u32 size) {
@@ -277,49 +249,9 @@ void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]) {
             texture_matrices[index][r][c] = matrix[r][c];
 }
 
-void GXSetProjection(f32 m[4][4], GXProjectionType type) {
-    PREBURST_GX_STUB();
-    preburst_gx_census_projection((const float (*)[4])m, type == GX_ORTHOGRAPHIC, PREBURST_GX_CALLER);
-    state.projection[0] = (f32)type;
-    state.projection[1] = m[0][0];
-    state.projection[2] = type == GX_ORTHOGRAPHIC ? m[0][3] : m[0][2];
-    state.projection[3] = m[1][1];
-    state.projection[4] = type == GX_ORTHOGRAPHIC ? m[1][3] : m[1][2];
-    state.projection[5] = m[2][2];
-    state.projection[6] = m[2][3];
-}
-
-void GXGetProjectionv(f32* p) {
-    for (int i = 0; i < 7; i++)
-        p[i] = state.projection[i];
-}
-
-static void set_viewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field, const void* caller) {
-    // The lower field's half line, which the SDK keeps.
-    if (field == 0)
-        top -= 0.5f;
-    state.viewport[0] = left;
-    state.viewport[1] = top;
-    state.viewport[2] = wd;
-    state.viewport[3] = ht;
-    state.viewport[4] = nearz;
-    state.viewport[5] = farz;
-    preburst_gx_census_viewport(state.viewport, caller);
-}
-
-void GXSetViewportJitter(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz, u32 field) {
-    PREBURST_GX_STUB();
-    set_viewport(left, top, wd, ht, nearz, farz, field, PREBURST_GX_CALLER);
-}
-
 void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
     PREBURST_GX_STUB();
-    set_viewport(left, top, wd, ht, nearz, farz, 1, PREBURST_GX_CALLER);
-}
-
-void GXGetViewportv(f32* vp) {
-    for (int i = 0; i < 6; i++)
-        vp[i] = state.viewport[i];
+    preburst_gx_census_viewport((const float[6]){left, top, wd, ht, nearz, farz}, PREBURST_GX_CALLER);
 }
 
 void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
@@ -767,8 +699,6 @@ void GXInitTlutRegion(GXTlutRegion* region, u32 tmem_addr, GXTlutSize tlut_size)
     (void)region, (void)tmem_addr, (void)tlut_size;
     PREBURST_GX_STUB();
 }
-void GXInvalidateTexAll(void) { PREBURST_GX_STUB(); }
-void GXInvalidateVtxCache(void) { PREBURST_GX_STUB(); }
 void GXLoadNrmMtxImm(f32 mtx[3][4], u32 id) {
     (void)mtx, (void)id;
     PREBURST_GX_STUB();

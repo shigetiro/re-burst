@@ -103,12 +103,12 @@ bool start() {
     desc.height = 480;
     if (sl_render_init(&desc) != SL_OK)
         return false;
-    // The game's projection and viewport, as set_perspective_projection_from_fov and the camera's viewport set them
-    // in GX's state, which project_world_to_screen reads.
+    // The game's projection and viewport, as set_perspective_projection_from_fov and the camera's viewport record them
+    // for the draws, by which project_world_to_screen projects (preburst_draw_project).
     const float n = 1.0f, f = 21000.0f, y = 1.7320508f, x = y / (4.0f / 3.0f);
     float m[4][4] = {{x, 0, 0, 0}, {0, y, 0, 0}, {0, 0, -n / (f - n), -(f * n) / (f - n)}, {0, 0, -1, 0}};
-    GXSetProjection(m, GX_PERSPECTIVE);
-    GXSetViewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
+    preburst_draw_projection(m, 0);
+    preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
     static GC_Mtx camera = {{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}};
     current_matrix = &camera;
     camera_right.x = 1.0f;

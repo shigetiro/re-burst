@@ -13,6 +13,7 @@
 #include "preburst_seam_internal.h"
 
 #include <sonar/fmt/gx/material.h>
+#include <sonar/fmt/gx/projection.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/log.h>
 #include <sonar/sonar.h>
@@ -138,6 +139,17 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     memcpy(state.projection.m, matrix, sizeof state.projection.m);
     state.orthographic = orthographic != 0;
     preburst_gx_census_projection(matrix, orthographic, NULL);
+}
+
+int32_t preburst_draw_project(const float matrix[3][4], const float point[3], float out[2]) {
+    const sl_viewport* v = &state.viewport;
+    const float viewport[6] = {v->x, v->y, v->width, v->height, v->min_depth, v->max_depth};
+    float at[3] = {0.0f, 0.0f, 0.0f};
+    const int in_front =
+        sl_gx_project(point, matrix, (const float (*)[4])state.projection.m, state.orthographic, viewport, at);
+    out[0] = at[0];
+    out[1] = at[1];
+    return in_front;
 }
 
 // --- GX's TEV past the state's one stage (step 17j) ---------------------------------------------------------------

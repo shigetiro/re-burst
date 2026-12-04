@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x80068B34 seam
 // A split screen's tile: the game's lines, the tile handed to the scene's view (seam/view.c) and its viewport, scissor
-// and scissor offset recorded for the draws (seam/screen.c), and the viewport kept in GX's state as well, which
-// GXGetViewportv reads. The scene's view takes the offset off the rectangles, so each tile's view carries its tile.
+// and scissor offset recorded for the draws (seam/screen.c). The scene's view takes the offset off the rectangles, so
+// each tile's view carries its tile.
 #include "preburst_seam.h"
 
 void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
@@ -13,7 +13,6 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
     case 2:
         TCameraCtrl::set_target_coords(0, 0);
         TCameraCtrl::set_target(640, 240);
-        GXSetViewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         if (view == 0) {
             preburst_draw_scissor(0, 106, 640, 240);
@@ -31,14 +30,12 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
             TCameraCtrl::set_target_coords(160, 240);
             TCameraCtrl::set_target(320, 240);
         }
-        GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height);
         break;
     case 4:
         TCameraCtrl::set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
         TCameraCtrl::set_target(320, 240);
-        GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height);
         break;

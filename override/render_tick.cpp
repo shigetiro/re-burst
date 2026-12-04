@@ -1,6 +1,5 @@
 // sonar-override: psov3 .text:0x801E3DA0 seam
-// The game's render tick: the game's lines, its depth and viewport recorded for the draws (seam/screen.c) and the
-// viewport kept in GX's state as well, which GXGetViewportv reads.
+// The game's render tick: the game's lines, its depth and viewport recorded for the draws (seam/screen.c).
 #include "preburst_seam.h"
 
 void render_tick(void) {
@@ -11,7 +10,6 @@ void render_tick(void) {
     set_cull_none();
     render_debug_text(debug_text_render_enabled);
     preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_TRUE);
-    GXSetViewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
     preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
     set_cull_none();
     end_effect_render();

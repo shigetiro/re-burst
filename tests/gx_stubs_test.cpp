@@ -1,8 +1,8 @@
 // pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
-// arithmetic against values worked by hand from its tiling, copy scaling, overscan and projection; the state its
-// getters give back; the render modes; the draws counted for the scene's view; a stub that logs once; and the lights,
-// the channels' colors and the fog kept as the SDK computes them, with the lights' changes counted (step 17f); and the
-// census of GX's state stubs' calls.
+// arithmetic against values worked by hand from its tiling, copy scaling and overscan; the state its getters give back;
+// the render modes; the draws counted for the scene's view; a stub that logs once; and the lights, the channels' colors
+// and the fog kept as the SDK computes them, with the lights' changes counted (step 17f); and the census of GX's state
+// stubs' calls.
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
@@ -11,11 +11,6 @@
 #include <cstring>
 
 #include "preburst_seam.h"
-
-extern "C" {
-void GXGetViewportv(f32* vp);
-void GXProject(f32 x, f32 y, f32 z, f32 mtx[3][4], f32* pm, f32* vp, f32* sx, f32* sy, f32* sz);
-}
 
 namespace {
 
@@ -73,8 +68,6 @@ void logs_once() {
     GXSetCullMode(GX_CULL_BACK);
     GXSetCullMode(GX_CULL_NONE);
     // Getters and the SDK's arithmetic log nothing.
-    f32 p[7];
-    GXGetProjectionv(p);
     GXGetTexBufferSize(8, 8, GX_TF_I8, GX_FALSE, 0);
     sl_log_set_console(1);
     sl_log_remove_sink(sink);
@@ -156,60 +149,6 @@ void overscan() {
     GXRenderModeObj prog = GXNtsc480Prog;
     GXAdjustForOverscan(&prog, &prog, 0, 10);
     check_mode("NTSC 480 progressive less 0, 10", prog, 640, 460, 460, 40, 10, 640, 460);
-}
-
-// --- Projection and viewport --------------------------------------------------------------------------------------
-
-void projection_and_viewport() {
-    f32 persp[4][4] = {{2, 0, 0.5f, 0}, {0, 1, 0.25f, 0}, {0, 0, -1, -2}, {0, 0, -1, 0}};
-    GXSetProjection(persp, GX_PERSPECTIVE);
-    f32 p[7];
-    GXGetProjectionv(p);
-    const f32 want_persp[7] = {0, 2, 0.5f, 1, 0.25f, -1, -2};
-    for (int i = 0; i < 7; i++)
-        equal("perspective projection", p[i], want_persp[i]);
-
-    f32 ortho[4][4] = {{0.5f, 0, 0, 0}, {0, 0.25f, 0, 0}, {0, 0, 0.25f, -1}, {0, 0, 0, 1}};
-    GXSetProjection(ortho, GX_ORTHOGRAPHIC);
-    GXGetProjectionv(p);
-    const f32 want_ortho[7] = {1, 0.5f, 0, 0.25f, 0, 0.25f, -1};
-    for (int i = 0; i < 7; i++)
-        equal("orthographic projection", p[i], want_ortho[i]);
-
-    f32 vp[6];
-    GXSetViewport(0, 0, 640, 480, 0, 1);
-    GXGetViewportv(vp);
-    const f32 want_vp[6] = {0, 0, 640, 480, 0, 1};
-    for (int i = 0; i < 6; i++)
-        equal("viewport", vp[i], want_vp[i]);
-    // The lower field starts half a line up.
-    GXSetViewportJitter(10, 20, 640, 480, 0, 1, 0);
-    GXGetViewportv(vp);
-    equal("jittered viewport top", vp[1], 19.5f);
-    equal("jittered viewport left", vp[0], 10.0f);
-}
-
-void project() {
-    // A model view that moves (1, 1, 0) to (2, 3, -4) in eye space.
-    f32 mtx[3][4] = {{1, 0, 0, 1}, {0, 1, 0, 2}, {0, 0, 1, -4}};
-    f32 vp[6] = {0, 0, 640, 480, 0, 1};
-    f32 sx;
-    f32 sy;
-    f32 sz;
-
-    // Clip (2, 2, 2) over w = 4: x at 3/4 of the width, y at 1/4 of the height from the top, z at 3/2.
-    f32 persp[7] = {0, 2, 0.5f, 1, 0.25f, -1, -2};
-    GXProject(1, 1, 0, mtx, persp, vp, &sx, &sy, &sz);
-    equal("perspective x", sx, 480.0f);
-    equal("perspective y", sy, 120.0f);
-    equal("perspective z", sz, 1.5f);
-
-    // (1, 0.75, -2): x at the right edge, y at 1/8 of the height from the top.
-    f32 ortho[7] = {1, 0.5f, 0, 0.25f, 0, 0.25f, -1};
-    GXProject(1, 1, 0, mtx, ortho, vp, &sx, &sy, &sz);
-    equal("orthographic x", sx, 640.0f);
-    equal("orthographic y", sy, 60.0f);
-    equal("orthographic z", sz, -1.0f);
 }
 
 // --- The render modes and the rest of the state -------------------------------------------------------------------
@@ -613,8 +552,6 @@ int main() {
     tex_buffer_size();
     y_scale();
     overscan();
-    projection_and_viewport();
-    project();
     render_modes();
     kept_state();
     draws_counted();
