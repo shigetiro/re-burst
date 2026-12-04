@@ -8,9 +8,9 @@
 # passes as nothing, and the test says so: mode, pacing and frame_limit on a virtual display; interpolation,
 # present_delay and smooth_motion, as a capture presents at alpha 1; dynamic_resolution and exact_materials, which the
 # goldens hold; specialized_shaders, the same picture by design; texture_packs with none installed; made_normals and
-# smooth_cutouts alone; and draw_distance in this view. shadows=rays traces where the build and the device have ray
-# queries (SONAR_SDL3_RAYS; lavapipe has them from Mesa 26.2); elsewhere it draws as shadows=medium, started or live
-# alike, and the run prints so.
+# smooth_cutouts alone; and draw_distance in this view. shadows=rays and reflections=rays trace where the build and the
+# device have ray queries (SONAR_SDL3_RAYS; lavapipe has them from Mesa 26.2); elsewhere they draw as shadows=medium
+# and reflections=screen, started or live alike, and the run prints so.
 # "known" marks a case that fails, until its setting applies live: the test passes while it fails and fails once it
 # passes, so the mark goes with the fix. ambient_occlusion is marked though it applies live: it bakes the still world
 # from the draws seen while it is on, so a run that turns it on has seen less of the world around the frame than one
@@ -53,6 +53,7 @@ shadows_high sonar.video.shadows=high back sonar.video.shadows=off
 shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off
 planar sonar.video.reflections=planar back sonar.video.reflections=off
 screen sonar.video.reflections=screen back sonar.video.reflections=off
+reflections_rays sonar.video.reflections=rays back sonar.video.reflections=off
 draw_distance sonar.video.draw_distance=far_plane back sonar.video.draw_distance=game
 preset sonar.video.preset=ultra back sonar.video.preset=standard
 hidden_classes sonar.video.hidden_classes=character back sonar.video.hidden_classes=""
