@@ -62,8 +62,8 @@ unit with `main=preburst_game_main`, so the game's `main` has a name of its own,
 ## The adapter
 
 `adapter/preburst_port.c` is the program's `main`, and the only file of the port that is not the game's, a seam's or an
-override's. Its options are in [README.md](../README.md), Playing. It starts sonarlib in the order Animal Crossing's
-port does:
+override's. Its options are in [README.md](../README.md#playing) and [development.md](development.md#test-options).
+It starts sonarlib in the order Animal Crossing's port does:
 
 1. sonarlib, with the port's version, its importer's and the port's lines for a crash report (below); in a window,
    the file system with the player's directories, where the log's file opens, the settings from `settings.toml` with
@@ -114,8 +114,8 @@ stop's tick, and `preburst_window` that a recorded window replays with no window
 A hang is a crash too. With `--watchdog <s>`, headless, the main thread, which otherwise waits for the game's, reads
 the runtime's tick count each quarter second; when it has not moved for that many seconds of the host's time, it
 prints `preburst_watchdog:` and sends SIGABRT to the game's thread, so the crash report is of the code that thread was
-in. The soak (`tests/soak.py`, README.md) runs every floor of both episodes with it, walked and with `--rooms`, in the
-release builds and the sanitized one; there each run's end also writes the functions it reached
+in. The soak (`tests/soak.py`, [development.md](development.md)) runs every floor of both episodes with it, walked
+and with `--rooms`, in the release builds and the sanitized one; there each run's end also writes the functions it reached
 (`-fsanitize-coverage=func`, dumped before `_Exit` as gcov's counters must be).
 
 A setting changes during a headless run as a player's change in the overlay does: a `<retrace> set <key>=<value>` line

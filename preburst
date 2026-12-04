@@ -92,7 +92,7 @@ prepare() {
         git -C "$top" submodule update decomp || die "moving the decompilation failed (above)"
     fi
     if [ -z "$(find "$disc" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit 2>/dev/null)" ]; then
-        die "put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)"
+        die "put your disc image in decomp/orig/GPOE8P first (README.md, The disc)"
     fi
 }
 
@@ -195,7 +195,7 @@ disc_image() {
     mapfile -t images < <(find "$disc/" -mindepth 1 -maxdepth 1 \( -iname '*.iso' -o -iname '*.gcm' \) | sort)
     case ${#images[@]} in
         1) printf '%s\n' "${images[0]}" ;;
-        0) die "decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it)," \
+        0) die "decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, The disc)," \
             "or name the source, ./preburst import <source>" ;;
         *) die "decomp/orig/GPOE8P has ${#images[@]} disc images; name the one to import: ./preburst import <source>" ;;
     esac

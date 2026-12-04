@@ -9,7 +9,7 @@ prefix = "PREBURST"
 path = "decomp"
 config = "config/GPOE8P/psov3/config.yml"
 # pso-decomp's own master: every change the port needs from the decompilation goes upstream first, keeping the
-# match (README.md, Taking the decompilation's new work).
+# match (docs/development.md, Updating the decompilation).
 remote = "origin"
 branch = "master"
 # configure.py writes objdiff.json and compile_commands.json only once ninja has split the DOL into config.json.

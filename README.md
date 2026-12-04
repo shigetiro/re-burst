@@ -1,176 +1,171 @@
 # re:burst
 
-***disclaimer: WORK IN PROGRESS. Prelease-non release candidate code.
+> **Work in progress.** Pre-release code. Expect missing features and breakage.
 
-re:burst is Phantasy Star Online Blue Burst, ported in full into the GameCube game's engine, with a full Blue Burst
-kit in [sonarlib](https://github.com/zeroz41/sonarlib) and the Blue Burst client's API accounted for. It is planned.
+re:burst is a planned port of Phantasy Star Online Blue Burst onto the GameCube game's engine, with a Blue Burst kit
+in [sonarlib](https://github.com/zeroz41/sonarlib) covering the Blue Burst client's API.
 
-This repository builds its GameCube sub-build, **pre:burst**: a native PC port of Phantasy Star Online Episode I & II
-Plus (GameCube, USA, `GPOE8P`), the engine re:burst builds on. It compiles the game's own code, from the
-[pso-decomp](https://github.com/zeroz41/pso-decomp) decompilation, on sonarlib, a library for native ports of
-GameCube games. The `./preburst` commands below build and run it.
+This repository builds the first stage, **pre:burst**: a native PC port of Phantasy Star Online Episode I & II Plus
+(GameCube, USA, `GPOE8P`). It compiles the game's code from [pso-decomp](https://github.com/zeroz41/pso-decomp), a
+fully matched decompilation, and runs it on sonarlib, a library for native ports of GameCube games. There is no
+emulator involved.
 
-`./preburst build` compiles the same against the pinned sonarlib version and pinned pso-decomp submodule
-`./preburst play` opens a window and runs the game's own `main` from the package `./preburst import` imports assets from your disc into a standardized layout that will support both GC and BB asset types.
+## Status
 
+Working:
 
-Calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits. Its screen draws,
-the 2D of the logos, the agreement, the title, the menus, the maker and the town's HUD, reach sonarlib's renderer
-through seams on its Ninja kit, with no GX translation and no TEV interpretation. Any leftover GX calls from original 
-codebase are either ignored or not fully converted to combined custom gpu sink.
+- Boot: logos, the agreement and the title screen, with sound.
+- The menus and the character maker. Characters save to a memory card file.
+- Offline: Pioneer 2 and every floor of both episodes load. Fights are tested in the Forest.
+- The 2D and most of the 3D draw through sonarlib's renderer.
 
+Not yet:
 
-## Getting it
+- Online play. The lobby's files aren't converted yet, so the game stops there and names the missing file.
+- Movies. The opening movie is skipped.
+- Draws that still go through GX calls no seam has replaced yet. Those calls are ignored.
+- Blue Burst itself (re:burst).
+
+## Features
+
+Each one can be turned off in the overlay (F1). The `original` video preset gives the console's picture.
+
+- Any frame rate: objects are interpolated between the game's 30 Hz ticks.
+- Widescreen (16:9 and 21:9) with the HUD anchored to the screen edges, and an adjustable UI scale.
+- Ray-traced shadows, ambient occlusion, and added lights from techniques, lamps and glows.
+- Adjustable draw distance.
+- Skippable logos: Start or A skips each one.
+
+## Requirements
+
+- CMake 3.28 or newer, Ninja, git
+- Python 3.11 or newer, with clang's Python bindings (`clang-libs` on Arch, or `pip install libclang`)
+- GCC or Clang with C11 and C++20 (tested with GCC 16.2 and Clang 23.1). MSVC is not supported: sonarlib's
+  `sonar::legacy`, which compiles the game as CodeWarrior did, relies on GCC and Clang extensions.
+- For ray-traced shadows (the default), what SDL 3.4 needs to build from source. The build fetches sonarlib's pinned
+  SDL with its ray query patches. `./preburst build --no-rays` uses a plain SDL 3.4 instead, installed or fetched, and
+  draws shadow maps.
+
+## Getting started
 
 ```sh
 git clone --recurse-submodules git@github.com:zeroz41/project-osp.git
-```
-
-Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`, as an ISO or GCM, the disc's own bytes. A link
-to an image kept elsewhere works too. The disc is never committed. The decompilation also takes RVZ, WIA, GCZ and
-CISO, but the importer reads only the disc's own bytes: Dolphin's Convert File turns those into an ISO.
-
-You need:
-
-- CMake 3.28 or newer, Ninja, git;
-- Python 3.11 or newer, with clang's Python bindings (`clang-libs` on Arch, or `pip install libclang`);
-- GCC or Clang, for C11 and C++20 (tested: GCC 16.2 and Clang 23.1). MSVC is not supported: sonarlib's
-  `sonar::legacy`, which compiles the game's units as CodeWarrior did, takes GCC's and Clang's extensions;
-- for ray traced shadows (the default), what SDL 3.4 needs to build from source: the build fetches sonarlib's
-  pinned SDL and its ray query patches. `./preburst build --no-rays` takes an installed SDL 3.4 instead, or fetches
-  it, and draws `sonar.video.shadows = rays` as shadow maps.
-
-## Building
-
-```sh
-./preburst build
-./preburst test
-./preburst gate
-```
-
-`build` fetches what is missing and builds:
-
-- the decompilation, if the clone skipped it;
-- sonarlib, at the commit this repository pins.
-
-On a 64-bit host the build runs sonarlib's `host64` rewrite pass. As the build runs, it widens the decompilation's
-integers that hold addresses, and their casts, to the host's pointers, in the build directory, so the port carries no
-edit for them. `./preburst build --no-host64` leaves it out, as a 32-bit target such as the Dreamcast would, and
-`./preburst build --host64` turns it back on.
-
-The following examples only exist due to still remaining decompilation debt, that is being cleaned up
-
--------------------------------Start ex
- 
-On every host the build also runs sonarlib's `layout` rewrite pass. Where the decompilation reads or writes a record
-at the console's raw offset, `*(u32 *)((u8 *)this + 0x10)`, it names the field there, and where it allocates a record
-by the console's size, it names the record's `sizeof`, so the code still finds its fields once they move on the host.
-Where it gives `memcpy`, `memset` or one of the game's own such functions a count of the console's bytes over
-pointers or records the host sizes otherwise, as the item registry's `(item_registry_count - lo) * 4`, it names the
-count by `sizeof` too, so a clear or a move reaches every object it reached on the console.
-`./preburst build --no-layout` leaves it out and `--layout` turns it back on.
-
-On every host the build runs sonarlib's `convert` rewrite pass as well. Where the decompilation converts a float to an
-unsigned 32-bit integer, it calls `__cvt_fp2unsigned`, CodeWarrior's runtime conversion, and where it converts one to
-a signed or narrow integer, `sl_fp_fctiwz_i32`, the integer of the console's `fctiwz`, as the console's code did: the
-host's own conversion of a value out of the type's range is undefined. The port's overrides are converted the same
-way, in a copy of each the build compiles; the file in `override/` stays as written. `./preburst build --no-convert`
-leaves it out and `--convert` turns it back on. Each choice stays until it is changed, and `test` and `gate` take the
-same options.
-
------------------------------End ex
-
-`./preburst build --clang` and `./preburst test --clang` build with Clang, in `build-clang/`, beside the default
-compiler's `build/`.
-
-`./preburst test` runs several tests at once: one for each processor the shell may use, as long as its memory holds
-3 GiB for each (a headless run on lavapipe peaks near 2.6 GiB). `--jobs <n>` sets how many; `gate` takes it too.
-The tests that build in the tree or write its `sl_port` folder take one lock and run one at a time.
-
-`./preburst sanitize` builds with Clang under AddressSanitizer and UndefinedBehaviorSanitizer, in `build-asan/`, and
-runs each test on it, going on past each report. It finds by class what the console let pass and the host does not:
-
-
-
-`./preburst` alone lists every command.
-
-To build against your own sonarlib checkout, set it for one command: `SONARLIB_DIR=~/src/sonarlib ./preburst build`.
-
-## Importing the disc
-
-```sh
-./preburst import
-```
-
-The game reads its files from a package, `preburst.pkg`, which `import` writes from your disc. It checks that the disc
-is Phantasy Star Online Episode I & II Plus for the USA (`GPOE8P`), revision 2, and that each file it converts is the
-release's own, by SHA-1. Then it converts the files whose formats the port changes, copies the files the game reads
-as they are, and leaves out the rest, each by a rule of `importer/rules.cpp`. `import-cache/` keeps the last
-import's converted files, so the next import by the same build of `preburst-import` converts only what changed; one
-built again converts every file again. `preburst.pkg` and `import-cache/` are never committed. From
-the release the package is 1,927,463,712 bytes in 4,659 entries.
-
-The package also records each file it leaves out, with the reason. A file the port does not convert yet is pending:
-when the game opens one, the run stops and names the file and the step that converts it, in place of a crash
-somewhere else. `./preburst status` ends with the ledger: the disc's files counted by what the package holds of each,
-and the pending ones by rule.
-
-`./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`. After an import,
-`./preburst build` imports again, as that import did, whenever the importer it builds is newer than `preburst.pkg`.
-`./preburst test` does not, so `preburst_forest`, and the other tests where their headless run fails, say in the
-failure when the package is older than the importer: import again before reading it as the build's failure.
-
-No converter of the importer waits for a later step now. A converter that does fails the import on its files and
-names it; `./preburst import --leave-out-unconverted` leaves them out of the package instead.
-
-## Playing
-
-```sh
+cd project-osp
+# copy your disc image to decomp/orig/GPOE8P/
 ./preburst build
 ./preburst import
 ./preburst play
 ```
 
+### The disc
 
-## Taking the decompilation's new work
+Put your own copy of the disc in `decomp/orig/GPOE8P/` as an ISO or GCM. A symlink to an image kept elsewhere works
+too. The importer reads plain images only, so convert RVZ, WIA, GCZ or CISO to ISO first with Dolphin's Convert File.
+The disc is never committed.
+
+### Importing
+
+`./preburst import` writes `preburst.pkg` (about 1.9 GB), the package the game reads its files from. It checks that
+the disc is `GPOE8P` revision 2 and that each file it converts matches the release by SHA-1. Each file is converted,
+copied as is, or left out, by a rule in `importer/rules.cpp`.
+
+- `import-cache/` keeps the converted files, so importing again with the same importer build only converts what
+  changed.
+- `./preburst build` imports again on its own when the importer is newer than `preburst.pkg`.
+- `./preburst import <source>` imports another image, or a directory with the disc's `sys/` and `files/`.
+- A file the port can't convert yet is recorded as pending. If the game opens one, it stops and names the file.
+  `./preburst status` lists them.
+
+`preburst.pkg` and `import-cache/` are never committed.
+
+## Playing
+
+The keyboard is controller 1. Each gamepad takes the next free controller.
+
+| Key | Button |
+|---|---|
+| W A S D | Control stick |
+| I J K L | C-stick |
+| Space | A |
+| Left Shift | B |
+| E | X |
+| Q | Y |
+| R | Z |
+| Return | Start |
+| Arrow keys | D-pad |
+| 1 / 3 | L / R |
+
+F1 opens sonarlib's overlay, with the settings and the controls. F11 or Alt+Enter switches to fullscreen.
+
+On the first run, while the memory card is new, the game shows the trial agreement and asks for the time. Press Up
+then Space to agree, and Space to accept the time.
+
+`./preburst play` takes these options:
+
+- `--set <key>=<value>`: a setting for this run only. It is never saved.
+- `--user-dir <dir>`: keep settings, saves and caches under `<dir>` instead of your user directories.
+- `--size <width>x<height>`: open the window at that size. The default is 1280x960.
+- `--ticks <n>`: quit after the game's first n frames.
+- `--record <file>`: record the run so `./preburst replay <file>` can play it again. A recorded run is offline.
+
+`--virtual` and `--headless` are for the tests.
+
+### Files
+
+- Settings: `settings.toml`. `play` prints its path and the overlay shows it.
+- Memory card: `card-a`, in your user directory.
+- Logs and crash reports: `logs/` in your user directory, on Linux `~/.local/share/sonarlib/preburst/logs/`. The
+  last five of each are kept. A crash report names the port's version, the stack and what the game was doing.
+
+## Building
+
+```sh
+./preburst build    # fetch what is missing and build
+./preburst test     # run the tests
+./preburst gate     # what every change passes: the tests with GCC, then with Clang
+```
+
+`./preburst` alone lists every command.
+
+- `--clang` builds with Clang, in `build-clang/` next to the default compiler's `build/`.
+- `--no-rays` builds without ray tracing, as above.
+- `SONARLIB_DIR=~/src/sonarlib ./preburst build` builds against your own sonarlib checkout for one command.
+
+The build also runs rewrite passes over the decompilation's code in the build directory, so it runs on the host
+without edits. The passes, the test options, the sanitizers and the other development commands are in
+[docs/development.md](docs/development.md).
+
+## Updating the decompilation
 
 ```sh
 ./preburst update
 ```
 
-`update` moves the decompilation to the head of the branch `port.toml` names. It merges each of the port's edits
-into the new code and runs the gate. If anything fails, nothing changes. When it passes, commit `decomp` and
-`port.lock` with the files it merged.
+`update` moves `decomp` to the head of pso-decomp's `master`, merges the port's edits into the new code and runs the
+gate. If anything fails, nothing changes. When it passes, commit `decomp`, `port.lock` and the merged files.
 
-That branch is pso-decomp's `master`. A change the port needs from the decompilation goes to pso-decomp first,
-keeping the match ([CONTRIBUTING.md](CONTRIBUTING.md)), and reaches the port with the next `update`. A 64-bit cast
-does not: `host64` makes it as the port builds, however upstream's code changes, and `layout` does the same for a
-raw offset at a field.
+A change the port needs from the decompilation goes to pso-decomp first, and must keep the decompilation matching.
+See [docs/development.md](docs/development.md#updating-the-decompilation) for the details.
 
-A `git pull` of this repository can bring a new pin and leaves `decomp` where it was; the next `./preburst` command
-moves it to the pin, unless it holds changes of its own.
+## How it works
 
-`./preburst update <commit>` moves to a commit of another of pso-decomp's branches, one not merged yet. Until `master`
-has that commit, `./preburst update` alone refuses to move back to `master`'s older head.
-
-## How it is made
+The game's calls to the Dolphin SDK, MusyX and its network stack land on sonarlib's kits, which implement them under
+their original names. There is no GX emulation: seams on sonarlib's Ninja kit hand the game's draws to sonarlib's
+renderer directly, with no GX translation and no TEV interpretation.
 
 The decompilation is never edited. Every change the port makes is one of these:
 
-- a whole function, overridden by its address;
-- a whole header, shadowed;
-- a whole unit, replaced;
-- on a 64-bit host, the integers that hold addresses and their casts, widened by sonarlib's `host64` pass as the
-  build runs;
-- the raw offsets at a field, and the allocations and counts of bytes by the console's size, named by sonarlib's
-  `layout` pass as the build runs, which also says the console's size of each record the game's pools take, so a
-  pool fills where the console's did.
+- a function overridden by its address (`override/`)
+- a header shadowed (`include/`)
+- a unit replaced (`seam/`)
+- a rewrite pass the build runs over a copy of the code
 
-Each change is tagged with its kind. Only the port's seam files and its adapter, the program's `main`, call sonarlib's
-systems. The game's code calls the SDK and its middleware by their original names, which sonarlib's kits define. A few
-of sonarlib's headers reach the game's code with no such call: the console's types, compiler, math and byte order;
-the `layout` pass's one call, the console's size said before a pool's allocation, is its own edit (`sonar/mem.h`). See
-[docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+Each change is tagged with its kind. See [docs/architecture.md](docs/architecture.md).
+
+## Contributing
+
+There is no contributing guide, on purpose, for now. Fixing obvious issues, adding wanted features that fit the
+game's current direction, or reporting issues all help, and are accepted case by case.
 
 ## License
 

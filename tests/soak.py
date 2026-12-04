@@ -5,8 +5,8 @@
     python3 tests/soak.py <tree> [--floors <e:f>,...] [--ticks <n>] [--jobs <n>] [--watchdog <s>] [<sonarlib>]
     python3 tests/soak.py --coverage <tree> <folder>...
 
-./preburst soak runs it on a build tree (README.md, The soak). Each floor, 1:0 to 1:17 and 2:0 to 2:17, the lobby and
-the boss arenas among them, has two headless runs of the tree's preburst_port from preburst.pkg, started on it by
+./preburst soak runs it on a build tree (docs/development.md, Soak, replays and recordings). Each floor, 1:0 to 1:17
+and 2:0 to 2:17, the lobby and the boss arenas among them, has two headless runs of the tree's preburst_port from preburst.pkg, started on it by
 --start-floor (adapter/preburst_port.c), as the floor tests are:
 
 - walk: the episode's presses to Pioneer 2 (tests/episode<e>_input.txt), then, from retrace 8200, the stick held one
