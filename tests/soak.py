@@ -165,9 +165,9 @@ def run(tree, floor, kind, ticks, watchdog, sanitized, paths):
     script = folder / "input.txt"
     script.write_text(presses(episode, episode * 100 + number + (50 if kind == "rooms" else 0), ticks * 2 - 100,
                               kind == "walk"))
-    command = [str(tree / "preburst_port"), "--package", str(TOP / "preburst.pkg"), "--headless", "--ticks",
-               str(ticks), "--input-script", str(script), "--start-floor", floor, "--models-report", "--watchdog",
-               str(watchdog)]
+    port = tree / ("preburst_port.exe" if os.name == "nt" else "preburst_port")
+    command = [str(port), "--package", str(TOP / "preburst.pkg"), "--headless", "--ticks", str(ticks), "--input-script",
+               str(script), "--start-floor", floor, "--models-report", "--watchdog", str(watchdog)]
     command += ["--record", str(folder / "run.rec")] if kind == "walk" else ["--rooms"]
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_VIDEO_DRIVER="offscreen")
     if sanitized:

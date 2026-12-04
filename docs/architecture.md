@@ -1481,7 +1481,8 @@ would now keep as a gap in place of refusing, fails there; in the sanitized buil
 
 | Path | What it is |
 |---|---|
-| `preburst` | The commands. |
+| `preburst` | The commands, a Python script for Linux, macOS and Windows ([development.md](development.md#hosts)). |
+| `preburst.cmd` | `.\preburst` on Windows: runs `preburst` with Python. |
 | `port.toml` | The manifest. It names the decompilation's config, configure steps, include roots and stand-ins for the host's headers, the units replaced or left out, and the gate. |
 | `port.lock` | The pin: the decompilation's commit, and each edit's base. Written by `./preburst`, never by hand. |
 | `decomp/` | The decompilation, a submodule. |

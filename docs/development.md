@@ -3,6 +3,23 @@
 Building, testing and keeping up with the decompilation. For how the port is put together, see
 [architecture.md](architecture.md). `./preburst` alone lists every command.
 
+## Hosts
+
+`preburst` is a Python script and runs the same on Linux, macOS and Windows, with what the
+[README](../README.md#getting-it) lists on the PATH. On Windows, run it as `.\preburst` from the checkout: that is
+`preburst.cmd`, which runs the script with `py -3`, or `python` without the launcher. Paths given to it, such as
+`SONARLIB_DIR`, a disc image or a recording, are read from where it is run.
+
+On Windows, build with `--clang` and LLVM's `clang` on the PATH, or with MinGW's GCC. MSVC and clang-cl stop at
+configure: the game's units need `sonar::legacy`'s GCC and Clang flags. Only Linux is tested so far; the build on
+Windows and macOS is not.
+
+Linux only:
+
+- `sanitize`, and `soak --sanitize` and `replay --sanitize`: the sanitizers' build links with ELF's flags.
+- `record-forest`, which plays under gdb.
+- The picture tests, which need Mesa's lavapipe in `/usr/share/vulkan/icd.d`. Elsewhere they are skipped.
+
 ## Build options
 
 | Option | Effect |

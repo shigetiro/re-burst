@@ -1,0 +1,4 @@
+# Line endings that hold on every host: the Windows launcher in CRLF, which cmd reads, and the driver in LF, which its
+# #! line needs on Linux and macOS.
+preburst text eol=lf
+preburst.cmd text eol=crlf

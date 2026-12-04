@@ -3,6 +3,13 @@
 # fetched at the commit pinned below, or taken from a checkout given as SONARLIB_DIR.
 cmake_minimum_required(VERSION 3.28)
 project(preburst LANGUAGES C CXX)
+# The game's units compile with sonar::legacy's flags, as CodeWarrior compiled them, which only GCC's and Clang's own
+# drivers take: MSVC and clang-cl would build the game without them.
+if(MSVC)
+    message(FATAL_ERROR "pre:burst builds with GCC or Clang, not MSVC or clang-cl. On Windows: "
+                        ".\\preburst build --clang, with LLVM's clang on the PATH, or MinGW's GCC "
+                        "(docs/development.md, Hosts)")
+endif()
 # No file of the port is a C++ module. From CMake 3.28 each C++20 file is scanned for one, which costs a step a file and
 # on Ninja 1.13.2 stops the build on an assertion over the scans' dependency files.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
@@ -805,6 +812,16 @@ add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
 preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)
 add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
+# Each function and datum in a section of its own, and the sections nothing calls dropped at the link, by the host's
+# linker: link or lld-link on Windows (MinGW's aside), ld64 on macOS, or else GNU's and LLD's.
+set(PREBURST_OWN_SECTIONS -ffunction-sections -fdata-sections)
+if(WIN32 AND NOT MINGW)
+    set(PREBURST_DROP_SECTIONS LINKER:/OPT:REF)
+elseif(APPLE)
+    set(PREBURST_DROP_SECTIONS LINKER:-dead_strip)
+else()
+    set(PREBURST_DROP_SECTIONS LINKER:--gc-sections)
+endif()
 # The C fallbacks of the game's assembly: the 14 units that hold it, compiled again with each function and datum in a
 # section of its own, which preburst_game cannot give without building all of it, linked with the unused sections
 # dropped, and each fallback called. Their overrides include the seams' header, whose functions only dropped sections
@@ -819,12 +836,12 @@ sonar_decomp_add_units(preburst_asm_units PREFIX PREBURST ROOT "${PREBURST_DECOM
 preburst_port_includes(preburst_asm_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_asm_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(preburst_asm_units PRIVATE main=preburst_game_main)
-target_compile_options(preburst_asm_units PRIVATE -ffunction-sections -fdata-sections)
+target_compile_options(preburst_asm_units PRIVATE ${PREBURST_OWN_SECTIONS})
 add_executable(preburst_asm tests/asm/main.cpp tests/asm/data.cpp tests/asm/musyx.cpp tests/asm/matrix_stack.cpp
                tests/asm/matrix_node.cpp tests/asm/chunk.cpp)
 preburst_port_includes(preburst_asm)
 target_link_libraries(preburst_asm PRIVATE preburst_asm_units sonar::legacy sonar::kit_dolphin_sdk)
-target_link_options(preburst_asm PRIVATE -Wl,--gc-sections)
+target_link_options(preburst_asm PRIVATE ${PREBURST_DROP_SECTIONS})
 add_test(NAME preburst_asm COMMAND preburst_asm)
 
 # preburst-import, the port's importer (importer/; docs/architecture.md, The importer): the player's disc into the
@@ -880,12 +897,12 @@ endblock()
 preburst_port_includes(preburst_import_units)
 target_link_libraries(preburst_import_units PRIVATE sonar::legacy sonar::kit_dolphin_sdk)
 target_compile_definitions(preburst_import_units PRIVATE main=preburst_game_main)
-target_compile_options(preburst_import_units PRIVATE -ffunction-sections -fdata-sections)
+target_compile_options(preburst_import_units PRIVATE ${PREBURST_OWN_SECTIONS})
 add_executable(preburst_import_test tests/import_test.cpp tests/import_game.cpp)
 preburst_port_includes(preburst_import_test)
 target_link_libraries(preburst_import_test PRIVATE preburst_import_lib preburst_import_units sonar::legacy
                       sonar::kit_dolphin_sdk)
-target_link_options(preburst_import_test PRIVATE -Wl,--gc-sections)
+target_link_options(preburst_import_test PRIVATE ${PREBURST_DROP_SECTIONS})
 # Rule matching, each converter and layer on inputs built by the test, and the import's refusals on discs it builds.
 add_test(NAME preburst_import_units COMMAND preburst_import_test units
          "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_import_units")

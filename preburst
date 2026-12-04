@@ -1,24 +1,20 @@
-#!/usr/bin/env bash
-# preburst: pre:burst's short commands (README.md). It runs from any folder, on the checkout it is in; `./preburst`
-# alone lists the commands.
-set -euo pipefail
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""preburst: pre:burst's short commands (docs/development.md), on Linux, macOS and Windows. It runs from any folder, on
+the checkout it is in; `./preburst` alone lists the commands. On Windows, `preburst.cmd` runs it: `.\\preburst build`.
 
-top=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-cd "$top"
-disc=$top/decomp/orig/GPOE8P
-build=$top/build
-# The configure preset and its tree: build/ by the default compiler, or build-clang/ by Clang (--clang).
-preset=default
-tree=$build
+Standard library only. It needs git, CMake and Ninja on the PATH, and Python 3.11 or newer, which sl_port needs too."""
 
-say() { printf 'preburst: %s\n' "$*" >&2; }
-die() {
-    say "$*"
-    exit 1
-}
+import ctypes
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
-usage() {
-    cat <<'EOF'
+USAGE = """\
 usage: ./preburst <command> [arguments]
 
   play [<option>...]             builds, then runs the game in a window from preburst.pkg: preburst_port's options, as
@@ -71,308 +67,509 @@ usage: ./preburst <command> [arguments]
 
   <address> is the function's address in the game's DOL, 0x...; <kind> is seam, portability, interpolation,
   enhancement or change. SONARLIB_DIR=<checkout> builds against that sonarlib instead of the pinned one.
-EOF
-}
+"""
 
-# The submodule and the disc, which every command reads.
-prepare() {
-    if [ ! -e "$top/decomp/.git" ]; then
-        say "fetching the decompilation"
-        git submodule update --init || die "fetching the decompilation failed (above)"
-    fi
-    # A pull of this repository leaves decomp/ at the commit it was on. When the pin it brought is the commit this
-    # repository records, and decomp/ has nothing of its own, decomp/ is moved there, as every command needs. An
-    # update not yet committed has moved decomp/ to the pin already, so nothing moves.
-    local pin at
-    pin=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["decomp"]["commit"])' "$top/port.lock")
-    at=$(git -C "$top/decomp" rev-parse HEAD)
-    if [ "$at" != "$pin" ] && [ "$(git -C "$top" ls-files -s decomp | cut -d' ' -f2)" = "$pin" ] \
-        && [ -z "$(git -C "$top/decomp" status --porcelain --untracked-files=no)" ]; then
-        say "moving the decompilation from ${at:0:10} to the pinned ${pin:0:10}"
-        git -C "$top" submodule update decomp || die "moving the decompilation failed (above)"
-    fi
-    if [ -z "$(find "$disc" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit 2>/dev/null)" ]; then
-        die "put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)"
-    fi
-}
-
-# Configures the build; its arguments are CMake's -D options. Each sticks until another changes it.
-configure() {
-    prepare
-    # Written again by a configure that gets as far as sonarlib, so after one that fails the next command configures.
-    rm -f "$tree/sonarlib-dir"
-    cmake --preset "$preset" -DSONARLIB_DIR="${SONARLIB_DIR:-}" "$@" >/dev/null || die "configuring failed (above)"
-}
-
-# build's and test's options, as configure's -D options.
-build_options() {
-    local option
-    for option in "$@"; do
-        case "$option" in
-            --host64) printf '%s\n' -DPREBURST_HOST64=ON ;;
-            --no-host64) printf '%s\n' -DPREBURST_HOST64=OFF ;;
-            --layout) printf '%s\n' -DPREBURST_LAYOUT=ON ;;
-            --no-layout) printf '%s\n' -DPREBURST_LAYOUT=OFF ;;
-            --convert) printf '%s\n' -DPREBURST_CONVERT=ON ;;
-            --no-convert) printf '%s\n' -DPREBURST_CONVERT=OFF ;;
-            --rays) printf '%s\n' -DPREBURST_RAYS=ON ;;
-            --no-rays) printf '%s\n' -DPREBURST_RAYS=OFF ;;
-            --clang) ;;
-            *) die "unknown option $option (./preburst lists the commands)" ;;
-        esac
-    done
-}
-
-# How many tests `test` runs at once without --jobs: one a processor this shell may use, by nproc and the CPU quota of
-# each cgroup it is in, and no more than the memory it may take holds at 3 GiB a test (a headless run on lavapipe
-# peaks near 2.6 GiB): MemAvailable, and each cgroup's memory limit less what its processes hold. At least one.
-test_jobs() {
-    local cpus kib dir quota period max anon
-    cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)
-    kib=$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo 2>/dev/null || true)
-    [ -n "$kib" ] || kib=$((3145728 * cpus))
-    dir=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null || true)
-    while [ "$dir" != /sys/fs/cgroup ] && [ -d "$dir" ]; do
-        if read -r quota period 2>/dev/null <"$dir/cpu.max" && [ "$quota" != max ]; then
-            cpus=$((quota / period < cpus ? quota / period : cpus))
-        fi
-        if read -r max 2>/dev/null <"$dir/memory.max" && [ "$max" != max ]; then
-            anon=$(awk '/^anon / { print $2 }' "$dir/memory.stat" 2>/dev/null || true)
-            kib=$(((max - ${anon:-0}) / 1024 < kib ? (max - ${anon:-0}) / 1024 : kib))
-        fi
-        dir=${dir%/*}
-    done
-    cpus=$((kib / 3145728 < cpus ? kib / 3145728 : cpus))
-    echo $((cpus > 0 ? cpus : 1))
-}
-
-# The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
-# or the pin has changed since. A configure that fails with that sonarlib already there, as when CMakeLists.txt
-# already names units of the commit an update moves to, leaves sl_port to run from it.
-sonarlib() {
-    local want
-    want=$(realpath -m "${SONARLIB_DIR:-$build/_deps/sonarlib-src}")
-    local used=$build/sonarlib-dir
-    if [ "$(cat "$used" 2>/dev/null)" != "$want" ] || [ "$top/CMakeLists.txt" -nt "$used" ]; then
-        if ! (configure) && [ -f "$want/tools/port/sl_port.py" ]; then
-            say "configuring failed (above); running sl_port from $want as it is"
-        elif [ ! -f "$want/tools/port/sl_port.py" ]; then
-            exit 1
-        fi
-    fi
-    printf '%s\n' "$want"
-}
-
-# The gate's check that SONARLIB_DIR, when set, is the commit CMakeLists.txt pins with nothing changed, so what passes
-# is what a clone of the port builds. Whether the pin is on sonarlib's remote yet is the push's to check.
-pinned_sonarlib() {
-    [ -n "${SONARLIB_DIR:-}" ] || return 0
-    local pin head
-    pin=$(sed -n 's/^ *GIT_TAG \([0-9a-f]\{40\}\)$/\1/p' "$top/CMakeLists.txt")
-    [ -n "$pin" ] || die "CMakeLists.txt pins no sonarlib commit (GIT_TAG)"
-    head=$(git -C "$SONARLIB_DIR" rev-parse HEAD) || die "SONARLIB_DIR=$SONARLIB_DIR is not a git checkout"
-    [ "$head" = "$pin" ] || die "SONARLIB_DIR is at ${head:0:7} but CMakeLists.txt pins ${pin:0:7}:" \
-        "pin the commit the gate builds on"
-    [ -z "$(git -C "$SONARLIB_DIR" status --porcelain --untracked-files=no)" ] ||
-        die "SONARLIB_DIR has changes not committed: commit them and pin that commit"
-}
-
-sl_port() {
-    prepare
-    local dir
-    dir=$(sonarlib) || exit 1
-    python3 "$dir/tools/port/sl_port.py" --port "$top" "$@"
-}
-
-package=$top/preburst.pkg
-import_cache=$top/import-cache
+TOP = Path(__file__).resolve().parent
+DISC = TOP / "decomp" / "orig" / "GPOE8P"
+BUILD = TOP / "build"
+PACKAGE = TOP / "preburst.pkg"
+IMPORT_CACHE = TOP / "import-cache"
 # The last import's arguments to preburst-import, one a line, which build's import gives it again.
-import_options=$import_cache/options
+IMPORT_OPTIONS = IMPORT_CACHE / "options"
+MODULE = "psov3"
+# Each configure preset's tree (CMakePresets.json).
+TREES = {"default": BUILD, "clang": TOP / "build-clang", "asan": TOP / "build-asan"}
+WINDOWS = os.name == "nt"
+# A program's file name on this host.
+EXE = ".exe" if WINDOWS else ""
+# The memory a test may take (`test`, by default): a headless run on lavapipe peaks near 2.6 GiB.
+TEST_KIB = 3 * 1024 * 1024
+# The folder the command was run from, for the paths it names; the commands themselves run in the checkout.
+CALLER = Path.cwd()
 
-# The disc image in decomp/orig/GPOE8P: the one .iso or .gcm there.
-disc_image() {
-    local images=()
-    mapfile -t images < <(find "$disc/" -mindepth 1 -maxdepth 1 \( -iname '*.iso' -o -iname '*.gcm' \) | sort)
-    case ${#images[@]} in
-        1) printf '%s\n' "${images[0]}" ;;
-        0) die "decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it)," \
-            "or name the source, ./preburst import <source>" ;;
-        *) die "decomp/orig/GPOE8P has ${#images[@]} disc images; name the one to import: ./preburst import <source>" ;;
-    esac
-}
 
-# Runs the tree's preburst-import with its arguments, its options and then the source, into preburst.pkg and
-# import-cache/, and records them for build's import.
-run_import() {
-    mkdir -p "$import_cache"
-    "$tree/preburst-import" "$@" "$package" "$import_cache" ||
-        die "the import failed (above); preburst.pkg is as it was"
-    printf '%s\n' "$@" >"$import_options"
-}
+def say(message):
+    print(f"preburst: {message}", file=sys.stderr, flush=True)
 
-module=psov3
-command=${1:-}
-[ $# -gt 0 ] && shift
-case "$command" in
-    build | test)
-        jobs=
-        rest=()
-        while [ $# -gt 0 ]; do
-            if [ "$1" = --jobs ]; then
-                [ "$command" = test ] || die "--jobs is test's and gate's: how many tests run at once"
-                [ $# -ge 2 ] && [[ $2 =~ ^[1-9][0-9]*$ ]] || die "--jobs takes how many tests run at once"
-                jobs=$2
-                shift 2
-            else
-                rest+=("$1")
-                shift
-            fi
-        done
-        set -- ${rest[@]+"${rest[@]}"}
-        options=$(build_options "$@") || exit 1
-        for option in "$@"; do
-            if [ "$option" = --clang ]; then
-                preset=clang
-                tree=$top/build-clang
-            fi
-        done
-        # shellcheck disable=SC2086 # one -D option a line, none with spaces
-        configure $options
-        cmake --build --preset "$preset" || die "the build failed (above)"
-        if [ "$command" = test ]; then
-            [ -n "$jobs" ] || jobs=$(test_jobs)
-            say "running the tests $jobs at once"
-            ctest --preset "$preset" --parallel "$jobs" || die "the tests failed (above)"
-        elif [ -f "$package" ] && [ "$tree/preburst-import" -nt "$package" ]; then
-            # The package is imported again, with the last import's arguments, when the importer has changed
-            # since; the cache gives back each file whose recipe is the same. A package with no record of its
-            # import is imported again from the disc image.
-            if [ -f "$import_options" ]; then
-                mapfile -t last <"$import_options"
-            else
-                last=("$(disc_image)")
-            fi
-            say "preburst-import is newer than preburst.pkg; importing again"
-            run_import "${last[@]}"
-        fi
-        ;;
-    import)
-        from=
-        flags=()
-        for option in "$@"; do
-            case "$option" in
-                --clang)
-                    preset=clang
-                    tree=$top/build-clang
-                    ;;
-                --leave-out-unconverted) flags+=("$option") ;;
-                -*) die "unknown option $option (./preburst lists the commands)" ;;
-                *)
-                    [ -z "$from" ] || die "one source to import"
-                    from=$(realpath -m "$option")
-                    ;;
-            esac
-        done
-        configure
-        cmake --build --preset "$preset" --target preburst-import || die "building preburst-import failed (above)"
-        [ -n "$from" ] || from=$(disc_image)
-        run_import "${flags[@]}" -- "$from"
-        ;;
-    gate)
-        for option in "$@"; do
-            [ "$option" != --clang ] || die "gate builds by both compilers already"
-        done
-        pinned_sonarlib
-        "$top/preburst" test "$@"
-        "$top/preburst" test --clang "$@"
-        ;;
-    sanitize)
-        [ $# -eq 0 ] || die "sanitize takes no options"
-        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
-        preset=asan
-        tree=$top/build-asan
-        configure
-        cmake --build --preset "$preset" || die "the build failed (above)"
-        exec python3 "$top/tests/sanitize.py" "$tree" "$(cat "$tree/sonarlib-dir")"
-        ;;
-    soak)
-        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
-        case "${1:-}" in
-            --clang) preset=clang tree=$top/build-clang ;;
-            --sanitize) preset=asan tree=$top/build-asan ;;
-        esac
-        [ "$tree" = "$build" ] || shift
-        configure
-        cmake --build --preset "$preset" --target preburst_port || die "the build failed (above)"
-        exec python3 "$top/tests/soak.py" "$@" "$tree" "$(cat "$tree/sonarlib-dir")"
-        ;;
-    record-forest)
-        [ $# -eq 0 ] || die "record-forest takes no options"
-        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
+
+def die(message):
+    say(message)
+    sys.exit(1)
+
+
+def run(command, failure=None, **options):
+    """Runs a command and gives back whether it passed; with a failure's message, a failure ends this one."""
+    try:
+        passed = subprocess.run([str(part) for part in command], **options).returncode == 0
+    except FileNotFoundError:
+        die(f"{command[0]} is not installed, or not on the PATH (docs/development.md, Hosts)")
+    if not passed and failure is not None:
+        die(failure)
+    return passed
+
+
+def output(command):
+    """A command's standard output, stripped, or None when it failed."""
+    try:
+        result = subprocess.run([str(part) for part in command], capture_output=True, text=True)
+    except FileNotFoundError:
+        die(f"{command[0]} is not installed, or not on the PATH (docs/development.md, Hosts)")
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def replace_with(command):
+    """Runs a command in this one's place: its exit code is this one's. On Windows, which has no exec, it waits for
+    the command with Ctrl+C left to it."""
+    command = [str(part) for part in command]
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if not WINDOWS:
+        try:
+            os.execvp(command[0], command)
+        except OSError as error:
+            die(f"cannot run {command[0]}: {error}")
+    try:
+        process = subprocess.Popen(command)
+    except OSError as error:
+        die(f"cannot run {command[0]}: {error}")
+    while True:
+        try:
+            sys.exit(process.wait())
+        except KeyboardInterrupt:
+            continue
+
+
+def newer(path, than):
+    """Whether path is there and changed since than, or than is not there (test's -nt)."""
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return False
+    try:
+        return mtime > than.stat().st_mtime
+    except OSError:
+        return True
+
+
+def same_path(a, b):
+    return os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b)))
+
+
+def caller_path(name):
+    """A path the command names, from the folder it was run from, its links resolved where they are there."""
+    return (CALLER / os.path.expanduser(name)).resolve()
+
+
+class Build:
+    """The configure preset and its tree: build/ by the default compiler, build-clang/ by Clang (--clang) or
+    build-asan/ by Clang with the sanitizers."""
+
+    def __init__(self, preset="default"):
+        self.preset = preset
+        self.tree = TREES[preset]
+
+    def program(self, name):
+        return self.tree / (name + EXE)
+
+    # The submodule and the disc, which every command reads.
+    @staticmethod
+    def prepare():
+        if not (TOP / "decomp" / ".git").exists():
+            say("fetching the decompilation")
+            run(["git", "-C", TOP, "submodule", "update", "--init"], "fetching the decompilation failed (above)")
+        # A pull of this repository leaves decomp/ at the commit it was on. When the pin it brought is the commit this
+        # repository records, and decomp/ has nothing of its own, decomp/ is moved there, as every command needs. An
+        # update not yet committed has moved decomp/ to the pin already, so nothing moves.
+        with open(TOP / "port.lock", encoding="utf-8") as lock:
+            pin = json.load(lock)["decomp"]["commit"]
+        at = output(["git", "-C", TOP / "decomp", "rev-parse", "HEAD"]) or ""
+        recorded = (output(["git", "-C", TOP, "ls-files", "-s", "decomp"]) or "").split()
+        if at != pin and recorded[1:2] == [pin] \
+                and output(["git", "-C", TOP / "decomp", "status", "--porcelain", "--untracked-files=no"]) == "":
+            say(f"moving the decompilation from {at[:10]} to the pinned {pin[:10]}")
+            run(["git", "-C", TOP, "submodule", "update", "decomp"], "moving the decompilation failed (above)")
+        try:
+            disc = [entry for entry in os.listdir(DISC) if not entry.startswith(".")]
+        except OSError:
+            disc = []
+        if not disc:
+            die("put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)")
+
+    def configure(self, options=(), required=True):
+        """Configures the build; options are CMake's -D options. Each sticks until another changes it."""
+        self.prepare()
+        for tool in ("cmake", "ninja"):
+            if shutil.which(tool) is None:
+                die(f"{tool} is not installed, or not on the PATH (docs/development.md, Hosts)")
+        # Written again by a configure that gets as far as sonarlib, so after one that fails the next command
+        # configures.
+        try:
+            (self.tree / "sonarlib-dir").unlink()
+        except OSError:
+            pass
+        given = os.environ.get("SONARLIB_DIR")
+        command = ["cmake", "--preset", self.preset, f"-DSONARLIB_DIR={caller_path(given) if given else ''}",
+                   *options]
+        return run(command, "configuring failed (above)" if required else None, stdout=subprocess.DEVNULL)
+
+    def build(self, target=None, failure="the build failed (above)"):
+        command = ["cmake", "--build", "--preset", self.preset]
+        if target is not None:
+            command += ["--target", target]
+        run(command, failure)
+
+    def sonarlib_dir(self):
+        """The sonarlib checkout the tree was configured on, as configure wrote it."""
+        try:
+            return (self.tree / "sonarlib-dir").read_text(encoding="utf-8").strip()
+        except OSError:
+            die(f"{self.tree.name}/ names no sonarlib: its configure failed (above)")
+
+
+def build_options(arguments):
+    """build's and test's options, as configure's -D options."""
+    known = {"host64": "PREBURST_HOST64", "layout": "PREBURST_LAYOUT", "convert": "PREBURST_CONVERT",
+             "rays": "PREBURST_RAYS"}
+    options = []
+    for argument in arguments:
+        if argument == "--clang":
+            continue
+        name = argument[5:] if argument.startswith("--no-") else argument[2:] if argument.startswith("--") else ""
+        if name not in known:
+            die(f"unknown option {argument} (./preburst lists the commands)")
+        options.append(f"-D{known[name]}={'OFF' if argument.startswith('--no-') else 'ON'}")
+    return options
+
+
+def memory_kib():
+    """The memory this host has free for new processes, in KiB, or None when it does not say."""
+    if sys.platform.startswith("linux"):
+        try:
+            with open("/proc/meminfo", encoding="ascii") as meminfo:
+                for line in meminfo:
+                    if line.startswith("MemAvailable:"):
+                        return int(line.split()[1])
+        except (OSError, ValueError, IndexError):
+            return None
+    elif WINDOWS:
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32), ("total", ctypes.c_uint64),
+                        ("available", ctypes.c_uint64), ("total_page", ctypes.c_uint64),
+                        ("available_page", ctypes.c_uint64), ("total_virtual", ctypes.c_uint64),
+                        ("available_virtual", ctypes.c_uint64), ("available_extended", ctypes.c_uint64)]
+        status = MemoryStatus()
+        status.length = ctypes.sizeof(status)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return status.available // 1024
+    elif sys.platform == "darwin":
+        # vm_stat's free, inactive and speculative pages: what macOS hands a new process without paging out.
+        text = output(["vm_stat"]) or ""
+        size = re.search(r"page size of (\d+) bytes", text)
+        pages = [int(count) for count in
+                 re.findall(r"^Pages (?:free|inactive|speculative):\s+(\d+)\.", text, re.MULTILINE)]
+        if size and pages:
+            return sum(pages) * int(size.group(1)) // 1024
+    return None
+
+
+def test_jobs():
+    """How many tests `test` runs at once without --jobs: one a processor this process may use, and no more than its
+    memory holds at 3 GiB a test. On Linux, each cgroup it is in limits both: its CPU quota, and its memory limit less
+    what its processes hold. At least one."""
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except AttributeError:
+        cpus = os.cpu_count() or 1
+    kib = memory_kib()
+    if kib is None:
+        kib = TEST_KIB * cpus
+    if sys.platform.startswith("linux"):
+        try:
+            with open("/proc/self/cgroup", encoding="ascii") as cgroup:
+                path = next((line[3:].strip() for line in cgroup if line.startswith("0::")), None)
+        except OSError:
+            path = None
+        root = "/sys/fs/cgroup"
+        folder = os.path.normpath(root + path) if path is not None else root
+        while folder != root and os.path.isdir(folder):
+            try:
+                with open(os.path.join(folder, "cpu.max"), encoding="ascii") as limit:
+                    quota, period = limit.read().split()[:2]
+                if quota != "max":
+                    cpus = min(cpus, int(quota) // int(period))
+            except (OSError, ValueError):
+                pass
+            try:
+                with open(os.path.join(folder, "memory.max"), encoding="ascii") as limit:
+                    most = limit.read().strip()
+                if most != "max":
+                    anon = 0
+                    with open(os.path.join(folder, "memory.stat"), encoding="ascii") as stat:
+                        for line in stat:
+                            if line.startswith("anon "):
+                                anon = int(line.split()[1])
+                    kib = min(kib, (int(most) - anon) // 1024)
+            except (OSError, ValueError):
+                pass
+            folder = os.path.dirname(folder)
+    return max(1, min(cpus, kib // TEST_KIB))
+
+
+def sonarlib():
+    """The sonarlib to run sl_port from: the one the build uses, configured again when the last configure took another
+    or the pin has changed since. A configure that fails with that sonarlib already there, as when CMakeLists.txt
+    already names units of the commit an update moves to, leaves sl_port to run from it."""
+    given = os.environ.get("SONARLIB_DIR")
+    want = (caller_path(given) if given else BUILD / "_deps" / "sonarlib-src").resolve()
+    used = BUILD / "sonarlib-dir"
+    try:
+        recorded = used.read_text(encoding="utf-8").strip()
+    except OSError:
+        recorded = None
+    tool = want / "tools" / "port" / "sl_port.py"
+    if recorded is None or not same_path(recorded, want) or newer(TOP / "CMakeLists.txt", used):
+        configured = Build().configure(required=False)
+        if not configured and tool.is_file():
+            say(f"configuring failed (above); running sl_port from {want} as it is")
+        elif not tool.is_file():
+            sys.exit(1)
+    return want
+
+
+def pinned_sonarlib():
+    """The gate's check that SONARLIB_DIR, when set, is the commit CMakeLists.txt pins with nothing changed, so what
+    passes is what a clone of the port builds. Whether the pin is on sonarlib's remote yet is the push's to check."""
+    given = os.environ.get("SONARLIB_DIR")
+    if not given:
+        return
+    found = re.search(r"^ *GIT_TAG ([0-9a-f]{40})$", (TOP / "CMakeLists.txt").read_text(encoding="utf-8"),
+                      re.MULTILINE)
+    if found is None:
+        die("CMakeLists.txt pins no sonarlib commit (GIT_TAG)")
+    pin = found.group(1)
+    checkout = caller_path(given)
+    head = output(["git", "-C", checkout, "rev-parse", "HEAD"])
+    if head is None:
+        die(f"SONARLIB_DIR={given} is not a git checkout")
+    if head != pin:
+        die(f"SONARLIB_DIR is at {head[:7]} but CMakeLists.txt pins {pin[:7]}: pin the commit the gate builds on")
+    if output(["git", "-C", checkout, "status", "--porcelain", "--untracked-files=no"]) != "":
+        die("SONARLIB_DIR has changes not committed: commit them and pin that commit")
+
+
+def sl_port(*arguments):
+    """sl_port's exit code for its arguments, on this port."""
+    Build.prepare()
+    tool = sonarlib() / "tools" / "port" / "sl_port.py"
+    return subprocess.run([sys.executable, str(tool), "--port", str(TOP), *arguments]).returncode
+
+
+def disc_image():
+    """The disc image in decomp/orig/GPOE8P: the one .iso or .gcm there."""
+    try:
+        images = sorted(DISC / name for name in os.listdir(DISC) if name.lower().endswith((".iso", ".gcm")))
+    except OSError:
+        images = []
+    if len(images) == 1:
+        return images[0]
+    if not images:
+        die("decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it), "
+            "or name the source, ./preburst import <source>")
+    die(f"decomp/orig/GPOE8P has {len(images)} disc images; name the one to import: ./preburst import <source>")
+
+
+def run_import(tree, arguments):
+    """Runs the tree's preburst-import with its arguments, its options and then the source, into preburst.pkg and
+    import-cache/, and records them for build's import."""
+    IMPORT_CACHE.mkdir(parents=True, exist_ok=True)
+    run([tree.program("preburst-import"), *arguments, PACKAGE, IMPORT_CACHE],
+        "the import failed (above); preburst.pkg is as it was")
+    with open(IMPORT_OPTIONS, "w", encoding="utf-8", newline="\n") as record:
+        record.writelines(f"{argument}\n" for argument in arguments)
+
+
+def need_package():
+    if not PACKAGE.is_file():
+        die("no preburst.pkg: ./preburst import writes it from your disc")
+
+
+def build_or_test(command, arguments):
+    jobs = None
+    rest = []
+    while arguments:
+        if arguments[0] == "--jobs":
+            if command != "test":
+                die("--jobs is test's and gate's: how many tests run at once")
+            if len(arguments) < 2 or not re.fullmatch(r"[1-9][0-9]*", arguments[1]):
+                die("--jobs takes how many tests run at once")
+            jobs = int(arguments[1])
+            arguments = arguments[2:]
+        else:
+            rest.append(arguments[0])
+            arguments = arguments[1:]
+    options = build_options(rest)
+    tree = Build("clang" if "--clang" in rest else "default")
+    tree.configure(options)
+    tree.build()
+    if command == "test":
+        if jobs is None:
+            jobs = test_jobs()
+        say(f"running the tests {jobs} at once")
+        run(["ctest", "--preset", tree.preset, "--parallel", jobs], "the tests failed (above)")
+    elif PACKAGE.is_file() and newer(tree.program("preburst-import"), PACKAGE):
+        # The package is imported again, with the last import's arguments, when the importer has changed since; the
+        # cache gives back each file whose recipe is the same. A package with no record of its import is imported
+        # again from the disc image.
+        if IMPORT_OPTIONS.is_file():
+            last = IMPORT_OPTIONS.read_text(encoding="utf-8").splitlines()
+        else:
+            last = [str(disc_image())]
+        say("preburst-import is newer than preburst.pkg; importing again")
+        run_import(tree, last)
+
+
+def import_(arguments):
+    source = None
+    flags = []
+    tree = Build()
+    for argument in arguments:
+        if argument == "--clang":
+            tree = Build("clang")
+        elif argument == "--leave-out-unconverted":
+            flags.append(argument)
+        elif argument.startswith("-"):
+            die(f"unknown option {argument} (./preburst lists the commands)")
+        elif source is not None:
+            die("one source to import")
+        else:
+            source = caller_path(argument)
+    tree.configure()
+    tree.build("preburst-import", "building preburst-import failed (above)")
+    run_import(tree, [*flags, "--", str(source or disc_image())])
+
+
+def linux_only(command):
+    """Dies on a host other than Linux: the sanitizers' build links with ELF's flags, and record-forest plays under
+    gdb."""
+    if not sys.platform.startswith("linux"):
+        die(f"{command} runs on Linux only (docs/development.md, Hosts)")
+
+
+def replay(arguments):
+    sanitized = arguments[:1] == ["--sanitize"]
+    if sanitized:
+        linux_only("replay --sanitize")
+        arguments = arguments[1:]
+    if not arguments:
+        die("replay takes a recording: ./preburst replay [--sanitize] <recording> [--window]")
+    recording = caller_path(arguments[0])
+    arguments = arguments[1:]
+    mode = ["--headless"]
+    if arguments[:1] == ["--window"]:
+        mode = []
+        arguments = arguments[1:]
+    if arguments:
+        die(f"unknown option {arguments[0]} (./preburst lists the commands)")
+    if not recording.is_file():
+        die(f"no recording at {recording}")
+    need_package()
+    if sanitized:
+        # The build of `sanitize`, run as tests/sanitize.py runs it, but for the reports, which go to stderr: the
+        # game's own known sites report and the run goes on, to the failure the recording holds.
+        tree = Build("asan")
+        tree.configure()
+        tree.build("preburst_port")
+        os.environ["ASAN_OPTIONS"] = "halt_on_error=0:suppress_equal_pcs=0:detect_leaks=0:symbolize=1"
+        os.environ["UBSAN_OPTIONS"] = "halt_on_error=0:print_stacktrace=1:report_error_type=1:symbolize=1"
+    else:
+        tree = Build()
+        build_or_test("build", [])
+    replace_with([tree.program("preburst_port"), "--package", PACKAGE, *mode, "--replay", recording])
+
+
+def status(arguments):
+    code = sl_port("status", *arguments)
+    if code != 0:
+        sys.exit(code)
+    # The disc's files by what the package holds of each, from the importer's rules: a built preburst-import prints
+    # it, the default compiler's first.
+    for tree in (Build(), Build("clang")):
+        importer = tree.program("preburst-import")
+        if importer.is_file():
+            print(flush=True)
+            run([importer, "--ledger"],
+                f"{importer} is older than its source: ./preburst build builds it again")
+            return
+    say("the disc's files are listed once preburst-import is built: ./preburst build")
+
+
+def main(arguments):
+    if sys.version_info < (3, 11):
+        die(f"pre:burst's tools need Python 3.11 or newer; this is {sys.version.split()[0]}")
+    os.chdir(TOP)
+    command, arguments = (arguments[0], arguments[1:]) if arguments else ("", [])
+    if command in ("build", "test"):
+        build_or_test(command, arguments)
+    elif command == "import":
+        import_(arguments)
+    elif command == "gate":
+        if "--clang" in arguments:
+            die("gate builds by both compilers already")
+        pinned_sonarlib()
+        build_or_test("test", arguments)
+        build_or_test("test", [*arguments, "--clang"])
+    elif command == "sanitize":
+        if arguments:
+            die("sanitize takes no options")
+        linux_only("sanitize")
+        need_package()
+        tree = Build("asan")
+        tree.configure()
+        tree.build()
+        replace_with([sys.executable, TOP / "tests" / "sanitize.py", tree.tree, tree.sonarlib_dir()])
+    elif command == "soak":
+        need_package()
+        tree = Build()
+        if arguments[:1] == ["--sanitize"]:
+            linux_only("soak --sanitize")
+        if arguments[:1] in (["--clang"], ["--sanitize"]):
+            tree = Build("clang" if arguments[0] == "--clang" else "asan")
+            arguments = arguments[1:]
+        tree.configure()
+        tree.build("preburst_port")
+        replace_with([sys.executable, TOP / "tests" / "soak.py", *arguments, tree.tree, tree.sonarlib_dir()])
+    elif command == "record-forest":
+        if arguments:
+            die("record-forest takes no options")
+        linux_only("record-forest")
+        need_package()
         # The default compiler's build, as configured last, which imports again when the importer is newer than the
         # package: the presses are recorded on the package the tests will read.
-        "$top/preburst" build
-        exec python3 "$top/tests/record_forest.py" "$build"
-        ;;
-    play)
+        build_or_test("build", [])
+        replace_with([sys.executable, TOP / "tests" / "record_forest.py", BUILD])
+    elif command == "play":
         # preburst_port's options are its own, so the build takes none: it is the default compiler's, as configured
         # last.
-        "$top/preburst" build
-        [ -f "$top/preburst.pkg" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
-        exec "$build/preburst_port" --package "$top/preburst.pkg" "$@"
-        ;;
-    replay)
-        sanitized=
-        mode=--headless
-        if [ "${1:-}" = --sanitize ]; then
-            sanitized=1
-            shift
-        fi
-        [ $# -ge 1 ] || die "replay takes a recording: ./preburst replay [--sanitize] <recording> [--window]"
-        recording=$(realpath -m "$1")
-        shift
-        if [ "${1:-}" = --window ]; then
-            mode=
-            shift
-        fi
-        [ $# -eq 0 ] || die "unknown option $1 (./preburst lists the commands)"
-        [ -f "$recording" ] || die "no recording at $recording"
-        [ -f "$package" ] || die "no preburst.pkg: ./preburst import writes it from your disc"
-        if [ -n "$sanitized" ]; then
-            # The build of `sanitize`, run as tests/sanitize.py runs it, but for the reports, which go to stderr:
-            # the game's own known sites report and the run goes on, to the failure the recording holds.
-            preset=asan
-            tree=$top/build-asan
-            configure
-            cmake --build --preset "$preset" --target preburst_port || die "the build failed (above)"
-            export ASAN_OPTIONS="halt_on_error=0:suppress_equal_pcs=0:detect_leaks=0:symbolize=1"
-            export UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=1:report_error_type=1:symbolize=1"
-        else
-            "$top/preburst" build
-        fi
-        # shellcheck disable=SC2086 # --headless or nothing
-        exec "$tree/preburst_port" --package "$package" $mode --replay "$recording"
-        ;;
-    status)
-        sl_port status "$@"
-        # The disc's files by what the package holds of each, from the importer's rules: a built preburst-import
-        # prints it, the default compiler's first.
-        for dir in "$build" "$top/build-clang"; do
-            if [ -x "$dir/preburst-import" ]; then
-                echo
-                "$dir/preburst-import" --ledger ||
-                    die "$dir/preburst-import is older than its source: ./preburst build builds it again"
-                exit 0
-            fi
-        done
-        say "the disc's files are listed once preburst-import is built: ./preburst build"
-        ;;
-    check | update) sl_port "$command" "$@" ;;
-    show | new) sl_port "$command" "$module" "$@" ;;
-    shadow) sl_port shadow "$@" ;;
-    "" | -h | --help | help) usage ;;
-    *)
-        usage >&2
-        exit 2
-        ;;
-esac
+        build_or_test("build", [])
+        need_package()
+        replace_with([Build().program("preburst_port"), "--package", PACKAGE, *arguments])
+    elif command == "replay":
+        replay(arguments)
+    elif command == "status":
+        status(arguments)
+    elif command in ("check", "update", "shadow"):
+        sys.exit(sl_port(command, *arguments))
+    elif command in ("show", "new"):
+        sys.exit(sl_port(command, MODULE, *arguments))
+    elif command in ("", "-h", "--help", "help"):
+        print(USAGE, end="")
+    else:
+        print(USAGE, end="", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except KeyboardInterrupt:
+        sys.exit(130)
