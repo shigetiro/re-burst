@@ -249,16 +249,17 @@ add_test(NAME preburst_bind_every_draw
 set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_bind_every_draw: skipped, "
                      TIMEOUT 2700)
 # A floor of each episode, started on: preburst_port --headless twice to its episode's Pioneer 2 with
-# tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report:
-# the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake). Episode
-# I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six resources and spawns its crawfish
-# (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of their archives
-# (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene holds gaps, the
-# bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7, the floor that
-# holds the most models while standing: past core's default capacities, which the adapter's sl_render_desc raises.
-# The other four are floors that load an archive with a shape motion, or the one whose motion of full angle keys is
-# sampled as packed ones: Cave 2 the jellyfish's, bm_fs_obj_kurage.bml, Cave 3 the slimes', bm4_ps_ma_body.bml, Vol
-# Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
+# tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report
+# and --check-models: the floor and its area reached, no model drawn unbound, no byte of a bound model changed without a
+# seam's report and no write a seam took drawn otherwise than the console's, the same lines both times
+# (tests/floor_test.cmake). Episode I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six
+# resources and spawns its crawfish (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of
+# their archives (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene
+# holds gaps, the bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7,
+# the floor that holds the most models while standing: past core's default capacities, which the adapter's
+# sl_render_desc raises. The other four are floors that load an archive with a shape motion, or the one whose motion of
+# full angle keys is sampled as packed ones: Cave 2 the jellyfish's, bm_fs_obj_kurage.bml, Cave 3 the slimes',
+# bm4_ps_ma_body.bml, Vol Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
 # bm_obj_seabed_dolphin.bml. The Seabed's lower floor, 2:11, loads the dolphin's too and stands, but has no test here
 # while it draws a terminal's screen unbound: a tree's child drawn as a tree of its own (TObjComputer::draw_model,
 # TObjComputer.cpp:172).
