@@ -701,9 +701,21 @@ The seams the adapter's run reaches, through overrides:
   render sets them for the draws after it and they carry from one object to the next, so an object the game hides,
   drawn for the drawing alone, would otherwise hand the next object's render its own colour, which `TObjPlayer` keeps
   in its block (`RenderMaterialState::save`). State whose setters write GX's as well, as the depth and alpha settings
-  (`depth_buffer_settings`) do, stays as the drawing set it, with GX's own. What a render writes elsewhere outside its
-  block is not put back, and a render that takes or frees a block while it draws for the drawing keeps the drawing's
-  state, which the log says once.
+  (`depth_buffer_settings`) do, stays as the drawing set it, with GX's own. The values a render writes into the models
+  (`seam/models.cpp`, a UV scroll or a texture index, step 17g) are logged with the value each had before
+  (`preburst_models_keep`). When the drawing's run changed one, the run is tried again from the game's bytes, its draws
+  muted. A write the trial makes again comes from bytes the put back undid, as the laser fence switch's scroll by the
+  steps its update sums in its block, gated by a tick kept there too (`TLazerFenceSw::draw_laser_beam`,
+  `TObjComputer::draw_model`), and gets back its value from before, as the drawn draws already took the run's values.
+  Kept, the switch's console text, drawn beside the game's view or past its distance, scrolled every tick by the whole
+  sum of its steps so far, one more every 5 ticks (39 a tick after 197 ticks in Forest 1), where the game moves 1 in 5
+  ticks. A write the trial does not make again comes from state outside the block, as a global gate the first render of
+  a shared model in a tick sets (`TKomorebi::render`, `TObjDoorKey::draw_active_beam`, `TOComputerMachine01::render`),
+  and stays, so the game's objects drawn after it find the gate set and the model moves once a tick
+  (`preburst_distance_model_writes`). A gate in the block with a fixed step (`TObjSeabedSuisoBrakable::pre_draw`) is put
+  back as well, so such a model the drawing alone shows stands at its first step until the game draws it. What else a
+  render writes outside its block is not put back, the trial repeats it, and a render that takes or frees a block while
+  it draws for the drawing keeps the drawing's state, which the log says once.
 
   The proof is a replay's state: `--state-hashes <file>` writes, at each tick, a hash of every live block of the
   game's pools, their sizes and bytes in address order, of rand's state and of the draw state (sonarlib's

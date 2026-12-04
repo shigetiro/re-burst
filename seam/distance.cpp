@@ -14,13 +14,18 @@
 // The game's draw state is put back with them (seam/draw_state.cpp): what the model draws read, such as the render
 // flags and the material colour, which a render sets for the draws after it and which carry from one object to the
 // next, so that an object the game hides, drawn for the drawing alone, leaves the next object's render what the game's
-// run leaves it. What a render writes elsewhere outside its own block is not put back: the run's state hashes
-// (--state-hashes, preburst_distance_state_add) hash every live pool block, its pointers left out, rand's state and the
-// draw state, so a replay with the setting and one without show whether the drawing wrote anything the game keeps
-// there. A render that takes or frees a pool block while it draws for the drawing cannot be undone: its drawing's bytes
-// are kept, and the log says so once. The seam's own containers take the host's heap (a host scope: the game's operator
-// new takes the game's heap on its thread, seam/heap.c) and are never destroyed, as a pool may free a block as the
-// process ends. The game's thread.
+// run leaves it. The values the run writes to the models, a scroll's sums and a texture's index (seam/models.cpp), are
+// logged; when the run changed one, the run is tried again from the game's bytes, its draws muted, and a model written
+// again gets back its values from before the run, as its write came from state the put back undoes and the next run
+// would add it again (the gate console's scroll, by the step its block sums each tick, TLazerFenceSw); a write not made
+// again was gated by state outside the block, which stays, and keeps the run's value (the light shafts' scroll, once a
+// tick for all of them, TKomorebi). What a render writes elsewhere outside its own block is not put back: the run's
+// state hashes (--state-hashes, preburst_distance_state_add) hash every live pool block, its pointers left out, rand's
+// state and the draw state, so a replay with the setting and one without show whether the drawing wrote anything the
+// game keeps there. A render that takes or frees a pool block while it draws for the drawing cannot be undone: its
+// drawing's bytes are kept, and the log says so once. The seam's own containers take the host's heap (a host scope: the
+// game's operator new takes the game's heap on its thread, seam/heap.c) and are never destroyed, as a pool may free a
+// block as the process ends. The game's thread.
 #include "preburst_seam_internal.h"
 
 #include <sonar/alloc.h>
@@ -61,6 +66,7 @@ struct Containers {
     std::unordered_map<const void*, size_t> blocks; // every live block of the game's pools, and its size
     std::unordered_map<const void*, size_t> copies; // a block's drawing bytes this frame, at their offset in copy_bytes
     std::vector<unsigned char> copy_bytes;
+    std::vector<unsigned char> drawn;                // the run's blocks' bytes as it left them, while its trial runs
     std::vector<std::pair<uintptr_t, size_t>> order; // hash_pools's blocks in address order
     std::vector<uint64_t> words;                     // and a block's words
 };
@@ -90,6 +96,7 @@ std::vector<unsigned char>& saved = made().saved;
 std::unordered_map<const void*, size_t>& blocks = made().blocks;
 std::unordered_map<const void*, size_t>& copies = made().copies;
 std::vector<unsigned char>& copy_bytes = made().copy_bytes;
+std::vector<unsigned char>& drawn = made().drawn;
 
 // The logged block that holds `at`, or NULL.
 const Logged* logged_holding(const void* at) {
@@ -107,17 +114,46 @@ bool drawing(const void* member) {
     return mode == Mode::draw && (member == nullptr || logged_holding(member) != nullptr);
 }
 
-// Keeps the block's bytes as the drawing left them, for the frame's later passes.
-void keep_copy(const unsigned char* block, size_t size) {
+// Keeps the block's bytes as the drawing left them, `bytes`, for the frame's later passes.
+void keep_copy(const unsigned char* block, const unsigned char* bytes, size_t size) {
     const HostScope scope;
     const auto found = copies.find(block);
     if (found != copies.end()) {
-        std::memcpy(copy_bytes.data() + found->second, block, size);
+        std::memcpy(copy_bytes.data() + found->second, bytes, size);
         return;
     }
     const size_t at = copy_bytes.size();
-    copy_bytes.insert(copy_bytes.end(), block, block + size);
+    copy_bytes.insert(copy_bytes.end(), bytes, bytes + size);
     copies.emplace(block, at);
+}
+
+// Puts back the open run's blocks, rand's state and the draw state as they were when the run began.
+void put_back_run() {
+    for (auto entry = logged.rbegin(); entry != logged.rend(); ++entry)
+        std::memcpy(entry->block, saved.data() + entry->at, entry->size);
+    *preburst_rand_state() = saved_rand;
+    preburst_draw_state_put_back();
+}
+
+// Starts the block as a drawing run of it does: from the drawing's bytes when it changed it earlier in the frame.
+// Whether it had them.
+bool from_copy(unsigned char* block, size_t size) {
+    const auto copy = copies.empty() ? copies.end() : copies.find(block);
+    if (copy == copies.end())
+        return false;
+    std::memcpy(block, copy_bytes.data() + copy->second, size);
+    return true;
+}
+
+void tell_broken(const void* object) {
+    if (broken_told)
+        return;
+    const HostScope scope;
+    broken_told = true;
+    SL_WARN("preburst.distance",
+            "a render at %p took or freed a pool block while it drew for sonar.video.draw_distance or the wider "
+            "display: its drawing's state is kept",
+            object);
 }
 
 // Whether a word of a block is likely one of the host's pointers: x86-64 Linux puts the program, its brk heap and its
@@ -205,6 +241,7 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         broken = false;
         saved_rand = *preburst_rand_state();
         preburst_draw_state_keep();
+        preburst_models_keep();
         logged.clear();
         saved.clear();
     }
@@ -222,35 +259,56 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     }
     // A block the drawing changed earlier in the frame is drawn from the drawing's bytes (a frame has none until its
     // first difference).
-    const auto copy = copies.empty() ? copies.end() : copies.find(block);
-    const bool run = copy != copies.end() ? draw != 0 : game != 0;
-    if (copy != copies.end()) {
-        std::memcpy(block, copy_bytes.data() + copy->second, size);
-        diverged = true;
-    }
+    const bool copied = from_copy(block, size);
+    const bool run = copied ? draw != 0 : game != 0;
+    diverged = diverged || copied;
     if (run)
         fn(object);
     if (!top)
         return;
     if (diverged && !broken) {
-        for (const Logged& entry : logged)
-            keep_copy(entry.block, entry.size);
-        for (auto entry = logged.rbegin(); entry != logged.rend(); ++entry)
-            std::memcpy(entry->block, saved.data() + entry->at, entry->size);
-        *preburst_rand_state() = saved_rand;
-        preburst_draw_state_put_back();
-        mode = Mode::game;
-        ++muted;
-        if (game)
+        // The models' values the run changed are tried: the run again from the game's bytes, its draws muted, tells the
+        // writes made again, which come from state the put back undoes (preburst_models_keep).
+        const bool trial = run && preburst_models_changed() != 0;
+        const size_t first = logged.size();
+        if (trial) {
+            const HostScope scope;
+            drawn.clear();
+            for (const Logged& entry : logged)
+                drawn.insert(drawn.end(), entry.block, entry.block + entry.size);
+        } else {
+            for (const Logged& entry : logged)
+                keep_copy(entry.block, entry.block, entry.size);
+        }
+        put_back_run();
+        if (trial) {
+            preburst_models_again();
+            from_copy(block, size);
+            ++muted;
             fn(object);
-        --muted;
-    } else if (diverged && !broken_told) {
-        const HostScope scope;
-        broken_told = true;
-        SL_WARN("preburst.distance",
-                "a render at %p took or freed a pool block while it drew for sonar.video.draw_distance or the wider "
-                "display: its drawing's state is kept",
-                object);
+            --muted;
+            if (broken)
+                tell_broken(object);
+            else
+                put_back_run();
+            size_t at = 0;
+            for (size_t i = 0; i < first; ++i) {
+                keep_copy(logged[i].block, drawn.data() + at, logged[i].size);
+                at += logged[i].size;
+            }
+        }
+        preburst_models_put_back();
+        if (!broken) {
+            mode = Mode::game;
+            ++muted;
+            if (game)
+                fn(object);
+            --muted;
+        }
+    } else {
+        preburst_models_put_back();
+        if (diverged)
+            tell_broken(object);
     }
     mode = Mode::idle;
     logged.clear();

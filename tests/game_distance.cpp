@@ -10,6 +10,14 @@
 // viewport, the camera at the origin looking down -z, so a point x across and 100 deep lies at screen x 320 + 4.157x;
 // the widening is set as the display would give it (preburst_distance_set_widening), the null sink widening nothing
 // (preburst_distance_edges).
+//
+// The values a drawing run writes to the models (seam/models.cpp, preburst_models_keep): three probes write a model
+// they share as the game's renders do, through the seam calls the port's overrides of scroll_ginja_mesh_uvs and
+// set_ginja_model_texture_slot make, each drawn tick after tick. A scroll by the step an update sums in the block,
+// beside the 4:3 edge at 16:9, is drawn at the step's time and left out of the game's values, which catch up as the
+// game draws it on its screen (preburst_distance_model_writes). A scroll gated by a global for every probe that draws
+// the model, drawn first by the drawing alone, stays the game's once a tick, for the probe the game draws after it as
+// well; and a texture index set by the drawing alone is drawn and not kept.
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/item/TItem.h"
@@ -22,6 +30,7 @@
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
+#include <sonar/kit/ninja/ninja.h>
 #include <sonar/render.h>
 #include <sonar/sonar.h>
 
@@ -161,7 +170,163 @@ Result frame(Test test, float x, float widening) {
     return r;
 }
 
+// How a probe's render writes the model the probes share: by the step its update sums in its block, gated by a tick in
+// the block (TLazerFenceSw::draw_laser_beam); by a fixed step gated by a global the first render of a tick sets, for
+// every object that draws the model (TKomorebi::render); or a texture index set before the draw (TObjDoor's draws).
+enum class Write { summed, gated, slot };
+
+alignas(32) unsigned char shared_model[64]; // the model the probes write, outside every block
+int scroll_tick;                            // the game's tick
+int scroll_gate;                            // the tick a gated write's first render set
+int unmuted;                                // the renders whose draws are not muted
+int seen_t[2];                              // t's sum each probe's drawn render read
+int seen_slot[2];                           // and the texture index written, -1 for none
+
+// The model's values as its draw takes them (preburst_models_tree_values), through a binding of one node.
+void model_values(int* t, int* slot) {
+    const sl_ninja_binding_node node{reinterpret_cast<uintptr_t>(shared_model), 0, 0};
+    sl_ninja_binding binding{};
+    binding.nodes = &node;
+    binding.node_count = 1;
+    preburst_models_values v{};
+    *t = 0;
+    *slot = -1;
+    if (preburst_models_tree_values(&binding, &v) == 0)
+        return;
+    for (uint32_t i = 0; i < v.uv_offset_count; ++i)
+        *t = v.uv_offsets[i].t;
+    for (uint32_t i = 0; i < v.texture_write_count; ++i)
+        if ((v.texture_writes[i].flags & SL_NINJA_TEXTURE_WRITE_INDEX) != 0)
+            *slot = static_cast<int>(v.texture_writes[i].texture);
+}
+
+struct Scroller : TObjBase {
+    Write write;
+    int which;
+    f32 summed = 0.0f;
+    s32 last_tick = 0;
+    Scroller(Write w, float x, int n) : TObjBase(nullptr), write(w), which(n) {
+        position.x = x;
+        position.y = 0.0f;
+        position.z = -100.0f;
+    }
+    // The game's update: a quarter step a tick.
+    void step() { summed += 0.25f; }
+    void render() override {
+        if (update_object_view_visibility(400.0f, 1.0f) == 0)
+            return;
+        switch (write) {
+        case Write::summed:
+            if (last_tick != scroll_tick && summed >= 1.0f) {
+                last_tick = scroll_tick;
+                preburst_models_ginja_scrolled(shared_model, 0, static_cast<s32>(summed), 1);
+                summed -= static_cast<f32>(static_cast<s32>(summed));
+            }
+            break;
+        case Write::gated:
+            if (scroll_gate != scroll_tick) {
+                scroll_gate = scroll_tick;
+                preburst_models_ginja_scrolled(shared_model, 0, 1, 1);
+            }
+            break;
+        case Write::slot: preburst_models_ginja_slot(shared_model, 1, 7); break;
+        }
+        if (!preburst_distance_muted()) {
+            ++unmuted;
+            model_values(&seen_t[which], &seen_slot[which]);
+        }
+    }
+};
+
+void render_scroller(void* object) { static_cast<Scroller*>(object)->render(); }
+
+// The probes' blocks, as a pool gives them.
+alignas(32) unsigned char scroller_blocks[2][sizeof(Scroller)];
+
+Scroller* make_scroller(int n, Write w, float x) {
+    auto* s = ::new (static_cast<void*>(scroller_blocks[n])) Scroller(w, x, n);
+    preburst_distance_block(scroller_blocks[n], sizeof scroller_blocks[n]);
+    return s;
+}
+
+void drop_scrollers(int count) {
+    for (int n = 0; n < count; ++n) {
+        preburst_distance_block(scroller_blocks[n], 0);
+        reinterpret_cast<Scroller*>(scroller_blocks[n])->~Scroller();
+    }
+    preburst_models_free(shared_model, sizeof shared_model);
+}
+
+// One tick of the probes at the widening: the game's updates, then the walk's renders through the seam, in order.
+void scroller_tick(Scroller* const* probes, int count, float widening) {
+    ++scroll_tick;
+    for (int n = 0; n < count; ++n)
+        probes[n]->step();
+    preburst_distance_frame();
+    preburst_distance_set_widening(widening);
+    unmuted = 0;
+    for (int n = 0; n < count; ++n) {
+        seen_t[n] = -1;
+        seen_slot[n] = -1;
+        preburst_distance_render(probes[n], 1, 1, render_scroller);
+    }
+}
+
 } // namespace
+
+int preburst_check_distance_model_writes() {
+    if (!start())
+        return 1;
+    const float wide = 854.0f / 640.0f;
+    int t = 0, slot = 0;
+    // A scroll by the summed step, beside the edge: drawn at 16:9 at a step each 4 ticks, the game's values untouched
+    // while the game hides it; then on the game's screen the game's own scroll takes the summed steps at once, where
+    // the drawing already was.
+    scroll_tick = 0;
+    Scroller* summed = make_scroller(0, Write::summed, 90.0f);
+    for (int k = 1; k <= 24; ++k) {
+        scroller_tick(&summed, 1, wide);
+        CHECK(unmuted == 1);
+        CHECK(seen_t[0] == k / 4);
+        model_values(&t, &slot);
+        CHECK(t == 0);
+    }
+    summed->position.x = 0.0f;
+    for (int k = 25; k <= 32; ++k) {
+        scroller_tick(&summed, 1, wide);
+        CHECK(unmuted == 1);
+        CHECK(seen_t[0] == k / 4);
+        model_values(&t, &slot);
+        CHECK(t == k / 4);
+    }
+    drop_scrollers(1);
+    // A scroll gated by a global, drawn first by the drawing alone and then by the game: once a tick, the game's.
+    scroll_tick = 0;
+    scroll_gate = 0;
+    Scroller* gated[2] = {make_scroller(0, Write::gated, 90.0f), make_scroller(1, Write::gated, 0.0f)};
+    for (int k = 1; k <= 8; ++k) {
+        scroller_tick(gated, 2, wide);
+        CHECK(unmuted == 2);
+        CHECK(seen_t[0] == k);
+        CHECK(seen_t[1] == k);
+        model_values(&t, &slot);
+        CHECK(t == k);
+    }
+    drop_scrollers(2);
+    // A texture index set by the drawing alone: drawn, and not the game's.
+    scroll_tick = 0;
+    Scroller* slotted = make_scroller(0, Write::slot, 90.0f);
+    scroller_tick(&slotted, 1, wide);
+    CHECK(unmuted == 1);
+    CHECK(seen_slot[0] == 7);
+    model_values(&t, &slot);
+    CHECK(slot == -1);
+    drop_scrollers(1);
+    sl_shutdown();
+    if (failures == 0)
+        std::printf("preburst_distance_model_writes: passed\n");
+    return failures != 0;
+}
 
 int preburst_check_distance_edges() {
     if (!start())

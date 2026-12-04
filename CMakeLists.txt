@@ -650,7 +650,8 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
 # preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
 # tests of the screen's edges, an object beside the 4:3 screen drawn at 16:9 with the game's result kept
-# (tests/game_distance.cpp, preburst_distance_edges).
+# (tests/game_distance.cpp, preburst_distance_edges), and on the models' values its drawing runs write
+# (preburst_distance_model_writes).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -699,6 +700,7 @@ foreach(check IN ITEMS families two_stages swap ids_stable)
     add_test(NAME preburst_strip_${check} COMMAND preburst_game_test strip_${check})
 endforeach()
 add_test(NAME preburst_distance_edges COMMAND preburst_game_test distance_edges)
+add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance_model_writes)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

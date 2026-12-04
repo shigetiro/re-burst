@@ -671,6 +671,25 @@ void preburst_models_ginja_scrolled(const void* model, int32_t du, int32_t dv, u
 // set_ginja_model_texture_slot set the texture index of the first record's texture parameters to slot in the lists
 // of lists (bit 0 the primary, bit 1 the secondary) of the Ginja model at model.
 void preburst_models_ginja_slot(const void* model, uint32_t lists, uint32_t slot);
+// The values a drawing run of the draw distance writes (preburst_distance_render), which the run's draws take as they
+// are recorded. A write whose state the run's put back undoes would be made again by the next run, from the game's
+// bytes: the gate console's scroll by the step its block sums each tick (TLazerFenceSw::draw_laser_beam), which the
+// drawing would then add again every tick. One gated by state outside the block, which the put back keeps, is not
+// made again: the forest's light shafts' and the key doors' beams' scroll once a tick for all of them, gated by a
+// global the first render sets (TKomorebi::render, TObjDoorKey::draw_active_beam), which the game's later renders
+// then skip. So the run's writes are logged, and when it changed a value, the run is tried again from the game's
+// bytes, its draws muted: a model it writes again gets back its values from before the run, as the game's run then
+// writes what it writes; any other keeps the run's.
+//
+// Begins the log, as a drawing run begins: each model the calling thread writes, with its values before the first
+// write.
+void preburst_models_keep(void);
+// Whether the logged writes changed any model's values: 1 or 0.
+int preburst_models_changed(void);
+// The trial begins: a logged write now marks its model as written again.
+void preburst_models_again(void);
+// Ends the log: the models written again get back their values from before the run, and the others keep theirs.
+void preburst_models_put_back(void);
 // The game blended the models at models[0..count) of the tree at root, each such node's vertex list the sum of the
 // same node's lists of the trees at samples[0..2] by weights[0..2] (blend_creation_proportion_shapes and its
 // blend_shape_chunk_vertices, step 17g): the proportions of the character maker's preview and of each character the
@@ -1199,9 +1218,9 @@ void preburst_distance_block(const void* block, uintptr_t size);
 // the object a pool block, the object is drawn for the drawing, its block, rand's state and the game's draw state
 // (preburst_draw_state_keep) saved, with the hooks below answering by the setting and `draw` saying whether the
 // drawing draws it, a block the drawing changed earlier in the frame drawn from the drawing's bytes; when the drawing
-// differed from the game's, the block, rand's state and the draw state are put back and fn is called again where
-// `game` is nonzero, its draws muted, so the game keeps what its own draw writes. Calls inside a call are drawn the
-// way it is.
+// differed from the game's, the block, rand's state and the draw state are put back, and the models' values the run
+// changed are tried (preburst_models_keep), and fn is called again where `game` is nonzero, its draws muted, so the
+// game keeps what its own draw writes. Calls inside a call are drawn the way it is.
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*));
 // The setting's factor on a distance of the object whose bytes hold `member`, while it is drawn for the drawing, else
 // 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs, unless it puts back all it

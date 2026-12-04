@@ -55,6 +55,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -181,6 +182,7 @@ struct Written {
     struct Scroll {
         uint16_t texture;
         int16_t s, t;
+        bool operator==(const Scroll&) const = default;
     };
     // A chunk model's: scroll_chunk_plist_uvs's steps summed as the console's 16-bit coordinates sum them, for each
     // texture index a scroll named.
@@ -193,6 +195,16 @@ struct Written {
     uint8_t repeats = 0;
     uint8_t slotted = 0;
     uint32_t slot = 0;
+    bool operator==(const Written&) const = default;
+};
+
+// A model a drawing run of the draw distance wrote (preburst_models_keep), with its values before the run's first write
+// to it, and whether the trial wrote it again.
+struct Kept {
+    uintptr_t model;
+    bool had; // the model had values before the run
+    bool again;
+    Written before;
 };
 
 struct State {
@@ -209,6 +221,11 @@ struct State {
     std::map<uintptr_t, Written> written;
     std::atomic<uint64_t> written_count{0};
     uintptr_t written_low = UINTPTR_MAX, written_high = 0; // the addresses `written` has held lie between them
+    // The open drawing run's log (preburst_models_keep): 0 none, 1 the run, 2 its trial; only the writes of the thread
+    // that began it are logged.
+    std::vector<Kept> kept;
+    int keeping = 0;
+    std::thread::id keeper;
     // The chunk models bound whose polygon list is at the key, found at the list's first scroll.
     std::map<uintptr_t, std::vector<uintptr_t>> plists;
     // The models preburst_models_bind_compiled and preburst_models_compile_host bound, which no block holds: the
@@ -346,6 +363,8 @@ void forget(State& s, uintptr_t start, uint64_t size) {
         });
         s.written.erase(written_from, written_to);
     }
+    // A model forgotten while a drawing run is open keeps no values for the run to put back.
+    std::erase_if(s.kept, [&](const Kept& k) { return k.model >= start && k.model - start < size; });
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
     s.plists.erase(s.plists.lower_bound(start), s.plists.lower_bound(start + size));
     s.compiled.erase(s.compiled.lower_bound(start), s.compiled.lower_bound(start + size));
@@ -744,8 +763,24 @@ extern "C" void preburst_models_unbound(const void* model, int32_t ginja) {
 
 namespace {
 
+// Logs a write to the model at model for the open drawing run (preburst_models_keep): the model's values before the
+// run's first write to it, and a write in the trial. Under the lock.
+void log_kept(State& s, uintptr_t model) {
+    for (Kept& k : s.kept) {
+        if (k.model == model) {
+            k.again = k.again || s.keeping == 2;
+            return;
+        }
+    }
+    const auto found = s.written.find(model);
+    const bool had = found != s.written.end();
+    s.kept.push_back(Kept{model, had, s.keeping == 2, had ? found->second : Written{}});
+}
+
 // The values of the model at model, made empty at its first write. Under the lock.
 Written& written_of(State& s, uintptr_t model) {
+    if (s.keeping != 0 && s.keeper == std::this_thread::get_id())
+        log_kept(s, model);
     Written& w = s.written[model];
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
     s.written_low = std::min(s.written_low, model);
@@ -836,6 +871,56 @@ extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, ui
     Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
     w.slotted |= static_cast<uint8_t>(lists & 3u);
     w.slot = slot & 0x1FFFu;
+}
+
+extern "C" void preburst_models_keep(void) {
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    s.kept.clear();
+    s.keeping = 1;
+    s.keeper = std::this_thread::get_id();
+}
+
+extern "C" int preburst_models_changed(void) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr)
+        return 0;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    for (const Kept& k : s->kept) {
+        const auto found = s->written.find(k.model);
+        if (found == s->written.end() ? k.had : !k.had || !(found->second == k.before))
+            return 1;
+    }
+    return 0;
+}
+
+extern "C" void preburst_models_again(void) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr)
+        return;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    if (s->keeping != 0)
+        s->keeping = 2;
+}
+
+extern "C" void preburst_models_put_back(void) {
+    State* s = state_now.load(std::memory_order_acquire);
+    if (s == nullptr)
+        return;
+    const HostScope scope;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    for (const Kept& k : s->kept) {
+        if (!k.again)
+            continue;
+        if (k.had)
+            s->written[k.model] = k.before;
+        else
+            s->written.erase(k.model);
+    }
+    s->written_count.store(s->written.size(), std::memory_order_relaxed);
+    s->kept.clear();
+    s->keeping = 0;
 }
 
 extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preburst_models_values* out) {
