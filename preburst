@@ -19,7 +19,8 @@ usage: ./preburst <command> [arguments]
 
   play [<option>...]             builds, then runs the game in a window from preburst.pkg: preburst_port's options, as
                                  docs/development.md lists them (--ticks <n>, --virtual, --user-dir <dir>,
-                                 --set <key>=<value>, --record <recording>, --headless)
+                                 --set <key>=<value>, --record <recording>, --headless); the build of `pgo` while
+                                 it is newer than the code
   replay [--sanitize] <recording> [--window]
                                  builds, then runs a recording of `play --record <recording>` again, with no window,
                                  or in one (--window); --sanitize runs it on the build of `sanitize`, in build-asan/,
@@ -47,6 +48,9 @@ usage: ./preburst <command> [arguments]
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
+  pgo [--clang]                  builds the profile-guided port in build-pgo/, or by Clang in build-pgo-clang/: a build
+                                 that counts, trained on your GPU for about six minutes in a window nothing shows,
+                                 then a build from the counts, which play runs until the code changes
   soak [--clang | --sanitize] [--floors <e:f>,...] [--ticks <n>] [--jobs <n>] [--watchdog <s>]
                                  builds, then plays every floor of both episodes headless, walking and in its rooms'
                                  fights, by the default compiler, by Clang (--clang) or on the build of `sanitize`
@@ -84,7 +88,8 @@ IMPORT_CACHE = TOP / "import-cache"
 IMPORT_OPTIONS = IMPORT_CACHE / "options"
 MODULE = "psov3"
 # Each configure preset's tree (CMakePresets.json).
-TREES = {"default": BUILD, "clang": TOP / "build-clang", "asan": TOP / "build-asan"}
+TREES = {"default": BUILD, "clang": TOP / "build-clang", "asan": TOP / "build-asan", "pgo": TOP / "build-pgo",
+         "pgo-clang": TOP / "build-pgo-clang"}
 WINDOWS = os.name == "nt"
 # A program's file name on this host.
 EXE = ".exe" if WINDOWS else ""
@@ -167,8 +172,8 @@ def caller_path(name):
 
 
 class Build:
-    """The configure preset and its tree: build/ by the default compiler, build-clang/ by Clang (--clang) or
-    build-asan/ by Clang with the sanitizers."""
+    """The configure preset and its tree: build/ by the default compiler, build-clang/ by Clang (--clang),
+    build-asan/ by Clang with the sanitizers, or build-pgo/ and build-pgo-clang/ profile-guided."""
 
     def __init__(self, preset="default"):
         self.preset = preset
@@ -434,6 +439,44 @@ def build_or_test(command, arguments):
         run_import(tree, last)
 
 
+def pgo(arguments):
+    """The profile-guided build (sonarlib's cmake/SonarProfile.cmake), as Animal Crossing's port makes it: a build that
+    counts its branches and calls, its training (ctest -L profile_training: CMakeLists.txt,
+    tests/profile_training.cmake), then the same tree built from the counts. The default compiler's build follows, as
+    play's does, and the profile-guided program is made newer than it, so play runs it until the code changes."""
+    if arguments not in ([], ["--clang"]):
+        die("pgo takes --clang alone: ./preburst pgo [--clang]")
+    need_package()
+    if shutil.which("ctest") is None:
+        die("ctest is not installed, or not on the PATH (docs/development.md, Hosts)")
+    tree = Build("pgo-clang" if arguments else "pgo")
+    tree.configure(["-DSONAR_PROFILE=GENERATE"])
+    tree.build("preburst_port", "the counting build failed (above)")
+    say("training: about six minutes, on your GPU in a window nothing shows, with no sound")
+    run(["ctest", "--test-dir", tree.tree, "-L", "profile_training", "--output-on-failure"],
+        "the training failed (above)")
+    tree.configure(["-DSONAR_PROFILE=USE"])
+    tree.build("preburst_port", "the profile-guided build failed (above)")
+    build_or_test("build", [])
+    os.utime(tree.program("preburst_port"))
+    say(f"built {tree.tree.name}/{tree.program('preburst_port').name}; ./preburst play runs it")
+
+
+def player_program():
+    """The program play runs: the newer of the profile-guided builds' while it is newer than build/'s, which play
+    has just built, so newer than the code; else build/'s."""
+    plain = Build().program("preburst_port")
+    made = [program for program in (Build("pgo").program("preburst_port"), Build("pgo-clang").program("preburst_port"))
+            if program.is_file()]
+    if not made:
+        return plain
+    newest = max(made, key=lambda program: program.stat().st_mtime)
+    if newer(newest, plain):
+        return newest
+    say(f"{newest.parent.name}/ is older than this code, so this runs build/; ./preburst pgo makes it again")
+    return plain
+
+
 def import_(arguments):
     source = None
     flags = []
@@ -533,6 +576,8 @@ def main(arguments):
         tree.configure()
         tree.build()
         replace_with([sys.executable, TOP / "tests" / "sanitize.py", tree.tree, tree.sonarlib_dir()])
+    elif command == "pgo":
+        pgo(arguments)
     elif command == "soak":
         need_package()
         tree = Build()
@@ -574,7 +619,7 @@ def main(arguments):
         # last.
         build_or_test("build", [])
         need_package()
-        replace_with([Build().program("preburst_port"), "--package", PACKAGE, *arguments])
+        replace_with([player_program(), "--package", PACKAGE, *arguments])
     elif command == "replay":
         replay(arguments)
     elif command == "status":

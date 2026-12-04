@@ -36,6 +36,12 @@ Each choice stays until it is changed. `test` and `gate` take the same options.
 `SONARLIB_DIR=<checkout>` builds against that sonarlib checkout instead of the pinned commit. `gate` requires that
 checkout to be at the pinned commit, with no changes.
 
+`./preburst pgo` makes the profile-guided build in `build-pgo/` (`--clang`: `build-pgo-clang/`), with sonarlib's
+`SONAR_PROFILE`, as Animal Crossing's port does. It builds a port that counts its branches and calls, trains it with
+`ctest -L profile_training` (the forest's presses replayed in a virtual window at 2560x1440 and 120 fps on your GPU,
+about six minutes), then builds it again from the counts. `play` runs that build until the code changes, then the
+default one, and says so. Training on a player's run, not the tests, keeps the counts on the code play runs.
+
 ## Rewrite passes
 
 The build runs sonarlib's rewrite passes over the decompilation's code in the build directory. The port carries no

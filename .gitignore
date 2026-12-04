@@ -2,6 +2,8 @@
 build/
 build-clang/
 build-asan/
+build-pgo/
+build-pgo-clang/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json

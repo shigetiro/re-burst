@@ -13,12 +13,18 @@
      "cacheVariables": {
        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize=alignment,function,signed-integer-overflow -fsanitize-recover=all -fsanitize-address-globals-dead-stripping -fsanitize-coverage=func,trace-pc-guard -fno-omit-frame-pointer",
        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize=alignment,function,signed-integer-overflow -fsanitize-recover=all -fsanitize-address-globals-dead-stripping -fsanitize-coverage=func,trace-pc-guard -fno-omit-frame-pointer",
-       "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined -Wl,-z,start-stop-gc"}}
+       "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined -Wl,-z,start-stop-gc"}},
+    {"name": "pgo", "inherits": "default", "displayName": "pre:burst, profile-guided",
+     "binaryDir": "${sourceDir}/build-pgo"},
+    {"name": "pgo-clang", "inherits": "clang", "displayName": "pre:burst, built by Clang, profile-guided",
+     "binaryDir": "${sourceDir}/build-pgo-clang"}
   ],
   "buildPresets": [
     {"name": "default", "configurePreset": "default"},
     {"name": "clang", "configurePreset": "clang"},
-    {"name": "asan", "configurePreset": "asan"}
+    {"name": "asan", "configurePreset": "asan"},
+    {"name": "pgo", "configurePreset": "pgo"},
+    {"name": "pgo-clang", "configurePreset": "pgo-clang"}
   ],
   "testPresets": [
     {"name": "default", "configurePreset": "default", "output": {"outputOnFailure": true},

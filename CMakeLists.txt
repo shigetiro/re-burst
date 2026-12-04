@@ -341,6 +341,21 @@ add_test(NAME preburst_measure
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/measure" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/measure_test.cmake")
 set_tests_properties(preburst_measure PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_measure: skipped, " TIMEOUT 2700)
+# A profile-guided build's training (sonarlib's cmake/SonarProfile.cmake), in a SONAR_PROFILE=GENERATE build alone, by
+# ctest -L profile_training (./preburst pgo): tests/forest_input.txt's presses recorded headless, then replayed in
+# a virtual window at 2560x1440 on the host's GPU with the limiter at 120 fps, about six minutes
+# (tests/profile_training.cmake); skipped without the package.
+set(preburst_training "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+    "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile_training")
+sonar_profile_training(preburst_forest
+    PREPARE ${preburst_training} -DSTEP=prepare "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_input.txt"
+            -DTICKS=10400 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/profile_training.cmake"
+    COMMAND ${preburst_training} -DSTEP=play -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/profile_training.cmake")
+foreach(test IN ITEMS profile_training_preburst_forest_prepare profile_training_preburst_forest)
+    if(TEST ${test})
+        set_tests_properties(${test} PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_profile_training: skipped, ")
+    endif()
+endforeach()
 # The menus' goldens: the same, with tests/menus_input.txt's presses past the title through the character maker:
 # tests/menus.scenes's title menu, game mode, character select, the maker's pages, its confirmation and the episode
 # select.
