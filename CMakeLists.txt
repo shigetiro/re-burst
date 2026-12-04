@@ -300,6 +300,16 @@ add_test(NAME preburst_replay
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:15
                  "-DPYTHON=${Python3_EXECUTABLE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
 set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
+# The state hashes along a run: preburst_port --headless with preburst_city's presses to tick 7700 in the town,
+# recorded, replayed and run again, each with --state-hashes; the replay's file the recorded run's and the second run's
+# the start of it, with the host's address randomization on (tests/state_hashes_test.cmake).
+add_test(NAME preburst_state_hashes
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=7700
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/state_hashes"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/state_hashes_test.cmake")
+set_tests_properties(preburst_state_hashes PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_state_hashes: skipped, "
+                     TIMEOUT 900)
 # Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from
 # the boot through all of it with tests/forest_fight_input.txt's presses, the same lines both times, and once each to
 # before the fight, to Pioneer 2 after it and to after the item pack: experience and meseta gained, a drop picked up
