@@ -49,7 +49,7 @@ usage: ./preburst <command> [arguments]
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
   pgo [--clang]                  builds the profile-guided port in build-pgo/, or by Clang in build-pgo-clang/: a build
-                                 that counts, trained on your GPU for about six minutes in a window nothing shows,
+                                 that counts, trained on your GPU for about seven minutes in a window nothing shows,
                                  then a build from the counts, which play runs until the code changes
   soak [--clang | --sanitize] [--floors <e:f>,...] [--ticks <n>] [--jobs <n>] [--watchdog <s>]
                                  builds, then plays every floor of both episodes headless, walking and in its rooms'
@@ -452,7 +452,7 @@ def pgo(arguments):
     tree = Build("pgo-clang" if arguments else "pgo")
     tree.configure(["-DSONAR_PROFILE=GENERATE"])
     tree.build("preburst_port", "the counting build failed (above)")
-    say("training: about six minutes, on your GPU in a window nothing shows, with no sound")
+    say("training: about seven minutes, on your GPU in a window nothing shows, with no sound")
     run(["ctest", "--test-dir", tree.tree, "-L", "profile_training", "--output-on-failure"],
         "the training failed (above)")
     tree.configure(["-DSONAR_PROFILE=USE"])

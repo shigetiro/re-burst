@@ -343,7 +343,7 @@ add_test(NAME preburst_measure
 set_tests_properties(preburst_measure PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_measure: skipped, " TIMEOUT 2700)
 # A profile-guided build's training (sonarlib's cmake/SonarProfile.cmake), in a SONAR_PROFILE=GENERATE build alone, by
 # ctest -L profile_training (./preburst pgo): tests/forest_input.txt's presses recorded headless, then replayed in
-# a virtual window at 2560x1440 on the host's GPU with the limiter at 120 fps, about six minutes
+# a virtual window at 2560x1440 on the host's GPU with the limiter at 120 fps, about seven minutes
 # (tests/profile_training.cmake); skipped without the package.
 set(preburst_training "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile_training")
