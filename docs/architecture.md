@@ -124,7 +124,7 @@ drawn. The 2D the game places at a point of the scene it projects, a speech ball
 a damage number, a help text, keeps to that point on any display (`SL_NINJA_SCREEN_IN_SCENE`). The menus' rules and
 the character maker's walls reach the display's edges, the loading compass keeps to the bottom right corner, and the
 effects the game draws in its 2D at places it projects, the particle tree, glares, lens flares, are drawn over the
-scene after its bloom and ambient occlusion. The title's windows and every phase outside play stay centered.
+scene after its bloom. The title's windows and every phase outside play stay centered.
 
 ### The scene's views
 
