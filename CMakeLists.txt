@@ -656,6 +656,8 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_light_sdk, preburst_fog_sdk), each in a process of its own. The video and system set-up (seam/video.c)
 # against the SDK's own GXFrameBuf.c and GXTexture.c, compiled the same way (tests/game_frame.cpp,
 # tests/game_frame_sdk.c, tests/game_texture_sdk.c, preburst_frame_sdk), and GXInit's reset (preburst_system_init).
+# The draws' projection of a point (seam/screen.c) against the SDK's own GXTransform.c, compiled the same way
+# (tests/game_view.cpp, tests/game_project_sdk.c, preburst_view_project_sdk).
 # The draw distance's seam (seam/distance.cpp) on the game's tests of the screen's edges, an object beside the 4:3
 # screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), and on the
 # models' values its drawing runs write (preburst_distance_model_writes).
@@ -668,10 +670,19 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
                tests/game_strip.cpp
                tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
-               tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_distance.cpp)
+               tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_project_sdk.c
+               tests/game_distance.cpp)
+# The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own; GXTransform.c's
+# three matrix writers include the console's paired-single assembly (orig_asm), which the projection's oracle never
+# runs: the build gives them empty files.
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle/dolphin/gx/GXVert.h"
+     CONTENT "#include \"${PREBURST_DECOMP_ROOT}/libs/dolphin/include/dolphin/gx/GXVert.h\"\n")
+foreach(writer IN ITEMS WriteMTXPS4x3 WriteMTXPS3x3from3x4 WriteMTXPS4x2)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle/orig_asm/gx/GXTransform/${writer}.inc" CONTENT "")
+endforeach()
 set_source_files_properties(tests/game_light_sdk.c tests/game_fog_sdk.c tests/game_frame_sdk.c
-                            tests/game_texture_sdk.c PROPERTIES INCLUDE_DIRECTORIES
-                            "${PREBURST_DECOMP_ROOT}/libs/dolphin/src")
+                            tests/game_texture_sdk.c tests/game_project_sdk.c PROPERTIES INCLUDE_DIRECTORIES
+                            "${PREBURST_DECOMP_ROOT}/libs/dolphin/src;${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle")
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -693,7 +704,7 @@ set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
-                       pass_ids hud_anchors particles_unordered)
+                       pass_ids hud_anchors particles_unordered project_sdk)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices

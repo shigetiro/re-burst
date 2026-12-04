@@ -5,7 +5,7 @@
 // seam. Each frame ends as the game's copy ends it, and the present's resolved views are read back. Each check runs in
 // a process of its own, as the seams' state lives for the program: view_clear_stretch, view_scene_before_2d,
 // view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty, view_shadow_map, view_capture_rect, view_pass_ids,
-// view_hud_anchors and view_particles_unordered (preburst_view_*).
+// view_hud_anchors, view_particles_unordered and view_project_sdk (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "ginja/GinjaView.h"
@@ -743,4 +743,92 @@ int preburst_check_view_hud_anchors() {
     preburst_screen_get_counts(&counts);
     CHECK(counts.left == 4 && counts.right == 1 && counts.draws == 7);
     return finish("view_hud_anchors");
+}
+
+extern "C" void preburst_sdk_project_point(const float projection[4][4], int orthographic, const float vp[6],
+                                           const float mtx[3][4], const float point[3], float out[3]);
+
+namespace {
+
+// The same float, bit for bit, or both NaN: a NaN's sign and payload are the host's, not the console's.
+bool same_float(float a, float b) {
+    uint32_t x = 0, y = 0;
+    std::memcpy(&x, &a, sizeof x);
+    std::memcpy(&y, &b, sizeof y);
+    return x == y || (a != a && b != b);
+}
+
+} // namespace
+
+// The draws' projection of a point (seam/screen.c, preburst_draw_project), which the game's project_world_to_screen
+// takes in place of GXGetProjectionv, GXGetViewportv and GXProject, against the SDK's own GXTransform.c
+// (tests/game_project_sdk.c) after GXSetProjection and GXSetViewport of the same values: the column and row the game
+// keeps, bit for bit, over perspective and orthographic projections (centred, off centre, and with every element GX
+// does not read set to junk, so that both read the same six), viewports at and off the frame's corner and with the
+// depth range reversed, model-view matrices that move, turn and shear, and points before, beside and behind the eye,
+// at it (a view depth of 0: GXProject's infinities and NaNs), far off and tiny.
+int preburst_check_view_project_sdk() {
+    if (!start())
+        return 1;
+    const float n = 1.0f, f = 21000.0f, y = 1.7320508f, x = y / (4.0f / 3.0f);
+    const float j = 77.0f; // junk, in the elements GX never reads
+    const float projections[6][4][4] = {
+        {{x, 0, 0, 0}, {0, y, 0, 0}, {0, 0, -n / (f - n), -(f * n) / (f - n)}, {0, 0, -1, 0}},
+        {{1.2f, 0, 0.3f, 0}, {0, 1.6f, -0.25f, 0}, {0, 0, -0.0001f, -1.0001f}, {0, 0, -1, 0}},
+        {{x, j, 0.125f, j}, {j, y, -0.5f, j}, {j, j, -0.001f, -2.5f}, {j, j, j, j}},
+        {{2.0f / 640.0f, 0, 0, -1}, {0, -2.0f / 480.0f, 0, 1}, {0, 0, -1, 0}, {0, 0, 0, 1}},
+        {{0.01f, 0, 0, 0.3f}, {0, 0.02f, 0, -0.7f}, {0, 0, -0.0005f, -0.5f}, {0, 0, 0, 1}},
+        {{0.003f, j, j, -0.25f}, {j, -0.004f, j, 0.5f}, {j, j, 0.002f, 1.5f}, {j, j, j, j}},
+    };
+    const int orthographic[6] = {0, 0, 0, 1, 1, 1};
+    const float viewports[4][6] = {
+        {0, 0, 640, 480, 0, 1},
+        {80, -12.5f, 480, 360, 0.25f, 0.75f},
+        {-3.5f, 7.25f, 640, 528, 1, 0},
+        {0, 0, 1, 1, 0, 0},
+    };
+    const float matrices[3][3][4] = {
+        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, -50}},
+        {{0.8f, 0, -0.6f, 10}, {0, 1, 0, -3}, {0.6f, 0, 0.8f, -200}},
+        {{2, 0.5f, 0, 0.125f}, {0, 0.75f, 0.25f, 0}, {-0.25f, 0, 1.5f, 0}},
+    };
+    const float points[8][3] = {
+        {0, 0, 0},
+        {10, -20, -5},
+        {0, 0, 50},
+        {123.5f, -7.25f, 300},
+        {-1e5f, 2e5f, -3e6f},
+        {1e-30f, -1e-30f, 1e-30f},
+        {3, 4, 49.999f},
+        {-640, 480, -21000},
+    };
+    uint32_t compared = 0, at_eye = 0;
+    for (int p = 0; p < 6; p++) {
+        for (const auto& vp : viewports) {
+            preburst_draw_projection(projections[p], orthographic[p]);
+            preburst_draw_viewport(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
+            for (const auto& m : matrices) {
+                for (const auto& point : points) {
+                    float sdk[3] = {}, seam[2] = {};
+                    preburst_sdk_project_point(projections[p], orthographic[p], vp, m, point, sdk);
+                    preburst_draw_project(m, point, seam);
+                    CHECK(same_float(seam[0], sdk[0]) && same_float(seam[1], sdk[1]));
+                    at_eye += sdk[0] != sdk[0] || sdk[1] != sdk[1];
+                    compared++;
+                }
+            }
+        }
+    }
+    CHECK(compared == 6u * 4u * 3u * 8u);
+    CHECK(at_eye > 0); // the point at the eye's depth reached GXProject's NaNs
+    // Before and behind the eye: what the seam says of the point, which GXProject does not.
+    const float identity[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+    const float before[3] = {1, 2, -5}, behind[3] = {1, 2, 5};
+    float out[2] = {};
+    preburst_draw_projection(projections[0], 0);
+    CHECK(preburst_draw_project(identity, before, out) == 1);
+    CHECK(preburst_draw_project(identity, behind, out) == 0);
+    preburst_draw_projection(projections[3], 1);
+    CHECK(preburst_draw_project(identity, behind, out) == 1);
+    return finish("view_project_sdk");
 }

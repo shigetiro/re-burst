@@ -20,7 +20,8 @@
 // item_files, counter_files, table_files and word_files are given the player's disc folder; a scene the test builds,
 // scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
-// view_shadow_map, view_capture_rect, view_pass_ids, view_hud_anchors and view_particles_unordered (preburst_view_*);
+// view_shadow_map, view_capture_rect, view_pass_ids, view_hud_anchors, view_particles_unordered and view_project_sdk
+// (preburst_view_*);
 // the chunk draws (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
 // chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion,
 // chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*);
@@ -74,6 +75,7 @@ int preburst_check_view_capture_rect();
 int preburst_check_view_pass_ids();
 int preburst_check_view_hud_anchors();
 int preburst_check_view_particles_unordered();
+int preburst_check_view_project_sdk();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
 int preburst_check_chunk_nested_draw();
@@ -163,6 +165,7 @@ int main(int argc, char** argv) {
         {"view_pass_ids", preburst_check_view_pass_ids},
         {"view_hud_anchors", preburst_check_view_hud_anchors},
         {"view_particles_unordered", preburst_check_view_particles_unordered},
+        {"view_project_sdk", preburst_check_view_project_sdk},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},
         {"chunk_nested_draw", preburst_check_chunk_nested_draw},
