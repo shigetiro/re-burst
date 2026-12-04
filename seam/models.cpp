@@ -188,10 +188,11 @@ struct Written {
     struct Scroll {
         uint16_t texture;
         int16_t s, t;
+        bool unclamp = false; // a scroll_chunk_plist_uvs cleared the texture chunks' clamps
         bool operator==(const Scroll&) const = default;
     };
     // A chunk model's: scroll_chunk_plist_uvs's steps summed as the console's 16-bit coordinates sum them, for each
-    // texture index a scroll named.
+    // texture index a scroll named, or a StripBufferPair's copy plus its offset (preburst_models_strips_offset).
     std::vector<Scroll> scrolls;
     // A Ginja model's: scroll_ginja_mesh_uvs's steps summed the same way; the lists whose first record's wraps its
     // rewrite set to repeat, bit 0 the primary and bit 1 the secondary; and the lists whose first record's texture
@@ -219,6 +220,15 @@ struct List {
 // buffer's copy of them, from which each offset of the buffer sets them again (preburst_models_buffer_offset).
 struct BufferModel {
     uintptr_t model;
+    int16_t s, t;
+};
+
+// A chunk model a StripBufferPair collected strips of, with the index of the texture they follow and the steps its
+// coordinates of that texture had summed at the collect: the pair's copy of them, from which each of its scrolls sets
+// them again (preburst_models_strips_offset).
+struct PairModel {
+    uintptr_t model;
+    uint16_t texture;
     int16_t s, t;
 };
 
@@ -255,6 +265,10 @@ struct State {
     // The Ginja models each UvScrollBuffer collected, by the buffer's address, each with its values at the collect
     // (preburst_models_buffer_collected).
     std::map<uintptr_t, std::vector<BufferModel>> buffers;
+    // The chunk models each StripBufferPair collected strips of, by the pair's address, each with its values at the
+    // collect (preburst_models_strips_collected), and the lists whose strips no uv offset moves, each logged once.
+    std::map<uintptr_t, std::vector<PairModel>> pairs;
+    std::set<uintptr_t> pair_logged;
     // The models preburst_models_bind_compiled and preburst_models_compile_host bound, which no block holds: the
     // tests' trees and the game's code's.
     std::set<uintptr_t> compiled;
@@ -405,6 +419,9 @@ void forget(State& s, uintptr_t start, uint64_t size) {
     s.buffers.erase(s.buffers.lower_bound(start), s.buffers.lower_bound(start + size));
     for (auto& [buffer, models] : s.buffers)
         std::erase_if(models, [&](const BufferModel& m) { return m.model >= start && m.model - start < size; });
+    s.pairs.erase(s.pairs.lower_bound(start), s.pairs.lower_bound(start + size));
+    for (auto& [pair, models] : s.pairs)
+        std::erase_if(models, [&](const PairModel& m) { return m.model >= start && m.model - start < size; });
     s.compiled.erase(s.compiled.lower_bound(start), s.compiled.lower_bound(start + size));
     for (auto shape = s.shapes.lower_bound(start); shape != s.shapes.end() && shape->first < start + size;) {
         destroy_shape(shape->second);
@@ -1087,6 +1104,7 @@ extern "C" void preburst_models_plist_scrolled(const void* plist, int32_t ds, in
             scroll = w.scrolls.insert(w.scrolls.end(), Written::Scroll{index, 0, 0});
         scroll->s = stepped(scroll->s, ds);
         scroll->t = stepped(scroll->t, dt);
+        scroll->unclamp = true;
     }
 }
 
@@ -1152,6 +1170,146 @@ extern "C" void preburst_models_buffer_offset(const void* buffer, int32_t ds, in
         w.s = stepped(m.s, ds);
         w.t = stepped(m.t, dt);
         w.scrolled = true;
+    }
+}
+
+namespace {
+
+// Whether the strips collect_plist_strips_by_texture takes from the list at list, up to end, for texture with matched
+// set at its start, are those a uv offset of texture moves in it (the kit's strip_uv_moves after a type 8 chunk of
+// that index), and the walk takes taken of them as the console's. The console's walk: a chunk under type 8 is its
+// head alone, a texture chunk sets matched by its index, a material chunk is skipped by its size, and a strip chunk
+// is taken when matched and of type 0x41, its vertices read three shorts apiece. The kit's: each strip right after a
+// type 8 chunk of the index, of type 0x41 or 0x42 and no user words.
+bool strips_followed(uintptr_t list, uintptr_t end, uint32_t texture, bool matched, uint32_t taken) {
+    const auto word = [&](uintptr_t at, uint16_t& out) {
+        if (at + 2 > end)
+            return false;
+        std::memcpy(&out, reinterpret_cast<const void*>(at), 2);
+        return true;
+    };
+    uint32_t took = 0;
+    bool after = false; // the chunk before was a type 8 texture chunk of the index
+    uintptr_t at = list;
+    for (;;) {
+        uint16_t head = 0;
+        if (!word(at, head))
+            return false;
+        at += 2;
+        if (head == 0x00FFu)
+            return took == taken;
+        const uint32_t type = head & 0xFFu;
+        const bool follows = after;
+        after = false;
+        if (type < 8)
+            continue;
+        uint16_t next = 0;
+        if (!word(at, next))
+            return false;
+        at += 2;
+        if (type < 16) {
+            matched = (next & 0x1FFFu) == texture;
+            after = type == 8 && matched;
+            continue;
+        }
+        const uintptr_t chunk_end = at + 2 * uintptr_t{next};
+        if (chunk_end > end)
+            return false;
+        if (type < 64) {
+            at = chunk_end;
+            continue;
+        }
+        uint16_t info = 0;
+        if (!word(at, info))
+            return false;
+        const bool takes = matched && type == 0x41;
+        const bool moves = follows && (type == 0x41 || type == 0x42) && (info >> 14) == 0;
+        if (takes != moves)
+            return false;
+        if (!takes) {
+            at = chunk_end;
+            continue;
+        }
+        ++took;
+        // The console's walk goes on after the last vertex: the strip must end there, as the kit reads it.
+        at += 2;
+        for (uint32_t i = 0, n = info & 0x3FFFu; i < n; ++i) {
+            uint16_t count = 0;
+            if (!word(at, count))
+                return false;
+            at += 2;
+            const int32_t len = static_cast<int16_t>(count) < 0 ? -static_cast<int32_t>(static_cast<int16_t>(count))
+                                                                : static_cast<int32_t>(count);
+            at += 6 * uintptr_t(len);
+        }
+        if (at != chunk_end)
+            return false;
+    }
+}
+
+} // namespace
+
+extern "C" void preburst_models_strips_collected(const void* pair, const void* plist, uint32_t texture, int32_t matched,
+                                                 uint32_t taken, int32_t first) {
+    if (pair == nullptr || plist == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    std::vector<PairModel>& models = s.pairs[reinterpret_cast<uintptr_t>(pair)];
+    // The constructor's first list with strips begins the pair's list: what a pair freed at the address held is gone.
+    if (first != 0)
+        models.clear();
+    if (taken == 0)
+        return;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(plist);
+    const auto list = list_at(s, at);
+    if (list == s.lists.end() || list->first != at) {
+        ++s.counts.unresolved_writes;
+        return;
+    }
+    if (texture > 0x1FFFu || !strips_followed(at, list->second.end, texture, matched != 0, taken)) {
+        ++s.counts.pair_unfollowed;
+        if (s.pair_logged.insert(at).second)
+            SL_WARN("preburst.models",
+                    "a StripBufferPair collected %u strips of texture %u from the polygon list at %p that a uv offset "
+                    "does not move as the pair's scrolls do: its strips draw unmoved",
+                    taken, texture, plist);
+        return;
+    }
+    ++s.counts.pair_lists;
+    const uint16_t index = static_cast<uint16_t>(texture);
+    for (const uintptr_t model : list->second.models) {
+        PairModel m{model, index, 0, 0};
+        const auto w = s.written.find(model);
+        if (w != s.written.end())
+            for (const Written::Scroll& x : w->second.scrolls)
+                if (x.texture == index) {
+                    m.s = x.s;
+                    m.t = x.t;
+                }
+        models.push_back(m);
+    }
+}
+
+extern "C" void preburst_models_strips_offset(const void* pair, int32_t ds, int32_t dt) {
+    if (pair == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const auto found = s.pairs.find(reinterpret_cast<uintptr_t>(pair));
+    if (found == s.pairs.end() || found->second.empty())
+        return;
+    ++s.counts.pair_scrolls;
+    for (const PairModel& m : found->second) {
+        Written& w = written_of(s, m.model);
+        auto scroll = std::find_if(w.scrolls.begin(), w.scrolls.end(),
+                                   [&](const Written::Scroll& x) { return x.texture == m.texture; });
+        if (scroll == w.scrolls.end())
+            scroll = w.scrolls.insert(w.scrolls.end(), Written::Scroll{m.texture, 0, 0});
+        scroll->s = stepped(m.s, ds);
+        scroll->t = stepped(m.t, dt);
     }
 }
 
@@ -1263,7 +1421,8 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
         const Written& w = found->second;
         const uint32_t node = binding->nodes[i].index;
         for (const Written::Scroll& x : w.scrolls)
-            s->uv_offsets.push_back(sl_ninja_uv_offset{node, x.texture, x.s, x.t, SL_NINJA_UV_UNCLAMP});
+            s->uv_offsets.push_back(
+                sl_ninja_uv_offset{node, x.texture, x.s, x.t, x.unclamp ? SL_NINJA_UV_UNCLAMP : 0u});
         if (w.scrolled)
             s->uv_offsets.push_back(sl_ninja_uv_offset{node, 0, w.s, w.t, 0});
         for (uint32_t list = 0; list < 2; ++list) {
@@ -1608,9 +1767,11 @@ extern "C" void preburst_models_print(void) {
                 c.bindings, c.units, c.idle, c.models, c.entry_bytes, c.model_bytes, c.sections, c.vertices);
     std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
                 " unresolved_writes %" PRIu64 " buffer_models %" PRIu64 " buffer_offsets %" PRIu64
-                " list_stores %" PRIu64 " unresolved_list_bytes %" PRIu64 "\n",
+                " list_stores %" PRIu64 " unresolved_list_bytes %" PRIu64 " pair_lists %" PRIu64
+                " pair_unfollowed %" PRIu64 " pair_scrolls %" PRIu64 "\n",
                 c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes, c.buffer_models,
-                c.buffer_offsets, c.list_stores, c.unresolved_list_bytes);
+                c.buffer_offsets, c.list_stores, c.unresolved_list_bytes, c.pair_lists, c.pair_unfollowed,
+                c.pair_scrolls);
     std::printf("preburst_models: held by class");
     for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
         std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),

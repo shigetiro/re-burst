@@ -698,6 +698,20 @@ void preburst_models_buffer_collected(const void* buffer, const void* model, uin
 // model the buffer collected takes the steps it had summed at the collect plus ds and dt, wrapped as the console's
 // 16-bit coordinates wrap.
 void preburst_models_buffer_offset(const void* buffer, int32_t ds, int32_t dt);
+// A StripBufferPair's constructor collected the strips of the polygon list at plist for the pair at pair
+// (collect_plist_strips_by_texture): the type 0x41 strips that follow a texture chunk of index texture, matched set
+// as the walk found it at the list's start, `taken` of them, with a copy of their texture coordinates, which the
+// pair's scrolls set again. first is nonzero while the constructor has taken no strip yet: the pair's list begins
+// again. Each bound model whose list it is is kept with the steps its coordinates of that texture had summed then,
+// the copy's, when the strips are those a uv offset moves (sl_ninja_uv_offset): each right after a type 8 texture
+// chunk, of type 0x41 and no user words, and no other strip after one of that index. A list whose strips are not
+// those is logged, counted (preburst_models_counts.pair_unfollowed) and drawn unmoved.
+void preburst_models_strips_collected(const void* pair, const void* plist, uint32_t texture, int32_t matched,
+                                      uint32_t taken, int32_t first);
+// StripBufferPair::scroll_uvs set every collected strip of the pair at pair to its copy plus ds and dt: each model
+// the pair collected takes the steps it had summed at the collect plus ds and dt, wrapped as the console's 16-bit
+// coordinates wrap.
+void preburst_models_strips_offset(const void* pair, int32_t ds, int32_t dt);
 // The values a drawing run of the draw distance writes (preburst_distance_render), which the run's draws take as they
 // are recorded. A write whose state the run's put back undoes would be made again by the next run, from the game's
 // bytes: the gate console's scroll by the step its block sums each tick (TLazerFenceSw::draw_laser_beam), which the
@@ -768,6 +782,9 @@ typedef struct preburst_models_counts {
     uint64_t buffer_offsets;    // offsets of a UvScrollBuffer that collected any (preburst_models_buffer_offset)
     uint64_t list_stores;       // stores into a bound chunk model's polygon list (preburst_models_store8 and the rest)
     uint64_t unresolved_list_bytes; // stores and loads in no bound model's polygon list (preburst_models_store8...)
+    uint64_t pair_lists;      // polygon lists a StripBufferPair collected, followed (preburst_models_strips_collected)
+    uint64_t pair_unfollowed; // of them, those whose strips a uv offset does not move: each logged, drawn unmoved
+    uint64_t pair_scrolls;    // scrolls of a StripBufferPair that collected any (preburst_models_strips_offset)
     // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
     uint64_t class_bindings[PREBURST_DRAW_CLASSES];
     // The blends' (preburst_models_shaped).
