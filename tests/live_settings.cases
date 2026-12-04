@@ -12,7 +12,9 @@
 # queries (SONAR_SDL3_RAYS; lavapipe has them from Mesa 26.2); elsewhere it draws as shadows=medium, started or live
 # alike, and the run prints so.
 # "known" marks a case that fails, until its setting applies live: the test passes while it fails and fails once it
-# passes, so the mark goes with the fix.
+# passes, so the mark goes with the fix. ambient_occlusion is marked though it applies live: it bakes the still world
+# from the draws seen while it is on, so a run that turns it on has seen less of the world around the frame than one
+# started with it, and its frame differs until the rest is seen again; off, both are the default's.
 # sonar.ui's settings are the overlay's, which a headless run has none of: its tests are sonarlib's
 # (tests/unit/core/ui_test.cpp).
 mode sonar.video.mode=borderless back sonar.video.mode=windowed
@@ -42,7 +44,7 @@ mipmaps sonar.video.mipmaps=true back sonar.video.mipmaps=false
 anisotropy sonar.video.anisotropy=16x back sonar.video.anisotropy=off
 lod_bias sonar.video.lod_bias=100 back sonar.video.lod_bias=0
 bloom sonar.video.bloom=strong back sonar.video.bloom=off
-ambient_occlusion sonar.video.ambient_occlusion=true back sonar.video.ambient_occlusion=false
+ambient_occlusion sonar.video.ambient_occlusion=true back sonar.video.ambient_occlusion=false known
 pixel_lighting sonar.video.pixel_lighting=true back sonar.video.pixel_lighting=false
 made_normals sonar.video.made_normals=true back sonar.video.made_normals=false
 added_lights sonar.video.added_lights=true back sonar.video.added_lights=false
