@@ -781,6 +781,25 @@ void preburst_models_get_counts(preburst_models_counts* out);
 // the models drawn unbound, with the loaded block each lies in, for --models-report.
 void preburst_models_print(void);
 
+// --- The models' check (seam/model_check.cpp) ---------------------------------------------------------------------
+// A test's check that the game writes no bound model's bytes that no seam reports (step 17g, --check-models): with it
+// on, each draw of a bound tree hashes the bytes of the models its nodes bind, and a change since the model's last
+// draw that no seam reported counts as unreported. Off forgets the hashes kept. The counts since the start:
+typedef struct preburst_model_check_counts {
+    uint64_t draws;      // bound trees' draws checked
+    uint64_t models;     // models hashed at them, each once a draw
+    uint64_t bytes;      // bytes hashed
+    uint64_t reported;   // changes a seam reported (a texture slot, a blend), kept as the model's new hash
+    uint64_t unreported; // changes no seam reported
+    uint64_t unwalked;   // models a list or array of which had no end the check could find, hashed as far as it went
+} preburst_model_check_counts;
+void preburst_model_check(int32_t on);
+void preburst_model_check_get_counts(preburst_model_check_counts* out);
+// Prints the counts as a "preburst_model_check:" line on stdout, then a "preburst_model_check_unreported:" line for
+// each of the first 32 models with an unreported change: its kind, its changes, the check's draw that found the first
+// and the loaded file it lies in.
+void preburst_model_check_print(void);
+
 // --- The chunk draws (seam/chunk.cpp) -----------------------------------------------------------------------------
 
 // The game's chunk-model draws on the Ninja kit (step 17d; docs/architecture.md, The chunk draws). Each of the game's

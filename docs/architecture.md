@@ -207,12 +207,15 @@ texture list, which runs to hundreds of textures, a call makes only those the mo
 ### The game's writes into a model
 
 Five of the game's functions write a model's own data. `scroll_chunk_plist_uvs` and `scroll_ginja_mesh_uvs` scroll its
-texture coordinates (water, light shafts, warps, screens). A `UvScrollBuffer` scrolls a scene's (an fmt2 scene's, as
-Forest 1's, the Ruins' and the lobby's; Pioneer 2's is fmt1) and a jungle door's: `collect_scroll_uv_entries` sets the
-wraps to repeat, and `UvScrollBuffer::apply_uv_offset` sets the coordinates. `set_ginja_model_texture_slot` changes a
-model's texture (doors' and switches' states). A bound model's bytes are never read by a draw, so each is a seam that
-hands the change to the models' seam as a value, the console's 16-bit sum, and the draw gives the kit a texture
-transform, which sonarlib blends between ticks, or another texture. A load or free over a model forgets its values.
+texture coordinates (water, light shafts, warps, screens). A `UvScrollBuffer` scrolls an fmt2 scene's flagged models
+(runs measure them on Cave 2, Ruins 1 and the Seabed's upper floor, the lobby's by its code; Forest 1 and Pioneer 2
+make none) and a jungle door's: `collect_scroll_uv_entries` sets the wraps to repeat, and
+`UvScrollBuffer::apply_uv_offset` sets the coordinates. `set_ginja_model_texture_slot` changes a model's texture (doors'
+and switches' states). A bound model's bytes are never read by a draw, so each is a seam that hands the change to the
+models' seam as a value, the console's 16-bit sum, and the draw gives the kit a texture transform, which sonarlib blends
+between ticks, or another texture. A load or free over a model forgets its values. `--check-models`
+(`seam/model_check.cpp`) hashes each bound model's bytes at its draws, and fails the run when they changed with no
+seam's report.
 
 ### Captures, shadows and water
 

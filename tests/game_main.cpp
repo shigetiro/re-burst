@@ -29,7 +29,10 @@
 // (preburst_ginja_*); the UV scrolls' values against the bytes the console's own scrolls write (tests/game_chunk.cpp
 // and tests/game_ginja.cpp): uv_scroll_offset_chunk and uv_scroll_offset_ginja (preburst_uv_scroll_offset); a texture
 // wave's texels as the console writes them and their write reaching the draws (tests/game_ginja.cpp):
-// texture_wave_dirty (preburst_texture_wave_dirty); the lights and the fog the draws on the kits take
+// texture_wave_dirty (preburst_texture_wave_dirty); a shape motion's morph against the console's own blend
+// (tests/game_chunk.cpp): shape_motion_morph (preburst_shape_motion_morph); the models' check of --check-models
+// (tests/game_ginja.cpp):
+// model_check (preburst_model_check); the lights and the fog the draws on the kits take
 // (tests/game_lights.cpp): light_world_space,
 // light_object_owners, light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips
 // (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
@@ -83,6 +86,7 @@ int preburst_check_chunk_object_owners();
 int preburst_check_chunk_no_cpu_vertices();
 int preburst_check_chunk_shape_blend();
 int preburst_check_chunk_shape_motion();
+int preburst_check_shape_motion_morph();
 int preburst_check_chunk_written_values();
 int preburst_check_uv_scroll_offset_chunk();
 int preburst_check_chunk_swap();
@@ -97,6 +101,7 @@ int preburst_check_ginja_radar_view();
 int preburst_check_ginja_written_values();
 int preburst_check_uv_scroll_offset_ginja();
 int preburst_check_texture_wave_dirty();
+int preburst_check_model_check();
 int preburst_check_ginja_swap();
 int preburst_check_light_world_space();
 int preburst_check_light_object_owners();
@@ -166,6 +171,7 @@ int main(int argc, char** argv) {
         {"chunk_no_cpu_vertices", preburst_check_chunk_no_cpu_vertices},
         {"chunk_shape_blend", preburst_check_chunk_shape_blend},
         {"chunk_shape_motion", preburst_check_chunk_shape_motion},
+        {"shape_motion_morph", preburst_check_shape_motion_morph},
         {"chunk_written_values", preburst_check_chunk_written_values},
         {"uv_scroll_offset_chunk", preburst_check_uv_scroll_offset_chunk},
         {"chunk_swap", preburst_check_chunk_swap},
@@ -180,6 +186,7 @@ int main(int argc, char** argv) {
         {"ginja_written_values", preburst_check_ginja_written_values},
         {"uv_scroll_offset_ginja", preburst_check_uv_scroll_offset_ginja},
         {"texture_wave_dirty", preburst_check_texture_wave_dirty},
+        {"model_check", preburst_check_model_check},
         {"ginja_swap", preburst_check_ginja_swap},
         {"light_world_space", preburst_check_light_world_space},
         {"light_object_owners", preburst_check_light_object_owners},

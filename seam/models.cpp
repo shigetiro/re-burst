@@ -354,6 +354,7 @@ void destroy_shape(Shape& shape) {
 // whose roots lie in it, and the shape motions' morphs whose motions or trees lie in it. Blocks never overlap one
 // another, as each load forgets those its bytes overlap before it is kept.
 void forget(State& s, uintptr_t start, uint64_t size) {
+    preburst_model_check_forget(reinterpret_cast<const void*>(start), size);
     auto it = s.blocks.lower_bound(start);
     if (it != s.blocks.begin()) {
         auto before = std::prev(it);
@@ -776,6 +777,28 @@ extern "C" void preburst_models_unbound(const void* model, int32_t ginja) {
     now.unbound.emplace(at, u);
 }
 
+extern "C" void preburst_models_place(const void* model, char* place, size_t size) {
+    if (place == nullptr || size == 0)
+        return;
+    State* s = state_now.load(std::memory_order_acquire);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(model);
+    if (s != nullptr) {
+        const std::lock_guard<std::mutex> hold(s->lock);
+        auto it = s->blocks.upper_bound(at);
+        if (it != s->blocks.begin() && (--it)->first + it->second.size > at) {
+            std::snprintf(place, size, "%s %s %016" PRIx64 " +0x%" PRIx64, relocator_names[it->second.relocator],
+                          it->second.name[0] != '\0' ? it->second.name : "-", it->second.hash,
+                          static_cast<uint64_t>(at - it->first));
+            return;
+        }
+    }
+    if (preburst_heap_owns(model))
+        std::snprintf(place, size, "no relocated block, at 0x%08" PRIx64,
+                      static_cast<uint64_t>(at - reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base())));
+    else
+        std::snprintf(place, size, "no relocated block, in the host's memory");
+}
+
 namespace {
 
 // Logs a write to the model at model for the open drawing run (preburst_models_keep): the model's values before the
@@ -886,6 +909,7 @@ extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, ui
     Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
     w.slotted |= static_cast<uint8_t>(lists & 3u);
     w.slot = slot & 0x1FFFu;
+    preburst_model_check_written(model); // the game's write of the parameters follows, which no draw reads
 }
 
 extern "C" void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists,
@@ -1064,6 +1088,7 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
         if (std::find(shape.blended.begin(), shape.blended.end(), model) == shape.blended.end())
             shape.blended.push_back(model);
         s.shaped_models.insert(model);
+        preburst_model_check_written(models[i]); // the vertices the game's blend wrote, which no draw reads
     }
 }
 

@@ -7,10 +7,11 @@
 // as the seams' state lives for the program: chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
 // chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion,
 // chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*), the last on a tree of the test's own data,
-// as the game's code defines some.
+// as the game's code defines some, and shape_motion_morph (preburst_shape_motion_morph).
 #include "types.h"
 #include "ginja/ChunkMaterialState.h"
 #include "ginja/ChunkModelDraw.h"
+#include "ginja/MotionContext.h"
 #include "ginja/GinjaMaterialState.h"
 #include "pso/render/GinjaUvScroll.h"
 #include "ginja/GinjaView.h"
@@ -33,6 +34,7 @@
 
 #include <sonar/dev/render_capture.h>
 
+#include <algorithm>
 #include <array>
 #include <cinttypes>
 #include <cstdio>
@@ -926,13 +928,20 @@ struct ShapeMotion {
     NJS_MOTION motion{};
 
     // Node i's keys at frames, each corner of its square, at z i, where the k'th place puts it.
-    ShapeMotion(size_t nodes, std::initializer_list<u32> frames, const std::vector<Place>& places) {
-        values.resize(nodes * frames.size());
-        keys.resize(nodes);
-        for (size_t i = 0; i < nodes; ++i) {
+    ShapeMotion(size_t nodes, std::initializer_list<u32> frames, const std::vector<Place>& places)
+        : ShapeMotion(std::vector<std::vector<u32>>(nodes, std::vector<u32>(frames)), places) {}
+    // Node i's keys at frames[i], the k'th of each where the k'th place puts its corners.
+    ShapeMotion(const std::vector<std::vector<u32>>& frames, const std::vector<Place>& places) {
+        size_t total = 0;
+        for (const std::vector<u32>& node : frames)
+            total += node.size();
+        values.resize(total);
+        keys.resize(frames.size());
+        size_t at_value = 0;
+        for (size_t i = 0; i < frames.size(); ++i) {
             size_t k = 0;
-            for (u32 frame : frames) {
-                std::vector<f32>& v = values[i * frames.size() + k];
+            for (u32 frame : frames[i]) {
+                std::vector<f32>& v = values[at_value++];
                 const float z = static_cast<float>(i);
                 for (P p : {P{0, 0, z}, P{1, 0, z}, P{0, 1, z}, P{1, 1, z}}) {
                     const P at = places[k](i, p);
@@ -1041,6 +1050,144 @@ int preburst_check_chunk_shape_motion() {
                     model_counts().shape_motion_morphs, model_counts().shape_motion_failures);
     }
     return finish("chunk_shape_motion", {&tree, &at5, &at17, &own});
+}
+
+namespace {
+
+// Node i's square's corners as the console's own shape blend writes them at frame: interpolate_shape_vertices, the
+// game's (pso-decomp's middleware/ginja/src/ShapeMotionDraw.c), run on the node's keys and on a list of the square's
+// NJD_CV_VN_D8 records in the host's order, into a buffer of the test's.
+std::array<P, 4> console_shape_corners(const ShapeMotion& shape, size_t i, float frame) {
+    constexpr u32 record_words = 7; // position, normal and colour
+    u32 list[2 + 4 * record_words + 1] = {};
+    list[0] = NJD_CV_VN_D8 | (1u + 4u * record_words) << 16;
+    list[1] = 4u << 16;
+    list[2 + 4 * record_words] = NJD_CE;
+    u32 written[sizeof list / sizeof *list] = {};
+    u32* const saved = shape_vertex_buffer;
+    set_shape_vertex_buffer(written);
+    void* out = nullptr;
+    interpolate_shape_vertices(const_cast<NJS_MKEY_P*>(shape.keys[i].data()), static_cast<u32>(shape.keys[i].size()),
+                               nullptr, 0, frame, list, &out);
+    set_shape_vertex_buffer(saved);
+    CHECK(out == written);
+    std::array<P, 4> corners{};
+    for (size_t c = 0; c < 4; ++c)
+        std::memcpy(&corners[c], written + 2 + c * record_words, sizeof(P));
+    return corners;
+}
+
+// Where the console's blend at frame puts node i's corner p, for a tree built of the console's bytes.
+Place console_shape_place(const ShapeMotion& shape, float frame) {
+    std::vector<std::array<P, 4>> nodes;
+    for (size_t i = 0; i < shape.keys.size(); ++i)
+        nodes.push_back(console_shape_corners(shape, i, frame));
+    return [nodes](size_t i, P p) { return nodes[i][(p.x > 0.5f ? 1 : 0) + (p.y > 0.5f ? 2 : 0)]; };
+}
+
+} // namespace
+
+// A shape motion's morph (step 17g) against the console's own blend. Two nodes move by keys at uneven frames, each
+// node's its own: 0, 7, 19 and 40, and 0, 12 and 30. At 1,620 frames from 0 to past the motion's 48, whole, between
+// keys and next to them, the kit's weights (preburst_models_shape_motion) are, bit for bit, 1 less the rate and the
+// rate the console's find_motion_key_interval gives each node's keys, on the keys it finds: past a node's last key
+// the last and the first, at the frames past it. At 9 frames the tree draws by one kit call as the bytes the console's
+// interpolate_shape_vertices writes for them draw when compiled, with no vertex blended on the CPU.
+int preburst_check_shape_motion_morph() {
+    if (!start(true))
+        return 1;
+    scene();
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::square}, {0x16, {0, 0, 3}, 0, Body::square}};
+    const std::vector<Place> places = {
+        [](size_t, P p) { return p; },
+        [](size_t i, P p) { return P{p.x * 1.5f, p.y - 0.25f * static_cast<float>(i), p.z}; },
+        [](size_t i, P p) { return P{p.x + 0.125f, p.y * 0.5f + 0.25f * static_cast<float>(i), p.z - 0.5f}; },
+        [](size_t, P p) { return P{p.x * 0.75f - 0.25f, p.y * 1.25f, p.z + 0.25f}; },
+    };
+    ShapeMotion shape({{0, 7, 19, 40}, {0, 12, 30}}, places);
+    shape.motion.nbFrame = 48;
+    const uint32_t firsts[2] = {0, 4}; // each node's first target: its keys' frames differ, so each has its own
+    // The frames drawn: the second node past its last key at the last three, by a little, as its blend runs far
+    // off past it.
+    const std::vector<float> drawn_at = {0.0f, 3.25f, 7.0f, 12.5f, 18.999f, 29.75f, 30.0f, 30.5f, 31.25f};
+    std::deque<Tree> consoles;
+    std::vector<Tree*> trees;
+    Tree tree;
+    trees.push_back(&tree);
+    bool built = build(tree, specs, 0x17A0201, true, {}, {}, SL_NINJA_COMPILE_MOTION);
+    for (size_t f = 0; built && f < drawn_at.size(); ++f) {
+        consoles.emplace_back();
+        trees.push_back(&consoles.back());
+        built = build(consoles.back(), specs, 0x17A0210 + f, true, console_shape_place(shape, drawn_at[f]));
+    }
+    if (built) {
+        // The first draw makes the morph.
+        const preburst_models_counts mb = model_counts();
+        CHECK(same_capture(shape_capture(tree, shape, drawn_at[0]), capture_of(consoles[0])));
+        CHECK(model_counts().shape_motion_morphs - mb.shape_motion_morphs == 1);
+        const sl_ninja_binding* binding = preburst_models_find(tree.root(), SL_NINJA_COMPILE_MOTION);
+        CHECK(binding != nullptr);
+
+        uint32_t frames = 0, bad = 0, past = 0;
+        const auto weigh = [&](float frame) {
+            float weights[SL_MESH_MAX_MORPH_TARGETS];
+            const sl_ninja_morph* morph = nullptr;
+            const uint32_t count = preburst_models_shape_motion(binding, &shape.motion, frame, &morph, weights);
+            float console[SL_MESH_MAX_MORPH_TARGETS] = {};
+            for (size_t i = 0; i < shape.keys.size(); ++i) {
+                NJS_MKEY_P* keys = shape.keys[i].data();
+                NJS_MKEY_P* a = nullptr;
+                NJS_MKEY_P* b = nullptr;
+                f32 rate = 0.0f;
+                find_motion_key_interval(keys, sizeof(NJS_MKEY_P), static_cast<u32>(shape.keys[i].size()), frame, &a,
+                                         &b, &rate);
+                console[firsts[i] + (a - keys)] += 1.0f - rate;
+                console[firsts[i] + (b - keys)] += rate;
+                past += b < a ? 1u : 0u;
+            }
+            ++frames;
+            if (count != 7 || morph == nullptr || std::memcmp(weights, console, count * sizeof(float)) != 0) {
+                if (bad++ < 4)
+                    std::printf("preburst_shape_motion_morph: at frame %.9g the kit's weights are not the console's\n",
+                                static_cast<double>(frame));
+            }
+        };
+        for (int k = 0; k <= 1500; ++k)
+            weigh(static_cast<float>(k) * 0.0371f);
+        for (const std::vector<NJS_MKEY_P>& node : shape.keys)
+            for (const NJS_MKEY_P& key : node)
+                for (float d : {-0.5f, -0.001f, 0.0f, 0.001f, 0.5f})
+                    weigh(std::max(0.0f, static_cast<float>(key.keyframe) + d));
+        for (float frame : {47.0f, 47.999f, 48.0f, 52.5f, 60.0f, 96.25f})
+            weigh(frame);
+        CHECK(frames == 1501 + 7 * 5 + 6);
+        CHECK(bad == 0);
+        CHECK(past > 0);
+
+        // The draws at the frames, by the same morph, as the console's bytes draw.
+        const preburst_models_counts ma = model_counts();
+        size_t drawn_same = 0;
+        for (size_t f = 0; f < drawn_at.size(); ++f) {
+            const preburst_chunk_counts before = counts();
+            sl_capture* drawn = shape_capture(tree, shape, drawn_at[f]);
+            const preburst_chunk_counts after = counts();
+            CHECK(D(calls) == 1);
+            CHECK(D(shape_motion_trees) == 1);
+            CHECK(D(cpu_vertices) == 0);
+            if (same_capture(drawn, capture_of(consoles[f])))
+                ++drawn_same;
+            else
+                std::printf("preburst_shape_motion_morph: the draw at frame %.9g is not the console's bytes'\n",
+                            static_cast<double>(drawn_at[f]));
+        }
+        CHECK(drawn_same == drawn_at.size());
+        CHECK(model_counts().shape_motion_morphs == ma.shape_motion_morphs);
+        CHECK(model_counts().shape_motion_failures == 0);
+        std::printf("preburst_shape_motion_morph: %u frames' weights the console's, %u past a last key, %zu drawn as "
+                    "the console's bytes\n",
+                    frames, past, drawn_same);
+    }
+    return finish("shape_motion_morph", trees);
 }
 
 // The game's scroll of a chunk list's coordinates (scroll_chunk_plist_uvs, step 17g) is a value its model's draws hand

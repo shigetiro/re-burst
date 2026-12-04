@@ -2,11 +2,11 @@
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
 //          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms | --fights]]
 //          [--record <recording>] [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]]
-//          [--check-texels] [--models-report] [--state-hashes <file>] [--state-trace <file>]
+//          [--check-texels] [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //          [--watchdog <seconds>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
-//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report]
-//          [--state-hashes <file>] [--state-trace <file>]
+//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--check-models]
+//          [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -51,6 +51,10 @@
 //   with the columns a wider display adds. Each --set overrides a setting for the run; no settings file is read.
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
 //   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
+// - --check-models, in any run: each draw of a bound tree hashes the bytes of its models, and a change since a model's
+//   last draw that no seam reported counts as unreported (preburst_seam.h, preburst_model_check). After the lines
+//   below, a "preburst_model_check:" line and one for each of the first models with an unreported change
+//   (preburst_model_check_print); with any unreported change, the run ends with exit 1.
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
 //   the files each relocator missed and the models drawn unbound (preburst_seam.h, preburst_models_print), then the
 //   chunk draws' counts, "preburst_chunk:" lines (preburst_chunk_print).
@@ -248,6 +252,7 @@ static int display_given;        // --display: the goldens' display
 static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
 static int check_texels;            // --check-texels
+static int check_models;            // --check-models
 static int models_report;           // --models-report
 static const char* state_hashes;    // --state-hashes
 static FILE* state_hashes_file;     // and its file
@@ -305,8 +310,8 @@ static int usage_error(void) {
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
           "                                   [--set <key>=<value>]...]\n"
-          "                                [--check-texels] [--models-report] [--state-hashes <file>]\n"
-          "                                [--state-trace <file>]\n",
+          "                                [--check-texels] [--check-models] [--models-report]\n"
+          "                                [--state-hashes <file>] [--state-trace <file>]\n",
           stderr);
     return 2;
 }
@@ -538,7 +543,8 @@ static void report_screen(void) {
 }
 
 // Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the
-// render module logged, else 0. Any thread: the game thread's retrace headless, the main thread in a window.
+// render module logged, or --check-models found a change no seam reported, else 0. Any thread: the game thread's
+// retrace headless, the main thread in a window.
 static int report(void) {
     int32_t phases[PREBURST_PHASES_KEPT];
     sl_render_stats stats = {SL_SIZE(sl_render_stats)};
@@ -658,8 +664,19 @@ static int report(void) {
         preburst_chunk_print();
         preburst_gx_census_print();
     }
+    int code = 0;
+    if (check_models) {
+        preburst_model_check_counts checked;
+        preburst_model_check_print();
+        preburst_model_check_get_counts(&checked);
+        if (checked.unreported != 0) {
+            fprintf(stderr, "preburst_port: %" PRIu64 " changes of bound models' bytes no seam reported\n",
+                    checked.unreported);
+            code = 1;
+        }
+    }
     if (stats.frames_invalid == 0)
-        return 0;
+        return code;
     fprintf(stderr, "preburst_port: %" PRIu64 " of the frames had problems, which the log names\n",
             stats.frames_invalid);
     return 1;
@@ -1378,6 +1395,8 @@ int main(int argc, char** argv) {
             display_given = 1;
         } else if (strcmp(argv[i], "--check-texels") == 0) {
             check_texels = 1;
+        } else if (strcmp(argv[i], "--check-models") == 0) {
+            check_models = 1;
         } else if (strcmp(argv[i], "--state-hashes") == 0 && i + 1 < argc && state_hashes == NULL) {
             state_hashes = argv[++i];
         } else if (strcmp(argv[i], "--state-trace") == 0 && i + 1 < argc && state_trace == NULL) {
@@ -1581,6 +1600,7 @@ int main(int argc, char** argv) {
             return failed("sl_goldens_display", result);
     }
     preburst_texture_check(check_texels);
+    preburst_model_check(check_models);
     {
         sl_mount_desc desc = {SL_SIZE(sl_mount_desc)};
         sl_mount mount;

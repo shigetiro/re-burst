@@ -210,6 +210,7 @@ void add(const sl_ninja_chunk_result& r) {
 
 // Draws the bound tree o on the kit, a call a segment.
 void record(Open& o) {
+    preburst_model_check_draw(o.binding, 0);
     // A node the walk did not draw, hidden or without a model, takes its parent's matrix: the nodes come in the walk's
     // order, each after its parent.
     for (uint32_t i = 0; i < o.node_count; ++i) {
@@ -860,6 +861,7 @@ void give_tev(const GinjaSegment& seg, sl_ninja_ginja_desc& desc) {
 
 // Draws the bound Ginja tree o on the kit, a call a run.
 void record_ginja(Open& o) {
+    preburst_model_check_draw(o.binding, 1);
     for (uint32_t i = 0; i < o.node_count; ++i) {
         if (bit(o.drawn, i))
             continue;

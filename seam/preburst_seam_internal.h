@@ -152,6 +152,16 @@ const sl_ninja_binding* preburst_models_compile_host(const void* root, uint32_t 
 // The binding's owner for its draws' ids (sl_id_make): the same in every run for a root in the console's memory or
 // in a loaded image's data.
 uint64_t preburst_models_owner(const sl_ninja_binding* binding);
+// Where the model at model lies, for a log: the loaded file's relocator, name, hash and offset, the console's memory
+// and its offset, or the host's memory, into place, size bytes with its end. Any thread.
+void preburst_models_place(const void* model, char* place, size_t size);
+// The models' check (preburst_model_check, seam/model_check.cpp): a draw of the bound tree binding, of Ginja models
+// when ginja is not 0, hashes its models' bytes, on the game's thread; a seam's write to the model at model was
+// reported, which the model's next draw takes as its bytes; and a load or free over [start, start + size) forgets the
+// hashes in it, on any thread. Each does nothing with the check off.
+void preburst_model_check_draw(const sl_ninja_binding* binding, int32_t ginja);
+void preburst_model_check_written(const void* model);
+void preburst_model_check_forget(const void* start, uint64_t size);
 // Binds a model the caller compiled, under the unit hash `hash`, as a load's bind does: for the tests, whose trees no
 // relocator loads. 1, or 0 when the bind fails.
 int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninja_model* model,

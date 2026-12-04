@@ -1797,6 +1797,67 @@ int preburst_check_texture_wave_dirty() {
     return finish("texture_wave_dirty", {&tree});
 }
 
+// The models' check (--check-models, seam/model_check.cpp, step 17g) on a bound Ginja model whose bytes the game holds:
+// its draws hash them, a scroll (a value: no byte written) changes nothing, a texture slot the seam reported is taken
+// as the model's new bytes, and a write of a texture coordinate that no seam reports is found, once. A free over the
+// model forgets its hash, so a write after it is not counted. With the check off, nothing is hashed.
+int preburst_check_model_check() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture(1);
+    const P one = {1, 1, 1};
+    Tree tree;
+    if (build(tree, {{0x17, {0, 0, 0}, one, -1, Body::indexed}}, 0x17D2000)) {
+        ModelData host;
+        host.into(tree.models[0]);
+        current_render_context = &texture.context;
+        const auto draw = [&] { sl_capture_destroy(capture_of(tree)); };
+        const auto now = [] {
+            preburst_model_check_counts c{};
+            preburst_model_check_get_counts(&c);
+            return c;
+        };
+        draw();
+        const preburst_model_check_counts off = now();
+        CHECK(off.draws == 0 && off.models == 0);
+        preburst_model_check(1);
+        draw(); // the model's first hash
+        draw();
+        const preburst_model_check_counts kept = now();
+        CHECK(kept.draws == off.draws + 2 && kept.models == off.models + 2);
+        CHECK(kept.bytes - off.bytes == 2 * (sizeof(GinjaModel) + 2 * sizeof(GinjaVertexArray) + sizeof host.uvs +
+                                             sizeof(GinjaDrawRecord) + sizeof(GinjaParameter)));
+        CHECK(kept.unreported == off.unreported && kept.reported == off.reported && kept.unwalked == off.unwalked);
+        scroll_ginja_mesh_uvs(&tree.models[0], 300, -40, 0, 1);
+        draw();
+        const preburst_model_check_counts scrolled = now();
+        CHECK(scrolled.unreported == kept.unreported && scrolled.reported == kept.reported);
+        set_ginja_model_texture_slot(&tree.models[0], 5);
+        CHECK((host.parameter.value & 0x1FFFu) == 5u);
+        draw();
+        const preburst_model_check_counts slotted = now();
+        CHECK(slotted.reported == scrolled.reported + 1 && slotted.unreported == scrolled.unreported);
+        host.uvs[1][0] = static_cast<s16>(host.uvs[1][0] + 1); // a write no seam reports
+        draw();
+        draw();
+        const preburst_model_check_counts written = now();
+        CHECK(written.unreported == slotted.unreported + 1 && written.reported == slotted.reported);
+        preburst_model_check_forget(&tree.models[0], sizeof(GinjaModel));
+        host.uvs[1][1] = static_cast<s16>(host.uvs[1][1] + 1);
+        draw();
+        const preburst_model_check_counts forgotten = now();
+        CHECK(forgotten.unreported == written.unreported);
+        preburst_model_check(0);
+        draw();
+        CHECK(now().draws == forgotten.draws);
+        std::printf("preburst_model_check: %" PRIu64 " draws checked, %" PRIu64 " bytes hashed; a scroll changed "
+                    "nothing, a reported slot was taken, an unreported write found once, a forgotten model new\n",
+                    forgotten.draws - off.draws, forgotten.bytes - off.bytes);
+    }
+    return finish("model_check", {&tree});
+}
+
 // GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),
 // its motion's draw, init_tev_swap): the draw reads stage 0's color and sample alpha in every channel, in a material of
 // its own, and the tree drawn again after init_tev_swap reads each channel as itself.

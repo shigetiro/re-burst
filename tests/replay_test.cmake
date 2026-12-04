@@ -5,7 +5,8 @@
 #         -P replay_test.cmake
 #
 # A whole run: BOOT's presses for BOOT_TICKS, recorded, must exit 0; its replay, which takes no script and no --ticks,
-# must exit 0 by itself where the recording ends, with the same line of the saves and of the card and no line of a
+# must exit 0 by itself where the recording ends, both with --check-models, which ends a run with exit 1 when a bound
+# model's bytes changed without a seam's report, with the same line of the saves and of the card and no line of a
 # recording cut short.
 #
 # A run that stops: SCRIPT's presses into Pioneer 2 and --start-floor FLOOR, a floor one of whose files the package
@@ -62,14 +63,14 @@ endmacro()
 
 # A whole run.
 set(whole "${OUT_DIR}/whole.rec")
-run_port(--ticks "${BOOT_TICKS}" --input-script "${BOOT}" --record "${whole}")
+run_port(--ticks "${BOOT_TICKS}" --input-script "${BOOT}" --record "${whole}" --check-models)
 end_lines(recorded)
 message("${NAME}: recorded: exit ${result}\n${recorded_preburst}\n${recorded_preburst_saves}\n"
         "${recorded_preburst_card}")
 if(NOT result EQUAL 0 OR recorded_preburst STREQUAL "" OR recorded_preburst_saves STREQUAL "" OR NOT EXISTS "${whole}")
     message(FATAL_ERROR "${NAME}: the recorded run did not end with its lines and a recording:\n${output}${shown}")
 endif()
-run_port(--replay "${whole}")
+run_port(--replay "${whole}" --check-models)
 end_lines(replayed)
 message("${NAME}: replayed: exit ${result}\n${replayed_preburst}\n${replayed_preburst_saves}\n"
         "${replayed_preburst_card}")
