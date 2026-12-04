@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GX's functions and render modes that the game's units call, as stubs until steps 15 and 17 move each file that calls
+// GX's functions that the game's units call, as stubs until steps 15 and 17 move each file that calls
 // GX to a seam on sonarlib's kits. pre:burst never links a GX front end.
 //
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "preburst.gx".
@@ -7,7 +7,6 @@
 //   to.
 // - GXBegin's and GXCallDisplayList's calls are counted for the scene's view (seam/view.c), which opens a view at the
 //   first 3D draw after the view's state changed.
-// - GXNtsc480Int, the one render mode a unit still reads, holds the SDK's values.
 // - The lights, the channels' colors and the fog are the lights' seam's (seam/lights.c), which the game's light and fog
 //   functions call with no GX.
 //
@@ -35,16 +34,6 @@ static uint64_t calls;
 static uint64_t draws;
 // The stub's caller, for the census of GX's state (preburst_gx_census_*).
 #define PREBURST_GX_CALLER __builtin_return_address(0)
-
-// --- The render mode ----------------------------------------------------------------------------------------------
-
-// GXNtsc480Int, which the movie's unit names in its data (MovieFramePack.cpp's movie_framebuffer_video_mode).
-#define PREBURST_GX_SAMPLES                                                                                            \
-    {{6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}}
-// clang-format off: the mode's fields as GXFrameBuf.c lists them.
-GXRenderModeObj GXNtsc480Int = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                PREBURST_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
-// clang-format on
 
 // --- State the seams read -----------------------------------------------------------------------------------------
 

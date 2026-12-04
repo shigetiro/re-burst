@@ -1,6 +1,6 @@
-// pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the render mode a
-// unit still reads; the copy clear handed to the video seam; the draws counted for the scene's view; a stub that logs
-// once; and the census of GX's state stubs' calls. The SDK's render modes, overscan, texture sizes and GXInit's resets
+// pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the copy clear
+// handed to the video seam; the draws counted for the scene's view; a stub that logs once; and the census of GX's
+// state stubs' calls. The SDK's render modes, overscan, texture sizes and GXInit's resets
 // are the video seam's (seam/video.c, tests/game_frame.cpp), and the lights, the channels' colors and the fog
 // seam/lights.c's (tests/game_lights.cpp).
 #include <dolphin/gx.h>
@@ -76,34 +76,7 @@ void logs_once() {
     }
 }
 
-// --- The render mode and the copy clear ---------------------------------------------------------------------------
-
-void check_mode(const char* what, const GXRenderModeObj& m, unsigned fb, unsigned efb, unsigned xfb, unsigned x,
-                unsigned y, unsigned w, unsigned h) {
-    char name[96];
-    const unsigned long got[] = {m.fbWidth, m.efbHeight, m.xfbHeight, m.viXOrigin, m.viYOrigin, m.viWidth, m.viHeight};
-    const unsigned long want[] = {fb, efb, xfb, x, y, w, h};
-    const char* fields[] = {"fbWidth", "efbHeight", "xfbHeight", "viXOrigin", "viYOrigin", "viWidth", "viHeight"};
-    for (int i = 0; i < 7; i++) {
-        std::snprintf(name, sizeof name, "%s %s", what, fields[i]);
-        equal(name, got[i], want[i]);
-    }
-}
-
-void render_mode() {
-    const GXRenderModeObj& r = GXNtsc480Int;
-    equal("GXNtsc480Int tv mode", (unsigned long)r.viTVmode, (unsigned long)VI_TVMODE_NTSC_INT);
-    check_mode("GXNtsc480Int", r, 640, 480, 480, 40, 0, 640, 480);
-    equal("GXNtsc480Int frame buffer mode", (unsigned long)r.xFBmode, (unsigned long)VI_XFBMODE_DF);
-    equal("GXNtsc480Int field rendering", (unsigned long)r.field_rendering, 0ul);
-    equal("GXNtsc480Int antialiasing", (unsigned long)r.aa, 0ul);
-    unsigned long samples = 0;
-    for (const auto& sample : r.sample_pattern)
-        samples += (sample[0] == 6) + (sample[1] == 6);
-    equal("GXNtsc480Int samples at the center", samples, 24ul);
-    const u8 filter[7] = {0, 0, 21, 22, 21, 0, 0};
-    equal("GXNtsc480Int filter", (unsigned long)std::memcmp(r.vfilter, filter, sizeof filter), 0ul);
-}
+// --- The copy clear -----------------------------------------------------------------------------------------------
 
 // GXSetCopyClear hands its color and depth to the video seam as they are.
 void copy_clear_handed() {
@@ -200,7 +173,6 @@ void census_counted() {
 
 int main() {
     logs_once();
-    render_mode();
     copy_clear_handed();
     draws_counted();
     census_counted();

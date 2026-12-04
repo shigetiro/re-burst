@@ -3240,6 +3240,19 @@
       "unit": "psov3/MatrixVector"
     },
     {
+      "address": ".sdata:0x805D2CE8",
+      "begin": 5459,
+      "blob": "8e612d50f7ae13a8071d8ea5ca7fa2384cf1b771",
+      "end": 5521,
+      "file": "override/movie_framebuffer_video_mode.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/movie/MovieFramePack.cpp",
+      "symbol": "movie_framebuffer_video_mode",
+      "text_sha256": "d911de90532179b7d766fdba848f676cff01f4931f3aee475aba233ba9114bbc",
+      "unit": "psov3/pso/system/movie/MovieFramePack"
+    },
+    {
       "address": ".text:0x803D97B4",
       "begin": 1469,
       "blob": "3c7cbddf0a3aaa5cd4a55b65f17eeb06c53bbbbd",
