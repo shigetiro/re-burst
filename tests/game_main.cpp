@@ -22,11 +22,19 @@
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
 // view_shadow_map, view_pass_ids, view_hud_anchors and view_particles_unordered (preburst_view_*); the chunk draws
 // (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable,
-// chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion, chunk_written_values, chunk_swap
-// and chunk_code_tree (preburst_chunk_*);
+// chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion, chunk_written_values,
+// chunk_material_writes, chunk_swap and chunk_code_tree (preburst_chunk_*);
 // the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
 // ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap
-// (preburst_ginja_*); the lights and the fog the draws on the kits take (tests/game_lights.cpp): light_world_space,
+// (preburst_ginja_*); the UV scrolls' values against the bytes the console's own scrolls write (tests/game_chunk.cpp
+// and tests/game_ginja.cpp): uv_scroll_offset_chunk, uv_scroll_offset_pair and uv_scroll_offset_ginja
+// (preburst_uv_scroll_offset); a texture wave's texels as the console writes them and their write reaching the draws
+// (tests/game_ginja.cpp): texture_wave_dirty (preburst_texture_wave_dirty); a shape motion's morph against the
+// console's own blend
+// (tests/game_chunk.cpp): shape_motion_morph (preburst_shape_motion_morph); the models' check of --check-models
+// (tests/game_ginja.cpp):
+// model_check (preburst_model_check); the lights and the fog the draws on the kits take
+// (tests/game_lights.cpp): light_world_space,
 // light_object_owners, light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips
 // (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
 // (preburst_strip_*); and the draw distance's seam on the game's tests of the screen's edges (tests/game_distance.cpp):
@@ -79,7 +87,11 @@ int preburst_check_chunk_object_owners();
 int preburst_check_chunk_no_cpu_vertices();
 int preburst_check_chunk_shape_blend();
 int preburst_check_chunk_shape_motion();
+int preburst_check_shape_motion_morph();
 int preburst_check_chunk_written_values();
+int preburst_check_uv_scroll_offset_chunk();
+int preburst_check_uv_scroll_offset_pair();
+int preburst_check_chunk_material_writes();
 int preburst_check_chunk_swap();
 int preburst_check_chunk_code_tree();
 int preburst_check_ginja_queue_one_call();
@@ -90,6 +102,9 @@ int preburst_check_ginja_ids_stable();
 int preburst_check_ginja_lights_fog();
 int preburst_check_ginja_radar_view();
 int preburst_check_ginja_written_values();
+int preburst_check_uv_scroll_offset_ginja();
+int preburst_check_texture_wave_dirty();
+int preburst_check_model_check();
 int preburst_check_ginja_swap();
 int preburst_check_light_world_space();
 int preburst_check_light_object_owners();
@@ -159,7 +174,11 @@ int main(int argc, char** argv) {
         {"chunk_no_cpu_vertices", preburst_check_chunk_no_cpu_vertices},
         {"chunk_shape_blend", preburst_check_chunk_shape_blend},
         {"chunk_shape_motion", preburst_check_chunk_shape_motion},
+        {"shape_motion_morph", preburst_check_shape_motion_morph},
         {"chunk_written_values", preburst_check_chunk_written_values},
+        {"uv_scroll_offset_chunk", preburst_check_uv_scroll_offset_chunk},
+        {"uv_scroll_offset_pair", preburst_check_uv_scroll_offset_pair},
+        {"chunk_material_writes", preburst_check_chunk_material_writes},
         {"chunk_swap", preburst_check_chunk_swap},
         {"chunk_code_tree", preburst_check_chunk_code_tree},
         {"ginja_queue_one_call", preburst_check_ginja_queue_one_call},
@@ -170,6 +189,9 @@ int main(int argc, char** argv) {
         {"ginja_lights_fog", preburst_check_ginja_lights_fog},
         {"ginja_radar_view", preburst_check_ginja_radar_view},
         {"ginja_written_values", preburst_check_ginja_written_values},
+        {"uv_scroll_offset_ginja", preburst_check_uv_scroll_offset_ginja},
+        {"texture_wave_dirty", preburst_check_texture_wave_dirty},
+        {"model_check", preburst_check_model_check},
         {"ginja_swap", preburst_check_ginja_swap},
         {"light_world_space", preburst_check_light_world_space},
         {"light_object_owners", preburst_check_light_object_owners},

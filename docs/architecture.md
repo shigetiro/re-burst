@@ -206,11 +206,21 @@ texture list, which runs to hundreds of textures, a call makes only those the mo
 
 ### The game's writes into a model
 
-Three of the game's functions write a model's own data: `scroll_chunk_plist_uvs` and `scroll_ginja_mesh_uvs` scroll
-its texture coordinates (water, light shafts, warps, screens), and `set_ginja_model_texture_slot` changes its texture
-(doors' and switches' states). A bound model's bytes are never read by a draw, so each is a seam that hands the change
-to the models' seam as a value, and the draw gives the kit a texture transform, which sonarlib blends between ticks,
-or another texture. A load or free over a model forgets its values.
+The game writes into a model's own data. `scroll_chunk_plist_uvs` and `scroll_ginja_mesh_uvs` scroll its texture
+coordinates (water, light shafts, warps, screens). A `UvScrollBuffer` scrolls an fmt2 scene's flagged models (runs
+measure them on Cave 2, Ruins 1 and the Seabed's upper floor, the lobby's by its code; Forest 1 and Pioneer 2 make none)
+and a jungle door's: `collect_scroll_uv_entries` sets the wraps to repeat, and `UvScrollBuffer::apply_uv_offset` sets
+the coordinates. A `StripBufferPair` scrolls a chunk list's strips of one texture from a copy it took (Olga Flow's, the
+city's seasons'). `set_ginja_model_texture_slot` changes a model's texture (doors' and switches' states). And bosses and
+enemies store bytes into a chunk model's polygon list, most of them material colours (Vol Opt's flashes and fades,
+Epsilon's guard, De Rol Le's pulses): their overrides keep the game's lines and store and load through
+`preburst_models_store8` and `preburst_models_load8` (and their 16 and 32), which keep the console's bytes beside the
+model, never in it, and hand them to the draw as the kit's list writes. A bound model's bytes are never read by a draw,
+so each is a seam that hands the change to the models' seam as a value, the console's 16-bit sum or the console's bytes,
+and the draw gives the kit a texture transform, which sonarlib blends between ticks, another texture, or the bytes a
+list write names. A load or free over a model forgets its values. `--check-models` (`seam/model_check.cpp`) hashes each
+bound model's bytes at its draws, and fails the run when they changed with no seam's report; the floor tests run with
+it.
 
 ### Captures, shadows and water
 

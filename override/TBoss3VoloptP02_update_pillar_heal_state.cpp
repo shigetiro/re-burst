@@ -1,16 +1,10 @@
-// sonar-override: psov3 .text:0x80045EEC portability
-// The material's colour lies in the chunk's polygon list, which the importer puts in the host's order as 16-bit
-// words (sl_ninja_chunk_list_to_host); the game keeps a byte pointer at the list and writes the colour's bytes at the
-// console's offsets. On the little-endian host each 16-bit word's bytes lie the other way round, so those writes
-// would land on the other byte of the word. Each byte is set by the word's value,
-// the console's byte k being word k / 2's high byte when k is even. Retired when the decomp writes the colour by
-// the chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// sonar-override: psov3 .text:0x80045EEC seam
+// The game stores bytes of a material's colour in a chunk model's polygon list, which no draw on the kit reads. Each
+// store is the models' seam's (preburst_models_store8, seam/models.cpp): the console's byte at the console's offset,
+// kept as a value that the model's draws take (sl_ninja_list_write); no model byte is written. Everything else is the
+// game's. Nothing retires it: it is the seam of a write into a model.
+#include "preburst_seam.h"
 void TBoss3VoloptP02::update_pillar_heal_state() {
-    // Sets the console's byte k of the chunk's 16-bit words by the word's value: the high byte when k is even.
-    auto set_chunk_byte = [](u8 *words, s32 k, u8 v) {
-        u16 *w = (u16 *)words + k / 2;
-        *w = (k & 1) != 0 ? (u16)((*w & 0xFF00) | v) : (u16)((*w & 0x00FF) | (v << 8));
-    };
     if (behavior_flags & 0x40000) {
         next_action = 0;
     }
@@ -30,7 +24,7 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
         }
         t = 0.083333336f * (this->frame - 18.0f);
         f = min_f32(max_f32(t, 0.0f), 1.0f);
-        set_chunk_byte(node_27_color, 7, (s8)(255.0f * f));
+        preburst_models_store8(&node_27_color[7], (s8)(255.0f * f));
         if (this->frame >= 38.0f) {
             Vec out;
             push_matrix_from(identity_matrix);

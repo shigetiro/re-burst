@@ -14,10 +14,12 @@
 #
 # Two runs end at TICKS, in the time set scene. Each line must show the game's main loop entering phases 1, 10, 5, 6,
 # 14, 18 and 9 in that order, 14 the offline game, 18 the character select, 9 the time set scene, and end in 9. As
-# preburst_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit with none
-# dropped, refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included, and so
-# must their view, player, items and card lines: a headless run follows its presses alone, not the host's load or its
-# clock. A third run ends at AFTER, in Pioneer 2 after the item pack, before End game; a fourth at MIDDLE, in Pioneer 2
+# preburst_boot's, the sound must have mixed loud frames and the screen's draws reached the Ninja kit with none dropped,
+# refused, untextured or stale. The two runs' lines must be the same, the last frame's hash included, and so must their
+# view, player, items and card lines: a headless run follows its presses alone, not the host's load or its clock. The
+# first run has --check-models, which ends a run with exit 1 when a bound model's bytes changed without a seam's report
+# (seam/model_check.cpp), and the second has not, so their lines being the same shows the check changes nothing the game
+# does. A third run ends at AFTER, in Pioneer 2 after the item pack, before End game; a fourth at MIDDLE, in Pioneer 2
 # after the warp, before the item pack; a fifth at BEFORE, in Forest 1 short of the room's enemies, before the fight.
 # Those three must end in phase 14.
 #
@@ -58,7 +60,13 @@ if(NOT EXISTS "${PACKAGE}")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/run_port.cmake")
+set(PREBURST_RUN_ARGS --check-models)
 preburst_run_headless(preburst_forest "run 1" "${TICKS}" first first_card errors first_output)
+unset(PREBURST_RUN_ARGS)
+if(NOT first_output MATCHES "preburst_model_check: draws [1-9][0-9]* [^\n]* unreported 0 [^\n]*")
+    message(FATAL_ERROR "preburst_forest: run 1 checked no bound model's bytes:\n${first_output}")
+endif()
+message("${CMAKE_MATCH_0}")
 preburst_run_headless(preburst_forest "run 2" "${TICKS}" second second_card errors second_output)
 preburst_run_headless(preburst_forest "the run to ${AFTER}" "${AFTER}" after after_card errors after_output)
 preburst_run_headless(preburst_forest "the run to ${MIDDLE}" "${MIDDLE}" middle middle_card errors middle_output)

@@ -19,9 +19,14 @@
 #include "pso/render/GinjaMaterialTextureSlot.h"
 #include "ginja/GinjaModel.h"
 #include "pso/render/GinjaUvScroll.h"
+#include "pso/render/ScrolledStripCount.h"
+#include "pso/system/scene/UvScrollBuffer.h"
 #include "ginja/GinjaView.h"
 #include "ginja/RenderSbssGlobals.h"
 #include "pso/render/render_util.h"
+#include "pso/render/psoLoadTexture.h"
+#include "pso/render/TTextureWave.h"
+#include "pso/system/scene/OfflineGameScene.h"
 #include "ginja/SceneFog.h"
 #include "ginja/gjLight.h"
 #include "ginja/gjSystem.h"
@@ -44,9 +49,12 @@
 #include <sonar/sonar.h>
 
 #include <cinttypes>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <functional>
+#include <new>
 #include <initializer_list>
 #include <vector>
 
@@ -440,7 +448,7 @@ bool start(bool capture = false) {
     return true;
 }
 
-int finish(const char* name, std::initializer_list<Tree*> trees) {
+int finish(const char* name, const std::vector<Tree*>& trees) {
     preburst_chunk_release();
     for (Tree* t : trees)
         sl_ninja_model_release(t->compiled);
@@ -1261,6 +1269,592 @@ int preburst_check_ginja_written_values() {
                     counts().ginja_value_draws, counts().ginja_gx_calls);
     }
     return finish("ginja_written_values", {&tree, &plain, &stepped, &repeated, &slotted});
+}
+
+namespace {
+
+// scroll_ginja_mesh_uvs as the console runs it (pso-decomp's src/pso/render/GinjaUvScroll.cpp), but for the cache's
+// flush: the bytes the seam's values are checked against. has_texture_scroll_entry and set_ginja_texture_wrap_repeat
+// are the game's own.
+void console_scroll_ginja_mesh_uvs(GinjaModel* model, s32 du, s32 dv, u16 cmd, s32 rewrite) {
+    s32 found = 0;
+    GinjaVertexArray* a;
+    if (model->primary != 0 && has_texture_scroll_entry(model->primary, cmd) == 1) {
+        found = 1;
+        if (rewrite != 0) {
+            set_ginja_texture_wrap_repeat(model->primary);
+        }
+    }
+    if (model->secondary != 0 && has_texture_scroll_entry(model->secondary, cmd) == 1) {
+        found = 1;
+        if (rewrite != 0) {
+            set_ginja_texture_wrap_repeat(model->secondary);
+        }
+    }
+    if (found != 0) {
+        for (a = model->vertices; a != 0 && a->attribute != 0xFF; a++) {
+            if (a->attribute == 5 || a->attribute == 6) {
+                u16 n = a->count;
+                s16* uv = static_cast<s16*>(a->data); // NJS_TEX pairs, u then v
+                s32 i;
+                for (i = 0; i < n; i++) {
+                    uv[0] = static_cast<s16>(static_cast<u32>(uv[0]) + static_cast<u32>(du));
+                    uv[1] = static_cast<s16>(static_cast<u32>(uv[1]) + static_cast<u32>(dv));
+                    uv += 2;
+                }
+            }
+        }
+    }
+}
+
+// UvScrollBuffer as the console runs it (pso-decomp's src/pso/system/scene/UvScrollBuffer.cpp, and
+// collect_scroll_uv_entries of src/pso/object/mine/ScrollUvEntries.cpp), but for the cache's flush, over the models in
+// its walk's order. count_scrolled_texture_strips, has_texture_scroll_entry and set_ginja_texture_wrap_repeat are the
+// game's own.
+struct ConsoleBuffer {
+    ScrolledStripTotals totals{};
+    std::vector<UvScrollEntry> entries;
+    std::vector<s16> source_uvs;
+    UvScrollEntry* entry_cursor = nullptr;
+    s16* uv_cursor = nullptr;
+    s16 u = 0, v = 0;
+
+    ConsoleBuffer(std::initializer_list<GinjaModel*> walk, s32 texture_id) {
+        for (GinjaModel* m : walk)
+            count_scrolled_texture_strips(&totals, m, texture_id);
+        if (totals.count > 0) {
+            entries.resize(static_cast<size_t>(totals.count));
+            source_uvs.resize(static_cast<size_t>(totals.sum) * 2);
+            entry_cursor = entries.data();
+            uv_cursor = source_uvs.data();
+            for (GinjaModel* m : walk)
+                collect(m, texture_id);
+        }
+    }
+    void collect(GinjaModel* model, s32 id) {
+        s32 hit;
+        GinjaVertexArray* e;
+        s16* q;
+        s32 i;
+        u16 n;
+        hit = 0;
+        if (model->primary != 0 && has_texture_scroll_entry(model->primary, (u16)id) == 1) {
+            set_ginja_texture_wrap_repeat(model->primary);
+            hit = 1;
+        }
+        if (model->secondary != 0 && has_texture_scroll_entry(model->secondary, (u16)id) == 1) {
+            set_ginja_texture_wrap_repeat(model->secondary);
+            hit = 1;
+        }
+        if (hit != 0) {
+            for (e = model->vertices; e != 0 && e->attribute != 0xFF; e++) {
+                if (e->attribute == 5 || e->attribute == 6) {
+                    entry_cursor->array = e;
+                    entry_cursor->source = uv_cursor;
+                    entry_cursor++;
+                    n = e->count;
+                    q = static_cast<s16*>(e->data);
+                    for (i = 0; i < n; i++) {
+                        *uv_cursor++ = q[0];
+                        *uv_cursor++ = q[1];
+                        q += 2;
+                    }
+                }
+            }
+        }
+    }
+    void offset_position(s32 du, s32 dv) {
+        u = (s16)(u + du);
+        v = (s16)(v + dv);
+        apply_uv_offset(u, v);
+    }
+    void apply_uv_offset(s16 du, s16 dv) {
+        s16 dx = du % 256;
+        s16 dy = dv % 256;
+        s32 i;
+        for (i = 0; i < totals.count; i++) {
+            GinjaVertexArray* array = entries[i].array;
+            s16* src = entries[i].source;
+            s16* dst = static_cast<s16*>(array->data);
+            s32 j;
+            for (j = 0; j < array->count; j++) {
+                dst[0] = src[0] + dx;
+                dst[1] = src[1] + dy;
+                src += 2;
+                dst += 2;
+            }
+        }
+    }
+};
+
+// A Ginja model's structures as the game's scrolls read and write them: its record of one texture parameter, texture 0
+// clamped both ways, and its one array of coordinates 0, the indexed body's corners as 16-bit pairs.
+struct ModelData {
+    GinjaParameter parameter{};
+    GinjaDrawRecord record{};
+    s16 uvs[3][2] = {{0, 0}, {256, 0}, {0, 256}};
+    GinjaVertexArray arrays[2]{};
+
+    void into(GinjaModel& m) {
+        parameter.kind = 8;
+        record.parameters = &parameter;
+        record.parameter_count = 1;
+        arrays[0].attribute = 5;
+        arrays[0].stride = 4;
+        arrays[0].count = 3;
+        arrays[0].data = uvs;
+        arrays[0].size = sizeof uvs;
+        arrays[1].attribute = 0xFF;
+        m = GinjaModel{};
+        m.vertices = arrays;
+        m.primary = &record;
+        m.primary_count = 1;
+    }
+};
+
+const int32_t corners[3][2] = {{0, 0}, {256, 0}, {0, 256}};
+
+// Steps of the scrolls, the same in every run: mostly of one sign, so that the sums wrap the 16 bits again and again
+// that way; at times any step up to 2^30 either way, and the edges' among them, with the 32 bits' own where extremes.
+struct Steps {
+    uint64_t x;
+    explicit Steps(uint64_t seed) : x(seed) {}
+    uint32_t next() {
+        x = x * 6364136223846793005u + 1442695040888963407u;
+        return static_cast<uint32_t>(x >> 33);
+    }
+    int32_t step(int32_t sign, bool extremes) {
+        static const int32_t edges[] = {1 << 30, -(1 << 30), 65536, -65536, 65535, 32768,     -32768,
+                                        32767,   300,        -1,    1,      0,     INT32_MAX, INT32_MIN};
+        const uint32_t r = next() % 16;
+        if (r == 0)
+            return edges[next() % (extremes ? 14u : 12u)];
+        if (r < 4)
+            return static_cast<int32_t>(next()) - (1 << 30);
+        return sign * static_cast<int32_t>(next() % 4096);
+    }
+};
+
+uint32_t node_of(const sl_ninja_binding* binding, const void* model) {
+    for (uint32_t i = 0; binding != nullptr && i < binding->node_count; ++i)
+        if (static_cast<uintptr_t>(binding->nodes[i].model) == reinterpret_cast<uintptr_t>(model))
+            return binding->nodes[i].index;
+    return ~0u;
+}
+
+// Whether the seam's values of the tree's two models give the console's bytes of them: each coordinate its corner
+// plus the model's sum, wrapped to 16 bits, as the console's own sum of that vertex, and the record's wraps repeating
+// in the values where the console's write set them, as nothing else. crossing: a vertex's own sum wraps.
+bool values_are_console(Tree& t, GinjaModel* const (&console)[2], bool& crossing) {
+    const sl_ninja_binding* binding = preburst_models_find(t.root(), 0);
+    preburst_models_values values{};
+    preburst_models_tree_values(binding, &values);
+    crossing = false;
+    for (uint32_t m = 0; m < 2; ++m) {
+        const uint32_t node = node_of(binding, t.model(m));
+        int32_t s = 0, tt = 0;
+        uint32_t found = 0;
+        bool repeat = false;
+        for (uint32_t i = 0; i < values.uv_offset_count; ++i)
+            if (values.uv_offsets[i].node == node) {
+                s = values.uv_offsets[i].s;
+                tt = values.uv_offsets[i].t;
+                ++found;
+            }
+        for (uint32_t i = 0; i < values.texture_write_count; ++i)
+            if (values.texture_writes[i].node == node) {
+                if (values.texture_writes[i].record != 0 ||
+                    values.texture_writes[i].flags != SL_NINJA_TEXTURE_WRITE_REPEAT)
+                    return false;
+                repeat = true;
+            }
+        const s16* uv = static_cast<const s16*>(console[m]->vertices[0].data);
+        for (int j = 0; j < 3; ++j) {
+            if (static_cast<int16_t>(corners[j][0] + s) != uv[2 * j] ||
+                static_cast<int16_t>(corners[j][1] + tt) != uv[2 * j + 1])
+                return false;
+            crossing = crossing || corners[j][0] + s > 32767 || corners[j][1] + tt > 32767 ||
+                       corners[j][0] + s < -32768 || corners[j][1] + tt < -32768;
+        }
+        const bool console_repeat = (console[m]->primary->parameters[0].value & 0xF0000u) == 0x50000u;
+        if (found > 1 || node == ~0u || repeat != console_repeat)
+            return false;
+    }
+    return true;
+}
+
+// Whether the tree's capture as its values draw it, a, and the capture of the console's bytes compiled, b, draw the
+// same triangles, textures and samplers, each vertex at the console's coordinates 0, or a whole 65536 of its 256ths
+// from them where its own 16-bit sum wrapped on the console and the draw's sum did not (sl_ninja_uv_offset): those
+// vertices are counted into wrapped. Destroys both.
+// x to the nearest whole number. (The game's libc headers make std's float functions its own.)
+long long whole(double x) { return static_cast<long long>(x < 0 ? x - 0.5 : x + 0.5); }
+
+bool same_but_wraps(sl_capture* a, sl_capture* b, uint32_t& wrapped) {
+    sl_capture_tolerance tolerance{1e-5f, 1e-5f, 0, 0, SL_CAPTURE_IGNORE_TEXCOORDS};
+    sl_capture_difference d{};
+    bool same = a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
+    if (!same && a != nullptr && b != nullptr)
+        std::printf("game_ginja.cpp: the captures differ at triangle %u vertex %u, field %d\n", d.triangle, d.vertex,
+                    static_cast<int>(d.field));
+    for (uint32_t k = 0; same && k < a->triangle_count; ++k)
+        for (uint32_t j = 0; j < a->triangles[k].vertex_count; ++j)
+            for (int c = 0; c < 2; ++c) {
+                const double x = a->triangles[k].v[j].texcoord[0][c] * 256.0;
+                const double y = b->triangles[k].v[j].texcoord[0][c] * 256.0;
+                const long long ux = whole(x), uy = whole(y), off = ux - uy;
+                const double ex = x - static_cast<double>(ux), ey = y - static_cast<double>(uy);
+                if (ex > 1e-3 || ex < -1e-3 || ey > 1e-3 || ey < -1e-3 || (off != 0 && off != 65536 && off != -65536)) {
+                    std::printf(
+                        "game_ginja.cpp: triangle %u vertex %u's coordinate %d is %g 256ths, the console's %g\n", k, j,
+                        c, x, y);
+                    same = false;
+                } else if (off != 0) {
+                    ++wrapped;
+                }
+            }
+    sl_capture_destroy(a);
+    sl_capture_destroy(b);
+    return same;
+}
+
+} // namespace
+
+// The Ginja scrolls' values against the bytes the console's own functions write: scroll_ginja_mesh_uvs (step 17g)
+// over 2,000 steps of either of a tree's two models, some of a texture the record lacks and from the 1,000th a
+// quarter with the rewrite to repeat, whose sums wrap the 16 bits many times; then a UvScrollBuffer over the tree
+// (collect_scroll_uv_entries and UvScrollBuffer::apply_uv_offset), made by the game's constructor and moved by its
+// offset_position 3,000 times, with a scroll of a model now and then; then a buffer made again over the models' sums,
+// 500 times more. The game's models hold their records and arrays, as its functions read them. After each step,
+// every coordinate of both models is its corner plus its model's value, wrapped to 16 bits, as the console's own sum
+// for that vertex, and a model's wraps repeat in the values once the console's write set them; the buffer's own sums
+// are the console's. At every 400th or 500th step, and at the first where a vertex's own sum wraps, the tree draws by
+// one kit call as the console's bytes compiled draw, but for those vertices' coordinates, a whole 65536 256ths off
+// (the kit's sl_ninja_uv_offset says why). No byte of the models' records or arrays is written.
+int preburst_check_uv_scroll_offset_ginja() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture(1);
+    const P one = {1, 1, 1};
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, one, -1, Body::indexed},
+                                               {0x16, {0, 0, 3}, one, 0, Body::indexed}};
+    Tree tree;
+    std::deque<Tree> consoles;
+    std::vector<Tree*> trees{&tree};
+    if (build(tree, specs, 0x17C1000)) {
+        ModelData host[2], console_data[2];
+        GinjaModel console_models[2]{};
+        for (int i = 0; i < 2; ++i) {
+            host[i].into(tree.models[i]);
+            console_data[i].into(console_models[i]);
+        }
+        GinjaModel* const console[2] = {&console_models[0], &console_models[1]};
+        const preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before{}, after{};
+        Steps steps(0x17C5EEDu);
+        int64_t sums[2][2] = {{0, 0}, {0, 0}}; // each model's scrolls, summed without the wrap
+        uint32_t wraps = 0, bad = 0, drawn = 0, wrapped = 0, crossings = 0, offsets = 0;
+        const auto range = [](int64_t x) {
+            const int64_t y = x + 32768;
+            return y >= 0 ? y / 65536 : -((65535 - y) / 65536);
+        };
+        const auto against = [&](const char* what, int k, bool draw) {
+            bool crossing = false;
+            const bool ok = values_are_console(tree, console, crossing);
+            if (!ok && bad++ == 0)
+                std::printf("game_ginja.cpp: %s step %d: the values differ from the console's bytes\n", what, k);
+            if (!ok || !(draw || (crossing && crossings < 4)))
+                return;
+            consoles.emplace_back();
+            Tree& bytes = consoles.back();
+            trees.push_back(&bytes);
+            const s16* uv[2] = {static_cast<const s16*>(console[0]->vertices[0].data),
+                                static_cast<const s16*>(console[1]->vertices[0].data)};
+            if (build(bytes, specs, 0x17C1001 + drawn, true,
+                      {{console[0]->primary->parameters[0].value, uv[0][0], uv[0][1]},
+                       {console[1]->primary->parameters[0].value, uv[1][0], uv[1][1]}})) {
+                uint32_t w = 0;
+                before = counts();
+                sl_capture* a = capture_of(tree);
+                after = counts();
+                CHECK(D(ginja_calls) == 1);
+                CHECK(D(ginja_value_draws) == 1);
+                CHECK(D(ginja_unbound_draws) == 0);
+                CHECK(D(ginja_failures) == 0);
+                CHECK(same_but_wraps(a, capture_of(bytes), w));
+                CHECK((w != 0) == crossing);
+                wrapped += w;
+                crossings += crossing ? 1u : 0u;
+            }
+            ++drawn;
+        };
+        const auto scroll = [&](int k) {
+            const uint32_t m = steps.next() % 2;
+            const s32 du = steps.step(1, true), dv = steps.step(-1, true);
+            const u16 cmd = steps.next() % 8 != 0 ? 0 : 3;
+            const s32 rewrite = k >= 1000 && steps.next() % 4 == 0 ? 1 : 0;
+            console_scroll_ginja_mesh_uvs(console[m], du, dv, cmd, rewrite);
+            scroll_ginja_mesh_uvs(&tree.models[m], du, dv, cmd, rewrite);
+            if (cmd == 0)
+                for (int c = 0; c < 2; ++c) {
+                    const int64_t was = sums[m][c];
+                    sums[m][c] += static_cast<int64_t>(c == 0 ? du : dv);
+                    wraps += range(was) != range(sums[m][c]) ? 1u : 0u;
+                }
+        };
+
+        for (int k = 0; k < 2000; ++k) {
+            scroll(k);
+            against("scroll", k, k % 400 == 399);
+        }
+
+        for (int round = 0; round < 2; ++round) {
+            UvScrollBuffer* buffer = new UvScrollBuffer(tree.root(), 0);
+            ConsoleBuffer* model = new ConsoleBuffer({console[0], console[1]}, 0);
+            CHECK(buffer->totals.count == 2 && buffer->totals.sum == 6);
+            CHECK(model->totals.count == 2 && model->totals.sum == 6);
+            against("collect", round, false);
+            const int run = round == 0 ? 3000 : 500;
+            for (int k = 0; k < run; ++k) {
+                if (steps.next() % 16 == 0) {
+                    scroll(1000);
+                } else {
+                    const s32 du = steps.step(1, false), dv = steps.step(-1, false);
+                    buffer->offset_position(du, dv);
+                    model->offset_position(du, dv);
+                    ++offsets;
+                    if (buffer->u != model->u || buffer->v != model->v) {
+                        if (bad++ == 0)
+                            std::printf("game_ginja.cpp: buffer step %d: the buffer's sums (%d, %d) are not the "
+                                        "console's (%d, %d)\n",
+                                        k, buffer->u, buffer->v, model->u, model->v);
+                    }
+                }
+                against("buffer", k, k % 500 == 499);
+            }
+            delete buffer;
+            delete model;
+        }
+
+        const preburst_models_counts ma = model_counts();
+        CHECK(bad == 0);
+        CHECK(wraps >= 8);
+        CHECK(crossings != 0);
+        CHECK(ma.written - mb.written == 2);
+        CHECK(ma.buffer_models - mb.buffer_models == 4);
+        CHECK(ma.buffer_offsets - mb.buffer_offsets == offsets);
+        bool untouched = true;
+        for (const ModelData& h : host) {
+            untouched = untouched && h.parameter.value == 0;
+            for (int j = 0; j < 3; ++j)
+                untouched = untouched && h.uvs[j][0] == corners[j][0] && h.uvs[j][1] == corners[j][1];
+        }
+        CHECK(untouched);
+        std::printf("preburst_uv_scroll_offset_ginja: 2000 scrolls and %u offsets of 2 buffers, the sums wrapped %u "
+                    "times, each step's values the console's bytes; %u draws as the console's bytes, %u of them with "
+                    "%u vertices a whole wrap off\n",
+                    offsets, wraps, drawn, crossings, wrapped);
+    }
+    return finish("uv_scroll_offset_ginja", trees);
+}
+
+namespace {
+
+// TTextureWave::distort_image as the console runs it (pso-decomp's src/pso/render/psoLoadTexture.cpp), on the
+// console's big-endian bytes: each texel of out, in GX's 4 x 4 tiles, the image's texel the displacement map points
+// it to at the phase, made opaque. calc_gx_tile_index is the game's own.
+void console_distort_image(const uint8_t* image, const uint8_t* map, s32 width, s32 height, s32 phase, uint8_t* out) {
+    const uint8_t* dx = map;
+    const uint8_t* dy = dx + height * width;
+    for (s32 y = 0; y < height; y++) {
+        for (s32 x = 0; x < width; x++) {
+            s32 at = phase + x;
+            if (at >= width)
+                at -= width;
+            const s32 idx = at + y * width;
+            const u8 ox = dx[idx];
+            const u8 oy = dy[idx];
+            u16 sx = ox + x;
+            if (sx >= width)
+                sx -= width;
+            u16 sy = oy + y;
+            if (sy >= height)
+                sy -= height;
+            const u32 from = 2u * static_cast<u32>(sx + sy * width);
+            const u16 color = static_cast<u16>((image[from] << 8 | image[from + 1]) | 0x8000);
+            const u32 to = 2u * calc_gx_tile_index(static_cast<u32>(x), static_cast<u32>(y), static_cast<s16>(width));
+            out[to] = static_cast<uint8_t>(color >> 8);
+            out[to + 1] = static_cast<uint8_t>(color);
+        }
+    }
+}
+
+// The content hash of the first texture of a capture's first draw, or 0; destroys the capture.
+uint64_t first_texture(sl_capture* c) {
+    const uint64_t hash =
+        c != nullptr && c->draw_count != 0 && c->draws[0].texture_count != 0 ? c->draws[0].textures[0].hash : 0;
+    sl_capture_destroy(c);
+    return hash;
+}
+
+} // namespace
+
+// TTextureWave's texels (step 17g): a 32 x 32 wave, as Forest 1's water has, updated by the game's
+// update_texture_wave_image for 70 frames, its phase wrapping twice. The wave's fields and its texture's slot are set
+// as its init_image_buffer and the texture's load (load_texture_from_memory) leave them: the slot holds texels of its
+// own, which each frame's reload (reload_texture_num, copy_texture_data_and_flush) copies the wave's output to. Each
+// frame, the phase, the output and the slot are the console's bytes (distort_image above), and a model drawn with the
+// wave's texture draws the texture the console's bytes make, by content, a new one each frame: the reload's write
+// reaches preburst_draw_texels_changed, which drops the hash the texture seam kept for the slot. From the 35th frame
+// every drawn texture's texels are hashed again (preburst_texture_check) and none is stale; then a write of the slot
+// that nothing reports is found stale, so the check sees a write the seams miss.
+int preburst_check_texture_wave_dirty() {
+    if (!start(true))
+        return 1;
+    scene();
+    constexpr s32 W = 32, H = 32;
+    constexpr size_t texel_bytes = static_cast<size_t>(W) * H * 2;
+    GameTexture wave_texture(1), console_texture(1);
+    const P one = {1, 1, 1};
+    Tree tree;
+    if (build(tree, {{0x17, {0, 0, 0}, one, -1, Body::indexed}}, 0x17D1000)) {
+        // The GVRs, 16-bit aligned as the game's are: the image, the output (its init allocates both) and the slots.
+        std::vector<u16> image_words((0x20 + texel_bytes) / 2), output_words((0x20 + texel_bytes) / 2);
+        std::vector<u32> slot(texel_bytes / 4, 0), console_slot(texel_bytes / 4, 0);
+        std::vector<uint8_t> map(2 * static_cast<size_t>(W) * H), console_out(texel_bytes, 0);
+        GvrTexture* image = reinterpret_cast<GvrTexture*>(image_words.data());
+        GvrTexture* output = reinterpret_cast<GvrTexture*>(output_words.data());
+        uint8_t* image_texels = reinterpret_cast<uint8_t*>(image->texels);
+        Steps random(0x17D5EEDu);
+        for (size_t i = 0; i < texel_bytes; ++i)
+            image_texels[i] = static_cast<uint8_t>(random.next());
+        for (uint8_t& m : map)
+            m = static_cast<uint8_t>(random.next() % W);
+        for (GameTexture* t : {&wave_texture, &console_texture}) {
+            GinjaTextureHeader& h = t->surface[0].header;
+            h.format = GX_TF_RGB5A3;
+            h.width = W;
+            h.height = H;
+            h.size = static_cast<u32>(texel_bytes);
+            h.pixels = t == &wave_texture ? slot.data() : console_slot.data();
+        }
+        alignas(TTextureWave) unsigned char storage[sizeof(TTextureWave)];
+        TTextureWave* wave = new (storage) TTextureWave(&wave_texture.list); // never freed: its texels are the test's
+        wave->image_data = image;
+        wave->output = output;
+        wave->displacement_map = map.data();
+        wave->width = W;
+        wave->height = H;
+        const int views = split_screen_view_count;
+        split_screen_view_count = 1;
+
+        const auto draw = [&](GameTexture& t) {
+            current_render_context = &t.context;
+            return first_texture(capture_of(tree));
+        };
+        uint64_t last = draw(wave_texture); // the slot's first texels, their hash kept
+        CHECK(last != 0);
+        const uint64_t stale = preburst_texture_stale();
+        s32 phase = 0;
+        uint32_t bad = 0, changed = 0;
+        for (int frame = 0; frame < 70; ++frame) {
+            if (frame == 35)
+                preburst_texture_check(1);
+            phase = phase + 1 >= W ? phase + 1 - W : phase + 1;
+            console_distort_image(image_texels, map.data(), W, H, phase, console_out.data());
+            std::memcpy(console_slot.data(), console_out.data(), texel_bytes);
+            preburst_draw_texels_changed(console_slot.data(), static_cast<uint32_t>(texel_bytes));
+            current_render_context = &wave_texture.context;
+            wave->update_texture_wave_image();
+            const bool same = wave->phase == phase &&
+                              std::memcmp(output->texels, console_out.data(), texel_bytes) == 0 &&
+                              std::memcmp(slot.data(), console_out.data(), texel_bytes) == 0;
+            const uint64_t drawn = draw(wave_texture), console = draw(console_texture);
+            if ((!same || drawn != console || drawn == 0) && bad++ == 0)
+                std::printf("game_ginja.cpp: frame %d: the wave's phase %d (the console's %d), its bytes %s the "
+                            "console's, its texture %016" PRIx64 " (the console's %016" PRIx64 ")\n",
+                            frame, wave->phase, phase, same ? "are" : "are not", drawn, console);
+            changed += drawn != last ? 1u : 0u;
+            last = drawn;
+        }
+        CHECK(bad == 0);
+        CHECK(changed == 70);
+        CHECK(preburst_texture_stale() == stale);
+        // A write of the slot's texels that no seam reports: the check finds the bind stale.
+        reinterpret_cast<uint8_t*>(slot.data())[1] ^= 0x01;
+        (void)draw(wave_texture);
+        CHECK(preburst_texture_stale() == stale + 1);
+        preburst_texture_check(0);
+        split_screen_view_count = views;
+        current_render_context = &console_texture.context;
+        std::printf("preburst_texture_wave_dirty: 70 frames of a %d x %d wave, the phase wrapped twice, each frame "
+                    "the console's bytes and a texture new by content, the console's; none stale; an unreported "
+                    "write found stale\n",
+                    W, H);
+    }
+    return finish("texture_wave_dirty", {&tree});
+}
+
+// The models' check (--check-models, seam/model_check.cpp, step 17g) on a bound Ginja model whose bytes the game holds:
+// its draws hash them, a scroll (a value: no byte written) changes nothing, a texture slot the seam reported is taken
+// as the model's new bytes, and a write of a texture coordinate that no seam reports is found, once. A free over the
+// model forgets its hash, so a write after it is not counted. With the check off, nothing is hashed.
+int preburst_check_model_check() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture(1);
+    const P one = {1, 1, 1};
+    Tree tree;
+    if (build(tree, {{0x17, {0, 0, 0}, one, -1, Body::indexed}}, 0x17D2000)) {
+        ModelData host;
+        host.into(tree.models[0]);
+        current_render_context = &texture.context;
+        const auto draw = [&] { sl_capture_destroy(capture_of(tree)); };
+        const auto now = [] {
+            preburst_model_check_counts c{};
+            preburst_model_check_get_counts(&c);
+            return c;
+        };
+        draw();
+        const preburst_model_check_counts off = now();
+        CHECK(off.draws == 0 && off.models == 0);
+        preburst_model_check(1);
+        draw(); // the model's first hash
+        draw();
+        const preburst_model_check_counts kept = now();
+        CHECK(kept.draws == off.draws + 2 && kept.models == off.models + 2);
+        CHECK(kept.bytes - off.bytes == 2 * (sizeof(GinjaModel) + 2 * sizeof(GinjaVertexArray) + sizeof host.uvs +
+                                             sizeof(GinjaDrawRecord) + sizeof(GinjaParameter)));
+        CHECK(kept.unreported == off.unreported && kept.reported == off.reported && kept.unwalked == off.unwalked);
+        scroll_ginja_mesh_uvs(&tree.models[0], 300, -40, 0, 1);
+        draw();
+        const preburst_model_check_counts scrolled = now();
+        CHECK(scrolled.unreported == kept.unreported && scrolled.reported == kept.reported);
+        set_ginja_model_texture_slot(&tree.models[0], 5);
+        CHECK((host.parameter.value & 0x1FFFu) == 5u);
+        draw();
+        const preburst_model_check_counts slotted = now();
+        CHECK(slotted.reported == scrolled.reported + 1 && slotted.unreported == scrolled.unreported);
+        host.uvs[1][0] = static_cast<s16>(host.uvs[1][0] + 1); // a write no seam reports
+        draw();
+        draw();
+        const preburst_model_check_counts written = now();
+        CHECK(written.unreported == slotted.unreported + 1 && written.reported == slotted.reported);
+        preburst_model_check_forget(&tree.models[0], sizeof(GinjaModel));
+        host.uvs[1][1] = static_cast<s16>(host.uvs[1][1] + 1);
+        draw();
+        const preburst_model_check_counts forgotten = now();
+        CHECK(forgotten.unreported == written.unreported);
+        preburst_model_check(0);
+        draw();
+        CHECK(now().draws == forgotten.draws);
+        std::printf("preburst_model_check: %" PRIu64 " draws checked, %" PRIu64 " bytes hashed; a scroll changed "
+                    "nothing, a reported slot was taken, an unreported write found once, a forgotten model new\n",
+                    forgotten.draws - off.draws, forgotten.bytes - off.bytes);
+    }
+    return finish("model_check", {&tree});
 }
 
 // GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),

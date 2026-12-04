@@ -1,10 +1,9 @@
-// sonar-override: psov3 .text:0x80092CCC portability
-// The material's diffuse colour lies in the chunk's polygon list, which the importer puts in the host's order as
-// 16-bit words (sl_ninja_chunk_list_to_host); the game keeps an s32 pointer at node 2's colour and stores it whole.
-// The console's store puts the high half first, as the chunk's words lie; on the little-endian host a 32-bit store
-// puts the halves the other way round. Node 2's colour is stored as the chunk's two 16-bit words, high first; node
-// 1's the game already writes as 16-bit words, low half first, as the console does. Retired when the decomp writes
-// node 2's colour as the chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// sonar-override: psov3 .text:0x80092CCC seam
+// The game stores the diffuse colours of nodes 2 and 1 in the chunk models' polygon lists, which no draw on the kit
+// reads. Each store is the models' seam's (preburst_models_store32 and _store16, seam/models.cpp): the console's bytes
+// at the console's offsets, kept as values that the models' draws take (sl_ninja_list_write); no model byte is
+// written. Everything else is the game's. Nothing retires it: it is the seam of a write into a model.
+#include "preburst_seam.h"
 void TObjEneRe7Berura::render() {
     RenderFadeState *fade;
     s32 visible;
@@ -46,10 +45,9 @@ void TObjEneRe7Berura::render() {
                 re7_berura_detached_part_states[i].hide();
             }
         }
-        ((u16 *)berura_node_matrix_ptr_a)[0] = (u16)((u32)(node2_color) >> 16);
-        ((u16 *)berura_node_matrix_ptr_a)[1] = (u16)(node2_color);
-        berura_node_matrix_ptr_b[0] = node1_color;
-        berura_node_matrix_ptr_b[1] = node1_color >> 16;
+        preburst_models_store32(berura_node_matrix_ptr_a, node2_color);
+        preburst_models_store16(&berura_node_matrix_ptr_b[0], node1_color);
+        preburst_models_store16(&berura_node_matrix_ptr_b[1], node1_color >> 16);
         belra_uv_animation_buffer->scroll_uvs(texture_scroll, 0);
         fade = &camera_fades[cam];
         fade->update();

@@ -1,10 +1,9 @@
-// sonar-override: psov3 .text:0x8031786C portability
-// The material's diffuse colour lies in the chunk's polygon list, which the importer puts in the host's order as
-// 16-bit words (sl_ninja_chunk_list_to_host); the game keeps an s32 or u32 pointer at the colour and stores it whole.
-// The console's store puts the high half first, as the chunk's words lie; on the little-endian host a 32-bit store
-// puts the halves the other way round, so the chunk would hold the colour's green-blue where its alpha-red goes. The
-// colour is stored as the chunk's two 16-bit words, high first. Retired when the decomp writes the colour as the
-// chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// sonar-override: psov3 .text:0x8031786C seam
+// The game stores a material's diffuse colour in a chunk model's polygon list, which no draw on the kit reads. Each
+// store is the models' seam's (preburst_models_store32, seam/models.cpp): the console's word at the console's offset,
+// its bytes kept as values that the model's draws take (sl_ninja_list_write); no model byte is written. Everything
+// else is the game's. Nothing retires it: it is the seam of a write into a model.
+#include "preburst_seam.h"
 void TObjEneMe3SinowZoa::render() {
     s32 mode;
     s32 draw;
@@ -41,8 +40,7 @@ void TObjEneMe3SinowZoa::render() {
         set_texture_list(this->texlist);
         for (i = 0; i < 3; i++) {
             if (me3_sinow_zoa_material_color_pointers[i] != NULL) {
-                ((u16 *)me3_sinow_zoa_material_color_pointers[i])[0] = (u16)((u32)(this->material_color) >> 16);
-                ((u16 *)me3_sinow_zoa_material_color_pointers[i])[1] = (u16)(this->material_color);
+                preburst_models_store32(me3_sinow_zoa_material_color_pointers[i], this->material_color);
             }
         }
         draw = 1;

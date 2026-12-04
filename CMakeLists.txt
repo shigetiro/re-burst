@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG a7d3c5a9afc5efa4c27940aeb0a8af7ae78a2dcc
+    GIT_TAG 36d0953ab914571b3e7574fbdb5b2983235db5d4
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -146,9 +146,10 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # game's lists the chunk draws take (seam/texlist.cpp), the boot's logos a press ends, read from the game's
 # controllers under port.skip_logos (seam/logos.cpp), the game's draw state the draw distance's runs keep and put
 # back (seam/draw_state.cpp), and the lights of the scene the game keeps as data, its actors' light objects, for
-# core's added lights (seam/scene_lights.cpp). They read the game's data, so they link only with the game.
+# core's added lights (seam/scene_lights.cpp), and the models' check, which hashes the bound models' bytes the game's
+# types lay out (seam/model_check.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
-            seam/draw_state.cpp seam/scene_lights.cpp)
+            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
@@ -237,8 +238,9 @@ add_test(NAME preburst_chat
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/chat_test.cmake")
 set_tests_properties(preburst_chat PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_chat: skipped, " TIMEOUT 2700)
 # Every model drawn bound at its load: preburst_port --headless into Pioneer 2 as preburst_city's first run, and into
-# Forest 1 with tests/forest_input.txt's presses, each with --models-report: files found in the package, models bound,
-# no entry that failed to read and no draw of a model no load bound (tests/bind_test.cmake).
+# Forest 1 with tests/forest_input.txt's presses, each with --models-report and --check-models: files found in the
+# package, models bound, no entry that failed to read, no draw of a model no load bound and no byte of a bound model
+# changed without a seam's report (tests/bind_test.cmake).
 add_test(NAME preburst_bind_every_draw
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DCITY_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DCITY_TICKS=9000
@@ -247,16 +249,17 @@ add_test(NAME preburst_bind_every_draw
 set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_bind_every_draw: skipped, "
                      TIMEOUT 2700)
 # A floor of each episode, started on: preburst_port --headless twice to its episode's Pioneer 2 with
-# tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report:
-# the floor and its area reached, no model drawn unbound, the same lines both times (tests/floor_test.cmake). Episode
-# I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six resources and spawns its crawfish
-# (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of their archives
-# (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene holds gaps, the
-# bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7, the floor that
-# holds the most models while standing: past core's default capacities, which the adapter's sl_render_desc raises.
-# The other four are floors that load an archive with a shape motion, or the one whose motion of full angle keys is
-# sampled as packed ones: Cave 2 the jellyfish's, bm_fs_obj_kurage.bml, Cave 3 the slimes', bm4_ps_ma_body.bml, Vol
-# Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
+# tests/episode<n>_input.txt's presses, asking for the floor by --start-floor, and standing there with --models-report
+# and --check-models: the floor and its area reached, no model drawn unbound, no byte of a bound model changed without a
+# seam's report and no write a seam took drawn otherwise than the console's, the same lines both times
+# (tests/floor_test.cmake). Episode I's is Forest 1; Episode II's is Barba Ray's room, whose boss loads its six
+# resources and spawns its crawfish (override/TBoss7DeRolLeC_load_resources.cpp) and whose containers take the second of
+# their archives (override/load_ancient_container_resources.cpp). preburst_floor_cave1 is Cave 1, a floor whose scene
+# holds gaps, the bytes its root does not reach (docs/architecture.md, The scenes' gaps). preburst_floor_jungle is 2:7,
+# the floor that holds the most models while standing: past core's default capacities, which the adapter's
+# sl_render_desc raises. The other four are floors that load an archive with a shape motion, or the one whose motion of
+# full angle keys is sampled as packed ones: Cave 2 the jellyfish's, bm_fs_obj_kurage.bml, Cave 3 the slimes',
+# bm4_ps_ma_body.bml, Vol Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
 # bm_obj_seabed_dolphin.bml. The Seabed's lower floor, 2:11, loads the dolphin's too and stands, but has no test here
 # while it draws a terminal's screen unbound: a tree's child drawn as a tree of its own (TObjComputer::draw_model,
 # TObjComputer.cpp:172).
@@ -290,9 +293,9 @@ add_test(NAME preburst_pending_file
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
 set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
                      TIMEOUT 900)
-# A recorded run runs again as it ran: preburst_port --headless with --record and then --replay, past the title, then
-# to the pending file's stop above, whose replay must stop in the same tick with the same lines, then a recording cut
-# to its half, whose replay says so (tests/replay_test.cmake).
+# A recorded run runs again as it ran: preburst_port --headless with --record and then --replay, past the title with
+# --check-models, then to the pending file's stop above, whose replay must stop in the same tick with the same lines,
+# then a recording cut to its half, whose replay says so (tests/replay_test.cmake).
 add_test(NAME preburst_replay
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
@@ -310,11 +313,11 @@ add_test(NAME preburst_state_hashes
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/state_hashes_test.cmake")
 set_tests_properties(preburst_state_hashes PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_state_hashes: skipped, "
                      TIMEOUT 900)
-# Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from
-# the boot through all of it with tests/forest_fight_input.txt's presses, the same lines both times, and once each to
-# before the fight, to Pioneer 2 after it and to after the item pack: experience and meseta gained, a drop picked up
-# and Monomates used in between, then a weapon equipped, the Frame taken off and the mag fed, and the character saved
-# to the card (tests/forest_test.cmake).
+# Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from the
+# boot through all of it with tests/forest_fight_input.txt's presses, the first with --check-models, the same lines both
+# times, and once each to before the fight, to Pioneer 2 after it and to after the item pack: experience and meseta
+# gained, a drop picked up and Monomates used in between, then a weapon equipped, the Frame taken off and the mag fed,
+# and the character saved to the card (tests/forest_test.cmake).
 add_test(NAME preburst_forest
          COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16533 -DAFTER=16074
@@ -680,7 +683,17 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_ginja.cpp, preburst_ginja_*), and the game's 3D strips' (seam/strip.cpp) through draw_particle_strip,
 # draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), and GX's swaps
 # through the game's swap functions (preburst_strip_swap), each check in a process of its own; preburst_strip_hash runs
-# its check twice for the same frame hash (tests/strip_hash_test.cmake).
+# its check twice for the same frame hash (tests/strip_hash_test.cmake). The UV scrolls' values, each step the bytes the
+# console's own scroll_chunk_plist_uvs, StripBufferPair, scroll_ginja_mesh_uvs and UvScrollBuffer write, over many steps
+# and the 16 bits' wraps, and drawn as those bytes (tests/game_chunk.cpp and tests/game_ginja.cpp,
+# preburst_uv_scroll_offset, the three checks run by tests/uv_scroll_offset_test.cmake). The material colours' values,
+# each write the bytes the console's own set_guard_part_colors, apply_model_color and apply_flash_color store, and many
+# stores of 8, 16 and 32 bits, drawn as those bytes, the lists unwritten (tests/game_chunk.cpp,
+# preburst_chunk_material_writes). A texture wave's texels, each frame the console's bytes, and their write reaching the
+# draws (tests/game_ginja.cpp, preburst_texture_wave_dirty). A shape motion's morph, its weights at many frames the
+# console's own key search's and its draws the console's blend's bytes (tests/game_chunk.cpp,
+# preburst_shape_motion_morph). The models' check of --check-models on a bound model's bytes (tests/game_ginja.cpp,
+# preburst_model_check).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
 # preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
@@ -721,7 +734,7 @@ foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
-                       shape_blend shape_motion written_values swap code_tree)
+                       shape_blend shape_motion written_values material_writes swap code_tree)
     add_test(NAME preburst_chunk_${check} COMMAND preburst_game_test chunk_${check})
 endforeach()
 foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids_stable lights_fog radar_view
@@ -736,8 +749,13 @@ foreach(check IN ITEMS families two_stages swap ids_stable)
 endforeach()
 add_test(NAME preburst_distance_edges COMMAND preburst_game_test distance_edges)
 add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance_model_writes)
+add_test(NAME preburst_texture_wave_dirty COMMAND preburst_game_test texture_wave_dirty)
+add_test(NAME preburst_shape_motion_morph COMMAND preburst_game_test shape_motion_morph)
+add_test(NAME preburst_model_check COMMAND preburst_game_test model_check)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
+add_test(NAME preburst_uv_scroll_offset COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
+                                               -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/uv_scroll_offset_test.cmake")
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

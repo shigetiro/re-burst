@@ -152,18 +152,30 @@ const sl_ninja_binding* preburst_models_compile_host(const void* root, uint32_t 
 // The binding's owner for its draws' ids (sl_id_make): the same in every run for a root in the console's memory or
 // in a loaded image's data.
 uint64_t preburst_models_owner(const sl_ninja_binding* binding);
+// Where the model at model lies, for a log: the loaded file's relocator, name, hash and offset, the console's memory
+// and its offset, or the host's memory, into place, size bytes with its end. Any thread.
+void preburst_models_place(const void* model, char* place, size_t size);
+// The models' check (preburst_model_check, seam/model_check.cpp): a draw of the bound tree binding, of Ginja models
+// when ginja is not 0, hashes its models' bytes, on the game's thread; a seam's write to the model at model was
+// reported, which the model's next draw takes as its bytes; and a load or free over [start, start + size) forgets the
+// hashes in it, on any thread. Each does nothing with the check off.
+void preburst_model_check_draw(const sl_ninja_binding* binding, int32_t ginja);
+void preburst_model_check_written(const void* model);
+void preburst_model_check_forget(const void* start, uint64_t size);
 // Binds a model the caller compiled, under the unit hash `hash`, as a load's bind does: for the tests, whose trees no
 // relocator loads. 1, or 0 when the bind fails.
 int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninja_model* model,
                                   const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash);
 // The values the game wrote to the models of the binding's tree (preburst_models_plist_scrolled,
-// preburst_models_ginja_scrolled, preburst_models_ginja_slot), as a draw on the kit takes them: one entry a write of a
-// model, by the first node that draws it. They stay until the next call.
+// preburst_models_ginja_scrolled, preburst_models_ginja_slot, preburst_models_store8 and the rest), as a draw on the
+// kit takes them: one entry a write of a model, by the first node that draws it. They stay until the next call.
 typedef struct preburst_models_values {
     const sl_ninja_uv_offset* uv_offsets; // NULL for none
     uint32_t uv_offset_count;
     const sl_ninja_texture_write* texture_writes; // NULL for none
     uint32_t texture_write_count;
+    const sl_ninja_list_write* list_writes; // a chunk model's; NULL for none
+    uint32_t list_write_count;
 } preburst_models_values;
 // The values of the binding's tree into *out: 1, or 0 with *out empty when the game wrote none of its models, which a
 // tree learns without a search while no model is written. A search of the written models, a node, without the lock.

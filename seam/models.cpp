@@ -16,10 +16,13 @@
 // The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), or by the node
 // a walk of one node's subtree begins at, which the kit finds in the tree that holds it. What the game
 // writes to a bound model at run time is kept here as values, in place of the bytes (step 17g): the steps of a scroll
-// of its texture coordinates summed, and the wraps and the texture index set in a Ginja model's records
-// (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_ginja_slot). Each draw of a tree
+// of its texture coordinates summed, a scene's scroll buffer's offset from its copy, the wraps and the texture index
+// set in a Ginja model's records, and the bytes stored in a chunk model's polygon list, such as a material's colour
+// (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_buffer_collected,
+// preburst_models_buffer_offset, preburst_models_ginja_slot, preburst_models_store8 and the rest). Each draw of a tree
 // takes the values of its models (preburst_models_tree_values) and hands them to the kit, which moves the coordinates
-// by a texture transform and binds the texture written; a load or free over a model forgets its values. The
+// by a texture transform, binds the texture written and draws the bytes stored; a load or free over a model forgets
+// its values. The
 // proportions' blend is drawn the same way (preburst_models_shaped): each
 // walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
 // are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape). A
@@ -98,6 +101,7 @@ struct Compile {
     uint32_t root;
     uint32_t walk;
     bool tree;
+    bool ginja;
     uint32_t model;
     std::vector<std::pair<uint32_t, uint32_t>> nodes;
     std::vector<uint32_t> inner;
@@ -120,13 +124,15 @@ struct Unit {
     std::list<Unit*>::iterator idle_at;
 };
 
-// A block a relocator relocated: its bytes' hash and the unit read for it, NULL for a miss.
+// A block a relocator relocated: its bytes' hash and the unit read for it, NULL for a miss; and whether the polygon
+// lists of its chunk models are listed (State::lists).
 struct Block {
     uint32_t size;
     int32_t relocator;
     uint64_t hash;
     Unit* unit;
     char name[name_most];
+    bool listed;
 };
 
 struct Miss {
@@ -182,10 +188,11 @@ struct Written {
     struct Scroll {
         uint16_t texture;
         int16_t s, t;
+        bool unclamp = false; // a scroll_chunk_plist_uvs cleared the texture chunks' clamps
         bool operator==(const Scroll&) const = default;
     };
     // A chunk model's: scroll_chunk_plist_uvs's steps summed as the console's 16-bit coordinates sum them, for each
-    // texture index a scroll named.
+    // texture index a scroll named, or a StripBufferPair's copy plus its offset (preburst_models_strips_offset).
     std::vector<Scroll> scrolls;
     // A Ginja model's: scroll_ginja_mesh_uvs's steps summed the same way; the lists whose first record's wraps its
     // rewrite set to repeat, bit 0 the primary and bit 1 the secondary; and the lists whose first record's texture
@@ -195,7 +202,34 @@ struct Written {
     uint8_t repeats = 0;
     uint8_t slotted = 0;
     uint32_t slot = 0;
+    // A chunk model's: the bytes the game stored in its polygon list (preburst_models_store8 and the rest), by their
+    // offset from the list's start in the console's order, each the console's byte; a byte stored as the model's own
+    // is not kept.
+    std::map<uint32_t, uint8_t> bytes;
     bool operator==(const Written&) const = default;
+};
+
+// A polygon list of bound chunk models, in the host's order (sl_ninja_chunk_list_to_host): where it ends, past its end
+// chunk, and the models whose list it is.
+struct List {
+    uintptr_t end;
+    std::vector<uintptr_t> models;
+};
+
+// A Ginja model a UvScrollBuffer collected, with the steps its texture coordinates had summed at the collect: the
+// buffer's copy of them, from which each offset of the buffer sets them again (preburst_models_buffer_offset).
+struct BufferModel {
+    uintptr_t model;
+    int16_t s, t;
+};
+
+// A chunk model a StripBufferPair collected strips of, with the index of the texture they follow and the steps its
+// coordinates of that texture had summed at the collect: the pair's copy of them, from which each of its scrolls sets
+// them again (preburst_models_strips_offset).
+struct PairModel {
+    uintptr_t model;
+    uint16_t texture;
+    int16_t s, t;
 };
 
 // A model a drawing run of the draw distance wrote (preburst_models_keep), with its values before the run's first write
@@ -228,14 +262,27 @@ struct State {
     std::thread::id keeper;
     // The chunk models bound whose polygon list is at the key, found at the list's first scroll.
     std::map<uintptr_t, std::vector<uintptr_t>> plists;
+    // The Ginja models each UvScrollBuffer collected, by the buffer's address, each with its values at the collect
+    // (preburst_models_buffer_collected).
+    std::map<uintptr_t, std::vector<BufferModel>> buffers;
+    // The chunk models each StripBufferPair collected strips of, by the pair's address, each with its values at the
+    // collect (preburst_models_strips_collected), and the lists whose strips no uv offset moves, each logged once.
+    std::map<uintptr_t, std::vector<PairModel>> pairs;
+    std::set<uintptr_t> pair_logged;
     // The models preburst_models_bind_compiled and preburst_models_compile_host bound, which no block holds: the
     // tests' trees and the game's code's.
     std::set<uintptr_t> compiled;
     // The roots and walks preburst_models_compile_host tried, bound or not: each is tried once.
     std::set<std::pair<uintptr_t, uint32_t>> host_tried;
+    // The polygon lists of bound chunk models by their starts, found at a store into them: the lists of a block's
+    // models listed at the first store into the block (Block::listed), and those of `compiled` at a store into no
+    // block, each such model once (compiled_listed).
+    std::map<uintptr_t, List> lists;
+    std::set<uintptr_t> compiled_listed;
     // What preburst_models_tree_values gave last.
     std::vector<sl_ninja_uv_offset> uv_offsets;
     std::vector<sl_ninja_texture_write> texture_writes;
+    std::vector<sl_ninja_list_write> list_writes;
     std::map<uintptr_t, Shape> shapes; // the blended trees, by their roots
     std::atomic<uint64_t> shape_count{0};
     uint64_t shape_uses = 0;
@@ -343,6 +390,7 @@ void destroy_shape(Shape& shape) {
 // whose roots lie in it, and the shape motions' morphs whose motions or trees lie in it. Blocks never overlap one
 // another, as each load forgets those its bytes overlap before it is kept.
 void forget(State& s, uintptr_t start, uint64_t size) {
+    preburst_model_check_forget(reinterpret_cast<const void*>(start), size);
     auto it = s.blocks.lower_bound(start);
     if (it != s.blocks.begin()) {
         auto before = std::prev(it);
@@ -367,6 +415,13 @@ void forget(State& s, uintptr_t start, uint64_t size) {
     std::erase_if(s.kept, [&](const Kept& k) { return k.model >= start && k.model - start < size; });
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
     s.plists.erase(s.plists.lower_bound(start), s.plists.lower_bound(start + size));
+    // A buffer freed, or a model of one, is forgotten; a buffer made again at the address collects its models again.
+    s.buffers.erase(s.buffers.lower_bound(start), s.buffers.lower_bound(start + size));
+    for (auto& [buffer, models] : s.buffers)
+        std::erase_if(models, [&](const BufferModel& m) { return m.model >= start && m.model - start < size; });
+    s.pairs.erase(s.pairs.lower_bound(start), s.pairs.lower_bound(start + size));
+    for (auto& [pair, models] : s.pairs)
+        std::erase_if(models, [&](const PairModel& m) { return m.model >= start && m.model - start < size; });
     s.compiled.erase(s.compiled.lower_bound(start), s.compiled.lower_bound(start + size));
     for (auto shape = s.shapes.lower_bound(start); shape != s.shapes.end() && shape->first < start + size;) {
         destroy_shape(shape->second);
@@ -388,6 +443,13 @@ void forget(State& s, uintptr_t start, uint64_t size) {
         });
         motion = motion->second.empty() ? s.shape_motions.erase(motion) : std::next(motion);
     }
+    // A list in the range is gone; one of a model in the range lists that model no more.
+    s.lists.erase(s.lists.lower_bound(start), s.lists.lower_bound(start + size));
+    for (auto list = s.lists.begin(); list != s.lists.end();) {
+        std::erase_if(list->second.models, within);
+        list = list->second.models.empty() ? s.lists.erase(list) : std::next(list);
+    }
+    s.compiled_listed.erase(s.compiled_listed.lower_bound(start), s.compiled_listed.lower_bound(start + size));
 }
 
 // The morph of the shape motion at motion for the tree bound as base, from its rows, one a node of the base's without
@@ -600,6 +662,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
                         : c.walk == ModelWalk::model     ? SL_NINJA_COMPILE_MODEL
                                                          : 0u,
                         c.walk != ModelWalk::model,
+                        c.format == ModelFormat::ginja,
                         c.model,
                         {},
                         {}};
@@ -700,7 +763,7 @@ extern "C" void preburst_models_load(int32_t relocator, const void* data, uint32
     if (missed)
         ++counts.misses;
 
-    Block block{size, relocator, hash, unit, {}};
+    Block block{size, relocator, hash, unit, {}, false};
     copy_name(block.name, name);
     s.blocks.emplace(at, block);
     if (unit != nullptr) {
@@ -761,6 +824,28 @@ extern "C" void preburst_models_unbound(const void* model, int32_t ginja) {
     now.unbound.emplace(at, u);
 }
 
+extern "C" void preburst_models_place(const void* model, char* place, size_t size) {
+    if (place == nullptr || size == 0)
+        return;
+    State* s = state_now.load(std::memory_order_acquire);
+    const uintptr_t at = reinterpret_cast<uintptr_t>(model);
+    if (s != nullptr) {
+        const std::lock_guard<std::mutex> hold(s->lock);
+        auto it = s->blocks.upper_bound(at);
+        if (it != s->blocks.begin() && (--it)->first + it->second.size > at) {
+            std::snprintf(place, size, "%s %s %016" PRIx64 " +0x%" PRIx64, relocator_names[it->second.relocator],
+                          it->second.name[0] != '\0' ? it->second.name : "-", it->second.hash,
+                          static_cast<uint64_t>(at - it->first));
+            return;
+        }
+    }
+    if (preburst_heap_owns(model))
+        std::snprintf(place, size, "no relocated block, at 0x%08" PRIx64,
+                      static_cast<uint64_t>(at - reinterpret_cast<uintptr_t>(sl_dolphin_os_memory_base())));
+    else
+        std::snprintf(place, size, "no relocated block, in the host's memory");
+}
+
 namespace {
 
 // Logs a write to the model at model for the open drawing run (preburst_models_keep): the model's values before the
@@ -819,6 +904,179 @@ std::vector<uintptr_t> models_of_plist(const State& s, uintptr_t plist) {
     return models;
 }
 
+// The bytes of the polygon list at list in the host's order, at most room of them, up to and including its end chunk,
+// stepping as sl_ninja_chunk_list_size steps in the console's order; 0 for a list that runs past room, or has a chunk
+// of a type Ninja does not define or a material or volume chunk of a negative size.
+uint64_t host_list_size(uintptr_t list, uint64_t room) {
+    uint64_t at = 0;
+    for (;;) {
+        if (room < 2 || at > room - 2)
+            return 0;
+        uint16_t head = 0;
+        std::memcpy(&head, reinterpret_cast<const void*>(list + at), 2);
+        const uint32_t type = head & 0xFFu;
+        uint64_t bytes = 0;
+        if (type == 0xFFu)
+            return at + 2;
+        if (type <= 5)
+            bytes = 2;
+        else if (type == 8 || type == 9)
+            bytes = 4;
+        else if ((type >= 16 && type <= 31) || (type >= 56 && type <= 58) || (type >= 64 && type <= 75)) {
+            if (room < 4 || at > room - 4)
+                return 0;
+            uint16_t words = 0;
+            std::memcpy(&words, reinterpret_cast<const void*>(list + at + 2), 2);
+            if (type < 64 && static_cast<int16_t>(words) < 0)
+                return 0;
+            bytes = 4 + uint64_t{words} * 2;
+        } else
+            return 0;
+        if (bytes > room - at)
+            return 0;
+        at += bytes;
+    }
+}
+
+// The bound chunk models' polygon list that holds the byte at at, or the end of s.lists: found among the lists of the
+// chunk models bound in the block at lies in, listed at the first store into the block, or for a byte in no block among
+// those of `compiled` still bound, as models_of_plist finds a scrolled list's models. Under the lock.
+std::map<uintptr_t, List>::iterator list_at(State& s, uintptr_t at) {
+    const auto find = [&] {
+        auto it = s.lists.upper_bound(at);
+        if (it != s.lists.begin() && at < std::prev(it)->second.end)
+            return std::prev(it);
+        return s.lists.end();
+    };
+    auto found = find();
+    if (found != s.lists.end())
+        return found;
+    const auto add = [&](uintptr_t model, uintptr_t low, uintptr_t high) {
+        const uintptr_t list = reinterpret_cast<uintptr_t>(
+            preburst_chunk_model_polygon_list(reinterpret_cast<const void*>(model), high - model));
+        if (list < low || list >= high)
+            return false;
+        const uint64_t bytes = host_list_size(list, high - list);
+        if (bytes == 0)
+            return false;
+        List& l = s.lists[list];
+        l.end = list + bytes;
+        if (std::find(l.models.begin(), l.models.end(), model) == l.models.end())
+            l.models.push_back(model);
+        return true;
+    };
+    auto block = s.blocks.upper_bound(at);
+    if (block != s.blocks.begin() && std::prev(block)->first + std::prev(block)->second.size > at) {
+        Block& b = std::prev(block)->second;
+        const uintptr_t start = std::prev(block)->first;
+        if (b.listed || b.unit == nullptr)
+            return s.lists.end();
+        b.listed = true;
+        for (const Compile& c : b.unit->compiles)
+            if (!c.ginja)
+                for (const auto& [offset, index] : c.nodes)
+                    if (offset < b.size)
+                        add(start + offset, start, start + b.size);
+        return find();
+    }
+    // A model of no block is read only where its list may hold at, its list starting below at by less than a list
+    // can span: a model whose list is not yet set may point anywhere.
+    bool more = false;
+    const uintptr_t span = uintptr_t{1} << 24;
+    for (const uintptr_t model : s.compiled) {
+        if (s.compiled_listed.count(model) != 0 || sl_ninja_bindings_model_count(s.table, model) == 0)
+            continue;
+        const uintptr_t list = reinterpret_cast<uintptr_t>(
+            preburst_chunk_model_polygon_list(reinterpret_cast<const void*>(model), UINT64_MAX));
+        if (list == 0 || list > at || at - list >= span)
+            continue;
+        if (add(model, list, list + span)) {
+            s.compiled_listed.insert(model);
+            more = true;
+        }
+    }
+    return more ? find() : s.lists.end();
+}
+
+// The byte of the model at at, the console's byte of the list at that offset: the host's 16-bit word holds the even
+// offset's byte high and the odd one's low.
+uint8_t own_byte(uintptr_t at) {
+    uint16_t word = 0;
+    std::memcpy(&word, reinterpret_cast<const void*>(at & ~uintptr_t{1}), 2);
+    return static_cast<uint8_t>((at & 1u) == 0 ? word >> 8 : word & 0xFFu);
+}
+
+// A store of the console's bytes[0..n) at at, into a bound chunk model's polygon list: kept as each model's values.
+void store_bytes(const void* at, const uint8_t* bytes, uint32_t n) {
+    if (at == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(at);
+    const auto list = list_at(s, a);
+    if (list == s.lists.end() || n > list->second.end - a) {
+        ++s.counts.unresolved_list_bytes;
+        return;
+    }
+    ++s.counts.list_stores;
+    const uint32_t offset = static_cast<uint32_t>(a - list->first);
+    for (const uintptr_t model : list->second.models) {
+        const auto found = s.written.find(model);
+        bool changes = false;
+        for (uint32_t k = 0; k < n && !changes; ++k) {
+            uint8_t now = own_byte(a + k);
+            if (found != s.written.end()) {
+                const auto kept = found->second.bytes.find(offset + k);
+                if (kept != found->second.bytes.end())
+                    now = kept->second;
+            }
+            changes = now != bytes[k];
+        }
+        if (!changes)
+            continue;
+        Written& w = written_of(s, model);
+        for (uint32_t k = 0; k < n; ++k) {
+            if (bytes[k] == own_byte(a + k))
+                w.bytes.erase(offset + k);
+            else
+                w.bytes[offset + k] = bytes[k];
+        }
+        if (w == Written{}) {
+            s.written.erase(model);
+            s.written_count.store(s.written.size(), std::memory_order_relaxed);
+        }
+    }
+}
+
+// A load of the console's bytes at at into out[0..n): a bound chunk model's polygon list's as the game last stored
+// them, else the model's own.
+void load_bytes(const void* at, uint8_t* out, uint32_t n) {
+    std::memset(out, 0, n);
+    if (at == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(at);
+    for (uint32_t k = 0; k < n; ++k)
+        out[k] = own_byte(a + k);
+    const auto list = list_at(s, a);
+    if (list == s.lists.end() || n > list->second.end - a) {
+        ++s.counts.unresolved_list_bytes;
+        return;
+    }
+    const auto found = s.written.find(list->second.models.front());
+    if (found == s.written.end())
+        return;
+    const uint32_t offset = static_cast<uint32_t>(a - list->first);
+    for (uint32_t k = 0; k < n; ++k) {
+        const auto kept = found->second.bytes.find(offset + k);
+        if (kept != found->second.bytes.end())
+            out[k] = kept->second;
+    }
+}
+
 } // namespace
 
 extern "C" void preburst_models_plist_scrolled(const void* plist, int32_t ds, int32_t dt, uint32_t texture) {
@@ -846,6 +1104,7 @@ extern "C" void preburst_models_plist_scrolled(const void* plist, int32_t ds, in
             scroll = w.scrolls.insert(w.scrolls.end(), Written::Scroll{index, 0, 0});
         scroll->s = stepped(scroll->s, ds);
         scroll->t = stepped(scroll->t, dt);
+        scroll->unclamp = true;
     }
 }
 
@@ -871,6 +1130,240 @@ extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, ui
     Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
     w.slotted |= static_cast<uint8_t>(lists & 3u);
     w.slot = slot & 0x1FFFu;
+    preburst_model_check_written(model); // the game's write of the parameters follows, which no draw reads
+}
+
+extern "C" void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists, uint32_t arrays,
+                                                 int32_t first) {
+    if (buffer == nullptr || model == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    std::vector<BufferModel>& models = s.buffers[reinterpret_cast<uintptr_t>(buffer)];
+    // The constructor's first model with arrays begins the buffer's list: what a buffer freed at the address held is
+    // gone, and a model with no arrays before it moves nothing.
+    if (first != 0)
+        models.clear();
+    if ((lists & 3u) == 0 && arrays == 0)
+        return;
+    Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
+    w.repeats |= static_cast<uint8_t>(lists & 3u);
+    if (arrays != 0) {
+        models.push_back(BufferModel{reinterpret_cast<uintptr_t>(model), w.s, w.t});
+        ++s.counts.buffer_models;
+    }
+}
+
+extern "C" void preburst_models_buffer_offset(const void* buffer, int32_t ds, int32_t dt) {
+    if (buffer == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const auto found = s.buffers.find(reinterpret_cast<uintptr_t>(buffer));
+    if (found == s.buffers.end())
+        return;
+    ++s.counts.buffer_offsets;
+    for (const BufferModel& m : found->second) {
+        Written& w = written_of(s, m.model);
+        w.s = stepped(m.s, ds);
+        w.t = stepped(m.t, dt);
+        w.scrolled = true;
+    }
+}
+
+namespace {
+
+// Whether the strips collect_plist_strips_by_texture takes from the list at list, up to end, for texture with matched
+// set at its start, are those a uv offset of texture moves in it (the kit's strip_uv_moves after a type 8 chunk of
+// that index), and the walk takes taken of them as the console's. The console's walk: a chunk under type 8 is its
+// head alone, a texture chunk sets matched by its index, a material chunk is skipped by its size, and a strip chunk
+// is taken when matched and of type 0x41, its vertices read three shorts apiece. The kit's: each strip right after a
+// type 8 chunk of the index, of type 0x41 or 0x42 and no user words. A taken strip's chunk may end in padding, which
+// the console's walk reads as heads of chunks under type 8. nullptr when they are; else why not, and in heads the last
+// twelve chunk heads read up to where the walks part.
+const char* strips_unfollowed(uintptr_t list, uintptr_t end, uint32_t texture, bool matched, uint32_t taken,
+                              std::string& heads) {
+    const auto word = [&](uintptr_t at, uint16_t& out) {
+        if (at + 2 > end)
+            return false;
+        std::memcpy(&out, reinterpret_cast<const void*>(at), 2);
+        return true;
+    };
+    uint32_t took = 0;
+    bool after = false; // the chunk before was a type 8 texture chunk of the index
+    uintptr_t at = list;
+    for (;;) {
+        uint16_t head = 0;
+        if (!word(at, head))
+            return "a chunk past the list's end";
+        at += 2;
+        if (head == 0x00FFu)
+            return took == taken ? nullptr : "a count of strips not the console's";
+        const uint32_t type = head & 0xFFu;
+        char shown[8];
+        std::snprintf(shown, sizeof shown, " %04x", head);
+        heads += shown;
+        if (heads.size() > 12 * 5)
+            heads.erase(0, 5);
+        const bool follows = after;
+        after = false;
+        if (type < 8)
+            continue;
+        uint16_t next = 0;
+        if (!word(at, next))
+            return "a chunk past the list's end";
+        at += 2;
+        if (type < 16) {
+            matched = (next & 0x1FFFu) == texture;
+            after = type == 8 && matched;
+            continue;
+        }
+        const uintptr_t chunk_end = at + 2 * uintptr_t{next};
+        if (chunk_end > end)
+            return "a chunk past the list's end";
+        if (type < 64) {
+            at = chunk_end;
+            continue;
+        }
+        uint16_t info = 0;
+        if (!word(at, info))
+            return "a chunk past the list's end";
+        const bool takes = matched && type == 0x41;
+        const bool moves = follows && (type == 0x41 || type == 0x42) && (info >> 14) == 0;
+        if (takes && !follows)
+            return "a type 0x41 strip of the texture that follows no type 8 chunk of it";
+        if (takes && !moves)
+            return "a type 0x41 strip of the texture with user words";
+        if (moves && !takes)
+            return "a type 0x42 strip right after the texture, which the console does not take";
+        if (!takes) {
+            at = chunk_end;
+            continue;
+        }
+        ++took;
+        // The console's walk goes on after the last vertex: the strip must end there, as the kit reads it.
+        at += 2;
+        for (uint32_t i = 0, n = info & 0x3FFFu; i < n; ++i) {
+            uint16_t count = 0;
+            if (!word(at, count))
+                return "a strip past the list's end";
+            at += 2;
+            const int32_t len = static_cast<int16_t>(count) < 0 ? -static_cast<int32_t>(static_cast<int16_t>(count))
+                                                                : static_cast<int32_t>(count);
+            at += 6 * uintptr_t(len);
+        }
+        if (at > chunk_end)
+            return "a strip the console walks past its end";
+        // The chunk's padding after the last vertex, which the console's walk reads as heads alone and the kit skips.
+        for (; at < chunk_end; at += 2) {
+            uint16_t pad = 0;
+            if (!word(at, pad) || (pad & 0xFFu) >= 8)
+                return "a strip's padding the console reads as a chunk";
+        }
+    }
+}
+
+} // namespace
+
+extern "C" void preburst_models_strips_collected(const void* pair, const void* plist, uint32_t texture, int32_t matched,
+                                                 uint32_t taken, int32_t first) {
+    if (pair == nullptr || plist == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    std::vector<PairModel>& models = s.pairs[reinterpret_cast<uintptr_t>(pair)];
+    // The constructor's first list with strips begins the pair's list: what a pair freed at the address held is gone.
+    if (first != 0)
+        models.clear();
+    if (taken == 0)
+        return;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(plist);
+    const auto list = list_at(s, at);
+    if (list == s.lists.end() || list->first != at) {
+        ++s.counts.unresolved_writes;
+        return;
+    }
+    std::string heads;
+    const char* why = texture > 0x1FFFu ? "a texture past 0x1FFF"
+                                        : strips_unfollowed(at, list->second.end, texture, matched != 0, taken, heads);
+    if (why != nullptr) {
+        ++s.counts.pair_unfollowed;
+        if (s.pair_logged.insert(at).second)
+            SL_WARN("preburst.models",
+                    "a StripBufferPair collected %u strips of texture %u (matched %d at its start) from the polygon "
+                    "list at %p that a uv offset does not move as the pair's scrolls do: %s (heads%s); its strips draw "
+                    "unmoved",
+                    taken, texture, matched != 0, plist, why, heads.c_str());
+        return;
+    }
+    ++s.counts.pair_lists;
+    const uint16_t index = static_cast<uint16_t>(texture);
+    for (const uintptr_t model : list->second.models) {
+        PairModel m{model, index, 0, 0};
+        const auto w = s.written.find(model);
+        if (w != s.written.end())
+            for (const Written::Scroll& x : w->second.scrolls)
+                if (x.texture == index) {
+                    m.s = x.s;
+                    m.t = x.t;
+                }
+        models.push_back(m);
+    }
+}
+
+extern "C" void preburst_models_strips_offset(const void* pair, int32_t ds, int32_t dt) {
+    if (pair == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const auto found = s.pairs.find(reinterpret_cast<uintptr_t>(pair));
+    if (found == s.pairs.end() || found->second.empty())
+        return;
+    ++s.counts.pair_scrolls;
+    for (const PairModel& m : found->second) {
+        Written& w = written_of(s, m.model);
+        auto scroll = std::find_if(w.scrolls.begin(), w.scrolls.end(),
+                                   [&](const Written::Scroll& x) { return x.texture == m.texture; });
+        if (scroll == w.scrolls.end())
+            scroll = w.scrolls.insert(w.scrolls.end(), Written::Scroll{m.texture, 0, 0});
+        scroll->s = stepped(m.s, ds);
+        scroll->t = stepped(m.t, dt);
+    }
+}
+
+extern "C" void preburst_models_store8(const void* at, uint8_t value) { store_bytes(at, &value, 1); }
+
+extern "C" void preburst_models_store16(const void* at, uint16_t value) {
+    const uint8_t bytes[2] = {static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
+    store_bytes(at, bytes, 2);
+}
+
+extern "C" void preburst_models_store32(const void* at, uint32_t value) {
+    const uint8_t bytes[4] = {static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16),
+                              static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
+    store_bytes(at, bytes, 4);
+}
+
+extern "C" uint8_t preburst_models_load8(const void* at) {
+    uint8_t byte = 0;
+    load_bytes(at, &byte, 1);
+    return byte;
+}
+
+extern "C" uint16_t preburst_models_load16(const void* at) {
+    uint8_t bytes[2] = {};
+    load_bytes(at, bytes, 2);
+    return static_cast<uint16_t>(bytes[0] << 8 | bytes[1]);
+}
+
+extern "C" uint32_t preburst_models_load32(const void* at) {
+    uint8_t bytes[4] = {};
+    load_bytes(at, bytes, 4);
+    return uint32_t{bytes[0]} << 24 | uint32_t{bytes[1]} << 16 | uint32_t{bytes[2]} << 8 | bytes[3];
 }
 
 extern "C" void preburst_models_keep(void) {
@@ -944,12 +1437,14 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
         if (!any) {
             s->uv_offsets.clear();
             s->texture_writes.clear();
+            s->list_writes.clear();
             any = true;
         }
         const Written& w = found->second;
         const uint32_t node = binding->nodes[i].index;
         for (const Written::Scroll& x : w.scrolls)
-            s->uv_offsets.push_back(sl_ninja_uv_offset{node, x.texture, x.s, x.t, SL_NINJA_UV_UNCLAMP});
+            s->uv_offsets.push_back(
+                sl_ninja_uv_offset{node, x.texture, x.s, x.t, x.unclamp ? SL_NINJA_UV_UNCLAMP : 0u});
         if (w.scrolled)
             s->uv_offsets.push_back(sl_ninja_uv_offset{node, 0, w.s, w.t, 0});
         for (uint32_t list = 0; list < 2; ++list) {
@@ -959,6 +1454,15 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
                 s->texture_writes.push_back(sl_ninja_texture_write{
                     node, list << 16, flags, (flags & SL_NINJA_TEXTURE_WRITE_INDEX) != 0 ? w.slot : 0u});
         }
+        // The bytes stored, an entry for each run of up to 4 offsets.
+        for (auto byte = w.bytes.begin(); byte != w.bytes.end();) {
+            sl_ninja_list_write e{node, byte->first, {}, 0, {}};
+            for (; byte != w.bytes.end() && byte->first - e.offset < 4; ++byte) {
+                e.bytes[byte->first - e.offset] = byte->second;
+                e.mask = static_cast<uint8_t>(e.mask | 1u << (byte->first - e.offset));
+            }
+            s->list_writes.push_back(e);
+        }
     }
     if (!any)
         return 0;
@@ -966,6 +1470,8 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
     out->uv_offset_count = static_cast<uint32_t>(s->uv_offsets.size());
     out->texture_writes = s->texture_writes.empty() ? nullptr : s->texture_writes.data();
     out->texture_write_count = static_cast<uint32_t>(s->texture_writes.size());
+    out->list_writes = s->list_writes.empty() ? nullptr : s->list_writes.data();
+    out->list_write_count = static_cast<uint32_t>(s->list_writes.size());
     return 1;
 }
 
@@ -1009,6 +1515,7 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
         if (std::find(shape.blended.begin(), shape.blended.end(), model) == shape.blended.end())
             shape.blended.push_back(model);
         s.shaped_models.insert(model);
+        preburst_model_check_written(models[i]); // the vertices the game's blend wrote, which no draw reads
     }
 }
 
@@ -1281,8 +1788,12 @@ extern "C" void preburst_models_print(void) {
                 " entry_bytes %" PRIu64 " model_bytes %" PRIu64 " sections %" PRIu64 " vertices %" PRIu64 "\n",
                 c.bindings, c.units, c.idle, c.models, c.entry_bytes, c.model_bytes, c.sections, c.vertices);
     std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
-                " unresolved_writes %" PRIu64 "\n",
-                c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes);
+                " unresolved_writes %" PRIu64 " buffer_models %" PRIu64 " buffer_offsets %" PRIu64
+                " list_stores %" PRIu64 " unresolved_list_bytes %" PRIu64 " pair_lists %" PRIu64
+                " pair_unfollowed %" PRIu64 " pair_scrolls %" PRIu64 "\n",
+                c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes, c.buffer_models,
+                c.buffer_offsets, c.list_stores, c.unresolved_list_bytes, c.pair_lists, c.pair_unfollowed,
+                c.pair_scrolls);
     std::printf("preburst_models: held by class");
     for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
         std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),

@@ -3,16 +3,18 @@
 #   cmake -DNAME=<test> -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DSCRIPT=<episode<n>_input.txt>
 #         -DTICKS=<n> -DFLOOR=<episode>:<floor> -DAREA=<area> -P floor_test.cmake
 # Each run is preburst_city's (run_port.cmake), with SCRIPT's presses to the episode select and its entry, no press
-# after it, and --start-floor FLOOR and --models-report. Two runs end at TICKS. Each line must show the game's main loop
-# entering phases 1, 10, 5, 6 and 14 in that order, the last 14, the offline game, the sound and the screen's draws as
-# preburst_city's must, and its floor line the episode and floor of FLOOR, the area AREA (floor_map_registry's), the ask
-# and an arrival on the floor; its models' lines must show no entry that failed to read and no draw of a model no load
-# bound: unbound 0; and its kits' lines no draw the Ninja kit failed and no blend that could not be made, which is what
-# a model bound past the renderer's capacities gives (adapter/preburst_port.c, sl_render_desc): failures 0,
-# shape_failures 0 and shape_motion_failures 0, a shape motion whose tree's morph could not be made. The two runs' lines
-# must be the same, the last frame's hash included, and so must their view, player, floor and card lines. It prints
-# every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line the test's
-# SKIP_REGULAR_EXPRESSION matches and returns.
+# after it, and --start-floor FLOOR, --models-report and --check-models. Two runs end at TICKS. Each line must show the
+# game's main loop entering phases 1, 10, 5, 6 and 14 in that order, the last 14, the offline game, the sound and the
+# screen's draws as preburst_city's must, and its floor line the episode and floor of FLOOR, the area AREA
+# (floor_map_registry's), the ask and an arrival on the floor; its models' lines must show no entry that failed to read
+# and no draw of a model no load bound: unbound 0; its models' check no byte of a bound model changed without a seam's
+# report (seam/model_check.cpp): unreported 0; no write a seam took that its draw does not follow as the console's:
+# unresolved_writes 0, pair_unfollowed 0 and unfollowed_writes 0; and its kits' lines no draw the Ninja kit failed and
+# no blend that could not be made, which is what a model bound past the renderer's capacities gives
+# (adapter/preburst_port.c, sl_render_desc): failures 0, shape_failures 0 and shape_motion_failures 0, a shape motion
+# whose tree's morph could not be made. The two runs' lines must be the same, the last frame's hash included, and so
+# must their view, player, floor and card lines. It prints every line. When PACKAGE names no file, as before `./preburst
+# import` has written one, it prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
 foreach(variable IN ITEMS NAME PREBURST_PORT PACKAGE SCRIPT TICKS FLOOR AREA)
@@ -26,7 +28,7 @@ if(NOT EXISTS "${PACKAGE}")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/run_port.cmake")
-set(PREBURST_RUN_ARGS --start-floor "${FLOOR}" --models-report)
+set(PREBURST_RUN_ARGS --start-floor "${FLOOR}" --models-report --check-models)
 foreach(run IN ITEMS first second)
     preburst_run_headless(${NAME} "the ${run} run to ${FLOOR}" "${TICKS}" ${run} ${run}_card errors ${run}_output)
     foreach(kind IN ITEMS view player floor)
@@ -34,7 +36,7 @@ foreach(run IN ITEMS first second)
         message("${${run}_${kind}}")
     endforeach()
     message("${${run}_card}")
-    string(REGEX MATCHALL "preburst_models[_a-z]*: [^\n]*" models "${${run}_output}")
+    string(REGEX MATCHALL "preburst_models?[_a-z]*: [^\n]*" models "${${run}_output}")
     string(REPLACE ";" "\n" shown "${models}")
     message("${shown}")
 
@@ -62,6 +64,24 @@ foreach(run IN ITEMS first second)
         message(FATAL_ERROR "${NAME}: the run drew ${CMAKE_MATCH_1} times a model no load bound (the "
                             "preburst_models_unbound lines above)")
     endif()
+    if(NOT "${${run}_output}" MATCHES "preburst_model_check: draws [1-9][0-9]* [^\n]* unreported ([0-9]+) ")
+        message(FATAL_ERROR "${NAME}: the run checked no bound model's bytes:\n${${run}_output}")
+    endif()
+    if(NOT CMAKE_MATCH_1 EQUAL 0)
+        message(FATAL_ERROR "${NAME}: the run changed a bound model's bytes ${CMAKE_MATCH_1} times without a seam's "
+                            "report (the preburst_model_check_unreported lines above)")
+    endif()
+    foreach(write IN ITEMS "preburst_models: [^\n]* unresolved_writes ([0-9]+) "
+                           "preburst_models: [^\n]* pair_unfollowed ([0-9]+) "
+                           "preburst_chunk: calls [^\n]* unfollowed_writes ([0-9]+)")
+        if(NOT "${${run}_output}" MATCHES "${write}")
+            message(FATAL_ERROR "${NAME}: the run gave no line of ${write}:\n${${run}_output}")
+        endif()
+        if(NOT CMAKE_MATCH_1 EQUAL 0)
+            message(FATAL_ERROR "${NAME}: ${CMAKE_MATCH_1} of the game's writes into its models a seam took draw "
+                                "otherwise than the console's (${write}):\n${errors}")
+        endif()
+    endforeach()
     foreach(kit IN ITEMS "preburst_chunk: calls [0-9]+ failures ([0-9]+) " "preburst_ginja: [^\n]* failures ([0-9]+) "
                          "preburst_models: [^\n]* shape_failures ([0-9]+) "
                          "preburst_models: [^\n]* shape_motion_failures ([0-9]+) ")
