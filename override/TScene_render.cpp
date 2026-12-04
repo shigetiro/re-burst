@@ -15,7 +15,11 @@
 // in it, light it or cast a shadow into it (preburst_distance_near): a section (mode 0, and mode 2 where the camera
 // stands in no listed room and the game falls back to mode 0) or a room the camera's room lists, or a section that is
 // no room (mode 2, check_object_in_view_cone), within the radius; and a room's object, which
-// update_room_object_visibility hides behind the eye (is_in_view_depth) by its centre.
+// update_room_object_visibility hides behind the eye (is_in_view_depth) by its centre. What may show in the view
+// (preburst_distance_nearness 1) is drawn with what the cull keeps; what lies only within the reach, which may light
+// the view or cast a shadow into it, is drawn apart after it, marked unseen (preburst_distance_unseen), so that
+// sonarlib draws it only into the shadows and the lights: a section, or a room's object with its room's other objects
+// left out, where the area draws a room's objects by their marks.
 // No class fix exists for it below this function: the root's radius is the far value of every cull, read from the scene
 // file in each, and this is where the culls are chosen; scaling it here for the drawing is one hook for both modes, and
 // the marks the culls leave are where what they hid behind the eye is found again.
@@ -29,23 +33,59 @@ extern void *floor_bin_buffer;
 
 namespace {
 
-// Whether the drawing keeps a thing at `at` in the world the cull hid, by its sphere about the place the game's
-// current matrix (the camera's, as the culls take it) puts it in the eye's space.
-bool near_view(TScene *scene, const f32 *at, f32 radius) {
+// What keep_near kept for the reach alone, to draw apart: a section's flags, or a room's object's and its room. Past
+// unseen_max a thing is kept with what shows.
+struct UnseenPart {
+    SceneMaterialSection *room;
+    u32 *flags;
+};
+constexpr s32 unseen_max = 1024;
+UnseenPart unseen_parts[unseen_max];
+s32 unseen_count;
+
+// Keeps a thing the cull hid by its nearness (preburst_distance_nearness): what may show is marked for the draw, what
+// lies only within the reach listed to draw apart. Whether it was kept.
+bool keep_part(int nearness, SceneMaterialSection *room, u32 *flags) {
+    if (nearness == 2 && unseen_count < unseen_max) {
+        unseen_parts[unseen_count++] = {room, flags};
+    } else if (nearness != 0) {
+        *flags |= 0x10000;
+    }
+    return nearness != 0;
+}
+
+// How near the drawing finds a thing at `at` in the world the cull hid, by its sphere about the place the game's
+// current matrix (the camera's, as the culls take it) puts it in the eye's space (preburst_distance_nearness).
+int near_view(TScene *scene, const f32 *at, f32 radius) {
     Vec world = {at[0], at[1], at[2]};
     Vec view;
     matrix_mult_vec(NULL, &world, &view);
-    return preburst_distance_near(scene, &view.x, radius) != 0;
+    return preburst_distance_nearness(scene, &view.x, radius);
 }
 
-// A room's object update_room_object_visibility hid behind the eye, as is_node_visible finds it.
-bool near_node(TScene *scene, NJS_OBJECT *node) {
+// How near a room's object update_room_object_visibility hid behind the eye lies, as is_node_visible finds it.
+int near_node(TScene *scene, NJS_OBJECT *node) {
     if (node == NULL || node->model == NULL) {
-        return false;
+        return 0;
     }
     Vec view;
     matrix_mult_vec(NULL, (Vec *)node->pos, &view);
-    return view.z > 0.0f && preburst_distance_near(scene, &view.x, static_cast<SceneModel *>(node->model)->radius);
+    return view.z > 0.0f
+               ? preburst_distance_nearness(scene, &view.x, static_cast<SceneModel *>(node->model)->radius)
+               : 0;
+}
+
+// Whether the area draws a room's objects by their marks, as render_map_sections does: all but Pioneer 2's and the
+// lobby's, which draw every object of a room drawn.
+bool rooms_by_marks() {
+    switch (get_current_floor_area()) {
+    case AREA_PIONEER2_EP1:
+    case AREA_LOBBY:
+    case AREA_PIONEER2_EP2:
+        return false;
+    default:
+        return true;
+    }
 }
 
 // The rooms update_room_visibility_from_camera lists for the camera's room (its table's ids, `count` of them), or NULL
@@ -69,26 +109,27 @@ const s16 *listed_rooms(s32 *count) {
     return NULL;
 }
 
-// Marks for the drawing what the cull of `mode` (0 or 2) hid behind the eye within `far` across the ground that lies
-// near the view (preburst_distance_near).
+// Keeps for the drawing what the cull of `mode` (0 or 2) hid behind the eye within `far` across the ground that lies
+// near the view (preburst_distance_nearness): marks what may show, and lists what lies only within the reach
+// (unseen_parts). A room's objects only in a room drawn whose objects are drawn by their marks.
 void keep_near(TScene *scene, s32 mode, f32 far) {
+    unseen_count = 0;
     SceneMaterialSection *sec = scene_material_root->sections;
-    for (s32 i = 0; i < scene_material_root->count; i++, sec++) {
-        if (!(sec->flags & 0x80000)) {
+    const bool by_marks = rooms_by_marks();
+    for (s32 i = 0; i < scene_material_root->count && by_marks; i++, sec++) {
+        if ((sec->flags & (0x80000 | 0x10000)) != (0x80000 | 0x10000)) {
             continue;
         }
         SceneMaterialStatic *object = sec->objects;
         for (s32 k = 0; k < sec->count; k++, object++) {
-            if (object->node != NULL && !(object->flags & 0x10000) &&
-                near_node(scene, resolve_indirect_node_record(scene, object))) {
-                object->flags |= 0x10000;
+            if (object->node != NULL && !(object->flags & 0x10000)) {
+                keep_part(near_node(scene, resolve_indirect_node_record(scene, object)), sec, &object->flags);
             }
         }
         SceneMaterialAnimated *anim = sec->animated;
         for (s32 k = 0; k < sec->animatedCount; k++, anim++) {
-            if (anim->node != NULL && !(anim->flags & 0x10000) &&
-                near_node(scene, resolve_indirect_object_record(scene, anim))) {
-                anim->flags |= 0x10000;
+            if (anim->node != NULL && !(anim->flags & 0x10000)) {
+                keep_part(near_node(scene, resolve_indirect_object_record(scene, anim)), sec, &anim->flags);
             }
         }
     }
@@ -96,12 +137,10 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
     const s16 *ids = mode == 2 ? listed_rooms(&listed) : NULL;
     const auto keep = [&](SceneMaterialSection *section) {
         if (section == NULL || (section->flags & (0x10000 | 0x80000)) ||
-            xz_distance_squared(&section->position, &camera_ctrl_instance->pos) >= far * far ||
-            !near_view(scene, &section->position.x, section->radius)) {
+            xz_distance_squared(&section->position, &camera_ctrl_instance->pos) >= far * far) {
             return;
         }
-        section->flags |= 0x10000;
-        if (ids == NULL) {
+        if (keep_part(near_view(scene, &section->position.x, section->radius), NULL, &section->flags) && ids == NULL) {
             scene->visible_section_count++; // as cull_sections_within_map_radius counts what it marks
         }
     };
@@ -117,6 +156,41 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
             keep(sec);
         }
     }
+}
+
+// Draws what keep_near listed for the reach alone, unseen: only those sections, and of a room only those objects.
+void draw_unseen(TScene *scene) {
+    if (unseen_count == 0) {
+        return;
+    }
+    for (s32 i = 0; i < scene_material_root->count; i++) {
+        scene_material_root->sections[i].flags &= ~0x10000;
+    }
+    // A room's listed objects lie together: its objects drawn already are left out once.
+    SceneMaterialSection *cleared = NULL;
+    for (s32 j = 0; j < unseen_count; j++) {
+        SceneMaterialSection *room = unseen_parts[j].room;
+        if (room == NULL || room == cleared) {
+            continue;
+        }
+        for (s32 k = 0; k < room->count; k++) {
+            room->objects[k].flags &= ~0x10000;
+        }
+        for (s32 k = 0; k < room->animatedCount; k++) {
+            room->animated[k].flags &= ~0x10000;
+        }
+        cleared = room;
+    }
+    for (s32 j = 0; j < unseen_count; j++) {
+        *unseen_parts[j].flags |= 0x10000;
+        if (unseen_parts[j].room != NULL) {
+            unseen_parts[j].room->flags |= 0x10000;
+        }
+    }
+    preburst_distance_unseen(1);
+    scene->render_map_sections();
+    preburst_distance_unseen(0);
+    unseen_count = 0;
 }
 
 } // namespace
@@ -152,6 +226,9 @@ void TScene::render() {
                 keep_near(this, drawing, radius * factor);
             }
             render_map_sections();
+            if (reaches) {
+                draw_unseen(this);
+            }
             for (i = 0; i < scene_material_root->count; i++) {
                 scene_material_root->sections[i].flags &= ~0x10000;
             }

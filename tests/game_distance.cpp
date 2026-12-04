@@ -14,8 +14,8 @@
 // What the game hides beside or behind the view that may light it or cast a shadow into it (preburst_distance_near):
 // with a reach outside the view (preburst_distance_set_reach, as sonarlib's shadows and added lights give it), a probe
 // of radius 1 beside the game's 4:3 side or behind the eye within the reach is drawn once with the game's result kept,
-// and one farther is hidden; with no reach, at the game's 4:3, every one is hidden, and at 16:9 one straddling the
-// eye's plane is drawn (preburst_distance_near_view).
+// its draws unseen, in the frame's later pass too, and one farther is hidden; with no reach, at the game's 4:3, every
+// one is hidden, and at 16:9 one straddling the eye's plane is drawn, seen (preburst_distance_near_view).
 //
 // The values a drawing run writes to the models (seam/models.cpp, preburst_models_keep): three probes write a model
 // they share as the game's renders do, through the seam calls the port's overrides of scroll_ginja_mesh_uvs and
@@ -61,6 +61,7 @@ void check(bool ok, const char* what, int line) {
 enum class Test { visibility, detail, point };
 
 int drawn;   // the draws the drawing made: the tests' answers of a render whose draws are not muted
+int unseen;  // those of them recorded unseen (preburst_distance_marked)
 int renders; // the game's renders of the probes, muted or not
 Vec point;   // the point is_point_on_screen is asked for, outside every block
 
@@ -87,6 +88,7 @@ struct Probe : TObjBase {
             model_material_color.a += 1.0f;
         if (shown != 0 && !preburst_distance_muted()) {
             ++drawn;
+            unseen += preburst_distance_marked();
             ++*preburst_rand_state();
         }
     }
@@ -129,7 +131,10 @@ bool start() {
 alignas(32) unsigned char block[sizeof(Probe)];
 
 struct Result {
-    int drawn;   // the drawing's draws
+    int drawn;  // the drawing's draws
+    int unseen; // those recorded unseen
+    int again;  // the drawing's draws of the frame's later pass (render pass 1), and those unseen
+    int again_unseen;
     int renders; // the game's renders, muted or not
     s16 kept;    // the visibility the game keeps
     s16 later;   // the visibility the frame's later passes read
@@ -157,17 +162,31 @@ Result frame(Test test, float x, float widening, float z = -100.0f) {
     // The walk's render through the seam, at the widening asked.
     probe = ::new (static_cast<void*>(block)) Probe(test, x, z);
     drawn = 0;
+    unseen = 0;
     renders = 0;
     preburst_distance_frame();
     preburst_distance_set_widening(widening);
     preburst_distance_render(probe, 1, 1, render_probe);
     Result r{};
     r.drawn = drawn;
+    r.unseen = unseen;
     r.renders = renders;
     r.kept = probe->visibility;
     preburst_distance_drawn(probe, &probe->visibility, &r.later, sizeof r.later);
     r.same = std::memcmp(game, block, sizeof block) == 0 && *preburst_rand_state() == rand_game &&
              std::memcmp(&model_material_color, &color_game, sizeof color_game) == 0;
+    *preburst_rand_state() = rand_before;
+    model_material_color = color_before;
+
+    // The frame's later pass, which reads the visibility kept.
+    drawn = 0;
+    unseen = 0;
+    render_pass = 1;
+    preburst_distance_render(probe, 1, 1, render_probe);
+    render_pass = 0;
+    r.again = drawn;
+    r.again_unseen = unseen;
+    CHECK(preburst_distance_marked() == 0);
     *preburst_rand_state() = rand_before;
     model_material_color = color_before;
 
@@ -399,20 +418,22 @@ int preburst_check_distance_near_view() {
         float widening; // the display's
         float lights;   // the reach's light part, and its shadow part in radii
         float share;
-        bool kept; // whether the drawing keeps it
+        bool kept;   // whether the drawing keeps it
+        bool unseen; // and only for the reach, its draws unseen
     };
     static const Place places[] = {
-        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true},  // 42 outside the right side: within the lights' 50 and 1
-        {-130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true}, // and the left
-        {200.0f, -100.0f, 1.0f, 50.0f, 0.0f, false}, // 98 outside
-        {0.0f, 30.0f, 1.0f, 50.0f, 0.0f, true},      // 30 behind the eye
-        {0.0f, 80.0f, 1.0f, 50.0f, 0.0f, false},     // 80 behind
-        {0.0f, 30.0f, 1.0f, 0.0f, 30.0f, true},      // the shadows' 30 radii and 1
-        {0.0f, 40.0f, 1.0f, 0.0f, 30.0f, false},     // farther
-        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, false},  // no reach at 4:3: the game's
-        {0.0f, 0.5f, 1.0f, 0.0f, 0.0f, false},
-        {0.0f, 0.5f, wide, 0.0f, 0.0f, true}, // at 16:9 the sphere across the eye's plane
-        {0.0f, 2.0f, wide, 0.0f, 0.0f, false},
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true, true},   // 42 outside the right side: within the lights' 50 and 1
+        {-130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true, true},  // and the left
+        {200.0f, -100.0f, 1.0f, 50.0f, 0.0f, false, false}, // 98 outside
+        {0.0f, 30.0f, 1.0f, 50.0f, 0.0f, true, true},       // 30 behind the eye
+        {0.0f, 80.0f, 1.0f, 50.0f, 0.0f, false, false},     // 80 behind
+        {0.0f, 30.0f, 1.0f, 0.0f, 30.0f, true, true},       // the shadows' 30 radii and 1
+        {0.0f, 40.0f, 1.0f, 0.0f, 30.0f, false, false},     // farther
+        {0.0f, 0.5f, 1.0f, 50.0f, 0.0f, true, false},       // across the eye's plane: it may show
+        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, false, false},  // no reach at 4:3: the game's
+        {0.0f, 0.5f, 1.0f, 0.0f, 0.0f, false, false},
+        {0.0f, 0.5f, wide, 0.0f, 0.0f, true, false}, // at 16:9 the sphere across the eye's plane
+        {0.0f, 2.0f, wide, 0.0f, 0.0f, false, false},
     };
     for (Test test : {Test::visibility, Test::detail, Test::point}) {
         for (const Place& at : places) {
@@ -422,6 +443,9 @@ int preburst_check_distance_near_view() {
             CHECK(r.kept == 0);
             CHECK(r.drawn == (at.kept ? 1 : 0));
             CHECK(r.renders == (at.kept ? 2 : 1));
+            CHECK(r.unseen == (at.unseen ? 1 : 0));
+            CHECK(r.again == r.drawn);
+            CHECK(r.again_unseen == r.unseen);
             // Behind the eye is nearer than the near detail's depth; beside the view, 100 deep, past it.
             if (at.kept && test != Test::point)
                 CHECK(r.later == (test == Test::detail && at.z < 0.0f ? 2 : 1));

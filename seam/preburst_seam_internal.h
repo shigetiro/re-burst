@@ -244,6 +244,9 @@ void preburst_distance_set_widening(float widening);
 // on, the larger of `lights` and a thing's radius times `share`, in place of sonarlib's sl_render_get_reach; a
 // `lights` below 0 gives sonarlib's back. For the tests, whose null sink reaches nothing. The game's thread.
 void preburst_distance_set_reach(float lights, float share);
+// Whether the draw distance's seam records the draws from now on unseen (preburst_distance_near,
+// preburst_distance_unseen), with a frame open or not: for the tests. The game's thread.
+int preburst_distance_marked(void);
 
 // The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for light slot
 // n as the last load left it (preburst_light_load), becomes a light of the open frame, turned from the eye space the

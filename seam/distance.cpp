@@ -70,6 +70,7 @@ struct Containers {
     std::vector<unsigned char> drawn;                // the run's blocks' bytes as it left them, while its trial runs
     std::vector<std::pair<uintptr_t, size_t>> order; // hash_pools's blocks in address order
     std::vector<uint64_t> words;                     // and a block's words
+    std::vector<const void*> unseen;                 // the objects preburst_distance_near kept by the reach alone
 };
 
 Containers& made() {
@@ -79,6 +80,7 @@ Containers& made() {
         made->logged.reserve(64);
         made->saved.reserve(64 * 1024);
         made->blocks.reserve(4096);
+        made->unseen.reserve(64);
         return made;
     }();
     return *containers;
@@ -93,6 +95,7 @@ bool diverged;          // the open drawing run differs from the game's
 bool broken;            // the open drawing run took or freed a pool block
 bool broken_told;
 unsigned long saved_rand; // rand's state as the open drawing run began
+bool marked;              // the draws are recorded unseen (sl_frame_unseen) from now on
 // preburst_distance_set_reach's, for the tests; lights below 0: sonarlib's (sl_render_get_reach).
 float test_lights = -1.0f, test_share = 0.0f;
 std::vector<Logged>& logged = made().logged;
@@ -101,6 +104,9 @@ std::unordered_map<const void*, size_t>& blocks = made().blocks;
 std::unordered_map<const void*, size_t>& copies = made().copies;
 std::vector<unsigned char>& copy_bytes = made().copy_bytes;
 std::vector<unsigned char>& drawn = made().drawn;
+// This frame's objects preburst_distance_near kept for the reach alone: each of their drawing runs, in every pass of
+// the frame, records its draws unseen.
+std::vector<const void*>& unseen = made().unseen;
 
 // The logged block that holds `at`, or NULL.
 const Logged* logged_holding(const void* at) {
@@ -235,6 +241,20 @@ float reach_of(float radius) {
 // within the shadows' and the added lights' reach of the view.
 bool reaching() { return widening > 1.0f || lit; }
 
+// Records the draws from now on unseen or not (sl_frame_unseen) in the open frame, if any, where it changes; each
+// frame starts seen.
+void mark(bool to) {
+    if (to == marked)
+        return;
+    marked = to;
+    if (sl_frame* const frame = preburst_frame_open(); frame != nullptr)
+        sl_frame_unseen(frame, to ? 1 : 0);
+}
+
+bool listed_unseen(const void* object) {
+    return !unseen.empty() && std::find(unseen.begin(), unseen.end(), object) != unseen.end();
+}
+
 } // namespace
 
 void preburst_distance_frame(void) {
@@ -246,6 +266,8 @@ void preburst_distance_frame(void) {
     lit = reach_of(1.0f) > 0.0f;
     copies.clear();
     copy_bytes.clear();
+    unseen.clear();
+    marked = false;
 }
 
 void preburst_distance_block(const void* block, uintptr_t size) {
@@ -294,6 +316,11 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         logged.push_back({block, size, saved.size()});
         saved.insert(saved.end(), block, block + size);
     }
+    // An object kept for the reach alone earlier in the frame draws unseen in its later passes too; a call inside a
+    // call gives the outer one back its mark.
+    const bool outer = marked;
+    if (listed_unseen(block))
+        mark(true);
     // A block the drawing changed earlier in the frame is drawn from the drawing's bytes (a frame has none until its
     // first difference).
     const bool copied = from_copy(block, size);
@@ -301,8 +328,11 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     diverged = diverged || copied;
     if (run)
         fn(object);
-    if (!top)
+    if (!top) {
+        mark(outer);
         return;
+    }
+    mark(false);
     if (diverged && !broken) {
         // The models' values the run changed are tried: the run again from the game's bytes, its draws muted, tells the
         // writes made again, which come from state the put back undoes (preburst_models_keep).
@@ -384,15 +414,17 @@ int preburst_distance_on_screen(const void* member, float x, float left, float r
 
 int preburst_distance_reaches(const void* member) { return reaching() && drawing(member); }
 
-int preburst_distance_near(const void* member, const float view[3], float radius) {
+int preburst_distance_nearness(const void* member, const float view[3], float radius) {
     float p[4][4];
     if (!reaching() || !drawing(member) || !preburst_draw_held_projection(p))
         return 0;
     const float r = radius > 0.0f && std::isfinite(radius) ? radius : 0.0f;
     const float within = r + reach_of(r);
     // The planes of the display's sides, |clip x| <= widening * clip w, and of the eye, clip w >= 0, in the eye's
-    // space, each by its distance outside: the sphere is near while it lies within `within` of each.
+    // space, each by its distance outside: the sphere is near while it lies within `within` of each, and may show
+    // while it lies within its radius of each.
     const float wide = std::max(widening, 1.0f);
+    bool shows = true;
     for (int side = 0; side < 3; ++side) {
         float plane[4];
         for (int k = 0; k < 4; ++k)
@@ -401,9 +433,30 @@ int preburst_distance_near(const void* member, const float view[3], float radius
         const float outside = plane[0] * view[0] + plane[1] * view[1] + plane[2] * view[2] + plane[3];
         if (!(length > 0.0f) || !(outside <= within * length))
             return 0;
+        shows = shows && outside <= r * length;
     }
-    return 1;
+    return shows ? 1 : 2;
 }
+
+int preburst_distance_near(const void* member, const float view[3], float radius) {
+    const int near = preburst_distance_nearness(member, view, radius);
+    if (near == 0)
+        return 0;
+    // The object the test is for: the one whose bytes hold member, or the run's.
+    const Logged* const held = member != nullptr ? logged_holding(member) : nullptr;
+    const void* const object = held != nullptr ? held->block : logged.front().block;
+    const auto at = std::find(unseen.begin(), unseen.end(), object);
+    if (near == 2 && at == unseen.end()) {
+        const HostScope scope;
+        unseen.push_back(object);
+    } else if (near == 1 && at != unseen.end()) {
+        unseen.erase(at);
+    }
+    mark(near == 2);
+    return near;
+}
+
+void preburst_distance_unseen(int unseen_from_now) { mark(unseen_from_now != 0); }
 
 void preburst_distance_set_widening(float value) { widening = value; }
 
@@ -414,6 +467,8 @@ void preburst_distance_set_reach(float lights, float share) {
 }
 
 int preburst_distance_muted(void) { return muted > 0; }
+
+int preburst_distance_marked(void) { return marked ? 1 : 0; }
 
 void preburst_distance_drawn(const void* object, const void* member, void* out, uintptr_t size) {
     const auto copy = copies.empty() ? copies.end() : copies.find(object);
