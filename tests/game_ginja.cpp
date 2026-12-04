@@ -1424,8 +1424,8 @@ struct Steps {
         return static_cast<uint32_t>(x >> 33);
     }
     int32_t step(int32_t sign, bool extremes) {
-        static const int32_t edges[] = {1 << 30, -(1 << 30), 65536, -65536, 65535, 32768, -32768, 32767, 300, -1, 1, 0,
-                                        INT32_MAX, INT32_MIN};
+        static const int32_t edges[] = {1 << 30, -(1 << 30), 65536, -65536, 65535, 32768,     -32768,
+                                        32767,   300,        -1,    1,      0,     INT32_MAX, INT32_MIN};
         const uint32_t r = next() % 16;
         if (r == 0)
             return edges[next() % (extremes ? 14u : 12u)];
@@ -1484,8 +1484,8 @@ bool values_are_console(Tree& t, GinjaModel* const (&console)[2], bool& crossing
 }
 
 // Whether the tree's capture as its values draw it, a, and the capture of the console's bytes compiled, b, draw the
-// same triangles, textures and samplers, each vertex at the console's coordinates 0, or a whole 65536 of its 256ths from
-// them where its own 16-bit sum wrapped on the console and the draw's sum did not (sl_ninja_uv_offset): those
+// same triangles, textures and samplers, each vertex at the console's coordinates 0, or a whole 65536 of its 256ths
+// from them where its own 16-bit sum wrapped on the console and the draw's sum did not (sl_ninja_uv_offset): those
 // vertices are counted into wrapped. Destroys both.
 // x to the nearest whole number. (The game's libc headers make std's float functions its own.)
 long long whole(double x) { return static_cast<long long>(x < 0 ? x - 0.5 : x + 0.5); }
@@ -1493,8 +1493,7 @@ long long whole(double x) { return static_cast<long long>(x < 0 ? x - 0.5 : x + 
 bool same_but_wraps(sl_capture* a, sl_capture* b, uint32_t& wrapped) {
     sl_capture_tolerance tolerance{1e-5f, 1e-5f, 0, 0, SL_CAPTURE_IGNORE_TEXCOORDS};
     sl_capture_difference d{};
-    bool same =
-        a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
+    bool same = a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
     if (!same && a != nullptr && b != nullptr)
         std::printf("game_ginja.cpp: the captures differ at triangle %u vertex %u, field %d\n", d.triangle, d.vertex,
                     static_cast<int>(d.field));
@@ -1505,10 +1504,10 @@ bool same_but_wraps(sl_capture* a, sl_capture* b, uint32_t& wrapped) {
                 const double y = b->triangles[k].v[j].texcoord[0][c] * 256.0;
                 const long long ux = whole(x), uy = whole(y), off = ux - uy;
                 const double ex = x - static_cast<double>(ux), ey = y - static_cast<double>(uy);
-                if (ex > 1e-3 || ex < -1e-3 || ey > 1e-3 || ey < -1e-3 ||
-                    (off != 0 && off != 65536 && off != -65536)) {
-                    std::printf("game_ginja.cpp: triangle %u vertex %u's coordinate %d is %g 256ths, the console's %g\n",
-                                k, j, c, x, y);
+                if (ex > 1e-3 || ex < -1e-3 || ey > 1e-3 || ey < -1e-3 || (off != 0 && off != 65536 && off != -65536)) {
+                    std::printf(
+                        "game_ginja.cpp: triangle %u vertex %u's coordinate %d is %g 256ths, the console's %g\n", k, j,
+                        c, x, y);
                     same = false;
                 } else if (off != 0) {
                     ++wrapped;
