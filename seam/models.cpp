@@ -1180,8 +1180,11 @@ namespace {
 // that index), and the walk takes taken of them as the console's. The console's walk: a chunk under type 8 is its
 // head alone, a texture chunk sets matched by its index, a material chunk is skipped by its size, and a strip chunk
 // is taken when matched and of type 0x41, its vertices read three shorts apiece. The kit's: each strip right after a
-// type 8 chunk of the index, of type 0x41 or 0x42 and no user words.
-bool strips_followed(uintptr_t list, uintptr_t end, uint32_t texture, bool matched, uint32_t taken) {
+// type 8 chunk of the index, of type 0x41 or 0x42 and no user words. A taken strip's chunk may end in padding, which
+// the console's walk reads as heads of chunks under type 8. nullptr when they are; else why not, and in heads the last
+// twelve chunk heads read up to where the walks part.
+const char* strips_unfollowed(uintptr_t list, uintptr_t end, uint32_t texture, bool matched, uint32_t taken,
+                              std::string& heads) {
     const auto word = [&](uintptr_t at, uint16_t& out) {
         if (at + 2 > end)
             return false;
@@ -1194,18 +1197,23 @@ bool strips_followed(uintptr_t list, uintptr_t end, uint32_t texture, bool match
     for (;;) {
         uint16_t head = 0;
         if (!word(at, head))
-            return false;
+            return "a chunk past the list's end";
         at += 2;
         if (head == 0x00FFu)
-            return took == taken;
+            return took == taken ? nullptr : "a count of strips not the console's";
         const uint32_t type = head & 0xFFu;
+        char shown[8];
+        std::snprintf(shown, sizeof shown, " %04x", head);
+        heads += shown;
+        if (heads.size() > 12 * 5)
+            heads.erase(0, 5);
         const bool follows = after;
         after = false;
         if (type < 8)
             continue;
         uint16_t next = 0;
         if (!word(at, next))
-            return false;
+            return "a chunk past the list's end";
         at += 2;
         if (type < 16) {
             matched = (next & 0x1FFFu) == texture;
@@ -1214,18 +1222,22 @@ bool strips_followed(uintptr_t list, uintptr_t end, uint32_t texture, bool match
         }
         const uintptr_t chunk_end = at + 2 * uintptr_t{next};
         if (chunk_end > end)
-            return false;
+            return "a chunk past the list's end";
         if (type < 64) {
             at = chunk_end;
             continue;
         }
         uint16_t info = 0;
         if (!word(at, info))
-            return false;
+            return "a chunk past the list's end";
         const bool takes = matched && type == 0x41;
         const bool moves = follows && (type == 0x41 || type == 0x42) && (info >> 14) == 0;
-        if (takes != moves)
-            return false;
+        if (takes && !follows)
+            return "a type 0x41 strip of the texture that follows no type 8 chunk of it";
+        if (takes && !moves)
+            return "a type 0x41 strip of the texture with user words";
+        if (moves && !takes)
+            return "a type 0x42 strip right after the texture, which the console does not take";
         if (!takes) {
             at = chunk_end;
             continue;
@@ -1236,14 +1248,20 @@ bool strips_followed(uintptr_t list, uintptr_t end, uint32_t texture, bool match
         for (uint32_t i = 0, n = info & 0x3FFFu; i < n; ++i) {
             uint16_t count = 0;
             if (!word(at, count))
-                return false;
+                return "a strip past the list's end";
             at += 2;
             const int32_t len = static_cast<int16_t>(count) < 0 ? -static_cast<int32_t>(static_cast<int16_t>(count))
                                                                 : static_cast<int32_t>(count);
             at += 6 * uintptr_t(len);
         }
-        if (at != chunk_end)
-            return false;
+        if (at > chunk_end)
+            return "a strip the console walks past its end";
+        // The chunk's padding after the last vertex, which the console's walk reads as heads alone and the kit skips.
+        for (; at < chunk_end; at += 2) {
+            uint16_t pad = 0;
+            if (!word(at, pad) || (pad & 0xFFu) >= 8)
+                return "a strip's padding the console reads as a chunk";
+        }
     }
 }
 
@@ -1268,13 +1286,17 @@ extern "C" void preburst_models_strips_collected(const void* pair, const void* p
         ++s.counts.unresolved_writes;
         return;
     }
-    if (texture > 0x1FFFu || !strips_followed(at, list->second.end, texture, matched != 0, taken)) {
+    std::string heads;
+    const char* why = texture > 0x1FFFu ? "a texture past 0x1FFF"
+                                        : strips_unfollowed(at, list->second.end, texture, matched != 0, taken, heads);
+    if (why != nullptr) {
         ++s.counts.pair_unfollowed;
         if (s.pair_logged.insert(at).second)
             SL_WARN("preburst.models",
-                    "a StripBufferPair collected %u strips of texture %u from the polygon list at %p that a uv offset "
-                    "does not move as the pair's scrolls do: its strips draw unmoved",
-                    taken, texture, plist);
+                    "a StripBufferPair collected %u strips of texture %u (matched %d at its start) from the polygon "
+                    "list at %p that a uv offset does not move as the pair's scrolls do: %s (heads%s); its strips draw "
+                    "unmoved",
+                    taken, texture, matched != 0, plist, why, heads.c_str());
         return;
     }
     ++s.counts.pair_lists;

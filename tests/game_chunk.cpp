@@ -140,17 +140,20 @@ void strip(Image& im, uint32_t flags, std::initializer_list<int16_t> run) {
         im.u16(static_cast<uint16_t>(s));
 }
 // A texture chunk of texture 0 with the clamps of bits (0x2000 in s, 0x1000 in t), then a 0x41 strip chunk of one run:
-// each vertex its index and its coordinates in 256ths.
-void textured_strip(Image& im, uint32_t bits, std::initializer_list<std::array<int16_t, 3>> run) {
+// each vertex its index and its coordinates in 256ths; with pad, the chunk ends in a zero word past its last vertex,
+// as the game's models pad a strip chunk of an odd count of words.
+void textured_strip(Image& im, uint32_t bits, std::initializer_list<std::array<int16_t, 3>> run, bool pad = false) {
     im.u16(0x08u | bits);
     im.u16(0);
     im.u16(0x41u | 0x01u << 8);
-    im.u16(1u + 1u + 3u * static_cast<uint32_t>(run.size()));
+    im.u16(1u + 1u + 3u * static_cast<uint32_t>(run.size()) + (pad ? 1u : 0u));
     im.u16(1);
     im.u16(static_cast<uint16_t>(run.size()));
     for (const auto& v : run)
         for (int16_t s : v)
             im.u16(static_cast<uint16_t>(s));
+    if (pad)
+        im.u16(0);
 }
 void polygons_end(Image& im) {
     im.u16(0x00FF);
@@ -1960,12 +1963,12 @@ std::vector<uint8_t> console_bytes(const std::vector<s16>& host) {
 }
 
 // A list of two strips of texture 0, each after a texture chunk of it, the first clamped, with a plain strip between
-// them, which no scroll moves; the second strip's run of 3.
+// them, which no scroll moves; the second strip's run of 3, its chunk padded, which the console's walk reads past.
 std::vector<uint8_t> two_strip_list() {
     Image im;
     textured_strip(im, 0x3000u, {{0, 0, 0}, {1, 256, 0}, {2, 0, 256}, {3, 256, 256}});
     strip(im, 0x01, {0, 1, 2});
-    textured_strip(im, 0u, {{1, 512, 0}, {3, 512, 256}, {0, 256, 0}});
+    textured_strip(im, 0u, {{1, 512, 0}, {3, 512, 256}, {0, 256, 0}}, true);
     polygons_end(im);
     return im.b;
 }
