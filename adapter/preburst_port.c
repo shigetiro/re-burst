@@ -56,25 +56,26 @@
 //   frame over after its submit (seam/frame.c) and waits while the main thread presents it: once at alpha 1, or with
 //   --present-hz at each of the display's times at that rate in the frame's tick, at the clock's alpha. The run draws
 //   with the specialized shaders, as a player's window does, each made before the frame that first needs it is
-//   presented. --pipeline-list keeps the GPU sink's pipeline list in that host file (sonar/render.h, sl_render_desc's
-//   pipeline_cache): read at the start, whose pipelines are made before the game's thread starts, and written during
-//   the run and at its end, so a run started from the list the same run wrote makes no pipeline at a submit; without it
-//   the run keeps no list. --render-scale draws at that render scale, 1 to 16, else at 1x. At the limit, at the retrace
-//   on the game's thread, where no present runs, the measured run stops and its two lines come first:
-//   "preburst_measure: frames <F> ticks <T> game <median> <max> <total> prepare ... present ... gpu ... draws <D> calls
-//   <C> pipelines <P> buffers <B> textures <X> storage <S> pushes <U>", the frames timed, the ticks from the first's to
-//   the last's, each time's median, maximum and total in nanoseconds, then what the render module counted at the
-//   presents, which are all the measured ones (sl_render_stats); and "preburst_presents: <hz> count <n> held <h> late
-//   <l> dropped <d> backward <b> pairs <p> unexplained <u>", the display's rate, 0 without one, the presents, those
-//   held at alpha 1, the display times late, the frames dropped, the presents going backward, the frames with one
-//   before to blend from and the snaps only the library's checks found, then "<cause> <n>" for each snap cause in
-//   sl_snap_cause's order, at each such frame's first present (sl_measure_stats). The run's lines below follow, then
-//   "preburst_pipelines: made <m> warmed <w> specialized <s> specialized-warmed <x> lists <l> draws-specialized <d>
-//   draws-unspecialized <u>": the GPU sink's general pipelines made and those made from the list at the start, its
-//   specialized ones made and those the list named, the lists written, and the draws drawn by specialized pipelines and
-//   by the general shader while specialized shaders were on; with --render-scale, "preburst_resolution: draw-scale <s>
-//   changes <c> timed <t> over <o> target-ns <n> gpu-ns <g>" (sl_render_stats). The items' and the card's lines end it,
-//   as headless.
+//   presented. The first such frame prints "preburst_measure: start tick <t>" on stderr, for a tool that times the
+//   measured part by the host's clock (tests/measure.py). --pipeline-list keeps the GPU sink's pipeline list in that
+//   host file (sonar/render.h, sl_render_desc's pipeline_cache): read at the start, whose pipelines are made before the
+//   game's thread starts, and written during the run and at its end, so a run started from the list the same run wrote
+//   makes no pipeline at a submit; without it the run keeps no list. --render-scale draws at that render scale, 1 to
+//   16, else at 1x. At the limit, at the retrace on the game's thread, where no present runs, the measured run stops
+//   and its two lines come first: "preburst_measure: frames <F> ticks <T> game <median> <max> <total> prepare ...
+//   present ... gpu ... draws <D> calls <C> pipelines <P> buffers <B> textures <X> storage <S> pushes <U>", the frames
+//   timed, the ticks from the first's to the last's, each time's median, maximum and total in nanoseconds, then what
+//   the render module counted at the presents, which are all the measured ones (sl_render_stats); and
+//   "preburst_presents: <hz> count <n> held <h> late <l> dropped <d> backward <b> pairs <p> unexplained <u>", the
+//   display's rate, 0 without one, the presents, those held at alpha 1, the display times late, the frames dropped, the
+//   presents going backward, the frames with one before to blend from and the snaps only the library's checks found,
+//   then "<cause> <n>" for each snap cause in sl_snap_cause's order, at each such frame's first present
+//   (sl_measure_stats). The run's lines below follow, then "preburst_pipelines: made <m> warmed <w> specialized <s>
+//   specialized-warmed <x> lists <l> draws-specialized <d> draws-unspecialized <u>": the GPU sink's general pipelines
+//   made and those made from the list at the start, its specialized ones made and those the list named, the lists
+//   written, and the draws drawn by specialized pipelines and by the general shader while specialized shaders were on;
+//   with --render-scale, "preburst_resolution: draw-scale <s> changes <c> timed <t> over <o> target-ns <n> gpu-ns <g>"
+//   (sl_render_stats). The items' and the card's lines end it, as headless.
 // - --fps, in a window or with --measure: a line "fps <n> tick <t>" on stderr once a second of the host's clock, the
 //   frames a second since the line before and the ticks the runtime has begun: a window counts its presents, a
 //   measured run the frames handed to it. sonarlib's tools/gpu_timestamps reads them (docs/development.md, Measures).
@@ -431,8 +432,10 @@ static void measure_frame(void) {
     sl_result result;
     if (tick < measure_from)
         return;
-    if (measured++ == 0)
+    if (measured++ == 0) {
         measured_first = tick;
+        fprintf(stderr, "preburst_measure: start tick %" PRIu64 "\n", tick);
+    }
     measured_last = tick;
     result = sl_measure_frame();
     if (result != SL_OK)
