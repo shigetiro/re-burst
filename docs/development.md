@@ -18,6 +18,7 @@ Linux only:
 
 - `sanitize`, and `soak --sanitize` and `replay --sanitize`: the sanitizers' build links with ELF's flags.
 - `record-forest`, which plays under gdb.
+- `measure`, which reads `perf stat` and a Vulkan layer.
 - The picture tests, which need Mesa's lavapipe in `/usr/share/vulkan/icd.d`. Elsewhere they are skipped.
 
 ## Build options
@@ -112,6 +113,46 @@ None of these are part of `test` or the gate.
 - `./preburst record-forest` records `tests/forest_fight_input.txt` again, the presses `preburst_forest` replays
   through a fight. Run it when a change moves a frame or a position and the test's fixed presses miss. It needs gdb.
 
+## Measures
+
+A change that touches a frame is measured before and after, on the same host, idle. `./preburst measure` runs
+`tests/measure.py` over two scenes of the tests' presses: the town, `city_input.txt`'s walk in Pioneer 2 from tick
+7500 to 9000, and Forest 1, `forest_input.txt`'s, from tick 9400 to 10400. `--runs <n>` takes n rounds and prints each
+figure's median and its spread; a difference inside the spread is no difference. It is Linux only: it reads `perf stat`
+and sonarlib's `gpu_timestamps` layer.
+
+- `measure cpu [--cpus <list>]`: the player's headless run on the null sinks under `perf stat`, to the scene's start
+  and to its end. The difference is the scene's: instructions in user mode a tick, a hybrid CPU's two kinds summed, and
+  task-clock a tick. The run's `--models-report` counts give the kits' work a tick: draws, the chunk and Ginja calls,
+  sections and nodes, vertices posed on the CPU, draws of models no load bound and GX calls left. The counts are
+  deterministic; the instructions vary by a few tenths of a percent, the task-clock more. `--cpus` pins the runs.
+- `measure gpu [--scale <n>]`: the measured run on your GPU at 640x480 times n, from the scene's start. Each frame is
+  presented once with the GPU idle, so its time is the frame's alone. It gives the GPU's time a frame from the layer's
+  rows, and the measure line's medians a frame of the game's thread, the prepare and the present, which are the CPU's
+  side.
+- `measure window [--size <w>x<h>] [--limit <hz>] [--sets <file>] [--set <key>=<value>] [--pack <dir>]
+  [--pipelines <dir>]`: the forest's presses recorded headless, then replayed in a virtual window in real time, by
+  default at 2560x1440 with the 120 Hz limiter. `--sets` is a file of `key=value` lines, such as your settings; the
+  limit wins over it. `--pack` links a texture pack folder in as the run's `textures/GPOE8P`, and `--pipelines` copies
+  a folder's `pipelines.slpc` and `.slpd` into its cache, so the run starts warm like yours. For each scene it gives
+  the presents a second, the CPU's share of a core and instructions a tick, and the GPU's share and time a present.
+  It takes the replay's length, about six minutes a round.
+
+`./preburst measure` measures `build/`. `tests/measure.py` takes the tree, so `python3 tests/measure.py cpu build-pgo`
+measures the profile-guided build.
+
+The test `preburst_measure` checks the measured runs on lavapipe: a pipeline list written and read back, every draw
+specialized, the frames presented at 144 Hz and 360 Hz with nothing held or backward, and the same run line and state
+trace as the headless run.
+
+sonarlib's `gpu_timestamps.py` (in the build tree's `_deps/sonarlib-build/tools/gpu_timestamps/`) also takes the port
+directly. `scales -- build/preburst_port --package preburst.pkg --headless --ticks 9000 --input-script
+tests/city_input.txt --measure --measure-from 7500 --render-scale {scale}` runs it at render scales 1, 3 and 5, three
+times each, and counts every row of the run, the frames before `--measure-from` that still draw among them.
+`grid -- build/preburst_port --package preburst.pkg --replay <recording> --virtual --size {size} --user-dir {user}
+--fps --set sonar.video.frame_limit={cap} --set sonar.video.pacing={pacing}` runs a recording at three sizes and six
+caps: eighteen runs of its length, so keep the recording short.
+
 ## Play options
 
 `./preburst play` passes these to `preburst_port`. The comment at the top of `adapter/preburst_port.c` covers every
@@ -138,6 +179,8 @@ The rest are for the tests and for debugging.
   the port knowing as stale.
 - `--state-hashes <file>`: a hash per tick of the game's pools and `rand()`'s state, to compare two runs tick by tick,
   such as one with a setting on and one with it off. The host's pointers are left out; run both under `setarch -R`.
+  An item keeps its amount xor its own address (`TItemObject::set_amount`), so two runs whose heaps lie elsewhere,
+  such as one on the GPU and one headless, differ from the first item on.
 - `--state-trace <file>`: the game's state each tick as a table: the floor, the pad, `rand()`'s state, the player, the
   first entities and the story flags. sonarlib's `sl-capture trace` plays it into the original in Dolphin, so the two
   can be compared tick by tick.
@@ -150,6 +193,10 @@ The rest are for the tests and for debugging.
   updates pass, keeping the player alive. The run ends with a `preburst_fights:` line. `--fights-level <1-200>` sets
   the player's level first, `--fights-limit <updates>` replaces the 5,400, and `--fights-exit` goes on through the
   floor's exit warp to the next floor or an ending. Not with `--rooms`, `--record` or `--goldens`.
+- `--measure`, with `--headless --ticks <n>`: the same run on the GPU with no window, each frame from
+  `--measure-from <tick>` presented and timed, ending with `preburst_measure:`, `preburst_presents:` and
+  `preburst_pipelines:` lines. `--present-hz <hz>` presents at a display's rate, `--pipeline-list <file>` keeps the
+  pipeline list in that file, `--render-scale <n>` draws at that scale, and `--fps` prints the frames a second.
 - `--watchdog <seconds>`, with `--headless`: when no tick happens for that long, prints `preburst_watchdog:` and
   aborts on the game thread, so the crash report shows where it was.
 

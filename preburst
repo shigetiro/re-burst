@@ -52,6 +52,12 @@ usage: ./preburst <command> [arguments]
                                  fights, by the default compiler, by Clang (--clang) or on the build of `sanitize`
                                  (--sanitize), with a watchdog for hangs; lists what failed in each run and by class
                                  in soak.txt of the tree (tests/soak.py), the runs in its soak/
+  measure cpu|gpu|window [<option>...]
+                                 builds, then measures what the town's and Forest 1's frames cost the CPU and the GPU
+                                 (tests/measure.py; docs/development.md, Measures): cpu, headless under perf stat, the
+                                 instructions and task-clock a tick and the kit's counts; gpu, a measured run's time a
+                                 frame by the GPU's clock; window, a replay in a virtual window at --size and --limit
+                                 with --sets' settings, its presents, CPU and GPU; --runs <n> rounds of each
   record-forest                  builds, then plays preburst_forest's fight again under gdb, with no window, and
                                  writes its presses to tests/forest_fight_input.txt (tests/record_forest.py): for
                                  when a change moves a frame or a position and the test's fixed presses miss
@@ -449,8 +455,8 @@ def import_(arguments):
 
 
 def linux_only(command):
-    """Dies on a host other than Linux: the sanitizers' build links with ELF's flags, and record-forest plays under
-    gdb."""
+    """Dies on a host other than Linux: the sanitizers' build links with ELF's flags, record-forest plays under gdb,
+    and measure reads perf stat and sonarlib's gpu_timestamps layer."""
     if not sys.platform.startswith("linux"):
         die(f"{command} runs on Linux only (docs/development.md, Hosts)")
 
@@ -538,6 +544,22 @@ def main(arguments):
         tree.configure()
         tree.build("preburst_port")
         replace_with([sys.executable, TOP / "tests" / "soak.py", *arguments, tree.tree, tree.sonarlib_dir()])
+    elif command == "measure":
+        if arguments[:1] not in (["cpu"], ["gpu"], ["window"]):
+            die("measure takes cpu, gpu or window: ./preburst measure cpu|gpu|window [<option>...]")
+        linux_only("measure")
+        need_package()
+        # The paths it names are the caller's, as the run is from the top.
+        arguments = [str(caller_path(value)) if option in ("--sets", "--pack", "--pipelines") else value
+                     for option, value in zip(["", *arguments], arguments)]
+        tree = Build()
+        tree.configure()
+        tree.build("preburst_port")
+        layer = []
+        if arguments[0] != "cpu":
+            tree.build("sl_gpu_timestamps")
+            layer = [tree.tree / "_deps" / "sonarlib-build" / "tools" / "gpu_timestamps"]
+        replace_with([sys.executable, TOP / "tests" / "measure.py", *arguments, tree.tree, *layer])
     elif command == "record-forest":
         if arguments:
             die("record-forest takes no options")
