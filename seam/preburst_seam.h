@@ -34,6 +34,10 @@ void preburst_frame_wait(void);
 // (preburst_frame_count), and the whole 640 x 480 frame as what the display shows. The adapter's --goldens, after
 // sl_goldens_open and before the game's thread starts.
 void preburst_frame_goldens(void);
+// Calls `submitted` on the game's thread after each frame's submit from now on, after the goldens' capture: the
+// adapter's --measure hands the frame to sonarlib's measured run there (sonar/dev/measure.h). NULL calls nothing. The
+// adapter, before the game's thread starts.
+void preburst_frame_on_submit(void (*submitted)(void));
 // The frames submitted since the start. Any thread.
 uint64_t preburst_frame_count(void);
 

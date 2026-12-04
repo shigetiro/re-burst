@@ -6,7 +6,8 @@
 // color the game set; the scene's views (seam/view.c) and the screen's draws follow it. With the goldens on,
 // each submitted frame is handed to them with its keys: the main loop's phase, the frame's number and the game's tick,
 // actor_frame_tick, which the main loop adds one to after each update and which the original's memory holds as well,
-// so a scene Dolphin's run also finds keys on it (sonarlib's sl-capture dolphin --watch).
+// so a scene Dolphin's run also finds keys on it (sonarlib's sl-capture dolphin --watch). A measured run's frames are
+// handed to it after the submit (preburst_frame_on_submit).
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -23,6 +24,8 @@ static sl_frame* open_frame;
 // The frames submitted, read by any thread; whether the goldens take them.
 static _Atomic uint64_t submitted;
 static int goldens;
+// What is called after each submit (preburst_frame_on_submit), or NULL.
+static void (*on_submit)(void);
 // The game's tick (player/LocalClientId.cpp).
 extern int32_t actor_frame_tick;
 
@@ -77,6 +80,8 @@ void preburst_frame_end(void) {
             // A capture that fails stops the captures, and the adapter's serve reports it.
             (void)sl_goldens_frame(keys, 3, &shown);
         }
+        if (on_submit != NULL)
+            on_submit();
     }
     // The next frame's draws all see the settings this frame's end left, which a capture or a window's frame applies
     // as it begins (seam/distance.cpp): the game draws its scene before its render tick, so a read there was a frame
@@ -85,6 +90,8 @@ void preburst_frame_end(void) {
 }
 
 void preburst_frame_goldens(void) { goldens = 1; }
+
+void preburst_frame_on_submit(void (*submitted)(void)) { on_submit = submitted; }
 
 uint64_t preburst_frame_count(void) { return atomic_load(&submitted); }
 

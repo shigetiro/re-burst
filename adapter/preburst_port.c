@@ -2,11 +2,13 @@
 // preburst_port --package <file> --headless (--ticks <n> | --replay <recording> [--ticks <n>])
 //          [--input-script <script>] [--start-floor <episode>:<floor> [--rooms | --fights]]
 //          [--record <recording>] [--goldens <scenes> <dir> [--display <width>x<height> [--set <key>=<value>]...]]
+//          [--measure [--measure-from <tick>] [--present-hz <n>] [--pipeline-list <file>] [--render-scale <n>]
+//           [--fps]]
 //          [--check-texels] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //          [--watchdog <seconds>]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
-//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--check-texels] [--models-report]
-//          [--state-hashes <file>] [--state-trace <file>]
+//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--fps] [--check-texels]
+//          [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -49,6 +51,33 @@
 // - --display, with --goldens: the goldens' display, of that size in pixels, a virtual window the goldens make and
 //   bind to the video settings (sl_goldens_display), so the frames are those a player's window of that shape shows,
 //   with the columns a wider display adds. Each --set overrides a setting for the run; no settings file is read.
+// - --measure, headless, with --ticks: the same run, but on the GPU sink with no window, timing each frame the game
+//   submits from --measure-from's tick on, else from the first (sonar/dev/measure.h). The game's thread hands each such
+//   frame over after its submit (seam/frame.c) and waits while the main thread presents it: once at alpha 1, or with
+//   --present-hz at each of the display's times at that rate in the frame's tick, at the clock's alpha. The run draws
+//   with the specialized shaders, as a player's window does, each made before the frame that first needs it is
+//   presented. --pipeline-list keeps the GPU sink's pipeline list in that host file (sonar/render.h, sl_render_desc's
+//   pipeline_cache): read at the start, whose pipelines are made before the game's thread starts, and written during
+//   the run and at its end, so a run started from the list the same run wrote makes no pipeline at a submit; without it
+//   the run keeps no list. --render-scale draws at that render scale, 1 to 16, else at 1x. At the limit, at the retrace
+//   on the game's thread, where no present runs, the measured run stops and its two lines come first:
+//   "preburst_measure: frames <F> ticks <T> game <median> <max> <total> prepare ... present ... gpu ... draws <D> calls
+//   <C> pipelines <P> buffers <B> textures <X> storage <S> pushes <U>", the frames timed, the ticks from the first's to
+//   the last's, each time's median, maximum and total in nanoseconds, then what the render module counted at the
+//   presents, which are all the measured ones (sl_render_stats); and "preburst_presents: <hz> count <n> held <h> late
+//   <l> dropped <d> backward <b> pairs <p> unexplained <u>", the display's rate, 0 without one, the presents, those
+//   held at alpha 1, the display times late, the frames dropped, the presents going backward, the frames with one
+//   before to blend from and the snaps only the library's checks found, then "<cause> <n>" for each snap cause in
+//   sl_snap_cause's order, at each such frame's first present (sl_measure_stats). The run's lines below follow, then
+//   "preburst_pipelines: made <m> warmed <w> specialized <s> specialized-warmed <x> lists <l> draws-specialized <d>
+//   draws-unspecialized <u>": the GPU sink's general pipelines made and those made from the list at the start, its
+//   specialized ones made and those the list named, the lists written, and the draws drawn by specialized pipelines and
+//   by the general shader while specialized shaders were on; with --render-scale, "preburst_resolution: draw-scale <s>
+//   changes <c> timed <t> over <o> target-ns <n> gpu-ns <g>" (sl_render_stats). The items' and the card's lines end it,
+//   as headless.
+// - --fps, in a window or with --measure: a line "fps <n> tick <t>" on stderr once a second of the host's clock, the
+//   frames a second since the line before and the ticks the runtime has begun: a window counts its presents, a
+//   measured run the frames handed to it. sonarlib's tools/gpu_timestamps reads them (docs/development.md, Measures).
 // - --check-texels, in any run: each texture the game draws has its texels hashed again at each bind, and a bind whose
 //   texels changed without the seam hearing of it counts as stale (preburst_seam.h, preburst_texture_check).
 // - --models-report, in any run: after the lines below, the compiled models' counts, "preburst_models:" lines, with
@@ -170,8 +199,9 @@
 #include <sonar/audio.h>
 #include <sonar/dev/audio.h>
 #include <sonar/dev/goldens.h>
-#include <sonar/dev/state.h>
 #include <sonar/dev/input_script.h>
+#include <sonar/dev/measure.h>
+#include <sonar/dev/state.h>
 #include <sonar/fs.h>
 #include <sonar/hash.h>
 #include <sonar/input.h>
@@ -247,6 +277,15 @@ static const char* goldens_dir;  // and its directory
 static int display_given;        // --display: the goldens' display
 static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
+static int measure;                 // --measure
+static uint64_t measure_from;       // --measure-from: the tick the measured frames begin at; 0, the first
+static uint32_t present_hz;         // --present-hz: the measured run's display rate; 0, each frame presented once
+static const char* pipeline_list;   // --pipeline-list: the measured run's pipeline list, a host file
+static uint64_t render_scale;       // --render-scale: the measured run's render scale; 0, 1x
+static uint64_t measured;           // the frames handed to the measured run
+static uint64_t measured_first;     // the tick of the first
+static uint64_t measured_last;      // and of the latest
+static int fps_given;               // --fps
 static int check_texels;            // --check-texels
 static int models_report;           // --models-report
 static const char* state_hashes;    // --state-hashes
@@ -302,9 +341,11 @@ static int usage_error(void) {
           "                                  [--record <recording>] [--watchdog <seconds>]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
+          "                                  [--measure [--measure-from <tick>] [--present-hz <n>]\n"
+          "                                   [--pipeline-list <file>] [--render-scale <n>] [--fps]]\n"
           "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
-          "                                   [--set <key>=<value>]...]\n"
+          "                                   [--set <key>=<value>]... [--fps]]\n"
           "                                [--check-texels] [--models-report] [--state-hashes <file>]\n"
           "                                [--state-trace <file>]\n",
           stderr);
@@ -360,6 +401,97 @@ static _Noreturn void exit_run(int code) {
 static _Noreturn void end_run(int code) {
     (void)sl_render_save_pipelines();
     exit_run(code);
+}
+
+// --fps's line on stderr, "fps <n> tick <t>", once a second of the host's monotonic clock: the frames counted since the
+// line before over the time since it, and the ticks the runtime has begun. A window's loop gives its presents, and a
+// measured run, on the game's thread, the frames handed to it; a run has one or the other.
+static void fps_line(uint64_t frames) {
+    static int started;
+    static uint64_t at_ns;
+    static uint64_t at_frames;
+    const uint64_t now = sl_time_now_ns();
+    if (!started) {
+        started = 1;
+        at_ns = now;
+        at_frames = frames;
+    } else if (now - at_ns >= 1000000000u) {
+        fprintf(stderr, "fps %.1f tick %" PRIu64 "\n", (double)(frames - at_frames) * 1e9 / (double)(now - at_ns),
+                sl_tick_count());
+        at_ns = now;
+        at_frames = frames;
+    }
+}
+
+// --measure's hand-over, after each frame's submit on the game's thread (preburst_frame_on_submit): from
+// --measure-from's tick on, the frame is handed to the measured run, which returns once the main thread has presented
+// it.
+static void measure_frame(void) {
+    const uint64_t tick = sl_tick_count();
+    sl_result result;
+    if (tick < measure_from)
+        return;
+    if (measured++ == 0)
+        measured_first = tick;
+    measured_last = tick;
+    result = sl_measure_frame();
+    if (result != SL_OK)
+        exit_run(failed("sl_measure_frame", result));
+    if (fps_given)
+        fps_line(measured);
+}
+
+// The measure line (the file's head, --measure), at the run's end on the game's thread after sl_measure_stop.
+static void measure_report(void) {
+    static const char* const names[4] = {"game", "prepare", "present", "gpu"};
+    sl_measure_stats stats;
+    sl_render_stats render = {SL_SIZE(sl_render_stats)};
+    memset(&stats, 0, sizeof stats);
+    (void)sl_measure_get_stats(&stats);
+    (void)sl_render_get_stats(&render);
+    const sl_measure_time* times[4] = {&stats.game, &stats.prepare, &stats.present, &stats.gpu};
+    printf("preburst_measure: frames %" PRIu64 " ticks %" PRIu64, stats.frames, measured_last - measured_first);
+    for (int i = 0; i < 4; i++)
+        printf(" %s %" PRIu64 " %" PRIu64 " %" PRIu64, names[i], times[i]->median_ns, times[i]->max_ns,
+               times[i]->total_ns);
+    printf(" draws %" PRIu64 " calls %" PRIu64 " pipelines %" PRIu64 " buffers %" PRIu64 " textures %" PRIu64
+           " storage %" PRIu64 " pushes %" PRIu64 "\n",
+           render.draws, render.draw_calls, render.pipeline_binds, render.buffer_binds, render.texture_binds,
+           render.storage_binds, render.uniform_pushes);
+}
+
+// The presents line (the file's head, --measure), after the measure line.
+static void presents_report(void) {
+    static const char* const causes[SL_SNAP_CAUSE_COUNT] = {"none",     "unmatched", "explicit",  "forget",
+                                                            "cut",      "all",       "duplicate", "rotation",
+                                                            "distance", "gap",       "auto-cut"};
+    sl_measure_stats stats;
+    memset(&stats, 0, sizeof stats);
+    (void)sl_measure_get_stats(&stats);
+    printf("preburst_presents: %" PRIu32 " count %" PRIu64 " held %" PRIu64 " late %" PRIu64 " dropped %" PRIu64
+           " backward %" PRIu64 " pairs %" PRIu64 " unexplained %" PRIu64,
+           present_hz, stats.presents, stats.held, stats.late, stats.dropped, stats.backward, stats.pairs,
+           stats.unexplained);
+    for (int i = 0; i < SL_SNAP_CAUSE_COUNT; i++)
+        printf(" %s %" PRIu64, causes[i], stats.snaps[i]);
+    printf("\n");
+    fflush(stdout);
+}
+
+// The pipelines line and, with --render-scale, the resolution line (the file's head, --measure), after the run's lines.
+static void pipelines_report(void) {
+    sl_render_stats render = {SL_SIZE(sl_render_stats)};
+    (void)sl_render_get_stats(&render);
+    printf("preburst_pipelines: made %" PRIu32 " warmed %" PRIu32 " specialized %" PRIu32 " specialized-warmed %" PRIu32
+           " lists %" PRIu32 " draws-specialized %" PRIu64 " draws-unspecialized %" PRIu64 "\n",
+           render.pipelines, render.pipelines_warmed, render.pipelines_specialized, render.pipelines_specialized_warmed,
+           render.pipeline_lists_written, render.draws_specialized, render.draws_unspecialized);
+    if (render_scale != 0)
+        printf("preburst_resolution: draw-scale %" PRIu32 " changes %" PRIu64 " timed %" PRIu64 " over %" PRIu64
+               " target-ns %" PRIu64 " gpu-ns %" PRIu64 "\n",
+               render.draw_scale, render.draw_scale_changes, render.presents_timed, render.presents_over,
+               render.resolution_target_ns, render.gpu_present_ns);
+    fflush(stdout);
 }
 
 // A crash report's line, built without the C library's formatting, which a crash handler may not call: appends `text`,
@@ -818,6 +950,17 @@ static void finish_run(int code) {
     atomic_store(&run_ended, 1);
 }
 
+// With --measure, at the run's end on the game's thread, where no present runs (the thread waits in sl_measure_frame
+// for each frame's): stops the measured run, whose main thread then presents no more, and prints the measure and
+// presents lines.
+static void measure_end(void) {
+    if (!measure)
+        return;
+    sl_measure_stop();
+    measure_report();
+    presents_report();
+}
+
 // Whether --rooms's or --fights's pass has ended: its last stay is over, or the game took the player off the floor.
 static int rooms_ended(void) {
     if (rooms_pass) {
@@ -838,7 +981,8 @@ static int rooms_ended(void) {
 // has ended; a replay of a recording cut short that comes to its end says so first, since the recorded run stopped in
 // that tick. A recorded run first ends its recording, which takes until the next tick begins, then closes the file. The
 // run's lines follow, a recorded run's and a replay's with the saves' line, a headless run's with the items' and the
-// card's. With --goldens, the limit stops the captures instead, once, and the main thread ends the run (serve).
+// card's, and a measured run's begin with the measure and presents lines and add the pipelines line after the run's.
+// With --goldens, the limit stops the captures instead, once, and the main thread ends the run (serve).
 static void watch_run(void* user, uint64_t retrace) {
     static int stopped;
     const int closing = (ticks_given && sl_tick_count() >= tick_limit) || atomic_load(&close_asked) || rooms_ended();
@@ -855,6 +999,7 @@ static void watch_run(void* user, uint64_t retrace) {
             printf("preburst_replay: cut short after %" PRIu64
                    " ticks: the recorded run stopped there and this one did not\n",
                    replay_info.tick_count);
+        measure_end();
         code = report();
         code |= report_saves();
     } else if (record_file != NULL) {
@@ -887,8 +1032,11 @@ static void watch_run(void* user, uint64_t retrace) {
             }
             return;
         }
+        measure_end();
         code = report();
     }
+    if (measure)
+        pipelines_report();
     if (headless) {
         report_items();
         code |= report_card();
@@ -1308,6 +1456,7 @@ static int start_record(void) {
 // PREBURST_CLOSE_WAIT_NS, as one that hangs, the run ends here with 1; its recording holds it up to its last tick.
 // Returns the exit code.
 static int present(sl_window shown) {
+    uint64_t presents = 0;
     uint64_t last = 0;
     uint64_t closed_at = 0;
     int closing = 0;
@@ -1344,6 +1493,8 @@ static int present(sl_window shown) {
         (void)sl_ui_frame(&overlay);
         last = now;
         (void)sl_window_present(shown, alpha);
+        if (fps_given)
+            fps_line(++presents);
         if (!sl_ui_is_visible())
             save_settings();
     }
@@ -1376,6 +1527,23 @@ int main(int argc, char** argv) {
             if (!parse_size(argv[++i], &display_width, &display_height))
                 return usage_error();
             display_given = 1;
+        } else if (strcmp(argv[i], "--measure") == 0) {
+            measure = 1;
+        } else if (strcmp(argv[i], "--measure-from") == 0 && i + 1 < argc && measure_from == 0) {
+            if (!parse_ticks(argv[++i], &measure_from))
+                return usage_error();
+        } else if (strcmp(argv[i], "--present-hz") == 0 && i + 1 < argc && present_hz == 0) {
+            uint64_t hz = 0;
+            if (!parse_ticks(argv[++i], &hz) || hz > 1000)
+                return usage_error();
+            present_hz = (uint32_t)hz;
+        } else if (strcmp(argv[i], "--pipeline-list") == 0 && i + 1 < argc && pipeline_list == NULL) {
+            pipeline_list = argv[++i];
+        } else if (strcmp(argv[i], "--render-scale") == 0 && i + 1 < argc && render_scale == 0) {
+            if (!parse_ticks(argv[++i], &render_scale) || render_scale > 16)
+                return usage_error();
+        } else if (strcmp(argv[i], "--fps") == 0) {
+            fps_given = 1;
         } else if (strcmp(argv[i], "--check-texels") == 0) {
             check_texels = 1;
         } else if (strcmp(argv[i], "--state-hashes") == 0 && i + 1 < argc && state_hashes == NULL) {
@@ -1448,6 +1616,13 @@ int main(int argc, char** argv) {
         return usage_error(); // the watchdog is a headless run's, whose main thread waits for the game's
     if ((fights_level != 0 || fights_limit != 0 || fights_exit) && !fights_pass)
         return usage_error(); // a level, a limit and the way off are the fights' pass's
+    if (measure && (!headless || !ticks_given || measure_from >= tick_limit || goldens != NULL || record_path != NULL ||
+                    watchdog_seconds != 0))
+        return usage_error(); // headless to a limit past its first measured tick, its main thread the presents'
+    if ((measure_from != 0 || present_hz != 0 || pipeline_list != NULL || render_scale != 0) && !measure)
+        return usage_error(); // the tick, the rate, the list and the scale are a measured run's
+    if (fps_given && headless && !measure)
+        return usage_error(); // the fps line counts a window's presents or a measured run's frames
     deterministic = headless || record_path != NULL || replay_path != NULL;
 
     {
@@ -1525,15 +1700,18 @@ int main(int argc, char** argv) {
             return failed("sl_window_init", result);
     }
     {
-        // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window and with --goldens, and
-        // headless on the null sink. Headless, each frame is checked and hashed. The screen kit's draws go into frame
-        // meshes, a quad as 6 vertices of 24 bytes: the character maker's class text draws each of its 7 lines with 40
-        // faint copies as it fades in (TChCrTagInformationStr::render), and while one class's text fades out under the
-        // next's, the page draws 10,957 quads a frame, 1.58 MB. 4 MiB holds 29,127; core's default, 1 MiB, refuses
-        // them.
+        // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window, with --goldens and with
+        // --measure, and headless otherwise on the null sink. Headless, each frame is checked and hashed. The GPU
+        // sink's pipeline list is --pipeline-list's headless, where start_fs comes after, and none without it. The
+        // screen kit's draws go into frame meshes, a quad as 6 vertices of 24 bytes: the character maker's class text
+        // draws each of its 7 lines with 40 faint copies as it fades in (TChCrTagInformationStr::render), and while one
+        // class's text fades out under the next's, the page draws 10,957 quads a frame, 1.58 MB. 4 MiB holds 29,127;
+        // core's default, 1 MiB, refuses them.
         sl_render_desc desc = {SL_SIZE(sl_render_desc)};
-        desc.sink = headless && goldens == NULL ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
+        desc.sink = headless && goldens == NULL && !measure ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
+        desc.pipeline_cache = pipeline_list;
+        desc.render_scale = (uint32_t)render_scale; // 0: 1x
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
         // 4,500 ticks, and 12,000 on a random walk), with room for the floors that do not load yet and for four
@@ -1570,6 +1748,19 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_goldens_open", result);
         preburst_frame_goldens();
+    }
+    if (measure) {
+        // A median from every frame: at most one a tick. --present-hz's rate, {n, 1}, else {0, 0}: each frame
+        // presented once. It returns once the list's pipelines are made.
+        sl_measure_desc desc;
+        memset(&desc, 0, sizeof desc);
+        desc.max_frames = tick_limit < UINT32_MAX ? (uint32_t)tick_limit : UINT32_MAX;
+        desc.present_rate.num = present_hz;
+        desc.present_rate.den = present_hz != 0 ? 1u : 0u;
+        result = sl_measure_open(&desc);
+        if (result != SL_OK)
+            return failed("sl_measure_open", result);
+        preburst_frame_on_submit(measure_frame);
     }
     if (display_given) {
         // The goldens' display, whose bind registers the video settings: each --set, taken above, overrides one for
@@ -1760,6 +1951,12 @@ int main(int argc, char** argv) {
         }
         if (goldens != NULL)
             serve();
+        if (measure) {
+            // Presents each frame handed over until the game's thread stops the run at its limit (watch_run).
+            result = sl_measure_serve();
+            if (result != SL_OK)
+                exit_run(failed("sl_measure_serve", result));
+        }
         if (watchdog_seconds != 0)
             watch_ticks(); // never returns
         // "main" never returns: the limit, or a recording's end, ends the run (watch_run).
