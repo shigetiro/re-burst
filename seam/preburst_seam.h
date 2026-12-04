@@ -37,12 +37,44 @@ void preburst_frame_goldens(void);
 // The frames submitted since the start. Any thread.
 uint64_t preburst_frame_count(void);
 
+// --- The video and the system (seam/video.c) ----------------------------------------------------------------------
+
+// The SDK's render modes, each named by the GXRenderModeObj the game names: sonarlib's dolphin_sdk kit's
+// (sonar/kit/dolphin_sdk/render_mode.h), in its order.
+enum {
+    PREBURST_RENDER_MODE_NTSC_480_INT_DF,    // GXNtsc480IntDf
+    PREBURST_RENDER_MODE_NTSC_480_INT,       // GXNtsc480Int
+    PREBURST_RENDER_MODE_NTSC_480_PROG,      // GXNtsc480Prog
+    PREBURST_RENDER_MODE_MPAL_480_INT_DF,    // GXMpal480IntDf
+    PREBURST_RENDER_MODE_PAL_528_INT_DF,     // GXPal528IntDf
+    PREBURST_RENDER_MODE_EURGB60_480_INT_DF, // GXEurgb60Hz480IntDf
+    PREBURST_RENDER_MODES
+};
+// The render mode `id`, a PREBURST_RENDER_MODE_*, as the game's GXRenderModeObj holding the SDK's values, or NULL past
+// the last. It is the game's to write, as the SDK's modes are, and each id gives the same mode at every call. The
+// first call fills the modes, so a static initializer may make it; the game's thread after that.
+void* preburst_render_mode(uint32_t id);
+// GXAdjustForOverscan's: the game's GXRenderModeObj `in` adjusted for `hor` pixels of overscan on each side and `ver`
+// lines above and below, into `out`, which may be `in`.
+void preburst_adjust_for_overscan(const void* in, void* out, uint16_t hor, uint16_t ver);
+// GXGetTexBufferSize's: the bytes a texture of the GXTexFmt `format` takes in the console's memory, with max_lod
+// levels for a mipmap of 1. Any thread.
+uint32_t preburst_texture_buffer_size(uint16_t width, uint16_t height, uint32_t format, uint8_t mipmap,
+                                      uint8_t max_lod);
+// GXSetCopyClear's: the color and depth each frame clears to (seam/frame.c, seam/view.c), the depth's low 24 bits, all
+// the EFB keeps and the copy clear's register holds. The game's thread, as the next.
+void preburst_copy_clear_set(uint8_t r, uint8_t g, uint8_t b, uint8_t a, uint32_t depth);
+// The copy clear the game last set: RGBA, and the depth in the EFB's 24 bits. GXInit's dark gray, 64, 64, 64 and 255,
+// and the far depth, 0xFFFFFF, before the game sets it. Either pointer may be NULL.
+void preburst_copy_clear(uint8_t rgba[4], uint32_t* depth);
+// GXInit's reset of what the seams hold of GX's state: the copy clear (preburst_copy_clear), the channels' colors
+// (preburst_channels_init) and the fog (preburst_fog_init), with none of them counted. GXInit loads no light, so the
+// lights' slots keep what they hold. The draws' state (seam/screen.c) starts at GXInit's values, and the game calls
+// GXInit once, at boot, before it draws (init_gx_display). The game's thread.
+void preburst_system_init(void);
+
 // --- GX's state (seam/gx_stubs.c) ---------------------------------------------------------------------------------
 
-// The copy clear color and depth the game last set with GXSetCopyClear: RGBA, and the depth as the EFB's 24 bits.
-// GXInit's dark gray and 0xFFFFFF, the far depth, before the game sets them. Either pointer may be NULL. The game's
-// thread.
-void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
 // The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
 // that no seam draws on the kits yet (the chunk and Ginja draws left on the game's path, preburst_chunk_counts), and
 // the few 2D draws no override has moved to the screen's seam yet. The scene's view (seam/view.c) opens a core view
@@ -157,6 +189,8 @@ void preburst_channel_material(uint32_t channel, uint8_t r, uint8_t g, uint8_t b
 // The channels' colors, channel 0's then 1's, RGBA, the alpha the alpha channel's. GXInit's black ambient, with alpha
 // 0, and white material before the game sets them. Either pointer may be NULL.
 void preburst_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]);
+// GXInit's channel colors: black ambient, with alpha 0, and white material, on both channels. Nothing is counted.
+void preburst_channels_init(void);
 // The frame ends (seam/frame.c): each slot's values drawn with in it are counted, held or between.
 void preburst_lights_frame_end(void);
 // What the lights' seam counted since the start (the adapter's "preburst_lights:" line).

@@ -3,7 +3,7 @@
 // the frame's 640x480 so far into the shared capture texture (GXCopyTex), clearing it with the copy's clear color and
 // depth where asked. The copy goes to the view's seam (preburst_view_capture), which records it on the host's frame
 // before the scene's later draws, at the first draw that reads the texture or at once when it clears. GXSetCopyClear is
-// kept: the clear's color and depth are the stubs' (preburst_gx_copy_clear). Nothing retires it: it is the capture's
+// kept: the clear's color and depth are the video seam's (preburst_copy_clear). Nothing retires it: it is the capture's
 // seam.
 #include "preburst_seam.h"
 

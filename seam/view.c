@@ -231,7 +231,7 @@ void preburst_view_shadow_begin(const float light_view[3][4]) {
     // casters' scissor (1 to 254) leaves at its edges.
     uint8_t rgba[4];
     uint32_t depth;
-    preburst_gx_copy_clear(rgba, &depth);
+    preburst_copy_clear(rgba, &depth);
     sl_view_desc d = scene_view();
     d.viewport = (sl_viewport){0.0f, 0.0f, 256.0f, 256.0f, 0.0f, 1.0f};
     d.scissor = (sl_rect){0, 0, 256, 256};
@@ -258,7 +258,7 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         return;
     uint8_t rgba[4];
     uint32_t depth;
-    preburst_gx_copy_clear(rgba, &depth);
+    preburst_copy_clear(rgba, &depth);
     sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
     c.view = shadow_last;
     c.source = (sl_rect){0, 0, width, height};
@@ -287,7 +287,7 @@ static int record_capture(sl_view view, sl_texture target, uint32_t width, uint3
     if (clear) {
         uint8_t rgba[4];
         uint32_t depth;
-        preburst_gx_copy_clear(rgba, &depth);
+        preburst_copy_clear(rgba, &depth);
         c.flags = SL_COPY_FLAG_CLEAR_COLOR | SL_COPY_FLAG_CLEAR_DEPTH;
         // As the shadow pass's copy: the display never shows the EFB's alpha, so the frame stays opaque.
         c.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};

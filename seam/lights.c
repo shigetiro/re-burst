@@ -206,6 +206,13 @@ void preburst_channel_material(uint32_t channel, uint8_t r, uint8_t g, uint8_t b
     channel_color(store.material, channel, r, g, b, a);
 }
 
+void preburst_channels_init(void) {
+    for (uint32_t c = 0; c < 2; c++) {
+        store.ambient[c] = 0;
+        store.material[c] = 0xFFFFFFFFu;
+    }
+}
+
 void preburst_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]) {
     for (uint32_t c = 0; c < 2; c++) {
         for (uint32_t i = 0; i < 4; i++) {

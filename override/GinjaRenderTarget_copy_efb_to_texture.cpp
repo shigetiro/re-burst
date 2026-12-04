@@ -4,7 +4,7 @@
 // clear, colour and depth (GXSetZMode's update on), before the scene proper is drawn; its floors project the copy
 // (setup_projection_texture). The copy goes to the view's seam (preburst_view_capture) with its clear, which records
 // it at once and draws the 3D after it in a view of its own. GXSetCopyClear is kept: the clear's colour and depth are
-// the stubs' (preburst_gx_copy_clear). GXSetZMode stays the game's: the draws after it set their own depth through
+// the video seam's (preburst_copy_clear). GXSetZMode stays the game's: the draws after it set their own depth through
 // their seams. Nothing retires it: it is the floor reflection's seam.
 #include "preburst_seam.h"
 

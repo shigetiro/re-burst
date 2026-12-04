@@ -3,13 +3,11 @@
 // GX to a seam on sonarlib's kits. pre:burst never links a GX front end.
 //
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "preburst.gx".
-// - A getter gives back what its setter stored, as the SDK keeps it.
-// - The copy clear is kept for the frame's seam (seam/frame.c), which clears each frame to it.
+// - GXSetCopyClear hands the copy's clear to the video seam (seam/video.c), which the frame's seam clears each frame
+//   to.
 // - GXBegin's and GXCallDisplayList's calls are counted for the scene's view (seam/view.c), which opens a view at the
 //   first 3D draw after the view's state changed.
-// - Arithmetic the game's sizes read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan) is computed as the
-//   SDK computes it, written from its behavior, in the order of its operations.
-// - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
+// - GXNtsc480Int, the one render mode a unit still reads, holds the SDK's values.
 // - The lights, the channels' colors and the fog are the lights' seam's (seam/lights.c), which the game's light and fog
 //   functions call with no GX.
 //
@@ -33,186 +31,26 @@ static uint64_t calls;
             SL_WARN("preburst.gx", "%s does nothing: GX is a stub until the kits replace it", __func__);               \
     } while (0)
 
-// What the SDK keeps of the state its getters read.
-static struct {
-    u32 copy_height; // GXSetDispCopySrc's height as the register keeps it: (height - 1) & 0x3FF
-    GXTlutRegionCallback tlut_region;
-    GXColor copy_clear; // GXSetCopyClear's color and depth, which the frame's seam clears to (preburst_gx_copy_clear)
-    u32 copy_clear_z;
-    GXFifoObj fifo;
-} state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
 // GXBegin's and GXCallDisplayList's calls (preburst_gx_draws), relaxed: any thread may draw.
 static uint64_t draws;
 // The stub's caller, for the census of GX's state (preburst_gx_census_*).
 #define PREBURST_GX_CALLER __builtin_return_address(0)
 
-// --- The render modes ---------------------------------------------------------------------------------------------
+// --- The render mode ----------------------------------------------------------------------------------------------
 
+// GXNtsc480Int, which the movie's unit names in its data (MovieFramePack.cpp's movie_framebuffer_video_mode).
 #define PREBURST_GX_SAMPLES                                                                                            \
     {{6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}, {6, 6}}
-
-// clang-format off: the modes' fields line up across the modes.
-GXRenderModeObj GXNtsc480IntDf = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                  PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
+// clang-format off: the mode's fields as GXFrameBuf.c lists them.
 GXRenderModeObj GXNtsc480Int = {VI_TVMODE_NTSC_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
                                 PREBURST_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
-GXRenderModeObj GXNtsc480Prog = {VI_TVMODE_NTSC_PROG, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_SF, 0, 0,
-                                 PREBURST_GX_SAMPLES, {0, 0, 21, 22, 21, 0, 0}};
-GXRenderModeObj GXMpal480IntDf = {VI_TVMODE_MPAL_INT, 640, 480, 480, 40, 0, 640, 480, VI_XFBMODE_DF, 0, 0,
-                                  PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
-GXRenderModeObj GXPal528IntDf = {VI_TVMODE_PAL_INT, 640, 528, 528, 40, 23, 640, 528, VI_XFBMODE_DF, 0, 0,
-                                 PREBURST_GX_SAMPLES, {8, 8, 10, 12, 10, 8, 8}};
 // clang-format on
 
-// --- Arithmetic ---------------------------------------------------------------------------------------------------
+// --- State the seams read -----------------------------------------------------------------------------------------
 
-// A texture format's tile, as shifts of its width and height in texels: 8 x 8 for 4-bit texels, 8 x 4 for 8-bit, 4 x 4
-// for 16- and 32-bit. 0 and 0 for a format GX has not.
-static void tile_shift(u32 format, u32* x, u32* y) {
-    switch (format) {
-    case GX_TF_I4:
-    case GX_TF_C4:
-    case GX_TF_CMPR:
-    case GX_CTF_R4:
-    case GX_CTF_Z4:
-        *x = 3;
-        *y = 3;
-        break;
-    case GX_TF_I8:
-    case GX_TF_IA4:
-    case GX_TF_C8:
-    case GX_TF_Z8:
-    case GX_CTF_RA4:
-    case GX_TF_A8:
-    case GX_CTF_R8:
-    case GX_CTF_G8:
-    case GX_CTF_B8:
-    case GX_CTF_Z8M:
-    case GX_CTF_Z8L:
-        *x = 3;
-        *y = 2;
-        break;
-    case GX_TF_IA8:
-    case GX_TF_RGB565:
-    case GX_TF_RGB5A3:
-    case GX_TF_RGBA8:
-    case GX_TF_C14X2:
-    case GX_TF_Z16:
-    case GX_TF_Z24X8:
-    case GX_CTF_RA8:
-    case GX_CTF_RG8:
-    case GX_CTF_GB8:
-    case GX_CTF_Z16L:
-        *x = 2;
-        *y = 2;
-        break;
-    default:
-        *x = 0;
-        *y = 0;
-        break;
-    }
-}
-
-u32 GXGetTexBufferSize(u16 width, u16 height, u32 format, GXBool mipmap, u8 max_lod) {
-    u32 shift_x;
-    u32 shift_y;
-    tile_shift(format, &shift_x, &shift_y);
-    // A tile is 32 bytes; RGBA8's and Z24X8's take two, their halves in two passes.
-    const u32 tile_bytes = format == GX_TF_RGBA8 || format == GX_TF_Z24X8 ? 64 : 32;
-    if (mipmap != 1) {
-        return ((width + (1u << shift_x) - 1) >> shift_x) * ((height + (1u << shift_y) - 1) >> shift_y) * tile_bytes;
-    }
-    u32 size = 0;
-    for (u32 level = 0; level < max_lod; level++) {
-        size += tile_bytes * (((width + (1u << shift_x) - 1) >> shift_x) * ((height + (1u << shift_y) - 1) >> shift_y));
-        if (width == 1 && height == 1)
-            break;
-        width = width > 1 ? width >> 1 : 1;
-        height = height > 1 ? height >> 1 : 1;
-    }
-    return size;
-}
-
-// The lines a display copy of `height` lines writes at the scale `scale` (256 / the vertical scale, 9 bits), at most
-// 1024.
-static u32 copy_lines(u32 height, u32 scale) {
-    u32 lines = (height - 1) * 0x100 / scale + 1;
-    if (scale > 128 && scale < 256) {
-        u32 odd = scale;
-        while ((odd & 1) == 0)
-            odd >>= 1;
-        if (height % odd == 0)
-            lines++;
-    }
-    return lines > 1024 ? 1024 : lines;
-}
-
-f32 GXGetYScaleFactor(u16 efbHeight, u16 xfbHeight) {
-    // The scale that writes xfbHeight lines: the largest of those whose copy writes no more, then on up to the first
-    // that writes all of them, the one before it returned.
-    u32 target = xfbHeight;
-    f32 scale = (f32)xfbHeight / (f32)efbHeight;
-    u32 lines = copy_lines(efbHeight, (u32)(256.0f / scale) & 0x1FF);
-    while (lines > xfbHeight) {
-        target--;
-        scale = (f32)target / (f32)efbHeight;
-        lines = copy_lines(efbHeight, (u32)(256.0f / scale) & 0x1FF);
-    }
-    f32 result = scale;
-    while (lines < xfbHeight) {
-        result = scale;
-        target++;
-        scale = (f32)target / (f32)efbHeight;
-        lines = copy_lines(efbHeight, (u32)(256.0f / scale) & 0x1FF);
-    }
-    return result;
-}
-
-void GXAdjustForOverscan(GXRenderModeObj* rmin, GXRenderModeObj* rmout, u16 hor, u16 ver) {
-    const u16 hor2 = (u16)(hor * 2);
-    const u16 ver2 = (u16)(ver * 2);
-    if (rmin != rmout)
-        *rmout = *rmin;
-    rmout->fbWidth = (u16)(rmin->fbWidth - hor2);
-    rmout->efbHeight = (u16)(rmin->efbHeight - (u32)ver2 * rmin->efbHeight / rmin->xfbHeight);
-    // A single-field frame buffer on an interlaced mode has half the lines.
-    if (rmin->xFBmode == VI_XFBMODE_SF && (rmin->viTVmode & 2) != 2)
-        rmout->xfbHeight = (u16)(rmin->xfbHeight - ver);
-    else
-        rmout->xfbHeight = (u16)(rmin->xfbHeight - ver2);
-    rmout->viWidth = (u16)(rmin->viWidth - hor2);
-    rmout->viHeight = (u16)(rmin->viHeight - ver2);
-    rmout->viXOrigin = (u16)(rmin->viXOrigin + hor);
-    rmout->viYOrigin = (u16)(rmin->viYOrigin + ver);
-}
-
-// --- State the getters read ---------------------------------------------------------------------------------------
-
-GXFifoObj* GXInit(void* base, u32 size) {
-    (void)base;
-    (void)size;
-    PREBURST_GX_STUB();
-    // The SDK's GXInit sets the copy clear to a dark gray and the far depth, and the fog.
-    GXSetCopyClear((GXColor){64, 64, 64, 255}, 0xFFFFFF);
-    preburst_fog_init();
-    return &state.fifo;
-}
-
-// The frame's seam reads it (seam/frame.c), so it is not a stub: each frame clears to it.
+// The units that still set the copy's clear hand it to the video seam (seam/video.c).
 void GXSetCopyClear(GXColor clear_clr, u32 clear_z) {
-    state.copy_clear = clear_clr;
-    state.copy_clear_z = clear_z & 0xFFFFFF;
-}
-
-void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth) {
-    if (rgba != NULL) {
-        rgba[0] = state.copy_clear.r;
-        rgba[1] = state.copy_clear.g;
-        rgba[2] = state.copy_clear.b;
-        rgba[3] = state.copy_clear.a;
-    }
-    if (depth != NULL)
-        *depth = state.copy_clear_z;
+    preburst_copy_clear_set(clear_clr.r, clear_clr.g, clear_clr.b, clear_clr.a, clear_z);
 }
 
 uint64_t preburst_gx_draws(void) { return __atomic_load_n(&draws, __ATOMIC_RELAXED); }
@@ -247,26 +85,6 @@ void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
     preburst_gx_census_viewport((const float[6]){left, top, wd, ht, nearz, farz}, PREBURST_GX_CALLER);
 }
 
-void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
-    (void)left;
-    (void)top;
-    (void)wd;
-    PREBURST_GX_STUB();
-    state.copy_height = (u32)(ht - 1) & 0x3FF;
-}
-
-u32 GXSetDispCopyYScale(f32 vscale) {
-    PREBURST_GX_STUB();
-    return copy_lines(state.copy_height + 1, (u32)(256.0f / vscale) & 0x1FF);
-}
-
-GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
-    PREBURST_GX_STUB();
-    const GXTlutRegionCallback before = state.tlut_region;
-    state.tlut_region = f;
-    return before;
-}
-
 // The frame ends (seam/frame.c).
 void preburst_gx_frame_end(void) { preburst_gx_census_frame_end(); }
 
@@ -284,15 +102,10 @@ void GXCallDisplayList(void* list, u32 nbytes) {
     (void)__atomic_fetch_add(&draws, 1, __ATOMIC_RELAXED);
 }
 void GXClearVtxDesc(void) { PREBURST_GX_STUB(); }
-void GXCopyDisp(void* dest, GXBool clear) {
-    (void)dest, (void)clear;
-    PREBURST_GX_STUB();
-}
 void GXCopyTex(void* dest, GXBool clear) {
     (void)dest, (void)clear;
     PREBURST_GX_STUB();
 }
-void GXDrawDone(void) { PREBURST_GX_STUB(); }
 void GXInitTexObj(GXTexObj* obj, void* image_ptr, u16 width, u16 height, GXTexFmt format, GXTexWrapMode wrap_s,
                   GXTexWrapMode wrap_t, u8 mipmap) {
     (void)obj, (void)image_ptr, (void)width, (void)height, (void)format, (void)wrap_s, (void)wrap_t, (void)mipmap;
@@ -312,10 +125,6 @@ void GXInitTexObjLOD(GXTexObj* obj, GXTexFilter min_filt, GXTexFilter mag_filt, 
 }
 void GXInitTlutObj(GXTlutObj* tlut_obj, void* lut, GXTlutFmt fmt, u16 n_entries) {
     (void)tlut_obj, (void)lut, (void)fmt, (void)n_entries;
-    PREBURST_GX_STUB();
-}
-void GXInitTlutRegion(GXTlutRegion* region, u32 tmem_addr, GXTlutSize tlut_size) {
-    (void)region, (void)tmem_addr, (void)tlut_size;
     PREBURST_GX_STUB();
 }
 void GXLoadNrmMtxImm(f32 mtx[3][4], u32 id) {
@@ -364,14 +173,6 @@ void GXSetChanCtrl(GXChannelID chan, GXBool enable, GXColorSrc amb_src, GXColorS
     (void)chan, (void)enable, (void)amb_src, (void)mat_src, (void)light_mask, (void)diff_fn, (void)attn_fn;
     PREBURST_GX_STUB();
 }
-void GXSetColorUpdate(GXBool update_enable) {
-    PREBURST_GX_STUB();
-    preburst_gx_census_color_update(update_enable, PREBURST_GX_CALLER);
-}
-void GXSetCopyFilter(GXBool aa, const u8 sample_pattern[12][2], GXBool vf, const u8 vfilter[7]) {
-    (void)aa, (void)sample_pattern, (void)vf, (void)vfilter;
-    PREBURST_GX_STUB();
-}
 void GXSetCullMode(GXCullMode mode) {
     PREBURST_GX_STUB();
     preburst_gx_census_cull(mode, PREBURST_GX_CALLER);
@@ -379,10 +180,6 @@ void GXSetCullMode(GXCullMode mode) {
 void GXSetCurrentMtx(u32 id) {
     PREBURST_GX_STUB();
     preburst_gx_census_current(id, PREBURST_GX_CALLER);
-}
-void GXSetDispCopyDst(u16 wd, u16 ht) {
-    (void)wd, (void)ht;
-    PREBURST_GX_STUB();
 }
 void GXSetIndTexCoordScale(GXIndTexStageID ind_state, GXIndTexScale scale_s, GXIndTexScale scale_t) {
     (void)ind_state, (void)scale_s, (void)scale_t;
@@ -414,10 +211,6 @@ void GXSetNumTevStages(u8 nStages) {
 }
 void GXSetNumTexGens(u8 nTexGens) {
     (void)nTexGens;
-    PREBURST_GX_STUB();
-}
-void GXSetPixelFmt(GXPixelFmt pix_fmt, GXZFmt16 z_fmt) {
-    (void)pix_fmt, (void)z_fmt;
     PREBURST_GX_STUB();
 }
 void GXSetScissor(u32 left, u32 top, u32 wd, u32 ht) {

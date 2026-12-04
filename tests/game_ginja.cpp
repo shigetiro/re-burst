@@ -1084,7 +1084,7 @@ int preburst_check_ginja_radar_view() {
         angles[i] = SinCosPair{(float)sin(a), (float)cos(a)}; // the console's, as the game's units take them
     }
     sin_cos_table = angles;
-    active_gx_render_mode = &GXNtsc480IntDf;
+    active_gx_render_mode = static_cast<GXRenderModeObj*>(preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF));
     scene();
     Tree t;
     if (build(t, {{0x17, {0, 0, 0}, {1, 1, 1}, -1, Body::plain}}, 0x17F0002)) {
