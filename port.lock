@@ -939,6 +939,45 @@
       "unit": "psov3/pso/system/movie/TMovie"
     },
     {
+      "address": ".text:0x8015A2B8",
+      "begin": 1270,
+      "blob": "1990be83fbc0f067a3dbec0e3d3c614dd93fd63a",
+      "end": 2100,
+      "file": "override/TOCapsuleAncient01_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/ruins/TOCapsuleAncient01.cpp",
+      "symbol": "render__18TOCapsuleAncient01Fv",
+      "text_sha256": "9f7b9e9120cbbeb92970edc55d718e2f3abe1a131fdcb429d16615bbe5f6a164",
+      "unit": "psov3/pso/object/ruins/TOCapsuleAncient01"
+    },
+    {
+      "address": ".text:0x802AF370",
+      "begin": 1890,
+      "blob": "11fea8f62d8cfc810e96de57441ae4e4e043b804",
+      "end": 2957,
+      "file": "override/TOCapsuleLabo_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/lab/TOCapsuleLabo.cpp",
+      "symbol": "render__13TOCapsuleLaboFv",
+      "text_sha256": "e5339bb6af4a42a74daaebef1c7b55b9323deb5c4efeaac1aca3bd505a73968d",
+      "unit": "psov3/pso/object/lab/TOCapsuleLabo"
+    },
+    {
+      "address": ".text:0x80169E30",
+      "begin": 4587,
+      "blob": "27fe332b14d7750e9229a590d059ca75216e0361",
+      "end": 5198,
+      "file": "override/TOQuestTalkBase_render.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/quest/TOQuestTalkBase.cpp",
+      "symbol": "render__15TOQuestTalkBaseFv",
+      "text_sha256": "dac3ee20beb61bf7d47be6b252d05eb0934d2191a5bef575aa247bb855cf6e7c",
+      "unit": "psov3/pso/quest/TOQuestTalkBase"
+    },
+    {
       "address": ".text:0x801A212C",
       "begin": 3483,
       "blob": "8f981adeb04dcec6c5c6580f09ec83301159044f",

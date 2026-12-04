@@ -664,6 +664,14 @@ The seams the adapter's run reaches, through overrides:
     from the player (`TEF_LensFlare::is_player_out_of_range`; a range of zero stays hidden). Each open-codes its
     test with helpers and a camera that the near hides and the geometry share, so no callee carries the far limit:
     each hook is one condition on `preburst_distance_within`;
+  - the talk objects' test of a player within 70 across the ground on their floor
+    (`TOQuestTalkBase::update_active_state`, activation 1, in the object's state 0), whose `active` the update keeps
+    to offer the talk and the renders read to draw the lit model: the Rico capsules' turning cone
+    (`TOCapsuleAncient01::render`), the lab capsules' light (`TOCapsuleLabo::render`) and the talk objects' model in
+    motion (`TOQuestTalkBase::render`). The test is the update's, which decides the talk, so each render asks
+    `preburst_distance_talk_active` (`seam/player.cpp`) for `active` instead: for the drawing it answers the test out
+    to 70 times the factor, so at `far_plane` every capsule drawn shows its cone, which the update turns every tick
+    whether it shows or not, while the game keeps its `active` and its talk;
   - the map's sections and listed rooms farther than the scene root's radius, which cull modes 0 and 2 hide
     (`cull_sections_within_map_radius`, `update_room_visibility_from_camera` with `check_object_in_view_cone`), in
     `TScene::render`, where the cull is chosen: the drawing culls with the radius times the factor, draws, and culls
@@ -734,7 +742,17 @@ The seams the adapter's run reaches, through overrides:
   (`spawn_decorations_in_range`, `TObjParticle::run_task`, `TParticleCtrl::run_task`), which decide what updates, not
   only what draws. Parts a parent draws itself, the near hides (the
   sunbeams' within 40 of the camera, `TObjMapObject::is_in_view_depth`) and the tombstones' labels, shown by the
-  nearest tombstone within 40 to 50 of the player, keep the game's distance.
+  nearest tombstone within 40 to 50 of the player, keep the game's distance. So do the rest of the renders' tests a
+  census of the game's renders found (d1203): the rain's streaks, 300 from the camera (`TObjRain::draw_streaks`), the
+  near hides of the doors, the map objects and the sunbeams, and the tests of a player's distance that are the game's
+  play, not its drawing: a jellyfish's vanish as a player comes near (`TOKurage`), the doors' and fences' opening, the
+  lobby's ball (`TObjGoGoBall`) and a speech bubble's tail (`TWindowFukidasi::draw_tail`). The game's shadow pass keeps
+  its range too: its walk (`TMainTask::render_shadows`, through `render_shadows_for_each_node`, not the seam) draws the
+  casters, the NPCs and most enemies among them (`TObjEnemy::render_shadows`), into its map of the ground around the
+  shadow light above the camera, and their renders test `is_in_shadow_range` there (the distance across the ground
+  and the caster's radius within about 92 of the light), the reach of the map itself, which a caster farther away
+  would miss. The floor reflection, drawn from that walk (`TFloorReflection::render_shadows`), draws its layers
+  through `render_nodes`, and so through the seam.
 - **MusyX's groups**, `seam/musyx.c`. The game's push of a sound group (`SoundControlState::update_sound_bank_load`)
   hands MusyX its project, pool and sample directory converted to the host's order by `kits/musyx`, and its pop
   (`SoundControlState::pop_sound_groups`) frees those copies.
@@ -837,7 +855,7 @@ kind; by cause they are:
 | 6 | Uses of a name through a declaration that disagrees with its definition and changes a value on the host: the Moja's calls of `select_enemy_destination`, `copy_position_if_valid` and `enemy_pursue_point`, declared to take an address and defined to take a `Vec` by value (5), and the read of `is_trap_stock_empty`'s result as a word, defined as a `bool` (1). GCC's LTO link finds them (Declarations that disagree) | Each when pso-decomp declares the name as it defines it |
 | 1 | A call through a cast of a function's name to another function type that changes a value on the host: `TWindowSubMag::create_action_menu` reads `is_mag_full`'s `bool` as an `s32`, whose upper bits are what the call before left, so the Clang build grayed the mag's feed entry and the GCC build, which inlines the callee, did not. No link finds these (Declarations that disagree) | A rule of sonarlib's rewrite passes that makes such a call by the function's own type, or pso-decomp calling `is_mag_full(item)` by its own type |
 | 4 | One-offs: an inline key function, MSL's lone `%`, the sound banks' console offsets, and Olga Flow's empty warp, whose strip draw rotates a constant table's colors in place, a write the host's read-only data would fault on (`draw_empty_warp_overlay`) | Some when pso-decomp changes the function; the rest never |
-| 16 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`), `TEF_LensFlare::is_player_out_of_range` and the map's cull radius in `TScene::render`, and the tests of the screen's edges in the first three, the classes' own view tests and `TObjDoor::is_visible`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
+| 19 `enhancement` | The draw distance (The draw distance above): the tests of a distance in `TObjBase::update_object_view_visibility`, `classify_actor_view_detail`, `is_point_on_screen`, `TDeadSpot::render`, `CameraDistanceFade::update_visibility`, the classes' own view tests (`TObjCamera`, `TObjContainerIdo`, `TObjHashiBase`), `TObjDoor::is_visible`, `TPlayerFootStamp::render`, the floor-14 gates' renders (`TObjWarpBoss`, `TObjWarpBossMulti`, `TObjCityMainWarpChallenge`), `TEF_LensFlare::is_player_out_of_range` and the map's cull radius in `TScene::render`, the talk objects' `active` their renders read (`TOCapsuleAncient01::render`, `TOCapsuleLabo::render`, `TOQuestTalkBase::render`), and the tests of the screen's edges in the first three, the classes' own view tests and `TObjDoor::is_visible`; and MSL's `rand`, whose state the seam saves and puts back | Nothing: they are the enhancement's hooks |
 | 1 `change` | `TMovie`'s constructor | Step 19, the movies |
 | 1 `change` | The boot's logo sequence, `TLogo::run_task`, whose logos a press of Start or A ends under the setting `port.skip_logos` (The boot's logos above) | Nothing: it is the port's change of behavior, kept while the setting is |
 

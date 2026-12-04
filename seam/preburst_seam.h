@@ -1238,6 +1238,12 @@ int preburst_distance_within(const void* member, float distance, float limit, in
 // drawn for the drawing, the display is wider than 4:3, and x is within the edges moved out by 320 times the widening
 // less 1, the display's added side; else 0, the game's answer. The widening is the one preburst_distance_frame read.
 int preburst_distance_on_screen(const void* member, float x, float left, float right);
+// The `active` a talk object's render shows (a TOQuestTalkBase: the Rico capsules' cone, the lab capsules' light), in
+// seam/player.cpp on the game's types. The game's update_active_state sets it, for activation 1, while a player stands
+// within 70 across the ground on the object's floor, which the update reads to offer the talk and the renders read to
+// draw the lit model. While the object is drawn for the drawing, its state the one that still tests (0), the test
+// answers out to 70 times the factor and the drawing differs; else, and for the game, it is `active`.
+int32_t preburst_distance_talk_active(void* talk);
 // 1 while the game's draw of an object runs again for the game alone: the chunk, Ginja, strip and screen seams record
 // nothing and take no id (preburst_object_draw_id), so the object's draws keep the ids of its one drawn run.
 int preburst_distance_muted(void);

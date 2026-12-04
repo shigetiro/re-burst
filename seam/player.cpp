@@ -4,7 +4,8 @@
 // reads it to see that a script's walk moved the player (tests/city_test.cmake). What the player has, its HP, TP,
 // meseta and inventory, for the run's items line, which a test reads to see that a fight, a pickup or an item's use
 // changed them (tests/forest_test.cmake). The game's state a run with --state-trace writes each tick, in the
-// console's words, to compare with the console's (preburst_state_trace_line).
+// console's words, to compare with the console's (preburst_state_trace_line). And the draw distance's answer of the
+// talk objects' test of a player within 70 (preburst_distance_talk_active), the player's distance being the test's.
 #include "preburst_seam.h"
 
 #include <stdio.h>
@@ -19,6 +20,7 @@
 #include "pso/player/TObjPlayer.h"
 #include "pso/player/TPlyInventory.h"
 #include "pso/player/TPlyItem.h"
+#include "pso/quest/TOQuestTalkBase.h"
 #include "pso/quest/QuestStoryFlags.h"
 #include "pso/system/MainPhaseState.h"
 #include "pso/system/scene/TScene.h"
@@ -185,4 +187,16 @@ extern "C" int32_t preburst_state_trace_line(char* out, uint32_t size, int heade
     }
     line.end();
     return header ? 0 : actor_frame_tick;
+}
+
+extern "C" int32_t preburst_distance_talk_active(void* talk) {
+    auto* object = static_cast<TOQuestTalkBase*>(talk);
+    if (object->active == 1 || object->activation != 1 || object->object_state != 0)
+        return object->active;
+    // The game's update_active_state, at the drawing's reach: a player within 70 across the ground times the factor.
+    const float factor = preburst_distance_factor(&object->active);
+    if (factor == 1.0f || object->is_any_player_within_radius_xz(4900.0f * factor * factor) == 0)
+        return object->active;
+    preburst_distance_differs();
+    return 1;
 }
