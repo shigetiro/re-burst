@@ -250,6 +250,32 @@
       "unit": "psov3/pso/audio/SoundControlState"
     },
     {
+      "address": ".text:0x800F591C",
+      "begin": 939,
+      "blob": "866806b1d799d60a7fe589acd5e6e28c36d51530",
+      "end": 2418,
+      "file": "override/StripBufferPair_collect_plist_strips_by_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkTextureStripCollector.cpp",
+      "symbol": "collect_plist_strips_by_texture__15StripBufferPairFPsl",
+      "text_sha256": "87a239c5c6c712605e7ced5726077229bb8cf0202974dfdc48751da9ad0f4f90",
+      "unit": "psov3/pso/render/ChunkTextureStripCollector"
+    },
+    {
+      "address": ".text:0x800F5BC0",
+      "begin": 4052,
+      "blob": "866806b1d799d60a7fe589acd5e6e28c36d51530",
+      "end": 4719,
+      "file": "override/StripBufferPair_scroll_uvs.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/ChunkTextureStripCollector.cpp",
+      "symbol": "scroll_uvs__15StripBufferPairFss",
+      "text_sha256": "03a9c4cbfb58ea254abfe54cd38e9615284067ea09d0bd365dc4d4ed60ebb1d1",
+      "unit": "psov3/pso/render/ChunkTextureStripCollector"
+    },
+    {
       "address": ".text:0x8007C0CC",
       "begin": 234,
       "blob": "52019c388d67b74bda1d09801e53c328d3ca74d6",
