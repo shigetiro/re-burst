@@ -1,7 +1,8 @@
 # A recorded run runs again as it ran: preburst_port --headless from the package, with --record and then --replay
 # (adapter/preburst_port.c), their recordings under OUT_DIR:
 #   cmake -DNAME=<test> -DPREBURST_PORT=<preburst_port> -DPACKAGE=<preburst.pkg> -DOUT_DIR=<dir> -DBOOT=<boot_input.txt>
-#         -DBOOT_TICKS=<n> -DSCRIPT=<episode1_input.txt> -DTICKS=<n> -DFLOOR=<episode>:<floor> -P replay_test.cmake
+#         -DBOOT_TICKS=<n> -DSCRIPT=<episode1_input.txt> -DTICKS=<n> -DFLOOR=<episode>:<floor> -DPYTHON=<python>
+#         -P replay_test.cmake
 #
 # A whole run: BOOT's presses for BOOT_TICKS, recorded, must exit 0; its replay, which takes no script and no --ticks,
 # must exit 0 by itself where the recording ends, with the same line of the saves and of the card and no line of a
@@ -11,17 +12,16 @@
 # leaves out, recorded: the run aborts at the file (tests/pending_test.cmake), which leaves the recording up to that
 # tick. Its replay must abort too, and both crash reports must have the same line of sonarlib's DVD kit and the same
 # lines of the run's tick, the main loop's phase and the floor, the first with "recording: <file>" and the second with
-# "replay: <file>". These runs have no core dump where a shell can turn it off.
+# "replay: <file>". These runs have no core dump where a POSIX shell can turn it off.
 #
-# A run that stopped where its replay does not: the whole run's recording, cut to its first half by a shell's head,
-# must replay to its last tick, exit 0, and print the line of a recording cut short; without a shell that part is left
-# out.
+# A run that stopped where its replay does not: the whole run's recording, cut to its first half by PYTHON, must replay
+# to its last tick, exit 0, and print the line of a recording cut short.
 #
 # It prints every line it checks. When PACKAGE names no file it prints the line the test's SKIP_REGULAR_EXPRESSION
 # matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
-foreach(variable IN ITEMS NAME PREBURST_PORT PACKAGE OUT_DIR BOOT BOOT_TICKS SCRIPT TICKS FLOOR)
+foreach(variable IN ITEMS NAME PREBURST_PORT PACKAGE OUT_DIR BOOT BOOT_TICKS SCRIPT TICKS FLOOR PYTHON)
     if("${${variable}}" STREQUAL "")
         message(FATAL_ERROR "preburst_replay: ${variable} is not set")
     endif()
@@ -30,7 +30,9 @@ if(NOT EXISTS "${PACKAGE}")
     message("${NAME}: skipped, no package at ${PACKAGE}: ./preburst import writes it")
     return()
 endif()
-find_program(shell sh)
+if(NOT CMAKE_HOST_WIN32)
+    find_program(shell sh)
+endif()
 file(REMOVE_RECURSE "${OUT_DIR}")
 file(MAKE_DIRECTORY "${OUT_DIR}")
 
@@ -111,17 +113,13 @@ if(NOT replay_lines STREQUAL recording_lines)
 endif()
 
 # A run that stopped where its replay does not.
-if(NOT shell)
-    message("${NAME}: no shell to cut a recording with: the recording cut short is left out")
-    return()
-endif()
 set(cut "${OUT_DIR}/cut.rec")
 file(SIZE "${whole}" size)
 math(EXPR half "${size} / 2")
-execute_process(COMMAND "${shell}" -c "head -c \"$1\" \"$2\" > \"$3\"" sh "${half}" "${whole}" "${cut}"
-                RESULT_VARIABLE result)
+execute_process(COMMAND "${PYTHON}" -c "import sys; d = open(sys.argv[2], 'rb').read(int(sys.argv[1])); \
+open(sys.argv[3], 'wb').write(d)" "${half}" "${whole}" "${cut}" RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
-    message(FATAL_ERROR "${NAME}: head could not cut ${whole} to ${half} bytes")
+    message(FATAL_ERROR "${NAME}: ${PYTHON} could not cut ${whole} to ${half} bytes")
 endif()
 run_port(--replay "${cut}")
 end_lines(cut)

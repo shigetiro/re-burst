@@ -13,6 +13,8 @@ endif()
 # No file of the port is a C++ module. From CMake 3.28 each C++20 file is scanned for one, which costs a step a file and
 # on Ninja 1.13.2 stops the build on an assertion over the scans' dependency files.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+# Python runs sonarlib's sl_port and the tests' scripts.
+find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 
 set(SONARLIB_DIR "" CACHE PATH "A sonarlib checkout to build against instead of the pinned commit (empty: fetch it)")
 set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${SONARLIB_DIR}" CACHE PATH "" FORCE)
@@ -296,7 +298,7 @@ add_test(NAME preburst_replay
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
                  "-DBOOT=${CMAKE_CURRENT_SOURCE_DIR}/tests/boot_input.txt" -DBOOT_TICKS=2100
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt" -DTICKS=4500 -DFLOOR=1:15
-                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
+                 "-DPYTHON=${Python3_EXECUTABLE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_test.cmake")
 set_tests_properties(preburst_replay PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_replay: skipped, " TIMEOUT 1800)
 # Forest 1's first room fought, the way back, the item pack and End game's save: preburst_port --headless twice from
 # the boot through all of it with tests/forest_fight_input.txt's presses, the same lines both times, and once each to
@@ -542,7 +544,6 @@ enable_testing()
 # tests. The decompilation, the overrides of its functions, which keep its layout, and its headers are left out. With
 # no clang-format of sonarlib's pinned version, there is no test.
 sonar_add_format_test(preburst_format EXCLUDE "^decomp/" "^override/" "^include/")
-find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 set(PREBURST_SL_PORT "${sonarlib_SOURCE_DIR}/tools/port/sl_port.py")
 add_test(NAME preburst_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
          check)
@@ -589,9 +590,13 @@ sonar_port_declarations(NAME preburst_declarations TARGETS preburst_game preburs
 # cache, so a build's first run takes minutes and the next parses only the units that changed.
 sonar_port_puns(NAME preburst_puns SAFE "${CMAKE_CURRENT_SOURCE_DIR}/tests/puns.toml" JOBS 1)
 set_tests_properties(preburst_puns PROPERTIES TIMEOUT 1200)
-# No object of MSL's the port compiles calls the host's math library.
+# No object of MSL's the port compiles calls the host's math library, read by the toolchain's nm.
+set(PREBURST_NM "${CMAKE_NM}")
+if(NOT PREBURST_NM)
+    set(PREBURST_NM nm)
+endif()
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
-         "${CMAKE_CURRENT_SOURCE_DIR}" libm
+         "${CMAKE_CURRENT_SOURCE_DIR}" libm --nm "${PREBURST_NM}"
          "$<TARGET_OBJECTS:preburst_msl>" COMMAND_EXPAND_LISTS)
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run as
 # it starts; its functions whose results depend on the CPU's byte order give the console's (tests/game_byte_order.cpp);
@@ -753,7 +758,7 @@ target_link_libraries(preburst_sdk_calls PRIVATE sonar::legacy sonar::kit_dolphi
 add_test(NAME preburst_sdk_calls COMMAND preburst_sdk_calls)
 # Each SDK function the game calls that the glue does not define, by the [sdk] table in port.toml: none.
 add_test(NAME preburst_sdk_census COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
-         "${CMAKE_CURRENT_SOURCE_DIR}" sdk
+         "${CMAKE_CURRENT_SOURCE_DIR}" sdk --nm "${PREBURST_NM}"
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
 # MusyX on sonarlib's kits/musyx (sonarlib's docs/kits-and-formats.md, "MusyX"). The decompilation's MusyX headers in
 # one unit, compiled as MusyX's units are, as C++, with the kit's layout_check.h, so a layout that differs fails it.

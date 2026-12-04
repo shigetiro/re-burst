@@ -32,7 +32,10 @@ endif()
 
 set(command "${PREBURST_PORT}" --package "${PACKAGE}" --headless --ticks "${TICKS}" --input-script "${SCRIPT}"
             --start-floor "${FLOOR}")
-find_program(shell sh)
+# A POSIX host's shell turns core files off, as a crash's core is no use here; Windows writes none.
+if(NOT CMAKE_HOST_WIN32)
+    find_program(shell sh)
+endif()
 if(shell)
     set(command "${shell}" -c "ulimit -c 0 && exec \"$@\"" sh ${command}) # no ';': it would end a list's item
 endif()
