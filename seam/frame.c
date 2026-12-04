@@ -63,7 +63,6 @@ void preburst_frame_end(void) {
         preburst_chunk_frame_end();
         preburst_strip_frame_end();
         preburst_screen_frame_end();
-        preburst_gx_frame_end();
         preburst_lights_frame_end();
         sl_frame* frame = open_frame;
         preburst_object_frame_end(frame);

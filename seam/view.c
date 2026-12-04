@@ -201,9 +201,6 @@ void preburst_view_sync(void) {
 }
 
 sl_view preburst_view_draw(const sl_mat34** view) {
-    preburst_gx_census_read(
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_VIEWPORT) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_SCISSOR) |
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_OFFSET) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_PROJECTION));
     // The draws left since the last sync were drawn in the state the draws hold now, as no setter changed it since.
     synced = preburst_draws_left();
     if (!open_scene())

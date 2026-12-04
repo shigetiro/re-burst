@@ -10,10 +10,8 @@
 # must their view, strip, player and card lines. A third run ends at BEFORE, in Pioneer 2 before the walk: its last
 # phase must be 14 too, and the player must stand at least 50 units, in x and z, from where the first run's walk ends.
 #
-# The draws of the models the game's UV scrolls write (step 17g) and the 3D strips of two TEV stages (step 17j) reach
-# GX's stubs, so this test does not look for the stubs' lines. It prints every line. When PACKAGE names no file,
-# as before `./preburst import` has written one, it prints the line the test's SKIP_REGULAR_EXPRESSION matches and
-# returns.
+# It prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line
+# the test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
 foreach(variable IN ITEMS PREBURST_PORT PACKAGE SCRIPT TICKS BEFORE)

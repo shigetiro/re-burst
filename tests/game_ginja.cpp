@@ -615,16 +615,15 @@ bool rows_are(const float (*m)[4], std::initializer_list<std::initializer_list<f
 
 } // namespace
 
-// A tree through Ginja's queue is one kit call with a matrix a node, however many nodes it has: the queue draws
-// nothing at ten, its flush hands the last two to the draw, and nothing reaches GX's stubs. A tree nothing bound draws
-// nothing, its leaves counted, without reading its models.
+// A tree through Ginja's queue is one kit call with a matrix a node, however many nodes it has: the queue draws nothing
+// at ten, its flush hands the last two to the draw. A tree nothing bound draws nothing, its leaves counted, without
+// reading its models.
 int preburst_check_ginja_queue_one_call() {
     if (!start())
         return 1;
     scene();
     Tree t, unbound;
     if (twelve_nodes(t, 0x17E0001) && twelve_nodes(unbound, 0x17E0002, false)) {
-        const uint64_t gx = preburst_gx_calls();
         preburst_chunk_counts before = counts();
         draw_ginja_object(t.root());
         preburst_chunk_counts after = counts();
@@ -640,13 +639,11 @@ int preburst_check_ginja_queue_one_call() {
         CHECK(D(ginja_unbound_draws) == 0);
         CHECK(D(ginja_failures) == 0);
         CHECK(D(ginja_no_view) == 0);
-        CHECK(D(ginja_gx_calls) == 0);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(end_frame() == 12);
         CHECK(frame_ids().size() == 1);
         std::printf("preburst_ginja_queue_one_call: 12 nodes through the queue, %" PRIu64 " call, %" PRIu64
-                    " sections, %" PRIu64 " GX calls\n",
-                    D(ginja_calls), D(ginja_sections), D(ginja_gx_calls));
+                    " sections\n",
+                    D(ginja_calls), D(ginja_sections));
 
         before = counts();
         draw_ginja_object(unbound.root());
@@ -656,7 +653,6 @@ int preburst_check_ginja_queue_one_call() {
         CHECK(D(ginja_unbound_draws) == 12);
         CHECK(D(ginja_calls) == 0);
         CHECK(D(ginja_nodes) == 0);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(end_frame() == 0);
     }
     return finish("ginja_queue_one_call", {&t, &unbound});
@@ -684,7 +680,6 @@ int preburst_check_ginja_texture_matrix4() {
         CHECK(D(ginja_calls) == 1);
         CHECK(D(ginja_sections) == 2);
         CHECK(D(ginja_missing_textures) == 0);
-        CHECK(D(ginja_gx_calls) == 0);
         const float (*kept)[3][4] = preburst_draw_texture_matrices(nullptr);
         CHECK(rows_are(kept[4], {{-0.25f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}}));
         CHECK(end_frame() == 2);
@@ -875,7 +870,6 @@ int preburst_check_ginja_lists_mask() {
         };
         for (const Row& r : rows) {
             set_ginja_draw_list_mask(r.mask);
-            const uint64_t gx = preburst_gx_calls();
             const preburst_chunk_counts before = counts();
             draw_ginja_model(t.model(0));
             const preburst_chunk_counts after = counts();
@@ -887,7 +881,6 @@ int preburst_check_ginja_lists_mask() {
             CHECK(D(ginja_sections) == r.sections);
             CHECK(D(ginja_passed_over) == r.passed_over);
             CHECK(D(ginja_unbound_draws) == 0);
-            CHECK(preburst_gx_calls() == gx);
             CHECK(end_frame() == r.sections);
             CHECK(frame_ids().size() == r.calls);
         }
@@ -1070,11 +1063,10 @@ int preburst_check_ginja_lights_fog() {
 // placed by the scissor box offset configure_viewport sets, which lands them on radar_backdrop_origin's and
 // radar_backdrop_size's box, where draw_backdrop draws the radar's frame; setup_view puts the draws after it back in
 // the whole screen. A draw before, the marker draw_player_markers draws and a draw after are each in a view of their
-// own, in that order, the radar's in perspective and opened with no clear, so depth is kept as GX keeps it. No call of
-// GX's stubs of view or draw state leaks into a draw (preburst_gx_census_*). The radar's object and the camera's are
-// zeroed storage with the fields these functions read set, as their constructors load the game's files; the angles'
-// table is init_sin_cos_table's, which the boot builds in the game's arena, and the render mode NTSC's, as the boot
-// sets it.
+// own, in that order, the radar's in perspective and opened with no clear, so depth is kept as GX keeps it. The radar's
+// object and the camera's are zeroed storage with the fields these functions read set, as their constructors load the
+// game's files; the angles' table is init_sin_cos_table's, which the boot builds in the game's arena, and the render
+// mode NTSC's, as the boot sets it.
 int preburst_check_ginja_radar_view() {
     if (!start())
         return 1;
@@ -1125,20 +1117,11 @@ int preburst_check_ginja_radar_view() {
             return s.x == x && s.y == y && s.width == w && s.height == h;
         };
         for (int mode = 0; mode < 3; mode++) {
-            preburst_gx_census_counts before{}, after{};
-            preburst_gx_census_get_counts(&before);
             draw_ginja_object(t.root());
             core->begin_map_view(mode);
             core->draw_player_markers();
             core->setup_view(mode);
             draw_ginja_object(t.root());
-            preburst_gx_census_get_counts(&after);
-            for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
-                if (after.leaks[f] != before.leaks[f]) {
-                    std::printf("mode %d: %" PRIu64 " leaks of GX's %s\n", mode, after.leaks[f] - before.leaks[f],
-                                preburst_gx_census_family(f));
-                    CHECK(after.leaks[f] == before.leaks[f]);
-                }
             preburst_frame_end();
             sl_resolved_frame r{};
             CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
@@ -1223,7 +1206,6 @@ int preburst_check_ginja_written_values() {
         after = counts();
         CHECK(D(ginja_calls) == 1);
         CHECK(D(ginja_value_draws) == 1);
-        CHECK(D(ginja_gx_calls) == 0);
         CHECK(D(ginja_failures) == 0);
         CHECK(D(ginja_unbound_draws) == 0);
         CHECK(same_capture(drawn, capture_of(stepped)));
@@ -1257,8 +1239,8 @@ int preburst_check_ginja_written_values() {
         after = counts();
         CHECK(D(ginja_value_draws) == 0);
         std::printf("preburst_ginja_written_values: 2 scrolls and a slot of 1 model, %" PRIu64
-                    " draws given its values, %" PRIu64 " GX calls\n",
-                    counts().ginja_value_draws, counts().ginja_gx_calls);
+                    " draws given its values\n",
+                    counts().ginja_value_draws);
     }
     return finish("ginja_written_values", {&tree, &plain, &stepped, &repeated, &slotted});
 }

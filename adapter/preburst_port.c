@@ -113,42 +113,38 @@
 // as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
 // those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
 // player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then
-// "preburst_gx_census: leaks <L> viewport <calls>/<changes>/<leaks> ...": the census of GX's state stubs by family,
-// the calls of GX's stubs of the family, those that set another value than the draws' state held, and those a draw on
-// the seams read before it was set again, and the leaks of every family together (preburst_seam.h, The census of GX's
-// state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
-// <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
-// on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
-// for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P> draws <D> calls <C>
-// specialized <S> general <G>": the render module's presents that handed a frame to the sink, its draws, its draw
-// commands, and the draws drawn by shaders made for their material and by the general shader (sl_render_stats in
-// sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use (sonar.video.texture_packs),
-// "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs hold, the game's textures a
-// pack holds, those drawn from it, and the files refused, each logged with why. With --rooms, "preburst_rooms: <state>
-// rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g> unhidden <o>+<e> events <b>/<n>"
-// follows: the pass's state, waiting, running, done, or left when the game took the player off the floor; the scene's
-// rooms the game found the player in of all of them, and the lowest room's id it did not, or "-"; the stays; the
-// floor's object rows and enemy rows seen with an object of all of them; the room-and-wave groups the pass had the game
-// make, with the objects and enemies made for them; and the floor's events begun of all of them (preburst_seam.h,
-// preburst_rooms_state). With --fights, "preburst_fights: <state> groups <g>/<n> enemies <d>/<m>/<n> stops <s> cleared
-// <c> timed-out <t> unhidden <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted
-// from 0, of all of them; the enemy rows gone for good, made and of all of them; the stays; the groups left with every
-// row gone and at the limit; the rows it made; the times it restored the player, put it at an enemy and revived it
-// (preburst_seam.h, preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp <type>/<n> to <floor> after
-// <u> landed <floor> phase <p>" follows: the set row type of the area warp the pass took of the floor's n live ones,
-// its destination floor, the updates from the pass's leaving the last group to the first an area warp lived (0 or less:
-// it lived by then), the floor the player landed on, -1 for none, and the main phase the game went to instead (an
-// ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded run that ends and a replay
-// then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with
-// its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
-// before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
-// are its record run's. A headless run without --goldens then prints the floor and what the player has, its HP, TP,
-// level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in slot A, which is in
-// memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
-// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
-// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
-// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be
-// read, a recording could not be written or a call failed, or 2 on a usage error.
+// "preburst_floor: <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the
+// floor the game stands on, its area, and the game's updates since boot at --start-floor's ask, at the first update on
+// its floor loaded, "-" for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P>
+// draws <D> calls <C> specialized <S> general <G>": the render module's presents that handed a frame to the sink, its
+// draws, its draw commands, and the draws drawn by shaders made for their material and by the general shader
+// (sl_render_stats in sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use
+// (sonar.video.texture_packs), "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs
+// hold, the game's textures a pack holds, those drawn from it, and the files refused, each logged with why. With
+// --rooms, "preburst_rooms: <state> rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g>
+// unhidden <o>+<e> events <b>/<n>" follows: the pass's state, waiting, running, done, or left when the game took the
+// player off the floor; the scene's rooms the game found the player in of all of them, and the lowest room's id it did
+// not, or "-"; the stays; the floor's object rows and enemy rows seen with an object of all of them; the room-and-wave
+// groups the pass had the game make, with the objects and enemies made for them; and the floor's events begun of all of
+// them (preburst_seam.h, preburst_rooms_state). With --fights, "preburst_fights: <state> groups <g>/<n> enemies
+// <d>/<m>/<n> stops <s> cleared <c> timed-out <t> unhidden <u> restored <r> reached <e> revived <v>": the pass's state;
+// the group it is at, counted from 0, of all of them; the enemy rows gone for good, made and of all of them; the stays;
+// the groups left with every row gone and at the limit; the rows it made; the times it restored the player, put it at
+// an enemy and revived it (preburst_seam.h, preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp
+// <type>/<n> to <floor> after <u> landed <floor> phase <p>" follows: the set row type of the area warp the pass took of
+// the floor's n live ones, its destination floor, the updates from the pass's leaving the last group to the first an
+// area warp lived (0 or less: it lived by then), the floor the player landed on, -1 for none, and the main phase the
+// game went to instead (an ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded run
+// that ends and a replay then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3
+// over each one's name, with its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order,
+// each seeded with the hash before; those two runs' lines are taken at the same retrace, the one after the recording's
+// last tick, so a replay's are its record run's. A headless run without --goldens then prints the floor and what the
+// player has, its HP, TP, level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in
+// slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in
+// directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and
+// an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a
+// call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the
+// card could not be read, a recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
@@ -592,16 +588,6 @@ static int report(void) {
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
     else
         puts("preburst_player: -");
-    preburst_gx_census_counts census;
-    preburst_gx_census_get_counts(&census);
-    uint64_t leaks = 0;
-    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
-        leaks += census.leaks[f];
-    printf("preburst_gx_census: leaks %" PRIu64, leaks);
-    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
-        printf(" %s %" PRIu64 "/%" PRIu64 "/%" PRIu64, preburst_gx_census_family(f), census.calls[f], census.changes[f],
-               census.leaks[f]);
-    putchar('\n');
     preburst_floor_state floor;
     preburst_floor_get(&floor);
     printf("preburst_floor: %" PRId32 ":%" PRId32 " area %" PRId32, floor.episode, floor.floor, floor.area);
@@ -656,7 +642,6 @@ static int report(void) {
     if (models_report) {
         preburst_models_print();
         preburst_chunk_print();
-        preburst_gx_census_print();
     }
     if (stats.frames_invalid == 0)
         return 0;

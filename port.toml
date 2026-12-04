@@ -75,13 +75,13 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "psov3/SocketProtocolRuntime"]
 
 # The Dolphin SDK's units, which sonarlib's kits/dolphin_sdk stands in for under the SDK's names: sl_port.py sdk lists
-# each of their functions the game calls that the glue does not define. GX's calls land on seam/gx_stubs.c, as the port
-# links no GX front end, until steps 15 and 17 move each file that calls GX to a seam on the kits.
+# each of their functions the game calls that the glue does not define. GX's units are not among them: the port links no
+# GX, as each call the game makes to it is a seam on the kits, and nothing stands in for it under GX's names
+# (preburst_no_gx).
 [sdk]
 units = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "psov3/card/*", "psov3/db/*", "psov3/dsp/*",
-         "psov3/dvd/*", "psov3/exi/*", "psov3/gba/*", "psov3/gx/*", "psov3/mtx/*", "psov3/odemuexi2/*",
-         "psov3/odenotstub/*", "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*"]
-later = ["psov3/gx/*"]
+         "psov3/dvd/*", "psov3/exi/*", "psov3/gba/*", "psov3/mtx/*", "psov3/odemuexi2/*", "psov3/odenotstub/*",
+         "psov3/os/*", "psov3/pad/*", "psov3/si/*", "psov3/vi/*"]
 
 # The host64 rewrite pass's address types (PREBURST_HOST64): pso-decomp's own names, which include/types.h declares as
 # the host's uintptr_t and intptr_t.

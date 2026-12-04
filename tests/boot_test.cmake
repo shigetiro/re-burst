@@ -7,10 +7,8 @@
 # waited; and the logos again, where the opening movie goes when it ends: init_movie_phase,
 # ui/frontend/OpeningMovie.cpp; others may come between them), and the game's sound must have mixed loud frames. The
 # screen's draws (seam/screen.c) must have reached the Ninja kit, with none dropped, refused by core, drawn untextured
-# for want of a texture or drawn from stale texels; and no draw, texture or draw state call of the title's may have
-# reached GX's stubs, each of which logs its first call (seam/gx_stubs.c). The two runs' lines must be the same, the
-# last frame's hash included, as the boot is deterministic, and so must their card lines, the card the time set
-# formatted in memory.
+# for want of a texture or drawn from stale texels. The two runs' lines must be the same, the last frame's hash
+# included, as the boot is deterministic, and so must their card lines, the card the time set formatted in memory.
 #
 # It prints both lines. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line
 # the test's SKIP_REGULAR_EXPRESSION matches and returns.
@@ -31,7 +29,6 @@ set(lines "")
 set(cards "")
 foreach(run IN ITEMS 1 2)
     preburst_run_headless(preburst_boot "run ${run}" "${TICKS}" found card errors)
-    preburst_check_stubs(preburst_boot "run ${run}" "${errors}")
     list(APPEND lines "${found}")
     list(APPEND cards "${card}")
 endforeach()

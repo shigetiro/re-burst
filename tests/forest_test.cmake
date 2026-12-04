@@ -36,9 +36,8 @@
 # (override/TWindowSubMag_create_action_menu.cpp): the two compilers' builds must give the same game. The card's
 # PSO_CHARACTER at AFTER is the one saved at the character's creation; at TICKS it must have changed, End game's save.
 #
-# It does not look for GX's stubs in the runs' stderr (preburst_check_stubs): the draws are left to their tests. It
-# prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line the
-# test's SKIP_REGULAR_EXPRESSION matches and returns.
+# It prints every line. When PACKAGE names no file, as before `./preburst import` has written one, it prints the line
+# the test's SKIP_REGULAR_EXPRESSION matches and returns.
 #
 # The presses are fixed, recorded on the package the importer wrote then, so a failure's text says so when PACKAGE is
 # older than the preburst-import built beside PREBURST_PORT (run_port.cmake, preburst_fail): import again before

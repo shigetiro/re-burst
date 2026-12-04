@@ -411,15 +411,13 @@ bool two_nodes(Tree& t, uint64_t hash) {
 
 } // namespace
 
-// A tree is one kit call with a matrix a node, however many nodes it has, and each draw of it another; none reaches
-// GX's stubs.
+// A tree is one kit call with a matrix a node, however many nodes it has, and each draw of it another.
 int preburst_check_chunk_one_call_per_tree() {
     if (!start())
         return 1;
     scene();
     Tree t;
     if (four_nodes(t, 0x17D0001)) {
-        const uint64_t gx = preburst_gx_calls();
         preburst_chunk_counts before = counts();
         draw_chunk_object(t.root());
         preburst_chunk_counts after = counts();
@@ -433,8 +431,6 @@ int preburst_check_chunk_one_call_per_tree() {
         CHECK(D(unbound_draws) == 0);
         CHECK(D(failures) == 0);
         CHECK(D(no_view) == 0);
-        CHECK(D(gx_calls) == 0);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(end_frame() == 4);
 
         // Twice in a frame: a call each.
@@ -446,8 +442,7 @@ int preburst_check_chunk_one_call_per_tree() {
         CHECK(D(nodes) == 8);
         CHECK(D(sections) == 8);
         CHECK(end_frame() == 8);
-        std::printf("preburst_chunk_one_call_per_tree: 4 nodes, 1 call and 4 sections a draw, %" PRIu64 " GX calls\n",
-                    after.gx_calls);
+        std::printf("preburst_chunk_one_call_per_tree: 4 nodes, 1 call and 4 sections a draw\n");
     }
     return finish("chunk_one_call_per_tree", {&t});
 }
@@ -685,7 +680,6 @@ int preburst_check_chunk_no_cpu_vertices() {
         sl_ninja_model_counts compiled{};
         CHECK(sl_ninja_model_get_counts(weighed.compiled, &compiled) == SL_OK);
         CHECK(compiled.cpu_vertices == 0);
-        const uint64_t gx = preburst_gx_calls();
         preburst_chunk_counts before = counts();
         draw_chunk_object(weighed.root());
         preburst_chunk_counts after = counts();
@@ -693,7 +687,6 @@ int preburst_check_chunk_no_cpu_vertices() {
         CHECK(D(nodes) == 2);
         CHECK(D(sections) == 1);
         CHECK(D(cpu_vertices) == 0);
-        CHECK(D(gx_calls) == 0);
         CHECK(D(unbound_draws) == 0);
 
         before = counts();
@@ -704,7 +697,6 @@ int preburst_check_chunk_no_cpu_vertices() {
         CHECK(D(unbound_draws) == 2);
         CHECK(D(calls) == 0);
         CHECK(D(nodes) == 0);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(end_frame() == 1);
         std::printf("preburst_chunk_no_cpu_vertices: a weighted triangle of 2 nodes, %" PRIu64
                     " vertices summed on the CPU; an unbound tree, %" PRIu64 " draws counted unbound, none drawn\n",
@@ -833,7 +825,6 @@ int preburst_check_chunk_shape_blend() {
         CHECK(D(calls) == 1);
         CHECK(D(written_trees) == 0);
         CHECK(D(written_draws) == 0);
-        CHECK(D(gx_calls) == 0);
         CHECK(same_capture(drawn, capture_of(all)));
 
         // The second node alone: the first draws as the tree's own.
@@ -991,7 +982,6 @@ int preburst_check_chunk_shape_motion() {
         build(at17, specs, 0x17A0103, true, between(1, 2, 0.75f)) && build(own, specs, 0x17A0104)) {
         preburst_models_counts mb = model_counts();
         preburst_chunk_counts before = counts();
-        const uint64_t gx = preburst_gx_calls();
         sl_capture* drawn = shape_capture(tree, shape, 5.0f);
         preburst_chunk_counts after = counts();
         preburst_models_counts ma = model_counts();
@@ -1003,7 +993,6 @@ int preburst_check_chunk_shape_motion() {
         CHECK(D(shape_trees) == 0);
         CHECK(D(calls) == 1);
         CHECK(D(cpu_vertices) == 0);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(same_capture(drawn, capture_of(at5)));
 
         // Another frame, between the second key and the third: the same morph at other weights.
@@ -1085,7 +1074,6 @@ int preburst_check_chunk_written_values() {
         CHECK(D(written_trees) == 0);
         CHECK(D(written_draws) == 0);
         CHECK(D(cpu_vertices) == 0);
-        CHECK(D(gx_calls) == 0);
         CHECK(D(failures) == 0);
         CHECK(same_capture(drawn, capture_of(once)));
         CHECK(!same_capture(capture_of(tree), capture_of(plain), true));
@@ -1117,8 +1105,8 @@ int preburst_check_chunk_written_values() {
         after = counts();
         CHECK(D(value_draws) == 0);
         std::printf("preburst_chunk_written_values: 3 scrolls of a list, 1 model's values held, %" PRIu64
-                    " draws given them, %" PRIu64 " GX calls\n",
-                    counts().value_draws, counts().gx_calls);
+                    " draws given them\n",
+                    counts().value_draws);
     }
     return finish("chunk_written_values", {&tree, &plain, &once, &twice});
 }
@@ -1197,7 +1185,6 @@ int preburst_check_chunk_code_tree() {
     Tree console, heap;
     if (two_nodes(console, 0x17D0010) &&
         build(heap, {{0x7, {0, 0, 0}, -1, Body::square}, {0x16, {0, 0, 3}, 0, Body::square}}, 0x17D0011, false)) {
-        const uint64_t gx = preburst_gx_calls();
         const preburst_models_counts mb = model_counts();
         preburst_chunk_counts before = counts();
         draw_chunk_object(&code_root);
@@ -1210,7 +1197,6 @@ int preburst_check_chunk_code_tree() {
         CHECK(D(unbound_draws) == 0);
         CHECK(D(calls) == 2);
         CHECK(D(nodes) == 4);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(ma.host_tries - mb.host_tries == 1);
         CHECK(ma.host_compiles - mb.host_compiles == 1);
         CHECK(ma.host_failures == mb.host_failures);
@@ -1231,7 +1217,6 @@ int preburst_check_chunk_code_tree() {
         CHECK(mh.host_tries - ma.host_tries == 1);
         CHECK(mh.host_compiles == ma.host_compiles);
         CHECK(mh.host_failures == ma.host_failures);
-        CHECK(preburst_gx_calls() == gx);
         CHECK(end_frame() != 0);
         std::printf("preburst_chunk_code_tree: a tree of the executable's data compiled at its first draw, %" PRIu64
                     " compile for 2 draws of %" PRIu64 " kit calls; a tree on the heap left unbound\n",

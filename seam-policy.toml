@@ -1,0 +1,526 @@
+# The port's seam policy (sonarlib's docs/porting.md, The seam audit; docs/architecture.md, No GX). The test
+# preburst_seam_audit runs sl-seam-audit over the build's compile_commands.json with this policy: every file the build
+# compiles that names GX, or includes its headers, is listed here with why. The port links nothing of GX
+# (preburst_no_gx): each GX call the game makes is in an override that hands its values to a seam on the kits. So no
+# file is transitional, list, unsupported, sdk or glue. The SDK's own GX units, the decompilation's, and the tests that
+# compile them into preburst_game_test as the oracles of the seams' arithmetic are reference. Every other file is types:
+# it names GX's types, enums or headers as the console's data layouts, the game's globals and the values its seams take,
+# and calls nothing of GX; it fails the audit at its first call. The game's units compile from the build's tree, named
+# here under build/sl_port/tree/, the default build's (tests/seam_audit_test.cmake puts another build's in its place);
+# the overrides they include are scanned at their own paths, and an override the layout pass rewrites at its copy in
+# the tree's .port/override/. A file that starts naming GX fails the audit until it is listed, and one that stops fails
+# until its entry goes.
+
+[category.GX]
+names = "GX"
+headers = "dolphin/gx.h dolphin/gx/"
+
+[file.decomp_libs_dolphin_src_gx]
+path = "decomp/libs/dolphin/src/gx/"
+category = "GX"
+kind = "reference"
+note = "the SDK's own GX units, the decompilation's, read and never changed: tests/game_*_sdk.c compile them, with their names prefixed, into preburst_game_test only, as the oracles the seams' arithmetic is checked against bit for bit"
+
+[file.tests_game_fog_sdk_c]
+path = "tests/game_fog_sdk.c"
+category = "GX"
+kind = "reference"
+note = "compiles the SDK's GXPixel.c as the fog and pixel oracle, its GX functions renamed and its FIFO a test's buffer that records each register write"
+
+[file.tests_game_frame_sdk_c]
+path = "tests/game_frame_sdk.c"
+category = "GX"
+kind = "reference"
+note = "compiles the SDK's GXFrameBuf.c as the render modes' and copies' oracle, its GX functions renamed and its FIFO a test's buffer that records each register write"
+
+[file.tests_game_light_sdk_c]
+path = "tests/game_light_sdk.c"
+category = "GX"
+kind = "reference"
+note = "compiles the SDK's GXLight.c as the lights' oracle, its GX functions renamed and its FIFO a test's buffer that records each register write"
+
+[file.tests_game_project_sdk_c]
+path = "tests/game_project_sdk.c"
+category = "GX"
+kind = "reference"
+note = "compiles the SDK's GXTransform.c as the projection's oracle (GXSetProjection, GXSetViewport, their getters and GXProject), its GX functions renamed, its FIFO one slot nothing reads and its paired-single matrix writers empty"
+
+[file.tests_game_texture_sdk_c]
+path = "tests/game_texture_sdk.c"
+category = "GX"
+kind = "reference"
+note = "compiles the SDK's GXTexture.c as the texture size's oracle, its GX functions renamed and its FIFO one slot nothing reads"
+
+[file.override_TAdVIConfigGC_enable_progressive_mode_cpp]
+path = "override/TAdVIConfigGC_enable_progressive_mode.cpp"
+category = "GX"
+kind = "types"
+note = "sets the game's active_gx_render_mode, a GXRenderModeObj pointer, to the progressive mode sonarlib's render modes give (preburst_render_mode)"
+
+[file.override_TIndirectEffectDrawTask_set_tex_coord_gen_cpp]
+path = "override/TIndirectEffectDrawTask_set_tex_coord_gen.cpp"
+category = "GX"
+kind = "types"
+note = "the original's static set_tex_coord_gen, its signature's GXTexCoordID, GXTexGenType and GXTexGenSrc kept and its body empty: its caller is a seam that sets the coordinates on the kits"
+
+[file.override_apply_ginja_material_params_c]
+path = "override/apply_ginja_material_params.c"
+category = "GX"
+kind = "types"
+note = "decodes a record's blend into GXBlendMode, GXBlendFactor and GXLogicOp, the console's values the draws' seam takes (preburst_draw_blend)"
+
+[file.override_begin_gx_frame_c]
+path = "override/begin_gx_frame.c"
+category = "GX"
+kind = "types"
+note = "reads the game's GXRenderModeObj for the viewport's size, handed to the draws' seam (preburst_draw_viewport)"
+
+[file.override_camera_capture_set_tex_coord_gen_cpp]
+path = "override/camera_capture_set_tex_coord_gen.cpp"
+category = "GX"
+kind = "types"
+note = "the original's static set_tex_coord_gen, its signature's GXTexCoordID, GXTexGenType and GXTexGenSrc kept and its body empty: its callers are seams that set the coordinates on the kits"
+
+[file.override_get_render_mode_for_tv_format_c]
+path = "override/get_render_mode_for_tv_format.c"
+category = "GX"
+kind = "types"
+note = "the game's signature, two GXRenderModeObj pointers, filled from sonarlib's render modes (preburst_render_mode)"
+
+[file.override_get_texture_buffer_size_c]
+path = "override/get_texture_buffer_size.c"
+category = "GX"
+kind = "types"
+note = "a GXBool the size's mipmap flag, as the game declares it, for sonarlib's GXGetTexBufferSize arithmetic"
+
+[file.override_init_game_systems_cpp]
+path = "override/init_game_systems.cpp"
+category = "GX"
+kind = "types"
+note = "sets the game's render mode, a GXRenderModeObj pointer, from sonarlib's render modes (preburst_render_mode)"
+
+[file.override_init_gx_lighting_defaults_cpp]
+path = "override/init_gx_lighting_defaults.cpp"
+category = "GX"
+kind = "types"
+note = "the game's default colors, GXColor values, handed to the lights' seam and the video seam's copy clear"
+
+[file.override_load_context_texture_obj_cpp]
+path = "override/load_context_texture_obj.cpp"
+category = "GX"
+kind = "types"
+note = "a texture's mipmap flag and wraps as the game declares them, GXBool and GXTexWrapMode, handed to the draws' seam"
+
+[file.override_load_list_texture_cpp]
+path = "override/load_list_texture.cpp"
+category = "GX"
+kind = "types"
+note = "a texture's mipmap flag as the game declares it, a GXBool, handed to the draws' seam"
+
+[file.override_movie_framebuffer_video_mode_cpp]
+path = "override/movie_framebuffer_video_mode.cpp"
+category = "GX"
+kind = "types"
+note = "the game's movie_framebuffer_video_mode, a GXRenderModeObj pointer, set to sonarlib's render mode (preburst_render_mode)"
+
+[file.override_reflection_set_tex_coord_gen_cpp]
+path = "override/reflection_set_tex_coord_gen.cpp"
+category = "GX"
+kind = "types"
+note = "the original's static set_tex_coord_gen, its signature's GXTexCoordID, GXTexGenType and GXTexGenSrc kept and its body empty: its caller is a seam that sets the coordinates on the kits"
+
+[file.override_restore_saved_depth_alpha_state_cpp]
+path = "override/restore_saved_depth_alpha_state.cpp"
+category = "GX"
+kind = "types"
+note = "casts the game's saved tests to GXCompare, the console's values the draws' seam takes"
+
+[file.override_set_chunk_blend_depth_mode_c]
+path = "override/set_chunk_blend_depth_mode.c"
+category = "GX"
+kind = "types"
+note = "decodes a chunk's blend into GXBlendMode and GXBlendFactor, the console's values the draws' seam takes"
+
+[file.override_set_copy_clear_color_argb_cpp]
+path = "override/set_copy_clear_color_argb.cpp"
+category = "GX"
+kind = "types"
+note = "builds the clear color as the game does, a GXColor, handed to the video seam"
+
+[file.override_set_ginja_material_color_c]
+path = "override/set_ginja_material_color.c"
+category = "GX"
+kind = "types"
+note = "a material's colors as the game converts them, GXColor values, handed to the draws' seam"
+
+[file.override_set_present_interval_c]
+path = "override/set_present_interval.c"
+category = "GX"
+kind = "types"
+note = "the game's signature and lines, a GXRenderModeObj pointer kept as the game's active render mode"
+
+[file.override_setup_indirect_tev_alternate_cpp]
+path = "override/setup_indirect_tev_alternate.cpp"
+category = "GX"
+kind = "types"
+note = "the game's tables of GXTexCoordID and GXIndTexScale, the console's values the indirect seams take"
+
+[file.override_setup_indirect_tev_ordinary_cpp]
+path = "override/setup_indirect_tev_ordinary.cpp"
+category = "GX"
+kind = "types"
+note = "the game's table of GXIndTexScale, the console's values the indirect seams take"
+
+[file.override_submit_chunk_material_color_c]
+path = "override/submit_chunk_material_color.c"
+category = "GX"
+kind = "types"
+note = "a chunk material's colors as the game converts them, GXColor values, handed to the draws' seam"
+
+[file.tree_port_override_TFogCtrl_apply_fog_entry_cpp]
+path = "build/sl_port/tree/.port/override/TFogCtrl_apply_fog_entry.cpp"
+category = "GX"
+kind = "types"
+note = "the layout pass's copy of override/TFogCtrl_apply_fog_entry.cpp: the fog's range table, a GXFogAdjTable, as sonarlib's arithmetic fills it (sl_gx_fog_range_table)"
+
+[file.tree_port_override_set_gx_light_color_c]
+path = "build/sl_port/tree/.port/override/set_gx_light_color.c"
+category = "GX"
+kind = "types"
+note = "the layout pass's copy of override/set_gx_light_color.c: a light's color, a GXColor, handed to the lights' seam"
+
+[file.tree_port_override_set_light_ambient_color_c]
+path = "build/sl_port/tree/.port/override/set_light_ambient_color.c"
+category = "GX"
+kind = "types"
+note = "the layout pass's copy of override/set_light_ambient_color.c: the ambient color, a GXColor, handed to the lights' seam"
+
+[file.tree_middleware_ginja_src_ChunkMaterialState_c]
+path = "build/sl_port/tree/middleware/ginja/src/ChunkMaterialState.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXLighting.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ChunkModelDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ChunkModelDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXGeometry.h, dolphin/gx/GXLighting.h, dolphin/gx/GXPixel.h, dolphin/gx/GXStruct.h, dolphin/gx/GXTev.h, dolphin/gx/GXTransform.h and dolphin/gx/GXVert.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_DebugFont_c]
+path = "build/sl_port/tree/middleware/ginja/src/DebugFont.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h and dolphin/gx/GXStruct.h as the original does; #undefs GXInitTexObj and GXSetVtxDesc as the original does, and names GXTexObj, the font's texture"
+
+[file.tree_middleware_ginja_src_GinjaDrawUtil_c]
+path = "build/sl_port/tree/middleware/ginja/src/GinjaDrawUtil.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the game's tables of GXPosNrmMtx, GXTexMtx and GXTexMapID ids and its GXTexObj, data the seams read"
+
+[file.tree_middleware_ginja_src_GinjaMaterial_c]
+path = "build/sl_port/tree/middleware/ginja/src/GinjaMaterial.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the game's tables of GXAttr, GXTexCoordID, GXTexMapID, GXCompCnt, GXCompType and GXTexMtx, data the import reads"
+
+[file.tree_middleware_ginja_src_GinjaModelQueue_c]
+path = "build/sl_port/tree/middleware/ginja/src/GinjaModelQueue.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_GinjaPerspective_c]
+path = "build/sl_port/tree/middleware/ginja/src/GinjaPerspective.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXStruct.h and dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_GinjaTextureHeader_c]
+path = "build/sl_port/tree/middleware/ginja/src/GinjaTextureHeader.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXTexture.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_MatrixVector_c]
+path = "build/sl_port/tree/middleware/ginja/src/MatrixVector.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXGet.h and dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ModelDrawContext_c]
+path = "build/sl_port/tree/middleware/ginja/src/ModelDrawContext.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXPixel.h and dolphin/gx/GXStruct.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ParticleStrip_c]
+path = "build/sl_port/tree/middleware/ginja/src/ParticleStrip.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ProjectedColorDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ProjectedColorDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ProjectedStripDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ProjectedStripDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_SceneFog_c]
+path = "build/sl_port/tree/middleware/ginja/src/SceneFog.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the scene's fog color, a GXColor, the fog seam's value"
+
+[file.tree_middleware_ginja_src_ScreenPrimitiveDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ScreenPrimitiveDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the context's GXTexObj, the game's data"
+
+[file.tree_middleware_ginja_src_ScreenQuadDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ScreenQuadDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; its FIFO macros, unused, name GXWGFifo, which the host declares nowhere (include/dolphin/gx/GXVert.h), so a use fails to build"
+
+[file.tree_middleware_ginja_src_ScreenSpaceMatrix_c]
+path = "build/sl_port/tree/middleware/ginja/src/ScreenSpaceMatrix.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_ShapeMotionDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/ShapeMotionDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_TextureLoad_c]
+path = "build/sl_port/tree/middleware/ginja/src/TextureLoad.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXStruct.h as the original does; the game's GXLightObj array, data"
+
+[file.tree_middleware_ginja_src_TexturedVertexDraw_c]
+path = "build/sl_port/tree/middleware/ginja/src/TexturedVertexDraw.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_TrailStrip_c]
+path = "build/sl_port/tree/middleware/ginja/src/TrailStrip.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_gjLight_c]
+path = "build/sl_port/tree/middleware/ginja/src/gjLight.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_middleware_ginja_src_gjSystem_c]
+path = "build/sl_port/tree/middleware/ginja/src/gjSystem.c"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the game's GXTlutRegion table, GXFifoObj pointers and GXRenderModeObj, its data"
+
+[file.tree_src_pso_boss_derolle_DisplayCopyFilter_cpp]
+path = "build/sl_port/tree/src/pso/boss/derolle/DisplayCopyFilter.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_camera_TCameraController_cpp]
+path = "build/sl_port/tree/src/pso/camera/TCameraController.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_camera_TCameraCtrl_cpp]
+path = "build/sl_port/tree/src/pso/camera/TCameraCtrl.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXCull.h and dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_effect_TEffIndirectCtrl_cpp]
+path = "build/sl_port/tree/src/pso/effect/TEffIndirectCtrl.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXBump.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_effect_TIndirectEffectDrawTask_cpp]
+path = "build/sl_port/tree/src/pso/effect/TIndirectEffectDrawTask.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXGeometry.h and dolphin/gx/GXTev.h as the original does; declares its static set_tex_coord_gen with GXTexCoordID, GXTexGenType and GXTexGenSrc, as the original does; the function is an override with an empty body (override/TIndirectEffectDrawTask_set_tex_coord_gen.cpp)"
+
+[file.tree_src_pso_effect_particle_EffectRender_cpp]
+path = "build/sl_port/tree/src/pso/effect/particle/EffectRender.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_effect_particle_TParticle_cpp]
+path = "build/sl_port/tree/src/pso/effect/particle/TParticle.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_effect_particle_TTelepipeMarker_cpp]
+path = "build/sl_port/tree/src/pso/effect/particle/TTelepipeMarker.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_object_ambient_TObjLight_SceneLights_cpp]
+path = "build/sl_port/tree/src/pso/object/ambient/TObjLight_SceneLights.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit; declares GXInitLightDir, GXInitLightSpot and GXInitLightDistAttn itself, as the original unit does; the functions that called them are overrides on the lights' seam"
+
+[file.tree_src_pso_render_CameraCapture_cpp]
+path = "build/sl_port/tree/src/pso/render/CameraCapture.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXCull.h, dolphin/gx/GXFrameBuffer.h, dolphin/gx/GXGeometry.h, dolphin/gx/GXLighting.h, dolphin/gx/GXManage.h, dolphin/gx/GXPixel.h, dolphin/gx/GXTev.h, dolphin/gx/GXTransform.h and dolphin/gx/GXVert.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_render_GinjaMotionDraw_cpp]
+path = "build/sl_port/tree/src/pso/render/GinjaMotionDraw.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_render_ScreenSpriteDraw_cpp]
+path = "build/sl_port/tree/src/pso/render/ScreenSpriteDraw.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_render_TFogCtrl_cpp]
+path = "build/sl_port/tree/src/pso/render/TFogCtrl.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXPixel.h and dolphin/gx/GXStruct.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_render_reflection_cpp]
+path = "build/sl_port/tree/src/pso/render/reflection.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; declares its static set_tex_coord_gen with GXTexCoordID, GXTexGenType and GXTexGenSrc, as the original does; the function is an override with an empty body (override/reflection_set_tex_coord_gen.cpp)"
+
+[file.tree_src_pso_render_render_util_cpp]
+path = "build/sl_port/tree/src/pso/render/render_util.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the game's tables of GXTevColorChan and GXTevSwapSel values, its data"
+
+[file.tree_src_pso_system_SwitcherLaunch_cpp]
+path = "build/sl_port/tree/src/pso/system/SwitcherLaunch.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXManage.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_system_TLanguageFontPalette_cpp]
+path = "build/sl_port/tree/src/pso/system/TLanguageFontPalette.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXManage.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_system_movie_MovieFramePack_cpp]
+path = "build/sl_port/tree/src/pso/system/movie/MovieFramePack.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h and dolphin/gx/GXTexture.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_ui_frontend_TAdMcCheckGC_cpp]
+path = "build/sl_port/tree/src/pso/ui/frontend/TAdMcCheckGC.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_ui_frontend_TAdVIConfigGC_cpp]
+path = "build/sl_port/tree/src/pso/ui/frontend/TAdVIConfigGC.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_ui_hud_TRaderMapCore_cpp]
+path = "build/sl_port/tree/src/pso/ui/hud/TRaderMapCore.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx/GXCull.h and dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_ui_keyboard_SystemBootInit_cpp]
+path = "build/sl_port/tree/src/pso/ui/keyboard/SystemBootInit.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does; the game's GXLightObj array, data"
+
+[file.tests_asm_chunk_cpp]
+path = "tests/asm/chunk.cpp"
+category = "GX"
+kind = "types"
+note = "a color converter's GXColor, as the game's function takes it, in the chunk group's fallbacks' test"
+
+[file.tests_game_chunk_cpp]
+path = "tests/game_chunk.cpp"
+category = "GX"
+kind = "types"
+note = "includes dolphin/gx.h for the game's declarations it calls through"
+
+[file.tests_game_distance_cpp]
+path = "tests/game_distance.cpp"
+category = "GX"
+kind = "types"
+note = "includes dolphin/gx.h for the game's declarations it calls through"
+
+[file.tests_game_frame_cpp]
+path = "tests/game_frame.cpp"
+category = "GX"
+kind = "types"
+note = "compares the seams' GXRenderModeObj values field for field with the SDK's (tests/game_frame_sdk.c)"
+
+[file.tests_game_ginja_cpp]
+path = "tests/game_ginja.cpp"
+category = "GX"
+kind = "types"
+note = "sets the game's render mode, a GXRenderModeObj pointer, as the game's set-up does"
+
+[file.tests_game_lights_cpp]
+path = "tests/game_lights.cpp"
+category = "GX"
+kind = "types"
+note = "a GXLightObj the game's light functions fill, compared with the SDK's (tests/game_light_sdk.c)"
+
+[file.tests_game_strip_cpp]
+path = "tests/game_strip.cpp"
+category = "GX"
+kind = "types"
+note = "includes dolphin/gx.h for the game's declarations it calls through"
+
+[file.tests_game_view_cpp]
+path = "tests/game_view.cpp"
+category = "GX"
+kind = "types"
+note = "includes dolphin/gx.h for the game's declarations it calls through, and names GX's enums as the values the seams take; compares the draws' projection of a point with the SDK's GXProject (tests/game_project_sdk.c)"
+
+[file.tests_sdk_calls_cpp]
+path = "tests/sdk_calls.cpp"
+category = "GX"
+kind = "types"
+note = "includes the SDK's GXStruct.h, as the game's units do, for the SDK headers' types"
+
+[file.tests_sdk_layout_c]
+path = "tests/sdk_layout.c"
+category = "GX"
+kind = "types"
+note = "the SDK's GX structures' sizes and offsets checked against the console's"

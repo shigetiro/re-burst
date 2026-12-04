@@ -130,9 +130,9 @@ sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint
 sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t height, uint32_t format, int mipmap,
                                int32_t tlut);
 
-// The scene's view for a draw on the kits that reaches no GX stub (seam/chunk.cpp): opened as a 3D draw's would be,
-// when none of the draws' state is open, with its world-to-eye matrix into *view. The zero handle when the frame or
-// core refuses it. The game's thread.
+// The scene's view for a model's draw on the kits (seam/chunk.cpp): opened as a 3D draw's would be, when none of the
+// draws' state is open, with its world-to-eye matrix into *view. The zero handle when the frame or core refuses it.
+// The game's thread.
 sl_view preburst_view_draw(const sl_mat34** view);
 // The pass the draws are drawn in: 0 for the whole screen's scene, else its views' tag (sl_view_ids_next), the game's
 // shadow pass's or a split screen tile's. The game's thread.

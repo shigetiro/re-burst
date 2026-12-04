@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 17cfc89a5016260c9cc1cea530e71e45244ed5b6
+    GIT_TAG d1fc5fa59471a13aee63f44cd803da43b9495c45
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -97,10 +97,8 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
-# the draws counted for the scene's view and the texture matrices the Ginja draws read.
-add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c
-            seam/gx_census.c)
+# network's stack.
+add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp)
 preburst_port_includes(preburst_seam)
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
 # The store of compiled models (importer/model_store.cpp): its bytes and the package's entry of a unit's models, which
@@ -600,6 +598,24 @@ endif()
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
          "${CMAKE_CURRENT_SOURCE_DIR}" libm --nm "${PREBURST_NM}"
          "$<TARGET_OBJECTS:preburst_msl>" COMMAND_EXPAND_LISTS)
+# No GX on the host: neither the program nor any object or library it links defines or uses a name of GX's, as every
+# GX call the game makes is a seam on the kits and nothing stands in for GX under its names (docs/architecture.md, No
+# GX). Read by the toolchain's nm, so a stub, a GX state store or an SDK header's FIFO linked back in fails it.
+add_test(NAME preburst_no_gx COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" symbols --none "^GX[A-Z]" --nm
+         "${PREBURST_NM}" "$<TARGET_FILE:preburst_port>" "$<TARGET_OBJECTS:preburst_game>"
+         "$<TARGET_OBJECTS:preburst_seam>" "$<TARGET_OBJECTS:preburst_boot>" "$<TARGET_OBJECTS:preburst_players>"
+         "$<TARGET_OBJECTS:preburst_msl>" "$<TARGET_FILE:preburst_model_store>" "$<TARGET_FILE:sonar_kit_dolphin_sdk>"
+         "$<TARGET_FILE:sonar_fmt_gx>" COMMAND_EXPAND_LISTS)
+# The seam audit (sonarlib's sl-seam-audit) over the units this build compiles, against the port's policy
+# (seam-policy.toml): every file that names GX is listed with why, none calls it, no entry is stale, and the line is the
+# test's (tests/seam_audit_test.cmake). No disc.
+add_custom_target(preburst_seam_audit_tool ALL DEPENDS sl-seam-audit)
+add_test(NAME preburst_seam_audit
+         COMMAND "${CMAKE_COMMAND}" "-DSL_SEAM_AUDIT=$<TARGET_FILE:sl-seam-audit>"
+                 "-DPOLICY=${CMAKE_CURRENT_SOURCE_DIR}/seam-policy.toml"
+                 "-DCOMMANDS=${CMAKE_BINARY_DIR}/compile_commands.json" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+                 "-DTREE=${CMAKE_CURRENT_BINARY_DIR}/sl_port/tree" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/seam_audit_test.cmake")
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run as
 # it starts; its functions whose results depend on the CPU's byte order give the console's (tests/game_byte_order.cpp);
 # those that format numbers through the host's C library give MSL's text (tests/game_formats.cpp); its expressions whose
@@ -672,9 +688,9 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
                tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_project_sdk.c
                tests/game_distance.cpp)
-# The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own; GXTransform.c's
-# three matrix writers include the console's paired-single assembly (orig_asm), which the projection's oracle never
-# runs: the build gives them empty files.
+# The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own, ahead of the port's
+# (include/dolphin/gx/GXVert.h, which has none); GXTransform.c's three matrix writers include the console's
+# paired-single assembly (orig_asm), which the projection's oracle never runs: the build gives them empty files.
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle/dolphin/gx/GXVert.h"
      CONTENT "#include \"${PREBURST_DECOMP_ROOT}/libs/dolphin/include/dolphin/gx/GXVert.h\"\n")
 foreach(writer IN ITEMS WriteMTXPS4x3 WriteMTXPS3x3from3x4 WriteMTXPS4x2)
@@ -835,12 +851,6 @@ preburst_port_includes(preburst_musyx)
 target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
-# GX's stubs through the decompilation's GX headers: the render mode a unit still reads, the copy clear handed to the
-# video seam, a stub that logs once and the census of GX's state.
-add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
-preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)
-add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # Each function and datum in a section of its own, and the sections nothing calls dropped at the link, by the host's
 # linker: link or lld-link on Windows (MinGW's aside), ld64 on macOS, or else GNU's and LLD's.
 set(PREBURST_OWN_SECTIONS -ffunction-sections -fdata-sections)

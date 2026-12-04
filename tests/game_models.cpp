@@ -232,7 +232,7 @@ void scene() {
 struct Drawn {
     uint64_t hash = 0;
     uint32_t draws = 0;
-    uint64_t calls = 0, nodes = 0, sections = 0, missing_textures = 0, unbound_draws = 0, failures = 0, gx_calls = 0;
+    uint64_t calls = 0, nodes = 0, sections = 0, missing_textures = 0, unbound_draws = 0, failures = 0;
     uint64_t cuts =
         0; // the view's cuts: a phase's first frame snaps every transform (seam/view.c), which its hash holds
 };
@@ -258,7 +258,6 @@ Drawn frame(NJS_OBJECT* object) {
     d.missing_textures = after.missing_textures - before.missing_textures;
     d.unbound_draws = after.unbound_draws - before.unbound_draws;
     d.failures = after.failures - before.failures;
-    d.gx_calls = after.gx_calls - before.gx_calls;
     d.cuts = view_after.cuts - view_before.cuts;
     return d;
 }
@@ -331,7 +330,6 @@ void reads_nothing(const std::vector<uint8_t>& bytes) {
     CHECK(first.draws > 0);
     CHECK(first.unbound_draws == 0);
     CHECK(first.failures == 0);
-    CHECK(first.gx_calls == 0);
     CHECK(first.hash != 0);
     CHECK(same_draws(first, second));
     CHECK(first.cuts != 0 || first.hash == second.hash);
@@ -356,7 +354,6 @@ void reads_nothing(const std::vector<uint8_t>& bytes) {
     CHECK(same(second, third));
     CHECK(third.unbound_draws == 0);
     CHECK(third.failures == 0);
-    CHECK(third.gx_calls == 0);
     CHECK(third.cuts == 0);
     std::printf("preburst_bind_reads_nothing: %s's first tree, %zu nodes: %" PRIu64 " kit calls, %" PRIu64
                 " nodes, %" PRIu64 " sections, %u draws, %" PRIu64 " textures missing, frame %016" PRIx64

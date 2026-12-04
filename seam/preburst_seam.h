@@ -73,68 +73,6 @@ void preburst_copy_clear(uint8_t rgba[4], uint32_t* depth);
 // GXInit once, at boot, before it draws (init_gx_display). The game's thread.
 void preburst_system_init(void);
 
-// --- GX's state (seam/gx_stubs.c) ---------------------------------------------------------------------------------
-
-// The calls since the start of GX's functions that do nothing, those that draw among them: what still reaches GX. The
-// chunk draws' seam counts the calls made inside each bound draw (preburst_chunk_counts.gx_calls). Any thread.
-uint64_t preburst_gx_calls(void);
-
-// The frame ends (seam/frame.c): the census's frame ends (preburst_gx_census_frame_end). The game's thread.
-void preburst_gx_frame_end(void);
-
-// The census of GX's state (seam/gx_census.c): the calls of GX's stubs of view and draw state that set other state
-// than the draws' state holds (preburst_draw_* below), by caller, and the leaks, a call whose state a draw on the seams
-// read before a setter of the draws' state or a call of the held value set it again, counted once a call. A family's
-// stub hands its call here with its return address, a setter with NULL. GXSetColorUpdate is counted, never pending: no
-// draw on the seams reads it. The game's thread, as every function of the census.
-enum {
-    PREBURST_GX_CENSUS_VIEWPORT,     // GXSetViewport, GXSetViewportJitter
-    PREBURST_GX_CENSUS_SCISSOR,      // GXSetScissor
-    PREBURST_GX_CENSUS_OFFSET,       // GXSetScissorBoxOffset
-    PREBURST_GX_CENSUS_PROJECTION,   // GXSetProjection
-    PREBURST_GX_CENSUS_POSITION,     // GXLoadPosMtxImm into the current matrix, GXSetCurrentMtx
-    PREBURST_GX_CENSUS_DEPTH,        // GXSetZMode
-    PREBURST_GX_CENSUS_EARLY_DEPTH,  // GXSetZCompLoc
-    PREBURST_GX_CENSUS_BLEND,        // GXSetBlendMode
-    PREBURST_GX_CENSUS_ALPHA,        // GXSetAlphaCompare
-    PREBURST_GX_CENSUS_CULL,         // GXSetCullMode
-    PREBURST_GX_CENSUS_COLOR_UPDATE, // GXSetColorUpdate
-    PREBURST_GX_CENSUS_FAMILIES
-};
-typedef struct preburst_gx_census_counts {
-    uint64_t calls[PREBURST_GX_CENSUS_FAMILIES];   // the stubs' calls
-    uint64_t changes[PREBURST_GX_CENSUS_FAMILIES]; // those of another value than the draws' state held
-    uint64_t leaks[PREBURST_GX_CENSUS_FAMILIES];   // those a draw on the seams read
-} preburst_gx_census_counts;
-void preburst_gx_census_viewport(const float viewport[6], const void* caller);
-void preburst_gx_census_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height, const void* caller);
-void preburst_gx_census_scissor_offset(int32_t x, int32_t y, const void* caller);
-void preburst_gx_census_projection(const float matrix[4][4], int32_t orthographic, const void* caller);
-// GXLoadPosMtxImm's into id; a setter's (caller NULL) loads id 0 and makes it current.
-void preburst_gx_census_position(const float matrix[3][4], uint32_t id, const void* caller);
-void preburst_gx_census_current(uint32_t id, const void* caller);
-void preburst_gx_census_depth(int32_t test, int32_t compare, int32_t write, const void* caller);
-void preburst_gx_census_early_depth(int32_t early, const void* caller);
-void preburst_gx_census_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op, const void* caller);
-void preburst_gx_census_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
-                                      int32_t reference1, const void* caller);
-void preburst_gx_census_cull(int32_t mode, const void* caller);
-void preburst_gx_census_color_update(int32_t on, const void* caller);
-// A draw on the seams reads the families of mask, bits 1 << PREBURST_GX_CENSUS_*; PREBURST_GX_CENSUS_DRAWN, every
-// family but the color update.
-#define PREBURST_GX_CENSUS_BIT(family) (1u << (family))
-#define PREBURST_GX_CENSUS_DRAWN (PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_COLOR_UPDATE) - 1u)
-void preburst_gx_census_read(uint32_t mask);
-// The frame ends (preburst_gx_frame_end): the frames the callers were first and last seen in.
-void preburst_gx_census_frame_end(void);
-void preburst_gx_census_get_counts(preburst_gx_census_counts* out);
-// A family's name, NULL past the last.
-const char* preburst_gx_census_family(uint32_t family);
-// Prints a "preburst_gx_census_caller:" line for each caller and family: the caller as its offset from
-// preburst_gx_census_read, for addr2line, its calls, changes, leaks, the frames it was first and last seen in and, with
-// a leak, " reader <offset>", where a draw on the seams first read one of its calls.
-void preburst_gx_census_print(void);
-
 // --- The lights and the channels' colors (seam/lights.c) ---------------------------------------------------------
 
 // The game's lights, which the SDK's GXInitLight* compute into the game's light object (its GXLightObj, the SDK's 64
@@ -242,7 +180,7 @@ void preburst_fog_get_counts(preburst_fog_counts* out);
 
 // The GX state the game's draws are drawn in. Each override that substitutes one of the game's GX state calls hands the
 // state to these, in GX's own values (dolphin/gx.h's, which sonarlib's formats/gx numbers alike), and the screen's
-// draws read it; GX's state keeps none of it. Until the game sets it, it is GXInit's: no blend, with SRCALPHA and
+// draws read it; the port has no GX state. Until the game sets it, it is GXInit's: no blend, with SRCALPHA and
 // INVSRCALPHA; depth tested LEQUAL and written, before texturing; every fragment kept by the alpha test; back faces
 // culled; a 640 x 480 viewport and scissor; identity position and orthographic projection matrices; and the vertex
 // color alone. The game's thread, as every function below.
@@ -958,7 +896,6 @@ typedef struct preburst_chunk_counts {
     uint64_t extra_stages;
     uint64_t cpu_vertices;  // the vertices the kit summed on the CPU (sl_ninja_chunk_result.cpu_vertices)
     uint64_t hidden_nodes;  // the nodes of bound draws not drawn
-    uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
     uint64_t no_view;       // bound draws with no scene's view to draw in
     uint64_t written_trees; // draws opened of a blended tree with no morph (shape_misses): the game's path whole
     // The Ginja draws' (step 17e), on the same stack and kit draw (preburst_ginja_open).
@@ -983,7 +920,6 @@ typedef struct preburst_chunk_counts {
     uint64_t ginja_extra_drawn;  // sections drawn with them (preburst_draw_tev_stage)
     uint64_t ginja_logic_blends;
     uint64_t ginja_hidden_nodes; // the nodes of bound Ginja draws not drawn
-    uint64_t ginja_gx_calls;     // GX stubs called inside bound Ginja draws (preburst_gx_calls)
     uint64_t ginja_no_view;      // bound Ginja draws with no scene's view to draw in
     uint64_t ginja_texgen_fixed; // leaves drawn with ginja_texcoord_gen_enabled set, which the kit does not read
     uint64_t ginja_texture_matrix_ignored; // GXLoadTexMtxImm loads of no texture matrix 0 to 9
