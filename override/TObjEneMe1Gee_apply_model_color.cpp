@@ -1,13 +1,11 @@
-// sonar-override: psov3 .text:0x800CB684 portability
-// The material's diffuse colour lies in the chunk's polygon list, which the importer puts in the host's order as
-// 16-bit words (sl_ninja_chunk_list_to_host); the game keeps an s32 or u32 pointer at the colour and stores it whole.
-// The console's store puts the high half first, as the chunk's words lie; on the little-endian host a 32-bit store
-// puts the halves the other way round, so the chunk would hold the colour's green-blue where its alpha-red goes. The
-// colour is stored as the chunk's two 16-bit words, high first. Retired when the decomp writes the colour as the
-// chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// sonar-override: psov3 .text:0x800CB684 seam
+// The game stores a material's diffuse colour in a chunk model's polygon list, which no draw on the kit reads. Each
+// store is the models' seam's (preburst_models_store32, seam/models.cpp): the console's word at the console's offset,
+// its bytes kept as values that the model's draws take (sl_ninja_list_write); no model byte is written. Everything
+// else is the game's. Nothing retires it: it is the seam of a write into a model.
+#include "preburst_seam.h"
 void TObjEneMe1Gee::apply_model_color() {
     if (gee_node4_diffuse != NULL) {
-        ((u16 *)gee_node4_diffuse)[0] = (u16)((u32)(this->core_color_packed) >> 16);
-        ((u16 *)gee_node4_diffuse)[1] = (u16)(this->core_color_packed);
+        preburst_models_store32(gee_node4_diffuse, this->core_color_packed);
     }
 }

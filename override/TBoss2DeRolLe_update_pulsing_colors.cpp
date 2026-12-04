@@ -1,11 +1,11 @@
-// sonar-override: psov3 .text:0x80033684 portability
-// The shell's material colours lie in the chunks' polygon lists, which the importer puts in the host's order as 16-bit
-// words (sl_ninja_chunk_list_to_host); the game keeps u32 pointers at them and stores each colour whole, its halves
-// swapped first as the chunk wants them. The console's store puts the word's high half first, as the chunk's words
-// lie; on the little-endian host a 32-bit store puts the halves the other way round, undoing the game's swap. Each
-// colour is stored as the chunk's two 16-bit words, high first. SWAP_COLOR_HALVES is the unit's, defined again here
-// for the splice. Retired when the decomp writes the colours as the chunk's 16-bit words
-// (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
+// sonar-override: psov3 .text:0x80033684 seam
+// The game stores the shell's material colours, their halves swapped as the chunk wants them, in the chunks' polygon
+// lists, which no draw on the kit reads. Each store is the models' seam's (preburst_models_store32, seam/models.cpp):
+// the console's word at the console's offset, its bytes kept as values that the models' draws take
+// (sl_ninja_list_write); no model byte is written. SWAP_COLOR_HALVES is the unit's, defined again here for the
+// splice. Everything else is the game's. Nothing retires it: it is the seam of a write into a model.
+#include "preburst_seam.h"
+
 #ifndef SWAP_COLOR_HALVES
 #define SWAP_COLOR_HALVES(x) ((((x) & 0xFF00) << 16) | ((x) >> 16) | (((x) & 0xFF) << 16))
 #endif
@@ -15,7 +15,6 @@ void TBoss2DeRolLe::update_pulsing_colors() {
     f32 t;
     u8 v;
     u32 c;
-    u32 word;
     f32 ph;
     t = pulse_phase;
     if (t > 1.0f) {
@@ -25,17 +24,12 @@ void TBoss2DeRolLe::update_pulsing_colors() {
     c = 0xFF000000;
     c |= v << 16;
     c |= v >> 2;
-    word = SWAP_COLOR_HALVES(c);
-    ((u16 *)boss2_derolle_primary_color_targets[0])[0] = (u16)(word >> 16);
-    ((u16 *)boss2_derolle_primary_color_targets[0])[1] = (u16)word;
-    ((u16 *)boss2_derolle_primary_color_targets[2])[0] = (u16)(word >> 16);
-    ((u16 *)boss2_derolle_primary_color_targets[2])[1] = (u16)word;
+    preburst_models_store32(boss2_derolle_primary_color_targets[0], SWAP_COLOR_HALVES(c));
+    preburst_models_store32(boss2_derolle_primary_color_targets[2], SWAP_COLOR_HALVES(c));
     c = 0xFF000000;
     c |= v << 16;
     c |= v << 8;
-    word = SWAP_COLOR_HALVES(c);
-    ((u16 *)boss2_derolle_primary_color_targets[1])[0] = (u16)(word >> 16);
-    ((u16 *)boss2_derolle_primary_color_targets[1])[1] = (u16)word;
+    preburst_models_store32(boss2_derolle_primary_color_targets[1], SWAP_COLOR_HALVES(c));
     ph = pulse_phase;
     for (i = 0; i < 10; i++) {
         ph += 0.2f;
@@ -50,8 +44,6 @@ void TBoss2DeRolLe::update_pulsing_colors() {
         c = 0xFF000000;
         c |= v << 16;
         c |= v << 8;
-        word = SWAP_COLOR_HALVES(c);
-        ((u16 *)boss2_derolle_segment_color_targets[i])[0] = (u16)(word >> 16);
-        ((u16 *)boss2_derolle_segment_color_targets[i])[1] = (u16)word;
+        preburst_models_store32(&boss2_derolle_segment_color_targets[i]->diffuse, SWAP_COLOR_HALVES(c));
     }
 }
