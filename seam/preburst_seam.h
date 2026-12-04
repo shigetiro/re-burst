@@ -614,13 +614,16 @@ void preburst_view_shadow_begin(const float light_view[3][4]);
 // (preburst_texture_copy_target). The copy clears what it copied to the copy's clear, opaque. Nothing happens without
 // a pass begun. The game's thread.
 void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t height, uint32_t format);
-// The game's capture of the scene (capture_viewport_texture), GXCopyTex's: the width x height pixels at the frame's top
-// left as the 3D drawn so far left them, in GX's RGB565, to the texels at texels of the GX texture format `format`,
-// which draws then sample from core's copy target (preburst_texture_copy_target). The 3D drawn after it goes in a view
-// after the one it copies. The copy is recorded at the first draw in the frame that reads the texels, so a frame that
-// reads none copies nothing; with clear, GXCopyTex's clear, at once, the copied view's color and depth cleared to the
-// copy's clear (GXSetCopyClear's), opaque. Nothing happens in the shadow pass. The game's thread.
-void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear);
+// A copy of the scene (capture_viewport_texture, the floor reflection's, the live camera's and the snapshot's),
+// GXCopyTex's of the rectangle GXSetTexCopySrc sets: the width x height pixels at left, top of the frame as the 3D
+// drawn so far left them, in GX's RGB565, to the texels at texels of the GX texture format `format`, which draws then
+// sample from core's copy target (preburst_texture_copy_target). The 3D drawn after it goes in a view after the one it
+// copies; core's scene holds no 2D, which it draws over the scene at the present. The copy is recorded at the first
+// draw in the frame that reads the texels, so a frame that reads none copies nothing; with clear, GXCopyTex's clear,
+// at once, the copied rectangle's color and depth cleared to the copy's clear (GXSetCopyClear's), opaque. Nothing
+// happens in the shadow pass. The game's thread.
+void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                           uint32_t format, int32_t clear);
 
 // The scene's counts since the start, for the port's report.
 typedef struct preburst_view_counts {

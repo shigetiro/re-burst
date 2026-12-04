@@ -3,14 +3,16 @@
 // frame's 640x480 so far, the mirrored scene, into the render target's texture as RGB565 and clears it to the copy's
 // clear, colour and depth (GXSetZMode's update on), before the scene proper is drawn; its floors project the copy
 // (setup_projection_texture). The copy goes to the view's seam (preburst_view_capture) with its clear, which records
-// it at once and draws the 3D after it in a view of its own. GXSetCopyClear is kept: the clear's colour and depth are
-// the video seam's (preburst_copy_clear). GXSetZMode stays the game's: the draws after it set their own depth through
-// their seams. Nothing retires it: it is the floor reflection's seam.
+// it at once and draws the 3D after it in a view of its own. The depth mode goes to the draws' state
+// (preburst_draw_depth) and the copy's clear, GXSetCopyClear's colour and depth, to the video seam
+// (preburst_copy_clear_set). GXSetTexCopySrc and GXSetTexCopyDst are the capture's own arguments; GXPixModeSync, a
+// token that waits for the copy's end, has no host state: core's copy runs in the frame's order. Nothing retires it:
+// it is the floor reflection's seam.
 #include "preburst_seam.h"
 
 inline void GinjaRenderTarget::copy_efb_to_texture() {
-    GXColor clear_color = {0, 0, 0, 0};
-    GXSetZMode(GX_FALSE, GX_ALWAYS, GX_TRUE);
-    GXSetCopyClear(clear_color, 0xFFFFFF);
-    preburst_view_capture(texture_list.textures->texture->surface->header.pixels, 640, 480, GX_TF_RGB565, 1);
+    preburst_draw_depth(GX_FALSE, GX_ALWAYS, GX_TRUE);
+    preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+    preburst_view_capture(texture_list.textures->texture->surface->header.pixels, 0, 0, 640, 480, GX_TF_RGB565,
+                          GX_TRUE);
 }

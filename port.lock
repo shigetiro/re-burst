@@ -874,6 +874,19 @@
       "unit": "psov3/pso/effect/particle/LightGlare"
     },
     {
+      "address": ".text:0x800830B0",
+      "begin": 23203,
+      "blob": "88a5833a793f6d13ea0ea756473ebd0c488d01f1",
+      "end": 24792,
+      "file": "override/TLiveCameraView_render_shadows.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "render_shadows__15TLiveCameraViewFv",
+      "text_sha256": "354695cbd48c2d7c47bb6345177bcbd7e77975a858efceb508b4619d1b696e9a",
+      "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
       "address": ".text:0x801F40E8",
       "begin": 7284,
       "blob": "f5c80ceb5a428062bab87bbbeab76f102f290168",
@@ -2198,6 +2211,19 @@
       "symbol": "copy_efb_to_framebuffer",
       "text_sha256": "0d3149a39adba36a3ad198dd610e3a2bba1219bf9ac531ddf24a682320ac02f9",
       "unit": "psov3/gjSystem"
+    },
+    {
+      "address": ".text:0x80082CDC",
+      "begin": 25567,
+      "blob": "88a5833a793f6d13ea0ea756473ebd0c488d01f1",
+      "end": 28007,
+      "file": "override/copy_screen_to_texture.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/CameraCapture.cpp",
+      "symbol": "copy_screen_to_texture__FlP10NJS_POINT2",
+      "text_sha256": "5e0c63e457b0b11208670a9a32dd0ebada63eaf7b85e06c14b9b26bb6e7a7847",
+      "unit": "psov3/pso/render/CameraCapture"
     },
     {
       "address": ".text:0x803DA808",
@@ -3890,6 +3916,19 @@
       "unit": "psov3/MatrixStack"
     },
     {
+      "address": ".text:0x8029E9F8",
+      "begin": 4588,
+      "blob": "02d6adcfaa45cb62802df95022fc6876e6ede3af",
+      "end": 4794,
+      "file": "override/restore_render_scissor.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/reflection.cpp",
+      "symbol": "restore_render_scissor__Fl",
+      "text_sha256": "e39bff41a4728ea26fb045d08b0808edc2a84a00f60e23f071bdfb5c3bde83ba",
+      "unit": "psov3/pso/render/reflection"
+    },
+    {
       "address": ".text:0x80141A30",
       "begin": 7708,
       "blob": "22d699932264b9592fc79fd8063505f0c638d9dc",
@@ -4356,6 +4395,19 @@
       "symbol": "set_present_interval",
       "text_sha256": "a6b61622042b4b70aca914a4a05f519dfc1d0c6b73450f1265a57c28e35f2c83",
       "unit": "psov3/gjSystem"
+    },
+    {
+      "address": ".text:0x8029EA4C",
+      "begin": 4796,
+      "blob": "02d6adcfaa45cb62802df95022fc6876e6ede3af",
+      "end": 5158,
+      "file": "override/set_reflection_scissor.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/reflection.cpp",
+      "symbol": "set_reflection_scissor__FPC3Vecl",
+      "text_sha256": "1ea2a9f4595440b51353a12b1219c21027613ceeaec53bca6eb6a720ee27993e",
+      "unit": "psov3/pso/render/reflection"
     },
     {
       "address": ".text:0x803E5378",

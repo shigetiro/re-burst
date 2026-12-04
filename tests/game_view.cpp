@@ -4,8 +4,8 @@
 // seams leave undrawn (preburst_draw_left), which the view counts as any; a 2D draw is a triangle through the screen's
 // seam. Each frame ends as the game's copy ends it, and the present's resolved views are read back. Each check runs in
 // a process of its own, as the seams' state lives for the program: view_clear_stretch, view_scene_before_2d,
-// view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids, view_hud_anchors and
-// view_particles_unordered (preburst_view_*).
+// view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty, view_shadow_map, view_capture_rect, view_pass_ids,
+// view_hud_anchors and view_particles_unordered (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "ginja/GinjaView.h"
@@ -451,8 +451,7 @@ int preburst_check_view_shadow_map() {
     for (int frame = 0; frame < 2; frame++) {
         whole_screen();
         look(5.0f);
-        const GXColor clear = {0, 0, 0, 0};
-        GXSetCopyClear(clear, 0xFFFFFF);
+        preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
         preburst_draw_viewport(0, 0, 256, 256, 0, 1);
         preburst_draw_scissor(1, 1, 254, 254);
         perspective();
@@ -489,6 +488,45 @@ int preburst_check_view_shadow_map() {
     preburst_view_get_counts(&counts);
     CHECK(counts.scenes == 2 && counts.shadow_passes == 2 && counts.shadow_copies == 2 && counts.refused == 0);
     return finish("view_shadow_map");
+}
+
+// The snapshot's copy (copy_screen_to_texture): GXCopyTex of the 256 x 192 rectangle GXSetTexCopySrc sets at 64, 48,
+// as RGB565, clearing what it copied. Core copies that rectangle of the scene's view drawn so far into the texels' copy
+// target, at once as it clears, the clear the copy's (GXSetCopyClear's) colour, opaque, and depth; the 3D drawn after
+// it goes in a view after the copied one.
+int preburst_check_view_capture_rect() {
+    if (!start())
+        return 1;
+    alignas(32) static uint8_t texels[256 * 192 * 2]; // RGB565: two bytes a texel
+    whole_screen();
+    look(5.0f);
+    preburst_copy_clear_set(0x10, 0x20, 0x30, 0x40, 0x7FFFFF);
+    perspective();
+    draw_3d();
+    preburst_view_capture(texels, 64, 48, 256, 192, GX_TF_RGB565, GX_TRUE);
+    draw_3d();
+    preburst_frame_end();
+    sl_resolved_frame r{};
+    CHECK(sl_render_present_resolved(1.0f, &r) == SL_OK);
+    std::vector<sl_view_desc> scenes;
+    for (uint32_t i = 0; i < r.view_count; i++)
+        if (in_perspective(r.views[i]))
+            scenes.push_back(r.views[i]);
+    CHECK(scenes.size() == 2);
+    CHECK(r.copy_count == 1);
+    if (r.copy_count == 1) {
+        const sl_copy_desc& c = r.copies[0];
+        CHECK(same_rect(c.source, 64, 48, 256, 192));
+        CHECK(c.format == SL_COPY_RGB565);
+        CHECK(c.flags == (SL_COPY_FLAG_CLEAR_COLOR | SL_COPY_FLAG_CLEAR_DEPTH));
+        CHECK(c.clear_color.x == 0x10 / 255.0f && c.clear_color.y == 0x20 / 255.0f && c.clear_color.z == 0x30 / 255.0f);
+        CHECK(c.clear_color.w == 1.0f && c.clear_depth == (float)0x7FFFFF / 16777215.0f);
+        CHECK(c.texture.id != 0 && c.texture.id == preburst_texture_copy_target(texels, 256, 192, GX_TF_RGB565).id);
+    }
+    preburst_view_counts counts{};
+    preburst_view_get_counts(&counts);
+    CHECK(counts.captures == 1 && counts.capture_copies == 1 && counts.refused == 0);
+    return finish("view_capture_rect");
 }
 
 // Each pass of an object counts its draws apart (seam/objects.cpp, preburst_object_draw_id). The game's walks mark an

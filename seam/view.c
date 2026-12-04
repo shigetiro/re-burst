@@ -70,7 +70,7 @@ static sl_view shadow_last;    // the pass's last view, which its copy follows
 static struct {
     sl_view view;
     sl_texture target;
-    uint32_t width, height;
+    uint32_t left, top, width, height;
     uint64_t frame;
     int held;
 } capture;
@@ -273,15 +273,17 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         counts.shadow_copies++;
 }
 
-// The copy of the scene's view `view` to target, width x height of the frame's top left, in RGB565 as the game's
-// capture copies it; with clear, the view's color and depth cleared after it, as GXCopyTex clears. 1 when core took it.
-static int record_capture(sl_view view, sl_texture target, uint32_t width, uint32_t height, int32_t clear) {
+// The copy of the scene's view `view` to target, the width x height pixels at left, top of the frame, in RGB565 as the
+// game's captures copy it; with clear, the view's color and depth cleared after it, as GXCopyTex clears. 1 when core
+// took it.
+static int record_capture(sl_view view, sl_texture target, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                          int32_t clear) {
     sl_frame* frame = preburst_frame_open();
     if (frame == NULL)
         return 0;
     sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
     c.view = view;
-    c.source = (sl_rect){0, 0, width, height};
+    c.source = (sl_rect){(int32_t)left, (int32_t)top, width, height};
     c.texture = target;
     c.format = SL_COPY_RGB565;
     if (clear) {
@@ -299,7 +301,8 @@ static int record_capture(sl_view view, sl_texture target, uint32_t width, uint3
     return 1;
 }
 
-void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear) {
+void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                           uint32_t format, int32_t clear) {
     preburst_view_sync();
     if (shadow_pass)
         return;
@@ -316,11 +319,13 @@ void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, 
     if (target.id == 0)
         return;
     capture.target = target;
+    capture.left = left;
+    capture.top = top;
     capture.width = width;
     capture.height = height;
     preburst_texture_watch(texels);
     if (clear) { // the clear changes the frame whether or not a draw reads the copy
-        capture.held = record_capture(shown_view, target, width, height, 1);
+        capture.held = record_capture(shown_view, target, left, top, width, height, 1);
         return;
     }
     capture.view = shown_view;
@@ -330,7 +335,8 @@ int preburst_view_capture_read(void) {
     if (capture.frame != frames)
         late_read = frames;
     if (capture.view.id != 0) {
-        capture.held = record_capture(capture.view, capture.target, capture.width, capture.height, 0);
+        capture.held =
+            record_capture(capture.view, capture.target, capture.left, capture.top, capture.width, capture.height, 0);
         capture.view = (sl_view){0};
     }
     return capture.held;
@@ -339,7 +345,8 @@ int preburst_view_capture_read(void) {
 void preburst_view_frame_end(void) {
     // A capture no draw read, while draws read the captures of earlier frames: recorded for the next frame's draws.
     if (capture.view.id != 0 && late_read != 0 && late_read + 1 >= frames)
-        capture.held = record_capture(capture.view, capture.target, capture.width, capture.height, 0);
+        capture.held =
+            record_capture(capture.view, capture.target, capture.left, capture.top, capture.width, capture.height, 0);
     capture.view = (sl_view){0};
 }
 

@@ -279,7 +279,7 @@ int preburst_check_strip_two_stages() {
     const uint64_t left_before = preburst_draws_left();
     preburst_view_counts v0{};
     preburst_view_get_counts(&v0);
-    preburst_view_capture(capture_texels, 640, 480, GX_TF_RGB565, 0);
+    preburst_view_capture(capture_texels, 0, 0, 640, 480, GX_TF_RGB565, 0);
     float projected[3][4] = {{0.5f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}};
     preburst_draw_texture_matrix(GX_TEXMTX0, projected, GX_MTX3x4);
     setup_particle_draw(1);
