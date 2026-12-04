@@ -17,6 +17,7 @@
 #include "pso/render/GinjaUvScroll.h"
 #include "ginja/GinjaView.h"
 #include "ginja/RenderSbssGlobals.h"
+#include "pso/render/StripBufferPair.h"
 #include "pso/render/render_util.h"
 #include "ginja/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
@@ -1804,6 +1805,367 @@ int preburst_check_chunk_material_writes() {
                     ma.list_stores - mb.list_stores);
     }
     return finish("chunk_material_writes", trees);
+}
+
+namespace {
+
+// StripBufferPair as the console runs it (pso-decomp's src/pso/render/ChunkTextureStripCollector.cpp): its count, its
+// collect and its scroll, on lists in the host's order, which its 16-bit sums do not see; the bytes the seam's values
+// are checked against. The constructor's walk takes the lists in the tree's order.
+struct ConsolePair {
+    s32 uv_count = 0;
+    s32 strip_count = 0;
+    std::vector<StripUvRef> strips;
+    std::vector<s16> uvs;
+    s32 plist_texture_matches_filter = 0;
+    StripUvRef* plist_strip_write_ptr = nullptr;
+    s16* plist_strip_uv_write_ptr = nullptr;
+
+    ConsolePair(const std::vector<s16*>& lists, s32 texture_filter) {
+        plist_texture_matches_filter = 0;
+        for (s16* plist : lists)
+            count_plist_strips_by_texture(plist, texture_filter);
+        strips.resize(static_cast<size_t>(strip_count));
+        uvs.resize(static_cast<size_t>(uv_count) * 2);
+        plist_strip_write_ptr = strips.data();
+        plist_strip_uv_write_ptr = uvs.data();
+        plist_texture_matches_filter = 0;
+        for (s16* plist : lists)
+            collect_plist_strips_by_texture(plist, texture_filter);
+    }
+    void count_plist_strips_by_texture(s16* plist, s32 texture_filter) {
+        s16 c;
+        s32 skip;
+        u32 n;
+        u32 i;
+        s16 len;
+        while ((c = *plist++) != 0xFF) {
+            if ((c & 0xFF) < 8) {
+                continue;
+            }
+            c = c & 0xFF;
+            if (c < 0x10) {
+                if ((*plist++ & 0x1FFF) == texture_filter) {
+                    plist_texture_matches_filter = 1;
+                } else {
+                    plist_texture_matches_filter = 0;
+                }
+            } else if (c < 0x40) {
+                skip = *(u16*)plist;
+                plist++;
+                plist += skip;
+            } else {
+                s32 size = *(u16*)plist;
+                plist++;
+                if (plist_texture_matches_filter != 0 && c == 0x41) {
+                    strip_count++;
+                    n = *plist++ & 0x3FFF;
+                    for (i = 0; i < n; i++) {
+                        len = *plist++;
+                        if (len < 0) {
+                            len = -len;
+                        }
+                        uv_count += len;
+                        plist += len * 3;
+                    }
+                } else {
+                    plist += size;
+                }
+            }
+        }
+    }
+    void collect_plist_strips_by_texture(s16* plist, s32 texture_filter) {
+        s16 c;
+        s16 type;
+        u32 n;
+        u32 i;
+        s16 len;
+        s32 k;
+        while ((c = *plist++) != 0xFF) {
+            if ((c & 0xFF) < 8) {
+                continue;
+            }
+            type = c & 0xFF;
+            if (type < 0x10) {
+                if ((*plist++ & 0x1FFF) == texture_filter) {
+                    plist_texture_matches_filter = 1;
+                } else {
+                    plist_texture_matches_filter = 0;
+                }
+            } else if (type < 0x40) {
+                s32 skip = *(u16*)plist;
+                plist++;
+                plist += skip;
+            } else {
+                s32 skip = *(u16*)plist;
+                plist++;
+                if (plist_texture_matches_filter != 0 && type == 0x41) {
+                    plist_strip_write_ptr->strip = plist;
+                    plist_strip_write_ptr->uv = plist_strip_uv_write_ptr;
+                    plist_strip_write_ptr++;
+                    n = *plist++ & 0x3FFF;
+                    for (i = 0; i < n; i++) {
+                        len = *plist++;
+                        if (len < 0) {
+                            len = -len;
+                        }
+                        for (k = 0; k < len; k++) {
+                            *plist_strip_uv_write_ptr++ = plist[1];
+                            *plist_strip_uv_write_ptr++ = plist[2];
+                            plist += 3;
+                        }
+                    }
+                } else {
+                    plist += skip;
+                }
+            }
+        }
+    }
+    void scroll_uvs(s16 scroll_u, s16 scroll_v) {
+        s32 i;
+        s16* strip;
+        s16* uv;
+        u32 n;
+        u32 j;
+        s32 len;
+        s32 k;
+        scroll_u %= 256;
+        scroll_v %= 256;
+        for (i = 0; i < strip_count; i++) {
+            strip = strips[i].strip;
+            uv = strips[i].uv;
+            n = *strip++ & 0x3FFF;
+            for (j = 0; j < n; j++) {
+                len = *strip++;
+                if (len < 0) {
+                    len = -len;
+                }
+                for (k = 0; k < len; k++) {
+                    strip[1] = uv[0] + scroll_u;
+                    strip[2] = uv[1] + scroll_v;
+                    uv += 2;
+                    strip += 3;
+                }
+            }
+        }
+    }
+};
+
+// A list in the host's order as the console's bytes: each 16-bit word high byte first.
+std::vector<uint8_t> console_bytes(const std::vector<s16>& host) {
+    std::vector<uint8_t> b;
+    for (const s16 w : host)
+        b.push_back(static_cast<uint8_t>(static_cast<uint16_t>(w) >> 8)), b.push_back(static_cast<uint8_t>(w));
+    return b;
+}
+
+// A list of two strips of texture 0, each after a texture chunk of it, the first clamped, with a plain strip between
+// them, which no scroll moves; the second strip's run of 3.
+std::vector<uint8_t> two_strip_list() {
+    Image im;
+    textured_strip(im, 0x3000u, {{0, 0, 0}, {1, 256, 0}, {2, 0, 256}, {3, 256, 256}});
+    strip(im, 0x01, {0, 1, 2});
+    textured_strip(im, 0u, {{1, 512, 0}, {3, 512, 256}, {0, 256, 0}});
+    polygons_end(im);
+    return im.b;
+}
+
+// A list whose strip follows a material chunk after its texture chunk: the console's pair takes it, as the texture
+// chunk's match lasts, but no uv offset moves a strip that is not right after its texture chunk.
+std::vector<uint8_t> material_between_list() {
+    Image im;
+    im.u16(0x08u | 0x3000u);
+    im.u16(0);
+    im.u16(0x2417);
+    im.u16(6);
+    im.u32(0x4060FF20u);
+    im.u32(0x101080FFu);
+    im.u32(0x202040FFu);
+    im.u16(0x41u | 0x01u << 8);
+    im.u16(1u + 1u + 3u * 4u);
+    im.u16(1);
+    im.u16(4);
+    for (const std::array<int16_t, 3>& v : {std::array<int16_t, 3>{0, 0, 0}, std::array<int16_t, 3>{1, 256, 0},
+                                            std::array<int16_t, 3>{2, 0, 256}, std::array<int16_t, 3>{3, 256, 256}})
+        for (int16_t s : v)
+            im.u16(static_cast<uint16_t>(s));
+    polygons_end(im);
+    return im.b;
+}
+
+} // namespace
+
+// A StripBufferPair's scrolls (collect_plist_strips_by_texture and StripBufferPair::scroll_uvs, step 17g, Olga Flow's
+// and the others') against the bytes the console's own pair writes: the game's constructor over a tree of two nodes,
+// the first's list scrolled before by scroll_chunk_plist_uvs to near the 16 bits' edge, the second's of two strips of
+// the texture and a plain one, beside a copy of the console's pair on the lists in the host's order; then 3,000 of the
+// pair's scrolls, a sixteenth of them scroll_chunk_plist_uvs's of the first list in their place, and again with a
+// second pair. After each step, every coordinate of a strip the pair took is its loaded value plus its node's value,
+// wrapped to 16 bits, as the console's; the first node's value clears its clamps, the second's does not. At every
+// 500th step and the first steps a vertex's own sum wraps, the tree draws by one kit call as the console's lists
+// compiled draw, but for those vertices' coordinates, a whole 65536 256ths off. A pair over a list whose strip the
+// console takes but no uv offset moves is counted unfollowed. The host's lists stay as loaded: no byte is written.
+int preburst_check_uv_scroll_offset_pair() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture;
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::material},
+                                               {0x16, {0, 0, 3}, 0, Body::material}};
+    Tree tree, odd;
+    std::deque<Tree> consoles;
+    std::vector<Tree*> trees{&tree, &odd};
+    const std::vector<uint8_t> own[2] = {material_list(), two_strip_list()};
+    tree.lists = {own[0], own[1]};
+    odd.lists = {material_between_list()};
+    if (build(tree, specs, 0x17E1000) && build(odd, {{0x7, {0, 0, 0}, -1, Body::material}}, 0x17E1001)) {
+        std::vector<s16> hosts[2] = {host_list(own[0]), host_list(own[1])};
+        const std::vector<s16> loaded[2] = {hosts[0], hosts[1]};
+        std::vector<s16> console[2] = {hosts[0], hosts[1]};
+        tree.models[0].polygon_list = hosts[0].data();
+        tree.models[1].polygon_list = hosts[1].data();
+        const preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before{}, after{};
+        Steps steps(0x17E5EEDu);
+        uint32_t bad = 0, drawn = 0, wrapped = 0, crossings = 0, plists = 0, scrolls = 0;
+
+        // The first list's strip scrolled by the console's own scroll and the game's, to near the 16 bits' edge.
+        const auto plist_scroll = [&](s16 du, s16 dv) {
+            console_scroll_chunk_plist_uvs(console[0].data(), du, dv, 0);
+            scroll_chunk_plist_uvs(hosts[0].data(), du, dv, 0);
+            ++plists;
+        };
+        // The console reduces each step mod 256: 128 steps of 255 bring s and t to +-32640.
+        for (int i = 0; i < 128; ++i) {
+            plist_scroll(255, -255);
+        }
+
+        // Each coordinate a pair takes: its list, and its s's word (t's the next).
+        std::vector<std::pair<int, size_t>> taken;
+        const auto take = [&](const ConsolePair& pair) {
+            taken.clear();
+            for (const StripUvRef& r : pair.strips) {
+                const int n = r.strip >= console[1].data() && r.strip < console[1].data() + console[1].size() ? 1 : 0;
+                size_t at = static_cast<size_t>(r.strip - console[n].data());
+                for (u32 j = 0, runs = static_cast<u32>(console[n][at++]) & 0x3FFFu; j < runs; ++j) {
+                    const s16 len = console[n][at++];
+                    for (s32 k = 0; k < (len < 0 ? -len : len); ++k, at += 3)
+                        taken.emplace_back(n, at + 1);
+                }
+            }
+        };
+
+        // The tree's values against the console's lists, and, when draw is set or a vertex's own sum wrapped for one
+        // of the first few times, the tree's draw against the console's lists compiled.
+        const auto against = [&](const char* what, int k, bool draw) {
+            const sl_ninja_binding* binding = preburst_models_find(tree.root(), 0);
+            preburst_models_values values{};
+            preburst_models_tree_values(binding, &values);
+            const uint32_t nodes[2] = {node_of(binding, tree.model(0)), node_of(binding, tree.model(1))};
+            const sl_ninja_uv_offset* o[2] = {nullptr, nullptr};
+            uint32_t found[2] = {0, 0};
+            for (uint32_t i = 0; i < values.uv_offset_count; ++i)
+                for (int n = 0; n < 2; ++n)
+                    if (values.uv_offsets[i].node == nodes[n] && values.uv_offsets[i].texture == 0) {
+                        o[n] = &values.uv_offsets[i];
+                        ++found[n];
+                    }
+            bool ok = found[0] == 1 && found[1] == 1 && (o[0]->flags & SL_NINJA_UV_UNCLAMP) != 0 &&
+                      (o[1]->flags & SL_NINJA_UV_UNCLAMP) == 0;
+            bool crossing = false;
+            std::vector<s16> expected[2] = {console[0], console[1]};
+            for (const auto& [n, at] : taken) {
+                if (!ok)
+                    break;
+                for (int c = 0; c < 2; ++c) {
+                    const int32_t sum = loaded[n][at + c] + (c == 0 ? o[n]->s : o[n]->t);
+                    expected[n][at + c] = static_cast<s16>(sum);
+                    crossing = crossing || sum > 32767 || sum < -32768;
+                }
+            }
+            // Every word as the console's, the clamps of the first list's texture chunk as its scroll cleared them.
+            ok = ok && expected[0] == console[0] && expected[1] == console[1];
+            if (!ok && bad++ == 0)
+                std::printf("game_chunk.cpp: %s %d: the values (%u and %u of texture 0) differ from the console's "
+                            "lists\n",
+                            what, k, found[0], found[1]);
+            if (!ok || !(draw || (crossing && crossings < 4)))
+                return;
+            consoles.emplace_back();
+            Tree& bytes = consoles.back();
+            trees.push_back(&bytes);
+            bytes.lists = {console_bytes(console[0]), console_bytes(console[1])};
+            if (build(bytes, specs, 0x17E1100 + drawn)) {
+                uint32_t w = 0;
+                before = counts();
+                sl_capture* a = capture_of(tree);
+                after = counts();
+                CHECK(D(calls) == 1);
+                CHECK(D(value_draws) == 1);
+                CHECK(D(unfollowed_writes) == 0);
+                CHECK(D(cpu_vertices) == 0);
+                CHECK(D(failures) == 0);
+                CHECK(same_but_wraps(a, capture_of(bytes), w));
+                CHECK((w != 0) == crossing);
+                wrapped += w;
+                crossings += crossing ? 1u : 0u;
+            }
+            ++drawn;
+        };
+
+        for (int round = 0; round < 2; ++round) {
+            StripBufferPair* pair = new StripBufferPair(tree.root(), 0);
+            ConsolePair* model = new ConsolePair({console[0].data(), console[1].data()}, 0);
+            CHECK(pair->strip_count == 3 && pair->uv_count == 11);
+            CHECK(model->strip_count == 3 && model->uv_count == 11);
+            take(*model);
+            const int run = round == 0 ? 3000 : 500;
+            for (int k = 0; k < run; ++k) {
+                // The first step is the pair's, which gives the second list its value.
+                if (k != 0 && steps.next() % 16 == 0) {
+                    plist_scroll(steps.step(1), steps.step(-1));
+                } else {
+                    const s16 du = steps.step(1), dv = steps.step(-1);
+                    pair->scroll_uvs(du, dv);
+                    model->scroll_uvs(du, dv);
+                    ++scrolls;
+                }
+                against("step", k, k % 500 == 499);
+            }
+            delete pair;
+            delete model;
+        }
+
+        // A pair over a list whose strip no uv offset moves: counted, and drawn as compiled.
+        std::vector<s16> odd_host = host_list(odd.lists[0]);
+        const std::vector<s16> odd_loaded = odd_host;
+        odd.models[0].polygon_list = odd_host.data();
+        const preburst_models_counts mo = model_counts();
+        StripBufferPair* unmoved = new StripBufferPair(odd.root(), 0);
+        CHECK(unmoved->strip_count == 1);
+        unmoved->scroll_uvs(100, 100);
+        delete unmoved;
+        const preburst_models_counts ma = model_counts();
+        CHECK(ma.pair_unfollowed - mo.pair_unfollowed == 1);
+        CHECK(ma.pair_lists == mo.pair_lists);
+        CHECK(ma.pair_scrolls == mo.pair_scrolls);
+        preburst_models_values values{};
+        preburst_models_tree_values(preburst_models_find(odd.root(), 0), &values);
+        CHECK(values.uv_offset_count == 0);
+
+        CHECK(bad == 0);
+        CHECK(crossings != 0);
+        CHECK(mo.pair_lists - mb.pair_lists == 4);
+        CHECK(mo.pair_unfollowed == mb.pair_unfollowed);
+        CHECK(mo.pair_scrolls - mb.pair_scrolls == scrolls);
+        CHECK(mo.unresolved_writes == mb.unresolved_writes);
+        CHECK(hosts[0] == loaded[0] && hosts[1] == loaded[1] && odd_host == odd_loaded);
+        std::printf("preburst_uv_scroll_offset_pair: %u scrolls of 2 pairs and %u of a list, each step's values the "
+                    "console's lists; %u draws as the console's bytes, %u of them with %u vertices a whole wrap off; "
+                    "a list whose strip no offset moves unfollowed\n",
+                    scrolls, plists, drawn, crossings, wrapped);
+    }
+    return finish("uv_scroll_offset_pair", trees);
 }
 
 // GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),

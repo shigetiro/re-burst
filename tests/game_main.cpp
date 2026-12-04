@@ -27,9 +27,10 @@
 // the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
 // ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap
 // (preburst_ginja_*); the UV scrolls' values against the bytes the console's own scrolls write (tests/game_chunk.cpp
-// and tests/game_ginja.cpp): uv_scroll_offset_chunk and uv_scroll_offset_ginja (preburst_uv_scroll_offset); a texture
-// wave's texels as the console writes them and their write reaching the draws (tests/game_ginja.cpp):
-// texture_wave_dirty (preburst_texture_wave_dirty); a shape motion's morph against the console's own blend
+// and tests/game_ginja.cpp): uv_scroll_offset_chunk, uv_scroll_offset_pair and uv_scroll_offset_ginja
+// (preburst_uv_scroll_offset); a texture wave's texels as the console writes them and their write reaching the draws
+// (tests/game_ginja.cpp): texture_wave_dirty (preburst_texture_wave_dirty); a shape motion's morph against the
+// console's own blend
 // (tests/game_chunk.cpp): shape_motion_morph (preburst_shape_motion_morph); the models' check of --check-models
 // (tests/game_ginja.cpp):
 // model_check (preburst_model_check); the lights and the fog the draws on the kits take
@@ -89,6 +90,7 @@ int preburst_check_chunk_shape_motion();
 int preburst_check_shape_motion_morph();
 int preburst_check_chunk_written_values();
 int preburst_check_uv_scroll_offset_chunk();
+int preburst_check_uv_scroll_offset_pair();
 int preburst_check_chunk_material_writes();
 int preburst_check_chunk_swap();
 int preburst_check_chunk_code_tree();
@@ -175,6 +177,7 @@ int main(int argc, char** argv) {
         {"shape_motion_morph", preburst_check_shape_motion_morph},
         {"chunk_written_values", preburst_check_chunk_written_values},
         {"uv_scroll_offset_chunk", preburst_check_uv_scroll_offset_chunk},
+        {"uv_scroll_offset_pair", preburst_check_uv_scroll_offset_pair},
         {"chunk_material_writes", preburst_check_chunk_material_writes},
         {"chunk_swap", preburst_check_chunk_swap},
         {"chunk_code_tree", preburst_check_chunk_code_tree},

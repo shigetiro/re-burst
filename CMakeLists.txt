@@ -647,16 +647,17 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_ginja.cpp, preburst_ginja_*), and the game's 3D strips' (seam/strip.cpp) through draw_particle_strip,
 # draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), and GX's swaps
 # through the game's swap functions (preburst_strip_swap), each check in a process of its own; preburst_strip_hash runs
-# its check twice for the same frame hash (tests/strip_hash_test.cmake). The UV scrolls' values, each step the bytes
-# the console's own scroll_chunk_plist_uvs, scroll_ginja_mesh_uvs and UvScrollBuffer write, over many steps and the
-# 16 bits' wraps, and drawn as those bytes (tests/game_chunk.cpp and tests/game_ginja.cpp, preburst_uv_scroll_offset,
-# both checks run by tests/uv_scroll_offset_test.cmake). The material colours' values, each write the bytes the
-# console's own set_guard_part_colors, apply_model_color and apply_flash_color store, and many stores of 8, 16 and 32
-# bits, drawn as those bytes, the lists unwritten (tests/game_chunk.cpp, preburst_chunk_material_writes). A texture
-# wave's texels, each frame the console's bytes, and their write reaching the draws (tests/game_ginja.cpp,
-# preburst_texture_wave_dirty). A shape motion's morph, its weights at many frames the console's own key search's and
-# its draws the console's blend's bytes (tests/game_chunk.cpp, preburst_shape_motion_morph). The models' check of
-# --check-models on a bound model's bytes (tests/game_ginja.cpp, preburst_model_check).
+# its check twice for the same frame hash (tests/strip_hash_test.cmake). The UV scrolls' values, each step the bytes the
+# console's own scroll_chunk_plist_uvs, StripBufferPair, scroll_ginja_mesh_uvs and UvScrollBuffer write, over many steps
+# and the 16 bits' wraps, and drawn as those bytes (tests/game_chunk.cpp and tests/game_ginja.cpp,
+# preburst_uv_scroll_offset, the three checks run by tests/uv_scroll_offset_test.cmake). The material colours' values,
+# each write the bytes the console's own set_guard_part_colors, apply_model_color and apply_flash_color store, and many
+# stores of 8, 16 and 32 bits, drawn as those bytes, the lists unwritten (tests/game_chunk.cpp,
+# preburst_chunk_material_writes). A texture wave's texels, each frame the console's bytes, and their write reaching the
+# draws (tests/game_ginja.cpp, preburst_texture_wave_dirty). A shape motion's morph, its weights at many frames the
+# console's own key search's and its draws the console's blend's bytes (tests/game_chunk.cpp,
+# preburst_shape_motion_morph). The models' check of --check-models on a bound model's bytes (tests/game_ginja.cpp,
+# preburst_model_check).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
 # preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
