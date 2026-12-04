@@ -185,9 +185,10 @@ The rest are for the tests and for debugging.
 - `--check-texels`: hashes each texture's texels again at each bind, and counts a bind whose texels changed without
   the port knowing as stale.
 - `--state-hashes <file>`: a hash per tick of the game's pools and `rand()`'s state, to compare two runs tick by tick,
-  such as one with a setting on and one with it off. The host's pointers are left out; run both under `setarch -R`.
-  An item keeps its amount xor its own address (`TItemObject::set_amount`), so two runs whose heaps lie elsewhere,
-  such as one on the GPU and one headless, differ from the first item on.
+  such as one with a setting on and one with it off. The host's pointers are left out. On a 64-bit host main memory
+  lies where its addresses, cut to 32 bits, are the console's, so the game's own uses of an address, such as an
+  item's amount kept xor its address (`TItemObject::set_amount`), hash alike in every run. The test
+  `preburst_state_hashes` checks a run, its replay and a second run.
 - `--state-trace <file>`: the game's state each tick as a table: the floor, the pad, `rand()`'s state, the player, the
   first entities and the story flags. sonarlib's `sl-capture trace` plays it into the original in Dolphin, so the two
   can be compared tick by tick.

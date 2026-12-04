@@ -89,7 +89,8 @@
 //   pointers left out (seam/distance.cpp, hash_pools), and of rand's state (preburst_seam.h, The draw distance), so
 //   that two runs of the same presses, a deterministic run's script or recording, can be compared tick by tick, as a
 //   run with sonar.video.draw_distance on and one without are (the draws a run makes, which differ, are in no pool).
-//   Compare the files of runs with no address randomization (setarch -R).
+//   Runs with the host's address randomization compare: the game's own uses of an address read the console's, main
+//   memory being placed at them (sonarlib's dolphin_os kit) on a 64-bit host (tests/state_hashes_test.cmake).
 // - --state-trace, in any run: the game's state the console comparison reads (preburst_seam.h,
 //   preburst_state_trace_line), a header line, then a line for each game tick, of its last tick boundary, written as
 //   the tick moves on: sonarlib's sl-capture trace plays its pad into Dolphin and reads the same columns there

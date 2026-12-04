@@ -17,11 +17,9 @@
 # The game's state along the run (as AC's state_measured_test): the two rates' runs and a run on the null sinks with
 # neither --measure nor the GPU (the player's headless run) write --state-trace, the state the console comparison reads,
 # a line a game tick; the three files must be the same, and the run lines all the same as the no-rate run's, its draws,
-# audio and last frame's hash: a measured run plays the game it measures, whatever the display's rate. (--state-hashes
-# would not do: they hash the items' amounts, which the game keeps xor their own address, TItemObject::set_amount, so
-# they differ from run to run.) Last, --measure without --headless and the measured options without --measure
-# exit 2 with the usage. When there is no package or no lavapipe it prints the line the test's
-# SKIP_REGULAR_EXPRESSION matches and returns.
+# audio and last frame's hash: a measured run plays the game it measures, whatever the display's rate. Last, --measure
+# without --headless and the measured options without --measure exit 2 with the usage. When there is no package or no
+# lavapipe it prints the line the test's SKIP_REGULAR_EXPRESSION matches and returns.
 cmake_minimum_required(VERSION 3.25)
 
 if(NOT EXISTS "${PACKAGE}")
