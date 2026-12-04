@@ -95,10 +95,19 @@ None of these are part of `test` or the gate.
 - `./preburst record-forest` records `tests/forest_fight_input.txt` again, the presses `preburst_forest` replays
   through a fight. Run it when a change moves a frame or a position and the test's fixed presses miss. It needs gdb.
 
-## Test options
+## Play options
 
-`./preburst play` passes these to `preburst_port` along with the player's options in the [README](../README.md#playing).
-They are for the tests and for debugging. The comment at the top of `adapter/preburst_port.c` covers every option.
+`./preburst play` passes these to `preburst_port`. The comment at the top of `adapter/preburst_port.c` covers every
+option.
+
+- `--set <key>=<value>`: a setting for this run, over the settings file. It is never saved.
+- `--user-dir <dir>`: keeps the settings, saves and caches under `<dir>` instead of your user directories.
+- `--size <width>x<height>`: opens the window at that size instead of 1280x960.
+- `--ticks <n>`: ends the run after the game's first n frames.
+- `--record <recording>`: records the run so `./preburst replay <recording>` can run it again. A recorded run is
+  offline.
+
+The rest are for the tests and for debugging.
 
 - `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, with each frame hashed.
 - `--goldens <scenes> <dir>`, with `--headless --ticks <n>`: the same run on the GPU with no window, writing the frames

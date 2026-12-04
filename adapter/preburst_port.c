@@ -157,7 +157,7 @@
 // run, "phase: <P>", the main loop's phase entered last, and "floor: <episode>:<floor> area <a> asked <t> arrived <t>
 // tick <t>", as the run's "preburst_floor:" line with -1 for "-" (crash_lines). The game stops this way, by an abort,
 // when it opens a file of the disc the package leaves out for a later step: the line before the report names the file
-// and the step (README.md, Importing).
+// and the step (README.md, Importing the disc).
 
 // The watchdog (--watchdog) stops a hung game thread by pthread_kill, which is POSIX: a strict C11 build hides it.
 #if (defined(__unix__) || defined(__APPLE__)) && !defined(_POSIX_C_SOURCE)

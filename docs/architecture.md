@@ -62,7 +62,7 @@ unit with `main=preburst_game_main`, so the game's `main` has a name of its own,
 ## The adapter
 
 `adapter/preburst_port.c` is the program's `main`, and the only file of the port that is not the game's, a seam's or an
-override's. Its options are in [README.md](../README.md#playing) and [development.md](development.md#test-options).
+override's. Its options are in [development.md](development.md#play-options).
 It starts sonarlib in the order Animal Crossing's port does:
 
 1. sonarlib, with the port's version, its importer's and the port's lines for a crash report (below); in a window,
