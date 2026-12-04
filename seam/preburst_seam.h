@@ -671,6 +671,17 @@ void preburst_models_ginja_scrolled(const void* model, int32_t du, int32_t dv, u
 // set_ginja_model_texture_slot set the texture index of the first record's texture parameters to slot in the lists
 // of lists (bit 0 the primary, bit 1 the secondary) of the Ginja model at model.
 void preburst_models_ginja_slot(const void* model, uint32_t lists, uint32_t slot);
+// A UvScrollBuffer's constructor collected the Ginja model at model for the buffer at buffer
+// (collect_scroll_uv_entries): it set the wraps of the first record's texture parameters to repeat in the lists of
+// lists (bit 0 the primary, bit 1 the secondary), and took a copy of the texture coordinates of its arrays, `arrays`
+// of them, which the buffer's offsets set again. first is nonzero while the constructor has taken no array yet: the
+// buffer's list begins again. The seam keeps each model with the steps its coordinates had summed then, the copy's.
+void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists, uint32_t arrays,
+                                      int32_t first);
+// UvScrollBuffer::apply_uv_offset set every collected array of the buffer at buffer to its copy plus ds and dt: each
+// model the buffer collected takes the steps it had summed at the collect plus ds and dt, wrapped as the console's
+// 16-bit coordinates wrap.
+void preburst_models_buffer_offset(const void* buffer, int32_t ds, int32_t dt);
 // The values a drawing run of the draw distance writes (preburst_distance_render), which the run's draws take as they
 // are recorded. A write whose state the run's put back undoes would be made again by the next run, from the game's
 // bytes: the gate console's scroll by the step its block sums each tick (TLazerFenceSw::draw_laser_beam), which the
@@ -737,6 +748,8 @@ typedef struct preburst_models_counts {
     uint64_t unbound_draws; // draws of a model nothing bound
     uint64_t written;       // models the game wrote whose values are held (preburst_models_plist_scrolled and the rest)
     uint64_t unresolved_writes; // scrolls of a polygon list that no bound model has (preburst_models_plist_scrolled)
+    uint64_t buffer_models;     // Ginja models a UvScrollBuffer collected (preburst_models_buffer_collected)
+    uint64_t buffer_offsets;    // offsets of a UvScrollBuffer that collected any (preburst_models_buffer_offset)
     // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
     uint64_t class_bindings[PREBURST_DRAW_CLASSES];
     // The blends' (preburst_models_shaped).

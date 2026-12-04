@@ -37,6 +37,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <initializer_list>
 #include <new>
@@ -343,7 +344,7 @@ bool start(bool capture = false) {
     return sl_render_init(&desc) == SL_OK;
 }
 
-int finish(const char* name, std::initializer_list<Tree*> trees) {
+int finish(const char* name, const std::vector<Tree*>& trees) {
     preburst_chunk_release();
     for (Tree* t : trees)
         sl_ninja_model_release(t->compiled);
@@ -1121,6 +1122,232 @@ int preburst_check_chunk_written_values() {
                     counts().value_draws, counts().gx_calls);
     }
     return finish("chunk_written_values", {&tree, &plain, &once, &twice});
+}
+
+namespace {
+
+// scroll_chunk_plist_uvs as the console runs it (pso-decomp's src/pso/render/GinjaUvScroll.cpp), but for the cache's
+// flush: the bytes the seam's values are checked against. It runs on a list's shorts in the host's order, which its
+// 16-bit sums do not see; advance_chunk_plist is the game's own.
+void console_scroll_chunk_plist_uvs(s16* p, s16 du, s16 dv, u16 texture_id) {
+    s16 dy;
+    s16 dx;
+    s32 t;
+    u16 n;
+    s16 c;
+    dx = du % 256;
+    dy = dv % 256;
+    while ((t = (u8)*p) != 0xFF) {
+        if (t == 8 && (p[1] & 0x1FFF) == texture_id) {
+            *p &= ~0x3000;
+            advance_chunk_plist(&p);
+            p += 2;
+            n = *p & 0x1FFF;
+            p++;
+            while (n != 0) {
+                c = *p;
+                if (c < 0) {
+                    c = -c;
+                }
+                p++;
+                while (c != 0) {
+                    c--;
+                    *++p += dx;
+                    *++p += dy;
+                    p++;
+                }
+                n--;
+            }
+        } else {
+            advance_chunk_plist(&p);
+        }
+    }
+}
+
+// Steps of the scrolls, the same in every run: mostly of one sign, so that the sums wrap the 16 bits again and again
+// that way; at times any 16-bit step, and the edges' among them.
+struct Steps {
+    uint64_t x;
+    explicit Steps(uint64_t seed) : x(seed) {}
+    uint32_t next() {
+        x = x * 6364136223846793005u + 1442695040888963407u;
+        return static_cast<uint32_t>(x >> 33);
+    }
+    int16_t step(int32_t sign) {
+        static const int16_t edges[] = {32767, -32768, -1, 1, 255, -255, 256, -256, 300, -288, 0};
+        const uint32_t r = next() % 16;
+        if (r == 0)
+            return edges[next() % (sizeof edges / sizeof edges[0])];
+        if (r < 4)
+            return static_cast<int16_t>(next());
+        return static_cast<int16_t>(sign * static_cast<int32_t>(next() % 32768));
+    }
+};
+
+// The index of the node of the binding that draws the host model.
+uint32_t node_of(const sl_ninja_binding* binding, const void* model) {
+    for (uint32_t i = 0; binding != nullptr && i < binding->node_count; ++i)
+        if (static_cast<uintptr_t>(binding->nodes[i].model) == reinterpret_cast<uintptr_t>(model))
+            return binding->nodes[i].index;
+    return ~0u;
+}
+
+// Whether the tree's capture as its values draw it, a, and the capture of the console's bytes compiled, b, draw the
+// same triangles, textures and samplers, each vertex at the console's coordinates 0, or a whole 65536 of its 256ths from
+// them where its own 16-bit sum wrapped on the console and the draw's sum did not (sl_ninja_uv_offset): those
+// vertices are counted into wrapped. Destroys both.
+// x to the nearest whole number. (The game's libc headers make std's float functions its own.)
+long long whole(double x) { return static_cast<long long>(x < 0 ? x - 0.5 : x + 0.5); }
+
+bool same_but_wraps(sl_capture* a, sl_capture* b, uint32_t& wrapped) {
+    sl_capture_tolerance tolerance{1e-5f, 1e-5f, 0, 0, SL_CAPTURE_IGNORE_TEXCOORDS};
+    sl_capture_difference d{};
+    bool same =
+        a != nullptr && b != nullptr && a->triangle_count != 0 && sl_capture_compare(a, b, &tolerance, &d) != 0;
+    if (!same && a != nullptr && b != nullptr)
+        std::printf("game_chunk.cpp: the captures differ at triangle %u vertex %u, field %d\n", d.triangle, d.vertex,
+                    static_cast<int>(d.field));
+    for (uint32_t k = 0; same && k < a->triangle_count; ++k)
+        for (uint32_t j = 0; j < a->triangles[k].vertex_count; ++j)
+            for (int c = 0; c < 2; ++c) {
+                const double x = a->triangles[k].v[j].texcoord[0][c] * 256.0;
+                const double y = b->triangles[k].v[j].texcoord[0][c] * 256.0;
+                const long long ux = whole(x), uy = whole(y), off = ux - uy;
+                const double ex = x - static_cast<double>(ux), ey = y - static_cast<double>(uy);
+                if (ex > 1e-3 || ex < -1e-3 || ey > 1e-3 || ey < -1e-3 ||
+                    (off != 0 && off != 65536 && off != -65536)) {
+                    std::printf("game_chunk.cpp: triangle %u vertex %u's coordinate %d is %g 256ths, the console's %g\n",
+                                k, j, c, x, y);
+                    same = false;
+                } else if (off != 0) {
+                    ++wrapped;
+                }
+            }
+    sl_capture_destroy(a);
+    sl_capture_destroy(b);
+    return same;
+}
+
+} // namespace
+
+// The chunk scroll's values (scroll_chunk_plist_uvs, step 17g) against the bytes the console's own scroll writes,
+// over 4,000 steps whose sums wrap the 16 bits several times each way, an eighth of them of a texture the list does
+// not name. After each step, every coordinate of the scrolled strip is its corner plus the value's sum, wrapped to 16
+// bits, as the console's own sum for that vertex, and the value clears the texture's clamps once the console's write
+// cleared them. At every 400th step, and at the first steps where a vertex's own sum wraps, the tree draws by one kit
+// call as the console's bytes compiled draw, but for those vertices' coordinates, a whole 65536 256ths off (the
+// kit's sl_ninja_uv_offset says why). The host's list stays poison: no byte is written.
+int preburst_check_uv_scroll_offset_chunk() {
+    if (!start(true))
+        return 1;
+    scene();
+    GameTexture texture;
+    const std::initializer_list<Spec> specs = {{0x7, {0, 0, 0}, -1, Body::textured},
+                                               {0x16, {0, 0, 3}, 0, Body::textured}};
+    Tree tree;
+    std::deque<Tree> consoles;
+    std::vector<Tree*> trees{&tree};
+    if (build(tree, specs, 0x17B1000)) {
+        s16 list[8];
+        std::memset(list, poison, sizeof list);
+        tree.models[0].polygon_list = list;
+        // The first node's list as the console holds it (textured_strip's), in the host's order: the texture chunk
+        // with its clamps, the strip's chunk, its one run of 4, each vertex its index and coordinates, and the end.
+        s16 console[] = {0x3008, 0, 0x0141, 14, 1, 4, 0, 0, 0, 1, 256, 0, 2, 0, 256, 3, 256, 256, 0x00FF};
+        const int32_t corners[4][2] = {{0, 0}, {256, 0}, {0, 256}, {256, 256}};
+        const preburst_models_counts mb = model_counts();
+        preburst_chunk_counts before{}, after{};
+        Steps steps(0x17B5EEDu);
+        int64_t sums[2] = {0, 0}; // the steps of texture 0, summed without the wrap
+        uint32_t wraps[2] = {0, 0}, bad = 0, drawn = 0, wrapped = 0, crossings = 0;
+        const int steps_run = 4000;
+        for (int k = 0; k < steps_run; ++k) {
+            const s16 du = steps.step(1), dv = steps.step(-1);
+            const u16 id = k == 0 || steps.next() % 8 != 0 ? 0 : 5;
+            console_scroll_chunk_plist_uvs(console, du, dv, id);
+            scroll_chunk_plist_uvs(list, du, dv, id);
+            // The seam reads the model's pointer to its list (and nothing else of it) at the list's first scroll, and
+            // again at the first after a bind, which may have bound another model of the list: the draws below bind.
+            if (id == 0) {
+                // The 16-bit range a sum lies in: a step from one to another wraps.
+                const auto range = [](int64_t x) {
+                    const int64_t y = x + 32768;
+                    return y >= 0 ? y / 65536 : -((65535 - y) / 65536);
+                };
+                const int64_t was[2] = {sums[0], sums[1]};
+                sums[0] += du % 256;
+                sums[1] += dv % 256;
+                for (int c = 0; c < 2; ++c)
+                    wraps[c] += range(was[c]) != range(sums[c]) ? 1u : 0u;
+            }
+
+            const sl_ninja_binding* binding = preburst_models_find(tree.root(), 0);
+            preburst_models_values values{};
+            preburst_models_tree_values(binding, &values);
+            const sl_ninja_uv_offset* o = nullptr;
+            uint32_t found = 0;
+            for (uint32_t i = 0; i < values.uv_offset_count; ++i)
+                if (values.uv_offsets[i].texture == 0) {
+                    o = &values.uv_offsets[i];
+                    ++found;
+                }
+            bool ok = found == 1 && o->node == node_of(binding, tree.model(0)) &&
+                      ((o->flags & SL_NINJA_UV_UNCLAMP) != 0) == ((console[0] & 0x3000) == 0);
+            bool crossing = false;
+            for (int j = 0; ok && j < 4; ++j) {
+                ok = static_cast<int16_t>(corners[j][0] + o->s) == console[7 + 3 * j] &&
+                     static_cast<int16_t>(corners[j][1] + o->t) == console[8 + 3 * j];
+                for (int c = 0; c < 2; ++c) {
+                    const int32_t at = corners[j][c] + (c == 0 ? o->s : o->t);
+                    crossing = crossing || at > 32767 || at < -32768;
+                }
+            }
+            if (!ok && bad++ == 0)
+                std::printf("game_chunk.cpp: step %d (%d, %d of texture %u): the values (%d of texture 0, node %u, "
+                            "flags %#x, sums %d, %d) differ from the console's list (clamps %#x, first vertex %d, %d)\n",
+                            k, du, dv, id, static_cast<int>(found), o != nullptr ? o->node : ~0u,
+                            o != nullptr ? o->flags : 0u, o != nullptr ? o->s : 0, o != nullptr ? o->t : 0,
+                            console[0] & 0x3000, console[7], console[8]);
+            if (!ok)
+                continue;
+
+            // The draw, against the console's bytes compiled.
+            if (k % 400 == 399 || (crossing && crossings < 4)) {
+                consoles.emplace_back();
+                Tree& bytes = consoles.back();
+                trees.push_back(&bytes);
+                if (build(bytes, specs, 0x17B1001 + drawn, true, {}, {0, console[7], console[8]})) {
+                    uint32_t w = 0;
+                    before = counts();
+                    sl_capture* a = capture_of(tree);
+                    after = counts();
+                    CHECK(D(calls) == 1);
+                    CHECK(D(value_draws) == 1);
+                    CHECK(D(cpu_vertices) == 0);
+                    CHECK(D(failures) == 0);
+                    CHECK(same_but_wraps(a, capture_of(bytes), w));
+                    CHECK((w != 0) == crossing);
+                    wrapped += w;
+                    crossings += crossing ? 1u : 0u;
+                }
+                ++drawn;
+            }
+        }
+        CHECK(bad == 0);
+        CHECK(wraps[0] >= 4 && wraps[1] >= 4);
+        CHECK(crossings != 0);
+        CHECK(model_counts().written - mb.written == 1);
+        CHECK(model_counts().unresolved_writes == mb.unresolved_writes);
+        bool untouched = true;
+        for (size_t i = 0; i < sizeof list; ++i)
+            untouched = untouched && reinterpret_cast<const uint8_t*>(list)[i] == poison;
+        CHECK(untouched);
+        std::printf("preburst_uv_scroll_offset_chunk: %d steps, the sums wrapped %u and %u times, each step's values "
+                    "the console's list; %u draws as the console's bytes, %u of them with %u vertices a whole wrap "
+                    "off\n",
+                    steps_run, wraps[0], wraps[1], drawn, crossings, wrapped);
+    }
+    return finish("uv_scroll_offset_chunk", trees);
 }
 
 // GX's swap on a model, as the Gol Dragon's flash draws it (TBoss8Dragon's render: set_tev_swap_channels(3, 3, 3, 3),

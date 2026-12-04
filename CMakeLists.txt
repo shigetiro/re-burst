@@ -645,7 +645,11 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # (tests/game_ginja.cpp, preburst_ginja_*), and the game's 3D strips' (seam/strip.cpp) through draw_particle_strip,
 # draw_trail_strip, draw_line_list and draw_tri_fan_3d (tests/game_strip.cpp, preburst_strip_*), and GX's swaps
 # through the game's swap functions (preburst_strip_swap), each check in a process of its own; preburst_strip_hash runs
-# its check twice for the same frame hash (tests/strip_hash_test.cmake).
+# its check twice for the same frame hash (tests/strip_hash_test.cmake). The UV scrolls' values, each step the bytes
+# the console's own scroll_chunk_plist_uvs, scroll_ginja_mesh_uvs and UvScrollBuffer write, over many steps and the
+# 16 bits' wraps, and drawn as those bytes (tests/game_chunk.cpp and tests/game_ginja.cpp, preburst_uv_scroll_offset,
+# both checks run by tests/uv_scroll_offset_test.cmake). A texture wave's texels, each frame the console's bytes, and
+# their write reaching the draws (tests/game_ginja.cpp, preburst_texture_wave_dirty).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
 # preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
@@ -701,8 +705,11 @@ foreach(check IN ITEMS families two_stages swap ids_stable)
 endforeach()
 add_test(NAME preburst_distance_edges COMMAND preburst_game_test distance_edges)
 add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance_model_writes)
+add_test(NAME preburst_texture_wave_dirty COMMAND preburst_game_test texture_wave_dirty)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
+add_test(NAME preburst_uv_scroll_offset COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
+                                               -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/uv_scroll_offset_test.cmake")
 add_test(NAME preburst_prs_disc COMMAND preburst_game_test prs_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 add_test(NAME preburst_ninja_bml_disc COMMAND preburst_game_test ninja_bml_disc
          "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")

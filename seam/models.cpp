@@ -16,8 +16,9 @@
 // The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), or by the node
 // a walk of one node's subtree begins at, which the kit finds in the tree that holds it. What the game
 // writes to a bound model at run time is kept here as values, in place of the bytes (step 17g): the steps of a scroll
-// of its texture coordinates summed, and the wraps and the texture index set in a Ginja model's records
-// (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_ginja_slot). Each draw of a tree
+// of its texture coordinates summed, a scene's scroll buffer's offset from its copy, and the wraps and the texture
+// index set in a Ginja model's records (preburst_models_plist_scrolled, preburst_models_ginja_scrolled,
+// preburst_models_buffer_collected, preburst_models_buffer_offset, preburst_models_ginja_slot). Each draw of a tree
 // takes the values of its models (preburst_models_tree_values) and hands them to the kit, which moves the coordinates
 // by a texture transform and binds the texture written; a load or free over a model forgets its values. The
 // proportions' blend is drawn the same way (preburst_models_shaped): each
@@ -198,6 +199,13 @@ struct Written {
     bool operator==(const Written&) const = default;
 };
 
+// A Ginja model a UvScrollBuffer collected, with the steps its texture coordinates had summed at the collect: the
+// buffer's copy of them, from which each offset of the buffer sets them again (preburst_models_buffer_offset).
+struct BufferModel {
+    uintptr_t model;
+    int16_t s, t;
+};
+
 // A model a drawing run of the draw distance wrote (preburst_models_keep), with its values before the run's first write
 // to it, and whether the trial wrote it again.
 struct Kept {
@@ -228,6 +236,9 @@ struct State {
     std::thread::id keeper;
     // The chunk models bound whose polygon list is at the key, found at the list's first scroll.
     std::map<uintptr_t, std::vector<uintptr_t>> plists;
+    // The Ginja models each UvScrollBuffer collected, by the buffer's address, each with its values at the collect
+    // (preburst_models_buffer_collected).
+    std::map<uintptr_t, std::vector<BufferModel>> buffers;
     // The models preburst_models_bind_compiled and preburst_models_compile_host bound, which no block holds: the
     // tests' trees and the game's code's.
     std::set<uintptr_t> compiled;
@@ -367,6 +378,10 @@ void forget(State& s, uintptr_t start, uint64_t size) {
     std::erase_if(s.kept, [&](const Kept& k) { return k.model >= start && k.model - start < size; });
     s.written_count.store(s.written.size(), std::memory_order_relaxed);
     s.plists.erase(s.plists.lower_bound(start), s.plists.lower_bound(start + size));
+    // A buffer freed, or a model of one, is forgotten; a buffer made again at the address collects its models again.
+    s.buffers.erase(s.buffers.lower_bound(start), s.buffers.lower_bound(start + size));
+    for (auto& [buffer, models] : s.buffers)
+        std::erase_if(models, [&](const BufferModel& m) { return m.model >= start && m.model - start < size; });
     s.compiled.erase(s.compiled.lower_bound(start), s.compiled.lower_bound(start + size));
     for (auto shape = s.shapes.lower_bound(start); shape != s.shapes.end() && shape->first < start + size;) {
         destroy_shape(shape->second);
@@ -873,6 +888,46 @@ extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, ui
     w.slot = slot & 0x1FFFu;
 }
 
+extern "C" void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists,
+                                                 uint32_t arrays, int32_t first) {
+    if (buffer == nullptr || model == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    std::vector<BufferModel>& models = s.buffers[reinterpret_cast<uintptr_t>(buffer)];
+    // The constructor's first model with arrays begins the buffer's list: what a buffer freed at the address held is
+    // gone, and a model with no arrays before it moves nothing.
+    if (first != 0)
+        models.clear();
+    if ((lists & 3u) == 0 && arrays == 0)
+        return;
+    Written& w = written_of(s, reinterpret_cast<uintptr_t>(model));
+    w.repeats |= static_cast<uint8_t>(lists & 3u);
+    if (arrays != 0) {
+        models.push_back(BufferModel{reinterpret_cast<uintptr_t>(model), w.s, w.t});
+        ++s.counts.buffer_models;
+    }
+}
+
+extern "C" void preburst_models_buffer_offset(const void* buffer, int32_t ds, int32_t dt) {
+    if (buffer == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const auto found = s.buffers.find(reinterpret_cast<uintptr_t>(buffer));
+    if (found == s.buffers.end())
+        return;
+    ++s.counts.buffer_offsets;
+    for (const BufferModel& m : found->second) {
+        Written& w = written_of(s, m.model);
+        w.s = stepped(m.s, ds);
+        w.t = stepped(m.t, dt);
+        w.scrolled = true;
+    }
+}
+
 extern "C" void preburst_models_keep(void) {
     const HostScope scope;
     State& s = state();
@@ -1281,8 +1336,9 @@ extern "C" void preburst_models_print(void) {
                 " entry_bytes %" PRIu64 " model_bytes %" PRIu64 " sections %" PRIu64 " vertices %" PRIu64 "\n",
                 c.bindings, c.units, c.idle, c.models, c.entry_bytes, c.model_bytes, c.sections, c.vertices);
     std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
-                " unresolved_writes %" PRIu64 "\n",
-                c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes);
+                " unresolved_writes %" PRIu64 " buffer_models %" PRIu64 " buffer_offsets %" PRIu64 "\n",
+                c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes, c.buffer_models,
+                c.buffer_offsets);
     std::printf("preburst_models: held by class");
     for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
         std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),

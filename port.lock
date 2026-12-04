@@ -3084,6 +3084,32 @@
       "unit": "psov3/pso/system/GlobalArrayNewDelete"
     },
     {
+      "address": ".text:0x80327B40",
+      "begin": 413,
+      "blob": "f829922dfed76e354fb2aa3ecdf4caee653893b2",
+      "end": 974,
+      "file": "override/UvScrollBuffer_apply_uv_offset.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/system/scene/UvScrollBuffer.cpp",
+      "symbol": "apply_uv_offset__14UvScrollBufferFss",
+      "text_sha256": "35858abb227e44d35e533bf9fc3a2d68c34392019444baf3a8ff3cd1fa01b970",
+      "unit": "psov3/pso/system/scene/UvScrollBuffer"
+    },
+    {
+      "address": ".text:0x803278B0",
+      "begin": 218,
+      "blob": "aec46142b0fd296cebd68e3e6070acc378b1e9ec",
+      "end": 1397,
+      "file": "override/collect_scroll_uv_entries.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/mine/ScrollUvEntries.cpp",
+      "symbol": "collect_scroll_uv_entries__FP14UvScrollBufferP10GinjaModell",
+      "text_sha256": "d54e20454d0c0e05a3687768a20012143963d5aa0ed6d07016a2fce25094221e",
+      "unit": "psov3/pso/object/mine/ScrollUvEntries"
+    },
+    {
       "address": ".text:0x803F1604",
       "begin": 9356,
       "blob": "ed778f0978b120993fdeee5e90bdf76f5cd37ca3",
