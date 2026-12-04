@@ -27,8 +27,8 @@
 // the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
 // ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap
 // (preburst_ginja_*); the lights and the fog the draws on the kits take (tests/game_lights.cpp): light_world_space,
-// light_object_owners, light_spot_attn_kept, light_kept, light_counted, channel_colors, light_sdk and fog_from_scene
-// (preburst_*); the game's 3D strips
+// light_object_owners, light_spot_attn_kept, light_kept, light_counted, channel_colors, light_sdk, fog_from_scene,
+// fog_kept and fog_sdk (preburst_*); the game's 3D strips
 // (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
 // (preburst_strip_*); and the draw distance's seam on the game's tests of the screen's edges (tests/game_distance.cpp):
 // distance_edges (preburst_distance_edges), and on the models' values a drawing run writes: distance_model_writes
@@ -100,6 +100,8 @@ int preburst_check_light_counted();
 int preburst_check_channel_colors();
 int preburst_check_light_sdk();
 int preburst_check_fog_from_scene();
+int preburst_check_fog_kept();
+int preburst_check_fog_sdk();
 int preburst_check_strip_families();
 int preburst_check_strip_two_stages();
 int preburst_check_strip_swap();
@@ -184,6 +186,8 @@ int main(int argc, char** argv) {
         {"channel_colors", preburst_check_channel_colors},
         {"light_sdk", preburst_check_light_sdk},
         {"fog_from_scene", preburst_check_fog_from_scene},
+        {"fog_kept", preburst_check_fog_kept},
+        {"fog_sdk", preburst_check_fog_sdk},
         {"strip_families", preburst_check_strip_families},
         {"strip_two_stages", preburst_check_strip_two_stages},
         {"strip_swap", preburst_check_strip_swap},

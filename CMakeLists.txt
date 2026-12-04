@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 340d0a5d2e4a0b0ec90bfd2c4a522c08a1e2deea
+    GIT_TAG 7b42ef8ab65d27ac6b2454be7dd2c1fd51f68100
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -648,9 +648,10 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # its check twice for the same frame hash (tests/strip_hash_test.cmake).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
-# preburst_fog_from_scene), the lights' and channels' values worked by hand and counted (preburst_light_kept,
-# preburst_light_counted, preburst_channel_colors), and against the SDK's own GXLight.c, the decomp's, compiled
-# renamed as the oracle (tests/game_light_sdk.c, preburst_light_sdk), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
+# preburst_fog_from_scene), the lights', channels' and fog's values worked by hand and counted (preburst_light_kept,
+# preburst_light_counted, preburst_channel_colors, preburst_fog_kept), and against the SDK's own GXLight.c and
+# GXPixel.c, the decomp's, compiled renamed as the oracles (tests/game_light_sdk.c, tests/game_fog_sdk.c,
+# preburst_light_sdk, preburst_fog_sdk), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
 # tests of the screen's edges, an object beside the 4:3 screen drawn at 16:9 with the game's result kept
 # (tests/game_distance.cpp, preburst_distance_edges), and on the models' values its drawing runs write
 # (preburst_distance_model_writes).
@@ -662,8 +663,9 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
                tests/game_strip.cpp
-               tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_distance.cpp)
-set_source_files_properties(tests/game_light_sdk.c PROPERTIES INCLUDE_DIRECTORIES
+               tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
+               tests/game_distance.cpp)
+set_source_files_properties(tests/game_light_sdk.c tests/game_fog_sdk.c PROPERTIES INCLUDE_DIRECTORIES
                             "${PREBURST_DECOMP_ROOT}/libs/dolphin/src")
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
@@ -671,7 +673,7 @@ preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_players
                       preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs sonar::fmt_gx
                           preburst_import_lib)
 add_test(NAME preburst_link COMMAND preburst_game_test)
 add_test(NAME preburst_byte_order COMMAND preburst_game_test byte_order)
@@ -698,7 +700,7 @@ foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
 foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept light_kept light_counted
-                       channel_colors light_sdk fog_from_scene)
+                       channel_colors light_sdk fog_from_scene fog_kept fog_sdk)
     add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
 foreach(check IN ITEMS families two_stages swap ids_stable)
@@ -818,7 +820,7 @@ target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl s
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
-# modes, a stub that logs once, and the fog kept.
+# modes and a stub that logs once.
 add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
 preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)

@@ -1,15 +1,19 @@
-// The lights and the fog the draws on the kits take (seam/lights.c and seam/gx_stubs.c, step 17f) on the null sink,
-// through the game's own light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own spot
-// and distance attenuation, load_gx_light_slot, and apply_scene_fog with the scene's fog setters. The lights a draw
-// takes are read back from the present's resolved frame. The lights' seam keeps the values the SDK computes, worked by
-// hand, with its changes counted, and the channels' colors; and against the SDK's own GXLight.c, compiled as the oracle
-// (tests/game_light_sdk.c), the light objects it writes are the SDK's bytes, the slots it loads hold what the
-// hardware's light registers would, and the channels' registers are the SDK's. Each check runs in a process of its own,
-// as the seams' state lives for the program: light_world_space, light_object_owners, light_spot_attn_kept, light_kept,
-// light_counted, channel_colors, light_sdk and fog_from_scene (preburst_*).
+// The lights and the fog the draws on the kits take (seam/lights.c, step 17f) on the null sink, through the game's own
+// light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own spot and distance
+// attenuation, load_gx_light_slot, apply_scene_fog with the scene's fog setters, and TFogCtrl::apply_fog_entry. The
+// lights a draw takes are read back from the present's resolved frame. The lights' seam keeps the values the SDK
+// computes, worked by hand, with its changes counted, and the channels' colors, and the fog's seam the fog's registers;
+// and against the SDK's own GXLight.c and GXPixel.c, compiled as the oracles (tests/game_light_sdk.c,
+// tests/game_fog_sdk.c), the light objects it writes are the SDK's bytes, the slots it loads hold what the hardware's
+// light registers would, the channels' registers are the SDK's, and the fog's registers and range table are the SDK's.
+// Each check runs in a process of its own, as the seams' state lives for the program: light_world_space,
+// light_object_owners, light_spot_attn_kept, light_kept, light_counted, channel_colors, light_sdk, fog_from_scene,
+// fog_kept and fog_sdk (preburst_*).
 #include "types.h"
 #include "pso/object/TSceneDirectionalLight.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
+#include "pso/render/TFogCtrl.h"
+#include "pso/system/scene/OfflineGameScene.h"
 #include "ginja/GinjaView.h"
 #include "ginja/RenderSbssGlobals.h"
 #include "ginja/SceneFog.h"
@@ -22,6 +26,7 @@
 #include "preburst_seam_internal.h"
 
 #include <sonar/dev/render.h>
+#include <sonar/fmt/gx/fog.h>
 #include <sonar/render.h>
 #include <sonar/sonar.h>
 
@@ -368,6 +373,10 @@ uint32_t preburst_sdk_light_load(void* object, uint32_t light, uint8_t* command,
 uint32_t preburst_sdk_channel_color(int material, uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a,
                                     uint8_t* command, uint32_t words[2]);
 uint32_t preburst_sdk_channel_register(int material, uint32_t index);
+int preburst_sdk_fog_set(uint32_t type, float startz, float endz, float nearz, float farz, uint8_t r, uint8_t g,
+                         uint8_t b, uint32_t registers[5]);
+void preburst_sdk_fog_table(uint16_t width, const float projection[4][4], uint16_t out[10]);
+int preburst_sdk_fog_range(uint8_t enable, uint16_t center, const uint16_t table[10], uint32_t registers[6]);
 }
 
 namespace {
@@ -694,11 +703,12 @@ int preburst_check_light_sdk() {
     return finish("light_sdk");
 }
 
-// The scene's fog, as apply_scene_fog hands GX the scene's type, distances, color and projection planes, reaches a
-// draw as core's: GX's linear function, and values by which core's fog, at the depth GX's perspective gives a point
-// at the fog's start and end distances, starts and ends there. The exponential functions keep their numbers;
-// disabled, the fog is none. The range adjustment TFogCtrl::apply_fog_entry sets reaches the draw with its center and
-// its table in the order core reads it.
+// The scene's fog, as apply_scene_fog hands the fog's seam the scene's type, distances, color and projection planes,
+// reaches a draw as core's: GX's linear function, and values by which core's fog, at the depth GX's perspective gives
+// a point at the fog's start and end distances, starts and ends there. The exponential functions keep their numbers;
+// disabled, the fog is none. TFogCtrl::apply_fog_entry's fog reaches the draw linear in the entry's color, and its
+// range adjustment, its width clamped to the frame's 640 about the center 320, or in a split screen to 320 about 160,
+// with the SDK's table of the scene's projection in the order core reads it.
 int preburst_check_fog_from_scene() {
     if (!start())
         return 1;
@@ -737,16 +747,288 @@ int preburst_check_fog_from_scene() {
     preburst_fog_for_draw(&fog, &range, &params);
     CHECK(fog == SL_FOG_NONE);
 
-    // TFogCtrl::apply_fog_entry's range adjustment, of the scene's projection.
-    float projection[4][4] = {{1.299f, 0, 0, 0}, {0, 1.732f, 0, 0}, {0, 0, -0.001f, -10.01f}, {0, 0, -1, 0}};
-    GXFogAdjTable table;
-    GXInitFogAdjTable(&table, 640, projection);
-    GXSetFogRangeAdj(1, 0x140, &table);
-    preburst_fog_for_draw(&fog, &range, &params);
-    CHECK(range == 1);
-    CHECK(params.fog_range_center == 320);
-    for (int i = 0; i < 10; i++)
-        CHECK(params.fog_range_k[i] == table.r[i ^ 1]);
-    CHECK(table.r[0] >= 256 && table.r[9] > table.r[0]);
+    // TFogCtrl::apply_fog_entry's fog and range adjustment, of the scene's projection, a full screen's then a split
+    // one's.
+    const float projection[4][4] = {{1.299f, 0, 0, 0}, {0, 1.732f, 0, 0}, {0, 0, -0.001f, -10.01f}, {0, 0, -1, 0}};
+    std::memcpy(scene_projection_state.matrix, projection, sizeof projection);
+    {
+        TFogCtrl ctrl(nullptr, -1);
+        for (int split = 0; split < 2; split++) {
+            if (split != 0)
+                set_view_count(2);
+            ctrl.color = 0x11223344u; // ARGB
+            ctrl.start = start_z;
+            ctrl.end = end_z;
+            ctrl.width = 700.0f;
+            ctrl.apply_fog_entry();
+            const float width = split != 0 ? 320.0f : 640.0f;
+            CHECK(ctrl.width == width);
+            preburst_fog_for_draw(&fog, &range, &params);
+            CHECK(fog == SL_FOG_LINEAR);
+            CHECK(params.fog_color[0] == 0x22 && params.fog_color[1] == 0x33 && params.fog_color[2] == 0x44);
+            CHECK(range == 1);
+            CHECK(params.fog_range_center == (split != 0 ? 160 : 320));
+            uint16_t table[10];
+            preburst_sdk_fog_table((uint16_t)width, projection, table);
+            for (int i = 0; i < 10; i++)
+                CHECK(params.fog_range_k[i] == table[i ^ 1]);
+            CHECK(table[0] >= 256 && table[9] > table[0]);
+        }
+        reset_view_count();
+    }
     return finish("fog_from_scene");
+}
+
+// The fog's seam keeps the registers the SDK computes, worked by hand from its arithmetic: A, B's mantissa and shift,
+// C and the function from the scene's fog, the projection's bit cleared, so an orthographic type is its perspective
+// one; equal distances' A 0, B 0.5 and C 0; a projection's range table, the range adjustment's center as its register
+// holds it, center + 342 in 10 bits, and the table's registers kept while the adjustment is off. The same fog again is
+// no change; the fogs, the ranges and the changes are counted.
+int preburst_check_fog_kept() {
+    if (!start())
+        return 1;
+    preburst_fog_init();
+    const preburst_fog* fog = preburst_fog_state();
+    CHECK(fog->function == 0);
+    CHECK(fog->range == 0);
+    preburst_fog_counts before;
+    preburst_fog_get_counts(&before);
+    const uint32_t changes = fog->changes;
+
+    // A = 1001 / (1000 * 100), B = 1.001 = 0.5005 * 2^1, C = 0.1: A is scaled by 2^-(1 + 1), and A and C keep their top
+    // 11 mantissa bits.
+    preburst_fog_set(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, 10, 20, 30);
+    CHECK(fog->function == 2);
+    CHECK(bits(fog->a) == 0x3B240000u); // 0x1.48p-9
+    CHECK(bits(fog->c) == 0x3DCCC000u); // 0x1.998p-4
+    CHECK(fog->b_magnitude == 4198513u);
+    CHECK(fog->b_shift == 2u);
+    CHECK(fog->color[0] == 10 && fog->color[1] == 20 && fog->color[2] == 30);
+    CHECK(fog->changes - changes == 1u);
+    preburst_fog_set(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, 10, 20, 30);
+    CHECK(fog->changes - changes == 1u);
+    preburst_fog_set(GX_FOG_ORTHO_EXP2, 10.0f, 110.0f, 1.0f, 1001.0f, 10, 20, 30);
+    CHECK(fog->function == 5u);
+    preburst_fog_set(GX_FOG_PERSP_EXP, 5.0f, 5.0f, 1.0f, 1001.0f, 0, 0, 0);
+    CHECK(bits(fog->a) == 0u && bits(fog->c) == 0u);
+    CHECK(fog->b_magnitude == 4194319u);
+    CHECK(fog->b_shift == 1u);
+
+    // A projection with a near plane of 1 and x scaled by 1: at 640 wide, the table's i-th entry is 256 times
+    // sqrt(1 + (0.1 (i + 1))^2), truncated.
+    const float projection[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f},
+                                    {0.0f, 1.0f, 0.0f, 0.0f},
+                                    {0.0f, 0.0f, -1.0f / 999.0f, -1000.0f / 999.0f},
+                                    {0.0f, 0.0f, -1.0f, 0.0f}};
+    const uint16_t want[10] = {257, 261, 267, 275, 286, 298, 312, 327, 344, 362};
+    uint16_t table[10];
+    preburst_fog_range_table(table, 640, projection);
+    CHECK(std::memcmp(table, want, sizeof table) == 0);
+    preburst_fog_range(1, 320, table);
+    CHECK(fog->range == 1);
+    CHECK(fog->range_center == 320);
+    CHECK(std::memcmp(fog->range_k, want, sizeof want) == 0);
+    preburst_fog_range(1, 700, table);
+    CHECK(fog->range_center == -324);
+    preburst_fog_range(0, 160, nullptr);
+    CHECK(fog->range == 0);
+    CHECK(fog->range_center == 160);
+    CHECK(fog->range_k[9] == 362);
+
+    preburst_fog_counts after;
+    preburst_fog_get_counts(&after);
+    CHECK(after.fogs - before.fogs == 4u);
+    CHECK(after.fog_set - before.fog_set == 6u);
+    CHECK(after.ranges - before.ranges == 3u);
+    return finish("fog_kept");
+}
+
+namespace {
+
+// A register's float, A's or C's, as the hardware reads it: sign, exponent and the mantissa's top 11 bits.
+uint32_t register_float(uint32_t value) { return (value & 0xFFFFFu) << 12; }
+
+bool register_nan(uint32_t value) { return (value >> 11 & 0xFFu) == 0xFFu && (value & 0x7FFu) != 0; }
+
+// Whether GXSetFog compiled for this host is defined for the depths: B neither NaN nor below 0, so that the conversion
+// of B's magnitude to unsigned is in range, and its shift from 0 to 30, so that 1 << shift is an int. (The console's
+// slw and __cvt_fp2unsigned define the rest; sonarlib's fmt_gx_fog checks those from its instructions.)
+bool sdk_fog_defined(float startz, float endz, float nearz, float farz) {
+    float b = 0.5f;
+    if (!(farz == nearz || endz == startz))
+        b = farz / (farz - nearz);
+    if (!(b >= 0.0f) || b > 3.0e38f)
+        return false;
+    int exponent = 0;
+    while (b > 1.0) {
+        b *= 0.5f;
+        exponent++;
+    }
+    while (b > 0.0f && b < 0.5) {
+        b *= 2.0f;
+        exponent--;
+    }
+    return exponent + 1 >= 0 && exponent + 1 <= 30;
+}
+
+// Whether GXInitFogAdjTable compiled for this host is defined for entry i: 256 times the root of the entry's ratio
+// below 2^32, so the conversion to unsigned is in range (a ratio of 2^40 at most leaves room to spare).
+bool sdk_table_defined(uint16_t width, const float m[4][4], uint32_t i) {
+    float near_z, side_x;
+    if (0.0 == m[3][3]) {
+        near_z = m[2][3] / (m[2][2] - 1.0f);
+        side_x = (near_z * (1.0f + m[0][2])) / m[0][0];
+    } else {
+        near_z = (1.0f + m[2][3]) / m[2][2];
+        side_x = -(m[0][3] - 1.0f) / m[0][0];
+    }
+    float x = (float)((i + 1) << 5);
+    x *= 2.0f / width;
+    x *= side_x;
+    const float ratio = 1.0f + (x * x) / (near_z * near_z);
+    return ratio >= 1.0f && ratio <= 0x1p40f;
+}
+
+} // namespace
+
+// The fog's seam against the SDK's own GXPixel.c, the decomp's, compiled as the oracle (tests/game_fog_sdk.c): over
+// every fog type, the fog's start, end, near and far each from negative through 0 to the largest, infinite and NaN,
+// and colors, the four registers formats/gx computes are the first four GXSetFog writes, and the seam's fog is what the
+// hardware reads of those and the color's; over widths from 0 to 65535 and perspective, off-center, degenerate and
+// orthographic projections, the range table is GXInitFogAdjTable's; over enables, centers and tables, the registers
+// are GXSetFogRangeAdj's, its table's left as they were for an enable of 0, and the seam's range what the hardware
+// reads of them. Where the SDK compiled for this host is undefined and the console is not (a conversion to unsigned of
+// a negative, NaN or too large value, an int shifted by 31 or more) the case is counted and left out, and a NaN's sign,
+// negative from this host's arithmetic, positive from the console's, is not compared.
+int preburst_check_fog_sdk() {
+    if (!start())
+        return 1;
+    preburst_fog_init();
+    const preburst_fog* fog = preburst_fog_state();
+    uint32_t differ = 0;
+    const auto differs = [&](const char* what, uint32_t index) {
+        if (differ++ < 10)
+            std::printf("game_lights.cpp: %s, case %u: not the SDK's\n", what, index);
+    };
+
+    // GXSetFog.
+    const float inf = __builtin_inff(), nan = __builtin_nanf("");
+    const float depths[] = {-1000.0f, -1.0f, -0.0f, 0.0f,   1e-30f, 0.1f, 1.0f, 10.0f,
+                            100.0f,   1000.0f, 1e5f, 1e30f, 3e38f,  inf,  -inf, nan};
+    const uint32_t types[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0xFF, 0xFFFFFFFFu};
+    const uint32_t n_depths = sizeof depths / sizeof depths[0], n_types = sizeof types / sizeof types[0];
+    uint32_t fogs = 0, fogs_undefined = 0, nans = 0;
+    // Every four depths, the type stepping through its values as they do.
+    for (uint32_t index = 0; index < n_depths * n_depths * n_depths * n_depths; index++) {
+        const float startz = depths[index % n_depths], endz = depths[index / n_depths % n_depths];
+        const float nearz = depths[index / (n_depths * n_depths) % n_depths];
+        const float farz = depths[index / (n_depths * n_depths * n_depths)];
+        const uint32_t type = types[index % n_types];
+        const uint8_t r = (uint8_t)(index * 7u), g = (uint8_t)(index * 13u), b = (uint8_t)(index * 29u);
+        uint32_t sdk[5] = {};
+        const int writes = preburst_sdk_fog_set(type, startz, endz, nearz, farz, r, g, b, sdk);
+        sl_gx_fog lib;
+        sl_gx_fog_compute(type, startz, endz, nearz, farz, &lib);
+        preburst_fog_set(type, startz, endz, nearz, farz, r, g, b);
+        if (writes != 5) {
+            differs("GXSetFog's writes", index);
+            continue;
+        }
+        if (!sdk_fog_defined(startz, endz, nearz, farz)) {
+            fogs_undefined++;
+            continue;
+        }
+        fogs++;
+        const uint32_t sign = 1u << 19;
+        const uint32_t a_mask = register_nan(sdk[0]) ? ~sign : ~0u, c_mask = register_nan(sdk[3]) ? ~sign : ~0u;
+        nans += (a_mask != ~0u) + (c_mask != ~0u);
+        if ((lib.registers[0] & a_mask) != (sdk[0] & a_mask) || lib.registers[1] != sdk[1] ||
+            lib.registers[2] != sdk[2] || (lib.registers[3] & c_mask) != (sdk[3] & c_mask))
+            differs("the fog's registers", index);
+        if (fog->function != (sdk[3] >> 21 & 7u) ||
+            (bits(fog->a) & (a_mask << 12)) != (register_float(sdk[0]) & (a_mask << 12)) ||
+            fog->b_magnitude != (sdk[1] & 0xFFFFFFu) || fog->b_shift != (sdk[2] & 31u) ||
+            (bits(fog->c) & (c_mask << 12)) != (register_float(sdk[3]) & (c_mask << 12)))
+            differs("the seam's fog", index);
+        if (sdk[4] >> 24 != 0xF2u || fog->color[0] != (uint8_t)(sdk[4] >> 16) ||
+            fog->color[1] != (uint8_t)(sdk[4] >> 8) || fog->color[2] != (uint8_t)sdk[4])
+            differs("the fog's color", index);
+    }
+
+    // GXInitFogAdjTable.
+    const uint16_t widths[] = {0, 1, 2, 100, 319, 320, 639, 640, 641, 1000, 0xFFFF};
+    const float projections[][4][4] = {
+        {{1.299f, 0, 0, 0}, {0, 1.732f, 0, 0}, {0, 0, -0.001f, -10.01f}, {0, 0, -1, 0}},
+        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1.0f / 999.0f, -1000.0f / 999.0f}, {0, 0, -1, 0}},
+        {{0.8f, 0, 0.25f, 0}, {0, 1.2f, -0.1f, 0}, {0, 0, -1.0001f, -2.0001f}, {0, 0, -1, 0}},
+        {{0.5625f, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1.00002f, -0.0200002f}, {0, 0, -1, -0.0f}},
+        {{1, 0, -1.0f, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}},  // a side of 0
+        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, -1}, {0, 0, -1, 0}},        // a near plane at infinity
+        {{0, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}},       // an infinite side
+        {{2.0f / 640, 0, 0, -1}, {0, 2.0f / 480, 0, 1}, {0, 0, -1.0f / 1000, -1}, {0, 0, 0, 1}}, // a near plane at 0
+        {{2.0f / 640, 0, 0, -1}, {0, 2.0f / 480, 0, 1}, {0, 0, -1.0f / 1000, -0.5f}, {0, 0, 0, 1}},
+        {{0.01f, 0, 0, 0.5f}, {0, 0.01f, 0, 0}, {0, 0, -0.002f, 0.25f}, {0, 0, 0, nan}},
+        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, nan, -1}, {0, 0, -1, 0}},
+    };
+    uint32_t entries = 0, entries_undefined = 0;
+    for (const uint16_t width : widths)
+        for (const auto& m : projections) {
+            uint16_t seam[10], sdk[10];
+            preburst_fog_range_table(seam, width, m);
+            preburst_sdk_fog_table(width, m, sdk);
+            for (uint32_t i = 0; i < 10; i++) {
+                if (!sdk_table_defined(width, m, i)) {
+                    entries_undefined++;
+                    continue;
+                }
+                entries++;
+                if (seam[i] != sdk[i])
+                    differs("the range table", width * 100u + (uint32_t)(&m - projections) * 10u + i);
+            }
+        }
+
+    // GXSetFogRangeAdj: the table's registers are kept from the last enable that wrote them.
+    const uint8_t enables[] = {0, 1, 2, 3, 0x80, 0xFF};
+    const uint16_t centers[] = {0, 1, 0xA0, 0x140, 341, 342, 681, 682, 700, 1023, 1024, 0x7FFF, 0xFFFF};
+    uint16_t tables[5][10] = {{0}, {0}, {257, 261, 267, 275, 286, 298, 312, 327, 344, 362}, {0}, {0}};
+    preburst_sdk_fog_table(640, projections[0], tables[0]);
+    for (uint32_t i = 0; i < 10; i++) {
+        tables[3][i] = 0xFFFF;
+        tables[4][i] = (uint16_t)(0x1234u * (i + 1));
+    }
+    uint32_t kept[5] = {}, ranges = 0;
+    sl_gx_fog_range lib;
+    std::memset(&lib, 0, sizeof lib);
+    for (const auto& table : tables)
+        for (const uint8_t enable : enables)
+            for (const uint16_t center : centers) {
+                const uint32_t index = ranges++;
+                uint32_t sdk[6] = {};
+                const int writes = preburst_sdk_fog_range(enable, center, table, sdk);
+                sl_gx_fog_range_adjust(enable, center, table, &lib);
+                preburst_fog_range(enable, center, table);
+                if (writes != (enable != 0 ? 6 : 1)) {
+                    differs("GXSetFogRangeAdj's writes", index);
+                    continue;
+                }
+                if (enable != 0)
+                    std::memcpy(kept, sdk, sizeof kept);
+                const uint32_t center_register = sdk[writes - 1];
+                if (std::memcmp(lib.registers, kept, sizeof kept) != 0 || lib.registers[5] != center_register)
+                    differs("the range's registers", index);
+                bool same = fog->range == (center_register >> 10 & 1u) &&
+                            fog->range_center == (int32_t)(center_register & 0x3FFu) - 342;
+                for (uint32_t i = 0; i < 5; i++)
+                    same = same && fog->range_k[2 * i] == (kept[i] & 0xFFFu) &&
+                           fog->range_k[2 * i + 1] == (kept[i] >> 12 & 0xFFFu);
+                if (!same)
+                    differs("the seam's range", index);
+            }
+    std::printf("fog sdk: %u fogs (%u left out where the host's SDK is undefined, %u NaN signs not compared), %u "
+                "table entries (%u left out), %u range adjustments\n",
+                fogs, fogs_undefined, nans, entries, entries_undefined, ranges);
+    CHECK(differ == 0);
+    CHECK(fogs > 30000 && fogs + fogs_undefined == n_depths * n_depths * n_depths * n_depths);
+    CHECK(entries >= 700 && entries + entries_undefined == 11u * 11u * 10u && ranges == 5u * 6u * 13u);
+    return finish("fog_sdk");
 }

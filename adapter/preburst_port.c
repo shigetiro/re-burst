@@ -106,8 +106,8 @@
 // goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set
 // <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the inits of the game's light objects, the loads into
 // the light slots and those of them that changed their slot, the frames' slots drawn with one light, those drawn with
-// more and the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the calls of GXSetFog, those
-// that changed the fog, the calls of GXSetFogRangeAdj (preburst_gx_fog_counts), and the channels' color writes; then
+// more and the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the scene's fogs set, those
+// that changed the fog, the range adjustments set (preburst_fog_counts), and the channels' color writes; then
 // the draws on the kits that took the lights, the frames' lights they made and those refused. Then "preburst_strip:
 // particle <P> trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
 // as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
@@ -574,8 +574,8 @@ static int report(void) {
     report_screen();
     preburst_lights_counts lights;
     preburst_lights_get_counts(&lights);
-    preburst_gx_fog_counts fog;
-    preburst_gx_fog_get_counts(&fog);
+    preburst_fog_counts fog;
+    preburst_fog_get_counts(&fog);
     printf("preburst_lights: inits %" PRIu64 " loads %" PRIu64 " changed %" PRIu64 " held %" PRIu64 " between %" PRIu64
            " values %" PRIu64 " fogs %" PRIu64 " fog_set %" PRIu64 " ranges %" PRIu64 " colors %" PRIu64
            " draws %" PRIu64 " lights %" PRIu64 " refused %" PRIu64 "\n",

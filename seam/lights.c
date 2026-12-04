@@ -11,13 +11,15 @@
 // draws is one for each of its values, each in the draws that took it. A light's id is the game's object's that takes
 // it first (seam/objects.cpp), so it pairs with the light the same object took in the last frame, whatever the frame
 // drew before it. The channels' colors are the registers GXSetChanAmbColor and GXSetChanMatColor write, kept here the
-// same way. The fog is GX's registers' as GXSetFog and GXSetFogRangeAdj last set them, as core's.
+// same way. The game's fog functions hand their fog here too: its registers are the SDK's, by formats/gx
+// (sonar/fmt/gx/fog.h), and a draw takes what the hardware reads of them, as core's.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
 #include <sonar/math.h>
 #include <sonar/render.h>
 
+#include <sonar/fmt/gx/fog.h>
 #include <sonar/fmt/gx/light.h>
 
 #include <string.h>
@@ -341,7 +343,7 @@ void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* ou
 }
 
 void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params* params) {
-    const preburst_gx_fog* f = preburst_gx_fog_state();
+    const preburst_fog* f = preburst_fog_state();
     // GX fogs the register's functions 1 and 3 as linear, as core's front end for GX does; this SDK never sets the
     // orthographic bit.
     *fog = (uint8_t)(f->function == 1 || f->function == 3 ? SL_FOG_LINEAR : f->function);
@@ -356,3 +358,72 @@ void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params*
     for (uint32_t i = 0; i < 10; i++)
         params->fog_range_k[i] = f->range_k[i ^ 1u];
 }
+
+// --- The fog ------------------------------------------------------------------------------------------------------
+
+// The fog's registers as the SDK last wrote them, the fog read from them, and the calls counted. The game's thread.
+static struct {
+    sl_gx_fog registers;   // preburst_fog_set's
+    sl_gx_fog_range range; // preburst_fog_range's: the table's registers kept while the adjustment is off
+    uint8_t color[3];
+    preburst_fog fog;
+    preburst_fog_counts counts;
+} fog_state;
+
+// The fog read from the registers: a change, when any of its values' bits differ, is counted.
+static void fog_read(void) {
+    preburst_fog fog = fog_state.fog;
+    fog.function = fog_state.registers.type & 7u;
+    fog.a = fog_state.registers.a;
+    fog.c = fog_state.registers.c;
+    fog.b_magnitude = fog_state.registers.b_magnitude;
+    fog.b_shift = fog_state.registers.b_shift;
+    memcpy(fog.color, fog_state.color, sizeof fog.color);
+    fog.range = fog_state.range.enabled;
+    fog.range_center = fog_state.range.center;
+    memcpy(fog.range_k, fog_state.range.k, sizeof fog.range_k);
+    const preburst_fog* now = &fog_state.fog;
+    if (fog.function == now->function && memcmp(&fog.a, &now->a, sizeof fog.a) == 0 &&
+        memcmp(&fog.c, &now->c, sizeof fog.c) == 0 && fog.b_magnitude == now->b_magnitude &&
+        fog.b_shift == now->b_shift && memcmp(fog.color, now->color, sizeof fog.color) == 0 &&
+        fog.range == now->range && fog.range_center == now->range_center &&
+        memcmp(fog.range_k, now->range_k, sizeof fog.range_k) == 0)
+        return;
+    fog.changes = now->changes + 1;
+    fog_state.fog = fog;
+    fog_state.counts.fog_set++;
+}
+
+void preburst_fog_set(uint32_t type, float startz, float endz, float nearz, float farz, uint8_t r, uint8_t g,
+                      uint8_t b) {
+    fog_state.counts.fogs++;
+    sl_gx_fog_compute(type, startz, endz, nearz, farz, &fog_state.registers);
+    fog_state.color[0] = r;
+    fog_state.color[1] = g;
+    fog_state.color[2] = b;
+    fog_read();
+}
+
+void preburst_fog_range_table(uint16_t table[10], uint16_t width, const float projection[4][4]) {
+    sl_gx_fog_range_table(width, projection, table);
+}
+
+void preburst_fog_range(uint8_t enable, uint16_t center, const uint16_t table[10]) {
+    fog_state.counts.ranges++;
+    sl_gx_fog_range_adjust(enable, center, table, &fog_state.range);
+    fog_read();
+}
+
+void preburst_fog_init(void) {
+    const preburst_fog_counts counts = fog_state.counts;
+    const uint32_t changes = fog_state.fog.changes;
+    memset(&fog_state, 0, sizeof fog_state);
+    preburst_fog_set(0, 0.0f, 1.0f, 0.1f, 1.0f, 0, 0, 0);
+    preburst_fog_range(0, 0, NULL);
+    fog_state.fog.changes = changes;
+    fog_state.counts = counts;
+}
+
+const preburst_fog* preburst_fog_state(void) { return &fog_state.fog; }
+
+void preburst_fog_get_counts(preburst_fog_counts* out) { *out = fog_state.counts; }

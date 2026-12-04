@@ -1,8 +1,7 @@
 // pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the SDK's
 // arithmetic against values worked by hand from its tiling, copy scaling and overscan; the state its getters give back;
-// the render modes; the draws counted for the scene's view; a stub that logs once; the fog kept as the SDK computes it
-// (step 17f); and the census of GX's state stubs' calls. The lights and the channels' colors are seam/lights.c's
-// (tests/game_lights.cpp).
+// the render modes; the draws counted for the scene's view; a stub that logs once; and the census of GX's state stubs'
+// calls. The lights, the channels' colors and the fog are seam/lights.c's (tests/game_lights.cpp).
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
@@ -11,6 +10,10 @@
 #include <cstring>
 
 #include "preburst_seam.h"
+
+// The fog's start, seam/lights.c's, which GXInit calls; this test links GX's stubs alone, so it counts the calls.
+static unsigned long fog_inits = 0;
+extern "C" void preburst_fog_init(void) { ++fog_inits; }
 
 namespace {
 
@@ -187,11 +190,13 @@ GXTlutRegion* region_a(u32) { return nullptr; }
 GXTlutRegion* region_b(u32) { return nullptr; }
 
 void kept_state() {
-    // The FIFO object GXInit returns is the same each call, and zeroed.
+    // The FIFO object GXInit returns is the same each call, and zeroed; each call starts the fog again.
     static u8 fifo[0x10000];
+    const unsigned long inits = fog_inits;
     GXFifoObj* first = GXInit(fifo, sizeof fifo);
     GXFifoObj* second = GXInit(fifo, sizeof fifo);
     equal("GXInit's FIFO object", (unsigned long)(first == second && first != nullptr), 1ul);
+    equal("GXInit's fog starts", fog_inits - inits, 2ul);
     unsigned long nonzero = 0;
     for (u8 byte : first->pad)
         nonzero += byte != 0;
@@ -211,85 +216,6 @@ void draws_counted() {
     GXCallDisplayList(list, sizeof list);
     GXSetCullMode(GX_CULL_BACK);
     equal("the draws counted", (unsigned long)(preburst_gx_draws() - before), 2ul);
-}
-
-// --- The fog ---------------------------------------------------------------------------------------------------
-
-f32 from_bits(u32 bits) {
-    f32 x;
-    std::memcpy(&x, &bits, sizeof x);
-    return x;
-}
-
-// GXSetFog, GXInitFogAdjTable and GXSetFogRangeAdj keep the registers' values, worked from the SDK's arithmetic.
-void fog_kept() {
-    static u8 fifo[0x10000];
-    GXInit(fifo, sizeof fifo);
-    const preburst_gx_fog* fog = preburst_gx_fog_state();
-    equal("GXInit's fog", (unsigned long)fog->function, 0ul);
-    equal("GXInit's range", (unsigned long)fog->range, 0ul);
-    preburst_gx_fog_counts before;
-    preburst_gx_fog_get_counts(&before);
-    const uint32_t changes = fog->changes;
-
-    // A = 1001 / (1000 * 100), B = 1.001 = 0.5005 * 2^1, C = 0.1: A is scaled by 2^-(1 + 1), and A and C keep their top
-    // 11 mantissa bits.
-    GXSetFog(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
-    equal("function", (unsigned long)fog->function, 2ul);
-    equal("a", fog->a, from_bits(0x3B240000u)); // 0x1.48p-9
-    equal("c", fog->c, from_bits(0x3DCCC000u)); // 0x1.998p-4
-    equal("b magnitude", (unsigned long)fog->b_magnitude, 4198513ul);
-    equal("b shift", (unsigned long)fog->b_shift, 2ul);
-    equal("color", (unsigned long)(fog->color[0] + (fog->color[1] << 8) + (fog->color[2] << 16)),
-          10ul + (20ul << 8) + (30ul << 16));
-    equal("changes", (unsigned long)(fog->changes - changes), 1ul);
-    // The same fog again is no change; an orthographic type is its perspective one in the register's 3 bits.
-    GXSetFog(GX_FOG_PERSP_LIN, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
-    equal("changes after the same", (unsigned long)(fog->changes - changes), 1ul);
-    GXSetFog(GX_FOG_ORTHO_EXP2, 10.0f, 110.0f, 1.0f, 1001.0f, GXColor{10, 20, 30, 255});
-    equal("orthographic function", (unsigned long)fog->function, 5ul);
-    // Equal distances: A 0, B 0.5, C 0.
-    GXSetFog(GX_FOG_PERSP_EXP, 5.0f, 5.0f, 1.0f, 1001.0f, GXColor{0, 0, 0, 0});
-    equal("equal a", fog->a, 0.0f);
-    equal("equal c", fog->c, 0.0f);
-    equal("equal b magnitude", (unsigned long)fog->b_magnitude, 4194319ul);
-    equal("equal b shift", (unsigned long)fog->b_shift, 1ul);
-
-    // A projection with a near plane of 1 and x scaled by 1: at 640 wide, the table's i-th entry is 256 times
-    // sqrt(1 + (0.1 (i + 1))^2), truncated.
-    f32 projection[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f},
-                            {0.0f, 1.0f, 0.0f, 0.0f},
-                            {0.0f, 0.0f, -1.0f / 999.0f, -1000.0f / 999.0f},
-                            {0.0f, 0.0f, -1.0f, 0.0f}};
-    GXFogAdjTable table;
-    GXInitFogAdjTable(&table, 640, projection);
-    const unsigned long want[10] = {257, 261, 267, 275, 286, 298, 312, 327, 344, 362};
-    char name[64];
-    for (int i = 0; i < 10; i++) {
-        std::snprintf(name, sizeof name, "range table %d", i);
-        equal(name, (unsigned long)table.r[i], want[i]);
-    }
-    GXSetFogRangeAdj(GX_ENABLE, 320, &table);
-    equal("range", (unsigned long)fog->range, 1ul);
-    equal("range center", (unsigned long)(fog->range_center + 1000), 1320ul);
-    for (int i = 0; i < 10; i++) {
-        std::snprintf(name, sizeof name, "range k %d", i);
-        equal(name, (unsigned long)fog->range_k[i], want[i]);
-    }
-    // The center's register holds center + 342 in 10 bits.
-    GXSetFogRangeAdj(GX_ENABLE, 700, &table);
-    equal("wrapped range center", (unsigned long)(fog->range_center + 1000), 676ul);
-    // Off keeps the table's registers.
-    GXSetFogRangeAdj(GX_DISABLE, 160, nullptr);
-    equal("range off", (unsigned long)fog->range, 0ul);
-    equal("range center off", (unsigned long)(fog->range_center + 1000), 1160ul);
-    equal("range k kept", (unsigned long)fog->range_k[9], 362ul);
-
-    preburst_gx_fog_counts after;
-    preburst_gx_fog_get_counts(&after);
-    equal("fog calls", (unsigned long)(after.fogs - before.fogs), 4ul);
-    equal("fog changes", (unsigned long)(after.fog_set - before.fog_set), 6ul);
-    equal("range calls", (unsigned long)(after.ranges - before.ranges), 3ul);
 }
 
 // The census of GX's state (seam/gx_census.c): a stub's call of another value than the draws' state holds is a change,
@@ -369,7 +295,6 @@ int main() {
     render_modes();
     kept_state();
     draws_counted();
-    fog_kept();
     census_counted();
     if (failures == 0)
         std::printf("preburst_gx_stubs: passed\n");

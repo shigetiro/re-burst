@@ -60,32 +60,6 @@ const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
 // environment load leaves it.
 void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
 
-// The fog as GXSetFog and GXSetFogRangeAdj last set it, as GX's registers keep it.
-typedef struct preburst_gx_fog {
-    // The register's function: 0 none, 2 linear (1 and 3 too, which GX takes as linear), 4 exponential, 5 its square, 6
-    // reverse exponential and 7 its square. This SDK writes the projection bit 0 and the type in 3 bits, so the
-    // orthographic types fog as their perspective ones.
-    uint32_t function;
-    float a;              // GXSetFog's A over 2 to b_shift, with the register's 11 mantissa bits
-    float c;              // GXSetFog's C, the same way
-    uint32_t b_magnitude; // B's mantissa in 24 bits
-    uint32_t b_shift;     // B's exponent plus 1, in 5 bits
-    uint8_t color[3];     // RGB
-    uint8_t range;        // 1: GXSetFogRangeAdj enabled the range adjustment
-    int16_t range_center; // its center as the register keeps it, 10 bits over -342
-    uint16_t range_k[10]; // its table, GXInitFogAdjTable's, in 12 bits each, as GXSetFogRangeAdj wrote it
-    uint32_t changes;     // the calls of GXSetFog and GXSetFogRangeAdj that changed it
-} preburst_gx_fog;
-// The fog; before the game sets it, GXInit's: none, from depths 0 to 1 with planes at 0.1 and 1, black, and no range
-// adjustment. The game's thread.
-const preburst_gx_fog* preburst_gx_fog_state(void);
-// What the fog's stubs counted since the start (the adapter's "preburst_lights:" line).
-typedef struct preburst_gx_fog_counts {
-    uint64_t fogs;    // calls of GXSetFog
-    uint64_t fog_set; // those that changed the fog
-    uint64_t ranges;  // calls of GXSetFogRangeAdj
-} preburst_gx_fog_counts;
-void preburst_gx_fog_get_counts(preburst_gx_fog_counts* out);
 // The frame ends (seam/frame.c): the census's frame ends (preburst_gx_census_frame_end). The game's thread.
 void preburst_gx_frame_end(void);
 
@@ -199,6 +173,49 @@ typedef struct preburst_lights_counts {
     uint64_t colors;  // the channels' color writes
 } preburst_lights_counts;
 void preburst_lights_get_counts(preburst_lights_counts* out);
+
+// The scene's fog, which the game's fog functions (apply_scene_fog, TFogCtrl::apply_fog_entry) hand here with no GX,
+// each with the arguments it gave GX: the registers are the SDK's bit for bit, by formats/gx (sonar/fmt/gx/fog.h), and
+// the fog the draws on the kits take is what the hardware reads of them. The game's thread, as every function of the
+// fog.
+// GXSetFog's: the fog of `type`, a GXFogType, from `startz` to `endz` in a projection whose near and far planes are
+// `nearz` and `farz`, in the color r, g, b. Each call counts as one.
+void preburst_fog_set(uint32_t type, float startz, float endz, float nearz, float farz, uint8_t r, uint8_t g,
+                      uint8_t b);
+// GXInitFogAdjTable's: the range adjustment's table, into the game's table (its GXFogAdjTable's entries), for a frame
+// `width` pixels wide and the projection `projection`.
+void preburst_fog_range_table(uint16_t table[10], uint16_t width, const float projection[4][4]);
+// GXSetFogRangeAdj's: the range adjustment on when bit 0 of `enable` is set, about the frame's column `center`, with
+// `table` (preburst_fog_range_table's), which only a nonzero enable writes. Each call counts as one.
+void preburst_fog_range(uint8_t enable, uint16_t center, const uint16_t table[10]);
+// GXInit's fog: none, from depths 0 to 1 with planes at 0.1 and 1, black, and no range adjustment, its table zero.
+// Nothing is counted.
+void preburst_fog_init(void);
+// The fog as the hardware's registers hold it.
+typedef struct preburst_fog {
+    // The register's function: 0 none, 2 linear (1 and 3 too, which GX takes as linear), 4 exponential, 5 its square, 6
+    // reverse exponential and 7 its square. This SDK writes the projection bit 0 and the type in 3 bits, so the
+    // orthographic types fog as their perspective ones.
+    uint32_t function;
+    float a;              // GXSetFog's A over 2 to b_shift, with the register's 11 mantissa bits
+    float c;              // GXSetFog's C, the same way
+    uint32_t b_magnitude; // B's mantissa in 24 bits
+    uint32_t b_shift;     // B's exponent plus 1, in 5 bits
+    uint8_t color[3];     // RGB
+    uint8_t range;        // 1: the range adjustment is on
+    int16_t range_center; // its center as the register keeps it, 10 bits over -342
+    uint16_t range_k[10]; // its table in the table's order, 12 bits each, as its registers keep it
+    uint32_t changes;     // the calls of preburst_fog_set and preburst_fog_range that changed it
+} preburst_fog;
+// The fog; GXInit's (preburst_fog_init) before the game sets it.
+const preburst_fog* preburst_fog_state(void);
+// What the fog's seam counted since the start (the adapter's "preburst_lights:" line).
+typedef struct preburst_fog_counts {
+    uint64_t fogs;    // calls of preburst_fog_set
+    uint64_t fog_set; // those that changed the fog
+    uint64_t ranges;  // calls of preburst_fog_range
+} preburst_fog_counts;
+void preburst_fog_get_counts(preburst_fog_counts* out);
 
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 

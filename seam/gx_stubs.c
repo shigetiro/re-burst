@@ -10,17 +10,13 @@
 // - Arithmetic the game's sizes read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan) is computed as the
 //   SDK computes it, written from its behavior, in the order of its operations.
 // - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
-// - The fog, which GXSetFog, GXInitFogAdjTable and GXSetFogRangeAdj compute as the SDK does, is kept as GX's registers
-//   keep it, for the draws (preburst_gx_fog_state). The lights and the channels' colors are the lights' seam's
-//   (seam/lights.c), which the game's light functions call with no GX.
+// - The lights, the channels' colors and the fog are the lights' seam's (seam/lights.c), which the game's light and fog
+//   functions call with no GX.
 //
 // The file goes with the last call to GX in the game's code.
 #include <dolphin/gx.h>
-#include <libc/math.h>
 
 #include <sonar/log.h>
-
-#include <string.h>
 
 #include "preburst_seam.h"
 
@@ -47,8 +43,6 @@ static struct {
 } state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
 // GXBegin's and GXCallDisplayList's calls (preburst_gx_draws), relaxed: any thread may draw.
 static uint64_t draws;
-// GXInit's fog (The fog, below).
-static void lighting_init(void);
 // The stub's caller, for the census of GX's state (preburst_gx_census_*).
 #define PREBURST_GX_CALLER __builtin_return_address(0)
 
@@ -200,7 +194,7 @@ GXFifoObj* GXInit(void* base, u32 size) {
     PREBURST_GX_STUB();
     // The SDK's GXInit sets the copy clear to a dark gray and the far depth, and the fog.
     GXSetCopyClear((GXColor){64, 64, 64, 255}, 0xFFFFFF);
-    lighting_init();
+    preburst_fog_init();
     return &state.fifo;
 }
 
@@ -273,135 +267,8 @@ GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
     return before;
 }
 
-// --- The fog (step 17f) -----------------------------------------------------------------------------------------
-
-// The fog's registers as GXSetFog and GXSetFogRangeAdj last set them (preburst_gx_fog_state). The game's thread.
-static struct {
-    preburst_gx_fog fog;
-    preburst_gx_fog_counts counts;
-} lighting;
-
-// The console's 1 << n as an int (slw), whose count is taken mod 64, giving 0 from 32.
-static s32 shift_one(u32 n) {
-    n &= 63;
-    return n < 32 ? (s32)(1u << n) : 0;
-}
-
-// A fog register's A or C: the float's sign, exponent and top 11 mantissa bits.
-static f32 fog_register(f32 x) {
-    u32 bits;
-    memcpy(&bits, &x, sizeof bits);
-    bits &= 0xFFFFF000u;
-    memcpy(&x, &bits, sizeof x);
-    return x;
-}
-
-// The fog set to `fog`: a change, when any of its values' bits differ, is counted.
-static void fog_set(const preburst_gx_fog* fog) {
-    const preburst_gx_fog* now = &lighting.fog;
-    if (fog->function == now->function && memcmp(&fog->a, &now->a, sizeof fog->a) == 0 &&
-        memcmp(&fog->c, &now->c, sizeof fog->c) == 0 && fog->b_magnitude == now->b_magnitude &&
-        fog->b_shift == now->b_shift && memcmp(fog->color, now->color, sizeof fog->color) == 0 &&
-        fog->range == now->range && fog->range_center == now->range_center &&
-        memcmp(fog->range_k, now->range_k, sizeof fog->range_k) == 0)
-        return;
-    const uint32_t changes = now->changes + 1;
-    lighting.fog = *fog;
-    lighting.fog.changes = changes;
-    lighting.counts.fog_set++;
-}
-
-void GXSetFog(GXFogType type, f32 startz, f32 endz, f32 nearz, f32 farz, GXColor color) {
-    lighting.counts.fogs++;
-    f32 A;
-    f32 B;
-    f32 C;
-    if (farz == nearz || endz == startz) {
-        A = 0.0f;
-        B = 0.5f;
-        C = 0.0f;
-    } else {
-        A = (farz * nearz) / ((farz - nearz) * (endz - startz));
-        B = farz / (farz - nearz);
-        C = startz / (endz - startz);
-    }
-    // B's mantissa, from 0.5 to 1, and exponent, unless B is not positive; the exponent wraps as an unsigned.
-    f32 B_mant = B;
-    u32 B_expn = 0;
-    while (B_mant > 1.0) {
-        B_mant *= 0.5f;
-        B_expn++;
-    }
-    while (B_mant > 0.0f && B_mant < 0.5) {
-        B_mant *= 2.0f;
-        B_expn--;
-    }
-    preburst_gx_fog fog = lighting.fog;
-    // The type in the register's 3 bits, whose fourth, the orthographic types', the register's id clears.
-    fog.function = (u32)type & 7;
-    fog.a = fog_register(A / (f32)shift_one(B_expn + 1));
-    fog.c = fog_register(C);
-    // Below 2^24 from a mantissa. The runtime's conversion to unsigned (__cvt_fp2unsigned) gives 0 below 0 and all ones
-    // for a NaN, of which GXSetFog keeps the register's 24 bits.
-    const f32 magnitude = 8.388638e6f * B_mant;
-    fog.b_magnitude = magnitude > 0.0f ? (u32)magnitude & 0xFFFFFF : magnitude != magnitude ? 0xFFFFFF : 0;
-    fog.b_shift = (B_expn + 1) & 31;
-    fog.color[0] = color.r;
-    fog.color[1] = color.g;
-    fog.color[2] = color.b;
-    fog_set(&fog);
-}
-
-void GXInitFogAdjTable(GXFogAdjTable* table, u16 width, f32 projmtx[4][4]) {
-    f32 nearZ;
-    f32 sideX;
-    if (0.0 == projmtx[3][3]) {
-        nearZ = projmtx[2][3] / (projmtx[2][2] - 1.0f);
-        sideX = (nearZ * (1.0f + projmtx[0][2])) / projmtx[0][0];
-    } else {
-        nearZ = (1.0f + projmtx[2][3]) / projmtx[2][2];
-        sideX = -(projmtx[0][3] - 1.0f) / projmtx[0][0];
-    }
-    const f32 iw = 2.0f / width;
-    for (u32 i = 0; i < 10; i++) {
-        f32 xi = (f32)((i + 1) << 5);
-        xi *= iw;
-        xi *= sideX;
-        const f32 rangeVal = sqrtf(1.0f + ((xi * xi) / (nearZ * nearZ)));
-        table->r[i] = (u16)((u32)(256.0f * rangeVal) & 0xFFF);
-    }
-}
-
-void preburst_gx_fog_get_counts(preburst_gx_fog_counts* out) { *out = lighting.counts; }
-
+// The frame ends (seam/frame.c).
 void preburst_gx_frame_end(void) { preburst_gx_census_frame_end(); }
-
-void GXSetFogRangeAdj(GXBool enable, u16 center, GXFogAdjTable* table) {
-    lighting.counts.ranges++;
-    preburst_gx_fog fog = lighting.fog;
-    // The table's registers keep its entries while the adjustment is off.
-    if (enable) {
-        for (u32 i = 0; i < 10; i++)
-            fog.range_k[i] = table->r[i] & 0xFFF;
-    }
-    fog.range = enable ? 1 : 0;
-    fog.range_center = (s16)((s32)((center + 342u) & 0x3FF) - 342);
-    fog_set(&fog);
-}
-
-const preburst_gx_fog* preburst_gx_fog_state(void) { return &lighting.fog; }
-
-// GXInit's fog: none, and no range adjustment. Nothing is counted. (GXInit's lights and channels are the lights' seam's
-// own start, seam/lights.c.)
-static void lighting_init(void) {
-    const preburst_gx_fog_counts counts = lighting.counts;
-    const uint32_t changes = lighting.fog.changes;
-    memset(&lighting.fog, 0, sizeof lighting.fog);
-    GXSetFog(GX_FOG_NONE, 0.0f, 1.0f, 0.1f, 1.0f, (GXColor){0, 0, 0, 0});
-    GXSetFogRangeAdj(GX_DISABLE, 0, NULL);
-    lighting.fog.changes = changes;
-    lighting.counts = counts;
-}
 
 // --- Drawing, loading and state that nothing reads back ----------------------------------------------------------
 

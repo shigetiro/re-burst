@@ -679,6 +679,19 @@
       "unit": "psov3/pso/effect/TEffStarLight2D"
     },
     {
+      "address": ".text:0x800FAE1C",
+      "begin": 12335,
+      "blob": "2f71fb433b35c3f780a3ad3cbfdcd9904caa1f3e",
+      "end": 13096,
+      "file": "override/TFogCtrl_apply_fog_entry.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/render/TFogCtrl.cpp",
+      "symbol": "apply_fog_entry__8TFogCtrlFv",
+      "text_sha256": "e1ec2502272c4fbdc95a772f1c46a3eddaf819957d7e85dae7e7dd48387a454f",
+      "unit": "psov3/pso/render/TFogCtrl"
+    },
+    {
       "address": ".text:0x80141208",
       "begin": 2140,
       "blob": "af783da074ff1f624ff962b711c845c0988eb46a",
@@ -1938,6 +1951,19 @@
       "symbol": "apply_rel_relocations__FP12TRelDataFile",
       "text_sha256": "fd25e6b990ab8ca64db5d2a6ede527de5d62d9e58f8b8fc04265bb6a61e00646",
       "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
+      "address": ".text:0x803E2010",
+      "begin": 1242,
+      "blob": "3fe6a75b1ea4d3d1c4f3178472fe2ab723e93c43",
+      "end": 1574,
+      "file": "override/apply_scene_fog.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/SceneFog.c",
+      "symbol": "apply_scene_fog",
+      "text_sha256": "ac71bd1fe1f14bc40c152a0178e142d53dbaf4ef283e1bdc709d3a72227a9df1",
+      "unit": "psov3/SceneFog"
     },
     {
       "address": ".text:0x803DCDFC",
