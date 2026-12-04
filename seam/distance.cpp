@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The draw distance (preburst_seam.h, The draw distance): sonarlib's sonar.video.draw_distance on the game's own hiding
 // by distance, and the display's wider sides (sl_render_get_widening) on its hiding at the screen's 4:3 edges, in the
-// drawing alone (sonarlib's docs/rendering.md, Distance and detail: D40's draw-only mode, and Culling at the wider
+// drawing alone (sonarlib's docs/rendering.md, Distance and detail, and Culling at the wider
 // edges). The game decides what it hides inside each object's render, which also writes the object: the stored
 // visibility, a flag that defers its draw, a box's in-view mark the lock-on reads, a fade's alpha. So an object whose
 // hooks would answer the drawing otherwise than the game is drawn twice in one pass: first for the drawing, its pool
