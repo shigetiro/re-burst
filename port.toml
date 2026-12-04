@@ -1,5 +1,5 @@
 # pre:burst's manifest: Phantasy Star Online Episode I & II Plus from the decompilation in decomp/, which the port
-# never edits, built on sonarlib (sonarlib's docs/porting-model.md, Where a port lives; docs/architecture.md here).
+# never edits, built on sonarlib (sonarlib's docs/porting.md; docs/architecture.md here).
 
 [port]
 name = "preburst"

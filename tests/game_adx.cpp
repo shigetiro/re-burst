@@ -1,10 +1,10 @@
 // CRI's ADX middleware, with the port's overrides, against the console: ADX streams and ACX tables are big-endian, and
 // the game reads them in place as the importer copies them from the disc, so each of their 16- and 32-bit fields must
-// read as the console's big-endian CPU read it (docs/architecture.md, list 3). Headers, footers, ACX tables and
-// frames are written here byte by byte. The decoders' samples are checked against the console's arithmetic, written
-// out here without the game's code; a stream goes through the game's own input, SJ buffers and decoder, as the player
-// runs it. With the player's disc (preburst_adx_disc), TITLE.adx, bass.acx and SMPL_MEM.ACX are read from its image
-// through sonarlib's formats/disc and decoded whole.
+// read as the console's big-endian CPU read it (docs/architecture.md, 64-bit and the host). Headers, footers, ACX
+// tables and frames are written here byte by byte. The decoders' samples are checked against the console's arithmetic,
+// written out here without the game's code; a stream goes through the game's own input, SJ buffers and decoder, as the
+// player runs it. With the player's disc (preburst_adx_disc), TITLE.adx, bass.acx and SMPL_MEM.ACX are read from its
+// image through sonarlib's formats/disc and decoded whole.
 #include "types.h"
 #include "cri/adx/AdxDecode4.h"
 #include "cri/adx/AdxExpand.h"

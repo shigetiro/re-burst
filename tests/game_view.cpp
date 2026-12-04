@@ -134,9 +134,9 @@ std::vector<sl_view_desc> end_frame() {
 bool is_2d(const sl_view_desc& v) { return (v.flags & SL_VIEW_2D) != 0; }
 bool in_perspective(const sl_view_desc& v) { return v.camera.projection.m[3][2] != 0.0f; }
 
-// The effects' point and the scene view core's effects read (docs/rendering.md, Bloom and ambient occlusion): before
-// the first 2D view after one that is not, and the last view before it that is not 2D and is in perspective; -1 for
-// none.
+// The effects' point and the scene view core's effects read (sonarlib's docs/rendering.md, Bloom and ambient
+// occlusion): before the first 2D view after one that is not, and the last view before it that is not 2D and is in
+// perspective; -1 for none.
 int scene_of(const std::vector<sl_view_desc>& views) {
     int scene = -1;
     bool seen = false;

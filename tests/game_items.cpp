@@ -19,16 +19,15 @@
 // (init_item_system, TItem.cpp:316-318), which TItem::insert_sorted_by_id fills and TItem::unregister_item empties,
 // each moving the entries past a slot by a count of the console's bytes, four an entry (TItem.cpp:708, :735), and
 // find_item_by_id searches. A host's entry is 8 bytes, so the console's count moves half of them and the table loses
-// and doubles items; sonarlib's layout pass writes each such count by sizeof for the build (docs/porting.md, The
-// layout pass). Here the game's functions fill every slot, twice the 512 host pointers the console's bytes of the
-// table hold, each new entry going inside the table, and empty it in another order, and after each step the table
-// must hold exactly the items in it, in order, each found by its id, and at the end no entry at all. The items are
-// storage of TItem's size with the id set, which is all of an item the three functions read; a TItem's constructor
-// needs the game's item tables, pools and tasks. Its first word is TItem's table of virtual functions where the
-// host's C++ ABI is the Itanium one, so a build with UndefinedBehaviorSanitizer, which checks an object's type by
-// that word at each use, takes the storage as an item too. The table is the test's, allocated and cleared as
-// init_item_system does: that function also loads the items' models, so its own clear, a count of the same kind, is
-// not run here.
+// and doubles items; sonarlib's layout pass writes each such count by sizeof for the build (sonarlib's docs/porting.md,
+// The layout pass). Here the game's functions fill every slot, twice the 512 host pointers the console's bytes of the
+// table hold, each new entry going inside the table, and empty it in another order, and after each step the table must
+// hold exactly the items in it, in order, each found by its id, and at the end no entry at all. The items are storage
+// of TItem's size with the id set, which is all of an item the three functions read; a TItem's constructor needs the
+// game's item tables, pools and tasks. Its first word is TItem's table of virtual functions where the host's C++ ABI is
+// the Itanium one, so a build with UndefinedBehaviorSanitizer, which checks an object's type by that word at each use,
+// takes the storage as an item too. The table is the test's, allocated and cleared as init_item_system does: that
+// function also loads the items' models, so its own clear, a count of the same kind, is not run here.
 #include "types.h"
 #include "cri/adx/Adxf.h"
 #include "pso/item/TItem.h"
