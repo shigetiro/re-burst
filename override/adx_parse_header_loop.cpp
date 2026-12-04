@@ -14,11 +14,11 @@ s32 adx_parse_header_loop(u8 *hdr, s32 size, s32 *loop_enabled, s16 *loop_type, 
     s32 off;
     AdxHeaderBlock *f;
     *loop_type = err = 0;
-    if (size < 0x14) {
+    if (size < 20) {
         err = -1;
     } else if (sl_load_be16(&h->magic) != 0x8000) {
         err = -2;
-    } else if ((s16)sl_load_be16(&h->header_offset) < 0x10) {
+    } else if ((s16)sl_load_be16(&h->header_offset) < 16) {
         err = -1;
     } else {
         ver = h->version;
@@ -26,9 +26,9 @@ s32 adx_parse_header_loop(u8 *hdr, s32 size, s32 *loop_enabled, s16 *loop_type, 
     if (err != 0) {
         return err;
     }
-    hsz = 0x30;
+    hsz = 48;
     if (ver == 4) {
-        hsz = 0x3C;
+        hsz = 60;
     }
     if (size < hsz) {
         return -1;

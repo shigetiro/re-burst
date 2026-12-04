@@ -15,46 +15,19 @@ means the same in either unit."""
 
 [[reviewed]]
 warning = "odr"
-name = "struct TMenuList"
-files = ["decomp/include/pso/ui/TMenuList.h", "decomp/src/pso/network/protocol/packet_classes.cpp"]
-count = 3
-reason = """
-packet_classes.cpp defines its own specializations of TMenuList for the packets, their entries as bytes where
-the header has the records; the offsets and sizes are the header's, and the packet code only copies and
-byte-swaps them as the records' words. No value changes."""
-
-[[reviewed]]
-warning = "odr"
 name = "seqStartPlay"
-files = ["decomp/src/musyx/runtime/musyx_internal.h", "decomp/src/musyx/runtime/seq.c"]
+files = ["decomp/middleware/musyx/include/musyx/runtime/musyx_internal.h", "decomp/middleware/musyx/src/runtime/seq.c"]
 reason = """
 The definition takes the studio as u8 (seq.c), the header as s32 (musyx_internal.h); the callers pass studios
 0 to 7, the same value as either type."""
 
 [[reviewed]]
-warning = "odr"
-name = "draw_creation_sprite_offset"
-files = ["decomp/src/pso/ui/UISprite.cpp", "decomp/src/pso/ui/charcreate/TChCrEffTagStr.cpp"]
-reason = """
-The unit declares an s32 return and three more floats (TChCrEffTagStr.cpp) than the definition's void and two
-(UISprite.cpp); the return is never read, and the extra floats go in float registers after those the
-definition reads."""
-
-[[reviewed]]
 warning = "lto-type-mismatch"
 name = "sndFXCtrl"
-files = ["decomp/src/musyx/runtime/snd_synthapi.c", "decomp/src/pso/audio/SoundRequestVoice.cpp"]
+files = ["decomp/middleware/musyx/src/runtime/snd_synthapi.c", "decomp/src/pso/audio/SoundRequestVoice.cpp"]
 reason = """
 The caller declares three ints (SoundRequestVoice.cpp) for the definition's u32, u8 and u8 (snd_synthapi.c);
 the controllers passed are 7, 10, 91 and 0x83 and the values 0 to 127, in range of the definition's types."""
-
-[[reviewed]]
-warning = "odr"
-name = "quest_list_online_quest_list_buffer"
-files = ["decomp/include/pso/quest/OnlineQuestMenuRecords.h", "decomp/src/pso/ui/city/THunterGuildSeqOnline.cpp"]
-reason = """
-THunterGuildSeqOnline.cpp's OnlineQuestMenu is the header's with its records as bytes; the same size and
-offsets, read as the records' fields in both. No value changes."""
 
 [[reviewed]]
 warning = "lto-type-mismatch"
@@ -106,46 +79,18 @@ the definition's type."""
 [[reviewed]]
 warning = "odr"
 name = "build_small_font_glyph_quad"
-files = [
-    "decomp/include/pso/ui/font/TFontSmallTask.h",
-    "decomp/include/pso/ui/window/WindowDrawContext.h",
-    "decomp/src/pso/ui/window/SmallFontText.cpp",
-]
-reason = """
-TFontSmallTask.h names the quad GlyphQuad where SmallFontText.cpp's definition takes a TexturedQuad
-(WindowDrawContext.h): both are eight floats in the same order."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "build_small_font_glyph_quad"
 files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
 reason = """
-WindowTextDraw.cpp passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a character cut to
-u8, so 0 to 255 either way."""
+WindowTextDraw.cpp declares and passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a
+character cut to u8, so 0 to 255 either way."""
 
 [[reviewed]]
 warning = "odr"
-name = "build_small_font_glyph_quad"
-files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/TWindowLayoutNumber.cpp"]
-reason = """
-TWindowLayoutNumber.cpp declares an s32 return and an s32 glyph for the definition's void and u8
-(SmallFontText.cpp); the return is never read, and the glyph is a digit's, 0x30 to 0x39."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
 name = "calc_plain_glyph_quad"
 files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
 reason = """
-WindowTextDraw.cpp passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a character cut to
-u8, so 0 to 255 either way."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "get_small_font_glyph_id"
-files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextEntry.cpp"]
-reason = """
-WindowTextEntry.cpp passes a u8 for the definition's s32 (SmallFontText.cpp); the console's caller cut the
-character to a byte as well (clrlwi before the call), so the value is the same."""
+WindowTextDraw.cpp declares and passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a
+character cut to u8, so 0 to 255 either way."""
 
 [[reviewed]]
 warning = "lto-type-mismatch"
@@ -157,28 +102,12 @@ as the console's caller read it, and the widths are under 256."""
 
 [[reviewed]]
 warning = "odr"
-name = "enemy_dd_attack_param_block"
-files = [
-    "decomp/include/pso/boss/DragonAttackParams.h",
-    "decomp/include/pso/enemy/flower/TObjEneRe2FlowerShared.h",
-    "decomp/src/pso/enemy/flower/FlowerRe2Data.cpp",
-]
-reason = """
-Defined const in read-only data (FlowerRe2Data.cpp) and declared without const (TObjEneRe2FlowerShared.h); no
-unit writes it, so the values are the definition's."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
 name = "re2_flower_movement_params"
-files = [
-    "decomp/include/pso/enemy/BattleParameters.h",
-    "decomp/src/pso/enemy/flower/TObjEneRe2Flower.cpp",
-    "decomp/src/pso/enemy/flower/TObjEneRe2Flower_Render.cpp",
-]
+files = ["decomp/src/pso/enemy/flower/TObjEneRe2Flower.cpp", "decomp/src/pso/enemy/flower/TObjEneRe2Flower_Render.cpp"]
 reason = """
-The definition is a pointer to the flower's movement parameters (TObjEneRe2Flower.cpp), the render unit's
-declaration a pointer to floats (TObjEneRe2Flower_Render.cpp): the same pointer, set by the constructor and
-read through either type."""
+The render unit declares the pointer const (TObjEneRe2Flower_Render.cpp) where the definition is not
+(TObjEneRe2Flower.cpp): the same pointer to the movement parameters, set by the constructor and only read by
+the draw functions."""
 
 [[reviewed]]
 warning = "lto-type-mismatch"
@@ -245,9 +174,6 @@ reason = """
 The Moja declares the point as a Vec * and a parameters' pointer (TObjEneMoja.cpp) where the definition takes
 the Vec by value (TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The
 caller goes through the definition's type."""
-fixed_by = [
-    "override/TObjEneMoja_update_approach_state.cpp",
-]
 
 [[reviewed]]
 warning = "lto-type-mismatch"
@@ -257,38 +183,6 @@ reason = """
 The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
 the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
 No value changes; -fno-strict-aliasing covers GCC's note."""
-
-[[reviewed]]
-warning = "odr"
-name = "select_enemy_destination"
-files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
-reason = """
-The Moja declares the destination as a Vec * (TObjEneMoja.cpp) where the definition takes the Vec by value
-(TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The callers go
-through the definition's type."""
-fixed_by = [
-    "override/TObjEneMoja_update_idle_state.cpp",
-    "override/TObjEneMoja_update_approach_state.cpp",
-    "override/TObjEneMoja_is_target_in_attack_range.cpp",
-    "override/TObjEneMoja_update_technique_state.cpp",
-    "override/TObjEneMoja_update_attack_jump.cpp",
-]
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "copy_position_if_valid"
-files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
-reason = """
-The Moja declares the position as a saddr (TObjEneMoja.cpp) where the definition takes the Vec by value
-(TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The callers go
-through the definition's type."""
-fixed_by = [
-    "override/TObjEneMoja_update_idle_state.cpp",
-    "override/TObjEneMoja_update_approach_state.cpp",
-    "override/TObjEneMoja_is_target_in_attack_range.cpp",
-    "override/TObjEneMoja_update_technique_state.cpp",
-    "override/TObjEneMoja_update_attack_jump.cpp",
-]
 
 [[reviewed]]
 warning = "odr"

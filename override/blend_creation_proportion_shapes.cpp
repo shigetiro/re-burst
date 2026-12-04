@@ -51,9 +51,9 @@ void blend_creation_proportion_shapes(f32 *point) {
                 a = creation_shape_blend.sources[0]->node->model->center;
                 b = creation_shape_blend.sources[1]->node->model->center;
                 c = creation_shape_blend.sources[2]->node->model->center;
-                dst->center[0] = creation_shape_blend.weights[2] * c[0] + (creation_shape_blend.weights[0] * a[0] + creation_shape_blend.weights[1] * b[0]);
-                dst->center[1] = creation_shape_blend.weights[2] * c[1] + (creation_shape_blend.weights[0] * a[1] + creation_shape_blend.weights[1] * b[1]);
-                dst->center[2] = creation_shape_blend.weights[2] * c[2] + (creation_shape_blend.weights[0] * a[2] + creation_shape_blend.weights[1] * b[2]);
+                dst->center[0] = __fmadds(creation_shape_blend.weights[2], c[0], __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
+                dst->center[1] = __fmadds(creation_shape_blend.weights[2], c[1], __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
+                dst->center[2] = __fmadds(creation_shape_blend.weights[2], c[2], __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
             }
             if ((creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags | creation_shape_blend.sources[2]->flags) & 1) {
                 creation_shape_blend.destination->node->eval_flags &= ~1;
@@ -87,9 +87,9 @@ void blend_creation_proportion_shapes(f32 *point) {
             f32 *a = creation_shape_blend.sources[0]->node->model->center;
             f32 *b = creation_shape_blend.sources[1]->node->model->center;
             f32 *c = creation_shape_blend.sources[2]->node->model->center;
-            dst->center[0] = creation_shape_blend.weights[2] * c[0] + (creation_shape_blend.weights[0] * a[0] + creation_shape_blend.weights[1] * b[0]);
-            dst->center[1] = creation_shape_blend.weights[2] * c[1] + (creation_shape_blend.weights[0] * a[1] + creation_shape_blend.weights[1] * b[1]);
-            dst->center[2] = creation_shape_blend.weights[2] * c[2] + (creation_shape_blend.weights[0] * a[2] + creation_shape_blend.weights[1] * b[2]);
+            dst->center[0] = __fmadds(creation_shape_blend.weights[2], c[0], __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
+            dst->center[1] = __fmadds(creation_shape_blend.weights[2], c[1], __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
+            dst->center[2] = __fmadds(creation_shape_blend.weights[2], c[2], __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
         }
         flags = creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags | creation_shape_blend.sources[2]->flags;
         if (flags & 1) {

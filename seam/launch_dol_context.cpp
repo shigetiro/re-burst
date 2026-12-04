@@ -4,8 +4,8 @@
 // is left out with the rest of the network's stack (port.toml, [units] leave_out), and a host keeps no memory from one
 // program to the next, so the block is the port's own. It starts zeroed: the game finds no 'SEGA' mark in it and sets
 // it up, as on a console's first boot.
-#include "pso/network/ModemRuntime.h"
-#include "pso/system/SharedMemory.h"
+#include "modem/ModemRuntime.h"
+#include "ntutl/SharedMemory.h"
 
 namespace {
 LaunchDolContext launch_dol_memory;

@@ -4,6 +4,6 @@
 // retires it: it is the draws' seam.
 #include "preburst_seam.h"
 
-void load_camera_view_matrix() {
+void load_camera_view_matrix(void) {
     preburst_draw_position_matrix(*current_matrix);
 }

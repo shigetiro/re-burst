@@ -6,10 +6,10 @@
 // ginja_draw_list_mask, ginja_blend_override, ginja_texcoord_gen_enabled and ginja_material_cache, whose post counts
 // the state carries, are GinjaMaterial.cpp's, which no header declares.
 #include "preburst_seam.h"
-#include "pso/render/GinjaMaterialCache.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/GinjaMaterialCache.h"
+#include "ginja/RenderSbssGlobals.h"
 #include "pso/render/model_render_state.h"
-#include "pso/render/MaterialAlphaCompare.h"
+#include "ginja/MaterialAlphaCompare.h"
 
 extern s32 ginja_draw_list_mask;
 extern u32 ginja_blend_override;

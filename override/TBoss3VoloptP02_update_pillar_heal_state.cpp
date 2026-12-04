@@ -39,8 +39,8 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
             matrix_mult_vec(0, &v, &out);
             vec3_add_to(&out, &position);
             pop_matrix();
-            heal_emitter = (TObject *)create_particle_emitter(&out, 0x1A1);
-            timer = 0x1E;
+            heal_emitter = (TObject *)create_particle_emitter(&out, 417);
+            timer = 30;
             state = 2;
         }
         break;
@@ -54,9 +54,9 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
                 heal_emitter = NULL;
             }
             n = TBoss3VoloptP02::get_int_param(3) / 5;
-            create_boss_health_font(&body_center, (s32)(0xFF00FF00), 0x1E, "HP", n);
+            create_boss_health_font(&body_center, (s32)(0xFF00FF00), 30, "HP", n);
             hp = min_s32(hp + n, hpmax);
-            for (s32 i = 0; i < 4; i++) {
+            for (s32 i = 0; i < ARRAY_COUNT(part_hp); i++) {
                 if (part_hp[i] > 0) {
                     s32 v = part_hp[i] + n;
                     s32 lim = part_hp_max[i];
@@ -66,9 +66,9 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
                     part_hp[i] = lim;
                 }
             }
-            timer = 0x3C;
-            hp = min_s32(hp + 0xA, hpmax);
-            heal_emitter = (TObject *)create_particle_emitter(&position, 0x1A2);
+            timer = 60;
+            hp = min_s32(hp + 10, hpmax);
+            heal_emitter = (TObject *)create_particle_emitter(&position, 418);
             state = 3;
             play_sound_effect(0x4002AB0E, &position, 0, 0);
         }

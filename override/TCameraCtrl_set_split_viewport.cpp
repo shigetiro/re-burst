@@ -12,24 +12,24 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
         break;
     case 2:
         TCameraCtrl::set_target_coords(0, 0);
-        TCameraCtrl::set_target(0x280, 0xF0);
+        TCameraCtrl::set_target(640, 240);
         GXSetViewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         if (view == 0) {
-            preburst_draw_scissor(0, 0x6A, 0x280, 0xF0);
-            preburst_draw_scissor_offset(0, 0x6A);
+            preburst_draw_scissor(0, 106, 640, 240);
+            preburst_draw_scissor_offset(0, 106);
         } else {
-            preburst_draw_scissor(0, 0x74, 0x280, 0xF0);
-            preburst_draw_scissor_offset(0, -0x7C);
+            preburst_draw_scissor(0, 116, 640, 240);
+            preburst_draw_scissor_offset(0, -124);
         }
         break;
     case 3:
         if (view != 2) {
             TCameraCtrl::set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
-            TCameraCtrl::set_target(0x140, 0xF0);
+            TCameraCtrl::set_target(320, 240);
         } else {
-            TCameraCtrl::set_target_coords(0xA0, 0xF0);
-            TCameraCtrl::set_target(0x140, 0xF0);
+            TCameraCtrl::set_target_coords(160, 240);
+            TCameraCtrl::set_target(320, 240);
         }
         GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
@@ -37,7 +37,7 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
         break;
     case 4:
         TCameraCtrl::set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
-        TCameraCtrl::set_target(0x140, 0xF0);
+        TCameraCtrl::set_target(320, 240);
         GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
         preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height);

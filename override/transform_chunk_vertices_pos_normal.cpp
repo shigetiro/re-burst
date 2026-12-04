@@ -9,7 +9,7 @@ void transform_chunk_vertices_pos_normal(ChunkVertexJob *job, ChunkPairedMatrix 
     u8 *r5, *r6;
     int32_t r7;
     uint32_t ctr;
-    bool cr0; // its eq bit
+    BOOL cr0; // its eq bit
     sl_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18;
 
     r5 = r3->dst;                       // lwz r5, 0x0(r3)

@@ -12,7 +12,7 @@ void TObjEneEpsilonBody::set_guard_part_colors(NJS_ARGB *color) {
         *w = (k & 1) != 0 ? (u16)((*w & 0xFF00) | v) : (u16)((*w & 0x00FF) | (v << 8));
     };
     s32 i;
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < ARRAY_COUNT(epsilon_guard_part_color_table); i++) {
         set_chunk_byte(epsilon_guard_part_color_table[i], 7, color->r);
         set_chunk_byte(epsilon_guard_part_color_table[i], 4, color->g);
         set_chunk_byte(epsilon_guard_part_color_table[i], 5, color->b);

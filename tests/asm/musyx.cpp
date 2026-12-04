@@ -8,7 +8,7 @@
 #include "asm_test.h"
 
 #include "musyx/musyx.h"
-#include "pso/audio/SoundReverb.h"
+#include "musyx/SoundReverb.h"
 
 #include <cstdint>
 #include <cstdio>

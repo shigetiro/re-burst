@@ -13,21 +13,21 @@ void *TWindowSubMag::create_action_menu(s32 id) {
     TItemMag *item;
     stats.init();
     item = static_cast<TItemMag *>(find_item_by_id(id));
-    window = create_titled_window_menu(get_window_layout_position(8), 2, TWindowSubStatusDisp::get_message_10(0x1D), client_id);
+    window = create_titled_window_menu(get_window_layout_position(8), 2, TWindowSubStatusDisp::get_message_10(29), client_id);
     window->set_depth(get_main_menu_layer_depth((u8 *)parent, 1));
     if (is_mag_full(item)) {
-        add_gray_text_entry(window, (const char *)(TWindowSubStatusDisp::get_message_10(0x65)), 6, 1);
+        add_gray_text_entry(window, (const char *)(TWindowSubStatusDisp::get_message_10(101)), 6, 1);
     } else {
-        window->add_text_entry((TWindowSubStatusDisp::get_message_10(0x65)), 6, 1);
+        window->add_text_entry((TWindowSubStatusDisp::get_message_10(101)), 6, 1);
     }
     mag->deserialize_mag(&stats);
     if (stats.get_photon_blast(0) != -1) {
-        window->add_text_entry((TWindowSubStatusDisp::get_message_10(0x64)), 6, 0);
+        window->add_text_entry((TWindowSubStatusDisp::get_message_10(100)), 6, 0);
     } else {
-        add_gray_text_entry(window, (const char *)(TWindowSubStatusDisp::get_message_10(0x64)), 6, 0);
+        add_gray_text_entry(window, (const char *)(TWindowSubStatusDisp::get_message_10(100)), 6, 0);
     }
     window->set_flag70_bit10();
-    window->update_layout_height((172.0f));
+    window->update_layout_height(172.0f);
     window->align_menu_entry_positions();
     return window;
 }

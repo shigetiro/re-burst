@@ -21,7 +21,7 @@ s32 resolve_texlist_entry(NJS_TEXLIST *texlist, u32 idx, s32 *out_surface, u32 *
     entry = &table[idx];
     flags = entry->attr;
     if (((u32) (flags & 0x10000) != 0) && (idx != 0)) {
-        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 26U;
         j = idx - 1;
         prev_entry = table[j].texture;
         *out_surface = prev_entry->surface->id;
@@ -54,10 +54,10 @@ s32 resolve_texlist_entry(NJS_TEXLIST *texlist, u32 idx, s32 *out_surface, u32 *
         *out_tlut = -1U;
     } else if ((u32) (flags & 0x01000000) != 0) {
         *out_surface = entry->global_index & 0x03FFFFFF;
-        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 26U;
     } else {
         *out_surface = -1;
-        *out_tlut = (entry->global_index & 0xFC000000) >> 0x1AU;
+        *out_tlut = (entry->global_index & 0xFC000000) >> 26U;
     }
     return 0;
 }

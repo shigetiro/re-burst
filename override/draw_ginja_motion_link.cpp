@@ -3,7 +3,7 @@
 // under the motion walk, render_model_tree's leaf, draw_ginja_model_lists, hands each node to the seam, and the draw
 // closes before end_ginja_model_draw.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void draw_ginja_motion_link(NJS_OBJECT *model, NJS_MOTION_LINK *link, f32 frame) {
     bind_motion_blend_channels(link, frame);

@@ -11,7 +11,7 @@ void qst_op_set_eventflag32() {
     u32 i = (u32)qst_args[0].i;
     s32 v = qst_args[1].i;
     SystemSaveData *w = TAdSinglePlyChrSelectGC::get_global_state();
-    if (w != NULL && i < 0xFD) {
+    if (w != NULL && i < 253) {  // room for the 4-byte access in event_flags[256]
         sl_store_be32(&w->event_flags[i], (u32)v);
     }
 }

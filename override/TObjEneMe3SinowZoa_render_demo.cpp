@@ -6,7 +6,7 @@
 // colour is stored as the chunk's two 16-bit words, high first. Retired when the decomp writes the colour as the
 // chunk's 16-bit words (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 void TObjEneMe3SinowZoa::render_demo() {
-    uaddr save[3];
+    GinjaTextureState *save[3];
     s32 flag;
     NJS_MOTION *motion;
     f32 frame;
@@ -17,9 +17,9 @@ void TObjEneMe3SinowZoa::render_demo() {
             debug_printf_at(pack_debug_text_position(0, 2), sinow_zoa_debug_stelth_disable);
         }
         if (is_outside_visible_range()) {
-            debug_printf_at(pack_debug_text_position(0xF, 2), sinow_zoa_debug_appear_ground);
+            debug_printf_at(pack_debug_text_position(15, 2), sinow_zoa_debug_appear_ground);
         } else {
-            debug_printf_at(pack_debug_text_position(0xF, 2), sinow_zoa_debug_appear_roof);
+            debug_printf_at(pack_debug_text_position(15, 2), sinow_zoa_debug_appear_roof);
         }
         queue_debug_text(pack_debug_text_position(0, 4), (char *)sinow_zoa_debug_tecniq_attack);
         queue_debug_text(pack_debug_text_position(0, 3), (char *)sinow_zoa_debug_stelth_on);
@@ -39,10 +39,10 @@ void TObjEneMe3SinowZoa::render_demo() {
             NJS_TEXNAME *parts = texlist->textures;
             s32 i;
             for (i = 0; i < 3; i++) {
-                save[i] = parts[i].texaddr;
+                save[i] = parts[i].texture;
             }
             for (i = 0; i < 3; i++) {
-                parts[i].texaddr = parts[i + 3].texaddr;
+                parts[i].texture = parts[i + 3].texture;
             }
         }
         push_matrix();
@@ -62,8 +62,8 @@ void TObjEneMe3SinowZoa::render_demo() {
             s32 idx = requested_action;
             if (idx < 0) {
                 idx = 0;
-            } else if (idx >= 0xD) {
-                idx = 0xC;
+            } else if (idx >= 13) {
+                idx = 12;
             }
             motion = motion_list[action_table[idx].motion].motion;
             frame = parameters[3];
@@ -87,7 +87,7 @@ void TObjEneMe3SinowZoa::render_demo() {
             s32 i;
             NJS_TEXNAME *parts = texlist->textures;
             for (i = 0; i < 3; i++) {
-                parts[i].texaddr = save[i];
+                parts[i].texture = save[i];
             }
         }
         end_effect_render();

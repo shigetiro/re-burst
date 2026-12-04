@@ -15,7 +15,7 @@ void TIndirectEffectDrawTask::setup_projection_tex_matrix() {
     if (camera_ctrl_instance != NULL) {
         push_matrix();
         calc_projection_screen_offset(&offset_x, &offset_y);
-        fovY = 0.0054931640625 * calc_camera_vertical_fov();
+        fovY = ANGLE_TO_DEGREES * calc_camera_vertical_fov();
         if (TCameraCtrl::is_view_offset()) {
             C_MTXLightPerspective(mtx, fovY, 1.1333334f, 0.5f, -0.5f, 0.5f - offset_x, 0.5f - offset_y);
         } else {

@@ -3,12 +3,12 @@
 // assembly by hand, on inputs where each single rounding is exact or easy to follow.
 #include "asm_test.h"
 
-#include "pso/math/AngleLookup.h"
-#include "pso/math/MatrixTransforms.h"
-#include "pso/math/MatrixVector.h"
-#include "pso/render/GinjaDrawUtil.h"
-#include "pso/render/RenderSbssGlobals.h"
-#include "pso/render/SceneFog.h"
+#include "ginja/AngleLookup.h"
+#include "ginja/MatrixTransforms.h"
+#include "ginja/MatrixVector.h"
+#include "ginja/GinjaDrawUtil.h"
+#include "ginja/RenderSbssGlobals.h"
+#include "ginja/SceneFog.h"
 
 namespace {
 

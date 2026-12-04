@@ -2,7 +2,7 @@
 // A trail in the camera's space, untextured, in the state its caller's setup_world_color_draw set: the game's lines,
 // its vertices drawn as one frame mesh on the strips' seam (seam/strip.cpp), each color word turned from ARGB to RGBA
 // as the console turns it. The console draws it under the scene's fog (apply_scene_fog's GXSetFog,
-// src/pso/render/SceneFog.cpp:60); here it is drawn without fog until step 17f's lighting seam gives it. Nothing
+// middleware/ginja/src/SceneFog.c:60); here it is drawn without fog until step 17f's lighting seam gives it. Nothing
 // retires it: it is the draws' seam.
 #include "preburst_seam.h"
 

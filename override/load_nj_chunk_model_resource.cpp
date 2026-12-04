@@ -17,47 +17,47 @@ void *load_nj_chunk_model_resource(u8 *base, u32 *off, u32 *out) {
     u32 v;
     pos = 0;
     src = base + *off;
-    move_data(((&magic)), (src), 4);
+    move_data(&magic, src, sizeof(magic));
     bswap_u32(&magic);
-    move_data(((&size)), (src + 4), 4);
+    move_data(&size, src + sizeof(magic), sizeof(size));
     bswap_u32(&size);
     src += 8;
     *off += 8;
     magic = bswap32_value(magic);
     switch ((s32) magic) {
-    case 0x4E4A494E:
-        *out = 0x4E4A494E;
+    case FOURCC('N', 'J', 'I', 'N'):
+        *out = FOURCC('N', 'J', 'I', 'N');
         break;
-    case 0x4E4A434D:
-    case 0x474A434D:
-        *out = 0x4E4A434D;
+    case FOURCC('N', 'J', 'C', 'M'):
+    case FOURCC('G', 'J', 'C', 'M'):
+        *out = FOURCC('N', 'J', 'C', 'M');
         break;
-    case 0x474A424D:
-        *out = 0x4E4A424D;
+    case FOURCC('G', 'J', 'B', 'M'):
+        *out = FOURCC('N', 'J', 'B', 'M');
         break;
-    case 0x4E4A544C:
-    case 0x474A544C:
-        *out = 0x4E4A544C;
+    case FOURCC('N', 'J', 'T', 'L'):
+    case FOURCC('G', 'J', 'T', 'L'):
+        *out = FOURCC('N', 'J', 'T', 'L');
         break;
-    case 0x4E4A4C49:
-        *out = 0x4E4A4C49;
+    case FOURCC('N', 'J', 'L', 'I'):
+        *out = FOURCC('N', 'J', 'L', 'I');
         break;
-    case 0x4E4A4341:
-        *out = 0x4E4A4341;
+    case FOURCC('N', 'J', 'C', 'A'):
+        *out = FOURCC('N', 'J', 'C', 'A');
         break;
-    case 0x4E4D444D:
-    case 0x474D444D:
-        *out = 0x4E4D444D;
+    case FOURCC('N', 'M', 'D', 'M'):
+    case FOURCC('G', 'M', 'D', 'M'):
+        *out = FOURCC('N', 'M', 'D', 'M');
         break;
-    case 0x474C494D:
-        *out = 0x4E4C494D;
+    case FOURCC('G', 'L', 'I', 'M'):
+        *out = FOURCC('N', 'L', 'I', 'M');
         break;
-    case 0x4743414D:
-        *out = 0x4E43414D;
+    case FOURCC('G', 'C', 'A', 'M'):
+        *out = FOURCC('N', 'C', 'A', 'M');
         break;
-    case 0x4E53534D:
-    case 0x4753534D:
-        *out = 0x4E53534D;
+    case FOURCC('N', 'S', 'S', 'M'):
+    case FOURCC('G', 'S', 'S', 'M'):
+        *out = FOURCC('N', 'S', 'S', 'M');
         break;
     default:
         goto unknown;
@@ -74,15 +74,15 @@ void *load_nj_chunk_model_resource(u8 *base, u32 *off, u32 *out) {
     *off += size;
     goto relocate;
 unknown:
-    *out = 0x2A2A2A2A;
+    *out = FOURCC('*', '*', '*', '*');
     return NULL;
 relocate:
-    move_data(((&magic)), (src), 4);
+    move_data(&magic, src, sizeof(magic));
     bswap_u32(&magic);
     *off += 4;
     magic = bswap32_value(magic);
-    if (magic == 0x504F4630) {
-        move_data(((&size)), (src + 4), 4);
+    if (magic == FOURCC('P', 'O', 'F', '0')) {
+        move_data(&size, src + sizeof(magic), sizeof(size));
         bswap_u32(&size);
         src += 8;
         *off += 4;

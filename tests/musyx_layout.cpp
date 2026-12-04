@@ -4,7 +4,7 @@
 #include "musyx/runtime/musyx_internal.h"
 #include <sonar/kit/musyx/layout_check.h>
 
-// MusyX's uaddr holds the addresses the layer and the rest of MusyX pass each other (hwSaveSample,
-// hwGetStreamPlayBuffer, the virtual sample loop buffer), so it must hold a host pointer: include/types.h declares it
-// as uintptr_t, the host64 pass's address type.
+// MusyX's uaddr carries a sample's host bytes into hwSaveSample, so it must hold a host pointer: include/types.h
+// declares it as uintptr_t, the host64 pass's address type. The ARAM addresses (SAMPLE_INFO's addr, the stream and
+// virtual sample loop buffers) are the console's u32, which layout_check.h checks.
 SL_MUSYX_STATIC_ASSERT(sizeof(uaddr) == sizeof(void*), "uaddr does not hold a host pointer");

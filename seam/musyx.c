@@ -12,7 +12,8 @@
 
 #include <stddef.h>
 
-// MusyX's own push and pop (src/musyx/runtime/s_data.c), at the console's widths, as the game's types.h gives them.
+// MusyX's own push and pop (middleware/musyx/src/runtime/s_data.c), at the console's widths, as the game's types.h
+// gives them.
 uint32_t sndPushGroup(void* prj_data, uint16_t gid, void* samples, void* sdir, void* pool);
 uint32_t sndPopGroup(void);
 

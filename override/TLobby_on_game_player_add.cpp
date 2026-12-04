@@ -8,11 +8,11 @@
 void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int disable_udp) {
     alignas(TPlyJoinLobbyEntry) u8 record[sizeof(TPlyJoinLobbyEntry)];
     TPlyJoinLobbyEntry &e = *reinterpret_cast<TPlyJoinLobbyEntry *>(record);
-    G_DoneLoadingIntoGame_6x72 pkt;
+    G_ResumeGame_6x72 pkt;
     TObjPlayer *p;
     TPacket *n;
     TObjPlayer *plr;
-    if (lobby_state != 0xE && lobby_state != 0xF) {
+    if (lobby_state != 14 && lobby_state != 15) {
         return;
     }
     copy_join_lobby_entry((u8 *)&e, (u8 *)entries);
@@ -23,9 +23,9 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
     __as__16TPlyGuildCardTagFRC16TPlyGuildCardTag(&game_join_player_records[e.client_id].tag, &e.tag);
     game_join_player_records[e.client_id].ip_addr = e.ip_addr;
     game_join_player_records[e.client_id].client_id = e.client_id;
-    strncpy(game_join_player_records[e.client_id].name, e.name, 0x10);
+    strncpy(game_join_player_records[e.client_id].name, e.name, sizeof(game_join_player_records[e.client_id].name));
     join_state_flag = disable_udp;
-    sprintf(player_joined_message, (const char *)TLobby::get_seq_phase(0x10), e.name);
+    sprintf(player_joined_message, (const char *)TLobby::get_seq_phase(16), e.name);
     show_dialog_value_line(player_joined_message);
     current_dialog_window->complete_reveal();
     current_dialog_window->reparent_to_main_ctrl();
@@ -77,7 +77,7 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
         }
     } else {
         game_join_pending_clients[e.client_id] = 1;
-        TLobby::copy_member_record(&lobby_join_entries[e.client_id], &e);
+        lobby_join_entries[e.client_id] = e;
     }
     if (local_client_id == designated_client_id) {
         init_6x72_resume_packet(&pkt);

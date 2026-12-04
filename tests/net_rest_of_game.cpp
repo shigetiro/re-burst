@@ -7,16 +7,16 @@
 // distance's seam, which the heap and the walks call, draws as the game draws.
 #define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
-#include "pso/network/NetworkInfoEntry.h"
-#include "pso/network/NetworkInfoLoader.h"
+#include "ntinf/NetworkInfoEntry.h"
+#include "ntinf/NetworkInfoLoader.h"
 #include "pso/network/NetworkSettings.h"
 #include "pso/network/NetworkWaitIcon.h"
 #include "pso/network/TTcpSocket.h"
 #include "pso/player/LocalClientId.h"
 #include "pso/render/CameraCapture.h"
-#include "pso/render/ChunkMaterialState.h"
-#include "pso/render/ChunkModelDraw.h"
-#include "pso/render/gjSystem.h"
+#include "ginja/ChunkMaterialState.h"
+#include "ginja/ChunkModelDraw.h"
+#include "ginja/gjSystem.h"
 #include "pso/render/model_render_state.h"
 #include "pso/render/render_util.h"
 #include "pso/system/ControllerInput.h"
@@ -61,7 +61,7 @@ void update_network_wait_icon(void) {}
 void debug_print(const char*) {}
 
 // No pad, no keyboard, no reset; the lobby's handler has nothing to send.
-void controller_stuff() {}
+void update_controller_input() {}
 s32 test_pressed_buttons_packed(ControllerInputContext*, s32) { return 0; }
 s32 keyboard_read_key_checked(u8) { return 0; }
 s32 poll_reset_request(void) { return 0; }

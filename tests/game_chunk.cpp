@@ -9,14 +9,14 @@
 // chunk_written_values, chunk_swap and chunk_code_tree (preburst_chunk_*), the last on a tree of the test's own data,
 // as the game's code defines some.
 #include "types.h"
-#include "pso/render/ChunkMaterialState.h"
-#include "pso/render/ChunkModelDraw.h"
-#include "pso/render/GinjaMaterialState.h"
+#include "ginja/ChunkMaterialState.h"
+#include "ginja/ChunkModelDraw.h"
+#include "ginja/GinjaMaterialState.h"
 #include "pso/render/GinjaUvScroll.h"
-#include "pso/render/GinjaView.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/GinjaView.h"
+#include "ginja/RenderSbssGlobals.h"
 #include "pso/render/render_util.h"
-#include "pso/system/MatrixStack.h"
+#include "ginja/MatrixStack.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/task/TObject.h"
 #include <dolphin/gx.h>

@@ -15,7 +15,7 @@ void load_menu_font(void) {
     menu_font_glyph_data = load_disc_file("S18all04.fon");
     release_menu_font();
     for (i = 0; i < 2; i++) {
-        menu_font_render_rects[i].set_render_rect(NULL, 0x208, 0x100, 0x100);
+        set_render_rect(&menu_font_render_rects[i], NULL, 0x208, 256, 256);
         set_texture_name(menu_font_texnames + i, menu_font_render_rects + i, i + 0xDCF28, 0x08800000);
     }
     load_texture_list(menu_font_texture_list);
@@ -24,7 +24,7 @@ void load_menu_font(void) {
         clear_words(menu_font_glyph_pixel_buffers[m], 0x2000);
     }
     menu_font_palette = new s16[128];
-    clear_words((u32 *)menu_font_palette, 0x40);
+    clear_words((u32 *)menu_font_palette, 64);
     sl_store_be16(&menu_font_palette[0], 0xFFF);
     sl_store_be16(&menu_font_palette[1], 0x3FFF);
     sl_store_be16(&menu_font_palette[2], 0x5FFF);
@@ -42,7 +42,7 @@ void load_menu_font(void) {
             for (k = 0; k < 12; k++) {
                 g->code = 0x2EF;
                 g->width = 9;
-                g->epoch = 0xF0;
+                g->epoch = 240;
                 g->page = i;
                 g->x = u;
                 g->y = v;

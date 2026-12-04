@@ -5,7 +5,7 @@
 // draw does. A tree whose shape motion makes no morph takes the game's own path (preburst_chunk_counts.shape_trees).
 // The motion's frame and length go with the draw (preburst_draw_motion), so a loop's wrap never blends backward.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void draw_chunk_model_with_shape_motion(NJS_OBJECT *child, NJS_MOTION *motion, NJS_MOTION *shape, f32 frame) {
     preburst_chunk_open_shape(child, shape, frame, *current_matrix);

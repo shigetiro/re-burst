@@ -6,8 +6,8 @@
 #include "preburst_seam.h"
 
 #include "types.h"
-#include "pso/render/MaterialAlphaCompare.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/MaterialAlphaCompare.h"
+#include "ginja/RenderSbssGlobals.h"
 #include "pso/render/model_render_state.h"
 #include "pso/render/render_util.h"
 

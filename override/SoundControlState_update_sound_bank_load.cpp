@@ -30,7 +30,7 @@ void SoundControlState::update_sound_bank_load() {
     done = 0;
     active = 0;
     if (pos >= 0) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < ARRAY_COUNT(bank_file_handles); i++) {
             if (bank_file_handles[i] != NULL) {
                 active++;
                 switch (ADXF_GetStat(bank_file_handles[i])) {
@@ -50,7 +50,7 @@ void SoundControlState::update_sound_bank_load() {
         }
     }
     if (errors == 0 && active != 0 && active == done) {
-    for (j = 0; j < 4; j++) {
+    for (j = 0; j < ARRAY_COUNT(bank_file_handles); j++) {
         if (bank_file_handles[j] != NULL) {
             ADXF_Close(bank_file_handles[j]);
             bank_file_handles[j] = NULL;

@@ -21,7 +21,7 @@ void TBoss3VoloptP02::run_task() {
     if (check_demo_mode() != 1) {
         if (is_actor_dead()) {
             run_death_reaction();
-        } else if (test_flag30_512()) {
+        } else if (was_hit()) {
             if (TBoss3Volopt::is_v2_mode()) {
                 distribute_part_damage();
                 actorFlags &= ~0x200;
@@ -51,7 +51,7 @@ void TBoss3VoloptP02::run_task() {
             update_prev_position();
             copy_position();
             submit_cursor_candidate(this, -1);
-            minimap_render_dot(&position, -0x5DB4, 1, 0);
+            minimap_render_dot(&position, RADAR_ENEMY_COLOR, 1, 0);
             fade.update();
             clear_all_status_effects();
         }

@@ -14,7 +14,7 @@
 #include "pso/item/shop/ShopToolStock.h"
 #include "pso/item/shop/ShopWeaponStock.h"
 #include "pso/map/CsnGeometry.h"
-#include "pso/render/GinjaModel.h"
+#include "ginja/GinjaModel.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"

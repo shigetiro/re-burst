@@ -4,7 +4,7 @@
 // before end_ginja_model_draw.
 // The motion's frame and length go with the draw (preburst_draw_motion), so a loop's wrap never blends backward.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void draw_ginja_motion(NJS_OBJECT *model, NJS_MOTION *motion, f32 frame) {
     ModelDrawContext *g;

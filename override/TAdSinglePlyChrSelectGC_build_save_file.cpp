@@ -11,7 +11,7 @@ void TAdSinglePlyChrSelectGC::build_save_file() {
     memset(&f, 0, sizeof(f));
     strcpy(f.filename, episode_i_and_ii_card_filename.game_name);
     strcpy(f.title, pso_guildcard_card_filename.comment);
-    memcpy(f.key, episode_i_and_ii_card_filename.icon, 0x10);
+    memcpy(f.key, episode_i_and_ii_card_filename.icon, sizeof(f.key));
     set_card_banner_and_icon(&f, 1);
     f.pad_4c = 1;
     f.pad_4e = 1;

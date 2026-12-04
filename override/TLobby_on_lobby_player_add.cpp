@@ -22,7 +22,7 @@ void TLobby::on_lobby_player_add(TPlyJoinLobbyEntry *entries, int leader_id) {
         delete p;
         lobby_debug_printf_stub(lobby_debug_delete_player_format, e.client_id);
     }
-    strncpy(lobby_player_names[e.client_id], e.name, 0x10);
+    strncpy(lobby_player_names[e.client_id], e.name, sizeof(lobby_player_names[0]));
     plr = create_player_object(e.client_id, 4, &e.char_data);
     plr->guild_card_tag.copy_from(reinterpret_cast<PlayerGuildCardTag *>(&e.tag));
     plr->reset_motion_fields();

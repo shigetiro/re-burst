@@ -6,16 +6,16 @@
 // strip_hash (preburst_strip_*); strip_hash prints the last frame's hash, which tests/strip_hash_test.cmake compares
 // over two runs.
 #include "types.h"
-#include "pso/effect/particle/ParticleStrip.h"
-#include "pso/render/GinjaMaterialState.h"
-#include "pso/render/GinjaView.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/ParticleStrip.h"
+#include "ginja/GinjaMaterialState.h"
+#include "ginja/GinjaView.h"
+#include "ginja/RenderSbssGlobals.h"
 #include "pso/render/render_util.h"
-#include "pso/render/ScreenPrimitiveDraw.h"
+#include "ginja/ScreenPrimitiveDraw.h"
 #include "pso/render/ScreenSpriteDraw.h"
 #include "pso/render/TriangleFan3D.h"
 #include "pso/system/NinjaTypes.h"
-#include "pso/system/TrailStrip.h"
+#include "ginja/TrailStrip.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 

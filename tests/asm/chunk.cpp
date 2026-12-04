@@ -3,11 +3,11 @@
 #include "asm_test.h"
 
 #include "types.h"
-#include "pso/animation/MotionContext.h"
-#include "pso/math/AngleLookup.h"
-#include "pso/render/ChunkVertexJob.h"
-#include "pso/render/DebugFont.h"
-#include "pso/system/MatrixOps.h"
+#include "ginja/MotionContext.h"
+#include "ginja/AngleLookup.h"
+#include "ginja/ChunkVertexJob.h"
+#include "ginja/DebugFont.h"
+#include "ginja/MatrixOps.h"
 #include "pso/system/NinjaTypes.h"
 #include <dolphin/gx/GXStruct.h>
 

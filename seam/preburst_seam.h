@@ -462,7 +462,7 @@ void preburst_object_gone(const void* object);
 // place, and a count of that key's draws in the object, the same in every run: the vertices' place is their offset in
 // the console's memory when they lie there (preburst_heap_owns) and 0 when they do not; so the presenter blends each
 // strip with the same strip of the same object in the last frame. The game's fog, which these draws are
-// drawn under on the console (apply_scene_fog's GXSetFog, src/pso/render/SceneFog.cpp:60), is not drawn yet: step
+// drawn under on the console (apply_scene_fog's GXSetFog, middleware/ginja/src/SceneFog.c:60), is not drawn yet: step
 // 17f's lighting seam will give it. The game's thread.
 
 // The families, one a vertex layout the game writes.
@@ -1237,12 +1237,12 @@ unsigned long* preburst_rand_state(void);
 // The globals the game's model draws read, which a render sets for the draws after it and which carry from one object
 // to the next: the Ginja and chunk models' render flags, polygon masks, material colour, alpha compare reference and
 // unlit flag, and the copies a render keeps of them while it draws with its own (the game's
-// pso/render/model_render_state.h, render_util.h, MaterialAlphaCompare.h and RenderSbssGlobals.h). State whose setters
-// write GX's as well, as the depth and alpha settings do, is left as the drawing set it, with GX's own. A render reads
-// them and may keep them in its block, as TObjPlayer's RenderMaterialState keeps the colour and flags it finds, so
-// preburst_distance_render puts them back with rand's state: a drawing run that sets them where the game's run does not
-// would otherwise leave the drawing's values to the objects the game renders next. On the game's types, so it links
-// only with the game. The game's thread.
+// pso/render/model_render_state.h and render_util.h, and Ginja's ginja/MaterialAlphaCompare.h and
+// ginja/RenderSbssGlobals.h). State whose setters write GX's as well, as the depth and alpha settings do, is left as
+// the drawing set it, with GX's own. A render reads them and may keep them in its block, as TObjPlayer's
+// RenderMaterialState keeps the colour and flags it finds, so preburst_distance_render puts them back with rand's
+// state: a drawing run that sets them where the game's run does not would otherwise leave the drawing's values to the
+// objects the game renders next. On the game's types, so it links only with the game. The game's thread.
 
 // Keeps the game's draw state, as a drawing run begins.
 void preburst_draw_state_keep(void);

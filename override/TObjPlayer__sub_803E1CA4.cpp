@@ -4,7 +4,7 @@
 #include <sonar/legacy/math.h>
 
 // f1 and f2 as lookup_sin_cos leaves them: sin_cos_table's pair for the angle's low 16 bits.
-static void lookup_sin_cos_f1_f2(int32_t r3, sl_ps &f1, sl_ps &f2) {
+static void lookup_sin_cos_f1_f2(int32_t r3, sl_ps *f1, sl_ps *f2) {
     SinCosPair *r5;
     SinCosPair *r6;
 
@@ -13,13 +13,13 @@ static void lookup_sin_cos_f1_f2(int32_t r3, sl_ps &f1, sl_ps &f2) {
     r5 = sin_cos_table;                                              // lwz r5, 0x0(r5)
     r6 = (SinCosPair *)((char *)r5 + sl_int_rlwinm(r3, 3, 13, 28)); // clrlslwi r6, r3, 16, 3
                                                                      // add r6, r5, r6
-    f1 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r6, 0x0)));                   // lfs f1, 0x0(r6)
-    f2 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r6, 0x4)));                   // lfs f2, 0x4(r6)
+    *f1 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r6, 0x0)));                  // lfs f1, 0x0(r6)
+    *f2 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r6, 0x4)));                  // lfs f2, 0x4(r6)
 }
 
 f32 lookup_sin_cos(s32 angle) {
     sl_ps f1, f2;
 
-    lookup_sin_cos_f1_f2(angle, f1, f2);
+    lookup_sin_cos_f1_f2(angle, &f1, &f2);
     return (f32)f1.ps0;
 }

@@ -18,47 +18,47 @@ void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination
 
     pos = 0;
     p = (u8 *)(file + *offset);
-    move_data(((&tag)), (p), 4);
+    move_data(&tag, p, sizeof(tag));
     bswap_u32_in_place((u32 *)&tag);
-    move_data(((&size)), (p + 4), 4);
+    move_data(&size, p + sizeof(tag), sizeof(size));
     bswap_u32_in_place(&size);
     p += 8;
     *offset += 8;
     tag = bswap32_value(tag);
     switch (tag) {
-    case 0x4E4A494E:
-        *type = 0x4E4A494E;
+    case FOURCC('N', 'J', 'I', 'N'):
+        *type = FOURCC('N', 'J', 'I', 'N');
         break;
-    case 0x4E4A434D:
-    case 0x474A434D:
-        *type = 0x4E4A434D;
+    case FOURCC('N', 'J', 'C', 'M'):
+    case FOURCC('G', 'J', 'C', 'M'):
+        *type = FOURCC('N', 'J', 'C', 'M');
         break;
-    case 0x474A424D:
-        *type = 0x4E4A424D;
+    case FOURCC('G', 'J', 'B', 'M'):
+        *type = FOURCC('N', 'J', 'B', 'M');
         break;
-    case 0x4E4A544C:
-    case 0x474A544C:
-        *type = 0x4E4A544C;
+    case FOURCC('N', 'J', 'T', 'L'):
+    case FOURCC('G', 'J', 'T', 'L'):
+        *type = FOURCC('N', 'J', 'T', 'L');
         break;
-    case 0x4E4A4C49:
-        *type = 0x4E4A4C49;
+    case FOURCC('N', 'J', 'L', 'I'):
+        *type = FOURCC('N', 'J', 'L', 'I');
         break;
-    case 0x4E4A4341:
-        *type = 0x4E4A4341;
+    case FOURCC('N', 'J', 'C', 'A'):
+        *type = FOURCC('N', 'J', 'C', 'A');
         break;
-    case 0x4E4D444D:
-    case 0x474D444D:
-        *type = 0x4E4D444D;
+    case FOURCC('N', 'M', 'D', 'M'):
+    case FOURCC('G', 'M', 'D', 'M'):
+        *type = FOURCC('N', 'M', 'D', 'M');
         break;
-    case 0x474C494D:
-        *type = 0x4E4C494D;
+    case FOURCC('G', 'L', 'I', 'M'):
+        *type = FOURCC('N', 'L', 'I', 'M');
         break;
-    case 0x4743414D:
-        *type = 0x4E43414D;
+    case FOURCC('G', 'C', 'A', 'M'):
+        *type = FOURCC('N', 'C', 'A', 'M');
         break;
-    case 0x4E53534D:
-    case 0x4753534D:
-        *type = 0x4E53534D;
+    case FOURCC('N', 'S', 'S', 'M'):
+    case FOURCC('G', 'S', 'S', 'M'):
+        *type = FOURCC('N', 'S', 'S', 'M');
         break;
     default:
         goto bad;
@@ -82,15 +82,15 @@ void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination
     *offset += size;
     goto next;
 bad:
-    *type = 0x2A2A2A2A;
+    *type = FOURCC('*', '*', '*', '*');
     return 0;
 next:
-    move_data(((&tag)), (p), 4);
+    move_data(&tag, p, sizeof(tag));
     bswap_u32_in_place((u32 *)&tag);
     *offset += 4;
     tag = bswap32_value(tag);
-    if (tag == 0x504F4630) {
-        move_data(((&size)), (p + 4), 4);
+    if (tag == FOURCC('P', 'O', 'F', '0')) {
+        move_data(&size, p + sizeof(tag), sizeof(size));
         bswap_u32_in_place(&size);
         p += 8;
         *offset += 4;

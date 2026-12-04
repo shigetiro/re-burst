@@ -8,7 +8,7 @@
 #include "preburst_seam.h"
 
 s32 load_area_object_set(s32 floor, s32 area, s32 terrain, s32 entities) {
-    char name[0x20];
+    char name[32];
     MapSetVariant *subs;
     MapSetEntry *items;
     const char *filename;

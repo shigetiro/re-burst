@@ -13,7 +13,7 @@ TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *parent, const ChrSelPlateLayou
     settings = layout->settings;
     animation_frame = -1;
     plate_count = 0;
-    for (i = 0; i < 32; ++i) {
+    for (i = 0; i < ARRAY_COUNT(plate_shown); ++i) {
         plate_shown[i] = 0;
         plate_progress[i] = 0.0f;
         plate_color[i].color = 0;

@@ -252,7 +252,7 @@ struct NjsChunkObject size 0x34 type "NJS_OBJECT"
     ptr  sibling            0x30 -> NjsChunkObject                # TBoss2Mine.cpp:188
 end
 
-# One texture of an NJTL (pso/render/GinjaMaterialState.h): its name, which load_texture_list finds in the GVM, and
+# One texture of an NJTL (ginja/GinjaMaterialState.h): its name, which load_texture_list finds in the GVM, and
 # the texture the load sets, 0 in the files (psoLoadTexture.cpp:80-95).
 struct NjsTexName size 0xC type "NJS_TEXNAME"
     ptr  filename           0x00 -> string                         # psoLoadTexture.cpp:91
@@ -326,11 +326,11 @@ struct NjsShapeMotion size 0xC type "NJS_MOTION"
 end
 
 # ---- Ginja's models (importer/ninja.cpp) ----
-# A Ginja model as the scene's and a GJCM's nodes hold it (pso/render/GinjaModel.h), which the game draws in place
+# A Ginja model as the scene's and a GJCM's nodes hold it (ginja/GinjaModel.h), which the game draws in place
 # (draw_ginja_model, GinjaMaterial.cpp:430-500). The vertex arrays' data and the display lists are GX's own streams,
 # copied in the console's order for the draws to read as GX did; the walk only finds their lengths.
 
-# One material parameter of a draw record (pso/render/GinjaMaterialState.h): a kind and the word its handler reads.
+# One material parameter of a draw record (ginja/GinjaMaterialState.h): a kind and the word its handler reads.
 struct GinjaParameter size 8 type "GinjaParameter" same
     u8   kind               0x00        # GinjaMaterial.cpp:315
     u8   reserved[3]        0x01 bytes  # never read

@@ -3,7 +3,7 @@
 // motion's tree by its morph (seam/chunk.cpp, preburst_chunk_shape_on_kit), no draw reads the list, so the node keeps
 // its own and the game blends nothing; the rows step as the game's do.
 #include "preburst_seam.h"
-#include "pso/render/ChunkModelDraw.h"
+#include "ginja/ChunkModelDraw.h"
 
 void sample_shape_node_vertices(void **src, void **dst) {
     if (preburst_chunk_shape_on_kit())

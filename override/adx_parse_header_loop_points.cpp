@@ -8,11 +8,11 @@ s32 adx_parse_header_loop_points(u8 *hdr, s32 size, u16 *out0, u16 *out1) {
     AdxHeader *h = (AdxHeader *)hdr;
     s32 err;
     u8 ver;
-    if (size < 0x14) {
+    if (size < 20) {
         err = -1;
     } else if (sl_load_be16(&h->magic) != 0x8000) {
         err = -2;
-    } else if ((s16)sl_load_be16(&h->header_offset) < 0x10) {
+    } else if ((s16)sl_load_be16(&h->header_offset) < 16) {
         err = -1;
     } else {
         ver = h->version;
@@ -22,13 +22,13 @@ s32 adx_parse_header_loop_points(u8 *hdr, s32 size, u16 *out0, u16 *out1) {
         return -1;
     }
     if (ver >= 4U) {
-        if (size < 0x20) {
+        if (size < 32) {
             return -1;
         }
         if (sl_load_be16(&h->magic) != 0x8000) {
             return -2;
         }
-        if ((s16)sl_load_be16(&h->header_offset) < 0x1C) {
+        if ((s16)sl_load_be16(&h->header_offset) < 28) {
             return -1;
         }
         out0[0] = sl_load_be16(&h->loop_points[0]);

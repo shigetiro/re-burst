@@ -33,18 +33,18 @@ s32 TObjHashiBase::update_object_view_visibility(f32 depth, f32 radius) {
         return 0;
     }
     if (view.x < hashi_zero) {
-        view.x = (camera_right.x * radius) + position.x;
-        view.y = (camera_right.y * radius) + position.y;
-        view.z = (camera_right.z * radius) + position.z;
+        view.x = __fmadds(camera_right.x, radius, position.x);
+        view.y = __fmadds(camera_right.y, radius, position.y);
+        view.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(NULL, &view, screen);
         if (screen[0] < hashi_zero && !preburst_distance_on_screen(this, screen[0], hashi_zero, hashi_screen_width)) {
             visibility = 0;
             return 0;
         }
     } else {
-        view.x = -((camera_right.x * radius) - position.x);
-        view.y = -((camera_right.y * radius) - position.y);
-        view.z = -((camera_right.z * radius) - position.z);
+        view.x = __fnmsubs(camera_right.x, radius, position.x);
+        view.y = __fnmsubs(camera_right.y, radius, position.y);
+        view.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(NULL, &view, screen);
         if (screen[0] > hashi_screen_width &&
             !preburst_distance_on_screen(this, screen[0], hashi_zero, hashi_screen_width)) {

@@ -10,7 +10,7 @@ s32 load_map_decoration_rows(s32 map, s32 grp, s32 room) {
     MapSetEntry *r;
     s32 i;
     s32 size;
-    char path[0x20];
+    char path[32];
     const s32 fields = offsetof(FloorObjectSetRow, placement) + sizeof(ObjectSetData);
     void *console;
     if (map_set_areas[map].variants == NULL || map_set_areas[map].count - 1 < grp) {
@@ -45,7 +45,7 @@ s32 load_map_decoration_rows(s32 map, s32 grp, s32 room) {
     for (i = 0; i < floor_decoration_row_count; i++) {
         swap_object_row_endian(&floor_decoration_rows[i]);
         floor_decoration_rows[i].flags = 0;
-        floor_decoration_rows[i].placement.entity_id = 0xFFFF;
+        floor_decoration_rows[i].placement.entity_id = NO_ENTITY_ID;
         floor_decoration_rows[i].placement.set_index = -1;
     }
     return 1;

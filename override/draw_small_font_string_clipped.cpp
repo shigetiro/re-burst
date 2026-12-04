@@ -26,7 +26,7 @@ s32 draw_small_font_string_clipped(f32 *pos, const char *s, u32 color, f32 width
     preburst_draw_text(1);
     while (*s != 0) {
         c = (u8)*s++;
-        if (c == 0x20) {
+        if (c == ' ') {
             x += 5.0f;
             width -= 5.0f;
         } else if (width <= 0.0f) {

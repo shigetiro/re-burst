@@ -14,7 +14,7 @@ short TUdpSocket::send(u8 *data) {
     src.family = 4;
     src.ipv4 = m_src_addr.addr;
     options.family = 4;
-    options.ipv4[0] = 0x78;
+    options.ipv4[0] = 120;
     options.ipv4[1] = 0;
     options.ipv4[2] = 0;
     buffer.buff = data;

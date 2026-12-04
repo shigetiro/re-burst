@@ -7,9 +7,9 @@ void draw_loading_compass(void) {
     f32 alpha;
 
     if (lobby_request_flags & 2) {
-        loading_compass_sprite.ang += 0x16C;
-        alpha = 0.5f + (1.0f + cos_table_lookup(loading_compass_sprite.ang)) / 4.0f;
-        set_perspective_projection_from_fov(0x3555, 1.1333334f, 1.0f, 21000.0f);
+        loading_compass_sprite.ang += ANGLE_DEGREES(2);
+        alpha = FUSED_ADD_DIV(0.5f, 1.0f + cos_table_lookup(loading_compass_sprite.ang), 4.0f);
+        set_perspective_projection_from_fov(ANGLE_DEGREES(75), 1.1333334f, 1.0f, 21000.0f);
         set_depth_buffer_settings_2();
         begin_effect_render();
         TCameraCtrl::restore_full_screen_view();

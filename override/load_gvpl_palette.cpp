@@ -10,7 +10,7 @@ s32 load_gvpl_palette(GvplChunk *chunk, GvplPalette *palette) {
     word = chunk->magic;
     swap_u32_bytes((u32 *)&word);
     switch (word) {
-    case 0x4C505647:
+    case FOURCC_LE('G', 'V', 'P', 'L'):
         word = chunk->size;
         swap_u32_bytes((u32 *)&word);
         move_data(palette->data, chunk->data, word - 8);

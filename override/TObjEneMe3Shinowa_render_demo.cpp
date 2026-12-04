@@ -28,7 +28,7 @@ void TObjEneMe3Shinowa::render_demo() {
         toggle_particle_effect();
         if (gold != 0) {
             textures = texlist->textures;
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < ARRAY_COUNT(saved_texaddr); i++) {
                 saved_texaddr[i] = textures[i + 3].texture;
             }
             for (i = 0; i < 3; i++) {
@@ -75,7 +75,7 @@ void TObjEneMe3Shinowa::render_demo() {
         pop_matrix();
         if (gold != 0) {
             textures = texlist->textures;
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < ARRAY_COUNT(saved_texaddr); i++) {
                 textures[i + 3].texture = saved_texaddr[i];
             }
         }

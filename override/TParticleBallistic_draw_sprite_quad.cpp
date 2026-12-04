@@ -9,7 +9,7 @@
 // (seam/screen.c, preburst_draw_scene_view), as the tree's sprites are, so at a present between two ticks it moves
 // with the scene's blended camera and stays where the world shows it. Nothing retires it: it is the particles' seam.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void TParticleBallistic::draw_sprite_quad(s32 kind) {
     Vec view;
@@ -72,8 +72,8 @@ void TParticleBallistic::draw_sprite_quad(s32 kind) {
             b = sy * z;
             sx = a;
             sy = b;
-            x = view.x * a + x;
-            y = view.y * b + cy;
+            x = __fmadds(view.x, a, x);
+            y = __fmadds(view.y, b, cy);
         } else {
             sx = 1.0f;
             z = view.z;
@@ -88,8 +88,8 @@ void TParticleBallistic::draw_sprite_quad(s32 kind) {
         c = cos_table_lookup(sprite.angle);
         s = -sin_table_lookup(sprite.angle);
         quad.depth = z;
-        quad.x = x - (sx * c + sy * s);
-        quad.y = y - (-sx * s + sy * c);
+        quad.x = x - __fmadds(sx, c, sy * s);
+        quad.y = y - __fmadds(-sx, s, sy * c);
         sy = sy + sy;
         sx = sx + sx;
         quad.edge_a_x = sx * c;

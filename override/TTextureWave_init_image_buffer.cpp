@@ -16,11 +16,11 @@ void TTextureWave::init_image_buffer(u8 *image, u8 *displacement_map) {
     this->height = (s32)sl_load_be16(&this->image_data->height);
     header = this->image_data;
     this->texture_id = (s32)sl_load_be16(&header->global_index[0]);
-    this->texture_id = (s32)(this->texture_id | (sl_load_be16(&header->global_index[1]) << 0x10));
-    this->output = (GvrTexture *)alloc((this->height * (this->width * 2)) + 0x20);
+    this->texture_id = (s32)(this->texture_id | (sl_load_be16(&header->global_index[1]) << 16));
+    this->output = (GvrTexture *)alloc((this->height * (this->width * 2)) + 32);
     this->texture_list->textures = &this->texture_name;
     this->texture_list->nbTexture = 1;
-    this->texture_input.set_render_rect(this->output->texels, 5, (int)this->width, (int)this->height);
+    set_render_rect(&this->texture_input, this->output->texels, 5, (int)this->width, (int)this->height);
     set_texture_name(&this->texture_name, &this->texture_input, this->texture_id, 0x40800000);
     psoLoadTexture(this->texture_list);
 }

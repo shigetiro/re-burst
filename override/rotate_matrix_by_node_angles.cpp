@@ -9,7 +9,7 @@ void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     void *r5;
     void *r6;
     uaddr r7; // an angle's table offset, then its entry's address
-    bool cr0, cr1; // the compares' eq bits, the only ones the branches test
+    BOOL cr0, cr1; // the compares' eq bits, the only ones the branches test
     sl_ps f0, f1, f2, f3, f4, f5, f8, f9, f10, f11, f12;
 
                                                  // lis r6, sin_cos_table@ha

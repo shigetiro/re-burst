@@ -12,7 +12,7 @@
 
 void TObjWarpBossMulti::render() {
     f32 distance;
-    if ((s32) dest_floor == 0xE) {
+    if ((s32) dest_floor == 14) {
         distance = xz_distance_squared(&camera_ctrl_instance->pos, &position);
         if (distance > 160000.0f && !preburst_distance_within(this, distance, 160000.0f, 1)) {
             return;

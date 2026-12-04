@@ -7,7 +7,7 @@
 // not a tick ahead of it. Every other line is the game's.
 // Nothing retires it: it is the particles' seam.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 void TQuadSpriteNormal::render() {
     QuadSpriteRect q;
     Vec out;
@@ -68,8 +68,8 @@ void TQuadSpriteNormal::render() {
                     d = 1.0f / -out.z;
                     sx = sh * d;
                     sy = sw * d;
-                    x = out.x * sx + cx;
-                    y = out.y * sy + cy;
+                    x = __fmadds(out.x, sx, cx);
+                    y = __fmadds(out.y, sy, cy);
                     w = sx;
                     h = sy;
                 } else {

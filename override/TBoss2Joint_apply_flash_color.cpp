@@ -20,7 +20,7 @@ void TBoss2Joint::apply_flash_color() {
         words = (u16 *)&mat->diffuse;
         words[0] = (u16)(c >> 16);
         words[1] = (u16)c;
-        mat->strip_head |= 0x800;
+        mat->strip_head |= NJD_FST_UA;
         ((s16 *)mat)[-2] = 0x2517;
         words = (u16 *)&rim_material->diffuse;
         rim = ((u32)words[0] << 16) | words[1];
@@ -35,7 +35,7 @@ void TBoss2Joint::apply_flash_color() {
     words = (u16 *)&mat->diffuse;
     words[0] = (u16)(c >> 16);
     words[1] = (u16)c;
-    mat->strip_head &= ~0x800;
+    mat->strip_head &= ~NJD_FST_UA;
     ((s16 *)mat)[-2] = 0x2517;
     words = (u16 *)&rim_material->diffuse;
     rim = ((u32)words[0] << 16) | words[1];

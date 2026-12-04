@@ -10,7 +10,7 @@ void rotate_current_matrix_x_ps(s32 angle) {
     sl_ps f0, f1, f2, f3, f8, f9;
 
                                                 // mflr r4
-    lookup_sin_cos_f1_f2(r3, f1, f2); // bl lookup_sin_cos
+    lookup_sin_cos_f1_f2(r3, &f1, &f2); // bl lookup_sin_cos
                                                 // mtlr r4
     f9 = sl_ps_merge00(f1, f2);                 // ps_merge00 f9, f1, f2
     f1.ps0 = -f1.ps0;                           // fneg f1, f1

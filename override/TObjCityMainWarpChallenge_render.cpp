@@ -12,7 +12,7 @@
 
 void TObjCityMainWarpChallenge::render() {
     f32 distance;
-    if (dest_floor == 0xE) {
+    if (dest_floor == 14) {
         distance = xz_distance_squared(&camera_ctrl_instance->pos, &this->position);
         if (distance > 160000.0f && !preburst_distance_within(this, distance, 160000.0f, 1)) {
             return;

@@ -20,6 +20,6 @@ int TUdpSocket::open() {
     if (m_sock_fd < 0) {
         return -1;
     }
-    udp_socket_slots[m_sock_fd - 0x400] = this;
+    udp_socket_slots[m_sock_fd - 1024] = this;
     return m_sock_fd;
 }

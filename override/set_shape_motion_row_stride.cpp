@@ -9,7 +9,7 @@ void set_shape_motion_row_stride(s32 channels) {
     s32 size = channels * sizeof(void *);
     u8 *row;
     current_shape_motion_context->key_list_size = size;
-    current_shape_motion_context->row_size = (size + channels * 4 + (s32)alignof(void *) - 1) & -(s32)alignof(void *);
+    current_shape_motion_context->row_size = (size + channels * 4 + (s32)_Alignof(void *) - 1) & -(s32)_Alignof(void *);
     row = current_shape_motion_context->row;
     current_shape_motion_context->keys = (void **)row;
     current_shape_motion_context->key_counts = (u32 *)(row + current_shape_motion_context->key_list_size);

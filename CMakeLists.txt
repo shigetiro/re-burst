@@ -24,7 +24,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 805b3d44485dea9abb2f3b5f8e94ef01239dab5f
+    GIT_TAG f4ea3af39fc30aa9d8db278c683fe5e8ddb7f70c
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -773,7 +773,7 @@ sonar_port_tree_lock(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_l
 # tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' and the screen's seams among it.
 set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
-    psov3/pso/system/THeap psov3/pso/system/memory psov3/pso/system/MemoryMove)
+    psov3/pso/system/THeap psov3/memory psov3/MemoryMove)
 add_library(preburst_net_units OBJECT)
 sonar_decomp_add_units(preburst_net_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_NET_UNITS})
 preburst_port_includes(preburst_net_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -787,7 +787,7 @@ set_tests_properties(preburst_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
 set(PREBURST_MUSYX_UNITS ${PREBURST_PORT_UNITS})
-list(FILTER PREBURST_MUSYX_UNITS INCLUDE REGEX "^psov3/musyx/runtime/[^/]+$")
+list(FILTER PREBURST_MUSYX_UNITS INCLUDE REGEX "^psov3/runtime/[^/]+$")
 add_library(preburst_musyx_units OBJECT)
 sonar_decomp_add_units(preburst_musyx_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS
                        ${PREBURST_MUSYX_UNITS})
@@ -809,11 +809,11 @@ add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # section of its own, which preburst_game cannot give without building all of it, linked with the unused sections
 # dropped, and each fallback called. Their overrides include the seams' header, whose functions only dropped sections
 # call.
-set(PREBURST_ASM_UNITS psov3/musyx/runtime/Chorus/chorus_fx psov3/musyx/runtime/StdReverb/reverb
-    psov3/pso/animation/MotionContext psov3/pso/math/MatrixTransforms psov3/pso/math/MatrixVector
-    psov3/pso/render/GinjaDrawUtil psov3/pso/ui/frontend/ntUtl psov3/pso/math/SinCosTable psov3/pso/render/DebugFont
-    psov3/pso/math/MatrixTranslate psov3/pso/system/MatrixStack psov3/pso/render/ChunkModelDraw
-    psov3/pso/render/SceneFog psov3/pso/system/LaunchDol)
+set(PREBURST_ASM_UNITS psov3/runtime/Chorus/chorus_fx psov3/runtime/StdReverb/reverb
+    psov3/MotionContext psov3/MatrixTransforms psov3/MatrixVector
+    psov3/GinjaDrawUtil psov3/ntUtl psov3/SinCosTable psov3/DebugFont
+    psov3/MatrixTranslate psov3/MatrixStack psov3/ChunkModelDraw
+    psov3/SceneFog psov3/LaunchDol)
 add_library(preburst_asm_units OBJECT)
 sonar_decomp_add_units(preburst_asm_units PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROOT}" UNITS ${PREBURST_ASM_UNITS})
 preburst_port_includes(preburst_asm_units "${CMAKE_CURRENT_SOURCE_DIR}/seam")
@@ -857,8 +857,8 @@ target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs so
 sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LANGUAGE CXX
                  INCLUDES sonar/legacy/compiler.h pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
                           pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
-                          pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h pso/render/GinjaMaterialState.h
-                          pso/render/GinjaModel.h pso/system/scene/TSceneMaterial.h pso/system/scene/TScene.h
+                          pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h ginja/GinjaMaterialState.h
+                          ginja/GinjaModel.h pso/system/scene/TSceneMaterial.h pso/system/scene/TScene.h
                           pso/map/CsnGeometry.h pso/map/MapSetArchive.h pso/item/item_pmt.h pso/item/TItemData.h
                           pso/item/TItemObject.h pso/item/armor/TItemProUnit.h pso/weapon/WeaponAttackActions.h
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h

@@ -15,7 +15,7 @@ s32 verify_game_file_integrity(void) {
     u32 size;
     u32 crc;
     s32 found;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < ARRAY_COUNT(file_integrity_table); i++) {
         found = preburst_integrity_file(file_integrity_table[i].file, &size, &crc);
         if (found == PREBURST_INTEGRITY_MISSING || size != file_integrity_table[i].size) {
             game_files_modified_flag = 1;

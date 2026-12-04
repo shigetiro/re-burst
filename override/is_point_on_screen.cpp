@@ -22,17 +22,17 @@ s32 is_point_on_screen(const Vec *pos, f32 range, f32 radius) {
         return 0;
     }
     if (view.x < 0.0f) {
-        view.x = camera_right.x * radius + pos->x;
-        view.y = camera_right.y * radius + pos->y;
-        view.z = camera_right.z * radius + pos->z;
+        view.x = __fmadds(camera_right.x, radius, pos->x);
+        view.y = __fmadds(camera_right.y, radius, pos->y);
+        view.z = __fmadds(camera_right.z, radius, pos->z);
         project_world_to_screen(0, &view, screen);
         if (screen[0] < 0.0f && !preburst_distance_on_screen(nullptr, screen[0], 0.0f, 640.0f)) {
             return 0;
         }
     } else {
-        view.x = pos->x - camera_right.x * radius;
-        view.y = pos->y - camera_right.y * radius;
-        view.z = pos->z - camera_right.z * radius;
+        view.x = __fnmsubs(camera_right.x, radius, pos->x);
+        view.y = __fnmsubs(camera_right.y, radius, pos->y);
+        view.z = __fnmsubs(camera_right.z, radius, pos->z);
         project_world_to_screen(0, &view, screen);
         if (screen[0] > 640.0f && !preburst_distance_on_screen(nullptr, screen[0], 0.0f, 640.0f)) {
             return 0;

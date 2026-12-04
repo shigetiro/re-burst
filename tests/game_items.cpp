@@ -30,7 +30,7 @@
 // init_item_system does: that function also loads the items' models, so its own clear, a count of the same kind, is
 // not run here.
 #include "types.h"
-#include "pso/audio/Adxf.h"
+#include "cri/adx/Adxf.h"
 #include "pso/item/TItem.h"
 #include "pso/item/TItemData.h"
 #include "pso/item/TItemDisconnectCtrl.h"

@@ -4,7 +4,7 @@
 // queue is flushed, before the end callback.
 // The motion's frame and length go with the draw (preburst_draw_motion), so a loop's wrap never blends backward.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void draw_ginja_model_with_motion(NJS_OBJECT *model, NJS_MOTION *motion, f32 frame) {
     bind_motion_context(motion, frame);

@@ -3,7 +3,7 @@
 // one frame mesh on the strips' seam (seam/strip.cpp), each color word turned from ARGB to RGBA as the console turns
 // it, and the width GXSetLineWidth would set, current_line_width in sixths of a pixel, handed to the seam, which draws
 // each line as a quad that wide. The console draws them under the scene's fog (apply_scene_fog's GXSetFog,
-// src/pso/render/SceneFog.cpp:60); here they are drawn without fog until step 17f's lighting seam gives it. Nothing
+// middleware/ginja/src/SceneFog.c:60); here they are drawn without fog until step 17f's lighting seam gives it. Nothing
 // retires it: it is the draws' seam.
 #include "preburst_seam.h"
 

@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <new>
 
-#include "pso/system/AllocatorCallbacks.h"
+#include "ginja/AllocatorCallbacks.h"
 #include "preburst_seam.h"
 
 void *operator new(size_t size) {

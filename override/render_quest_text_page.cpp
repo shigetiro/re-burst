@@ -7,19 +7,19 @@
 // the console's symbols and code, which reads past the label. Found by ./preburst sanitize with
 // quest_download_request_open's write.
 #include <string.h>
-void render_quest_text_page(void) {
+void render_ask_text_page(void) {
     u8 *p;
     s32 n;
     u16 *buf;
     s32 i;
-    QuestDownloadTextNode *node;
+    AskTextNode *node;
     s32 w;
     s32 pos;
     s32 d;
 
-    p = &quest_download_display_prefix.text[5];
-    n = count_entry_groups(quest_page_node_head);
-    n -= quest_page_node_index;
+    p = &ask_display_prefix.text[5];
+    n = count_entry_groups(ask_page_node_head);
+    n -= ask_page_node_index;
     n--;
     if (n < 0) {
         n = 0;
@@ -39,29 +39,29 @@ void render_quest_text_page(void) {
     }
     n %= 10;
     *p = n + '0';
-    convert_quest_text_u8_to_u16(quest_text_page_buffer, quest_download_display_prefix.text, 0);
-    node = quest_page_node_head;
+    convert_ask_text_u8_to_u16(ask_text_page_buffer, ask_display_prefix.text, 0);
+    node = ask_page_node_head;
     pos = 9;
-    for (i = 0; i < quest_page_node_count; i++) {
+    for (i = 0; i < ask_page_node_count; i++) {
         u8 label[sizeof(candidate_number_label) + 1];
         candidate_number_label[2] = i + '1';
         memcpy(label, candidate_number_label, sizeof(candidate_number_label));
         label[sizeof(candidate_number_label)] = 0;
-        pos += convert_quest_text_u8_to_u16(&quest_text_page_buffer[pos], label, 0);
-        w = entry_group_text(quest_text_cursor_pos, quest_text_entry_len, node, &quest_text_page_buffer[pos]);
-        if (i == quest_page_node_index) {
-            set_quest_text_run_attr(&quest_text_page_buffer[pos], w, 7);
+        pos += convert_ask_text_u8_to_u16(&ask_text_page_buffer[pos], label, 0);
+        w = entry_group_text(ask_text_cursor_pos, ask_text_entry_len, node, &ask_text_page_buffer[pos]);
+        if (i == ask_page_node_index) {
+            set_ask_text_run_attr(&ask_text_page_buffer[pos], w, 7);
         } else {
-            set_quest_text_run_attr(&quest_text_page_buffer[pos], w, 0);
+            set_ask_text_run_attr(&ask_text_page_buffer[pos], w, 0);
         }
         pos += w;
         if ((node = next_entry_group(node)) == NULL) {
             break;
         }
     }
-    buf = &quest_text_page_buffer[pos];
-    for (; pos < quest_page_text_limit; pos++) {
-        convert_quest_text_u8_to_u16(buf, (const u8 *)" ", 0);
+    buf = &ask_text_page_buffer[pos];
+    for (; pos < ask_page_text_limit; pos++) {
+        convert_ask_text_u8_to_u16(buf, (const u8 *)" ", 0);
         buf++;
     }
 }

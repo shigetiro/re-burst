@@ -32,18 +32,18 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         return 0;
     }
     if (probe.point.x < 0.0f) {
-        probe.point.x = (camera_right.x * radius) + position.x;
-        probe.point.y = (camera_right.y * radius) + position.y;
-        probe.point.z = (camera_right.z * radius) + position.z;
+        probe.point.x = __fmadds(camera_right.x, radius, position.x);
+        probe.point.y = __fmadds(camera_right.y, radius, position.y);
+        probe.point.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;
             return 0;
         }
     } else {
-        probe.point.x = -((camera_right.x * radius) - position.x);
-        probe.point.y = -((camera_right.y * radius) - position.y);
-        probe.point.z = -((camera_right.z * radius) - position.z);
+        probe.point.x = __fnmsubs(camera_right.x, radius, position.x);
+        probe.point.y = __fnmsubs(camera_right.y, radius, position.y);
+        probe.point.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
             visibility = 0;

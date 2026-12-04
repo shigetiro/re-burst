@@ -29,7 +29,7 @@ void TObjEneMe3Stelth::render() {
         update_player_state_default();
         update_secondary_light();
         saved_model_render_flags = model_render_flags;
-        TObjEneDD::clear_global_flag_400();
+        TObjEneDD::enable_model_depth_write();
         toggle_particle_effect();
         saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
         saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
@@ -50,7 +50,7 @@ void TObjEneMe3Stelth::render() {
                     model_render_flags |= 0x820;
                     NJS_ARGB c = stelth_render_color_a;
                     set_constant_material(&c);
-                    set_chunk_material_override_pair(0xFF00, 0x800);
+                    set_chunk_material_override_pair(NJD_FST_MASK, NJD_FST_UA);
                 }
                 if (defer_render() != 0) {
                     draw = 0;
@@ -63,7 +63,7 @@ void TObjEneMe3Stelth::render() {
                 model_render_flags |= 0x820;
                 NJS_ARGB c = stelth_render_color_b;
                 set_constant_material(&c);
-                set_chunk_material_override_pair(0xFF00, 0x800);
+                set_chunk_material_override_pair(NJD_FST_MASK, NJD_FST_UA);
             }
             if (draw != 0) {
                 set_texture_list(texlist);

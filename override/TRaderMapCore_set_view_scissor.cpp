@@ -13,9 +13,9 @@ void TRaderMapCore::set_view_scissor(int mode, const RadarScissorRect *rect) {
     if (mode == 2) {
         w = __cvt_fp2unsigned(32.0f * (rect->x1 - rect->x0));
         h = __cvt_fp2unsigned(32.0f * (rect->y1 - rect->y0));
-        y = __cvt_fp2unsigned(240.0f - 0.5f * h);
-        preburst_draw_scissor(__cvt_fp2unsigned(320.0f - 0.5f * w), y, w, h);
+        y = __cvt_fp2unsigned(FUSED_SUB_MUL(240.0f, 0.5f, h));
+        preburst_draw_scissor(__cvt_fp2unsigned(__fnmsubs(0.5f, w, 320.0f)), y, w, h);
     } else {
-        preburst_draw_scissor(0, 0, 0x280, 0x1E0);
+        preburst_draw_scissor(0, 0, 640, 480);
     }
 }

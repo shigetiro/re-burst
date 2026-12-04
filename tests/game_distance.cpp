@@ -14,7 +14,7 @@
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/item/TItem.h"
 #include "pso/object/base/TObjBase.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 #include "pso/render/model_render_state.h"
 #include "pso/system/task/TMainTask.h"
 #include <dolphin/gx.h>

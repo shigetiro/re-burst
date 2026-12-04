@@ -5,7 +5,7 @@
 // tree is drawn, as the game's lines do, GXSetFog's registers being what the draws after it take (seam/lights.c).
 #include "preburst_seam.h"
 
-void end_chunk_draw() {
+void end_chunk_draw(void) {
     preburst_chunk_close();
     if ((u32) (ginja_draw_flags & 2) != 0) {
         enable_scene_fog();

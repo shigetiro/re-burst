@@ -12,7 +12,7 @@
 // SDK's heap is not thread-safe, as on the console, so a host thread here frees a game block only while the game's
 // thread waits.
 #include "types.h"
-#include "pso/system/AllocatorCallbacks.h"
+#include "ginja/AllocatorCallbacks.h"
 #include "pso/system/THeap.h"
 #include "pso/system/memory.h"
 #include "pso/render/render_util.h"

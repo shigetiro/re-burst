@@ -14,12 +14,12 @@ u32 *find_gvrt_texture_chunk(GvrTextureDesc *desc, u32 *out_id, u32 *data) {
         tag = *p;
         swap_gvrt_word(&tag);
         switch (tag) {
-        case 0x54525647:
+        case FOURCC_LE('G', 'V', 'R', 'T'):
             desc->format = sl_load_be32(p + 2);
             desc->width = sl_load_be16((u8 *)(p + 2) + 4);
             desc->height = sl_load_be16((u8 *)(p + 2) + 6);
             return p + 4;
-        case 0x58494247: {
+        case FOURCC_LE('G', 'B', 'I', 'X'): {
             u32 len;
             p++;
             len = *p++;
@@ -34,6 +34,6 @@ u32 *find_gvrt_texture_chunk(GvrTextureDesc *desc, u32 *out_id, u32 *data) {
             texture_error.code = 4;
             return NULL;
         }
-    } while (tag != 0x54525647);
+    } while (tag != FOURCC_LE('G', 'V', 'R', 'T'));
     return p;
 }

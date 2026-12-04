@@ -12,12 +12,12 @@
 // chunk for a motion, :459). The dolphin's archive is read as its recipe lays it out, bml-dolphin.ninja: its body's
 // motion with packed angle keys. Skipped (77) without the disc.
 #include "types.h"
-#include "pso/render/GinjaMaterialState.h"
-#include "pso/render/GinjaModel.h"
-#include "pso/render/TextureLoad.h"
+#include "ginja/GinjaMaterialState.h"
+#include "ginja/GinjaModel.h"
+#include "ginja/TextureLoad.h"
 #include "pso/item/TItemLoad.h"
 #include "pso/item/TRelDataFile.h"
-#include "pso/system/AllocatorCallbacks.h"
+#include "ginja/AllocatorCallbacks.h"
 #include "pso/system/DataBlockRelocation.h"
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaChunk.h"

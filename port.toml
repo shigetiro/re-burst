@@ -18,7 +18,10 @@ configure = [["python3", "configure.py", "--target", "psov3"], ["ninja", "build/
              ["python3", "configure.py", "--target", "psov3"], ["ninja", "pre-compile"]]
 # The game's units' -i directories in the matching build's order, but MSL's and the SDK's libc, and the SDK's
 # dolphin/ folder, whose empty string.h would hide the host's: a port compiles against the host's C and C++ libraries.
-include = ["build/GPOE8P/include", "include", "src", "libs/dolphin/include"]
+include = ["build/GPOE8P/include", "include", "src", "middleware/musyx/include", "middleware/cri/include",
+           "middleware/ginja/include", "middleware/ask/include", "middleware/keyboard/include",
+           "middleware/mcfs/include", "middleware/ntinf/include", "middleware/avetcp/include", "middleware/eth/include",
+           "middleware/modem/include", "middleware/ntutl/include", "libs/dolphin/include"]
 resolve_flags = []
 # The decompilation's own C library headers, which no unit the port compiles may include: the host's stand in.
 stand_ins = ["include/clib", "libs/dolphin/include/libc/ctype.h", "libs/dolphin/include/libc/stdarg.h",
@@ -48,28 +51,28 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/rand", "psov3/TRK_MINNOW_DOLPHIN/*",
 # MusyX's hardware layer, the six units that drive the DSP, which sonarlib's kits/musyx stands in for under MusyX's
 # names (sonarlib's docs/kits-and-formats.md, "MusyX"); the rest of MusyX is the game's, compiled as it is.
-             "psov3/musyx/runtime/hardware", "psov3/musyx/runtime/hw_dspctrl", "psov3/musyx/runtime/hw_aramdma",
-             "psov3/musyx/runtime/hw_dolphin", "psov3/musyx/runtime/hw_volconv", "psov3/musyx/runtime/dsp_import",
+             "psov3/runtime/hardware", "psov3/runtime/hw_dspctrl", "psov3/runtime/hw_aramdma",
+             "psov3/runtime/hw_dolphin", "psov3/runtime/hw_volconv", "psov3/runtime/dsp_import",
 # ACCESS's AVE-TCP stack, its 46 units, and the modem's driver, which sonarlib's kits/avetcp stands in for under
 # AVE-TCP's names on the host's sockets (sonarlib's docs/kits-and-formats.md, "AVE-TCP"); the game's sockets and its
 # set-up, which call it, are the game's. The modem driver's get_launch_dol_context is seam/launch_dol_context.cpp's.
-             "psov3/pso/network/eth", "psov3/pso/network/mdm", "psov3/pso/network/ModemSession",
-             "psov3/pso/network/NetAddrFamily", "psov3/pso/network/NetApi", "psov3/pso/network/NetArp",
-             "psov3/pso/network/NetAuthSecrets", "psov3/pso/network/NetBufferPool", "psov3/pso/network/NetByteOrder",
-             "psov3/pso/network/NetConfig", "psov3/pso/network/NetDhcp", "psov3/pso/network/NetDispatcher",
-             "psov3/pso/network/NetDns", "psov3/pso/network/NetEthernet", "psov3/pso/network/NetFragment",
-             "psov3/pso/network/NetHandlerTable", "psov3/pso/network/NetIcmp", "psov3/pso/network/NetIcmp6",
-             "psov3/pso/network/NetIpv4", "psov3/pso/network/NetIpv4Route", "psov3/pso/network/NetIpv6",
-             "psov3/pso/network/NetIPv6NeighborDiscovery", "psov3/pso/network/NetIpv6Route",
-             "psov3/pso/network/NetLoopback", "psov3/pso/network/NetPppLink", "psov3/pso/network/NetPppoe",
-             "psov3/pso/network/NetTcp", "psov3/pso/network/NetUdp", "psov3/pso/network/NetworkMessageTransport",
-             "psov3/pso/network/NetworkPacketRuntime", "psov3/pso/network/NetworkRuntime",
-             "psov3/pso/network/NetworkThreadRuntime", "psov3/pso/network/NetworkTransport", "psov3/pso/network/Ppp",
-             "psov3/pso/network/PppApi", "psov3/pso/network/PppBuffer", "psov3/pso/network/PppChap",
-             "psov3/pso/network/PppControl", "psov3/pso/network/PppFraming", "psov3/pso/network/PppFsm",
-             "psov3/pso/network/PppIpcp", "psov3/pso/network/PppLcp", "psov3/pso/network/PppMd5",
-             "psov3/pso/network/PppPap", "psov3/pso/network/PppVj", "psov3/pso/network/PppVjCompress",
-             "psov3/pso/network/SocketProtocolRuntime"]
+             "psov3/eth", "psov3/mdm", "psov3/ModemSession",
+             "psov3/NetAddrFamily", "psov3/NetApi", "psov3/NetArp",
+             "psov3/NetAuthSecrets", "psov3/NetBufferPool", "psov3/NetByteOrder",
+             "psov3/NetConfig", "psov3/NetDhcp", "psov3/NetDispatcher",
+             "psov3/NetDns", "psov3/NetEthernet", "psov3/NetFragment",
+             "psov3/NetHandlerTable", "psov3/NetIcmp", "psov3/NetIcmp6",
+             "psov3/NetIpv4", "psov3/NetIpv4Route", "psov3/NetIpv6",
+             "psov3/NetIPv6NeighborDiscovery", "psov3/NetIpv6Route",
+             "psov3/NetLoopback", "psov3/NetPppLink", "psov3/NetPppoe",
+             "psov3/NetTcp", "psov3/NetUdp", "psov3/NetworkMessageTransport",
+             "psov3/NetworkPacketRuntime", "psov3/NetworkRuntime",
+             "psov3/NetworkThreadRuntime", "psov3/NetworkTransport", "psov3/Ppp",
+             "psov3/PppApi", "psov3/PppBuffer", "psov3/PppChap",
+             "psov3/PppControl", "psov3/PppFraming", "psov3/PppFsm",
+             "psov3/PppIpcp", "psov3/PppLcp", "psov3/PppMd5",
+             "psov3/PppPap", "psov3/PppVj", "psov3/PppVjCompress",
+             "psov3/SocketProtocolRuntime"]
 
 # The Dolphin SDK's units, which sonarlib's kits/dolphin_sdk stands in for under the SDK's names: sl_port.py sdk lists
 # each of their functions the game calls that the glue does not define. GX's calls land on seam/gx_stubs.c, as the port
@@ -194,7 +197,7 @@ data = [
 punned = [
     # ScanIDList passes InsertData the sample directory with type 1, and InsertData's case 1 reads nothing of the data:
     # the pool's fields are never read from it.
-    "src/musyx/runtime/s_data.c InsertSamples SynthSDirData as SynthPoolData",
+    "middleware/musyx/src/runtime/s_data.c InsertSamples SynthSDirData as SynthPoolData",
     # The pointer is a dead store, which no code reads: main_task is called through its own type.
     "src/pso/system/MainFrame.cpp exit_char_create_scene TMainTask as s32",
     "src/pso/system/MainFrame.cpp run_main_frame TMainTask as s32",
@@ -210,7 +213,7 @@ reviewed = [
     # CodeWarrior's inliner evaluates clip3FFF_S3D's argument at each use of v, its compare and its return, so the
     # console converts doppler * 8192.0f twice (803BA0F4 and 803BA10C), both from f31: the same value the one call here
     # converts.
-    "src/musyx/runtime/snd3d.c SetFXParameters 2",
+    "middleware/musyx/src/runtime/snd3d.c SetFXParameters 2",
 ]
 fctiwz_reviewed = [
     # The loop of two at line 125 is unrolled: its (int)(z) is converted twice (803A0DE0 and 803A0E08), beside n's at
@@ -219,6 +222,9 @@ fctiwz_reviewed = [
     # The loop at line 59 is unrolled: its two conversions are made three times (803A1240 to 803A12F8), beside the
     # five of lines 67, 139, 140, 143 and 145 (803A1334, 803A1778 to 803A17BC).
     "libs/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common_Embedded/Math/Double_precision/k_rem_pio2.c __kernel_rem_pio2 11",
+    # The second substate assignment of case 4 follows `return; return;`, which the console's compiler drops: its one
+    # conversion is the first's (800D015C), and on the host the dead one is never run.
+    "src/pso/enemy/gibon/TObjEneBm5GibonU.cpp alerted_state__16TObjEneBm5GibonUFl 1",
     # CLAMP expands (s16)parameters[0] three times, which the console converts once (800C1E3C) and keeps in f0 for
     # each; the other is idle_timer's (800C1F60).
     "src/pso/enemy/lappy/TObjEneLappy.cpp __ct__12TObjEneLappyFP7TObjectP14EnemyPlacement 2",

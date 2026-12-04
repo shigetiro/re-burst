@@ -21,7 +21,7 @@ void TBoss2DeRolLe::update_pulsing_colors() {
     if (t > 1.0f) {
         t = 2.0f - t;
     }
-    v = __cvt_fp2unsigned(255.0f * (0.9f * t + 0.1f));
+    v = __cvt_fp2unsigned(255.0f * __fmadds(0.9f, t, 0.1f));
     c = 0xFF000000;
     c |= v << 16;
     c |= v >> 2;
@@ -46,7 +46,7 @@ void TBoss2DeRolLe::update_pulsing_colors() {
         if (ph > 1.0f) {
             t = 2.0f - ph;
         }
-        v = __cvt_fp2unsigned(255.0f * (0.9f * t + 0.1f));
+        v = __cvt_fp2unsigned(255.0f * __fmadds(0.9f, t, 0.1f));
         c = 0xFF000000;
         c |= v << 16;
         c |= v << 8;

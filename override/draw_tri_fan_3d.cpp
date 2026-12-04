@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x801E3784 seam
-// A fan in the camera's space, textured with the context's texture when flags & 8: the game's lines, its vertices
-// drawn as one frame mesh on the strips' seam (seam/strip.cpp), each color word as the game wrote it. The console draws
-// it under the scene's fog (apply_scene_fog's GXSetFog, src/pso/render/SceneFog.cpp:60); here it is drawn without fog
+// A fan in the camera's space, textured with the context's texture when flags & 8: the game's lines, its vertices drawn
+// as one frame mesh on the strips' seam (seam/strip.cpp), each color word as the game wrote it. The console draws it
+// under the scene's fog (apply_scene_fog's GXSetFog, middleware/ginja/src/SceneFog.c:60); here it is drawn without fog
 // until step 17f's lighting seam gives it. Nothing retires it: it is the draws' seam.
 #include "preburst_seam.h"
 

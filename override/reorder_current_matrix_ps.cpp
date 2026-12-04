@@ -1,10 +1,11 @@
 // sonar-override: psov3 .text:0x803E1E74 portability
 // The assembly line for line, onto the console's paired singles (sonarlib's porting model, Inline assembly): the 3x4
-// matrix's floats rewritten column by column. push_reordered_matrix_ps enters at reorder_matrix_ps_entry, the static.
+// matrix's floats rewritten column by column. push_reordered_matrix_ps enters at reorder_matrix_ps_entry, the static
+// reorder_matrix_ps_entry_regs.
 #include <sonar/legacy/math.h>
 
 // reorder_matrix_ps_entry: r5's matrix to r6's, which may be the same, since every load comes before the stores.
-static void reorder_matrix_ps_entry(f32 *r5, f32 *r6) {
+static void reorder_matrix_ps_entry_regs(f32 *r5, f32 *r6) {
     sl_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f12;
 
     f0 = sl_ps_load(SL_PS_EA(r5, 0x0)); // psq_l f0, 0x0(r5), 0, qr0
@@ -35,5 +36,5 @@ void reorder_current_matrix_ps(void) {
     r4 = (saddr *)&current_matrix; // addi r4, r4, current_matrix@l
     r5 = (f32 *)*r4;                 // lwz r5, 0x0(r4)
     r6 = r5;                         // mr r6, r5
-    reorder_matrix_ps_entry(r5, r6); // reorder_matrix_ps_entry:
+    reorder_matrix_ps_entry_regs(r5, r6); // reorder_matrix_ps_entry:
 }

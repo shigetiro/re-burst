@@ -3,7 +3,7 @@
 // (seam/screen.c).
 #include "preburst_seam.h"
 
-void load_screen_space_matrix() {
+void load_screen_space_matrix(void) {
     Mtx34 m;
     f32 z;
     f32 s;

@@ -6,13 +6,13 @@
 
 s32 adx_parse_header_cutoff(u8 *hdr, s32 size, u16 *cutoff) {
     AdxHeader *h = (AdxHeader *)hdr;
-    if (size < 0x12) {
+    if (size < 18) {
         return -1;
     }
     if (sl_load_be16(&h->magic) != 0x8000) {
         return -2;
     }
-    if ((s16)sl_load_be16(&h->header_offset) < 0xE) {
+    if ((s16)sl_load_be16(&h->header_offset) < 14) {
         return -1;
     }
     *cutoff = sl_load_be16(&h->cutoff);

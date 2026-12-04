@@ -7,7 +7,7 @@
 // display lists, are not kept. With bit 2 of ginja_draw_flags set, the original falls off its end and returns what
 // its last call left in r3; it returns 0 here, as on the other path. Nothing retires it: it is the draws' seam.
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 s32 draw_ginja_model_lists(void *model_data) {
   const preburst_ginja_state state = {

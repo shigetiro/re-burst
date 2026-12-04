@@ -38,7 +38,7 @@ void replace_gvm_texture_directory(NJS_TEXLIST* list, s32 stride, const GvmTextu
         image = sl_load_be16(record);
         texture->attr = (texture->attr & 0xFFFF0000) | image;
         record += 2;
-        if (names) record += 0x1C;
+        if (names) record += 28;
         if (formats) record += 2;
         if (dimensions) record += 2;
         if (alternateGlobal) {

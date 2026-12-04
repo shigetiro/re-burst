@@ -4,10 +4,10 @@
 // small integers, where every order is exact, and a few chosen where the console's order shows.
 #include "asm_test.h"
 
-#include "pso/math/AngleLookup.h"
-#include "pso/system/MatrixStack.h"
-#include "pso/math/MatrixTranslate.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/AngleLookup.h"
+#include "ginja/MatrixStack.h"
+#include "ginja/MatrixTranslate.h"
+#include "ginja/RenderSbssGlobals.h"
 
 #include <cmath>
 

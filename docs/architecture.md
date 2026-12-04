@@ -1102,7 +1102,7 @@ repository's own files, in this order of preference:
      port, not the CPU, and the console gave it swapped.
    - A color the game writes a byte at a time, through a union of a word and its bytes, and hands on as the word, is
      another word on the host, which holds the bytes in the other order. pso-decomp 8369a016f5 lays the bytes of
-     `NJS_COLOR` and `RgbaColor` in the CPU's order (`PSO_LITTLE_ENDIAN`, `pso/system/ByteOrder.h`), so a byte written
+     `NJS_COLOR` and `RgbaColor` in the CPU's order (`PSO_LITTLE_ENDIAN`, `ByteOrder.h`), so a byte written
      by name lands where the console's did, and four bytes copied in whole land reversed. That retired the overrides of
      the screen's fade, the floors' fade, the death tint, a tinted sprite (`TLobbySpriteColor`, whose host word drew
      every sprite tinted below full alpha opaque and without its blue: the character maker's hex tiles came out solid
@@ -1507,5 +1507,5 @@ porting rules live. Each step's generic work lands in sonarlib and its game-spec
 | 17 | The draws: every other unit that calls GX moved to a seam on `kits/ninja` and core, with no translation layer and nothing interpreted, the stubs deleted with the last call, and Ninja's and Ginja's models compiled at import into core models in the package. With them, the measures Animal Crossing's port has: `--measure` from a pipeline list at 144 and 360 Hz, state hashes along a replay, the GPU's own time by timestamps, the instructions a tick, the profile-guided build's training, and the seam audit. |
 | 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files, and input recorded and replayed. |
 | 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`, which is neither decompiled nor loaded. |
-| 20 | Fusion: the fused multiply-adds of the units CodeWarrior built with `-fp_contract on` written as such. |
+| 20 (done) | Fusion: the fused multiply-adds of the units CodeWarrior built with `-fp_contract on` written as such. The decompilation spells each as CodeWarrior's intrinsic, `__fmadds` and its kin (its `include/fused.h`), which sonarlib's `sonar/legacy/compiler.h` rounds once, inline, as the console's instruction did; every other multiply and add rounds twice, as the console's did, by `-ffp-contract=off`. |
 | 21 | Against the original, then sonarlib's features: goldens and replays compared with Dolphin, then every feature sonarlib gives Animal Crossing's port brought to parity here, each with its off switch and each measured as step 17 measures the draws. A feature the port can take earlier is taken earlier. |

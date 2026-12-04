@@ -4,7 +4,7 @@
 // the console turns it. A strip drawn through two TEV stages and an indirect texture (TTelepipeMarker::render,
 // TParticle::draw_particle_refraction_quad) is drawn the same way, through the stages its caller set on the TEV seams
 // (preburst_draw_tev_counts, step 17j). The console draws it under the scene's fog (apply_scene_fog's GXSetFog,
-// src/pso/render/SceneFog.cpp:60); here it is drawn without fog until step 17f's lighting seam gives it. Nothing
+// middleware/ginja/src/SceneFog.c:60); here it is drawn without fog until step 17f's lighting seam gives it. Nothing
 // retires it: it is the draws' seam.
 #include "preburst_seam.h"
 

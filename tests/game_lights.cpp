@@ -7,11 +7,11 @@
 #include "types.h"
 #include "pso/object/TSceneDirectionalLight.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
-#include "pso/render/GinjaView.h"
-#include "pso/render/RenderSbssGlobals.h"
-#include "pso/render/SceneFog.h"
-#include "pso/render/TextureLoad.h"
-#include "pso/render/gjLight.h"
+#include "ginja/GinjaView.h"
+#include "ginja/RenderSbssGlobals.h"
+#include "ginja/SceneFog.h"
+#include "ginja/TextureLoad.h"
+#include "ginja/gjLight.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 

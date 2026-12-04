@@ -7,7 +7,7 @@
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
-#include "pso/render/GinjaMaterialState.h"
+#include "ginja/GinjaMaterialState.h"
 #include "pso/system/NinjaTypes.h"
 
 #include <sonar/kit/ninja/ninja.h>

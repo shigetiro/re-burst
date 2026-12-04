@@ -137,7 +137,287 @@ The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes
 include/types.h's AT_ADDRESS), no member read back"""
 
 
-# --- decomp/src/musyx ---
+# --- decomp/middleware/ask ---
+
+[[safe]]
+function = "add_seen_text(u8 *, s32)"
+pattern = "union"
+types = "AskTextBuffer.bytes u8[1028] against ids, words"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "alloc_ask_entry_node()"
+pattern = "union"
+types = "AskPoolCell.entry AskEntryNode against text"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "alloc_ask_item_node()"
+pattern = "union"
+types = "AskPoolCell.item AskItemNode against segment, text"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "alloc_ask_segment()"
+pattern = "union"
+types = "AskPoolCell.segment AskSegment against item, text"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "alloc_ask_text_node()"
+pattern = "cast"
+types = "u8 from AskPoolCell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "alloc_ask_text_node()"
+pattern = "union"
+types = "AskPoolCell.text AskTextNode against entry, item, segment"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "ask_request_convert(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_convert_as(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_extend_segment(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_next_segment(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_prev_segment(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_select_candidate(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2, 3]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_shrink_segment(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "ask_request_turn_page(ImeRequestWord *)"
+pattern = "cast"
+types = "char from u16"
+ordinal = [1, 2]
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
+
+[[safe]]
+function = "build_best_candidate(s32, s32)"
+pattern = "cast"
+types = "AskTextRecord from u8"
+ordinal = [1, 2]
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "build_cursor_candidates()"
+pattern = "cast"
+types = "AskPoolCell from AskTextNode through release_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "build_entry_candidates(AskEntryPrefix *)"
+pattern = "cast"
+types = "AskTextRecord from u8"
+ordinal = [1, 2]
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "build_entry_text(s32, s32, s32)"
+pattern = "cast"
+types = "AskTextRecord from u8[1028]"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "build_entry_text(s32, s32, s32)"
+pattern = "union"
+types = "AskTextBuffer.bytes u8[1028] against ids, words"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "convert_input_range(s32, s32, s32, s32)"
+pattern = "cast"
+types = "AskPoolCell from AskEntryNode through release_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "convert_jis_to_sjis_string(ImeRequestWord *)"
+pattern = "union"
+types = "AskTextBuffer.words u16[514] against bytes, ids"
+ordinal = [1, 2, 3, 4]
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "find_best_matching_entry(u8 *, s32, s32, s32 *, u8 *, s32)"
+pattern = "cast"
+types = "AskTextRecord from u8"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "find_insert_position(u8 *, s32, s32, s32)"
+pattern = "cast"
+types = "AskTextRecord from u8"
+ordinal = [1, 2]
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "format_number_text(u8 *, s32, AskTextRecord *, s32)"
+pattern = "cast"
+types = "AskTextRecord from u8"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "free_ask_entry_chain(AskEntryNode *)"
+pattern = "cast"
+types = "AskPoolCell from AskEntryNode through return_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "free_ask_segment_chain(AskSegment *)"
+pattern = "cast"
+types = "AskPoolCell from AskSegment through return_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "free_ask_text_chain(AskTextNode *)"
+pattern = "cast"
+types = "AskPoolCell from AskTextNode through return_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "free_slot_node_chain(s32, s32)"
+pattern = "cast"
+types = "AskPoolCell from AskTextNode through release_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "is_seen_text(u8 *, s32)"
+pattern = "union"
+types = "AskTextBuffer.bytes u8[1028] against ids, words"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "learn_conversion_result(s32, s32, AskTextNode *, AskEntryNode *)"
+pattern = "union"
+types = "AskTextBuffer.ids s32[257] against bytes, words"
+ordinal = [1, 2, 3, 4, 5]
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "pack_entry_text_chain(s32, AskTextNode *)"
+pattern = "union"
+types = "AskTextBuffer.bytes u8[1028] against ids, words"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+[[safe]]
+function = "release_node_chain(AskItemNode *)"
+pattern = "cast"
+types = "AskPoolCell from AskItemNode through return_ask_pool_cell"
+reason = """
+The ASK IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
+writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
+its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+
+
+# --- decomp/middleware/musyx ---
 
 [[safe]]
 function = "GenerateNextTrackEvent(u8)"
@@ -156,7 +436,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "GetCurveAddr(u16, SynthPoolData *) [src/musyx/runtime/s_data.c]"
+function = "GetCurveAddr(u16, SynthPoolData *) [middleware/musyx/src/runtime/s_data.c]"
 pattern = "cast"
 types = "SynthPoolMemData from SynthPoolData"
 reason = """
@@ -164,7 +444,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "GetKeymapAddr(u16, SynthPoolData *) [src/musyx/runtime/s_data.c]"
+function = "GetKeymapAddr(u16, SynthPoolData *) [middleware/musyx/src/runtime/s_data.c]"
 pattern = "cast"
 types = "SynthPoolMemData from SynthPoolData"
 reason = """
@@ -172,7 +452,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "GetLayerAddr(u16, SynthPoolData *) [src/musyx/runtime/s_data.c]"
+function = "GetLayerAddr(u16, SynthPoolData *) [middleware/musyx/src/runtime/s_data.c]"
 pattern = "cast"
 types = "SynthPoolMemData from SynthPoolData"
 reason = """
@@ -180,7 +460,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "GetMacroAddr(u16, SynthPoolData *) [src/musyx/runtime/s_data.c]"
+function = "GetMacroAddr(u16, SynthPoolData *) [middleware/musyx/src/runtime/s_data.c]"
 pattern = "cast"
 types = "SynthPoolMemData from SynthPoolData"
 reason = """
@@ -228,7 +508,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "InsertSamples(u16 *, void *, SynthSDirData *) [src/musyx/runtime/s_data.c]"
+function = "InsertSamples(u16 *, void *, SynthSDirData *) [middleware/musyx/src/runtime/s_data.c]"
 pattern = "cast"
 types = "SynthPoolData from SynthSDirData through ScanIDList"
 reason = """
@@ -370,7 +650,7 @@ reader: sl_musyx_group_to_host (sonarlib's kits/musyx, A group's data on the hos
 bytes and puts the 16-bit fields where the reader's swap gives the console's values"""
 
 [[safe]]
-function = "mcmdSetADSRFromCtrl(SynthVoice *, SynthMacroStep *) [src/musyx/runtime/synthmacros.c]"
+function = "mcmdSetADSRFromCtrl(SynthVoice *, SynthMacroStep *) [middleware/musyx/src/runtime/synthmacros.c]"
 pattern = "union"
 types = "SynthADSRInfo::<anonymous union>.dls.atime s32 against linear"
 reason = """
@@ -378,7 +658,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "mcmdSetADSRFromCtrl(SynthVoice *, SynthMacroStep *) [src/musyx/runtime/synthmacros.c]"
+function = "mcmdSetADSRFromCtrl(SynthVoice *, SynthMacroStep *) [middleware/musyx/src/runtime/synthmacros.c]"
 pattern = "union"
 types = "SynthADSRInfo::<anonymous union>.dls.dtime s32 against linear"
 reason = """
@@ -413,7 +693,7 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "mcmdWaitMs(SynthVoice *, SynthMacroStep *) [src/musyx/runtime/synthmacros.c]"
+function = "mcmdWaitMs(SynthVoice *, SynthMacroStep *) [middleware/musyx/src/runtime/synthmacros.c]"
 pattern = "index"
 types = "u8 from u32[2]"
 reason = """
@@ -1270,27 +1550,6 @@ function = "TObjEneNanoDrago::load_resources()"
 pattern = "cast"
 types = "u8 from BmlResource"
 reason = "A resource built by new and held through a byte pointer"
-
-[[safe]]
-function = "TObjEneRe2Flower::render()"
-pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
-ordinal = [1, 2, 3, 4, 5, 6, 7, 8]
-reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
-
-[[safe]]
-function = "TObjEneRe2Flower::render_demo()"
-pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
-ordinal = [1, 2, 3, 4, 5, 6, 7, 8]
-reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
-
-[[safe]]
-function = "TObjEneRe4Bit::render()"
-pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
-ordinal = [1, 2, 3, 4]
-reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
 
 [[safe]]
 function = "TObjEneRe7Berura::load_static_resources()"
@@ -2158,7 +2417,7 @@ and read as bytes, and its 16-bit fields only through bswap_16 or bswap_fields (
 swaps), so a byte here reads what the console's reads."""
 
 [[safe]]
-function = "TItemDrop::get_bool_from_1d6ddc()"
+function = "TItemDrop::get_max_tech_level()"
 pattern = "cast"
 types = "LobbyRuleSettings from TItemDrop"
 reason = """
@@ -2602,12 +2861,6 @@ event set it builds is written and read in the CPU's order on the same machine, 
 both"""
 
 [[safe]]
-function = "clear_map_set_data()"
-pattern = "cast"
-types = "char from s32"
-reason = "The player name buffer handed out as s32 * and read as chars"
-
-[[safe]]
 function = "load_area_event_set(s32, s32, s32, s32)"
 pattern = "cast"
 types = "u8 from FloorEventSet through read_disc_file"
@@ -2833,14 +3086,6 @@ An address's bytes in network order on either machine (set_ip_address's sl_store
 read a byte at a time or copied whole as the word: the console's bytes."""
 
 [[safe]]
-function = "TLobby::process_deferred_player_setup()"
-pattern = "cast"
-types = "LobbyPlayerEntry from TPlyJoinLobbyEntry[12]"
-reason = """
-The join entries handed to construct_lobby_players through the LobbyPlayerEntry pointer its signature takes, which
-its portability override reads back as the TPlyJoinLobbyEntry array they are"""
-
-[[safe]]
 function = "TLobby::remove_player(unsigned int, int, int)"
 pattern = "union"
 types = "ipv4_addr.addr_bytes[0] u8 against addr"
@@ -3003,83 +3248,6 @@ A buffer the game fills as the type it calls the method on (collect_active_card_
 TBlockedSenders it is given, sent as a packet after its swap): storage of that type."""
 
 [[safe]]
-function = "TMenuList::TMenuList(TMenuList<GameListEntry, 64, 1> &)"
-pattern = "cast"
-types = "GameListEntry from u8[28]"
-ordinal = [1, 2]
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::TMenuList(TMenuList<GameListEntry, 64, 1> &)"
-pattern = "cast"
-types = "GameListEntry from u8[64][28]"
-ordinal = [1, 2]
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::TMenuList(TMenuList<LobbyListEntry, 16, 0> &)"
-pattern = "cast"
-types = "LobbyListEntry from u8[12]"
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::TMenuList(TMenuList<LobbyListEntry, 16, 0> &)"
-pattern = "cast"
-types = "LobbyListEntry from u8[16][12]"
-ordinal = [1, 2]
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::TMenuList(TMenuList<QuestListEntry, 30, 0> &)"
-pattern = "cast"
-types = "QuestListEntry from u8[152]"
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::TMenuList(TMenuList<QuestListEntry, 30, 0> &)"
-pattern = "cast"
-types = "QuestListEntry from u8[30][152]"
-ordinal = [1, 2]
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::bswap()"
-pattern = "cast"
-types = "GameListEntry from u8[28]"
-ordinal = [1, 2]
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::bswap()"
-pattern = "cast"
-types = "LobbyListEntry from u8[12]"
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "TMenuList::bswap()"
-pattern = "cast"
-types = "QuestListEntry from u8[152]"
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
 function = "TPlySmth::bswap()"
 pattern = "cast"
 types = "u32 from u8[4]"
@@ -3109,23 +3277,6 @@ A packet handed to the network as its bytes after the game's own swap of its fie
 first: 157 of 157 send sites checked), bswap_16 and bswap_32 being sl_load_le16 and sl_load_le32 (porting.md: the
 game's swaps): its fields lie in the wire's little-endian order on either machine, so its bytes, and the cipher's
 words over them, are the console's."""
-
-[[safe]]
-function = "TProtocol::handle_cmd_88(packet &)"
-pattern = "cast"
-types = "TArrowColorList from char[196]"
-ordinal = [1, 2, 3]
-reason = """
-A received packet's bytes read as the packet's type, whose fields the game swaps from the wire's little-endian order
-(porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
-
-[[safe]]
-function = "TProtocol::handle_cmd_88(packet &)"
-pattern = "cast"
-types = "TArrowColorList from packet"
-reason = """
-A received packet's bytes read as the packet's type, whose fields the game swaps from the wire's little-endian order
-(porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
 
 [[safe]]
 function = "TProtocol::handle_cmd_90(packet &)"
@@ -3214,23 +3365,6 @@ A packet handed to the network as its bytes after the game's own swap of its fie
 first: 157 of 157 send sites checked), bswap_16 and bswap_32 being sl_load_le16 and sl_load_le32 (porting.md: the
 game's swaps): its fields lie in the wire's little-endian order on either machine, so its bytes, and the cipher's
 words over them, are the console's."""
-
-[[safe]]
-function = "TProtocol::handle_cmd_C4(packet &)"
-pattern = "cast"
-types = "ChoiceSearchResultList from char[6788]"
-ordinal = [1, 2, 3]
-reason = """
-A received packet's bytes read as the packet's type, whose fields the game swaps from the wire's little-endian order
-(porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
-
-[[safe]]
-function = "TProtocol::handle_cmd_C4(packet &)"
-pattern = "cast"
-types = "ChoiceSearchResultList from packet"
-reason = """
-A received packet's bytes read as the packet's type, whose fields the game swaps from the wire's little-endian order
-(porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
 
 [[safe]]
 function = "TProtocol::handle_cmd_DA(packet &)"
@@ -4533,6 +4667,22 @@ An address's bytes in network order on either machine (set_ip_address's sl_store
 read a byte at a time or copied whole as the word: the console's bytes."""
 
 [[safe]]
+function = "TSocket::resolve_domain(char *)"
+pattern = "union"
+types = "ipv4_addr.addr_bytes u8[4] against addr"
+reason = """
+An address's bytes in network order on either machine (set_ip_address's sl_store_le32, the network kit's addresses),
+written a byte at a time from the address's dotted text: the console's bytes."""
+
+[[safe]]
+function = "TSocket::resolve_domain(char *)"
+pattern = "union"
+types = "ipv4_addr.addr_bytes[0] u8 against addr"
+reason = """
+An address's bytes in network order on either machine (set_ip_address's sl_store_le32, the network kit's addresses),
+written a byte at a time from the address's dotted text: the console's bytes."""
+
+[[safe]]
 function = "TTcpSocket::open()"
 pattern = "union"
 types = "ipv4_addr.addr u32 against addr_bytes"
@@ -4557,23 +4707,6 @@ TItemData's data1, the item's code, lies in the wire's little-endian order on ei
 and read as bytes, and its 16-bit fields only through bswap_16 or bswap_fields (sl_load_le16, porting.md: the game's
 swaps), so a byte here reads what the console's reads. The callee reads the item's first bytes, its type, group and
 index."""
-
-[[safe]]
-function = "__ct__13TPlyJoinLobbyFRC13TPlyJoinLobby(TPlyJoinLobby *, TPlyJoinLobby *)"
-pattern = "cast"
-types = "u8 from TPlyJoinLobbyEntry"
-reason = """
-A packet's byte arrays that hold its records, read as those records: storage sized for the type, no field read at
-another width."""
-
-[[safe]]
-function = "__ct__15TRecvGenerateIDFRC15TRecvGenerateID(TRecvGenerateID *, TRecvGenerateID *)"
-pattern = "cast"
-types = "u32 from packet_header"
-ordinal = [1, 2]
-reason = """
-A received packet's bytes read as the packet's type, whose fields the game swaps from the wire's little-endian order
-(porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
 
 [[safe]]
 function = "dispatch_pso_data_commands(TPacket *)"
@@ -4668,6 +4801,31 @@ function = "init_idle_timeout_timer(u8 *, TObject *)"
 pattern = "cast"
 types = "TLobbyIdleTimer from u8"
 reason = "A timer object constructed in the bytes allocated for it: storage of its own type."
+
+[[safe]]
+function = "init_player_entry(GuildCardRecord *, TUserAns *)"
+pattern = "cast"
+types = "s32 from TRecvPort through copy_recv_port"
+ordinal = [1, 2]
+reason = """
+A copy of a port record's ten bytes (address, port) as two words and a halfword, each loaded and stored at its own
+width: the same bytes on either machine."""
+
+[[safe]]
+function = "load_selected_guild_card_record(ChoiceSearchResult *)"
+pattern = "cast"
+types = "s32 from TRecvPort through copy_recv_port"
+reason = """
+A copy of a port record's ten bytes (address, port) as two words and a halfword, each loaded and stored at its own
+width: the same bytes on either machine."""
+
+[[safe]]
+function = "load_selected_guild_card_record(ChoiceSearchResult *)"
+pattern = "cast"
+types = "s32 from ChoiceSearchReconnect through copy_recv_port"
+reason = """
+A copy of a port record's ten bytes (address, port) as two words and a halfword, each loaded and stored at its own
+width: the same bytes on either machine."""
 
 [[safe]]
 function = "long_game_command_union::send_to_client(u32)"
@@ -4891,9 +5049,9 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 [[safe]]
-function = "G_SetBossWarpFlags_6x6A::send()"
+function = "G_SetBossWarpState_6x6A::send()"
 pattern = "cast"
-types = "game_command from G_SetBossWarpFlags_6x6A through send_subcommand"
+types = "game_command from G_SetBossWarpState_6x6A through send_subcommand"
 reason = """
 A packet handed to the network as its bytes after the game's own swap of its fields (each send's packet swapped
 first: 157 of 157 send sites checked), bswap_16 and bswap_32 being sl_load_le16 and sl_load_le32 (porting.md: the
@@ -5134,7 +5292,7 @@ The entity table, players, enemies, then objects, each entry cast to the class i
 [[safe]]
 function = "handle_6x92(u8 *)"
 pattern = "cast"
-types = "G_Unknown_6x92 from u8"
+types = "G_SetEndingHexLineParam_6x92 from u8"
 reason = "A packet's bytes viewed as its record and put in the CPU's order by its bswap (the game's swaps, porting.md)"
 
 [[safe]]
@@ -5803,214 +5961,11 @@ types = "TWindowMessage from u8"
 reason = "A window factory's u8* result cast to the class it constructs or its base"
 
 [[safe]]
-function = "add_seen_text(u8 *, s32)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.bytes u8[1028] against ids, words"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "alloc_quest_entry_node()"
-pattern = "union"
-types = "QuestDownloadPoolCell.entry QuestDownloadEntryNode against text"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "alloc_quest_item_node()"
-pattern = "union"
-types = "QuestDownloadPoolCell.item QuestDownloadItemNode against segment, text"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "alloc_quest_segment()"
-pattern = "union"
-types = "QuestDownloadPoolCell.segment QuestDownloadSegment against item, text"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "alloc_quest_text_node()"
-pattern = "cast"
-types = "u8 from QuestDownloadPoolCell"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "alloc_quest_text_node()"
-pattern = "union"
-types = "QuestDownloadPoolCell.text QuestDownloadTextNode against entry, item, segment"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "build_best_candidate(s32, s32)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8"
-ordinal = [1, 2]
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "build_cursor_candidates()"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadTextNode through push_download_entry"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "build_entry_candidates(QuestDownloadEntryPrefix *)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8"
-ordinal = [1, 2]
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "build_entry_text(s32, s32, s32)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8[1028]"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "build_entry_text(s32, s32, s32)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.bytes u8[1028] against ids, words"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "convert_input_range(s32, s32, s32, s32)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadEntryNode through push_download_entry"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "convert_jis_to_sjis_string(ImeRequestWord *)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.words u16[514] against bytes, ids"
-ordinal = [1, 2, 3, 4]
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "find_best_matching_entry(u8 *, s32, s32, s32 *, u8 *, s32)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "find_insert_position(u8 *, s32, s32, s32)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8"
-ordinal = [1, 2]
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "format_number_text(u8 *, s32, QuestDownloadTextRecord *, s32)"
-pattern = "cast"
-types = "QuestDownloadTextRecord from u8"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "free_quest_entry_chain(QuestDownloadEntryNode *)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadEntryNode through return_quest_pool_cell"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "free_quest_segment_chain(QuestDownloadSegment *)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadSegment through return_quest_pool_cell"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "free_quest_text_chain(QuestDownloadTextNode *)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadTextNode through return_quest_pool_cell"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "free_slot_node_chain(s32, s32)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadTextNode through push_download_entry"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
 function = "handle_list_scroll(ImeRequestWord *)"
 pattern = "cast"
 types = "char from u16"
 ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "is_seen_text(u8 *, s32)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.bytes u8[1028] against ids, words"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
-
-[[safe]]
-function = "learn_conversion_result(s32, s32, QuestDownloadTextNode *, QuestDownloadEntryNode *)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.ids s32[257] against bytes, words"
-ordinal = [1, 2, 3, 4, 5]
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
+reason = "The entry text, u8 chars that get_entry_text packs by ask_text_u16_to_u8 into a buffer it returns as u16*"
 
 [[safe]]
 function = "load_quest_encounter_section(s32)"
@@ -6020,15 +5975,6 @@ reason = """
 A quest data label's record, little-endian like the bytecode, copied whole or used in place and swapped field by
 field by the game's swaps (porting.md: the game's swaps); the NPC's visual record is swapped by
 build_npc_player_record"""
-
-[[safe]]
-function = "pack_entry_text_chain(s32, QuestDownloadTextNode *)"
-pattern = "union"
-types = "QuestDownloadTextBuffer.bytes u8[1028] against ids, words"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
 
 [[safe]]
 function = "qst_op_animation_check(s32, s32)"
@@ -6499,77 +6445,12 @@ field by the game's swaps (porting.md: the game's swaps); the NPC's visual recor
 build_npc_player_record"""
 
 [[safe]]
-function = "quest_download_request_convert(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_convert_as(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_extend_segment(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_next_segment(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_prev_segment(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_select_candidate(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2, 3]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_shrink_segment(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
-function = "quest_download_request_turn_page(ImeRequestWord *)"
-pattern = "cast"
-types = "char from u16"
-ordinal = [1, 2]
-reason = "The entry text, u8 chars that get_entry_text packs by quest_text_u16_to_u8 into a buffer it returns as u16*"
-
-[[safe]]
 function = "read_be_u16()"
 pattern = "copy"
 types = "u16 from u8 by memmove"
 reason = """
 The quest bytecode's little-endian arguments, copied at their width and put in the host's order by the game's swaps
 (porting.md: the game's swaps)"""
-
-[[safe]]
-function = "release_node_chain(QuestDownloadItemNode *)"
-pattern = "cast"
-types = "QuestDownloadPoolCell from QuestDownloadItemNode through return_quest_pool_cell"
-reason = """
-The quest download IME's scratch: a pool of cells holding one node kind at a time, and a text buffer each phase
-writes and reads through one member (words for the JIS conversion, ids for learned entries, bytes for packed text);
-its records are built by value at their widths and read back the same way, and the dictionary is read byte by byte"""
 
 [[safe]]
 function = "send_and_handle_6x75(G_UpdateQuestFlag_V3_BB_6x75 *)"
@@ -6852,13 +6733,6 @@ types = "TextureUvAnimation from s16"
 reason = "A .tam's records, which the import converts to the host's order (importer/table.cpp host_texture_animation)"
 
 [[safe]]
-function = "TScene::free_scene_resources()"
-pattern = "cast"
-types = "char from s32"
-reason = """
-The player name buffer handed out as s32 * and read by every caller as chars (MapSetData.cpp:923, TScene.cpp:725)"""
-
-[[safe]]
 function = "TScene::update_room_visibility_from_camera()"
 pattern = "cast"
 types = "s16 from RoomVisibilityEntry[1]"
@@ -6895,13 +6769,6 @@ types = "u32 from u8[1]"
 reason = """
 A quest file's words deciphered by crypt_data_be: bswap_32, the identity on the host (porting.md: the game's swaps),
 around the XOR gives each word read little-endian XORed, as the console's two swaps around its big-endian read do"""
-
-[[safe]]
-function = "get_player_name_copy_buffer()"
-pattern = "cast"
-types = "s32 from char[16]"
-reason = """
-The player name buffer handed out as s32 * and read by every caller as chars (MapSetData.cpp:923, TScene.cpp:725)"""
 
 [[safe]]
 function = "gsl_archive_path_buffer_ptr (initializer)"
@@ -7213,9 +7080,9 @@ byte of the word fades from its start to its end byte in either order, and the s
 value (override/draw_screen_color_strip.cpp) from the importer's host-order line records"""
 
 [[safe]]
-function = "TAdGameStartGC::send_6x92(G_Unknown_6x92 *)"
+function = "TAdGameStartGC::send_6x92(G_SetEndingHexLineParam_6x92 *)"
 pattern = "cast"
-types = "game_command from G_Unknown_6x92 through send_subcommand"
+types = "game_command from G_SetEndingHexLineParam_6x92 through send_subcommand"
 reason = """
 A packet handed to the network as its bytes after the game's own swap of its fields (each send's packet swapped
 first: 157 of 157 send sites checked), bswap_16 and bswap_32 being sl_load_le16 and sl_load_le32 (porting.md: the
@@ -9258,14 +9125,6 @@ The fix: a join entry built in storage of its own size and alignment and copied 
 TPlyJoinLobbyEntry it is, not as LobbyPlayerEntry"""
 
 [[safe]]
-function = "TOAttackableCol::TOAttackableCol(ObjectSetData *)"
-pattern = "copy"
-types = "u8[4] from f32 by memmove"
-reason = """
-The fix: the f32 limit stored in the 4-byte pad that holds it at the console's 0x334; nothing reads the pad at
-another width"""
-
-[[safe]]
 function = "TOSymbolchatColli::init_collision_params()"
 pattern = "cast"
 types = "u8 from SymbolChatPayload"
@@ -9351,13 +9210,6 @@ The fix: the colour written as the importer's two host-order 16-bit words of the
 (sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
 
 [[safe]]
-function = "TObjEneMe3SinowZoa::render_demo()"
-pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
-ordinal = [1, 2, 3, 4]
-reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
-
-[[safe]]
 function = "TObjEneMe3Stelth::draw_with_debug_info()"
 pattern = "cast"
 types = "u16 from u32"
@@ -9365,13 +9217,6 @@ ordinal = [1, 2]
 reason = """
 The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
 (sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3Stelth::draw_with_debug_info()"
-pattern = "union"
-types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
-ordinal = [1, 2, 3, 4]
-reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
 
 [[safe]]
 function = "TObjEneMe3Stelth::render()"
@@ -9406,6 +9251,14 @@ types = "unsigned char from u16 through preburst_distance_drawn"
 reason = """
 The child's u16 deferral flag, copied as bytes from the drawing's copy of its pool block into a u16 on the same
 machine (seam/distance.cpp): the host's order on both sides"""
+
+[[safe]]
+function = "TPlyJoinLobby::TPlyJoinLobby(TPlyJoinLobby &)"
+pattern = "cast"
+types = "u8 from TPlyJoinLobbyEntry"
+reason = """
+The join entries handed to copy_join_lobby_entry as bytes, which copies each as the TPlyJoinLobbyEntry it is, field
+by field at its own width (the guild card tag, address, client id, name and character data): the console's bytes."""
 
 [[safe]]
 function = "TQuestManager::TQuestManager(TObject *, char *)"
@@ -9604,13 +9457,6 @@ function = "arrive_floor_population()"
 pattern = "cast"
 types = "AramBlock from EnemySetRecord through AramPool::transfer"
 reason = "A set file's records moved into ARAM and back as bytes: AramPool::transfer copies them, order-free."
-
-[[safe]]
-function = "construct_lobby_players(LobbyPlayerEntry *, s32, int, s32)"
-pattern = "cast"
-types = "TPlyJoinLobbyEntry from LobbyPlayerEntry"
-reason = """
-The fix: the records, lobby_join_entries handed in as LobbyPlayerEntry, read as the TPlyJoinLobbyEntry array they are"""
 
 [[safe]]
 function = "cos_table_lookup(s32)"

@@ -27,8 +27,8 @@ void TBoss3VoloptP02::update_fade_state() {
         }
         set_chunk_byte(node_44_color, 7, alpha);
         set_chunk_byte(node_3f_color, 7, alpha);
-        pulse_angle = 0x4000;
-        position.y = 25.0f * -((0.025641026f * this->frame) - 1.0f);
+        pulse_angle = ANGLE_DEGREES(90);
+        position.y = 25.0f * __fnmsubs(0.025641026f, this->frame, 1.0f);
         if (this->frame >= 38.0f) {
             position.y = 0.0f;
             behavior_flags &= ~1;

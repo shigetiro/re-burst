@@ -6,7 +6,7 @@
 
 s32 adx_parse_packet_header_len(u8 *hdr, s32 size, s16 *out) {
     AdxPacketHeader *p = (AdxPacketHeader *)hdr;
-    if (size < 0x10) {
+    if (size < 16) {
         return -1;
     }
     if (sl_load_be16(&p->type) != 0x8001) {

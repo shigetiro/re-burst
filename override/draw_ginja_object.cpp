@@ -3,7 +3,7 @@
 // the static walk through Ginja's queue, the game's walk hands each node to the queue's seam, and the draw closes when
 // the walk's queue is flushed, before the end callback and the fog's lines (step 17f).
 #include "preburst_seam.h"
-#include "pso/render/RenderSbssGlobals.h"
+#include "ginja/RenderSbssGlobals.h"
 
 void draw_ginja_object(NJS_OBJECT *child) {
     prepare_ginja_model();

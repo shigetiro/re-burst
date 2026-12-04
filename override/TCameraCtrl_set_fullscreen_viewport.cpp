@@ -7,7 +7,7 @@
 void TCameraCtrl::set_fullscreen_viewport() {
     preburst_view_tile(1, 0);
     TCameraCtrl::set_target_coords(0, 0);
-    TCameraCtrl::set_target(0x280, 0x1E0);
+    TCameraCtrl::set_target(640, 480);
     GXSetViewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
                   TCameraCtrl::viewport_height, 0.0f, 1.0f);
     preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,

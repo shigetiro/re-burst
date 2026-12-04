@@ -6,14 +6,14 @@
 // runs it. With the player's disc (preburst_adx_disc), TITLE.adx, bass.acx and SMPL_MEM.ACX are read from its image
 // through sonarlib's formats/disc and decoded whole.
 #include "types.h"
-#include "pso/audio/AdxDecode4.h"
-#include "pso/audio/AdxExpand.h"
-#include "pso/audio/AdxHeader.h"
-#include "pso/audio/AdxbDecoder.h"
-#include "pso/audio/AdxtInternal.h"
-#include "pso/audio/AudioStreamInput.h"
-#include "pso/audio/SjMemoryBuffer.h"
-#include "pso/audio/SjRingBuffer.h"
+#include "cri/adx/AdxDecode4.h"
+#include "cri/adx/AdxExpand.h"
+#include "cri/adx/AdxHeader.h"
+#include "cri/adx/AdxbDecoder.h"
+#include "cri/adx/AdxtInternal.h"
+#include "cri/adx/AudioStreamInput.h"
+#include "cri/sj/SjMemoryBuffer.h"
+#include "cri/sj/SjRingBuffer.h"
 
 #include "disc_image.hpp"
 

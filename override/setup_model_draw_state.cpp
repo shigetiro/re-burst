@@ -6,7 +6,7 @@
 // (seam/lights.c), and the early depth test goes to the draws' seam.
 #include "preburst_seam.h"
 
-void setup_model_draw_state(void *) {
+void setup_model_draw_state(void *model) {
     if ((u32) (ginja_draw_flags & 2) != 0) {
         disable_scene_fog();
         apply_scene_fog();

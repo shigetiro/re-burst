@@ -27,7 +27,7 @@ s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
     header = (GvmTextureHeader *)gvm_stream_read(sizeof(GvmTextureHeader));
     bswap32_in_place(&header->magic);
     bswap32_in_place(&header->size);
-    if (header->magic != 0x484D5647) {
+    if (header->magic != FOURCC_LE('G', 'V', 'M', 'H')) {
         texture_error.code = 4;
         return -1;
     }
@@ -50,7 +50,7 @@ s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
         chunk = (GvrTextureChunk *)gvm_stream_read(sizeof(GvrTextureChunk));
         bswap32_in_place(&chunk->magic);
         bswap32_in_place(&chunk->size);
-        if (chunk->magic != 0x54525647) {
+        if (chunk->magic != FOURCC_LE('G', 'V', 'R', 'T')) {
             texture_error.code = 4;
             return -1;
         }

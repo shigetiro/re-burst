@@ -9,8 +9,8 @@
 void TAdSinglePlyChrSelectGC::reset_save_header() {
   DateStamp now;
   u64 serial_number;
-  memset(system_save_payload, 0, 0x11C);
-  system_save_payload->music_stream_gain = -0x32;
+  memset(system_save_payload, 0, sizeof(*system_save_payload));
+  system_save_payload->music_stream_gain = -50;
   system_save_payload->cue_stream_gain = 0;
   system_save_payload->language = TLanguage::get_default_language();
   system_save_payload->clock_offset_frames = default_clock_offset_frames();

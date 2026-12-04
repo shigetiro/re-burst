@@ -35,6 +35,13 @@ typedef int BOOL;
 // A parameter's alignment, which the console's frame needs and C has no meaning for.
 #define ATTRIBUTE_ALIGN_PARAM(num)
 #define DECL_WEAK __declspec(weak)
+/* An inline that other units call through a plain declaration. CodeWarrior emits it as a weak copy at the end of
+   its unit, after __sinit, and those calls link to that copy; elsewhere it is the plain definition they link to. */
+#ifdef __MWERKS__
+#define SHARED_INLINE inline
+#else
+#define SHARED_INLINE
+#endif
 #define __REGISTER
 
 // The console's layouts, which the host's differ from (porting-model.md, Types and compiler rules).

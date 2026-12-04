@@ -18,8 +18,8 @@ void upload_font_glyph(u16 c, MenuGlyphEntry *g) {
     tex = (u8 *)menu_font_glyph_pixel_buffers[g->page];
     y = g->y;
     x = g->x;
-    src = menu_font_glyph_data + (u16)(c - 0x20) * 0x5A;
-    for (j = 0; j < 0x12; j++) {
+    src = menu_font_glyph_data + (u16)(c - 0x20) * 90;
+    for (j = 0; j < 18; j++) {
         for (i = 0; i < 5; i++) {
             u8 b = *src;
             u8 *dst = tex + calc_ci4_tile_offset((u32)(x + i * 4), (u32)(y + j));

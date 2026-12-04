@@ -11,7 +11,7 @@
 #include "pso/network/PSOV3EncryptionTCP.h"
 #include "pso/network/TTcpSocket.h"
 #include "pso/network/TUdpSocket.h"
-#include "pso/system/AllocatorCallbacks.h"
+#include "ginja/AllocatorCallbacks.h"
 #include "pso/system/task/TMainTask.h"
 
 #include <sonar/endian.h>

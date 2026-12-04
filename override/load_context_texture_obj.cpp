@@ -3,7 +3,7 @@
 // wraps and palette name handed over as GXInitTexObj or GXInitTexObjCI and GXLoadTexObj took them.
 #include "preburst_seam.h"
 
-void load_context_texture_obj() {
+void load_context_texture_obj(void) {
     GinjaSceneState *context = current_render_context;
     GinjaTextureHeader *header = context->texture_header;
     u32 flags = header->flags;

@@ -20,26 +20,26 @@ s32 TObjContainerIdo::update_object_view_visibility(f32 far_depth, f32 radius) {
     if (xyz_distance_squared(&position, &camera_ctrl_instance->pos) < radius * radius) {
         return 1;
     }
-    if (p.z + radius / 2.0f > 0.0f) {
+    if (__fmadds(radius, 0.5f, p.z) > 0.0f) {
         return 0;
     }
     if (p.z < -far_depth && !preburst_distance_within(this, -p.z, far_depth, 0)) {
         return 0;
     }
     if (p.x < 0.0f) {
-        p.x = camera_right.x * radius + position.x;
-        p.y = camera_right.y * radius + position.y;
-        p.z = camera_right.z * radius + position.z;
+        p.x = __fmadds(camera_right.x, radius, position.x);
+        p.y = __fmadds(camera_right.y, radius, position.y);
+        p.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(0, &p, out);
         if (out[0] < 0.0f && !preburst_distance_on_screen(this, out[0], 0.0f, 6.4e+02f)) {
             return 0;
         }
     } else {
-        p.x = position.x - camera_right.x * radius;
-        p.y = position.y - camera_right.y * radius;
-        p.z = position.z - camera_right.z * radius;
+        p.x = __fnmsubs(camera_right.x, radius, position.x);
+        p.y = __fnmsubs(camera_right.y, radius, position.y);
+        p.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(0, &p, out);
-        if (out[0] > 6.4e+02f && !preburst_distance_on_screen(this, out[0], 0.0f, 6.4e+02f)) {
+        if (out[0] > 640.0f && !preburst_distance_on_screen(this, out[0], 0.0f, 640.0f)) {
             return 0;
         }
     }

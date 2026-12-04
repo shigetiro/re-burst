@@ -11,7 +11,7 @@ void transform_chunk_vertices_weighted(ChunkVertexJob *job, ChunkPairedMatrix *m
     int32_t r8;
     uint32_t r10;
     uint32_t ctr;
-    bool cr0; // its eq bit
+    BOOL cr0; // its eq bit
     sl_ps f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23;
 
     r9 = r3->dst;                               // lwz r9, 0x0(r3)
