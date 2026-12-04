@@ -191,14 +191,14 @@ void draw_trails(std::initializer_list<TrailStripVertex*> list) {
 // leaves where the game placed them: a strip's and a fan's as triangles, a line's of a width as two triangles a
 // segment, and one at width 0 as core's lines; 24 bytes a vertex, position, color and texture coordinate; the color
 // turned from ARGB where the game turns it and kept where it does not; each drawn as an effect in the scene's view,
-// with the context's texture when textured; and no GX draw on the stubs.
+// with the context's texture when textured; and no draw left undrawn.
 int preburst_check_strip_families() {
     if (!start())
         return 1;
     scene();
-    const uint64_t gx_before = preburst_gx_draws();
+    const uint64_t left_before = preburst_draws_left();
     draw_families();
-    CHECK(preburst_gx_draws() == gx_before);
+    CHECK(preburst_draws_left() == left_before);
     const sl_resolved_frame r = end_frame();
 
     struct Want {
@@ -267,7 +267,7 @@ int preburst_check_strip_families() {
 // the scene captured (capture_viewport_texture), two stages, the second the capture's texels at map 1 through texture
 // matrix 0's projection over the first (setup_particle_tev), its coordinates offset by an indirect lookup of map 5
 // (setup_indirect_tev_ordinary). The strip is one frame mesh drawn with the three maps' textures and the combiner's
-// values, in a view after the captured one, the capture copied once, at the draw that reads it, and no GX draw; the
+// values, in a view after the captured one, the capture copied once, at the draw that reads it, and none left; the
 // indirect lookup ended, the next strip, whose setup sets one stage, draws with the one texture.
 alignas(32) uint8_t capture_texels[640 * 480 * 2];
 alignas(32) uint8_t indirect_texels[64 * 64];
@@ -276,12 +276,12 @@ int preburst_check_strip_two_stages() {
     if (!start())
         return 1;
     scene();
-    const uint64_t gx_before = preburst_gx_draws();
+    const uint64_t left_before = preburst_draws_left();
     preburst_view_counts v0{};
     preburst_view_get_counts(&v0);
     preburst_view_capture(capture_texels, 640, 480, GX_TF_RGB565, 0);
     float projected[3][4] = {{0.5f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}};
-    preburst_gx_set_texture_matrix(0, projected);
+    preburst_draw_texture_matrix(GX_TEXMTX0, projected, GX_MTX3x4);
     setup_particle_draw(1);
     preburst_draw_tev_counts(2, 2);
     preburst_draw_indirect_stages(1);
@@ -299,7 +299,7 @@ int preburst_check_strip_two_stages() {
     preburst_draw_tev_direct(GX_TEVSTAGE1);
     preburst_draw_indirect_stages(0);
     draw_particle_strip(particle, 4, 1);
-    CHECK(preburst_gx_draws() == gx_before);
+    CHECK(preburst_draws_left() == left_before);
     const sl_resolved_frame r = end_frame();
     CHECK(r.frame_mesh_count == 2);
     if (r.frame_mesh_count == 2) {
@@ -322,7 +322,7 @@ int preburst_check_strip_two_stages() {
 // begin_window_sweep_draw and the Gol Dragon's flash set them: set_tev_swap_channels(3, 3, 3, 3) reads alpha in every
 // channel of stage 0's color and sample, set_tev_swap_mode(0) GXInit's red table, and init_tev_swap and
 // set_tev_swap_mode(3) read each channel as itself again. A strip drawn swapped takes a material of its own, the
-// strips drawn unswapped before and after it one material; none reaches GX's stubs.
+// strips drawn unswapped before and after it one material; none is left undrawn.
 int preburst_check_strip_swap() {
     if (!start())
         return 1;
@@ -330,7 +330,7 @@ int preburst_check_strip_swap() {
     const uint8_t alpha[4] = {3, 3, 3, 3}, red[4] = {0, 0, 0, 3};
     const sl_ninja_screen_state* s = preburst_screen_state();
     CHECK(s->swapped == 0);
-    const uint64_t gx_before = preburst_gx_draws();
+    const uint64_t left_before = preburst_draws_left();
     draw_particle_strip(particle, 4, 1);
     set_tev_swap_channels(3, 3, 3, 3);
     CHECK(s->swapped == 1);
@@ -339,7 +339,7 @@ int preburst_check_strip_swap() {
     init_tev_swap();
     CHECK(s->swapped == 0);
     draw_particle_strip(particle, 4, 1);
-    CHECK(preburst_gx_draws() == gx_before);
+    CHECK(preburst_draws_left() == left_before);
     set_tev_swap_mode(0);
     CHECK(s->swapped == 1);
     CHECK(std::memcmp(s->ras_swap, red, 4) == 0 && std::memcmp(s->texture_swap, red, 4) == 0);

@@ -5,8 +5,6 @@
 // - A function that draws, loads or sets state does nothing, and its first call logs once, in the module "preburst.gx".
 // - GXSetCopyClear hands the copy's clear to the video seam (seam/video.c), which the frame's seam clears each frame
 //   to.
-// - GXBegin's and GXCallDisplayList's calls are counted for the scene's view (seam/view.c), which opens a view at the
-//   first 3D draw after the view's state changed.
 // - The lights, the channels' colors and the fog are the lights' seam's (seam/lights.c), which the game's light and fog
 //   functions call with no GX.
 //
@@ -30,8 +28,6 @@ static uint64_t calls;
             SL_WARN("preburst.gx", "%s does nothing: GX is a stub until the kits replace it", __func__);               \
     } while (0)
 
-// GXBegin's and GXCallDisplayList's calls (preburst_gx_draws), relaxed: any thread may draw.
-static uint64_t draws;
 // The stub's caller, for the census of GX's state (preburst_gx_census_*).
 #define PREBURST_GX_CALLER __builtin_return_address(0)
 
@@ -42,32 +38,7 @@ void GXSetCopyClear(GXColor clear_clr, u32 clear_z) {
     preburst_copy_clear_set(clear_clr.r, clear_clr.g, clear_clr.b, clear_clr.a, clear_z);
 }
 
-uint64_t preburst_gx_draws(void) { return __atomic_load_n(&draws, __ATOMIC_RELAXED); }
-
 uint64_t preburst_gx_calls(void) { return __atomic_load_n(&calls, __ATOMIC_RELAXED); }
-
-// GX's texture matrices 0 to 9 (GXLoadTexMtxImm), the identity until loaded, and the loads of other ids. The game's
-// thread.
-#define PREBURST_GX_IDENTITY {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}
-static f32 texture_matrices[10][3][4] = {
-    PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY,
-    PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY, PREBURST_GX_IDENTITY};
-#undef PREBURST_GX_IDENTITY
-static uint64_t texture_matrices_ignored;
-
-const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4] {
-    if (ignored != NULL)
-        *ignored = texture_matrices_ignored;
-    return (const float (*)[3][4])texture_matrices;
-}
-
-void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]) {
-    if (index >= 10)
-        return;
-    for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 4; ++c)
-            texture_matrices[index][r][c] = matrix[r][c];
-}
 
 void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
     PREBURST_GX_STUB();
@@ -79,17 +50,6 @@ void preburst_gx_frame_end(void) { preburst_gx_census_frame_end(); }
 
 // --- Drawing, loading and state that nothing reads back ----------------------------------------------------------
 
-// A draw counts, for the scene's view (preburst_gx_draws).
-void GXBegin(GXPrimitive type, GXVtxFmt vtxfmt, u16 nverts) {
-    (void)type, (void)vtxfmt, (void)nverts;
-    PREBURST_GX_STUB();
-    (void)__atomic_fetch_add(&draws, 1, __ATOMIC_RELAXED);
-}
-void GXCallDisplayList(void* list, u32 nbytes) {
-    (void)list, (void)nbytes;
-    PREBURST_GX_STUB();
-    (void)__atomic_fetch_add(&draws, 1, __ATOMIC_RELAXED);
-}
 void GXClearVtxDesc(void) { PREBURST_GX_STUB(); }
 void GXCopyTex(void* dest, GXBool clear) {
     (void)dest, (void)clear;
@@ -123,18 +83,6 @@ void GXLoadNrmMtxImm(f32 mtx[3][4], u32 id) {
 void GXLoadPosMtxImm(f32 mtx[3][4], u32 id) {
     PREBURST_GX_STUB();
     preburst_gx_census_position((const float (*)[4])mtx, id, PREBURST_GX_CALLER);
-}
-// Kept for the Ginja draws (preburst_gx_texture_matrices), not a stub.
-void GXLoadTexMtxImm(f32 mtx[][4], u32 id, GXTexMtxType type) {
-    if (id < GX_TEXMTX0 || id > GX_TEXMTX9 || (id - GX_TEXMTX0) % 3 != 0) {
-        texture_matrices_ignored++;
-        return;
-    }
-    f32(*kept)[4] = texture_matrices[(id - GX_TEXMTX0) / 3];
-    const int rows = type == GX_MTX2x4 ? 2 : 3;
-    for (int r = 0; r < rows; ++r)
-        for (int c = 0; c < 4; ++c)
-            kept[r][c] = mtx[r][c];
 }
 void GXLoadTexObj(GXTexObj* obj, GXTexMapID id) {
     (void)obj, (void)id;

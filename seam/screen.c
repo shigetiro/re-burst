@@ -208,6 +208,13 @@ void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, in
     tev.generation++;
 }
 
+void preburst_draw_texgen_count(int32_t texgens) {
+    if (texgens < 0 || texgens > 8 || tev.texgen_count == (uint8_t)texgens)
+        return;
+    tev.texgen_count = (uint8_t)texgens;
+    tev.generation++;
+}
+
 void preburst_draw_indirect_stages(int32_t count) {
     if (count >= 0 && count <= 4 && tev.indirect_count != (uint8_t)count) {
         tev.indirect_count = (uint8_t)count;
@@ -261,6 +268,45 @@ void preburst_draw_indirect_matrix(int32_t matrix, const float m[2][3], int32_t 
     tev.generation++;
 }
 
+// The texture matrices 0 to 9 the game loaded (preburst_draw_texture_matrix), each the identity until loaded, and the
+// loads of other ids.
+#define PREBURST_IDENTITY {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}
+static float texture_matrices[10][3][4] = {PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY,
+                                           PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY,
+                                           PREBURST_IDENTITY, PREBURST_IDENTITY};
+#undef PREBURST_IDENTITY
+static uint64_t texture_matrices_ignored;
+
+void preburst_draw_texture_matrix(int32_t id, const float (*matrix)[4], int32_t type) {
+    if (id < 30 || id > 57 || (id - 30) % 3 != 0) { // GX_TEXMTX0 to GX_TEXMTX9, 30 + 3k
+        texture_matrices_ignored++;
+        return;
+    }
+    float (*kept)[4] = texture_matrices[(id - 30) / 3];
+    const int rows = type == 1 ? 2 : 3; // GX_MTX2x4 loads two rows
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < 4; ++c)
+            kept[r][c] = matrix[r][c];
+}
+
+const float (*preburst_draw_texture_matrices(uint64_t* ignored))[3][4] {
+    if (ignored != NULL)
+        *ignored = texture_matrices_ignored;
+    return (const float (*)[3][4])texture_matrices;
+}
+
+// The game's 3D draws the seams leave undrawn (preburst_draw_left), relaxed.
+static uint64_t undrawn;
+
+void preburst_draw_left(void) {
+    static int said;
+    (void)__atomic_fetch_add(&undrawn, 1, __ATOMIC_RELAXED);
+    if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+        SL_WARN("preburst.screen", "a chunk strip on the game's path is left undrawn: no seam draws it yet");
+}
+
+uint64_t preburst_draws_left(void) { return __atomic_load_n(&undrawn, __ATOMIC_RELAXED); }
+
 // Whether the next draw reads TEV past the state's one stage: a second stage, or the first's use of an indirect stage.
 static int tev_past_one(void) { return tev.stage_count > 1 || (tev.indirect_count > 0 && (tev.uses_set & 1u) != 0); }
 
@@ -298,7 +344,7 @@ static void world_tev(sl_ninja_screen_tev* out, sl_ninja_ginja_stage stages[16],
             uses[n++] = tev.uses[s];
     out->stage_indirects = n ? uses : NULL;
     out->stage_indirect_count = n;
-    out->texture_matrices = (const sl_mat34*)preburst_gx_texture_matrices(NULL);
+    out->texture_matrices = (const sl_mat34*)preburst_draw_texture_matrices(NULL);
     out->texture_matrix_count = 10;
     memcpy(out->indirect_matrices, tev.matrices, sizeof tev.matrices);
     memcpy(out->indirect_scale_exp, tev.exps, sizeof tev.exps);

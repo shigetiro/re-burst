@@ -75,22 +75,9 @@ void preburst_system_init(void);
 
 // --- GX's state (seam/gx_stubs.c) ---------------------------------------------------------------------------------
 
-// The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
-// that no seam draws on the kits yet (the chunk and Ginja draws left on the game's path, preburst_chunk_counts), and
-// the few 2D draws no override has moved to the screen's seam yet. The scene's view (seam/view.c) opens a core view
-// when it finds this count grown. Any thread.
-uint64_t preburst_gx_draws(void);
 // The calls since the start of GX's functions that do nothing, those that draw among them: what still reaches GX. The
 // chunk draws' seam counts the calls made inside each bound draw (preburst_chunk_counts.gx_calls). Any thread.
 uint64_t preburst_gx_calls(void);
-// GX's texture matrices 0 to 9 as the game last loaded them with GXLoadTexMtxImm, matrix k from GX_TEXMTX0 + 3k, each
-// the identity until loaded, a 2x4 load keeping row 2; the loads of other ids, which no texture generator of a draw on
-// the kits names, are counted into *ignored when it is not NULL. The Ginja draws read them (seam/chunk.cpp). The
-// game's thread, as the next.
-const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
-// Sets texture matrix index, 0 to 9, as a load of it would: the Ginja draws leave matrix 4 as Ginja's last
-// environment load leaves it.
-void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
 
 // The frame ends (seam/frame.c): the census's frame ends (preburst_gx_census_frame_end). The game's thread.
 void preburst_gx_frame_end(void);
@@ -308,6 +295,23 @@ void preburst_draw_tev_counts(int32_t stages, int32_t texgens);
 void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode);
 // GXSetTexCoordGen's coordinates, function, source and matrix, with no normalizing and GX_PTIDENTITY.
 void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix);
+// GXSetNumTexGens' count alone, 0 to 8, which the screen's setups set (clear_tex_gens, setup_tex_gen): the texture
+// coordinates the console makes for each vertex. A generator past it is not read.
+void preburst_draw_texgen_count(int32_t texgens);
+// GXLoadTexMtxImm's: the game's matrix loaded to texture matrix id, GX_TEXMTX0 to GX_TEXMTX9 (30 + 3k), of type
+// GX_MTX3x4 (0) or GX_MTX2x4 (1), which loads two rows and keeps row 2. A load of another id is counted as ignored:
+// no texture generator of a draw on the kits names one.
+void preburst_draw_texture_matrix(int32_t id, const float (*matrix)[4], int32_t type);
+// The texture matrices 0 to 9 the game last loaded, matrix k from id 30 + 3k, each the identity until loaded; the
+// loads of other ids are counted into *ignored when it is not NULL. The screen's 3D strips and the Ginja draws
+// (seam/chunk.cpp) read them.
+const float (*preburst_draw_texture_matrices(uint64_t* ignored))[3][4];
+// A 3D draw of the game's that no seam draws: the strips of a chunk model the chunk draws' seam leaves to the game's
+// lines (preburst_chunk_leaf), each counted, the first logged once. The scene's view (seam/view.c) opens a core view
+// when it finds the count grown, as for any draw, and the lights' seam counts the draws by it. Any thread.
+void preburst_draw_left(void);
+// The draws preburst_draw_left counted since the start. Any thread.
+uint64_t preburst_draws_left(void);
 // GXSetNumIndStages' count, 0 until set.
 void preburst_draw_indirect_stages(int32_t count);
 // GXSetIndTexOrder's indirect stage, coordinates and map, with GXSetIndTexCoordScale's scales.
@@ -579,19 +583,19 @@ void preburst_strip_get_counts(preburst_strip_counts* out);
 
 // The game's 3D as views of its own, in the frame before the 2D drawn after it (step 17a). The view's state is the
 // draws' projection, viewport, scissor and scissor offset (preburst_draw_*), the camera and the split screen's tile. At
-// the first 3D draw after the state changed (preburst_gx_draws), the frame takes a view of it: the camera's view; GX's
-// projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor offset taken off, so the
-// view's rectangle carries a tile and core is handed no offset; anchored by sl_view_default_anchor for the whole
-// screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen widens (Hor+) and which shows as
-// SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile, and for a perspective view of the frame's
-// size whose scissor holds it while the in-game menu has moved it to its side (preburst_windows_scene_moved), its
-// projection moved with the backdrop's edges; a view drawn while a window's or the radar's rectangle is marked
-// (preburst_draw_anchor_window) tied to it (sl_view_tie_to_rect), one of the game's 2D at the rectangle's anchor. A
-// change with no 3D draw after it makes no view. Each view's id is its kind's count in the frame (sl_view_ids): the
-// clear, the scene and each tile are kinds of their own, and the views tied to the game's 2D are counted apart from the
-// screen's and the scene's, so a tied view's anchor never shifts a scene view's id. A frame begun in another phase of
-// the main loop than the last (preburst_phase_current) is a cut: nothing in it blends (sl_frame_snap_all), and core's
-// SL_SNAP_AUTO_CUT finds the cuts within a phase.
+// the first 3D draw after the state changed (preburst_view_draw, preburst_draws_left), the frame takes a view of it:
+// the camera's view; GX's projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor
+// offset taken off, so the view's rectangle carries a tile and core is handed no offset; anchored by
+// sl_view_default_anchor for the whole screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen
+// widens (Hor+) and which shows as SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile, and for a
+// perspective view of the frame's size whose scissor holds it while the in-game menu has moved it to its side
+// (preburst_windows_scene_moved), its projection moved with the backdrop's edges; a view drawn while a window's or the
+// radar's rectangle is marked (preburst_draw_anchor_window) tied to it (sl_view_tie_to_rect), one of the game's 2D at
+// the rectangle's anchor. A change with no 3D draw after it makes no view. Each view's id is its kind's count in the
+// frame (sl_view_ids): the clear, the scene and each tile are kinds of their own, and the views tied to the game's 2D
+// are counted apart from the screen's and the scene's, so a tied view's anchor never shifts a scene view's id. A frame
+// begun in another phase of the main loop than the last (preburst_phase_current) is a cut: nothing in it blends
+// (sl_frame_snap_all), and core's SL_SNAP_AUTO_CUT finds the cuts within a phase.
 
 // The camera's view the game made in set_camera_look_at, C_MTXLookAt's: world to view, GX's Mtx. The game's thread.
 void preburst_view_camera(const float view[3][4]);

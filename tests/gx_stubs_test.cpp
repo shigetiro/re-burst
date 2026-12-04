@@ -1,8 +1,7 @@
 // pre:burst's GX stubs, through the decompilation's own GX headers as the game's units include them: the copy clear
-// handed to the video seam; the draws counted for the scene's view; a stub that logs once; and the census of GX's
-// state stubs' calls. The SDK's render modes, overscan, texture sizes and GXInit's resets
-// are the video seam's (seam/video.c, tests/game_frame.cpp), and the lights, the channels' colors and the fog
-// seam/lights.c's (tests/game_lights.cpp).
+// handed to the video seam; a stub that logs once; and the census of GX's state stubs' calls. The SDK's render modes,
+// overscan, texture sizes and GXInit's resets are the video seam's (seam/video.c, tests/game_frame.cpp), and the
+// lights, the channels' colors and the fog seam/lights.c's (tests/game_lights.cpp).
 #include <dolphin/gx.h>
 
 #include <sonar/log.h>
@@ -90,17 +89,6 @@ void copy_clear_handed() {
     equal("the copy clear's depth", (unsigned long)copy_clear.depth, 0x1234567ul);
 }
 
-// GXBegin and GXCallDisplayList each count one draw, and a state call none.
-void draws_counted() {
-    const uint64_t before = preburst_gx_draws();
-    GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
-    GXEnd();
-    static u8 list[32];
-    GXCallDisplayList(list, sizeof list);
-    GXSetCullMode(GX_CULL_BACK);
-    equal("the draws counted", (unsigned long)(preburst_gx_draws() - before), 2ul);
-}
-
 // The census of GX's state (seam/gx_census.c): a stub's call of another value than the draws' state holds is a change,
 // and a leak when a draw on the seams reads its family before the family is set again, once a call; a call of the held
 // value, or a setter of the draws' state (a NULL caller) after it, leaves no leak; a read of other families leaves it
@@ -174,7 +162,6 @@ void census_counted() {
 int main() {
     logs_once();
     copy_clear_handed();
-    draws_counted();
     census_counted();
     if (failures == 0)
         std::printf("preburst_gx_stubs: passed\n");

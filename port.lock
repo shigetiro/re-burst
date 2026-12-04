@@ -1953,6 +1953,19 @@
       "unit": "psov3/ModelDrawContext"
     },
     {
+      "address": ".text:0x803DBE1C",
+      "begin": 11310,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 17670,
+      "file": "override/apply_ginja_material_params.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "apply_ginja_material_params",
+      "text_sha256": "159bb5fdef576e2d5ba0f73a21a7919ec477c9967234d0f2c603b98c9d97a0f5",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
       "address": ".text:0x800F9BAC",
       "begin": 19379,
       "blob": "2af12af3092df70f5e48fb2cdf841916c4cd7413",
@@ -2135,6 +2148,19 @@
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
+      "address": ".text:0x803E2640",
+      "begin": 4148,
+      "blob": "58523b40ea23704df1937c93644889adceec89d6",
+      "end": 4197,
+      "file": "override/clear_tex_gens.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ScreenPrimitiveDraw.c",
+      "symbol": "clear_tex_gens",
+      "text_sha256": "20100ef14839c1c44d0206b8aeeb23667417ac4b73952174c8b13bcfe2c72b51",
+      "unit": "psov3/ScreenPrimitiveDraw"
+    },
+    {
       "address": ".text:0x803D7FE0",
       "begin": 12532,
       "blob": "00b2674beb06fa098921f55c1fea0277634f7898",
@@ -2278,6 +2304,19 @@
       "unit": "psov3/pso/effect/TEffIndirectCtrl"
     },
     {
+      "address": ".text:0x803E3F2C",
+      "begin": 19762,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 23823,
+      "file": "override/dispatch_chunk_polygon_list.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "dispatch_chunk_polygon_list",
+      "text_sha256": "f88517a1b0f7dc6e18380177e75ca3728041db22fd7e23eb6371d65853f20d17",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
       "address": ".text:0x803BF500",
       "begin": 9709,
       "blob": "4c4340d90bb07c6f8fcd099d079622446cf36843",
@@ -2302,6 +2341,19 @@
       "symbol": "do_src2",
       "text_sha256": "b01c7ac2605e7eb169205866c16560bb40f35a392e78f4d0f09ca75956c348b2",
       "unit": "psov3/runtime/Chorus/chorus_fx"
+    },
+    {
+      "address": ".text:0x803E549C",
+      "begin": 9956,
+      "blob": "1b82c68718a304f48b5838f25601bbcca9f76bf9",
+      "end": 11744,
+      "file": "override/draw_chunk_color_tex_strips.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ShapeMotionDraw.c",
+      "symbol": "draw_chunk_color_tex_strips",
+      "text_sha256": "3c3b6ce38388a16b6cb641700ff45f5263213e5e28366de6595b0cef57e44383",
+      "unit": "psov3/ShapeMotionDraw"
     },
     {
       "address": ".text:0x803E4684",
@@ -2340,6 +2392,19 @@
       "source": "middleware/ginja/src/ChunkModelDraw.c",
       "symbol": "draw_chunk_object",
       "text_sha256": "2f2f1f8d6efead5f0ca0619984fff5c08336a74dd10254b84d5e68d7800be5f0",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E352C",
+      "begin": 9909,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 11389,
+      "file": "override/draw_chunk_textured_strips.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "draw_chunk_textured_strips",
+      "text_sha256": "809d3967bc8b68e0dcaee4c87938920df7b6ab22477b854cbd56ca2818fe30bb",
       "unit": "psov3/ChunkModelDraw"
     },
     {
@@ -2564,6 +2629,19 @@
       "unit": "psov3/ProjectedStripDraw"
     },
     {
+      "address": ".text:0x803DB3C4",
+      "begin": 2073,
+      "blob": "d03830a3914bc19040bf794d6e0ed79a0ab54943",
+      "end": 2434,
+      "file": "override/draw_queued_models.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaModelQueue.c",
+      "symbol": "draw_queued_models",
+      "text_sha256": "2b17981f0a2d5a952fa2b5c07ef1f89e98e2575fc05e8463e1765ccfd957806d",
+      "unit": "psov3/GinjaModelQueue"
+    },
+    {
       "address": ".text:0x803DF00C",
       "begin": 1569,
       "blob": "ff8b51f7035fb912d67d634d6528c4aa686d9c99",
@@ -2642,6 +2720,32 @@
       "unit": "psov3/pso/ui/window/SmallFontText"
     },
     {
+      "address": ".text:0x803E36C4",
+      "begin": 11391,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 12076,
+      "file": "override/draw_strip_list_pos_nrm.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "draw_strip_list_pos_nrm",
+      "text_sha256": "2c3db85b64cc4d9d60ebe724a1484fee10fc618783592a382a3dcf4c29a2d343",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E46FC",
+      "begin": 28318,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 29001,
+      "file": "override/draw_strip_pos_normal.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "draw_strip_pos_normal",
+      "text_sha256": "613707680369401c96592f572adc421a7dd58c0e56e47f403b37b0b237734c0e",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
       "address": ".text:0x803DEECC",
       "begin": 867,
       "blob": "ff8b51f7035fb912d67d634d6528c4aa686d9c99",
@@ -2679,6 +2783,19 @@
       "symbol": "draw_tri_fan_3d__FP13NJS_POINT3COLlUl",
       "text_sha256": "e67a1eab3b3aa5be03d65ed8640bbfefad3b1c0e93c04865fc5a5170c2f78048",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x803E47E0",
+      "begin": 29045,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 30288,
+      "file": "override/draw_triangle_strips.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "draw_triangle_strips",
+      "text_sha256": "d3bae6f7dae05360974a5039046e274b876f26d00f438559136b4cb9f29385ad",
+      "unit": "psov3/ChunkModelDraw"
     },
     {
       "address": ".text:0x803DF5E4",
@@ -2848,6 +2965,32 @@
       "symbol": "get_texture_buffer_size",
       "text_sha256": "e2fc0066bcd735522ea22218a52d9393a68327a4f033165b98ca433051eb0321",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x803DBDE8",
+      "begin": 11151,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 11257,
+      "file": "override/ginja_set_alpha_compare.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "ginja_set_alpha_compare",
+      "text_sha256": "428cfed5b677b40e1b3c39d14e291377501bb3482e81c1ea413b1ba88d8273a6",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DBBA8",
+      "begin": 9097,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 9356,
+      "file": "override/ginja_set_vertex_format.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "ginja_set_vertex_format",
+      "text_sha256": "e8476f66fe6dbd2508e254cd422fc336e773bfb1fc3714bcfcdf64481369a4b8",
+      "unit": "psov3/GinjaMaterial"
     },
     {
       "address": ".text:0x803DB05C",
@@ -3043,6 +3186,32 @@
       "symbol": "load_creation_shape_rel__FP12TCMCharacter",
       "text_sha256": "f7ea758f3cb650b78dc2b8cf9099de2fe0b74897b64d743c8dcf9394b10a9fe0",
       "unit": "psov3/pso/ui/charcreate/TCMCharacter"
+    },
+    {
+      "address": ".text:0x803E1D1C",
+      "begin": 2946,
+      "blob": "2fe36b731beafdbc858d4ea9d9dd0417bf275a67",
+      "end": 3058,
+      "file": "override/load_current_pos_matrix.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaDrawUtil.c",
+      "symbol": "load_current_pos_matrix",
+      "text_sha256": "6a503427b6a6d58341667a6c310a2d74c6d3f92f2d813e754aa146e1a7081382",
+      "unit": "psov3/GinjaDrawUtil"
+    },
+    {
+      "address": ".text:0x803E1D54",
+      "begin": 3108,
+      "blob": "2fe36b731beafdbc858d4ea9d9dd0417bf275a67",
+      "end": 3228,
+      "file": "override/load_current_tex_matrix.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaDrawUtil.c",
+      "symbol": "load_current_tex_matrix",
+      "text_sha256": "25c83d308369fda4a24ecdb5e8eac1ea64b3322a9fb1f5f7cf90f01edadebffc",
+      "unit": "psov3/GinjaDrawUtil"
     },
     {
       "address": ".text:0x8020A768",
@@ -3877,6 +4046,32 @@
       "unit": "psov3/GinjaView"
     },
     {
+      "address": ".text:0x803E3B38",
+      "begin": 15199,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 15309,
+      "file": "override/set_chunk_alpha_compare_ref.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "set_chunk_alpha_compare_ref",
+      "text_sha256": "ba9263ad201ecdf5e8082a4e051cf121a0bd9ce6c9ad0a9d5fd703182b7ba1c7",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E3B6C",
+      "begin": 15311,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 19719,
+      "file": "override/set_chunk_blend_depth_mode.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "set_chunk_blend_depth_mode",
+      "text_sha256": "1b1e8d93d735bc8032dd599ba9ef7aa05266e4eed95882d6b6e556cf00f1ad35",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
       "address": ".text:0x801E2F44",
       "begin": 399,
       "blob": "6d25eb35684fac7a9dad087c3a8897e5ee6dad08",
@@ -3981,6 +4176,45 @@
       "unit": "psov3/pso/boss/derolle/DisplayCopyFilter"
     },
     {
+      "address": ".text:0x803DB734",
+      "begin": 4120,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 6818,
+      "file": "override/set_ginja_channel_counts.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_channel_counts",
+      "text_sha256": "1c08d12df22c1ecf203344435e882a5ca2565cb49e8fee06bd856721f9cf63ae",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DB628",
+      "begin": 3155,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 4080,
+      "file": "override/set_ginja_channel_ctrl.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_channel_ctrl",
+      "text_sha256": "03bf23c67a2ba2fde6608e9a7145289f3d7d4cc92559ba5856500103a1ad6587",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DB59C",
+      "begin": 2730,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 3153,
+      "file": "override/set_ginja_indexed_vtx_desc.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_indexed_vtx_desc",
+      "text_sha256": "4819e537f53ce6287af6d6c4fe51f9cc76f2a363c54ed2296bc98e5fbec2d4f7",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
       "address": ".text:0x803DB9A0",
       "begin": 6889,
       "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
@@ -4005,6 +4239,45 @@
       "symbol": "set_ginja_model_texture_slot__FP10GinjaModelUl",
       "text_sha256": "893006fbfdef6868170ea20b6239e2f6b6a3b1cbf64f4661f3e0cf7a2b191da7",
       "unit": "psov3/pso/object/door/GinjaTextureSlots"
+    },
+    {
+      "address": ".text:0x803DBC74",
+      "begin": 9656,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 10403,
+      "file": "override/set_ginja_tev_order.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_tev_order",
+      "text_sha256": "772c6ecf66e82fb14cf5f00e615d057ad527018bfb7542af340101b2f5189e47",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DBD48",
+      "begin": 10405,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 11092,
+      "file": "override/set_ginja_texcoord_gen.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_texcoord_gen",
+      "text_sha256": "6573c602c77d384b9806da8c58dc76adf01331bb285757b9ad3524bf8ec50a8e",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
+      "address": ".text:0x803DC3BC",
+      "begin": 17683,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 17893,
+      "file": "override/set_ginja_vertex_arrays.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_vertex_arrays",
+      "text_sha256": "beaeaf648df427045188e78db9aa2490818d2aa1371505d813dbb8056a06febf",
+      "unit": "psov3/GinjaMaterial"
     },
     {
       "address": ".text:0x803DF394",
@@ -4098,6 +4371,19 @@
       "unit": "psov3/ShapeMotionDraw"
     },
     {
+      "address": ".text:0x803E3A6C",
+      "begin": 14460,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 15197,
+      "file": "override/set_strip_lighting_chan_ctrl.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "set_strip_lighting_chan_ctrl",
+      "text_sha256": "8241cd6c3fe8538a7ea65c0b064c69d0fd089dbc98ab6b9eb25c0501d4772db0",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
       "address": ".text:0x803E2528",
       "begin": 3227,
       "blob": "58523b40ea23704df1937c93644889adceec89d6",
@@ -4189,6 +4475,45 @@
       "unit": "psov3/pso/render/CameraCapture"
     },
     {
+      "address": ".text:0x803E39EC",
+      "begin": 14073,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 14458,
+      "file": "override/setup_chunk_tev_stages.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "setup_chunk_tev_stages",
+      "text_sha256": "9cf281ac9c1bd85ddf185cec8eba778c027f26ba6909a31d5703aa9e7d5ca8a0",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E2468",
+      "begin": 2780,
+      "blob": "58523b40ea23704df1937c93644889adceec89d6",
+      "end": 3088,
+      "file": "override/setup_color_channels.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ScreenPrimitiveDraw.c",
+      "symbol": "setup_color_channels",
+      "text_sha256": "f6183af72a8a90434d722f1de135c85ff359ab148ebd917dd41eac205483898d",
+      "unit": "psov3/ScreenPrimitiveDraw"
+    },
+    {
+      "address": ".text:0x803E2350",
+      "begin": 1915,
+      "blob": "58523b40ea23704df1937c93644889adceec89d6",
+      "end": 2270,
+      "file": "override/setup_color_vertex_format.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ScreenPrimitiveDraw.c",
+      "symbol": "setup_color_vertex_format",
+      "text_sha256": "e80ba8e37a13bfb7a3338c2c19b6cbebeccacbaf9b0b3780c865087abd0c0da6",
+      "unit": "psov3/ScreenPrimitiveDraw"
+    },
+    {
       "address": ".text:0x802A85F0",
       "begin": 11991,
       "blob": "f750b8633c5b11888ebe4af425941d14adb815bd",
@@ -4252,6 +4577,45 @@
       "symbol": "setup_projection_texture__FP3VecP6Angle3Ul",
       "text_sha256": "2b620e535bfea5bb8354a4fb554ca595e5c3168a40a8f30436e93f954b9c2c79",
       "unit": "psov3/pso/render/reflection"
+    },
+    {
+      "address": ".text:0x803E39A0",
+      "begin": 13867,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 14071,
+      "file": "override/setup_tev_passclr.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "setup_tev_passclr",
+      "text_sha256": "34b60fa88d7edd2475f4a728fa6f723d72f845b97aad73649f2234b26b827d7d",
+      "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x803E2664",
+      "begin": 4199,
+      "blob": "58523b40ea23704df1937c93644889adceec89d6",
+      "end": 4352,
+      "file": "override/setup_tex_gen.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ScreenPrimitiveDraw.c",
+      "symbol": "setup_tex_gen",
+      "text_sha256": "05451facbeef3d38e5b90015db41dbb67a1e6a2158f4d35d0031d44ce987108b",
+      "unit": "psov3/ScreenPrimitiveDraw"
+    },
+    {
+      "address": ".text:0x803E23C8",
+      "begin": 2272,
+      "blob": "58523b40ea23704df1937c93644889adceec89d6",
+      "end": 2741,
+      "file": "override/setup_textured_vertex_format.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ScreenPrimitiveDraw.c",
+      "symbol": "setup_textured_vertex_format",
+      "text_sha256": "9d97b00bd7f7171ad103b9166230c7045f02a5c29996a21a9cbb1a3703818f2d",
+      "unit": "psov3/ScreenPrimitiveDraw"
     },
     {
       "address": ".text:0x803D64C0",

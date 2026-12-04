@@ -664,8 +664,8 @@ int preburst_check_ginja_queue_one_call() {
 
 // Texture matrix 4: with model_render_flags & 0x100000 each node's normal is drawn through its own environment matrix
 // (Trans(0.5, 0.5, 1) Scale(-0.5, -0.5, 0) of its matrix's inverse transpose), and GX's matrix 4 is left the last
-// node's, as queue_model_draw_matrix leaves it; without it, through the matrix 4 the game loaded, as GXLoadTexMtxImm
-// loaded it.
+// node's, as queue_model_draw_matrix leaves it; without it, through the matrix 4 the game loaded, as its load hands it
+// to the draws' seam (preburst_draw_texture_matrix).
 int preburst_check_ginja_texture_matrix4() {
     if (!start(true))
         return 1;
@@ -685,7 +685,7 @@ int preburst_check_ginja_texture_matrix4() {
         CHECK(D(ginja_sections) == 2);
         CHECK(D(ginja_missing_textures) == 0);
         CHECK(D(ginja_gx_calls) == 0);
-        const float (*kept)[3][4] = preburst_gx_texture_matrices(nullptr);
+        const float (*kept)[3][4] = preburst_draw_texture_matrices(nullptr);
         CHECK(rows_are(kept[4], {{-0.25f, 0, 0, 0.5f}, {0, -0.5f, 0, 0.5f}, {0, 0, 0, 1}}));
         CHECK(end_frame() == 2);
         sl_capture* c = sl_capture_take();
@@ -700,7 +700,7 @@ int preburst_check_ginja_texture_matrix4() {
         // The game's matrix 4: a translation of 0.25 along s, loaded as 2 x 4, which keeps row 2.
         model_render_flags = 0;
         float m[3][4] = {{1, 0, 0, 0.25f}, {0, 1, 0, 0}, {9, 9, 9, 9}};
-        GXLoadTexMtxImm(m, GX_TEXMTX4, GX_MTX2x4);
+        preburst_draw_texture_matrix(GX_TEXMTX4, m, GX_MTX2x4);
         before = counts();
         draw_ginja_object(t.root());
         after = counts();
@@ -725,7 +725,7 @@ int preburst_check_ginja_texture_matrix4() {
 
 // GX's TEV the game set on the TEV seams, as the receivers and the refractions set it: under the render flag 0x80000
 // with the post counts at 1 and 1, each record draws one stage and one generator more, the stage DECAL of map 1's
-// texture by coordinates 1 and the generator the positions through texture matrix 0, as GXLoadTexMtxImm loaded it; with
+// texture by coordinates 1 and the generator the positions through texture matrix 0, as the game's load set it; with
 // no stage set, the records alone, counted so; with the counts at 0 again, as apply_single_screen_state sets them, the
 // records alone, not counted. With an indirect stage and stage 1's use of it, as setup_indirect_tev_ordinary sets them,
 // the added stage's coordinates are offset by its lookup of map 5, until GXSetTevDirect's.
@@ -745,7 +745,7 @@ int preburst_check_ginja_post_stages() {
         PSMTXIdentity(*current_matrix);
         preburst_draw_texture(1, shadow, 4, 4, GX_TF_IA4, GX_CLAMP, GX_CLAMP, 0, -1);
         float m[3][4] = {{1, 0, 0, 0.5f}, {0, 1, 0, 0.25f}, {0, 0, 0, 1}};
-        GXLoadTexMtxImm(m, GX_TEXMTX0, GX_MTX3x4);
+        preburst_draw_texture_matrix(GX_TEXMTX0, m, GX_MTX3x4);
         model_render_flags = 0x80000;
         set_ginja_post_tev_stage_count(1);
         set_ginja_post_texgen_count(1);

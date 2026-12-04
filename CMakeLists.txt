@@ -825,7 +825,7 @@ target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl s
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # GX's stubs through the decompilation's GX headers: the render mode a unit still reads, the copy clear handed to the
-# video seam, the draws counted, a stub that logs once and the census of GX's state.
+# video seam, a stub that logs once and the census of GX's state.
 add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
 preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)

@@ -64,7 +64,7 @@ MISSES = [
     ("preburst", "stale"),
     ("preburst", "unbound"),
     ("preburst_view", "refused"),
-    ("preburst_view", "gx_draws"),
+    ("preburst_view", "undrawn"),
     ("preburst_strip", "dropped"),
     ("preburst_strip", "refused"),
     ("preburst_strip", "untextured"),

@@ -560,7 +560,7 @@ extern "C" void preburst_chunk_get_counts(preburst_chunk_counts* out) {
     if (out == nullptr)
         return;
     *out = counts;
-    (void)preburst_gx_texture_matrices(&out->ginja_texture_matrix_ignored);
+    (void)preburst_draw_texture_matrices(&out->ginja_texture_matrix_ignored);
 }
 
 extern "C" void preburst_chunk_print(void) {
@@ -581,7 +581,7 @@ extern "C" void preburst_chunk_print(void) {
                 c.extra_stages, c.cpu_vertices, c.hidden_nodes, c.gx_calls, c.no_view, c.sizing, c.pose_saves,
                 c.pose_draws);
     uint64_t ignored = 0;
-    (void)preburst_gx_texture_matrices(&ignored);
+    (void)preburst_draw_texture_matrices(&ignored);
     std::printf(
         "preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64 " leaves %" PRIu64
         " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64 " value_draws %" PRIu64
@@ -879,7 +879,7 @@ void record_ginja(Open& o) {
         return;
     }
     sl_mat34 texture_matrices[10];
-    std::memcpy(texture_matrices, preburst_gx_texture_matrices(nullptr), sizeof texture_matrices);
+    std::memcpy(texture_matrices, preburst_draw_texture_matrices(nullptr), sizeof texture_matrices);
     // Texture matrix 4 is each node's own environment matrix in the draws that load it a node, which leave it as
     // their last node's.
     const bool node_environment = o.queued || o.kind == PREBURST_CHUNK_STATIC || o.kind == PREBURST_CHUNK_MODEL;
@@ -971,7 +971,7 @@ void record_ginja(Open& o) {
         frame_ids.push_back(desc.id);
         if (node_environment && (desc.flags & SL_NINJA_DRAW_ENVIRONMENT) != 0) {
             texture_matrices[4] = environment_of(o.matrices[seg.last]);
-            preburst_gx_set_texture_matrix(4, texture_matrices[4].m);
+            preburst_draw_texture_matrix(30 + 3 * 4, texture_matrices[4].m, 0); // GX_TEXMTX4, GX_MTX3x4
         }
     }
 }

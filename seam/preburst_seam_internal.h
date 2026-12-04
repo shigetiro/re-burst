@@ -75,7 +75,7 @@ typedef struct preburst_tev {
 const preburst_tev* preburst_draw_tev(void);
 
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
-// (preburst_gx_draws) and no scene view of the state is open; each of the draws' state setters for the projection,
+// (preburst_draws_left) and no scene view of the state is open; each of the draws' state setters for the projection,
 // viewport, scissor and scissor offset calls it before it changes the state. The game's thread.
 void preburst_view_sync(void);
 // A screen draw begins: the scene's view is synced, and the next 3D draw opens a view after the screen's. The game's

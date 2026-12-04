@@ -1,11 +1,11 @@
 // The scene's views (seam/view.c, step 17a) on the null sink, through the game's own camera seams where the test can
 // call them: set_split_viewport and set_fullscreen_viewport for the tiles and set_camera_look_at for the camera, and
-// the draws' seams for the projection, viewport and scissor, as the game's overrides call them. A 3D draw is a GXBegin,
-// which GX's stubs count until step 17d; a 2D draw is a triangle through the screen's seam. Each frame ends as the
-// game's copy ends it, and the present's resolved views are read back. Each check runs in a process of its own, as the
-// seams' state lives for the program: view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles,
-// view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids, view_hud_anchors and view_particles_unordered
-// (preburst_view_*).
+// the draws' seams for the projection, viewport and scissor, as the game's overrides call them. A 3D draw is one the
+// seams leave undrawn (preburst_draw_left), which the view counts as any; a 2D draw is a triangle through the screen's
+// seam. Each frame ends as the game's copy ends it, and the present's resolved views are read back. Each check runs in
+// a process of its own, as the seams' state lives for the program: view_clear_stretch, view_scene_before_2d,
+// view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty, view_shadow_map, view_pass_ids, view_hud_anchors and
+// view_particles_unordered (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "ginja/GinjaView.h"
@@ -90,10 +90,7 @@ void whole_screen() {
     preburst_draw_scissor_offset(0, 0);
 }
 
-void draw_3d() {
-    GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
-    GXEnd();
-}
+void draw_3d() { preburst_draw_left(); }
 
 // A small triangle in the frame's pixels, which the screen draws as the game's 2D.
 void draw_2d() {

@@ -3,9 +3,9 @@
 // so core's effects find the scene before the first 2D view and widescreen widens it (preburst_seam.h, The scene's
 // view). The state is the draws' (seam/screen.c), which the game's projection, viewport, scissor and scissor offset
 // seams set, with the camera (set_camera_look_at) and the split screen's tile (set_split_viewport) kept here. The 3D
-// draws that still reach GX's stubs count there (preburst_gx_draws); a view opens at the first sync that finds the
-// count grown, and every setter of the view's state syncs before it changes it, so the view holds the state the draws
-// were drawn in. A draw on the kits (seam/chunk.cpp, from step 17d) asks for the view it draws in by
+// draws no seam draws are counted (preburst_draws_left); a view opens at the first sync that finds the count grown,
+// and every setter of the view's state syncs before it changes it, so the view holds the state the draws were drawn
+// in. A draw on the kits (seam/chunk.cpp, from step 17d) asks for the view it draws in by
 // preburst_view_draw, which opens it as a GX draw's sync would.
 //
 // The views' ids come from core's counts by kind (sl_view_ids): each kind's views count from 0 in each frame, so a view
@@ -53,7 +53,7 @@ enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2 };
 static sl_view_ids *ids, *tied_ids;
 static sl_mat34 camera = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
 static uint32_t tile;   // 0 the whole screen, else the split screen's view + 1
-static uint64_t synced; // preburst_gx_draws at the last sync
+static uint64_t synced; // preburst_draws_left at the last sync
 static int open;        // the frame's last view is a scene view of `shown`'s state
 static sl_view_desc shown;
 static sl_view shown_view; // its handle
@@ -193,7 +193,7 @@ static int open_scene(void) {
 }
 
 void preburst_view_sync(void) {
-    const uint64_t draws = preburst_gx_draws();
+    const uint64_t draws = preburst_draws_left();
     if (draws == synced)
         return;
     synced = draws;
@@ -204,8 +204,8 @@ sl_view preburst_view_draw(const sl_mat34** view) {
     preburst_gx_census_read(
         PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_VIEWPORT) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_SCISSOR) |
         PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_OFFSET) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_PROJECTION));
-    // The GX draws since the last sync were drawn in the state the draws hold now, as no setter changed it since.
-    synced = preburst_gx_draws();
+    // The draws left since the last sync were drawn in the state the draws hold now, as no setter changed it since.
+    synced = preburst_draws_left();
     if (!open_scene())
         return (sl_view){0};
     *view = &shown.camera.view;

@@ -72,8 +72,8 @@ static struct {
     uint64_t drawn; // preburst_lights_record's calls
 } store = {.material = {0xFFFFFFFFu, 0xFFFFFFFFu}};
 
-// The draws that took the lights so far, for held and between: those still on GX's path and the kits'.
-static uint64_t drawn(void) { return preburst_gx_draws() + store.drawn; }
+// The draws that took the lights so far, for held and between: those left undrawn and the kits'.
+static uint64_t drawn(void) { return preburst_draws_left() + store.drawn; }
 
 static light_object light_read(const void* object) {
     light_object obj;
