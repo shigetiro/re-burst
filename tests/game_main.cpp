@@ -20,22 +20,22 @@
 // item_files, counter_files, table_files and word_files are given the player's disc folder; a scene the test builds,
 // scene_fixture (tests/game_scene.cpp, preburst_scene_fixture); the scene's views (tests/game_view.cpp):
 // view_clear_stretch, view_scene_before_2d, view_ids_stable, view_split_tiles, view_hor_plus, view_no_empty,
-// view_shadow_map, view_pass_ids, view_hud_anchors and view_particles_unordered (preburst_view_*); the chunk draws
-// (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw, chunk_ids_stable,
-// chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion, chunk_written_values,
-// chunk_material_writes, chunk_swap and chunk_code_tree (preburst_chunk_*);
+// view_shadow_map, view_capture_rect, view_pass_ids, view_hud_anchors, view_particles_unordered and view_project_sdk
+// (preburst_view_*);
+// the chunk draws (tests/game_chunk.cpp): chunk_one_call_per_tree, chunk_hidden_node, chunk_nested_draw,
+// chunk_ids_stable, chunk_object_owners, chunk_no_cpu_vertices, chunk_shape_blend, chunk_shape_motion,
+// chunk_written_values, chunk_material_writes, chunk_swap and chunk_code_tree (preburst_chunk_*);
 // the Ginja draws (tests/game_ginja.cpp): ginja_queue_one_call, ginja_texture_matrix4, ginja_post_stages,
 // ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view, ginja_written_values and ginja_swap
 // (preburst_ginja_*); the UV scrolls' values against the bytes the console's own scrolls write (tests/game_chunk.cpp
 // and tests/game_ginja.cpp): uv_scroll_offset_chunk, uv_scroll_offset_pair and uv_scroll_offset_ginja
 // (preburst_uv_scroll_offset); a texture wave's texels as the console writes them and their write reaching the draws
 // (tests/game_ginja.cpp): texture_wave_dirty (preburst_texture_wave_dirty); a shape motion's morph against the
-// console's own blend
-// (tests/game_chunk.cpp): shape_motion_morph (preburst_shape_motion_morph); the models' check of --check-models
-// (tests/game_ginja.cpp):
-// model_check (preburst_model_check); the lights and the fog the draws on the kits take
-// (tests/game_lights.cpp): light_world_space,
-// light_object_owners, light_spot_attn_kept and fog_from_scene (preburst_*); the game's 3D strips
+// console's own blend (tests/game_chunk.cpp): shape_motion_morph (preburst_shape_motion_morph); the models' check of
+// --check-models (tests/game_ginja.cpp): model_check (preburst_model_check); the lights and the fog the draws on the
+// kits take (tests/game_lights.cpp): light_world_space, light_object_owners, light_spot_attn_kept, light_kept,
+// light_counted, channel_colors, light_sdk, fog_from_scene, fog_kept and fog_sdk (preburst_*); the video and system
+// set-up against the SDK's (tests/game_frame.cpp): frame_sdk and system_init (preburst_*); the game's 3D strips
 // (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
 // (preburst_strip_*); and the draw distance's seam on the game's tests of the screen's edges (tests/game_distance.cpp):
 // distance_edges (preburst_distance_edges), and on the models' values a drawing run writes: distance_model_writes
@@ -76,9 +76,11 @@ int preburst_check_view_split_tiles();
 int preburst_check_view_hor_plus();
 int preburst_check_view_no_empty();
 int preburst_check_view_shadow_map();
+int preburst_check_view_capture_rect();
 int preburst_check_view_pass_ids();
 int preburst_check_view_hud_anchors();
 int preburst_check_view_particles_unordered();
+int preburst_check_view_project_sdk();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
 int preburst_check_chunk_nested_draw();
@@ -109,7 +111,15 @@ int preburst_check_ginja_swap();
 int preburst_check_light_world_space();
 int preburst_check_light_object_owners();
 int preburst_check_light_spot_attn_kept();
+int preburst_check_light_kept();
+int preburst_check_light_counted();
+int preburst_check_channel_colors();
+int preburst_check_light_sdk();
 int preburst_check_fog_from_scene();
+int preburst_check_fog_kept();
+int preburst_check_fog_sdk();
+int preburst_check_frame_sdk();
+int preburst_check_system_init();
 int preburst_check_strip_families();
 int preburst_check_strip_two_stages();
 int preburst_check_strip_swap();
@@ -163,9 +173,11 @@ int main(int argc, char** argv) {
         {"view_hor_plus", preburst_check_view_hor_plus},
         {"view_no_empty", preburst_check_view_no_empty},
         {"view_shadow_map", preburst_check_view_shadow_map},
+        {"view_capture_rect", preburst_check_view_capture_rect},
         {"view_pass_ids", preburst_check_view_pass_ids},
         {"view_hud_anchors", preburst_check_view_hud_anchors},
         {"view_particles_unordered", preburst_check_view_particles_unordered},
+        {"view_project_sdk", preburst_check_view_project_sdk},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},
         {"chunk_nested_draw", preburst_check_chunk_nested_draw},
@@ -196,7 +208,15 @@ int main(int argc, char** argv) {
         {"light_world_space", preburst_check_light_world_space},
         {"light_object_owners", preburst_check_light_object_owners},
         {"light_spot_attn_kept", preburst_check_light_spot_attn_kept},
+        {"light_kept", preburst_check_light_kept},
+        {"light_counted", preburst_check_light_counted},
+        {"channel_colors", preburst_check_channel_colors},
+        {"light_sdk", preburst_check_light_sdk},
         {"fog_from_scene", preburst_check_fog_from_scene},
+        {"fog_kept", preburst_check_fog_kept},
+        {"fog_sdk", preburst_check_fog_sdk},
+        {"frame_sdk", preburst_check_frame_sdk},
+        {"system_init", preburst_check_system_init},
         {"strip_families", preburst_check_strip_families},
         {"strip_two_stages", preburst_check_strip_two_stages},
         {"strip_swap", preburst_check_strip_swap},

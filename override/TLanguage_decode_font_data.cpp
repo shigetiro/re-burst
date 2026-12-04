@@ -1,7 +1,8 @@
-// sonar-override: psov3 .text:0x801A5694 portability
+// sonar-override: psov3 .text:0x801A5694 seam
 // Each palette entry read and written in the console's byte order, in which the palette stays for GX
-// (load_gvpl_palette.cpp), where the game's reads and writes of each as a value take the host's. Everything else is the
-// game's.
+// (load_gvpl_palette.cpp), where the game's reads and writes of each as a value take the host's, and the last line,
+// GXDrawDone, which waits for GX's FIFO to drain, gone: the port has no FIFO, and the palette's seam copies the entries
+// as it is called (init_and_load_tlut.cpp). Everything else is the game's.
 #include <sonar/endian.h>
 
 void TLanguage::decode_font_data(const char *filename, GvplPalette *palette, s32 tlut_name, s32 inverted_tlut_name) {
@@ -22,5 +23,4 @@ void TLanguage::decode_font_data(const char *filename, GvplPalette *palette, s32
     }
     DCStoreRange(palette->data, 0x40000);
     init_and_load_tlut(inverted_tlut_name, palette->format, palette->entry_count, palette->data);
-    GXDrawDone();
 }

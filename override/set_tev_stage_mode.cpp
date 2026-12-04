@@ -1,7 +1,10 @@
 // sonar-override: psov3 .text:0x803E256C seam
-// The textured stages: one, the texture times the vertex color (GX_MODULATE), recorded for the draws (seam/screen.c).
-// No caller passes another count (pso-15's census): the game's lines for them stay on GX's stubs, which log when
-// reached. The draws of a second stage set it on the TEV seams themselves (preburst_draw_tev_counts, step 17j).
+// The textured stages, set on the draws' seam (seam/screen.c). One: the texture of map 0 times the vertex color
+// (GX_MODULATE), as one stage (preburst_draw_textured). Another count is GXSetNumTevStages' alone
+// (preburst_draw_tev_counts, the generators' count kept); two set stage 0 as one does, and stage 1, the colour before
+// plus the second channel's rasterized colour (GX_TEV_ADD of GX_CC_RASC and GX_CC_CPREV), has no mode on the Ninja
+// kit's stages (sl_ninja_tev_mode) and is left unset, so it is not drawn. No caller passes another count than 1
+// (setup_textured_vertex_format); the draws of a second stage set it on the TEV seams themselves (step 17j).
 #include "preburst_seam.h"
 
 void set_tev_stage_mode(s32 count) {
@@ -10,14 +13,10 @@ void set_tev_stage_mode(s32 count) {
         preburst_draw_textured(GX_TRUE);
         return;
     }
-    GXSetNumTevStages(stages);
+    preburst_draw_tev_counts(stages, -1);
     switch (stages) {
     case 2:
-        GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
-        GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR1A1);
-        GXSetTevOp(GX_TEVSTAGE0, GX_MODULATE);
-        GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
-        GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_RASC, GX_CC_ONE, GX_CC_CPREV);
+        preburst_draw_tev_stage(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0, GX_MODULATE);
         return;
     }
 }

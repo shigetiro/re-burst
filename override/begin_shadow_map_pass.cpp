@@ -1,8 +1,7 @@
 // sonar-override: psov3 .text:0x80083D54 seam
 // The shadow pass's start: the game's lines, its viewport, scissor and light's frustum recorded for the draws
-// (seam/screen.c), the viewport and projection kept in GX's state as well, and the light's view handed to the shadow
-// pass's views (seam/view.c), so the casters draw into the shadow map's square in a view of their own. Nothing retires
-// it: it is the shadow pass's seam.
+// (seam/screen.c), and the light's view handed to the shadow pass's views (seam/view.c), so the casters draw into the
+// shadow map's square in a view of their own. Nothing retires it: it is the shadow pass's seam.
 #include "preburst_seam.h"
 
 void begin_shadow_map_pass() {
@@ -35,13 +34,11 @@ void begin_shadow_map_pass() {
         shadow_light_position.z = 0.0f;
     }
     push_matrix();
-    GXSetViewport(0.0f, 0.0f, 256.0f, 256.0f, 0.0f, 1.0f);
     preburst_draw_viewport(0.0f, 0.0f, 256.0f, 256.0f, 0.0f, 1.0f);
     preburst_draw_scissor(1, 1, 254, 254);
     top = 2.1f;
     left = -2.1f;
     C_MTXFrustum(proj, top, -top, left, -left, 500.0f, 20000.0f);
-    GXSetProjection(proj, GX_PERSPECTIVE);
     preburst_draw_projection(proj, GX_FALSE);
     set_light_ambient_color(1.0f, 1.0f, 1.0f);
     submit_light0(0, 0);

@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 36d0953ab914571b3e7574fbdb5b2983235db5d4
+    GIT_TAG 947a2aa4a2bafca522cdbb2478aecef9e9b97e64
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -97,10 +97,8 @@ target_link_libraries(preburst_msl PRIVATE sonar::legacy)
 
 # The units the port replaces whole (port.toml, [units] replace), from seam/: MSL's ctype tables and ansi_fp_abs. The
 # block of memory the console keeps from one program to the next, which the modem's driver gave, left out with the
-# network's stack. And GX's stubs, for the GX calls no override has moved to a seam yet (step 17 moves the rest),
-# keeping the copy clear the frame's seam reads and the viewport and projection their getters give back.
-add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp seam/gx_stubs.c
-            seam/gx_census.c)
+# network's stack.
+add_library(preburst_seam OBJECT seam/msl_ctype.c seam/msl_ansi_fp.c seam/launch_dol_context.cpp)
 preburst_port_includes(preburst_seam)
 target_link_libraries(preburst_seam PRIVATE sonar::legacy)
 # The store of compiled models (importer/model_store.cpp): its bytes and the package's entry of a unit's models, which
@@ -109,9 +107,11 @@ add_library(preburst_model_store STATIC importer/model_store.cpp)
 target_include_directories(preburst_model_store PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/importer")
 target_compile_features(preburst_model_store PUBLIC cxx_std_20)
 target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
-# The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its scene's views
-# in it, its screen's draws on the Ninja kit and the textures they read through formats/gx's texture cache, the lights
-# and the fog its draws on the kits take, turned from GX's stubs' to core's (seam/lights.c), the heap each block of the
+# The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its video and
+# system set-up (the SDK's render modes, overscan and texture sizes by the dolphin_sdk kit and formats/gx, the copy
+# clear and GXInit's reset of what the seams hold), its scene's views in it, its screen's draws on the Ninja kit and the
+# textures they read through formats/gx's texture cache, the game's lights and channels' colors as the SDK computes
+# them, and the lights and the fog its draws on the kits take, as core's (seam/lights.c), the heap each block of the
 # game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which
 # runs the game's main, records the phases it enters and boots again for another program, MusyX's sound groups,
 # converted through kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the
@@ -119,7 +119,7 @@ target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # bound to the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model
 # draws on the Ninja kit, of the models bound, and its 3D strips, its particles, trails, lines and fans. They call the
 # game's main and MusyX's runtime, so they link only with the game.
-add_library(preburst_boot OBJECT seam/frame.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
+add_library(preburst_boot OBJECT seam/frame.c seam/video.c seam/screen.c seam/view.c seam/texture.c seam/heap.c
             seam/new_delete.cpp seam/boot.cpp seam/musyx.c seam/set_rows.c seam/integrity.c seam/models.cpp
             seam/chunk.cpp
             seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c seam/distance.cpp)
@@ -636,6 +636,24 @@ endif()
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
          "${CMAKE_CURRENT_SOURCE_DIR}" libm --nm "${PREBURST_NM}"
          "$<TARGET_OBJECTS:preburst_msl>" COMMAND_EXPAND_LISTS)
+# No GX on the host: neither the program nor any object or library it links defines or uses a name of GX's, as every
+# GX call the game makes is a seam on the kits and nothing stands in for GX under its names (docs/architecture.md, No
+# GX). Read by the toolchain's nm, so a stub, a GX state store or an SDK header's FIFO linked back in fails it.
+add_test(NAME preburst_no_gx COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" symbols --none "^GX[A-Z]" --nm
+         "${PREBURST_NM}" "$<TARGET_FILE:preburst_port>" "$<TARGET_OBJECTS:preburst_game>"
+         "$<TARGET_OBJECTS:preburst_seam>" "$<TARGET_OBJECTS:preburst_boot>" "$<TARGET_OBJECTS:preburst_players>"
+         "$<TARGET_OBJECTS:preburst_msl>" "$<TARGET_FILE:preburst_model_store>" "$<TARGET_FILE:sonar_kit_dolphin_sdk>"
+         "$<TARGET_FILE:sonar_fmt_gx>" COMMAND_EXPAND_LISTS)
+# The seam audit (sonarlib's sl-seam-audit) over the units this build compiles, against the port's policy
+# (seam-policy.toml): every file that names GX is listed with why, none calls it, no entry is stale, and the line is the
+# test's (tests/seam_audit_test.cmake). No disc.
+add_custom_target(preburst_seam_audit_tool ALL DEPENDS sl-seam-audit)
+add_test(NAME preburst_seam_audit
+         COMMAND "${CMAKE_COMMAND}" "-DSL_SEAM_AUDIT=$<TARGET_FILE:sl-seam-audit>"
+                 "-DPOLICY=${CMAKE_CURRENT_SOURCE_DIR}/seam-policy.toml"
+                 "-DCOMMANDS=${CMAKE_BINARY_DIR}/compile_commands.json" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+                 "-DTREE=${CMAKE_CURRENT_BINARY_DIR}/sl_port/tree" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/seam_audit_test.cmake")
 # The whole game in one program (tests/game_main.cpp): it links, every name defined, and its static constructors run as
 # it starts; its functions whose results depend on the CPU's byte order give the console's (tests/game_byte_order.cpp);
 # those that format numbers through the host's C library give MSL's text (tests/game_formats.cpp); its expressions whose
@@ -696,10 +714,17 @@ add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL
 # preburst_model_check).
 # The lights and the fog the draws on the kits take (seam/lights.c), through the game's light and fog functions
 # (tests/game_lights.cpp, preburst_light_world_space, preburst_light_object_owners, preburst_light_spot_attn_kept and
-# preburst_fog_from_scene), each in a process of its own. The draw distance's seam (seam/distance.cpp) on the game's
-# tests of the screen's edges, an object beside the 4:3 screen drawn at 16:9 with the game's result kept
-# (tests/game_distance.cpp, preburst_distance_edges), and on the models' values its drawing runs write
-# (preburst_distance_model_writes).
+# preburst_fog_from_scene), the lights', channels' and fog's values worked by hand and counted (preburst_light_kept,
+# preburst_light_counted, preburst_channel_colors, preburst_fog_kept), and against the SDK's own GXLight.c and
+# GXPixel.c, the decomp's, compiled renamed as the oracles (tests/game_light_sdk.c, tests/game_fog_sdk.c,
+# preburst_light_sdk, preburst_fog_sdk), each in a process of its own. The video and system set-up (seam/video.c)
+# against the SDK's own GXFrameBuf.c and GXTexture.c, compiled the same way (tests/game_frame.cpp,
+# tests/game_frame_sdk.c, tests/game_texture_sdk.c, preburst_frame_sdk), and GXInit's reset (preburst_system_init).
+# The draws' projection of a point (seam/screen.c) against the SDK's own GXTransform.c, compiled the same way
+# (tests/game_view.cpp, tests/game_project_sdk.c, preburst_view_project_sdk).
+# The draw distance's seam (seam/distance.cpp) on the game's tests of the screen's edges, an object beside the 4:3
+# screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), and on the
+# models' values its drawing runs write (preburst_distance_model_writes).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -708,14 +733,27 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_tables.cpp tests/game_words.cpp tests/game_view.cpp
                tests/game_integrity.cpp tests/game_models.cpp tests/game_chunk.cpp tests/game_ginja.cpp
                tests/game_strip.cpp
-               tests/disc_image.cpp tests/game_lights.cpp tests/game_distance.cpp)
+               tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
+               tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_project_sdk.c
+               tests/game_distance.cpp)
+# The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own, ahead of the port's
+# (include/dolphin/gx/GXVert.h, which has none); GXTransform.c's three matrix writers include the console's
+# paired-single assembly (orig_asm), which the projection's oracle never runs: the build gives them empty files.
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle/dolphin/gx/GXVert.h"
+     CONTENT "#include \"${PREBURST_DECOMP_ROOT}/libs/dolphin/include/dolphin/gx/GXVert.h\"\n")
+foreach(writer IN ITEMS WriteMTXPS4x3 WriteMTXPS3x3from3x4 WriteMTXPS4x2)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle/orig_asm/gx/GXTransform/${writer}.inc" CONTENT "")
+endforeach()
+set_source_files_properties(tests/game_light_sdk.c tests/game_fog_sdk.c tests/game_frame_sdk.c
+                            tests/game_texture_sdk.c tests/game_project_sdk.c PROPERTIES INCLUDE_DIRECTORIES
+                            "${PREBURST_DECOMP_ROOT}/libs/dolphin/src;${CMAKE_CURRENT_BINARY_DIR}/sdk_oracle")
 target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_players
                       preburst_msl sonar::legacy
                       sonar::kit_dolphin_sdk
-                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs
+                      sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs sonar::fmt_gx
                           preburst_import_lib)
 add_test(NAME preburst_link COMMAND preburst_game_test)
 add_test(NAME preburst_byte_order COMMAND preburst_game_test byte_order)
@@ -729,8 +767,8 @@ add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CUR
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
-foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map pass_ids
-                       hud_anchors particles_unordered)
+foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
+                       pass_ids hud_anchors particles_unordered project_sdk)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
@@ -741,7 +779,8 @@ foreach(check IN ITEMS queue_one_call texture_matrix4 post_stages lists_mask ids
                        written_values swap)
     add_test(NAME preburst_ginja_${check} COMMAND preburst_game_test ginja_${check})
 endforeach()
-foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept fog_from_scene)
+foreach(check IN ITEMS light_world_space light_object_owners light_spot_attn_kept light_kept light_counted
+                       channel_colors light_sdk fog_from_scene fog_kept fog_sdk frame_sdk system_init)
     add_test(NAME preburst_${check} COMMAND preburst_game_test ${check})
 endforeach()
 foreach(check IN ITEMS families two_stages swap ids_stable)
@@ -865,13 +904,6 @@ preburst_port_includes(preburst_musyx)
 target_link_libraries(preburst_musyx PRIVATE preburst_musyx_units preburst_msl sonar::legacy sonar::kit_dolphin_sdk
                       sonar::kit_musyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
-# GX's stubs through the decompilation's GX headers: the SDK's arithmetic, the state its getters give back, the render
-# modes, a stub that logs once, and the lights, channels' colors and fog kept (with MSL's cosf, which GXInitLightSpot
-# calls).
-add_executable(preburst_gx_stubs tests/gx_stubs_test.cpp)
-preburst_port_includes(preburst_gx_stubs "${CMAKE_CURRENT_SOURCE_DIR}/seam")
-target_link_libraries(preburst_gx_stubs PRIVATE preburst_seam preburst_msl sonar::legacy)
-add_test(NAME preburst_gx_stubs COMMAND preburst_gx_stubs)
 # Each function and datum in a section of its own, and the sections nothing calls dropped at the link, by the host's
 # linker: link or lld-link on Windows (MinGW's aside), ld64 on macOS, or else GNU's and LLD's.
 set(PREBURST_OWN_SECTIONS -ffunction-sections -fdata-sections)

@@ -9,7 +9,7 @@
 # presses at the logos with the setting on, as by default, must have entered phase 3 too: each logo ended at its
 # press, two of them in their fade-ins, so the title came sooner and had waited its time by then. Each must draw
 # everything it drew textured, from current texels, with nothing dropped (preburst_check_line), so no screen started
-# before what it draws was loaded, and must reach none of GX's stubs.
+# before what it draws was loaded.
 #
 # It prints the three lines. When PACKAGE names no file, as before `./preburst import` has written one, it prints the
 # line the test's SKIP_REGULAR_EXPRESSION matches and returns.
@@ -28,13 +28,10 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/run_port.cmake")
 set(SCRIPT "${TESTS}/boot_input.txt")
 preburst_run_headless(preburst_logos "the console's" "${TICKS}" console console_card errors)
-preburst_check_stubs(preburst_logos "the console's" "${errors}")
 set(SCRIPT "${TESTS}/logos_off_input.txt")
 preburst_run_headless(preburst_logos "the setting off" "${TICKS}" off off_card errors)
-preburst_check_stubs(preburst_logos "the setting off" "${errors}")
 set(SCRIPT "${TESTS}/logos_input.txt")
 preburst_run_headless(preburst_logos "the setting on" "${TICKS}" on on_card errors)
-preburst_check_stubs(preburst_logos "the setting on" "${errors}")
 
 preburst_check_line(preburst_logos "${console}" 1 10)
 string(REGEX MATCH "${PREBURST_LINE}" matched "${console}")

@@ -75,7 +75,7 @@ typedef struct preburst_tev {
 const preburst_tev* preburst_draw_tev(void);
 
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
-// (preburst_gx_draws) and no scene view of the state is open; each of the draws' state setters for the projection,
+// (preburst_draws_left) and no scene view of the state is open; each of the draws' state setters for the projection,
 // viewport, scissor and scissor offset calls it before it changes the state. The game's thread.
 void preburst_view_sync(void);
 // A screen draw begins: the scene's view is synced, and the next 3D draw opens a view after the screen's. The game's
@@ -130,9 +130,9 @@ sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint
 sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t height, uint32_t format, int mipmap,
                                int32_t tlut);
 
-// The scene's view for a draw on the kits that reaches no GX stub (seam/chunk.cpp): opened as a 3D draw's would be,
-// when none of the draws' state is open, with its world-to-eye matrix into *view. The zero handle when the frame or
-// core refuses it. The game's thread.
+// The scene's view for a model's draw on the kits (seam/chunk.cpp): opened as a 3D draw's would be, when none of the
+// draws' state is open, with its world-to-eye matrix into *view. The zero handle when the frame or core refuses it.
+// The game's thread.
 sl_view preburst_view_draw(const sl_mat34** view);
 // The pass the draws are drawn in: 0 for the whole screen's scene, else its views' tag (sl_view_ids_next), the game's
 // shadow pass's or a split screen tile's. The game's thread.
@@ -238,13 +238,13 @@ void preburst_chunk_release(void);
 // tests, whose null sink widens nothing. The game's thread.
 void preburst_distance_set_widening(float widening);
 
-// The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for GX's light
-// n as GXLoadLightObjImm last loaded it, becomes a light of the open frame, turned from the eye space the game computed
-// it in to the world by the inverse of `view`, the view the draw's desc takes (world to eye; NULL is the identity):
-// lights[n] is its handle, the zero handle for a light not in the mask, one never loaded, or one the frame refused. A
-// light of the frame with the same values in the same view is taken again. Returns the lights filled, the highest in
-// the mask plus 1, and 0 with no frame open or an empty mask. Each call counts as a draw for the lights' held and
-// between counts (preburst_gx_lights_drawn). The game's thread.
+// The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for light slot
+// n as the last load left it (preburst_light_load), becomes a light of the open frame, turned from the eye space the
+// game computed it in to the world by the inverse of `view`, the view the draw's desc takes (world to eye; NULL is the
+// identity): lights[n] is its handle, the zero handle for a light not in the mask, one never loaded, or one the frame
+// refused. A light of the frame with the same values in the same view is taken again. Returns the lights filled, the
+// highest in the mask plus 1, and 0 with no frame open or an empty mask. Each call counts as a draw for the lights'
+// held and between counts (preburst_lights_frame_end). The game's thread.
 uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light lights[8]);
 // The fog GX's registers hold, as core's: *fog its sl_fog, *fog_range 1 with the range adjustment, and params' fog
 // values; the rest of params is left as it is. The game's thread.
@@ -266,7 +266,7 @@ typedef struct preburst_draw_lighting {
     sl_light lights[8];    // GX's lights 0 to light_count - 1, by preburst_lights_record
     uint32_t light_count;  // entries of lights filled
     uint32_t light_mask;   // the lights the game's GXSetChanCtrl enables, bit n for light n
-    uint8_t ambient[2][4]; // the channels' ambient and material registers, RGBA (preburst_gx_channel_colors)
+    uint8_t ambient[2][4]; // the channels' ambient and material registers, RGBA (preburst_channel_colors)
     uint8_t material[2][4];
     uint8_t fog; // preburst_fog_for_draw's
     uint8_t fog_range;

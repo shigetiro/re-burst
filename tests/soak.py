@@ -29,7 +29,7 @@ crash (the cause and the first function of the game's or the port's on the crash
 the watchdog's abort), a sanitizer's report (its check and site, as tests/sanitize.py names them), a file of the disc
 the run asked for that the port does not convert yet, a run that never arrived on its floor, an exit that was not 0,
 or a count of draws the run's lines show missed: dropped, refused, untextured, stale or unbound draws, views refused,
-3D draws that fell on GX's stubs, strips dropped or refused, and models or kits' draws that failed.
+chunk strips left undrawn, strips dropped or refused, and models or kits' draws that failed.
 
 --coverage tallies the functions the runs of a sanitized tree reached, from the folders' coverage files (each run's,
 and tests/sanitize.py's), against every function the tree's preburst_port holds: by kind (the game's, the port's
@@ -64,7 +64,7 @@ MISSES = [
     ("preburst", "stale"),
     ("preburst", "unbound"),
     ("preburst_view", "refused"),
-    ("preburst_view", "gx_draws"),
+    ("preburst_view", "undrawn"),
     ("preburst_strip", "dropped"),
     ("preburst_strip", "refused"),
     ("preburst_strip", "untextured"),

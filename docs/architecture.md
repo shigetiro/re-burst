@@ -249,13 +249,15 @@ object is its place in the console's memory, retired when `TObject`'s destructor
 ended never blends with it. The model's owner alone would blend one object with another's matrices whenever the frame's
 order changed.
 
-### GX's state and stubs
+### No GX
 
-`seam/gx_stubs.c` and `seam/gx_census.c`. GX's functions are stubs that draw nothing. The getters return what their
-setters stored, and the SDK arithmetic the game sizes its buffers and places its labels by is computed as the SDK
-computes it. The stubs are scaffolding: the file goes once no draw of the game reaches them. Until then, the census
-counts each stub call that sets view or draw state the seams have not been given, and that a seam's draw then reads,
-as a leak, by caller. `preburst_gx_stubs` checks the counts.
+`include/dolphin/gx/GXVert.h`, `seam-policy.toml`. The port links nothing of GX: each GX call the game makes is in an
+override that hands its values to a seam on the kits, and the SDK arithmetic those values come from (render modes,
+buffer sizes, fog, light attenuation, projection) is sonarlib's, tested against the SDK's own. The seams keep the game's
+values in the console's terms, `formats/gx`'s, and nothing stands in for GX under its names. The shadow of GX's vertex
+header leaves out the write-gather FIFO and declares the vertex writes without defining them, so a unit that writes a
+vertex fails to build or link. `preburst_no_gx` fails when an object or library the program links defines or uses a GX
+name, and `preburst_seam_audit` when a file that names GX is missing from the seam policy or calls it.
 
 ### The draw distance
 

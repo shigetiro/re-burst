@@ -3,9 +3,9 @@
 // so core's effects find the scene before the first 2D view and widescreen widens it (preburst_seam.h, The scene's
 // view). The state is the draws' (seam/screen.c), which the game's projection, viewport, scissor and scissor offset
 // seams set, with the camera (set_camera_look_at) and the split screen's tile (set_split_viewport) kept here. The 3D
-// draws that still reach GX's stubs count there (preburst_gx_draws); a view opens at the first sync that finds the
-// count grown, and every setter of the view's state syncs before it changes it, so the view holds the state the draws
-// were drawn in. A draw on the kits (seam/chunk.cpp, from step 17d) asks for the view it draws in by
+// draws no seam draws are counted (preburst_draws_left); a view opens at the first sync that finds the count grown,
+// and every setter of the view's state syncs before it changes it, so the view holds the state the draws were drawn
+// in. A draw on the kits (seam/chunk.cpp, from step 17d) asks for the view it draws in by
 // preburst_view_draw, which opens it as a GX draw's sync would.
 //
 // The views' ids come from core's counts by kind (sl_view_ids): each kind's views count from 0 in each frame, so a view
@@ -53,7 +53,7 @@ enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2 };
 static sl_view_ids *ids, *tied_ids;
 static sl_mat34 camera = {{{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}}};
 static uint32_t tile;   // 0 the whole screen, else the split screen's view + 1
-static uint64_t synced; // preburst_gx_draws at the last sync
+static uint64_t synced; // preburst_draws_left at the last sync
 static int open;        // the frame's last view is a scene view of `shown`'s state
 static sl_view_desc shown;
 static sl_view shown_view; // its handle
@@ -70,7 +70,7 @@ static sl_view shadow_last;    // the pass's last view, which its copy follows
 static struct {
     sl_view view;
     sl_texture target;
-    uint32_t width, height;
+    uint32_t left, top, width, height;
     uint64_t frame;
     int held;
 } capture;
@@ -193,7 +193,7 @@ static int open_scene(void) {
 }
 
 void preburst_view_sync(void) {
-    const uint64_t draws = preburst_gx_draws();
+    const uint64_t draws = preburst_draws_left();
     if (draws == synced)
         return;
     synced = draws;
@@ -201,11 +201,8 @@ void preburst_view_sync(void) {
 }
 
 sl_view preburst_view_draw(const sl_mat34** view) {
-    preburst_gx_census_read(
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_VIEWPORT) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_SCISSOR) |
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_OFFSET) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_PROJECTION));
-    // The GX draws since the last sync were drawn in the state the draws hold now, as no setter changed it since.
-    synced = preburst_gx_draws();
+    // The draws left since the last sync were drawn in the state the draws hold now, as no setter changed it since.
+    synced = preburst_draws_left();
     if (!open_scene())
         return (sl_view){0};
     *view = &shown.camera.view;
@@ -231,7 +228,7 @@ void preburst_view_shadow_begin(const float light_view[3][4]) {
     // casters' scissor (1 to 254) leaves at its edges.
     uint8_t rgba[4];
     uint32_t depth;
-    preburst_gx_copy_clear(rgba, &depth);
+    preburst_copy_clear(rgba, &depth);
     sl_view_desc d = scene_view();
     d.viewport = (sl_viewport){0.0f, 0.0f, 256.0f, 256.0f, 0.0f, 1.0f};
     d.scissor = (sl_rect){0, 0, 256, 256};
@@ -258,7 +255,7 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         return;
     uint8_t rgba[4];
     uint32_t depth;
-    preburst_gx_copy_clear(rgba, &depth);
+    preburst_copy_clear(rgba, &depth);
     sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
     c.view = shadow_last;
     c.source = (sl_rect){0, 0, width, height};
@@ -273,21 +270,23 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         counts.shadow_copies++;
 }
 
-// The copy of the scene's view `view` to target, width x height of the frame's top left, in RGB565 as the game's
-// capture copies it; with clear, the view's color and depth cleared after it, as GXCopyTex clears. 1 when core took it.
-static int record_capture(sl_view view, sl_texture target, uint32_t width, uint32_t height, int32_t clear) {
+// The copy of the scene's view `view` to target, the width x height pixels at left, top of the frame, in RGB565 as the
+// game's captures copy it; with clear, the view's color and depth cleared after it, as GXCopyTex clears. 1 when core
+// took it.
+static int record_capture(sl_view view, sl_texture target, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                          int32_t clear) {
     sl_frame* frame = preburst_frame_open();
     if (frame == NULL)
         return 0;
     sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
     c.view = view;
-    c.source = (sl_rect){0, 0, width, height};
+    c.source = (sl_rect){(int32_t)left, (int32_t)top, width, height};
     c.texture = target;
     c.format = SL_COPY_RGB565;
     if (clear) {
         uint8_t rgba[4];
         uint32_t depth;
-        preburst_gx_copy_clear(rgba, &depth);
+        preburst_copy_clear(rgba, &depth);
         c.flags = SL_COPY_FLAG_CLEAR_COLOR | SL_COPY_FLAG_CLEAR_DEPTH;
         // As the shadow pass's copy: the display never shows the EFB's alpha, so the frame stays opaque.
         c.clear_color = (sl_vec4){rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, 1.0f};
@@ -299,7 +298,8 @@ static int record_capture(sl_view view, sl_texture target, uint32_t width, uint3
     return 1;
 }
 
-void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear) {
+void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                           uint32_t format, int32_t clear) {
     preburst_view_sync();
     if (shadow_pass)
         return;
@@ -316,11 +316,13 @@ void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, 
     if (target.id == 0)
         return;
     capture.target = target;
+    capture.left = left;
+    capture.top = top;
     capture.width = width;
     capture.height = height;
     preburst_texture_watch(texels);
     if (clear) { // the clear changes the frame whether or not a draw reads the copy
-        capture.held = record_capture(shown_view, target, width, height, 1);
+        capture.held = record_capture(shown_view, target, left, top, width, height, 1);
         return;
     }
     capture.view = shown_view;
@@ -330,7 +332,8 @@ int preburst_view_capture_read(void) {
     if (capture.frame != frames)
         late_read = frames;
     if (capture.view.id != 0) {
-        capture.held = record_capture(capture.view, capture.target, capture.width, capture.height, 0);
+        capture.held =
+            record_capture(capture.view, capture.target, capture.left, capture.top, capture.width, capture.height, 0);
         capture.view = (sl_view){0};
     }
     return capture.held;
@@ -339,7 +342,8 @@ int preburst_view_capture_read(void) {
 void preburst_view_frame_end(void) {
     // A capture no draw read, while draws read the captures of earlier frames: recorded for the next frame's draws.
     if (capture.view.id != 0 && late_read != 0 && late_read + 1 >= frames)
-        capture.held = record_capture(capture.view, capture.target, capture.width, capture.height, 0);
+        capture.held =
+            record_capture(capture.view, capture.target, capture.left, capture.top, capture.width, capture.height, 0);
     capture.view = (sl_view){0};
 }
 

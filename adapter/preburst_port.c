@@ -130,60 +130,56 @@
 // preburst_screen_counts), the draws of a model no load bound a compiled model to (preburst_seam.h, The models), the
 // phases of main_phase_table the game's main loop entered, in order ("-" for none, and "+<n>" for those past the
 // PREBURST_PHASES_KEPT it keeps), and the last frame's hash as 16 hex digits, 0 in a window. A line follows it,
-// "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> gx_draws <G> shadow_passes <P>
+// "preburst_view: scenes <S> after_screen <A> tiles <T> refused <R> cuts <C> undrawn <U> shadow_passes <P>
 // shadow_copies <Y> captures <K> capture_copies <Q>": the scene's views the frames took, those of them opened after a
 // screen draw in their frame, a split screen's tiles, the views core refused, the frames begun in a new phase, the 3D
-// draws GX's stubs counted, the game's shadow passes and their copies to the shadow map core took, and the game's
+// chunk strips left undrawn, the game's shadow passes and their copies to the shadow map core took, and the game's
 // captures of the scene and their copies core took (preburst_seam.h, The scene's view). Then
 // "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
 // goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set
-// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the calls of GXInitLight*, of GXLoadLightObjImm and
-// those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and the lights
-// those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and those of
-// GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the kits that
-// took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then "preburst_strip:
+// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the inits of the game's light objects, the loads into
+// the light slots and those of them that changed their slot, the frames' slots drawn with one light, those drawn with
+// more and the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the scene's fogs set, those
+// that changed the fog, the range adjustments set (preburst_fog_counts), and the channels' color writes; then
+// the draws on the kits that took the lights, the frames' lights they made and those refused. Then "preburst_strip:
 // particle <P> trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
 // as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
 // those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
 // player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then
-// "preburst_gx_census: leaks <L> viewport <calls>/<changes>/<leaks> ...": the census of GX's state stubs by family,
-// the calls of GX's stubs of the family, those that set another value than the draws' state held, and those a draw on
-// the seams read before it was set again, and the leaks of every family together (preburst_seam.h, The census of GX's
-// state); --models-report adds a "preburst_gx_census_caller:" line for each caller and family. Then "preburst_floor:
-// <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
-// on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
-// for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P> draws <D> calls <C>
-// specialized <S> general <G>": the render module's presents that handed a frame to the sink, its draws, its draw
-// commands, and the draws drawn by shaders made for their material and by the general shader (sl_render_stats in
-// sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use (sonar.video.texture_packs),
-// "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs hold, the game's textures a
-// pack holds, those drawn from it, and the files refused, each logged with why. With --rooms, "preburst_rooms: <state>
-// rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g> unhidden <o>+<e> events <b>/<n>"
-// follows: the pass's state, waiting, running, done, or left when the game took the player off the floor; the scene's
-// rooms the game found the player in of all of them, and the lowest room's id it did not, or "-"; the stays; the
-// floor's object rows and enemy rows seen with an object of all of them; the room-and-wave groups the pass had the game
-// make, with the objects and enemies made for them; and the floor's events begun of all of them (preburst_seam.h,
-// preburst_rooms_state). With --fights, "preburst_fights: <state> groups <g>/<n> enemies <d>/<m>/<n> stops <s> cleared
-// <c> timed-out <t> unhidden <u> restored <r> reached <e> revived <v>": the pass's state; the group it is at, counted
-// from 0, of all of them; the enemy rows gone for good, made and of all of them; the stays; the groups left with every
-// row gone and at the limit; the rows it made; the times it restored the player, put it at an enemy and revived it
-// (preburst_seam.h, preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp <type>/<n> to <floor> after
-// <u> landed <floor> phase <p>" follows: the set row type of the area warp the pass took of the floor's n live ones,
-// its destination floor, the updates from the pass's leaving the last group to the first an area warp lived (0 or less:
-// it lived by then), the floor the player landed on, -1 for none, and the main phase the game went to instead (an
-// ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded run that ends and a replay
-// then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3 over each one's name, with
-// its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order, each seeded with the hash
-// before; those two runs' lines are taken at the same retrace, the one after the recording's last tick, so a replay's
-// are its record run's. A headless run without --goldens then prints the floor and what the player has, its HP, TP,
-// level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in slot A, which is in
-// memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in directory order, by its
-// name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and an FNV-1a hash of its
-// bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a call of the game's on
-// the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the card could not be
-// read, a recording could not be written or a call failed, or 2 on a usage error.
+// "preburst_floor: <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the
+// floor the game stands on, its area, and the game's updates since boot at --start-floor's ask, at the first update on
+// its floor loaded, "-" for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P>
+// draws <D> calls <C> specialized <S> general <G>": the render module's presents that handed a frame to the sink, its
+// draws, its draw commands, and the draws drawn by shaders made for their material and by the general shader
+// (sl_render_stats in sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use
+// (sonar.video.texture_packs), "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs
+// hold, the game's textures a pack holds, those drawn from it, and the files refused, each logged with why. With
+// --rooms, "preburst_rooms: <state> rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g>
+// unhidden <o>+<e> events <b>/<n>" follows: the pass's state, waiting, running, done, or left when the game took the
+// player off the floor; the scene's rooms the game found the player in of all of them, and the lowest room's id it did
+// not, or "-"; the stays; the floor's object rows and enemy rows seen with an object of all of them; the room-and-wave
+// groups the pass had the game make, with the objects and enemies made for them; and the floor's events begun of all of
+// them (preburst_seam.h, preburst_rooms_state). With --fights, "preburst_fights: <state> groups <g>/<n> enemies
+// <d>/<m>/<n> stops <s> cleared <c> timed-out <t> unhidden <u> restored <r> reached <e> revived <v>": the pass's state;
+// the group it is at, counted from 0, of all of them; the enemy rows gone for good, made and of all of them; the stays;
+// the groups left with every row gone and at the limit; the rows it made; the times it restored the player, put it at
+// an enemy and revived it (preburst_seam.h, preburst_fights_state); with --fights-exit, "preburst_fights_exit: warp
+// <type>/<n> to <floor> after <u> landed <floor> phase <p>" follows: the set row type of the area warp the pass took of
+// the floor's n live ones, its destination floor, the updates from the pass's leaving the last group to the first an
+// area warp lived (0 or less: it lived by then), the floor the player landed on, -1 for none, and the main phase the
+// game went to instead (an ending's), -1 for none; or "preburst_fights_exit: no warp" when none lived. A recorded run
+// that ends and a replay then print "preburst_saves: <n> hash <H>": the saves in the cards' store, and sl_hash_xxh3
+// over each one's name, with its terminating zero, and its bytes as sl_save_export gives them, in sl_save_list's order,
+// each seeded with the hash before; those two runs' lines are taken at the same retrace, the one after the recording's
+// last tick, so a replay's are its record run's. A headless run without --goldens then prints the floor and what the
+// player has, its HP, TP, level, experience, meseta and items, as "preburst_items: ..." (report_items), and the card in
+// slot A, which is in memory headless, as "preburst_card: <name> <bytes> <time> <hash>...": each of its files in
+// directory order, by its name, its bytes, the time of its last change as the card keeps it (seconds since 2000), and
+// an FNV-1a hash of its bytes as 16 hex digits; "preburst_card: -" for an empty card, and "preburst_card: busy" when a
+// call of the game's on the slot is still pending. The process exits 0, or 1 when a submitted frame had a problem, the
+// card could not be read, a recording could not be written or a call failed, or 2 on a usage error.
 //
 // The log's first line names the port's version, the checkout's commit with "+" for changes not committed
 // (cmake/version.cmake), and the importer's, "preburst <version>". A crash report (sonarlib's docs/logging.md) names
@@ -709,20 +705,20 @@ static int report(void) {
     preburst_view_counts view;
     preburst_view_get_counts(&view);
     printf("preburst_view: scenes %" PRIu64 " after_screen %" PRIu64 " tiles %" PRIu64 " refused %" PRIu64
-           " cuts %" PRIu64 " gx_draws %" PRIu64 " shadow_passes %" PRIu64 " shadow_copies %" PRIu64
-           " captures %" PRIu64 " capture_copies %" PRIu64 "\n",
-           view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws(), view.shadow_passes,
-           view.shadow_copies, view.captures, view.capture_copies);
+           " cuts %" PRIu64 " undrawn %" PRIu64 " shadow_passes %" PRIu64 " shadow_copies %" PRIu64 " captures %" PRIu64
+           " capture_copies %" PRIu64 "\n",
+           view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_draws_left(),
+           view.shadow_passes, view.shadow_copies, view.captures, view.capture_copies);
     report_screen();
-    preburst_gx_light_counts lights;
-    preburst_gx_light_get_counts(&lights);
-    preburst_lights_counts taken;
-    preburst_lights_get_counts(&taken);
+    preburst_lights_counts lights;
+    preburst_lights_get_counts(&lights);
+    preburst_fog_counts fog;
+    preburst_fog_get_counts(&fog);
     printf("preburst_lights: inits %" PRIu64 " loads %" PRIu64 " changed %" PRIu64 " held %" PRIu64 " between %" PRIu64
            " values %" PRIu64 " fogs %" PRIu64 " fog_set %" PRIu64 " ranges %" PRIu64 " colors %" PRIu64
            " draws %" PRIu64 " lights %" PRIu64 " refused %" PRIu64 "\n",
-           lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, lights.fogs,
-           lights.fog_set, lights.ranges, lights.colors, taken.draws, taken.lights, taken.refused);
+           lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, fog.fogs,
+           fog.fog_set, fog.ranges, lights.colors, lights.draws, lights.lights, lights.refused);
     preburst_strip_counts strip;
     preburst_strip_get_counts(&strip);
     printf("preburst_strip: particle %" PRIu64 " trail %" PRIu64 " line %" PRIu64 " fan %" PRIu64 " tev %" PRIu64
@@ -734,16 +730,6 @@ static int report(void) {
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
     else
         puts("preburst_player: -");
-    preburst_gx_census_counts census;
-    preburst_gx_census_get_counts(&census);
-    uint64_t leaks = 0;
-    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
-        leaks += census.leaks[f];
-    printf("preburst_gx_census: leaks %" PRIu64, leaks);
-    for (uint32_t f = 0; f < PREBURST_GX_CENSUS_FAMILIES; f++)
-        printf(" %s %" PRIu64 "/%" PRIu64 "/%" PRIu64, preburst_gx_census_family(f), census.calls[f], census.changes[f],
-               census.leaks[f]);
-    putchar('\n');
     preburst_floor_state floor;
     preburst_floor_get(&floor);
     printf("preburst_floor: %" PRId32 ":%" PRId32 " area %" PRId32, floor.episode, floor.floor, floor.area);
@@ -798,7 +784,6 @@ static int report(void) {
     if (models_report) {
         preburst_models_print();
         preburst_chunk_print();
-        preburst_gx_census_print();
     }
     int code = 0;
     if (check_models) {

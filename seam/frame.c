@@ -37,7 +37,7 @@ void preburst_frame_begin(void) {
         return;
     uint8_t rgba[4];
     uint32_t depth;
-    preburst_gx_copy_clear(rgba, &depth);
+    preburst_copy_clear(rgba, &depth);
     sl_view_desc view = {SL_SIZE(sl_view_desc)};
     view.target = SL_TARGET_MAIN;
     view.camera.view = sl_mat34_identity();
@@ -66,7 +66,7 @@ void preburst_frame_end(void) {
         preburst_chunk_frame_end();
         preburst_strip_frame_end();
         preburst_screen_frame_end();
-        preburst_gx_frame_end();
+        preburst_lights_frame_end();
         sl_frame* frame = open_frame;
         preburst_object_frame_end(frame);
         open_frame = NULL;

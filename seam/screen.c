@@ -13,6 +13,7 @@
 #include "preburst_seam_internal.h"
 
 #include <sonar/fmt/gx/material.h>
+#include <sonar/fmt/gx/projection.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/log.h>
 #include <sonar/sonar.h>
@@ -77,20 +78,15 @@ void preburst_draw_blend(int32_t mode, int32_t source, int32_t destination, int3
     state.blend_source = (uint8_t)source;
     state.blend_destination = (uint8_t)destination;
     state.logic_op = (uint8_t)logic_op;
-    preburst_gx_census_blend(mode, source, destination, logic_op, NULL);
 }
 
 void preburst_draw_depth(int32_t test, int32_t compare, int32_t write) {
     state.depth_test = test != 0;
     state.depth_compare = (uint8_t)compare;
     state.depth_write = write != 0;
-    preburst_gx_census_depth(test, compare, write, NULL);
 }
 
-void preburst_draw_early_depth(int32_t early) {
-    state.early_depth = early != 0;
-    preburst_gx_census_early_depth(early, NULL);
-}
+void preburst_draw_early_depth(int32_t early) { state.early_depth = early != 0; }
 
 void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
                                  int32_t reference1) {
@@ -99,45 +95,47 @@ void preburst_draw_alpha_compare(int32_t compare0, int32_t reference0, int32_t o
     state.alpha_op = (uint8_t)op;
     state.alpha_compare[1] = (uint8_t)compare1;
     state.alpha_reference[1] = (uint8_t)reference1;
-    preburst_gx_census_alpha_compare(compare0, reference0, op, compare1, reference1, NULL);
 }
 
-void preburst_draw_cull(int32_t mode) {
-    state.cull = (uint8_t)mode;
-    preburst_gx_census_cull(mode, NULL);
-}
+void preburst_draw_cull(int32_t mode) { state.cull = (uint8_t)mode; }
 
 // The scene's view holds the viewport, scissor, scissor offset and projection too: it syncs before each changes.
 
 void preburst_draw_viewport(float left, float top, float width, float height, float near_z, float far_z) {
     preburst_view_sync();
     state.viewport = (sl_viewport){left, top, width, height, near_z, far_z};
-    preburst_gx_census_viewport((const float[6]){left, top, width, height, near_z, far_z}, NULL);
 }
 
 void preburst_draw_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height) {
     preburst_view_sync();
     state.scissor = (sl_rect){(int32_t)left, (int32_t)top, width, height};
-    preburst_gx_census_scissor(left, top, width, height, NULL);
 }
 
 void preburst_draw_scissor_offset(int32_t x, int32_t y) {
     preburst_view_sync();
     state.scissor_offset_x = x;
     state.scissor_offset_y = y;
-    preburst_gx_census_scissor_offset(x, y, NULL);
 }
 
 void preburst_draw_position_matrix(const float matrix[3][4]) {
     memcpy(state.position.m, matrix, sizeof state.position.m);
-    preburst_gx_census_position(matrix, 0, NULL);
 }
 
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     preburst_view_sync();
     memcpy(state.projection.m, matrix, sizeof state.projection.m);
     state.orthographic = orthographic != 0;
-    preburst_gx_census_projection(matrix, orthographic, NULL);
+}
+
+int32_t preburst_draw_project(const float matrix[3][4], const float point[3], float out[2]) {
+    const sl_viewport* v = &state.viewport;
+    const float viewport[6] = {v->x, v->y, v->width, v->height, v->min_depth, v->max_depth};
+    float at[3] = {0.0f, 0.0f, 0.0f};
+    const int in_front =
+        sl_gx_project(point, matrix, (const float (*)[4])state.projection.m, state.orthographic, viewport, at);
+    out[0] = at[0];
+    out[1] = at[1];
+    return in_front;
 }
 
 // --- GX's TEV past the state's one stage (step 17j) ---------------------------------------------------------------
@@ -196,6 +194,13 @@ void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, in
     tev.generation++;
 }
 
+void preburst_draw_texgen_count(int32_t texgens) {
+    if (texgens < 0 || texgens > 8 || tev.texgen_count == (uint8_t)texgens)
+        return;
+    tev.texgen_count = (uint8_t)texgens;
+    tev.generation++;
+}
+
 void preburst_draw_indirect_stages(int32_t count) {
     if (count >= 0 && count <= 4 && tev.indirect_count != (uint8_t)count) {
         tev.indirect_count = (uint8_t)count;
@@ -249,6 +254,45 @@ void preburst_draw_indirect_matrix(int32_t matrix, const float m[2][3], int32_t 
     tev.generation++;
 }
 
+// The texture matrices 0 to 9 the game loaded (preburst_draw_texture_matrix), each the identity until loaded, and the
+// loads of other ids.
+#define PREBURST_IDENTITY {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}
+static float texture_matrices[10][3][4] = {PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY,
+                                           PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY, PREBURST_IDENTITY,
+                                           PREBURST_IDENTITY, PREBURST_IDENTITY};
+#undef PREBURST_IDENTITY
+static uint64_t texture_matrices_ignored;
+
+void preburst_draw_texture_matrix(int32_t id, const float (*matrix)[4], int32_t type) {
+    if (id < 30 || id > 57 || (id - 30) % 3 != 0) { // GX_TEXMTX0 to GX_TEXMTX9, 30 + 3k
+        texture_matrices_ignored++;
+        return;
+    }
+    float (*kept)[4] = texture_matrices[(id - 30) / 3];
+    const int rows = type == 1 ? 2 : 3; // GX_MTX2x4 loads two rows
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < 4; ++c)
+            kept[r][c] = matrix[r][c];
+}
+
+const float (*preburst_draw_texture_matrices(uint64_t* ignored))[3][4] {
+    if (ignored != NULL)
+        *ignored = texture_matrices_ignored;
+    return (const float (*)[3][4])texture_matrices;
+}
+
+// The game's 3D draws the seams leave undrawn (preburst_draw_left), relaxed.
+static uint64_t undrawn;
+
+void preburst_draw_left(void) {
+    static int said;
+    (void)__atomic_fetch_add(&undrawn, 1, __ATOMIC_RELAXED);
+    if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+        SL_WARN("preburst.screen", "a chunk strip on the game's path is left undrawn: no seam draws it yet");
+}
+
+uint64_t preburst_draws_left(void) { return __atomic_load_n(&undrawn, __ATOMIC_RELAXED); }
+
 // Whether the next draw reads TEV past the state's one stage: a second stage, or the first's use of an indirect stage.
 static int tev_past_one(void) { return tev.stage_count > 1 || (tev.indirect_count > 0 && (tev.uses_set & 1u) != 0); }
 
@@ -286,7 +330,7 @@ static void world_tev(sl_ninja_screen_tev* out, sl_ninja_ginja_stage stages[16],
             uses[n++] = tev.uses[s];
     out->stage_indirects = n ? uses : NULL;
     out->stage_indirect_count = n;
-    out->texture_matrices = (const sl_mat34*)preburst_gx_texture_matrices(NULL);
+    out->texture_matrices = (const sl_mat34*)preburst_draw_texture_matrices(NULL);
     out->texture_matrix_count = 10;
     memcpy(out->indirect_matrices, tev.matrices, sizeof tev.matrices);
     memcpy(out->indirect_scale_exp, tev.exps, sizeof tev.exps);
@@ -682,7 +726,6 @@ void preburst_screen_end(void) {
     const int scened = scene_place_of(count, about);
     sl_panel_place place;
     const int placed = !scened && layer_place_of(count, &place);
-    preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     if (!made()) {
         dropped++;
         return;
@@ -737,8 +780,6 @@ sl_result preburst_screen_draw_world(sl_view view, const sl_mat34* camera, uint6
     const int primitive = primitive_of(gx_primitive);
     if (frame == NULL || primitive < 0 || !made())
         return SL_ERROR_INVALID_ARGUMENT;
-    // The view's viewport, scissor, offset and projection, read by preburst_view_draw, and the rest of the state.
-    preburst_gx_census_read(PREBURST_GX_CENSUS_DRAWN);
     *untextured_out = !bind_texture();
     sl_ninja_screen_world world = {SL_SIZE(sl_ninja_screen_world), .view = camera, .id = id, .line_width = line_width,
                                    .cls = SL_DRAW_CLASS_EFFECT};

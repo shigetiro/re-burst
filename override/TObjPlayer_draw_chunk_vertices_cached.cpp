@@ -2,10 +2,11 @@
 // The chunk draws' leaf, which the chunk draws' seam takes (seam/chunk.cpp): each model the game's walk draws is handed
 // over with the game's current matrix, its draw state and chunk_vertex_cache_flags, and the seam marks its node drawn
 // for the tree's one draw on the Ninja kit, reading nothing of the model. The game's own lines run only for a draw the
-// seam leaves to them, a blended tree with no morph or a shape motion's (step 17g), on GX's stubs. Where it records the
-// cache's sizes (bit 0 of chunk_vertex_cache_flags), the original falls off its end and returns what r3 last held,
-// which transform_chunk_object_tree reads: under a node's flag 0x100, a result other than 0 skips the node's children.
-// C++ makes that path undefined, which a host's optimizer may drop, so it returns 0 here, as the other path does.
+// seam leaves to them, a blended tree with no morph or a shape motion's (step 17g), whose strips the strips' seams
+// count as left undrawn (preburst_draw_left). Where it records the cache's sizes (bit 0 of chunk_vertex_cache_flags),
+// the original falls off its end and returns what r3 last held, which transform_chunk_object_tree reads: under a node's
+// flag 0x100, a result other than 0 skips the node's children. C++ makes that path undefined, which a host's optimizer
+// may drop, so it returns 0 here, as the other path does.
 #include "preburst_seam.h"
 
 s32 draw_chunk_vertices_cached(void* arg) {

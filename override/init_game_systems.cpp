@@ -1,0 +1,97 @@
+// sonar-override: psov3 .text:0x8000FAE4 seam
+// The game's systems set up at boot: the game's lines, the render mode the SDK's GXNtsc480IntDf as the video seam gives
+// it (seam/video.c), without GXSetPixelFmt, which turns the EFB to 6 bits a channel with alpha for what follows. The
+// port's frame is drawn into sonarlib's render targets, whose formats are the host's, 8 bits a channel: the frame's
+// colors are not taken to 6 bits, a look the port does not reproduce. The three tables' sizes are their records'
+// counts by the host's records, as the port's layout pass writes the game's own byte counts (it leaves this text).
+#include "preburst_seam.h"
+
+void init_game_systems(void) {
+    VideoSystemConfig cfg;
+    uaddr lo;
+    u8 *hi;
+    u32 size;
+    u8 *start;
+
+    PADSetSpec(5);
+    OSInit();
+    DVDInit();
+    VIInit();
+    PADInit();
+    reset_projection_state();
+    lo = (uaddr)OSGetArenaLo();
+    hi = (u8 *)OSGetArenaHi();
+    cfg.render_mode = NULL;
+    cfg.render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF);
+    cfg.present_interval = 2;
+    size = calc_framebuffer_size_bytes(NULL);
+    cfg.display_framebuffer = (u8 *)((lo + 0x1F) & ~0x1F);
+    cfg.fifo_size = 0x40000;
+    cfg.draw_framebuffer = cfg.display_framebuffer + size;
+    cfg.fifo_buffer = cfg.draw_framebuffer + size;
+    cfg.heap = (u8 *)OSInitAlloc(cfg.fifo_buffer + 0x40000, hi, 2);
+    cfg.heap_size = 0x518000;
+    start = cfg.heap + 0x518000;
+    init_system_heap_and_global_allocator(start, hi - start);
+    init_video_and_gx(&cfg);
+    OSSetArenaLo(hi);
+    texture_state_buffer = (GinjaTextureState *)xmalloc(740 * sizeof(GinjaTextureState));
+    texture_surface_buffer = (GinjaSurfaceState *)xmalloc(740 * sizeof(GinjaSurfaceState));
+    init_texture_tables(texture_state_buffer, 740, texture_surface_buffer, 740);
+    init_light_globals(0, 0);
+    set_model_render_flags(0x100000);
+    resource_decompress_buffer = (u8 *)xmalloc(0x80000);
+    motion_blend_buffer = (void *)xmalloc(0x6000);
+    anim_model_matrix_array = (Mtx34 *)xmalloc(0x14A0);
+    init_chunk_draw((ChunkCachedVertex *)resource_decompress_buffer, 0x2000);
+    set_frame_update_callback(poll_input_devices_frame);
+    player_matrix_stack_buffer = xmalloc(1536);
+    init_matrix_stack(player_matrix_stack_buffer, 32);
+    set_matrix_identity(0);
+    init_pad_slots_and_read(0, 0, 0);
+    enable_display_copy_filter();
+    init_pad_rumble();
+    init_pad_state();
+    set_shape_vertex_buffer((u32 *)motion_blend_buffer);
+    keyboard_input_buffer = (DebugTextRecord *)xmalloc(256 * sizeof(DebugTextRecord));
+    init_debug_text_buffer(keyboard_input_buffer, 128, 2048);
+    set_debug_text_color(-1);
+    set_debug_text_scale(12);
+    init_gx_lighting_defaults();
+    install_depth_alpha_state();
+    alloc_buffer();
+    reset_main_phase_state();
+    hardware_keyboard_state.reset_input();
+    init_buffers();
+    main_task.init_main_task();
+    init_quest_vm_stub();
+    init_adx_audio_system();
+    init_download_state();
+    load_menu_font();
+    load_now_loading_texture();
+    chara_making_init_stub();
+    TAdSinglePlyChrSelectGC::init_char_select_globals();
+    reset_sound_request_state();
+    wait_for_sound_init();
+    load_info_icon();
+    alloc_item_drop_memory_pool();
+    alloc_player_motion_aram();
+    TAdWarningBaseGC::init_heap();
+    load_ask_dictionary();
+    request_chara_making_archives();
+    load_effect_resources();
+    init_particle_sprite_atlas();
+    init_particle_buffer();
+    init_disc_error_messages();
+    init_keyboard_buffer();
+    TAdPlayerLoadGC::load_banner_files();
+    load_player_data();
+    init_account_entries();
+    load_ha_u032_kage();
+    system_init_stub();
+    reset_story_select();
+    gba_init();
+    load_ply_level_tbl();
+    verify_game_file_integrity();
+    handle_flag2_request();
+}

@@ -16,9 +16,9 @@
 // A tree the game blends draws its morph at the blend's weights (preburst_models_shape, step 17g), and a tree with a
 // model the game writes draws with the values written (preburst_models_tree_values): the scrolls' sums as the kit's
 // sl_ninja_uv_offset, a Ginja record's texture and wraps as its sl_ninja_texture_write, taken when the draw closes,
-// as the console's draw reads the bytes then. What the kit does not draw yet takes the game's own path, on GX's
-// stubs, counted: a shape motion's draw (step 17g), and a blended tree with no morph, the whole tree, as one model's
-// cached polygon lists are drawn by another's. A tree nothing bound draws nothing, and each of its leaves counts as
+// as the console's draw reads the bytes then. What the kit does not draw yet takes the game's own path: a shape
+// motion's draw (step 17g), and a blended tree with no morph, the whole tree, as one model's cached polygon lists are
+// drawn by another's. A tree nothing bound draws nothing, and each of its leaves counts as
 // unbound. Each chunk draw takes the game's lights, channel colors and fog as GX holds them when it closes, and its
 // binding's class (seam/lights.c, seam/models.cpp; step 17f). The game's thread, one draw at a time.
 //
@@ -127,7 +127,6 @@ struct Open {
     uint32_t segment_count = 0;
     uint32_t cursor = 0; // the node after the last drawn
     sl_mat34 start{};
-    uint64_t gx_at_open = 0;
     // The morph the tree draws by, a blended tree's (preburst_models_shape) or a shape motion's
     // (preburst_models_shape_motion), and its weights; NULL for none.
     const sl_ninja_morph* morph = nullptr;
@@ -328,13 +327,12 @@ void open_draw(const void* root, int32_t walk, const float matrix[3][4], const v
     o.segment_count = 0;
     o.cursor = 0;
     o.start = to_mat(matrix);
-    o.gx_at_open = preburst_gx_calls();
     o.morph = nullptr;
     o.weight_count = 0;
     o.shape_on_kit = false;
     o.motion_frame = o.motion_frames = 0.0f;
     // A shape motion's tree is posed by the motion walk and drawn by the morph its shape motion makes of that walk's
-    // binding; one with no morph takes the game's path, which blends its vertices on GX's stubs.
+    // binding; one with no morph takes the game's path, which blends its vertices.
     if (walk == PREBURST_CHUNK_SHAPE) {
         o.binding = preburst_models_find(root, SL_NINJA_COMPILE_MOTION);
         o.weight_count = preburst_models_shape_motion(o.binding, shape, frame, &o.morph, o.weights);
@@ -480,7 +478,6 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
         counts.repeats++;
         return 1;
     }
-    preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     const StageSwap swap = stage_swap();
     if (o.segment_count == 0 || !same_state(o.segments[o.segment_count - 1].state, *state) ||
@@ -518,8 +515,6 @@ extern "C" void preburst_chunk_close(void) {
     Open& o = stack[depth - 1];
     if (o.binding != nullptr && o.segment_count > 0 && !preburst_distance_muted())
         record(o);
-    if (o.binding != nullptr)
-        counts.gx_calls += preburst_gx_calls() - o.gx_at_open;
     --depth;
 }
 
@@ -564,7 +559,7 @@ extern "C" void preburst_chunk_get_counts(preburst_chunk_counts* out) {
     if (out == nullptr)
         return;
     *out = counts;
-    (void)preburst_gx_texture_matrices(&out->ginja_texture_matrix_ignored);
+    (void)preburst_draw_texture_matrices(&out->ginja_texture_matrix_ignored);
 }
 
 extern "C" void preburst_chunk_print(void) {
@@ -579,25 +574,25 @@ extern "C" void preburst_chunk_print(void) {
                 c.shaped_trees, c.shape_misses, c.shape_motion_trees, c.value_draws);
     std::printf("preburst_chunk: calls %" PRIu64 " failures %" PRIu64 " sections %" PRIu64 " hidden_sections %" PRIu64
                 " passed_over %" PRIu64 " missing_textures %" PRIu64 " path_changes %" PRIu64 " extra_stages %" PRIu64
-                " cpu_vertices %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64
-                " sizing %" PRIu64 " pose_saves %" PRIu64 " pose_draws %" PRIu64 " unfollowed_writes %" PRIu64 "\n",
+                " cpu_vertices %" PRIu64 " hidden_nodes %" PRIu64 " no_view %" PRIu64 " sizing %" PRIu64
+                " pose_saves %" PRIu64 " pose_draws %" PRIu64 " unfollowed_writes %" PRIu64 "\n",
                 c.calls, c.failures, c.sections, c.hidden_sections, c.passed_over, c.missing_textures, c.path_changes,
-                c.extra_stages, c.cpu_vertices, c.hidden_nodes, c.gx_calls, c.no_view, c.sizing, c.pose_saves,
-                c.pose_draws, c.unfollowed_writes);
+                c.extra_stages, c.cpu_vertices, c.hidden_nodes, c.no_view, c.sizing, c.pose_saves, c.pose_draws,
+                c.unfollowed_writes);
     uint64_t ignored = 0;
-    (void)preburst_gx_texture_matrices(&ignored);
-    std::printf(
-        "preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64 " leaves %" PRIu64
-        " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64 " value_draws %" PRIu64
-        " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64 " sections %" PRIu64
-        " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64 " extra_stages %" PRIu64
-        " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64
-        " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 " extra_drawn %" PRIu64 "\n",
-        c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_nested, c.ginja_leaves, c.ginja_queued,
-        c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_value_draws, c.ginja_flushes, c.ginja_calls,
-        c.ginja_failures, c.ginja_no_lists, c.ginja_sections, c.ginja_hidden_sections, c.ginja_passed_over,
-        c.ginja_missing_textures, c.ginja_extra_stages, c.ginja_logic_blends, c.ginja_hidden_nodes, c.ginja_gx_calls,
-        c.ginja_no_view, c.ginja_texgen_fixed, ignored, c.ginja_extra_drawn);
+    (void)preburst_draw_texture_matrices(&ignored);
+    std::printf("preburst_ginja: trees %" PRIu64 " bound %" PRIu64 " unbound %" PRIu64 " nested %" PRIu64
+                " leaves %" PRIu64 " queued %" PRIu64 " nodes %" PRIu64 " unbound_draws %" PRIu64 " repeats %" PRIu64
+                " value_draws %" PRIu64 " flushes %" PRIu64 " calls %" PRIu64 " failures %" PRIu64 " no_lists %" PRIu64
+                " sections %" PRIu64 " hidden_sections %" PRIu64 " passed_over %" PRIu64 " missing_textures %" PRIu64
+                " extra_stages %" PRIu64 " logic_blends %" PRIu64 " hidden_nodes %" PRIu64 " no_view %" PRIu64
+                " texgen_fixed %" PRIu64 " texture_matrix_ignored %" PRIu64 " extra_drawn %" PRIu64 "\n",
+                c.ginja_trees, c.ginja_bound_trees, c.ginja_unbound_trees, c.ginja_nested, c.ginja_leaves,
+                c.ginja_queued, c.ginja_nodes, c.ginja_unbound_draws, c.ginja_repeats, c.ginja_value_draws,
+                c.ginja_flushes, c.ginja_calls, c.ginja_failures, c.ginja_no_lists, c.ginja_sections,
+                c.ginja_hidden_sections, c.ginja_passed_over, c.ginja_missing_textures, c.ginja_extra_stages,
+                c.ginja_logic_blends, c.ginja_hidden_nodes, c.ginja_no_view, c.ginja_texgen_fixed, ignored,
+                c.ginja_extra_drawn);
     std::fflush(stdout);
 }
 
@@ -733,7 +728,6 @@ sl_mat34 environment_of(const sl_mat34& m) {
 // The leaves the queue holds, or a leaf drawn at once, into a run of the state they are drawn in: the last run, when
 // the state, GX's cull and its swap are its, else a new one.
 void ginja_assign(Open& o, const preburst_ginja_state& state) {
-    preburst_gx_census_read(PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_CULL));
     const uint8_t cull = preburst_screen_state()->cull;
     const StageSwap swap = stage_swap();
     const uint32_t tev = held_tev(state);
@@ -769,9 +763,6 @@ sl_ninja_ginja_state ginja_start(const void* list) {
     }
     sl_ninja_ginja_state s = ginja_carried;
     std::memcpy(s.material, carried.material, sizeof s.material);
-    preburst_gx_census_read(
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_DEPTH) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_EARLY_DEPTH) |
-        PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_BLEND) | PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_ALPHA));
     const sl_ninja_screen_state* gx = preburst_screen_state();
     s.blend_mode = gx->blend_mode;
     s.blend_source = gx->blend_source;
@@ -884,7 +875,7 @@ void record_ginja(Open& o) {
         return;
     }
     sl_mat34 texture_matrices[10];
-    std::memcpy(texture_matrices, preburst_gx_texture_matrices(nullptr), sizeof texture_matrices);
+    std::memcpy(texture_matrices, preburst_draw_texture_matrices(nullptr), sizeof texture_matrices);
     // Texture matrix 4 is each node's own environment matrix in the draws that load it a node, which leave it as
     // their last node's.
     const bool node_environment = o.queued || o.kind == PREBURST_CHUNK_STATIC || o.kind == PREBURST_CHUNK_MODEL;
@@ -976,7 +967,7 @@ void record_ginja(Open& o) {
         frame_ids.push_back(desc.id);
         if (node_environment && (desc.flags & SL_NINJA_DRAW_ENVIRONMENT) != 0) {
             texture_matrices[4] = environment_of(o.matrices[seg.last]);
-            preburst_gx_set_texture_matrix(4, texture_matrices[4].m);
+            preburst_draw_texture_matrix(30 + 3 * 4, texture_matrices[4].m, 0); // GX_TEXMTX4, GX_MTX3x4
         }
     }
 }
@@ -1009,7 +1000,6 @@ extern "C" void preburst_ginja_open(const void* root, int32_t walk, const float 
     o.pending.clear();
     o.pending.reserve(queue_size);
     o.start = to_mat(matrix);
-    o.gx_at_open = preburst_gx_calls();
     o.motion_frame = o.motion_frames = 0.0f;
     const uint32_t kit_walk = kind == PREBURST_CHUNK_MOTION  ? SL_NINJA_COMPILE_MOTION
                               : kind == PREBURST_CHUNK_MODEL ? SL_NINJA_COMPILE_MODEL
@@ -1097,8 +1087,6 @@ extern "C" void preburst_ginja_close(void) {
     Open& o = stack[depth - 1];
     if (o.binding != nullptr && o.segment_count > 0 && !preburst_distance_muted())
         record_ginja(o);
-    if (o.binding != nullptr)
-        counts.ginja_gx_calls += preburst_gx_calls() - o.gx_at_open;
     --depth;
 }
 

@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x801E2D1C seam
-// draw_ginja_motion_link's walk: each node's model is drawn by the model draw context with the current matrix,
-// which the Ginja draws' seam (seam/chunk.cpp) takes at the leaf, draw_ginja_model_lists, so no matrix is loaded and
-// no normal matrix inverted. A tree with a model the game writes draws on GX's stubs at that leaf (step 17g).
+// draw_ginja_motion_link's walk: each node's model is drawn by the model draw context with the current matrix, which
+// the Ginja draws' seam (seam/chunk.cpp) takes at the leaf, draw_ginja_model_lists, so no matrix is loaded and no
+// normal matrix inverted. A tree with a model the game writes draws with the values written (seam/chunk.cpp, step 17g).
 // Everything else is the game's.
 void render_model_tree(NJS_OBJECT *model) {
     NJS_OBJECT *node;

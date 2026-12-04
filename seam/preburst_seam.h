@@ -41,49 +41,121 @@ void preburst_frame_on_submit(void (*submitted)(void));
 // The frames submitted since the start. Any thread.
 uint64_t preburst_frame_count(void);
 
-// --- GX's state (seam/gx_stubs.c) ---------------------------------------------------------------------------------
+// --- The video and the system (seam/video.c) ----------------------------------------------------------------------
 
-// The copy clear color and depth the game last set with GXSetCopyClear: RGBA, and the depth as the EFB's 24 bits.
-// GXInit's dark gray and 0xFFFFFF, the far depth, before the game sets them. Either pointer may be NULL. The game's
-// thread.
-void preburst_gx_copy_clear(uint8_t rgba[4], uint32_t* depth);
-// The calls of GXBegin and GXCallDisplayList since the start: the draws that still reach GX's stubs, the game's 3D
-// that no seam draws on the kits yet (the chunk and Ginja draws left on the game's path, preburst_chunk_counts), and
-// the few 2D draws no override has moved to the screen's seam yet. The scene's view (seam/view.c) opens a core view
-// when it finds this count grown. Any thread.
-uint64_t preburst_gx_draws(void);
-// The calls since the start of GX's functions that do nothing, those that draw among them: what still reaches GX. The
-// chunk draws' seam counts the calls made inside each bound draw (preburst_chunk_counts.gx_calls). Any thread.
-uint64_t preburst_gx_calls(void);
-// GX's texture matrices 0 to 9 as the game last loaded them with GXLoadTexMtxImm, matrix k from GX_TEXMTX0 + 3k, each
-// the identity until loaded, a 2x4 load keeping row 2; the loads of other ids, which no texture generator of a draw on
-// the kits names, are counted into *ignored when it is not NULL. The Ginja draws read them (seam/chunk.cpp). The
-// game's thread, as the next.
-const float (*preburst_gx_texture_matrices(uint64_t* ignored))[3][4];
-// Sets texture matrix index, 0 to 9, as a load of it would: the Ginja draws leave matrix 4 as Ginja's last
-// environment load leaves it.
-void preburst_gx_set_texture_matrix(uint32_t index, const float matrix[3][4]);
+// The SDK's render modes, each named by the GXRenderModeObj the game names: sonarlib's dolphin_sdk kit's
+// (sonar/kit/dolphin_sdk/render_mode.h), in its order.
+enum {
+    PREBURST_RENDER_MODE_NTSC_480_INT_DF,    // GXNtsc480IntDf
+    PREBURST_RENDER_MODE_NTSC_480_INT,       // GXNtsc480Int
+    PREBURST_RENDER_MODE_NTSC_480_PROG,      // GXNtsc480Prog
+    PREBURST_RENDER_MODE_MPAL_480_INT_DF,    // GXMpal480IntDf
+    PREBURST_RENDER_MODE_PAL_528_INT_DF,     // GXPal528IntDf
+    PREBURST_RENDER_MODE_EURGB60_480_INT_DF, // GXEurgb60Hz480IntDf
+    PREBURST_RENDER_MODES
+};
+// The render mode `id`, a PREBURST_RENDER_MODE_*, as the game's GXRenderModeObj holding the SDK's values, or NULL past
+// the last. It is the game's to write, as the SDK's modes are, and each id gives the same mode at every call. The
+// first call fills the modes, so a static initializer may make it; the game's thread after that.
+void* preburst_render_mode(uint32_t id);
+// GXAdjustForOverscan's: the game's GXRenderModeObj `in` adjusted for `hor` pixels of overscan on each side and `ver`
+// lines above and below, into `out`, which may be `in`.
+void preburst_adjust_for_overscan(const void* in, void* out, uint16_t hor, uint16_t ver);
+// GXGetTexBufferSize's: the bytes a texture of the GXTexFmt `format` takes in the console's memory, with max_lod
+// levels for a mipmap of 1. Any thread.
+uint32_t preburst_texture_buffer_size(uint16_t width, uint16_t height, uint32_t format, uint8_t mipmap,
+                                      uint8_t max_lod);
+// GXSetCopyClear's: the color and depth each frame clears to (seam/frame.c, seam/view.c), the depth's low 24 bits, all
+// the EFB keeps and the copy clear's register holds. The game's thread, as the next.
+void preburst_copy_clear_set(uint8_t r, uint8_t g, uint8_t b, uint8_t a, uint32_t depth);
+// The copy clear the game last set: RGBA, and the depth in the EFB's 24 bits. GXInit's dark gray, 64, 64, 64 and 255,
+// and the far depth, 0xFFFFFF, before the game sets it. Either pointer may be NULL.
+void preburst_copy_clear(uint8_t rgba[4], uint32_t* depth);
+// GXInit's reset of what the seams hold of GX's state: the copy clear (preburst_copy_clear), the channels' colors
+// (preburst_channels_init) and the fog (preburst_fog_init), with none of them counted. GXInit loads no light, so the
+// lights' slots keep what they hold. The draws' state (seam/screen.c) starts at GXInit's values, and the game calls
+// GXInit once, at boot, before it draws (init_gx_display). The game's thread.
+void preburst_system_init(void);
 
-// GX's light objects are the lights' seam (step 17f): GXInitLight* keep their values in the object, as the SDK's do,
-// and GXLoadLightObjImm hands them to the draws in the slot it names, the SDK's 8, read here. The values are the
-// game's, in its eye space: the view at the time it computed them, which seam/lights.c turns them to the world from
-// for the draws on the kits.
-typedef struct preburst_gx_light {
-    uint8_t color[4];              // GXInitLightColor's, RGBA
-    float angle_attenuation[3];    // a0 to a2, GXInitLightSpot's
-    float distance_attenuation[3]; // k0 to k2, GXInitLightDistAttn's or GXInitLightAttnK's
-    float position[3];             // GXInitLightPos's
-    float direction[3];            // GXInitLightDir's negated, as the SDK stores it and GX lights along it
-    uint32_t changes;              // the loads into the slot that changed it: 0 for one never loaded
-} preburst_gx_light;
-// The light in slot `slot`, 0 to 7, as GXLoadLightObjImm last loaded it; NULL past 7. The game's thread.
-const preburst_gx_light* preburst_gx_light_slot(uint32_t slot);
-// The lighting channels' ambient and material colors as GXSetChanAmbColor and GXSetChanMatColor last set them, channel
-// 0's then 1's, RGBA, the alpha the alpha channel's. GXInit's black ambient, with alpha 0, and white material before
-// the game sets them. Either pointer may be NULL. The game's thread.
-void preburst_gx_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]);
-// The fog as GXSetFog and GXSetFogRangeAdj last set it, as GX's registers keep it.
-typedef struct preburst_gx_fog {
+// --- The lights and the channels' colors (seam/lights.c) ---------------------------------------------------------
+
+// The game's lights, which the SDK's GXInitLight* compute into the game's light object (its GXLightObj, the SDK's 64
+// bytes: three reserved words, the color, the angle and distance attenuation, the position and the direction) and
+// GXLoadLightObjImm loads into one of the hardware's 8 light slots. The overrides of the game's light functions hand
+// them here instead, each with the arguments it gave GX, and `object` is the game's light object, which each init
+// writes as the SDK's does and counts as one. The values are the SDK's bit for bit, the attenuation by formats/gx
+// (sonar/fmt/gx/light.h) with the console's cosine, and a slot holds what the hardware's light registers read: the
+// game's values in its eye space, the view at the time it computed them, which preburst_lights_record turns to the
+// world for the draws on the kits. The game's thread, as every function of the lights and the channels.
+void preburst_light_color(void* object, uint8_t r, uint8_t g, uint8_t b, uint8_t a); // GXInitLightColor's
+void preburst_light_position(void* object, float x, float y, float z);               // GXInitLightPos's
+// GXInitLightDir's: the direction negated, as the SDK stores it and the hardware lights along it.
+void preburst_light_direction(void* object, float x, float y, float z);
+// GXInitLightSpot's, of the GXSpotFn `function`: a cutoff of 0 or less or over 90 degrees turns the spot off.
+void preburst_light_spot(void* object, float cutoff, uint32_t function);
+// GXInitLightDistAttn's, of the GXDistAttnFn `function`.
+void preburst_light_distance(void* object, float ref_distance, float ref_brightness, uint32_t function);
+void preburst_light_attenuation(void* object, float k0, float k1, float k2); // GXInitLightAttnK's
+// GXLoadLightObjImm's: the object's values into the slot of `light`, GX_LIGHT0 to GX_LIGHT7's bit, or slot 0 for any
+// other value, as the SDK's. A load of the values the slot holds changes nothing.
+void preburst_light_load(const void* object, uint32_t light);
+// A slot's light as the hardware's registers hold it.
+typedef struct preburst_light {
+    uint8_t color[4];              // RGBA
+    float angle_attenuation[3];    // a0 to a2
+    float distance_attenuation[3]; // k0 to k2
+    float position[3];
+    float direction[3]; // stored negated
+    uint32_t changes;   // the loads into the slot that changed it: 0 for one never loaded
+} preburst_light;
+// The light in slot `slot`, 0 to 7, as the last load left it; NULL past 7.
+const preburst_light* preburst_light_slot(uint32_t slot);
+// The lighting channels' ambient and material color registers, which GXSetChanAmbColor and GXSetChanMatColor write,
+// of `channel`, a GXChannelID: COLOR0 and COLOR1 set red, green and blue and keep the alpha, ALPHA0 and ALPHA1 set the
+// alpha alone, and COLOR0A0 and COLOR1A1 set all four. Any other channel changes nothing. Each call counts as one.
+void preburst_channel_ambient(uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+void preburst_channel_material(uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+// The channels' colors, channel 0's then 1's, RGBA, the alpha the alpha channel's. GXInit's black ambient, with alpha
+// 0, and white material before the game sets them. Either pointer may be NULL.
+void preburst_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]);
+// GXInit's channel colors: black ambient, with alpha 0, and white material, on both channels. Nothing is counted.
+void preburst_channels_init(void);
+// The frame ends (seam/frame.c): each slot's values drawn with in it are counted, held or between.
+void preburst_lights_frame_end(void);
+// What the lights' seam counted since the start (the adapter's "preburst_lights:" line).
+typedef struct preburst_lights_counts {
+    uint64_t draws;   // draws on the kits that took the lights
+    uint64_t lights;  // the frames' lights they made
+    uint64_t refused; // those a frame refused, or whose view could not be inverted
+    uint64_t inits;   // the inits of light objects
+    uint64_t loads;   // the loads into slots
+    uint64_t changed; // those that changed their slot's values
+    uint64_t held;    // per frame, the slots drawn with one value through it
+    uint64_t between; // per frame, the slots drawn with more than one, changed between draws
+    uint64_t values;  // the values those slots were drawn with, together
+    uint64_t colors;  // the channels' color writes
+} preburst_lights_counts;
+void preburst_lights_get_counts(preburst_lights_counts* out);
+
+// The scene's fog, which the game's fog functions (apply_scene_fog, TFogCtrl::apply_fog_entry) hand here with no GX,
+// each with the arguments it gave GX: the registers are the SDK's bit for bit, by formats/gx (sonar/fmt/gx/fog.h), and
+// the fog the draws on the kits take is what the hardware reads of them. The game's thread, as every function of the
+// fog.
+// GXSetFog's: the fog of `type`, a GXFogType, from `startz` to `endz` in a projection whose near and far planes are
+// `nearz` and `farz`, in the color r, g, b. Each call counts as one.
+void preburst_fog_set(uint32_t type, float startz, float endz, float nearz, float farz, uint8_t r, uint8_t g,
+                      uint8_t b);
+// GXInitFogAdjTable's: the range adjustment's table, into the game's table (its GXFogAdjTable's entries), for a frame
+// `width` pixels wide and the projection `projection`.
+void preburst_fog_range_table(uint16_t table[10], uint16_t width, const float projection[4][4]);
+// GXSetFogRangeAdj's: the range adjustment on when bit 0 of `enable` is set, about the frame's column `center`, with
+// `table` (preburst_fog_range_table's), which only a nonzero enable writes. Each call counts as one.
+void preburst_fog_range(uint8_t enable, uint16_t center, const uint16_t table[10]);
+// GXInit's fog: none, from depths 0 to 1 with planes at 0.1 and 1, black, and no range adjustment, its table zero.
+// Nothing is counted.
+void preburst_fog_init(void);
+// The fog as the hardware's registers hold it.
+typedef struct preburst_fog {
     // The register's function: 0 none, 2 linear (1 and 3 too, which GX takes as linear), 4 exponential, 5 its square, 6
     // reverse exponential and 7 its square. This SDK writes the projection bit 0 and the type in 3 bits, so the
     // orthographic types fog as their perspective ones.
@@ -93,100 +165,26 @@ typedef struct preburst_gx_fog {
     uint32_t b_magnitude; // B's mantissa in 24 bits
     uint32_t b_shift;     // B's exponent plus 1, in 5 bits
     uint8_t color[3];     // RGB
-    uint8_t range;        // 1: GXSetFogRangeAdj enabled the range adjustment
+    uint8_t range;        // 1: the range adjustment is on
     int16_t range_center; // its center as the register keeps it, 10 bits over -342
-    uint16_t range_k[10]; // its table, GXInitFogAdjTable's, in 12 bits each, as GXSetFogRangeAdj wrote it
-    uint32_t changes;     // the calls of GXSetFog and GXSetFogRangeAdj that changed it
-} preburst_gx_fog;
-// The fog; before the game sets it, GXInit's: none, from depths 0 to 1 with planes at 0.1 and 1, black, and no range
-// adjustment. The game's thread.
-const preburst_gx_fog* preburst_gx_fog_state(void);
-// What the light and fog seams counted since the start (the adapter's "preburst_lights:" line).
-typedef struct preburst_gx_light_counts {
-    uint64_t inits;   // calls of GXInitLight*
-    uint64_t loads;   // calls of GXLoadLightObjImm
-    uint64_t changed; // those that changed their slot's values
-    uint64_t held;    // per frame, the slots drawn with one value through it (preburst_gx_frame_end)
-    uint64_t between; // per frame, the slots drawn with more than one, changed between draws
-    uint64_t values;  // the values those slots were drawn with, together
-    uint64_t fogs;    // calls of GXSetFog
+    uint16_t range_k[10]; // its table in the table's order, 12 bits each, as its registers keep it
+    uint32_t changes;     // the calls of preburst_fog_set and preburst_fog_range that changed it
+} preburst_fog;
+// The fog; GXInit's (preburst_fog_init) before the game sets it.
+const preburst_fog* preburst_fog_state(void);
+// What the fog's seam counted since the start (the adapter's "preburst_lights:" line).
+typedef struct preburst_fog_counts {
+    uint64_t fogs;    // calls of preburst_fog_set
     uint64_t fog_set; // those that changed the fog
-    uint64_t ranges;  // calls of GXSetFogRangeAdj
-    uint64_t colors;  // calls of GXSetChanAmbColor and GXSetChanMatColor
-} preburst_gx_light_counts;
-void preburst_gx_light_get_counts(preburst_gx_light_counts* out);
-// A draw on the kits took the lights (seam/lights.c), which counts as a draw for held and between, as GX's draws do
-// (preburst_gx_draws). The game's thread.
-void preburst_gx_lights_drawn(void);
-// The frame ends (seam/frame.c): each slot's values drawn with in it are counted, held or between. The game's thread.
-void preburst_gx_frame_end(void);
-// What the lights' seam (seam/lights.c) counted since the start (the adapter's "preburst_lights:" line, after the
-// counts above).
-typedef struct preburst_lights_counts {
-    uint64_t draws;   // draws on the kits that took the lights
-    uint64_t lights;  // the frames' lights they made
-    uint64_t refused; // those a frame refused, or whose view could not be inverted
-} preburst_lights_counts;
-void preburst_lights_get_counts(preburst_lights_counts* out);
-
-// The census of GX's state (seam/gx_census.c): the calls of GX's stubs of view and draw state that set other state
-// than the draws' state holds (preburst_draw_* below), by caller, and the leaks, a call whose state a draw on the seams
-// read before a setter of the draws' state or a call of the held value set it again, counted once a call. A family's
-// stub hands its call here with its return address, a setter with NULL. GXSetColorUpdate is counted, never pending: no
-// draw on the seams reads it. The game's thread, as every function of the census.
-enum {
-    PREBURST_GX_CENSUS_VIEWPORT,     // GXSetViewport, GXSetViewportJitter
-    PREBURST_GX_CENSUS_SCISSOR,      // GXSetScissor
-    PREBURST_GX_CENSUS_OFFSET,       // GXSetScissorBoxOffset
-    PREBURST_GX_CENSUS_PROJECTION,   // GXSetProjection
-    PREBURST_GX_CENSUS_POSITION,     // GXLoadPosMtxImm into the current matrix, GXSetCurrentMtx
-    PREBURST_GX_CENSUS_DEPTH,        // GXSetZMode
-    PREBURST_GX_CENSUS_EARLY_DEPTH,  // GXSetZCompLoc
-    PREBURST_GX_CENSUS_BLEND,        // GXSetBlendMode
-    PREBURST_GX_CENSUS_ALPHA,        // GXSetAlphaCompare
-    PREBURST_GX_CENSUS_CULL,         // GXSetCullMode
-    PREBURST_GX_CENSUS_COLOR_UPDATE, // GXSetColorUpdate
-    PREBURST_GX_CENSUS_FAMILIES
-};
-typedef struct preburst_gx_census_counts {
-    uint64_t calls[PREBURST_GX_CENSUS_FAMILIES];   // the stubs' calls
-    uint64_t changes[PREBURST_GX_CENSUS_FAMILIES]; // those of another value than the draws' state held
-    uint64_t leaks[PREBURST_GX_CENSUS_FAMILIES];   // those a draw on the seams read
-} preburst_gx_census_counts;
-void preburst_gx_census_viewport(const float viewport[6], const void* caller);
-void preburst_gx_census_scissor(uint32_t left, uint32_t top, uint32_t width, uint32_t height, const void* caller);
-void preburst_gx_census_scissor_offset(int32_t x, int32_t y, const void* caller);
-void preburst_gx_census_projection(const float matrix[4][4], int32_t orthographic, const void* caller);
-// GXLoadPosMtxImm's into id; a setter's (caller NULL) loads id 0 and makes it current.
-void preburst_gx_census_position(const float matrix[3][4], uint32_t id, const void* caller);
-void preburst_gx_census_current(uint32_t id, const void* caller);
-void preburst_gx_census_depth(int32_t test, int32_t compare, int32_t write, const void* caller);
-void preburst_gx_census_early_depth(int32_t early, const void* caller);
-void preburst_gx_census_blend(int32_t mode, int32_t source, int32_t destination, int32_t logic_op, const void* caller);
-void preburst_gx_census_alpha_compare(int32_t compare0, int32_t reference0, int32_t op, int32_t compare1,
-                                      int32_t reference1, const void* caller);
-void preburst_gx_census_cull(int32_t mode, const void* caller);
-void preburst_gx_census_color_update(int32_t on, const void* caller);
-// A draw on the seams reads the families of mask, bits 1 << PREBURST_GX_CENSUS_*; PREBURST_GX_CENSUS_DRAWN, every
-// family but the color update.
-#define PREBURST_GX_CENSUS_BIT(family) (1u << (family))
-#define PREBURST_GX_CENSUS_DRAWN (PREBURST_GX_CENSUS_BIT(PREBURST_GX_CENSUS_COLOR_UPDATE) - 1u)
-void preburst_gx_census_read(uint32_t mask);
-// The frame ends (preburst_gx_frame_end): the frames the callers were first and last seen in.
-void preburst_gx_census_frame_end(void);
-void preburst_gx_census_get_counts(preburst_gx_census_counts* out);
-// A family's name, NULL past the last.
-const char* preburst_gx_census_family(uint32_t family);
-// Prints a "preburst_gx_census_caller:" line for each caller and family: the caller as its offset from
-// preburst_gx_census_read, for addr2line, its calls, changes, leaks, the frames it was first and last seen in and, with
-// a leak, " reader <offset>", where a draw on the seams first read one of its calls.
-void preburst_gx_census_print(void);
+    uint64_t ranges;  // calls of preburst_fog_range
+} preburst_fog_counts;
+void preburst_fog_get_counts(preburst_fog_counts* out);
 
 // --- The draws' state (seam/screen.c) ----------------------------------------------------------------------------
 
 // The GX state the game's draws are drawn in. Each override that substitutes one of the game's GX state calls hands the
 // state to these, in GX's own values (dolphin/gx.h's, which sonarlib's formats/gx numbers alike), and the screen's
-// draws read it; GX's state keeps none of it. Until the game sets it, it is GXInit's: no blend, with SRCALPHA and
+// draws read it; the port has no GX state. Until the game sets it, it is GXInit's: no blend, with SRCALPHA and
 // INVSRCALPHA; depth tested LEQUAL and written, before texturing; every fragment kept by the alpha test; back faces
 // culled; a 640 x 480 viewport and scissor; identity position and orthographic projection matrices; and the vertex
 // color alone. The game's thread, as every function below.
@@ -212,6 +210,11 @@ void preburst_draw_scissor_offset(int32_t x, int32_t y);
 void preburst_draw_position_matrix(const float matrix[3][4]);
 // GXSetProjection's matrix and type: 1 GX_ORTHOGRAPHIC, 0 GX_PERSPECTIVE.
 void preburst_draw_projection(const float matrix[4][4], int32_t orthographic);
+// The point of the scene through matrix (a position matrix) to the frame by the projection and viewport the draws
+// hold (preburst_draw_projection, preburst_draw_viewport), as GXProject places it: out[0] its column and out[1] its
+// row in the frame's pixels. Returns 1 when the point lies before the eye: any point of an orthographic projection, a
+// perspective one's with the eye's z below 0, as the camera looks down -z.
+int32_t preburst_draw_project(const float matrix[3][4], const float point[3], float out[2]);
 // The one TEV stage the screen's draws take: 1 the texture of map 0 times the vertex color (GX_MODULATE), 0 the
 // vertex color alone (GX_PASSCLR). It sets one TEV stage, as the game's one-stage setups set it. A stage 0 of
 // preburst_draw_tev_stage sets that stage's map and mode instead: GX_DECAL draws map 0's texture over the vertex color
@@ -234,6 +237,23 @@ void preburst_draw_tev_counts(int32_t stages, int32_t texgens);
 void preburst_draw_tev_stage(int32_t stage, int32_t texcoord, int32_t map, int32_t channel, int32_t mode);
 // GXSetTexCoordGen's coordinates, function, source and matrix, with no normalizing and GX_PTIDENTITY.
 void preburst_draw_texgen(int32_t texcoord, int32_t function, int32_t source, int32_t matrix);
+// GXSetNumTexGens' count alone, 0 to 8, which the screen's setups set (clear_tex_gens, setup_tex_gen): the texture
+// coordinates the console makes for each vertex. A generator past it is not read.
+void preburst_draw_texgen_count(int32_t texgens);
+// GXLoadTexMtxImm's: the game's matrix loaded to texture matrix id, GX_TEXMTX0 to GX_TEXMTX9 (30 + 3k), of type
+// GX_MTX3x4 (0) or GX_MTX2x4 (1), which loads two rows and keeps row 2. A load of another id is counted as ignored:
+// no texture generator of a draw on the kits names one.
+void preburst_draw_texture_matrix(int32_t id, const float (*matrix)[4], int32_t type);
+// The texture matrices 0 to 9 the game last loaded, matrix k from id 30 + 3k, each the identity until loaded; the
+// loads of other ids are counted into *ignored when it is not NULL. The screen's 3D strips and the Ginja draws
+// (seam/chunk.cpp) read them.
+const float (*preburst_draw_texture_matrices(uint64_t* ignored))[3][4];
+// A 3D draw of the game's that no seam draws: the strips of a chunk model the chunk draws' seam leaves to the game's
+// lines (preburst_chunk_leaf), each counted, the first logged once. The scene's view (seam/view.c) opens a core view
+// when it finds the count grown, as for any draw, and the lights' seam counts the draws by it. Any thread.
+void preburst_draw_left(void);
+// The draws preburst_draw_left counted since the start. Any thread.
+uint64_t preburst_draws_left(void);
 // GXSetNumIndStages' count, 0 until set.
 void preburst_draw_indirect_stages(int32_t count);
 // GXSetIndTexOrder's indirect stage, coordinates and map, with GXSetIndTexCoordScale's scales.
@@ -505,19 +525,19 @@ void preburst_strip_get_counts(preburst_strip_counts* out);
 
 // The game's 3D as views of its own, in the frame before the 2D drawn after it (step 17a). The view's state is the
 // draws' projection, viewport, scissor and scissor offset (preburst_draw_*), the camera and the split screen's tile. At
-// the first 3D draw after the state changed (preburst_gx_draws), the frame takes a view of it: the camera's view; GX's
-// projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor offset taken off, so the
-// view's rectangle carries a tile and core is handed no offset; anchored by sl_view_default_anchor for the whole
-// screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen widens (Hor+) and which shows as
-// SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile, and for a perspective view of the frame's
-// size whose scissor holds it while the in-game menu has moved it to its side (preburst_windows_scene_moved), its
-// projection moved with the backdrop's edges; a view drawn while a window's or the radar's rectangle is marked
-// (preburst_draw_anchor_window) tied to it (sl_view_tie_to_rect), one of the game's 2D at the rectangle's anchor. A
-// change with no 3D draw after it makes no view. Each view's id is its kind's count in the frame (sl_view_ids): the
-// clear, the scene and each tile are kinds of their own, and the views tied to the game's 2D are counted apart from the
-// screen's and the scene's, so a tied view's anchor never shifts a scene view's id. A frame begun in another phase of
-// the main loop than the last (preburst_phase_current) is a cut: nothing in it blends (sl_frame_snap_all), and core's
-// SL_SNAP_AUTO_CUT finds the cuts within a phase.
+// the first 3D draw after the state changed (preburst_view_draw, preburst_draws_left), the frame takes a view of it:
+// the camera's view; GX's projection as core's (sl_gx_projection_to_core); the viewport and scissor with the scissor
+// offset taken off, so the view's rectangle carries a tile and core is handed no offset; anchored by
+// sl_view_default_anchor for the whole screen, so a full-width perspective view is SL_ANCHOR_STRETCH, which widescreen
+// widens (Hor+) and which shows as SL_ANCHOR_CENTER at 4:3 with widescreen off; SL_ANCHOR_STRETCH for a tile, and for a
+// perspective view of the frame's size whose scissor holds it while the in-game menu has moved it to its side
+// (preburst_windows_scene_moved), its projection moved with the backdrop's edges; a view drawn while a window's or the
+// radar's rectangle is marked (preburst_draw_anchor_window) tied to it (sl_view_tie_to_rect), one of the game's 2D at
+// the rectangle's anchor. A change with no 3D draw after it makes no view. Each view's id is its kind's count in the
+// frame (sl_view_ids): the clear, the scene and each tile are kinds of their own, and the views tied to the game's 2D
+// are counted apart from the screen's and the scene's, so a tied view's anchor never shifts a scene view's id. A frame
+// begun in another phase of the main loop than the last (preburst_phase_current) is a cut: nothing in it blends
+// (sl_frame_snap_all), and core's SL_SNAP_AUTO_CUT finds the cuts within a phase.
 
 // The camera's view the game made in set_camera_look_at, C_MTXLookAt's: world to view, GX's Mtx. The game's thread.
 void preburst_view_camera(const float view[3][4]);
@@ -536,13 +556,16 @@ void preburst_view_shadow_begin(const float light_view[3][4]);
 // (preburst_texture_copy_target). The copy clears what it copied to the copy's clear, opaque. Nothing happens without
 // a pass begun. The game's thread.
 void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t height, uint32_t format);
-// The game's capture of the scene (capture_viewport_texture), GXCopyTex's: the width x height pixels at the frame's top
-// left as the 3D drawn so far left them, in GX's RGB565, to the texels at texels of the GX texture format `format`,
-// which draws then sample from core's copy target (preburst_texture_copy_target). The 3D drawn after it goes in a view
-// after the one it copies. The copy is recorded at the first draw in the frame that reads the texels, so a frame that
-// reads none copies nothing; with clear, GXCopyTex's clear, at once, the copied view's color and depth cleared to the
-// copy's clear (GXSetCopyClear's), opaque. Nothing happens in the shadow pass. The game's thread.
-void preburst_view_capture(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear);
+// A copy of the scene (capture_viewport_texture, the floor reflection's, the live camera's and the snapshot's),
+// GXCopyTex's of the rectangle GXSetTexCopySrc sets: the width x height pixels at left, top of the frame as the 3D
+// drawn so far left them, in GX's RGB565, to the texels at texels of the GX texture format `format`, which draws then
+// sample from core's copy target (preburst_texture_copy_target). The 3D drawn after it goes in a view after the one it
+// copies; core's scene holds no 2D, which it draws over the scene at the present. The copy is recorded at the first
+// draw in the frame that reads the texels, so a frame that reads none copies nothing; with clear, GXCopyTex's clear,
+// at once, the copied rectangle's color and depth cleared to the copy's clear (GXSetCopyClear's), opaque. Nothing
+// happens in the shadow pass. The game's thread.
+void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                           uint32_t format, int32_t clear);
 
 // The scene's counts since the start, for the port's report.
 typedef struct preburst_view_counts {
@@ -944,7 +967,6 @@ typedef struct preburst_chunk_counts {
     uint64_t extra_stages;
     uint64_t cpu_vertices;  // the vertices the kit summed on the CPU (sl_ninja_chunk_result.cpu_vertices)
     uint64_t hidden_nodes;  // the nodes of bound draws not drawn
-    uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
     uint64_t no_view;       // bound draws with no scene's view to draw in
     uint64_t written_trees; // draws opened of a blended tree with no morph (shape_misses): the game's path whole
     // The bytes the game stored in polygon lists that their draws did not follow (sl_ninja_chunk_result
@@ -972,7 +994,6 @@ typedef struct preburst_chunk_counts {
     uint64_t ginja_extra_drawn;  // sections drawn with them (preburst_draw_tev_stage)
     uint64_t ginja_logic_blends;
     uint64_t ginja_hidden_nodes; // the nodes of bound Ginja draws not drawn
-    uint64_t ginja_gx_calls;     // GX stubs called inside bound Ginja draws (preburst_gx_calls)
     uint64_t ginja_no_view;      // bound Ginja draws with no scene's view to draw in
     uint64_t ginja_texgen_fixed; // leaves drawn with ginja_texcoord_gen_enabled set, which the kit does not read
     uint64_t ginja_texture_matrix_ignored; // GXLoadTexMtxImm loads of no texture matrix 0 to 9
