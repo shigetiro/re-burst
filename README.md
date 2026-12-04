@@ -1,6 +1,6 @@
 # re:burst
 
-***disclaimer: WORK IN PROGRESS. Prelease-non versioned code.
+***disclaimer: WORK IN PROGRESS. Prelease-non release candidate code.
 
 re:burst is Phantasy Star Online Blue Burst, ported in full into the GameCube game's engine, with a full Blue Burst
 kit in [sonarlib](https://github.com/zeroz41/sonarlib) and the Blue Burst client's API accounted for. It is planned.
