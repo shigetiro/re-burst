@@ -11,6 +11,12 @@
 // the widening is set as the display would give it (preburst_distance_set_widening), the null sink widening nothing
 // (preburst_distance_edges).
 //
+// What the game hides beside or behind the view that may light it or cast a shadow into it (preburst_distance_near):
+// with a reach outside the view (preburst_distance_set_reach, as sonarlib's shadows and added lights give it), a probe
+// of radius 1 beside the game's 4:3 side or behind the eye within the reach is drawn once with the game's result kept,
+// and one farther is hidden; with no reach, at the game's 4:3, every one is hidden, and at 16:9 one straddling the
+// eye's plane is drawn (preburst_distance_near_view).
+//
 // The values a drawing run writes to the models (seam/models.cpp, preburst_models_keep): three probes write a model
 // they share as the game's renders do, through the seam calls the port's overrides of scroll_ginja_mesh_uvs and
 // set_ginja_model_texture_slot make, each drawn tick after tick. A scroll by the step an update sums in the block,
@@ -63,10 +69,10 @@ Vec point;   // the point is_point_on_screen is asked for, outside every block
 // material colour for the next draw, as the game's draws do, which the seam puts back as well.
 struct Probe : TObjBase {
     Test test;
-    Probe(Test t, float x) : TObjBase(nullptr), test(t) {
+    Probe(Test t, float x, float z) : TObjBase(nullptr), test(t) {
         position.x = x;
         position.y = 0.0f;
-        position.z = -100.0f;
+        position.z = z;
         point = position;
     }
     void render() override {
@@ -130,9 +136,9 @@ struct Result {
     bool same;   // the block's bytes, rand's state and the draw state as the game's own render leaves them
 };
 
-// A frame of the probe drawn at x by `test` with the display's widening, as the game's walk draws it.
-Result frame(Test test, float x, float widening) {
-    Probe* probe = ::new (static_cast<void*>(block)) Probe(test, x);
+// A frame of the probe drawn at x, z by `test` with the display's widening, as the game's walk draws it.
+Result frame(Test test, float x, float widening, float z = -100.0f) {
+    Probe* probe = ::new (static_cast<void*>(block)) Probe(test, x, z);
     preburst_distance_block(block, sizeof block);
 
     // The game's own render, at its 4:3, outside the seam: the bytes and rand's state the game keeps.
@@ -149,7 +155,7 @@ Result frame(Test test, float x, float widening) {
     model_material_color = color_before;
 
     // The walk's render through the seam, at the widening asked.
-    probe = ::new (static_cast<void*>(block)) Probe(test, x);
+    probe = ::new (static_cast<void*>(block)) Probe(test, x, z);
     drawn = 0;
     renders = 0;
     preburst_distance_frame();
@@ -381,5 +387,56 @@ int preburst_check_distance_edges() {
     sl_shutdown();
     if (failures == 0)
         std::printf("preburst_distance_edges: passed\n");
+    return failures != 0;
+}
+
+int preburst_check_distance_near_view() {
+    if (!start())
+        return 1;
+    const float wide = 854.0f / 640.0f;
+    struct Place {
+        float x, z;     // where the probe stands: 0.79 |x| + 0.61 z outside the 4:3 side's plane, z outside the eye's
+        float widening; // the display's
+        float lights;   // the reach's light part, and its shadow part in radii
+        float share;
+        bool kept; // whether the drawing keeps it
+    };
+    static const Place places[] = {
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true},  // 42 outside the right side: within the lights' 50 and 1
+        {-130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true}, // and the left
+        {200.0f, -100.0f, 1.0f, 50.0f, 0.0f, false}, // 98 outside
+        {0.0f, 30.0f, 1.0f, 50.0f, 0.0f, true},      // 30 behind the eye
+        {0.0f, 80.0f, 1.0f, 50.0f, 0.0f, false},     // 80 behind
+        {0.0f, 30.0f, 1.0f, 0.0f, 30.0f, true},      // the shadows' 30 radii and 1
+        {0.0f, 40.0f, 1.0f, 0.0f, 30.0f, false},     // farther
+        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, false},  // no reach at 4:3: the game's
+        {0.0f, 0.5f, 1.0f, 0.0f, 0.0f, false},
+        {0.0f, 0.5f, wide, 0.0f, 0.0f, true}, // at 16:9 the sphere across the eye's plane
+        {0.0f, 2.0f, wide, 0.0f, 0.0f, false},
+    };
+    for (Test test : {Test::visibility, Test::detail, Test::point}) {
+        for (const Place& at : places) {
+            preburst_distance_set_reach(at.lights, at.share);
+            const Result r = frame(test, at.x, at.widening, at.z);
+            CHECK(r.same);
+            CHECK(r.kept == 0);
+            CHECK(r.drawn == (at.kept ? 1 : 0));
+            CHECK(r.renders == (at.kept ? 2 : 1));
+            // Behind the eye is nearer than the near detail's depth; beside the view, 100 deep, past it.
+            if (at.kept && test != Test::point)
+                CHECK(r.later == (test == Test::detail && at.z < 0.0f ? 2 : 1));
+        }
+    }
+    // Outside a render the game's answer whatever the reach.
+    preburst_distance_set_reach(50.0f, 0.0f);
+    preburst_distance_frame();
+    point = {0.0f, 0.0f, 30.0f};
+    CHECK(is_point_on_screen(&point, 400.0f, 1.0f) == 0);
+    const float behind[3] = {0.0f, 0.0f, 30.0f};
+    CHECK(preburst_distance_near(nullptr, behind, 1.0f) == 0);
+    preburst_distance_set_reach(-1.0f, 0.0f);
+    sl_shutdown();
+    if (failures == 0)
+        std::printf("preburst_distance_near_view: passed\n");
     return failures != 0;
 }

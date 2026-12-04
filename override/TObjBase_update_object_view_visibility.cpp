@@ -4,9 +4,12 @@
 // the camera is hidden, the game's result, unless the object is being drawn for the drawing and
 // sonar.video.draw_distance reaches it (preburst_distance_within), when the screen's edges decide as for any other.
 // Its tests of the screen's left and right edges ask the seam too: past an edge of the game's 4:3 screen an object
-// being drawn for the drawing that the wider display still shows is not hidden (preburst_distance_on_screen).
-// With the settings at their defaults (the game's draw distance, widescreen off) the seam answers 0 and every line is
-// the game's. Nothing in the decompilation retires it: the hook is the port's enhancement.
+// being drawn for the drawing that the wider display still shows is not hidden (preburst_distance_on_screen). Past
+// an edge, or behind the eye, an object being drawn for the drawing whose sphere lies near enough to the display's view
+// to show in it, light it or cast a shadow into it is not hidden either (preburst_distance_near, by the view-space
+// centre the depth test takes).
+// With the settings at their defaults (the game's draw distance, widescreen off, no shadows or added lights) the seam
+// answers 0 and every line is the game's. Nothing in the decompilation retires it: the hook is the port's enhancement.
 #include "preburst_seam.h"
 
 s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
@@ -23,9 +26,15 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         return visibility;
     }
     transform_point_by_current_matrix(&position.x, &probe.point);
+    const Vec centre = probe.point;
     if (probe.point.z > 0.0f) {
-        visibility = 0;
-        return 0;
+        if (!preburst_distance_near(this, &centre.x, radius)) {
+            visibility = 0;
+            return 0;
+        }
+        preburst_distance_differs();
+        visibility = 1;
+        return 1;
     }
     if (probe.point.z < -far_depth && !preburst_distance_within(this, -probe.point.z, far_depth, 0)) {
         visibility = 0;
@@ -37,8 +46,11 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
-            visibility = 0;
-            return 0;
+            if (!preburst_distance_near(this, &centre.x, radius)) {
+                visibility = 0;
+                return 0;
+            }
+            preburst_distance_differs();
         }
     } else {
         probe.point.x = __fnmsubs(camera_right.x, radius, position.x);
@@ -46,8 +58,11 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
-            visibility = 0;
-            return 0;
+            if (!preburst_distance_near(this, &centre.x, radius)) {
+                visibility = 0;
+                return 0;
+            }
+            preburst_distance_differs();
         }
     }
     visibility = 1;
