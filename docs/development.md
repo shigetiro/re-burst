@@ -129,9 +129,10 @@ and sonarlib's `gpu_timestamps` layer.
 
 - `measure cpu [--cpus <list>]`: the player's headless run on the null sinks under `perf stat`, to the scene's start
   and to its end. The difference is the scene's: instructions in user mode a tick, a hybrid CPU's two kinds summed, and
-  task-clock a tick. The run's `--models-report` counts give the kits' work a tick: draws, the chunk and Ginja calls,
-  sections and nodes, vertices posed on the CPU, draws of models no load bound and GX calls left. The counts are
-  deterministic; the instructions vary by a few tenths of a percent, the task-clock more. `--cpus` pins the runs.
+  task-clock a tick. The null sink records, checks and hashes each frame, but prepares and draws none. The run's
+  `--models-report` counts give the kits' work a tick: the screen's draws, the chunk and Ginja calls, sections and
+  nodes, vertices posed on the CPU, draws of models no load bound and GX calls left. The counts are deterministic;
+  the instructions vary by a few tenths of a percent, the task-clock more. `--cpus` pins the runs.
 - `measure gpu [--scale <n>]`: the measured run on your GPU at 640x480 times n, from the scene's start. Each frame is
   presented once with the GPU idle, so its time is the frame's alone. It gives the GPU's time a frame from the layer's
   rows, and the measure line's medians a frame of the game's thread, the prepare and the present, which are the CPU's

@@ -16,8 +16,9 @@ tests/forest_input.txt's, standing where the floor starts the player, from tick 
 - cpu: the player's headless run, on the null sinks, under perf stat (Linux): the instructions and task-clock a tick of
   each scene, the run to its end less the same run to its start, so the boot and menus before it count for nothing;
   every processor's instructions, a hybrid CPU's two kinds summed, in user mode. --cpus pins the runs (taskset). With
-  them the kit's counts a tick over the scene, from --models-report: draws, the chunk and Ginja kits' calls,
-  sections and nodes, the vertices posed on the CPU, the draws of models no load bound and the GX calls left.
+  them the kits' counts a tick over the scene, from --models-report: the screen's draws, the chunk and Ginja kits'
+  calls, sections and nodes, the vertices posed on the CPU, the draws of models no load bound and the GX calls left.
+  The null sink records, checks and hashes each frame, but prepares and draws none.
 - gpu: the measured run (--measure, adapter/preburst_port.c) on the host's GPU, at 640x480 times --scale, each frame
   of the scene presented once with the GPU idle before it, from the scene's first tick (--measure-from) to its end:
   the GPU's time a frame, the layer's rows from the run's start line for the measured part to its end, with
@@ -49,7 +50,7 @@ PACKAGE = TOP / "preburst.pkg"
 # Each scene: its presses, its first tick and its end.
 SCENES = {"town": ("city_input.txt", 7500, 9000), "forest": ("forest_input.txt", 9400, 10400)}
 # The kit's counts a tick, as (line, word, label).
-COUNTS = [("preburst", "draws", "draws"), ("preburst_chunk", "calls", "chunk calls"),
+COUNTS = [("preburst", "draws", "screen draws"), ("preburst_chunk", "calls", "chunk calls"),
           ("preburst_chunk", "sections", "chunk sections"), ("preburst_chunk", "nodes", "chunk nodes"),
           ("preburst_chunk", "cpu_vertices", "cpu vertices"),
           ("preburst_chunk", "unbound_draws", "chunk unbound draws"),
