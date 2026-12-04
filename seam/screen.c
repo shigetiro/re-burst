@@ -127,6 +127,11 @@ void preburst_draw_projection(const float matrix[4][4], int32_t orthographic) {
     state.orthographic = orthographic != 0;
 }
 
+int32_t preburst_draw_held_projection(float out[4][4]) {
+    memcpy(out, state.projection.m, sizeof state.projection.m);
+    return !state.orthographic;
+}
+
 int32_t preburst_draw_project(const float matrix[3][4], const float point[3], float out[2]) {
     const sl_viewport* v = &state.viewport;
     const float viewport[6] = {v->x, v->y, v->width, v->height, v->min_depth, v->max_depth};

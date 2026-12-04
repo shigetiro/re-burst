@@ -34,6 +34,7 @@
 #include <sonar/render.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <unordered_map>
@@ -85,12 +86,15 @@ Containers& made() {
 
 float factor = 1.0f;    // sl_render_get_draw_distance, read as each frame ends, for the next
 float widening = 1.0f;  // sl_render_get_widening, read as each frame ends, for the next
+bool lit;               // the next frame's shadows or added lights reach outside the view (sl_render_get_reach)
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
 bool broken;            // the open drawing run took or freed a pool block
 bool broken_told;
 unsigned long saved_rand; // rand's state as the open drawing run began
+// preburst_distance_set_reach's, for the tests; lights below 0: sonarlib's (sl_render_get_reach).
+float test_lights = -1.0f, test_share = 0.0f;
 std::vector<Logged>& logged = made().logged;
 std::vector<unsigned char>& saved = made().saved;
 std::unordered_map<const void*, size_t>& blocks = made().blocks;
@@ -222,12 +226,24 @@ void hash_pools(void*, sl_state_hasher* hasher) {
     }
 }
 
+// How far outside the view a thing of `radius` may still light it or cast a shadow into it (sl_render_get_reach).
+float reach_of(float radius) {
+    return test_lights < 0.0f ? sl_render_get_reach(radius) : std::max(test_lights, radius * test_share);
+}
+
+// Whether the hooks keep for the drawing what lies near the view (preburst_distance_near): beside the game's 4:3, or
+// within the shadows' and the added lights' reach of the view.
+bool reaching() { return widening > 1.0f || lit; }
+
 } // namespace
 
 void preburst_distance_frame(void) {
     factor = sl_render_get_draw_distance();
     // Read once a frame, so that all of the frame's objects answer alike (it changes only as a window frame begins).
     widening = sl_render_get_widening();
+    // The reach changes only as a frame begins, so all of a frame's hooks answer alike; one read here may be a frame
+    // late, which only keeps a frame's objects drawn once more or once less.
+    lit = reach_of(1.0f) > 0.0f;
     copies.clear();
     copy_bytes.clear();
 }
@@ -245,7 +261,7 @@ void preburst_distance_block(const void* block, uintptr_t size) {
 }
 
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*)) {
-    const bool hooked = factor != 1.0f || widening > 1.0f;
+    const bool hooked = factor != 1.0f || reaching();
     const auto found = mode == Mode::game || !hooked ? blocks.end() : blocks.find(object);
     if (found == blocks.end()) {
         // The settings' defaults, the game's own run of a drawn object, or no pool block to put back: the game's.
@@ -366,7 +382,36 @@ int preburst_distance_on_screen(const void* member, float x, float left, float r
     return 1;
 }
 
+int preburst_distance_reaches(const void* member) { return reaching() && drawing(member); }
+
+int preburst_distance_near(const void* member, const float view[3], float radius) {
+    float p[4][4];
+    if (!reaching() || !drawing(member) || !preburst_draw_held_projection(p))
+        return 0;
+    const float r = radius > 0.0f && std::isfinite(radius) ? radius : 0.0f;
+    const float within = r + reach_of(r);
+    // The planes of the display's sides, |clip x| <= widening * clip w, and of the eye, clip w >= 0, in the eye's
+    // space, each by its distance outside: the sphere is near while it lies within `within` of each.
+    const float wide = std::max(widening, 1.0f);
+    for (int side = 0; side < 3; ++side) {
+        float plane[4];
+        for (int k = 0; k < 4; ++k)
+            plane[k] = side == 0 ? p[0][k] - wide * p[3][k] : side == 1 ? -p[0][k] - wide * p[3][k] : -p[3][k];
+        const float length = std::sqrt(plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]);
+        const float outside = plane[0] * view[0] + plane[1] * view[1] + plane[2] * view[2] + plane[3];
+        if (!(length > 0.0f) || !(outside <= within * length))
+            return 0;
+    }
+    return 1;
+}
+
 void preburst_distance_set_widening(float value) { widening = value; }
+
+void preburst_distance_set_reach(float lights, float share) {
+    test_lights = lights;
+    test_share = share;
+    lit = reach_of(1.0f) > 0.0f;
+}
 
 int preburst_distance_muted(void) { return muted > 0; }
 

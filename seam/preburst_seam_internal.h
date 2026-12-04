@@ -73,6 +73,9 @@ typedef struct preburst_tev {
 } preburst_tev;
 // The TEV the game set (seam/screen.c). The game's thread.
 const preburst_tev* preburst_draw_tev(void);
+// Copies the projection the draws hold (preburst_draw_projection) to out: 1 for a perspective one, 0 for an
+// orthographic one (seam/screen.c). The game's thread.
+int32_t preburst_draw_held_projection(float out[4][4]);
 
 // The scene's view (seam/view.c). Opens the scene's view when a 3D draw came since the last call
 // (preburst_draws_left) and no scene view of the state is open; each of the draws' state setters for the projection,
@@ -237,6 +240,10 @@ void preburst_chunk_release(void);
 // of the sl_render_get_widening that preburst_distance_frame read, until the next preburst_distance_frame: for the
 // tests, whose null sink widens nothing. The game's thread.
 void preburst_distance_set_widening(float widening);
+// The reach outside the view the draw distance's hooks keep by (seam/distance.cpp, preburst_distance_near): from now
+// on, the larger of `lights` and a thing's radius times `share`, in place of sonarlib's sl_render_get_reach; a
+// `lights` below 0 gives sonarlib's back. For the tests, whose null sink reaches nothing. The game's thread.
+void preburst_distance_set_reach(float lights, float share);
 
 // The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for light slot
 // n as the last load left it (preburst_light_load), becomes a light of the open frame, turned from the eye space the
