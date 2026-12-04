@@ -16,11 +16,13 @@
 // The chunk draws' seam (seam/chunk.cpp) finds each tree's binding by its root (preburst_models_find), or by the node
 // a walk of one node's subtree begins at, which the kit finds in the tree that holds it. What the game
 // writes to a bound model at run time is kept here as values, in place of the bytes (step 17g): the steps of a scroll
-// of its texture coordinates summed, a scene's scroll buffer's offset from its copy, and the wraps and the texture
-// index set in a Ginja model's records (preburst_models_plist_scrolled, preburst_models_ginja_scrolled,
-// preburst_models_buffer_collected, preburst_models_buffer_offset, preburst_models_ginja_slot). Each draw of a tree
+// of its texture coordinates summed, a scene's scroll buffer's offset from its copy, the wraps and the texture index
+// set in a Ginja model's records, and the bytes stored in a chunk model's polygon list, such as a material's colour
+// (preburst_models_plist_scrolled, preburst_models_ginja_scrolled, preburst_models_buffer_collected,
+// preburst_models_buffer_offset, preburst_models_ginja_slot, preburst_models_store8 and the rest). Each draw of a tree
 // takes the values of its models (preburst_models_tree_values) and hands them to the kit, which moves the coordinates
-// by a texture transform and binds the texture written; a load or free over a model forgets its values. The
+// by a texture transform, binds the texture written and draws the bytes stored; a load or free over a model forgets
+// its values. The
 // proportions' blend is drawn the same way (preburst_models_shaped): each
 // walk's binding of the blended tree gets a morph whose keys are the samples' compiled models, made while the samples
 // are bound and kept by their keys, and its draws draw the morph at the blend's weights (preburst_models_shape). A
@@ -99,6 +101,7 @@ struct Compile {
     uint32_t root;
     uint32_t walk;
     bool tree;
+    bool ginja;
     uint32_t model;
     std::vector<std::pair<uint32_t, uint32_t>> nodes;
     std::vector<uint32_t> inner;
@@ -121,13 +124,15 @@ struct Unit {
     std::list<Unit*>::iterator idle_at;
 };
 
-// A block a relocator relocated: its bytes' hash and the unit read for it, NULL for a miss.
+// A block a relocator relocated: its bytes' hash and the unit read for it, NULL for a miss; and whether the polygon
+// lists of its chunk models are listed (State::lists).
 struct Block {
     uint32_t size;
     int32_t relocator;
     uint64_t hash;
     Unit* unit;
     char name[name_most];
+    bool listed;
 };
 
 struct Miss {
@@ -196,7 +201,18 @@ struct Written {
     uint8_t repeats = 0;
     uint8_t slotted = 0;
     uint32_t slot = 0;
+    // A chunk model's: the bytes the game stored in its polygon list (preburst_models_store8 and the rest), by their
+    // offset from the list's start in the console's order, each the console's byte; a byte stored as the model's own
+    // is not kept.
+    std::map<uint32_t, uint8_t> bytes;
     bool operator==(const Written&) const = default;
+};
+
+// A polygon list of bound chunk models, in the host's order (sl_ninja_chunk_list_to_host): where it ends, past its end
+// chunk, and the models whose list it is.
+struct List {
+    uintptr_t end;
+    std::vector<uintptr_t> models;
 };
 
 // A Ginja model a UvScrollBuffer collected, with the steps its texture coordinates had summed at the collect: the
@@ -244,9 +260,15 @@ struct State {
     std::set<uintptr_t> compiled;
     // The roots and walks preburst_models_compile_host tried, bound or not: each is tried once.
     std::set<std::pair<uintptr_t, uint32_t>> host_tried;
+    // The polygon lists of bound chunk models by their starts, found at a store into them: the lists of a block's
+    // models listed at the first store into the block (Block::listed), and those of `compiled` at a store into no
+    // block, each such model once (compiled_listed).
+    std::map<uintptr_t, List> lists;
+    std::set<uintptr_t> compiled_listed;
     // What preburst_models_tree_values gave last.
     std::vector<sl_ninja_uv_offset> uv_offsets;
     std::vector<sl_ninja_texture_write> texture_writes;
+    std::vector<sl_ninja_list_write> list_writes;
     std::map<uintptr_t, Shape> shapes; // the blended trees, by their roots
     std::atomic<uint64_t> shape_count{0};
     uint64_t shape_uses = 0;
@@ -404,6 +426,13 @@ void forget(State& s, uintptr_t start, uint64_t size) {
         });
         motion = motion->second.empty() ? s.shape_motions.erase(motion) : std::next(motion);
     }
+    // A list in the range is gone; one of a model in the range lists that model no more.
+    s.lists.erase(s.lists.lower_bound(start), s.lists.lower_bound(start + size));
+    for (auto list = s.lists.begin(); list != s.lists.end();) {
+        std::erase_if(list->second.models, within);
+        list = list->second.models.empty() ? s.lists.erase(list) : std::next(list);
+    }
+    s.compiled_listed.erase(s.compiled_listed.lower_bound(start), s.compiled_listed.lower_bound(start + size));
 }
 
 // The morph of the shape motion at motion for the tree bound as base, from its rows, one a node of the base's without
@@ -616,6 +645,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
                         : c.walk == ModelWalk::model     ? SL_NINJA_COMPILE_MODEL
                                                          : 0u,
                         c.walk != ModelWalk::model,
+                        c.format == ModelFormat::ginja,
                         c.model,
                         {},
                         {}};
@@ -716,7 +746,7 @@ extern "C" void preburst_models_load(int32_t relocator, const void* data, uint32
     if (missed)
         ++counts.misses;
 
-    Block block{size, relocator, hash, unit, {}};
+    Block block{size, relocator, hash, unit, {}, false};
     copy_name(block.name, name);
     s.blocks.emplace(at, block);
     if (unit != nullptr) {
@@ -857,6 +887,179 @@ std::vector<uintptr_t> models_of_plist(const State& s, uintptr_t plist) {
     return models;
 }
 
+// The bytes of the polygon list at list in the host's order, at most room of them, up to and including its end chunk,
+// stepping as sl_ninja_chunk_list_size steps in the console's order; 0 for a list that runs past room, or has a chunk
+// of a type Ninja does not define or a material or volume chunk of a negative size.
+uint64_t host_list_size(uintptr_t list, uint64_t room) {
+    uint64_t at = 0;
+    for (;;) {
+        if (room < 2 || at > room - 2)
+            return 0;
+        uint16_t head = 0;
+        std::memcpy(&head, reinterpret_cast<const void*>(list + at), 2);
+        const uint32_t type = head & 0xFFu;
+        uint64_t bytes = 0;
+        if (type == 0xFFu)
+            return at + 2;
+        if (type <= 5)
+            bytes = 2;
+        else if (type == 8 || type == 9)
+            bytes = 4;
+        else if ((type >= 16 && type <= 31) || (type >= 56 && type <= 58) || (type >= 64 && type <= 75)) {
+            if (room < 4 || at > room - 4)
+                return 0;
+            uint16_t words = 0;
+            std::memcpy(&words, reinterpret_cast<const void*>(list + at + 2), 2);
+            if (type < 64 && static_cast<int16_t>(words) < 0)
+                return 0;
+            bytes = 4 + uint64_t{words} * 2;
+        } else
+            return 0;
+        if (bytes > room - at)
+            return 0;
+        at += bytes;
+    }
+}
+
+// The bound chunk models' polygon list that holds the byte at at, or the end of s.lists: found among the lists of the
+// chunk models bound in the block at lies in, listed at the first store into the block, or for a byte in no block among
+// those of `compiled` still bound, as models_of_plist finds a scrolled list's models. Under the lock.
+std::map<uintptr_t, List>::iterator list_at(State& s, uintptr_t at) {
+    const auto find = [&] {
+        auto it = s.lists.upper_bound(at);
+        if (it != s.lists.begin() && at < std::prev(it)->second.end)
+            return std::prev(it);
+        return s.lists.end();
+    };
+    auto found = find();
+    if (found != s.lists.end())
+        return found;
+    const auto add = [&](uintptr_t model, uintptr_t low, uintptr_t high) {
+        const uintptr_t list = reinterpret_cast<uintptr_t>(
+            preburst_chunk_model_polygon_list(reinterpret_cast<const void*>(model), high - model));
+        if (list < low || list >= high)
+            return false;
+        const uint64_t bytes = host_list_size(list, high - list);
+        if (bytes == 0)
+            return false;
+        List& l = s.lists[list];
+        l.end = list + bytes;
+        if (std::find(l.models.begin(), l.models.end(), model) == l.models.end())
+            l.models.push_back(model);
+        return true;
+    };
+    auto block = s.blocks.upper_bound(at);
+    if (block != s.blocks.begin() && std::prev(block)->first + std::prev(block)->second.size > at) {
+        Block& b = std::prev(block)->second;
+        const uintptr_t start = std::prev(block)->first;
+        if (b.listed || b.unit == nullptr)
+            return s.lists.end();
+        b.listed = true;
+        for (const Compile& c : b.unit->compiles)
+            if (!c.ginja)
+                for (const auto& [offset, index] : c.nodes)
+                    if (offset < b.size)
+                        add(start + offset, start, start + b.size);
+        return find();
+    }
+    // A model of no block is read only where its list may hold at, its list starting below at by less than a list
+    // can span: a model whose list is not yet set may point anywhere.
+    bool more = false;
+    const uintptr_t span = uintptr_t{1} << 24;
+    for (const uintptr_t model : s.compiled) {
+        if (s.compiled_listed.count(model) != 0 || sl_ninja_bindings_model_count(s.table, model) == 0)
+            continue;
+        const uintptr_t list = reinterpret_cast<uintptr_t>(
+            preburst_chunk_model_polygon_list(reinterpret_cast<const void*>(model), UINT64_MAX));
+        if (list == 0 || list > at || at - list >= span)
+            continue;
+        if (add(model, list, list + span)) {
+            s.compiled_listed.insert(model);
+            more = true;
+        }
+    }
+    return more ? find() : s.lists.end();
+}
+
+// The byte of the model at at, the console's byte of the list at that offset: the host's 16-bit word holds the even
+// offset's byte high and the odd one's low.
+uint8_t own_byte(uintptr_t at) {
+    uint16_t word = 0;
+    std::memcpy(&word, reinterpret_cast<const void*>(at & ~uintptr_t{1}), 2);
+    return static_cast<uint8_t>((at & 1u) == 0 ? word >> 8 : word & 0xFFu);
+}
+
+// A store of the console's bytes[0..n) at at, into a bound chunk model's polygon list: kept as each model's values.
+void store_bytes(const void* at, const uint8_t* bytes, uint32_t n) {
+    if (at == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(at);
+    const auto list = list_at(s, a);
+    if (list == s.lists.end() || n > list->second.end - a) {
+        ++s.counts.unresolved_list_bytes;
+        return;
+    }
+    ++s.counts.list_stores;
+    const uint32_t offset = static_cast<uint32_t>(a - list->first);
+    for (const uintptr_t model : list->second.models) {
+        const auto found = s.written.find(model);
+        bool changes = false;
+        for (uint32_t k = 0; k < n && !changes; ++k) {
+            uint8_t now = own_byte(a + k);
+            if (found != s.written.end()) {
+                const auto kept = found->second.bytes.find(offset + k);
+                if (kept != found->second.bytes.end())
+                    now = kept->second;
+            }
+            changes = now != bytes[k];
+        }
+        if (!changes)
+            continue;
+        Written& w = written_of(s, model);
+        for (uint32_t k = 0; k < n; ++k) {
+            if (bytes[k] == own_byte(a + k))
+                w.bytes.erase(offset + k);
+            else
+                w.bytes[offset + k] = bytes[k];
+        }
+        if (w == Written{}) {
+            s.written.erase(model);
+            s.written_count.store(s.written.size(), std::memory_order_relaxed);
+        }
+    }
+}
+
+// A load of the console's bytes at at into out[0..n): a bound chunk model's polygon list's as the game last stored
+// them, else the model's own.
+void load_bytes(const void* at, uint8_t* out, uint32_t n) {
+    std::memset(out, 0, n);
+    if (at == nullptr)
+        return;
+    const HostScope scope;
+    State& s = state();
+    const std::lock_guard<std::mutex> hold(s.lock);
+    const uintptr_t a = reinterpret_cast<uintptr_t>(at);
+    for (uint32_t k = 0; k < n; ++k)
+        out[k] = own_byte(a + k);
+    const auto list = list_at(s, a);
+    if (list == s.lists.end() || n > list->second.end - a) {
+        ++s.counts.unresolved_list_bytes;
+        return;
+    }
+    const auto found = s.written.find(list->second.models.front());
+    if (found == s.written.end())
+        return;
+    const uint32_t offset = static_cast<uint32_t>(a - list->first);
+    for (uint32_t k = 0; k < n; ++k) {
+        const auto kept = found->second.bytes.find(offset + k);
+        if (kept != found->second.bytes.end())
+            out[k] = kept->second;
+    }
+}
+
 } // namespace
 
 extern "C" void preburst_models_plist_scrolled(const void* plist, int32_t ds, int32_t dt, uint32_t texture) {
@@ -912,8 +1115,8 @@ extern "C" void preburst_models_ginja_slot(const void* model, uint32_t lists, ui
     preburst_model_check_written(model); // the game's write of the parameters follows, which no draw reads
 }
 
-extern "C" void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists,
-                                                 uint32_t arrays, int32_t first) {
+extern "C" void preburst_models_buffer_collected(const void* buffer, const void* model, uint32_t lists, uint32_t arrays,
+                                                 int32_t first) {
     if (buffer == nullptr || model == nullptr)
         return;
     const HostScope scope;
@@ -950,6 +1153,37 @@ extern "C" void preburst_models_buffer_offset(const void* buffer, int32_t ds, in
         w.t = stepped(m.t, dt);
         w.scrolled = true;
     }
+}
+
+extern "C" void preburst_models_store8(const void* at, uint8_t value) { store_bytes(at, &value, 1); }
+
+extern "C" void preburst_models_store16(const void* at, uint16_t value) {
+    const uint8_t bytes[2] = {static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
+    store_bytes(at, bytes, 2);
+}
+
+extern "C" void preburst_models_store32(const void* at, uint32_t value) {
+    const uint8_t bytes[4] = {static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16),
+                              static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
+    store_bytes(at, bytes, 4);
+}
+
+extern "C" uint8_t preburst_models_load8(const void* at) {
+    uint8_t byte = 0;
+    load_bytes(at, &byte, 1);
+    return byte;
+}
+
+extern "C" uint16_t preburst_models_load16(const void* at) {
+    uint8_t bytes[2] = {};
+    load_bytes(at, bytes, 2);
+    return static_cast<uint16_t>(bytes[0] << 8 | bytes[1]);
+}
+
+extern "C" uint32_t preburst_models_load32(const void* at) {
+    uint8_t bytes[4] = {};
+    load_bytes(at, bytes, 4);
+    return uint32_t{bytes[0]} << 24 | uint32_t{bytes[1]} << 16 | uint32_t{bytes[2]} << 8 | bytes[3];
 }
 
 extern "C" void preburst_models_keep(void) {
@@ -1023,6 +1257,7 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
         if (!any) {
             s->uv_offsets.clear();
             s->texture_writes.clear();
+            s->list_writes.clear();
             any = true;
         }
         const Written& w = found->second;
@@ -1038,6 +1273,15 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
                 s->texture_writes.push_back(sl_ninja_texture_write{
                     node, list << 16, flags, (flags & SL_NINJA_TEXTURE_WRITE_INDEX) != 0 ? w.slot : 0u});
         }
+        // The bytes stored, an entry for each run of up to 4 offsets.
+        for (auto byte = w.bytes.begin(); byte != w.bytes.end();) {
+            sl_ninja_list_write e{node, byte->first, {}, 0, {}};
+            for (; byte != w.bytes.end() && byte->first - e.offset < 4; ++byte) {
+                e.bytes[byte->first - e.offset] = byte->second;
+                e.mask = static_cast<uint8_t>(e.mask | 1u << (byte->first - e.offset));
+            }
+            s->list_writes.push_back(e);
+        }
     }
     if (!any)
         return 0;
@@ -1045,6 +1289,8 @@ extern "C" int preburst_models_tree_values(const sl_ninja_binding* binding, preb
     out->uv_offset_count = static_cast<uint32_t>(s->uv_offsets.size());
     out->texture_writes = s->texture_writes.empty() ? nullptr : s->texture_writes.data();
     out->texture_write_count = static_cast<uint32_t>(s->texture_writes.size());
+    out->list_writes = s->list_writes.empty() ? nullptr : s->list_writes.data();
+    out->list_write_count = static_cast<uint32_t>(s->list_writes.size());
     return 1;
 }
 
@@ -1361,9 +1607,10 @@ extern "C" void preburst_models_print(void) {
                 " entry_bytes %" PRIu64 " model_bytes %" PRIu64 " sections %" PRIu64 " vertices %" PRIu64 "\n",
                 c.bindings, c.units, c.idle, c.models, c.entry_bytes, c.model_bytes, c.sections, c.vertices);
     std::printf("preburst_models: load_us %" PRIu64 " hash_us %" PRIu64 " unbound %" PRIu64 " written %" PRIu64
-                " unresolved_writes %" PRIu64 " buffer_models %" PRIu64 " buffer_offsets %" PRIu64 "\n",
+                " unresolved_writes %" PRIu64 " buffer_models %" PRIu64 " buffer_offsets %" PRIu64
+                " list_stores %" PRIu64 " unresolved_list_bytes %" PRIu64 "\n",
                 c.load_ns / 1000, c.hash_ns / 1000, c.unbound_draws, c.written, c.unresolved_writes, c.buffer_models,
-                c.buffer_offsets);
+                c.buffer_offsets, c.list_stores, c.unresolved_list_bytes);
     std::printf("preburst_models: held by class");
     for (uint32_t cls = 0; cls < PREBURST_DRAW_CLASSES; ++cls)
         std::printf(" %s %" PRIu64, preburst_import::class_name(static_cast<sl_draw_class>(cls)),

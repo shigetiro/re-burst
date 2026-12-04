@@ -206,6 +206,7 @@ void add(const sl_ninja_chunk_result& r) {
     counts.path_changes += r.path_changes;
     counts.extra_stages += r.extra_stages;
     counts.cpu_vertices += r.cpu_vertices;
+    counts.unfollowed_writes += r.unfollowed_writes;
 }
 
 // Draws the bound tree o on the kit, a call a segment.
@@ -276,6 +277,8 @@ void record(Open& o) {
         desc.morph_weight_count = o.morph != nullptr ? o.weight_count : 0u;
         desc.uv_offsets = written.uv_offsets;
         desc.uv_offset_count = written.uv_offset_count;
+        desc.list_writes = written.list_writes;
+        desc.list_write_count = written.list_write_count;
         desc.motion_frame = o.motion_frame;
         desc.motion_frames = o.motion_frames;
         counts.value_draws += valued;
@@ -577,10 +580,10 @@ extern "C" void preburst_chunk_print(void) {
     std::printf("preburst_chunk: calls %" PRIu64 " failures %" PRIu64 " sections %" PRIu64 " hidden_sections %" PRIu64
                 " passed_over %" PRIu64 " missing_textures %" PRIu64 " path_changes %" PRIu64 " extra_stages %" PRIu64
                 " cpu_vertices %" PRIu64 " hidden_nodes %" PRIu64 " gx_calls %" PRIu64 " no_view %" PRIu64
-                " sizing %" PRIu64 " pose_saves %" PRIu64 " pose_draws %" PRIu64 "\n",
+                " sizing %" PRIu64 " pose_saves %" PRIu64 " pose_draws %" PRIu64 " unfollowed_writes %" PRIu64 "\n",
                 c.calls, c.failures, c.sections, c.hidden_sections, c.passed_over, c.missing_textures, c.path_changes,
                 c.extra_stages, c.cpu_vertices, c.hidden_nodes, c.gx_calls, c.no_view, c.sizing, c.pose_saves,
-                c.pose_draws);
+                c.pose_draws, c.unfollowed_writes);
     uint64_t ignored = 0;
     (void)preburst_gx_texture_matrices(&ignored);
     std::printf(

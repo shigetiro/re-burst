@@ -167,13 +167,15 @@ void preburst_model_check_forget(const void* start, uint64_t size);
 int preburst_models_bind_compiled(const void* root, uint32_t walk, const sl_ninja_model* model,
                                   const sl_ninja_binding_node* nodes, uint32_t count, uint64_t hash);
 // The values the game wrote to the models of the binding's tree (preburst_models_plist_scrolled,
-// preburst_models_ginja_scrolled, preburst_models_ginja_slot), as a draw on the kit takes them: one entry a write of a
-// model, by the first node that draws it. They stay until the next call.
+// preburst_models_ginja_scrolled, preburst_models_ginja_slot, preburst_models_store8 and the rest), as a draw on the
+// kit takes them: one entry a write of a model, by the first node that draws it. They stay until the next call.
 typedef struct preburst_models_values {
     const sl_ninja_uv_offset* uv_offsets; // NULL for none
     uint32_t uv_offset_count;
     const sl_ninja_texture_write* texture_writes; // NULL for none
     uint32_t texture_write_count;
+    const sl_ninja_list_write* list_writes; // a chunk model's; NULL for none
+    uint32_t list_write_count;
 } preburst_models_values;
 // The values of the binding's tree into *out: 1, or 0 with *out empty when the game wrote none of its models, which a
 // tree learns without a search while no model is written. A search of the written models, a node, without the lock.

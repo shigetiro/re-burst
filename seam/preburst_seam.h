@@ -664,6 +664,22 @@ void preburst_models_unbound(const void* model, int32_t ginja);
 // console's 16-bit coordinates sum them, for each bound model whose list it is, found once among the models bound in
 // the block the list lies in. A list no bound model has is counted (preburst_models_counts.unresolved_writes).
 void preburst_models_plist_scrolled(const void* plist, int32_t ds, int32_t dt, uint32_t texture);
+// The game's code stored the console's bytes of value at at, in a chunk model's polygon list, as the console's stb, sth
+// and stw store them, the high byte first: each bound model whose list holds them keeps them as values, by their
+// offset from the list's start, and its draws take them (sl_ninja_list_write): a material's colour, a chunk's blend
+// bits, a strip's flags, a texture chunk's clamps. A byte stored as the model's own is not kept. The list is found
+// among the models bound in the block it lies in, each block's lists once, at its first store, or for a list in no
+// block among the tests' trees and the game's code's. A store in no bound model's list is dropped and counted
+// (preburst_models_counts.unresolved_list_bytes).
+void preburst_models_store8(const void* at, uint8_t value);
+void preburst_models_store16(const void* at, uint16_t value);
+void preburst_models_store32(const void* at, uint32_t value);
+// The console's bytes at at, as the console's lbz, lhz and lwz load them: the polygon list's as the game last stored
+// them, else the model's own. A load in no bound model's list is the host's bytes there read as the console's list
+// (sl_ninja_chunk_list_to_host), and counted (unresolved_list_bytes).
+uint8_t preburst_models_load8(const void* at);
+uint16_t preburst_models_load16(const void* at);
+uint32_t preburst_models_load32(const void* at);
 // scroll_ginja_mesh_uvs added du and dv to the texture coordinates of the Ginja model at model, and set the wraps of
 // the first record's texture parameters to repeat in the lists of repeat_lists (bit 0 the primary, bit 1 the
 // secondary; 0 without its rewrite).
@@ -750,6 +766,8 @@ typedef struct preburst_models_counts {
     uint64_t unresolved_writes; // scrolls of a polygon list that no bound model has (preburst_models_plist_scrolled)
     uint64_t buffer_models;     // Ginja models a UvScrollBuffer collected (preburst_models_buffer_collected)
     uint64_t buffer_offsets;    // offsets of a UvScrollBuffer that collected any (preburst_models_buffer_offset)
+    uint64_t list_stores;       // stores into a bound chunk model's polygon list (preburst_models_store8 and the rest)
+    uint64_t unresolved_list_bytes; // stores and loads in no bound model's polygon list (preburst_models_store8...)
     // The bindings held, by the class of their units' models, sl_draw_class's order (step 17f).
     uint64_t class_bindings[PREBURST_DRAW_CLASSES];
     // The blends' (preburst_models_shaped).
@@ -908,6 +926,9 @@ typedef struct preburst_chunk_counts {
     uint64_t gx_calls;      // GX stubs called inside bound draws (preburst_gx_calls)
     uint64_t no_view;       // bound draws with no scene's view to draw in
     uint64_t written_trees; // draws opened of a blended tree with no morph (shape_misses): the game's path whole
+    // The bytes the game stored in polygon lists that their draws did not follow (sl_ninja_chunk_result
+    // .unfollowed_writes, preburst_models_store8).
+    uint64_t unfollowed_writes;
     // The Ginja draws' (step 17e), on the same stack and kit draw (preburst_ginja_open).
     uint64_t ginja_trees;           // Ginja draws opened
     uint64_t ginja_bound_trees;     // of them, with a binding of their root
