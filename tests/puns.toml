@@ -19,124 +19,6 @@ A download file's bytes handed as the u32 words encrypt_download_data's override
 sl_load_be32, the rest through the cipher's big-endian words"""
 
 
-# --- decomp/libs/dolphin ---
-
-[[safe]]
-function = "GXColor1u32(u32) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u32 u32 against s16, u16, u8"
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXColor4u8(u8, u8, u8, u8) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u8 u8 against f32, s16, s32, u16, u32"
-ordinal = [1, 2, 3, 4]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXNormal3f32(f32, f32, f32) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2, 3]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition1x8(u8) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u8 u8 against f32, s16, s32, u16, u32"
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition2f32(f32, f32) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition2s16(s16, s16) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.s16 s16 against f32, s32, u32, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition2u16(u16, u16) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u16 u16 against f32, s32, u32, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition3f32(f32, f32, f32) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2, 3]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXPosition3s16(s16, s16, s16) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.s16 s16 against f32, s32, u32, u8"
-ordinal = [1, 2, 3]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXTexCoord2f32(f32, f32) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXTexCoord2s16(s16, s16) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.s16 s16 against f32, s32, u32, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXTexCoord2u16(u16, u16) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u16 u16 against f32, s32, u32, u8"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-[[safe]]
-function = "GXTexCoord2u8(u8, u8) [libs/dolphin/include/dolphin/gx/GXVert.h]"
-pattern = "union"
-types = "PPCWGPipe.u8 u8 against f32, s16, s32, u16, u32"
-ordinal = [1, 2]
-reason = """
-The GX write-gather FIFO, GXVert.h's inline writers: a sink the game only writes (a weak global on the host,
-include/types.h's AT_ADDRESS), no member read back"""
-
-
 # --- decomp/middleware/ask ---
 
 [[safe]]
@@ -6561,26 +6443,6 @@ A vertex list's records of 32-bit fields, which the import puts in the host's or
 whole as four bytes"""
 
 [[safe]]
-function = "gx_write_f32x2(f32, f32)"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2]
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
-[[safe]]
-function = "gx_write_f32x3(f32, f32, f32)"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2, 3]
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
-[[safe]]
-function = "gx_write_u32(s32)"
-pattern = "union"
-types = "PPCWGPipe.s32 s32 against s16, u16, u8"
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
-[[safe]]
 function = "init_debug_text_buffer(DebugTextRecord *, s32, s32)"
 pattern = "cast"
 types = "char from DebugTextRecord"
@@ -6676,27 +6538,6 @@ types = "ChunkVertexNormalColor from u8"
 reason = """
 A vertex list's records of 32-bit fields, which the import puts in the host's order as 32-bit words; the colour moved
 whole as four bytes"""
-
-[[safe]]
-function = "write_color(s32) [src/pso/render/CameraCapture.cpp]"
-pattern = "union"
-types = "PPCWGPipe.s32 s32 against s16, u16, u8"
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
-[[safe]]
-function = "write_position(f32, f32, f32) [src/pso/render/CameraCapture.cpp]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2, 3]
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
-[[safe]]
-function = "write_tex_coord(f32, f32) [src/pso/render/CameraCapture.cpp]"
-pattern = "union"
-types = "PPCWGPipe.f32 f32 against s16, u16, u8"
-ordinal = [1, 2]
-reason = "The GX write-gather FIFO, a sink the game only writes: no member is read back"
-
 
 # --- decomp/src/pso/system ---
 
@@ -8867,73 +8708,6 @@ A save structure's bytes for the card: written whole, in the host's order the sa
 converters (docs/architecture.md); no field is read at another width."""
 
 [[safe]]
-function = "TBoss2DeRolLe::update_pulsing_colors()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2, 3, 4, 5, 6]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TBoss2DeRolLe::update_pulsing_colors()"
-pattern = "cast"
-types = "u16 from TBoss2JointMaterial"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TBoss2Joint::apply_flash_color()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2, 3, 4]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TBoss3VoloptP01::render()"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
-function = "TBoss3VoloptP02::reset_visual_state()"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
-function = "TBoss3VoloptP02::run_task()"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
-function = "TBoss3VoloptP02::update_fade_state()"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
-function = "TBoss3VoloptP02::update_pillar_heal_state()"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
 function = "THeap::heap_alloc(size_t)"
 pattern = "cast"
 types = "heap_node from u8"
@@ -9132,109 +8906,11 @@ reason = """
 A symbol chat's payload held as bytes and read back as its own type by TWindowFukidasi::open's set_symbol_chat_parts"""
 
 [[safe]]
-function = "TObjEneEpsilonBody::set_guard_part_colors(NJS_ARGB *)"
-pattern = "cast"
-types = "u16 from u8"
-reason = """
-The fix: the console's byte k of a material chunk's 16-bit words written as byte k ^ 1 of the host's word k / 2
-(set_chunk_byte), where the importer's host order puts it"""
-
-[[safe]]
-function = "TObjEneMe1Canadin::apply_model_color()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2, 3, 4]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe1CanadinLeader::apply_model_color()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2, 3, 4]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe1Gee::apply_model_color()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3Shinowa::render()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3Shinowa::render_demo()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
 function = "TObjEneMe3Shinowa::render_demo()"
 pattern = "union"
 types = "NJS_TEXNAME::<anonymous union>.texaddr uaddr against global_index"
 ordinal = [1, 2]
 reason = "A texture name's texaddr copied, saved or restored whole: the uaddr carries global_index's bytes with it"
-
-[[safe]]
-function = "TObjEneMe3SinowZoa::render()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3SinowZoa::render_demo()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3Stelth::draw_with_debug_info()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneMe3Stelth::render()"
-pattern = "cast"
-types = "u16 from u32"
-ordinal = [1, 2, 3, 4]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
-
-[[safe]]
-function = "TObjEneRe7Berura::render()"
-pattern = "cast"
-types = "u16 from s32"
-ordinal = [1, 2]
-reason = """
-The fix: the colour written as the importer's two host-order 16-bit words of the chunk list
-(sl_ninja_chunk_list_to_host), high half first, which are the console's u32 colour"""
 
 [[safe]]
 function = "TObject::render_deferred_nodes()"
@@ -9788,6 +9464,27 @@ types = "unsigned long from unsigned char by memcpy"
 reason = """
 The state hashes read each live pool block's bytes as the host's 64-bit words to find the host's pointers among
 them (--state-hashes): the host's bytes read in the host's order, hashed and never written back"""
+
+
+# --- seam/model_check.cpp ---
+
+[[safe]]
+function = "r16(uint8_t *) [seam/model_check.cpp]"
+pattern = "copy"
+types = "uint16_t from uint8_t by memmove"
+reason = """
+The models' check (--check-models) walks a chunk model's vertex and polygon lists to find their ends, reading
+their headers and counts as the host's 16- and 32-bit words: the lists lie in the host's order once imported
+(sl_ninja_chunk_list_to_host), are read for their sizes only and never written"""
+
+[[safe]]
+function = "r32(uint8_t *) [seam/model_check.cpp]"
+pattern = "copy"
+types = "uint32_t from uint8_t by memmove"
+reason = """
+The models' check (--check-models) walks a chunk model's vertex and polygon lists to find their ends, reading
+their headers and counts as the host's 16- and 32-bit words: the lists lie in the host's order once imported
+(sl_ninja_chunk_list_to_host), are read for their sizes only and never written"""
 
 
 # --- seam/player.cpp ---
