@@ -159,7 +159,7 @@ void preburst_gx_census_print(void);
 // game's values in its eye space, the view at the time it computed them, which preburst_lights_record turns to the
 // world for the draws on the kits. The game's thread, as every function of the lights and the channels.
 void preburst_light_color(void* object, uint8_t r, uint8_t g, uint8_t b, uint8_t a); // GXInitLightColor's
-void preburst_light_position(void* object, float x, float y, float z);              // GXInitLightPos's
+void preburst_light_position(void* object, float x, float y, float z);               // GXInitLightPos's
 // GXInitLightDir's: the direction negated, as the SDK stores it and the hardware lights along it.
 void preburst_light_direction(void* object, float x, float y, float z);
 // GXInitLightSpot's, of the GXSpotFn `function`: a cutoff of 0 or less or over 90 degrees turns the spot off.
@@ -176,8 +176,8 @@ typedef struct preburst_light {
     float angle_attenuation[3];    // a0 to a2
     float distance_attenuation[3]; // k0 to k2
     float position[3];
-    float direction[3];            // stored negated
-    uint32_t changes;              // the loads into the slot that changed it: 0 for one never loaded
+    float direction[3]; // stored negated
+    uint32_t changes;   // the loads into the slot that changed it: 0 for one never loaded
 } preburst_light;
 // The light in slot `slot`, 0 to 7, as the last load left it; NULL past 7.
 const preburst_light* preburst_light_slot(uint32_t slot);

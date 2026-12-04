@@ -913,8 +913,8 @@ int preburst_check_fog_sdk() {
 
     // GXSetFog.
     const float inf = __builtin_inff(), nan = __builtin_nanf("");
-    const float depths[] = {-1000.0f, -1.0f, -0.0f, 0.0f,   1e-30f, 0.1f, 1.0f, 10.0f,
-                            100.0f,   1000.0f, 1e5f, 1e30f, 3e38f,  inf,  -inf, nan};
+    const float depths[] = {-1000.0f, -1.0f,   -0.0f, 0.0f,  1e-30f, 0.1f, 1.0f, 10.0f,
+                            100.0f,   1000.0f, 1e5f,  1e30f, 3e38f,  inf,  -inf, nan};
     const uint32_t types[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0xFF, 0xFFFFFFFFu};
     const uint32_t n_depths = sizeof depths / sizeof depths[0], n_types = sizeof types / sizeof types[0];
     uint32_t fogs = 0, fogs_undefined = 0, nans = 0;
@@ -962,9 +962,9 @@ int preburst_check_fog_sdk() {
         {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1.0f / 999.0f, -1000.0f / 999.0f}, {0, 0, -1, 0}},
         {{0.8f, 0, 0.25f, 0}, {0, 1.2f, -0.1f, 0}, {0, 0, -1.0001f, -2.0001f}, {0, 0, -1, 0}},
         {{0.5625f, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1.00002f, -0.0200002f}, {0, 0, -1, -0.0f}},
-        {{1, 0, -1.0f, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}},  // a side of 0
-        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, -1}, {0, 0, -1, 0}},        // a near plane at infinity
-        {{0, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}},       // an infinite side
+        {{1, 0, -1.0f, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}}, // a side of 0
+        {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, -1}, {0, 0, -1, 0}},      // a near plane at infinity
+        {{0, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, -1}, {0, 0, -1, 0}},     // an infinite side
         {{2.0f / 640, 0, 0, -1}, {0, 2.0f / 480, 0, 1}, {0, 0, -1.0f / 1000, -1}, {0, 0, 0, 1}}, // a near plane at 0
         {{2.0f / 640, 0, 0, -1}, {0, 2.0f / 480, 0, 1}, {0, 0, -1.0f / 1000, -0.5f}, {0, 0, 0, 1}},
         {{0.01f, 0, 0, 0.5f}, {0, 0.01f, 0, 0}, {0, 0, -0.002f, 0.25f}, {0, 0, 0, nan}},
