@@ -104,11 +104,11 @@
 // the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
 // (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
 // goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set
-// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the calls of GXInitLight*, of GXLoadLightObjImm and
-// those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and the lights
-// those were drawn with, the calls of GXSetFog, those that changed the fog, the calls of GXSetFogRangeAdj, and those of
-// GXSetChanAmbColor and GXSetChanMatColor (preburst_seam.h, preburst_gx_light_counts); then the draws on the kits that
-// took the lights, the frames' lights they made and those refused (preburst_lights_counts). Then "preburst_strip:
+// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the inits of the game's light objects, the loads into
+// the light slots and those of them that changed their slot, the frames' slots drawn with one light, those drawn with
+// more and the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the calls of GXSetFog, those
+// that changed the fog, the calls of GXSetFogRangeAdj (preburst_gx_fog_counts), and the channels' color writes; then
+// the draws on the kits that took the lights, the frames' lights they made and those refused. Then "preburst_strip:
 // particle <P> trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
 // as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
 // those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
@@ -572,15 +572,15 @@ static int report(void) {
            view.scenes, view.after_screen, view.tiles, view.refused, view.cuts, preburst_gx_draws(), view.shadow_passes,
            view.shadow_copies, view.captures, view.capture_copies);
     report_screen();
-    preburst_gx_light_counts lights;
-    preburst_gx_light_get_counts(&lights);
-    preburst_lights_counts taken;
-    preburst_lights_get_counts(&taken);
+    preburst_lights_counts lights;
+    preburst_lights_get_counts(&lights);
+    preburst_gx_fog_counts fog;
+    preburst_gx_fog_get_counts(&fog);
     printf("preburst_lights: inits %" PRIu64 " loads %" PRIu64 " changed %" PRIu64 " held %" PRIu64 " between %" PRIu64
            " values %" PRIu64 " fogs %" PRIu64 " fog_set %" PRIu64 " ranges %" PRIu64 " colors %" PRIu64
            " draws %" PRIu64 " lights %" PRIu64 " refused %" PRIu64 "\n",
-           lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, lights.fogs,
-           lights.fog_set, lights.ranges, lights.colors, taken.draws, taken.lights, taken.refused);
+           lights.inits, lights.loads, lights.changed, lights.held, lights.between, lights.values, fog.fogs,
+           fog.fog_set, fog.ranges, lights.colors, lights.draws, lights.lights, lights.refused);
     preburst_strip_counts strip;
     preburst_strip_get_counts(&strip);
     printf("preburst_strip: particle %" PRIu64 " trail %" PRIu64 " line %" PRIu64 " fan %" PRIu64 " tev %" PRIu64

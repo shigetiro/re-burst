@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The lights and the fog the game's draws on the kits take (step 17f). GX's light objects are the lights' seam
-// (seam/gx_stubs.c): GXLoadLightObjImm leaves each slot's light as the game computed it, in the eye space of the view
-// it computed it in, in which GX lights a draw. A draw on the kits takes its lights here: each light of its mask
-// becomes a light of the frame (sl_frame_light), at the place the inverse of the draw's view takes the light's
-// position to, its stored direction along its transform's z axis, so core, which takes both through the draw's view
-// again, lights the draw as GX does. The frame's lights are kept for the draws after them: a light that holds through
-// the frame is one light of the frame, and a light changed between draws is one for each of its values, each in the
-// draws that took it. A light's id is the game's object's that takes it first (seam/objects.cpp), so it pairs with
-// the light the same object took in the last frame, whatever the frame drew before it. The fog is GX's registers' as
-// GXSetFog and GXSetFogRangeAdj last set them, as core's.
+// The lights and the fog the game's draws on the kits take (step 17f). The game's light functions hand their lights
+// here with no GX (preburst_seam.h, The lights): each init computes into the game's light object what the SDK's
+// GXInitLight* computes, the attenuation by sonarlib's formats/gx (sonar/fmt/gx/light.h) with the console's cosine,
+// and a load leaves the object's values in its slot as GXLoadLightObjImm leaves them in the hardware's light
+// registers: the game's, in the eye space of the view it computed them in, in which GX lights a draw. A draw on the
+// kits takes its lights here: each light of its mask becomes a light of the frame (sl_frame_light), at the place the
+// inverse of the draw's view takes the light's position to, its stored direction along its transform's z axis, so
+// core, which takes both through the draw's view again, lights the draw as GX does. The frame's lights are kept for
+// the draws after them: a light that holds through the frame is one light of the frame, and a light changed between
+// draws is one for each of its values, each in the draws that took it. A light's id is the game's object's that takes
+// it first (seam/objects.cpp), so it pairs with the light the same object took in the last frame, whatever the frame
+// drew before it. The channels' colors are the registers GXSetChanAmbColor and GXSetChanMatColor write, kept here the
+// same way. The fog is GX's registers' as GXSetFog and GXSetFogRangeAdj last set them, as core's.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
 #include <sonar/math.h>
 #include <sonar/render.h>
 
+#include <sonar/fmt/gx/light.h>
+
 #include <string.h>
+
+// The console's cosf (MSL's, which the port compiles), last: it renames the C library's math functions after it.
+#include <sonar/legacy/libm.h>
 
 // The lights' transforms' key, an integer, so that their ids, and so the frames' hashes, are the same from run to run:
 // with the slot in its low 3 bits, the key of a light's id in the game's object that takes it first
@@ -25,7 +33,7 @@
 // The frame's lights so far, by their values and views, which the draws after them take again (preburst_lights_record).
 enum { kept_max = 64 };
 typedef struct {
-    preburst_gx_light value; // changes zeroed
+    preburst_light value; // changes zeroed
     sl_mat34 view;
     sl_light light;
 } kept_light;
@@ -39,6 +47,173 @@ static struct {
     sl_light slot_light[8];
 } frame_lights;
 static preburst_lights_counts counts;
+
+// The SDK's light object (GXLight.c's), the 64 bytes of the game's GXLightObj, which the inits write and a load reads.
+typedef struct {
+    uint32_t reserved[3];
+    uint32_t color; // red in the top byte
+    float a[3];     // the angle attenuation
+    float k[3];     // the distance attenuation
+    float lpos[3];
+    float ldir[3];
+} light_object;
+_Static_assert(sizeof(light_object) == 64, "the SDK's light object is GXLightObj's 64 bytes");
+
+// The values the loads left in the hardware's 8 light slots, and the channels' colors (preburst_light_slot and
+// preburst_channel_colors), from GXInit's: no light loaded, black ambient and white material colors.
+static struct {
+    preburst_light slots[8];
+    uint64_t changed_at[8]; // drawn() when the slot last changed, or at the frame's end after it
+    uint32_t values[8];     // the slot's values drawn with in this frame, but for its current one
+    uint32_t ambient[2];    // the channels' ambient and material registers: red in the top byte
+    uint32_t material[2];
+    uint64_t drawn; // preburst_lights_record's calls
+} store = {.material = {0xFFFFFFFFu, 0xFFFFFFFFu}};
+
+// The draws that took the lights so far, for held and between: those still on GX's path and the kits'.
+static uint64_t drawn(void) { return preburst_gx_draws() + store.drawn; }
+
+static light_object light_read(const void* object) {
+    light_object obj;
+    memcpy(&obj, object, sizeof obj);
+    return obj;
+}
+
+static void light_write(void* object, const light_object* obj) {
+    memcpy(object, obj, sizeof *obj);
+    counts.inits++;
+}
+
+void preburst_light_color(void* object, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    light_object obj = light_read(object);
+    obj.color = (uint32_t)r << 24 | (uint32_t)g << 16 | (uint32_t)b << 8 | a;
+    light_write(object, &obj);
+}
+
+void preburst_light_position(void* object, float x, float y, float z) {
+    light_object obj = light_read(object);
+    obj.lpos[0] = x;
+    obj.lpos[1] = y;
+    obj.lpos[2] = z;
+    light_write(object, &obj);
+}
+
+void preburst_light_direction(void* object, float x, float y, float z) {
+    light_object obj = light_read(object);
+    obj.ldir[0] = -x;
+    obj.ldir[1] = -y;
+    obj.ldir[2] = -z;
+    light_write(object, &obj);
+}
+
+void preburst_light_spot(void* object, float cutoff, uint32_t function) {
+    light_object obj = light_read(object);
+    sl_gx_light_spot(cutoff, function, sl_legacy_cosf, obj.a);
+    light_write(object, &obj);
+}
+
+void preburst_light_distance(void* object, float ref_distance, float ref_brightness, uint32_t function) {
+    light_object obj = light_read(object);
+    sl_gx_light_distance(ref_distance, ref_brightness, function, obj.k);
+    light_write(object, &obj);
+}
+
+void preburst_light_attenuation(void* object, float k0, float k1, float k2) {
+    light_object obj = light_read(object);
+    obj.k[0] = k0;
+    obj.k[1] = k1;
+    obj.k[2] = k2;
+    light_write(object, &obj);
+}
+
+void preburst_light_load(const void* object, uint32_t light) {
+    counts.loads++;
+    // The SDK's slot for each of GX_LIGHT0 to 7's bit, and slot 0 for any other value.
+    uint32_t slot = 0;
+    for (uint32_t i = 0; i < 8; i++) {
+        if (light == 1u << i)
+            slot = i;
+    }
+    const light_object obj = light_read(object);
+    preburst_light value;
+    memset(&value, 0, sizeof value);
+    value.color[0] = (uint8_t)(obj.color >> 24);
+    value.color[1] = (uint8_t)(obj.color >> 16);
+    value.color[2] = (uint8_t)(obj.color >> 8);
+    value.color[3] = (uint8_t)obj.color;
+    memcpy(value.angle_attenuation, obj.a, sizeof obj.a);
+    memcpy(value.distance_attenuation, obj.k, sizeof obj.k);
+    memcpy(value.position, obj.lpos, sizeof obj.lpos);
+    memcpy(value.direction, obj.ldir, sizeof obj.ldir);
+    preburst_light* current = &store.slots[slot];
+    value.changes = current->changes;
+    if (current->changes != 0 && memcmp(&value, current, sizeof value) == 0)
+        return;
+    // The value before it counts toward the frame when a draw took it.
+    const uint64_t now = drawn();
+    if (current->changes != 0 && now > store.changed_at[slot])
+        store.values[slot]++;
+    store.changed_at[slot] = now;
+    value.changes = current->changes + 1;
+    *current = value;
+    counts.changed++;
+}
+
+const preburst_light* preburst_light_slot(uint32_t slot) { return slot < 8 ? &store.slots[slot] : NULL; }
+
+void preburst_lights_frame_end(void) {
+    const uint64_t now = drawn();
+    for (uint32_t i = 0; i < 8; i++) {
+        uint32_t values = store.values[i];
+        if (store.slots[i].changes != 0 && now > store.changed_at[i])
+            values++;
+        if (values == 1)
+            counts.held++;
+        else if (values > 1) {
+            counts.between++;
+            counts.values += values;
+        }
+        store.values[i] = 0;
+        store.changed_at[i] = now;
+    }
+}
+
+// A channel's color register after the write of r, g, b and a to `channel`, a GXChannelID: COLOR0 and COLOR1 (0 and
+// 1) set red, green and blue and keep the alpha, ALPHA0 and ALPHA1 (2 and 3) set the alpha alone, and COLOR0A0 and
+// COLOR1A1 (4 and 5) set all four. Any other channel changes nothing.
+static void channel_color(uint32_t registers[2], uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    const uint32_t rgb = (uint32_t)r << 24 | (uint32_t)g << 16 | (uint32_t)b << 8;
+    switch (channel) {
+    case 0:
+    case 1: registers[channel] = rgb | (registers[channel] & 0xFFu); break;
+    case 2:
+    case 3: registers[channel - 2] = (registers[channel - 2] & ~0xFFu) | a; break;
+    case 4:
+    case 5: registers[channel - 4] = rgb | a; break;
+    default: break;
+    }
+}
+
+void preburst_channel_ambient(uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    counts.colors++;
+    channel_color(store.ambient, channel, r, g, b, a);
+}
+
+void preburst_channel_material(uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    counts.colors++;
+    channel_color(store.material, channel, r, g, b, a);
+}
+
+void preburst_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]) {
+    for (uint32_t c = 0; c < 2; c++) {
+        for (uint32_t i = 0; i < 4; i++) {
+            if (ambient != NULL)
+                ambient[c][i] = (uint8_t)(store.ambient[c] >> (24 - 8 * i));
+            if (material != NULL)
+                material[c][i] = (uint8_t)(store.material[c] >> (24 - 8 * i));
+        }
+    }
+}
 
 // The inverse of an affine view, world to eye; 0 when its 3x3 cannot be inverted.
 static int invert(const sl_mat34* view, sl_mat34* out) {
@@ -68,8 +243,8 @@ static int invert(const sl_mat34* view, sl_mat34* out) {
 
 // The light of the frame for `value`, which slot `slot` holds, seen from `view`: one the frame has, or a new one,
 // the zero handle when the frame refused it.
-static sl_light make_light(sl_frame* frame, uint32_t slot, const preburst_gx_light* value, const sl_mat34* view) {
-    preburst_gx_light key = *value;
+static sl_light make_light(sl_frame* frame, uint32_t slot, const preburst_light* value, const sl_mat34* view) {
+    preburst_light key = *value;
     key.changes = 0;
     for (uint32_t i = 0; i < frame_lights.kept; i++) {
         const kept_light* k = &frame_lights.lights[i];
@@ -116,7 +291,7 @@ static sl_light make_light(sl_frame* frame, uint32_t slot, const preburst_gx_lig
 }
 
 uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light lights[8]) {
-    preburst_gx_lights_drawn();
+    store.drawn++;
     counts.draws++;
     sl_frame* frame = preburst_frame_open();
     mask &= 0xFFu;
@@ -135,7 +310,7 @@ uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light li
             break;
         count = slot + 1;
         lights[slot] = (sl_light){0};
-        const preburst_gx_light* value = preburst_gx_light_slot(slot);
+        const preburst_light* value = &store.slots[slot];
         // A slot never loaded lights nothing, as GX's, which GXInit leaves black.
         if (!((mask >> slot) & 1u) || value->changes == 0)
             continue;
@@ -160,7 +335,7 @@ extern uint32_t gx_chan_ctrl_light_mask;
 void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out) {
     out->light_mask = gx_chan_ctrl_light_mask & 0xFFu;
     out->light_count = preburst_lights_record(out->light_mask, view, out->lights);
-    preburst_gx_channel_colors(out->ambient, out->material);
+    preburst_channel_colors(out->ambient, out->material);
     memset(&out->params, 0, sizeof out->params);
     preburst_fog_for_draw(&out->fog, &out->fog_range, &out->params);
 }

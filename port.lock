@@ -1251,6 +1251,32 @@
       "unit": "psov3/pso/object/TObjHashi"
     },
     {
+      "address": ".text:0x80133F6C",
+      "begin": 10899,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 11466,
+      "file": "override/TObjLight_apply_distant_light.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "apply_distant_light__9TObjLightFv",
+      "text_sha256": "05526b6f98ccfb0d32f9d1c1c0a851c96452be6208d38c94fd99883fcf282032",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
+      "address": ".text:0x801337A0",
+      "begin": 17894,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 18219,
+      "file": "override/TObjLight_init_directional_light.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "init_directional_light__9TObjLightFv",
+      "text_sha256": "fa3ca86ab6e050f752bfb710614fae40f30347941f143d87d2c0189bd739cc9d",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2701,
       "blob": "2fe36b731beafdbc858d4ea9d9dd0417bf275a67",
@@ -1600,6 +1626,32 @@
       "symbol": "setup_view__13TRaderMapCoreFl",
       "text_sha256": "748a6167976af8c07b4ff6c6d642ee6422f769372588f7ddb399ed16664852e1",
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x80133800",
+      "begin": 17040,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 17809,
+      "file": "override/TSceneDirectionalLight_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "render__22TSceneDirectionalLightFv",
+      "text_sha256": "cfd1e242d9835a0a20c83f3d356bde25e4231b700de6a225f1047405a4e4a95c",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
+      "address": ".text:0x80133924",
+      "begin": 16525,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 16869,
+      "file": "override/TSceneDirectionalLight_submit_scene_light_direction.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "submit_scene_light_direction__22TSceneDirectionalLightFv",
+      "text_sha256": "8c65a27058d4edebe3ebb585d34373e0238d753828d51272a863f277c3962a95",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
     },
     {
       "address": ".text:0x80205920",
@@ -2720,6 +2772,45 @@
       "unit": "psov3/GinjaTextureHeader"
     },
     {
+      "address": ".text:0x803DF464",
+      "begin": 1352,
+      "blob": "6428976dab0eddd22d0513b9599391a7663b8a00",
+      "end": 1702,
+      "file": "override/init_distant_light.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/gjLight.c",
+      "symbol": "init_distant_light",
+      "text_sha256": "1dd46c7cdd52e1d3c82e89bdd4ad31a2915552a7d47a7211d8ef0118c68168ce",
+      "unit": "psov3/gjLight"
+    },
+    {
+      "address": ".text:0x8000FA00",
+      "begin": 6563,
+      "blob": "3178b997c41f213765940bac1913a1dea08ca14e",
+      "end": 7269,
+      "file": "override/init_gx_lighting_defaults.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/keyboard/SystemBootInit.cpp",
+      "symbol": "init_gx_lighting_defaults__Fv",
+      "text_sha256": "cf5cc0988968de2eaa0ba112571d8d21004e1454a968ff5052e8023ee4620663",
+      "unit": "psov3/pso/ui/keyboard/SystemBootInit"
+    },
+    {
+      "address": ".text:0x803DECFC",
+      "begin": 3701,
+      "blob": "c6d1f3c80763f6d4baf018be75658fd58f8de766",
+      "end": 4160,
+      "file": "override/init_light_globals.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkMaterialState.c",
+      "symbol": "init_light_globals",
+      "text_sha256": "ecfc563d6968924833871ff209e97b1691e06fa9341d148ce880627028d1fba4",
+      "unit": "psov3/ChunkMaterialState"
+    },
+    {
       "address": ".text:0x803DEC98",
       "begin": 3359,
       "blob": "c6d1f3c80763f6d4baf018be75658fd58f8de766",
@@ -2874,6 +2965,19 @@
       "symbol": "load_gvpl_palette",
       "text_sha256": "d814ecc8e256ddd14ad3c2f069c55906291d406ed24403919f85f4161d15bb46",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x803DF528",
+      "begin": 1704,
+      "blob": "6428976dab0eddd22d0513b9599391a7663b8a00",
+      "end": 1849,
+      "file": "override/load_gx_light_slot.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/gjLight.c",
+      "symbol": "load_gx_light_slot",
+      "text_sha256": "b863c53700c03e0abe728c5e64dbdc1febe9032dfe2a88da9b722fe4ca002009",
+      "unit": "psov3/gjLight"
     },
     {
       "address": ".text:0x80208400",
@@ -3487,6 +3591,19 @@
       "unit": "psov3/pso/render/render_util"
     },
     {
+      "address": ".text:0x80134098",
+      "begin": 9492,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 10572,
+      "file": "override/restore_scene_lighting.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "restore_scene_lighting__Fv",
+      "text_sha256": "ce42b8b52619835923cefdd60c34f5b1332411166f548213b13413d08b20f574",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
       "address": ".text:0x803E1CC4",
       "begin": 2793,
       "blob": "2fe36b731beafdbc858d4ea9d9dd0417bf275a67",
@@ -3591,6 +3708,19 @@
       "unit": "psov3/pso/render/GinjaUvScroll"
     },
     {
+      "address": ".text:0x80134194",
+      "begin": 6330,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 9490,
+      "file": "override/select_actor_lighting.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "select_actor_lighting__FP8TObjBase",
+      "text_sha256": "f61e1e3eeb1f2add0e923574a268db0556eeb3fc94ee4c34afc83a50498f0752",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
       "address": ".text:0x803D65FC",
       "begin": 811,
       "blob": "c9a8cc627e62b682cb704cbc904160e8827defac",
@@ -3682,6 +3812,19 @@
       "unit": "psov3/pso/render/render_util"
     },
     {
+      "address": ".text:0x803DB9A0",
+      "begin": 6889,
+      "blob": "2706dca2b4e3e9d188c123afa7d9c2d74d38279b",
+      "end": 8040,
+      "file": "override/set_ginja_material_color.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaMaterial.c",
+      "symbol": "set_ginja_material_color",
+      "text_sha256": "1a411bbdafc4b59a61e69c233232f4bd9429f81f672858b579dadf3079c2e1f4",
+      "unit": "psov3/GinjaMaterial"
+    },
+    {
       "address": ".text:0x8023DC68",
       "begin": 601,
       "blob": "4ab403ba361d1a4e960bbe4172791130512ea790",
@@ -3693,6 +3836,45 @@
       "symbol": "set_ginja_model_texture_slot__FP10GinjaModelUl",
       "text_sha256": "893006fbfdef6868170ea20b6239e2f6b6a3b1cbf64f4661f3e0cf7a2b191da7",
       "unit": "psov3/pso/object/door/GinjaTextureSlots"
+    },
+    {
+      "address": ".text:0x803DF394",
+      "begin": 1097,
+      "blob": "6428976dab0eddd22d0513b9599391a7663b8a00",
+      "end": 1350,
+      "file": "override/set_gx_light_color.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/gjLight.c",
+      "symbol": "set_gx_light_color",
+      "text_sha256": "c8b8995347320eca1fb72edc4ff0c897875a40f4b9bf4c5e9b8ae4771d13ca0b",
+      "unit": "psov3/gjLight"
+    },
+    {
+      "address": ".text:0x80134000",
+      "begin": 10574,
+      "blob": "b9fe0abbf58fc864b52a6eee68b047c89b043069",
+      "end": 10897,
+      "file": "override/set_light.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/object/ambient/TObjLight_SceneLights.cpp",
+      "symbol": "set_light__FPC3VecPC8NJS_ARGBf",
+      "text_sha256": "f2b9a2070376fbf6c60673c20dec22ac0ca30332fd4d8603c9ad1c61c63cbe65",
+      "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
+      "address": ".text:0x803DF268",
+      "begin": 505,
+      "blob": "6428976dab0eddd22d0513b9599391a7663b8a00",
+      "end": 847,
+      "file": "override/set_light_ambient_color.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/gjLight.c",
+      "symbol": "set_light_ambient_color",
+      "text_sha256": "ba69745a398866451adafa56a8ec10536e05175c271011f5e2ab12ffb4cc7a82",
+      "unit": "psov3/gjLight"
     },
     {
       "address": ".text:0x803D7740",
@@ -3914,6 +4096,19 @@
       "symbol": "sin_table_lookup",
       "text_sha256": "730269a7186ff15b7bc01ea75c6b79edb13ab7583170240f1b0f9bbac6b841f4",
       "unit": "psov3/SinCosTable"
+    },
+    {
+      "address": ".text:0x803E37A8",
+      "begin": 12136,
+      "blob": "52e0e2cc86471ea96b55ed6712163c39ab4047eb",
+      "end": 13211,
+      "file": "override/submit_chunk_material_color.c",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "middleware/ginja/src/ChunkModelDraw.c",
+      "symbol": "submit_chunk_material_color",
+      "text_sha256": "32b44a65ecbaf0909374e6b1fa707b1c6f73f07cbc92a89caa32071f52a72a7b",
+      "unit": "psov3/ChunkModelDraw"
     },
     {
       "address": ".text:0x803D9370",

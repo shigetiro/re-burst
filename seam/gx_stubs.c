@@ -10,10 +10,9 @@
 // - Arithmetic the game's sizes read (GXGetTexBufferSize, GXGetYScaleFactor, GXAdjustForOverscan) is computed as the
 //   SDK computes it, written from its behavior, in the order of its operations.
 // - The render modes hold the SDK's values, which sonarlib's VIConfigure reads.
-// - The light objects are the lights' seam (step 17f): GXInitLight* compute and keep their values in the object as the
-//   SDK does, and GXLoadLightObjImm hands them to the draws in its slot (preburst_gx_light_slot). The channels' ambient
-//   and material colors and the fog, which GXSetFog, GXInitFogAdjTable and GXSetFogRangeAdj compute as the SDK does,
-//   are kept as GX's registers keep them, for the draws (preburst_gx_channel_colors, preburst_gx_fog_state).
+// - The fog, which GXSetFog, GXInitFogAdjTable and GXSetFogRangeAdj compute as the SDK does, is kept as GX's registers
+//   keep it, for the draws (preburst_gx_fog_state). The lights and the channels' colors are the lights' seam's
+//   (seam/lights.c), which the game's light functions call with no GX.
 //
 // The file goes with the last call to GX in the game's code.
 #include <dolphin/gx.h>
@@ -48,7 +47,7 @@ static struct {
 } state = {.copy_clear = {64, 64, 64, 255}, .copy_clear_z = 0xFFFFFF}; // GXInit's copy clear
 // GXBegin's and GXCallDisplayList's calls (preburst_gx_draws), relaxed: any thread may draw.
 static uint64_t draws;
-// GXInit's lights, channels and fog (The lights, the channels' colors and the fog, below).
+// GXInit's fog (The fog, below).
 static void lighting_init(void);
 // The stub's caller, for the census of GX's state (preburst_gx_census_*).
 #define PREBURST_GX_CALLER __builtin_return_address(0)
@@ -199,7 +198,7 @@ GXFifoObj* GXInit(void* base, u32 size) {
     (void)base;
     (void)size;
     PREBURST_GX_STUB();
-    // The SDK's GXInit sets the copy clear to a dark gray and the far depth, and the lights, channels and fog.
+    // The SDK's GXInit sets the copy clear to a dark gray and the far depth, and the fog.
     GXSetCopyClear((GXColor){64, 64, 64, 255}, 0xFFFFFF);
     lighting_init();
     return &state.fifo;
@@ -274,260 +273,13 @@ GXTlutRegionCallback GXSetTlutRegionCallback(GXTlutRegionCallback f) {
     return before;
 }
 
-// --- The lights, the channels' colors and the fog (step 17f) ------------------------------------------------------
+// --- The fog (step 17f) -----------------------------------------------------------------------------------------
 
-// The SDK's light object (GXLight.c), in GXLightObj's 64 bytes, which GXInitLight* write and GXLoadLightObjImm loads.
-typedef struct {
-    u32 reserved[3];
-    u32 color; // red in the top byte
-    f32 a[3];  // the angle attenuation
-    f32 k[3];  // the distance attenuation
-    f32 lpos[3];
-    f32 ldir[3];
-} light_object;
-_Static_assert(sizeof(light_object) == sizeof(GXLightObj), "the SDK's light object fills GXLightObj");
-
-// The values GXLoadLightObjImm loaded into GX's 8 slots, the channels' colors and the fog (preburst_gx_light_slot,
-// preburst_gx_channel_colors and preburst_gx_fog_state). The game's thread.
+// The fog's registers as GXSetFog and GXSetFogRangeAdj last set them (preburst_gx_fog_state). The game's thread.
 static struct {
-    preburst_gx_light slots[8];
-    uint64_t changed_at[8]; // drawn() when the slot last changed, or at the frame's end after it
-    uint32_t values[8];     // the slot's values drawn with in this frame, but for its current one
-    u32 ambient[2];         // the channels' ambient and material registers: red in the top byte
-    u32 material[2];
     preburst_gx_fog fog;
-    uint64_t lights_drawn; // preburst_gx_lights_drawn's calls
-    preburst_gx_light_counts counts;
-} lighting = {.material = {0xFFFFFFFFu, 0xFFFFFFFFu}}; // GXInit's white; GXInit sets the rest (lighting_init)
-
-// The draws that took GX's lights so far, for held and between: GX's and the kits'.
-static uint64_t drawn(void) { return __atomic_load_n(&draws, __ATOMIC_RELAXED) + lighting.lights_drawn; }
-
-static light_object light_read(const GXLightObj* lt_obj) {
-    light_object obj;
-    memcpy(&obj, lt_obj, sizeof obj);
-    return obj;
-}
-
-static void light_write(GXLightObj* lt_obj, const light_object* obj) {
-    memcpy(lt_obj, obj, sizeof *obj);
-    lighting.counts.inits++;
-}
-
-void GXInitLightAttnK(GXLightObj* lt_obj, f32 k0, f32 k1, f32 k2) {
-    light_object obj = light_read(lt_obj);
-    obj.k[0] = k0;
-    obj.k[1] = k1;
-    obj.k[2] = k2;
-    light_write(lt_obj, &obj);
-}
-
-void GXInitLightSpot(GXLightObj* lt_obj, f32 cutoff, GXSpotFn spot_func) {
-    if (cutoff <= 0.0f || cutoff > 90.0f)
-        spot_func = GX_SP_OFF;
-    const f32 r = (3.1415927f * cutoff) / 180.0f;
-    const f32 cr = cosf(r);
-    f32 a0;
-    f32 a1;
-    f32 a2;
-    f32 d;
-    switch (spot_func) {
-    case GX_SP_FLAT:
-        a0 = -1000.0f * cr;
-        a1 = 1000.0f;
-        a2 = 0.0f;
-        break;
-    case GX_SP_COS:
-        a0 = -cr / (1.0f - cr);
-        a1 = 1.0f / (1.0f - cr);
-        a2 = 0.0f;
-        break;
-    case GX_SP_COS2:
-        a0 = 0.0f;
-        a1 = -cr / (1.0f - cr);
-        a2 = 1.0f / (1.0f - cr);
-        break;
-    case GX_SP_SHARP:
-        d = (1.0f - cr) * (1.0f - cr);
-        a0 = (cr * (cr - 2.0f)) / d;
-        a1 = 2.0f / d;
-        a2 = -1.0f / d;
-        break;
-    case GX_SP_RING1:
-        d = (1.0f - cr) * (1.0f - cr);
-        a0 = (-4.0f * cr) / d;
-        a1 = (4.0f * (1.0f + cr)) / d;
-        a2 = -4.0f / d;
-        break;
-    case GX_SP_RING2:
-        d = (1.0f - cr) * (1.0f - cr);
-        a0 = 1.0f - ((2.0f * cr * cr) / d);
-        a1 = (4.0f * cr) / d;
-        a2 = -2.0f / d;
-        break;
-    case GX_SP_OFF:
-    default:
-        a0 = 1.0f;
-        a1 = 0.0f;
-        a2 = 0.0f;
-        break;
-    }
-    light_object obj = light_read(lt_obj);
-    obj.a[0] = a0;
-    obj.a[1] = a1;
-    obj.a[2] = a2;
-    light_write(lt_obj, &obj);
-}
-
-void GXInitLightDistAttn(GXLightObj* lt_obj, f32 ref_distance, f32 ref_brightness, GXDistAttnFn dist_func) {
-    if (ref_distance < 0.0f)
-        dist_func = GX_DA_OFF;
-    if (ref_brightness <= 0.0f || ref_brightness >= 1.0f)
-        dist_func = GX_DA_OFF;
-    f32 k0;
-    f32 k1;
-    f32 k2;
-    switch (dist_func) {
-    case GX_DA_GENTLE:
-        k0 = 1.0f;
-        k1 = (1.0f - ref_brightness) / (ref_brightness * ref_distance);
-        k2 = 0.0f;
-        break;
-    case GX_DA_MEDIUM:
-        k0 = 1.0f;
-        k1 = (0.5f * (1.0f - ref_brightness)) / (ref_brightness * ref_distance);
-        k2 = (0.5f * (1.0f - ref_brightness)) / (ref_brightness * ref_distance * ref_distance);
-        break;
-    case GX_DA_STEEP:
-        k0 = 1.0f;
-        k1 = 0.0f;
-        k2 = (1.0f - ref_brightness) / (ref_brightness * ref_distance * ref_distance);
-        break;
-    case GX_DA_OFF:
-    default:
-        k0 = 1.0f;
-        k1 = 0.0f;
-        k2 = 0.0f;
-        break;
-    }
-    GXInitLightAttnK(lt_obj, k0, k1, k2);
-}
-
-void GXInitLightPos(GXLightObj* lt_obj, f32 x, f32 y, f32 z) {
-    light_object obj = light_read(lt_obj);
-    obj.lpos[0] = x;
-    obj.lpos[1] = y;
-    obj.lpos[2] = z;
-    light_write(lt_obj, &obj);
-}
-
-void GXInitLightDir(GXLightObj* lt_obj, f32 nx, f32 ny, f32 nz) {
-    light_object obj = light_read(lt_obj);
-    obj.ldir[0] = -nx;
-    obj.ldir[1] = -ny;
-    obj.ldir[2] = -nz;
-    light_write(lt_obj, &obj);
-}
-
-void GXInitLightColor(GXLightObj* lt_obj, GXColor color) {
-    light_object obj = light_read(lt_obj);
-    obj.color = ((u32)color.r << 24) | ((u32)color.g << 16) | ((u32)color.b << 8) | color.a;
-    light_write(lt_obj, &obj);
-}
-
-void GXLoadLightObjImm(GXLightObj* lt_obj, GXLightID light) {
-    lighting.counts.loads++;
-    // The SDK's slot for each of GX_LIGHT0 to 7, and slot 0 for any other value.
-    u32 slot = 0;
-    for (u32 i = 0; i < 8; i++) {
-        if (light == (GXLightID)(1u << i))
-            slot = i;
-    }
-    const light_object obj = light_read(lt_obj);
-    preburst_gx_light value;
-    memset(&value, 0, sizeof value);
-    value.color[0] = (uint8_t)(obj.color >> 24);
-    value.color[1] = (uint8_t)(obj.color >> 16);
-    value.color[2] = (uint8_t)(obj.color >> 8);
-    value.color[3] = (uint8_t)obj.color;
-    memcpy(value.angle_attenuation, obj.a, sizeof obj.a);
-    memcpy(value.distance_attenuation, obj.k, sizeof obj.k);
-    memcpy(value.position, obj.lpos, sizeof obj.lpos);
-    memcpy(value.direction, obj.ldir, sizeof obj.ldir);
-    preburst_gx_light* current = &lighting.slots[slot];
-    value.changes = current->changes;
-    if (current->changes != 0 && memcmp(&value, current, sizeof value) == 0)
-        return;
-    // The value before it counts toward the frame when a draw took it.
-    const uint64_t now = drawn();
-    if (current->changes != 0 && now > lighting.changed_at[slot])
-        lighting.values[slot]++;
-    lighting.changed_at[slot] = now;
-    value.changes = current->changes + 1;
-    *current = value;
-    lighting.counts.changed++;
-}
-
-const preburst_gx_light* preburst_gx_light_slot(uint32_t slot) { return slot < 8 ? &lighting.slots[slot] : NULL; }
-
-void preburst_gx_lights_drawn(void) { lighting.lights_drawn++; }
-
-void preburst_gx_frame_end(void) {
-    preburst_gx_census_frame_end();
-    const uint64_t now = drawn();
-    for (u32 i = 0; i < 8; i++) {
-        uint32_t values = lighting.values[i];
-        if (lighting.slots[i].changes != 0 && now > lighting.changed_at[i])
-            values++;
-        if (values == 1)
-            lighting.counts.held++;
-        else if (values > 1) {
-            lighting.counts.between++;
-            lighting.counts.values += values;
-        }
-        lighting.values[i] = 0;
-        lighting.changed_at[i] = now;
-    }
-}
-
-void preburst_gx_light_get_counts(preburst_gx_light_counts* out) { *out = lighting.counts; }
-
-// A channel's color register after GXSetChanAmbColor's or GXSetChanMatColor's write of `color` to `chan`: COLOR0 and
-// COLOR1 set red, green and blue and keep the alpha, ALPHA0 and ALPHA1 set the alpha alone, and COLOR0A0 and COLOR1A1
-// set all four. Any other channel changes nothing.
-static void channel_color(u32 registers[2], GXChannelID chan, GXColor color) {
-    const u32 rgb = ((u32)color.r << 24) | ((u32)color.g << 16) | ((u32)color.b << 8);
-    switch (chan) {
-    case GX_COLOR0:
-    case GX_COLOR1: registers[chan - GX_COLOR0] = rgb | (registers[chan - GX_COLOR0] & 0xFF); break;
-    case GX_ALPHA0:
-    case GX_ALPHA1: registers[chan - GX_ALPHA0] = (registers[chan - GX_ALPHA0] & ~0xFFu) | color.a; break;
-    case GX_COLOR0A0:
-    case GX_COLOR1A1: registers[chan - GX_COLOR0A0] = rgb | color.a; break;
-    default: break;
-    }
-}
-
-void GXSetChanAmbColor(GXChannelID chan, GXColor amb_color) {
-    lighting.counts.colors++;
-    channel_color(lighting.ambient, chan, amb_color);
-}
-
-void GXSetChanMatColor(GXChannelID chan, GXColor mat_color) {
-    lighting.counts.colors++;
-    channel_color(lighting.material, chan, mat_color);
-}
-
-void preburst_gx_channel_colors(uint8_t ambient[2][4], uint8_t material[2][4]) {
-    for (u32 c = 0; c < 2; c++) {
-        for (u32 i = 0; i < 4; i++) {
-            if (ambient != NULL)
-                ambient[c][i] = (uint8_t)(lighting.ambient[c] >> (24 - 8 * i));
-            if (material != NULL)
-                material[c][i] = (uint8_t)(lighting.material[c] >> (24 - 8 * i));
-        }
-    }
-}
+    preburst_gx_fog_counts counts;
+} lighting;
 
 // The console's 1 << n as an int (slw), whose count is taken mod 64, giving 0 from 32.
 static s32 shift_one(u32 n) {
@@ -620,6 +372,10 @@ void GXInitFogAdjTable(GXFogAdjTable* table, u16 width, f32 projmtx[4][4]) {
     }
 }
 
+void preburst_gx_fog_get_counts(preburst_gx_fog_counts* out) { *out = lighting.counts; }
+
+void preburst_gx_frame_end(void) { preburst_gx_census_frame_end(); }
+
 void GXSetFogRangeAdj(GXBool enable, u16 center, GXFogAdjTable* table) {
     lighting.counts.ranges++;
     preburst_gx_fog fog = lighting.fog;
@@ -635,14 +391,10 @@ void GXSetFogRangeAdj(GXBool enable, u16 center, GXFogAdjTable* table) {
 
 const preburst_gx_fog* preburst_gx_fog_state(void) { return &lighting.fog; }
 
-// GXInit's lights, channels and fog: no light loaded, black ambient and white material colors, no fog and no range
-// adjustment. Nothing is counted.
+// GXInit's fog: none, and no range adjustment. Nothing is counted. (GXInit's lights and channels are the lights' seam's
+// own start, seam/lights.c.)
 static void lighting_init(void) {
-    memset(lighting.slots, 0, sizeof lighting.slots);
-    memset(lighting.values, 0, sizeof lighting.values);
-    lighting.ambient[0] = lighting.ambient[1] = 0;
-    lighting.material[0] = lighting.material[1] = 0xFFFFFFFFu;
-    const preburst_gx_light_counts counts = lighting.counts;
+    const preburst_gx_fog_counts counts = lighting.counts;
     const uint32_t changes = lighting.fog.changes;
     memset(&lighting.fog, 0, sizeof lighting.fog);
     GXSetFog(GX_FOG_NONE, 0.0f, 1.0f, 0.1f, 1.0f, (GXColor){0, 0, 0, 0});

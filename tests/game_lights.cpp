@@ -1,9 +1,12 @@
-// The lights and the fog the draws on the kits take (seam/gx_stubs.c and seam/lights.c, step 17f) on the null sink,
-// through the game's own light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own
-// GXInitLightSpot and GXInitLightDistAttn, load_gx_light_slot, and apply_scene_fog with the scene's fog setters. The
-// lights a draw takes are read back from the present's resolved frame. Each check runs in a process of its own, as the
-// seams' state lives for the program: light_world_space, light_object_owners, light_spot_attn_kept and
-// fog_from_scene (preburst_*).
+// The lights and the fog the draws on the kits take (seam/lights.c and seam/gx_stubs.c, step 17f) on the null sink,
+// through the game's own light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own spot
+// and distance attenuation, load_gx_light_slot, and apply_scene_fog with the scene's fog setters. The lights a draw
+// takes are read back from the present's resolved frame. The lights' seam keeps the values the SDK computes, worked by
+// hand, with its changes counted, and the channels' colors; and against the SDK's own GXLight.c, compiled as the oracle
+// (tests/game_light_sdk.c), the light objects it writes are the SDK's bytes, the slots it loads hold what the
+// hardware's light registers would, and the channels' registers are the SDK's. Each check runs in a process of its own,
+// as the seams' state lives for the program: light_world_space, light_object_owners, light_spot_attn_kept, light_kept,
+// light_counted, channel_colors, light_sdk and fog_from_scene (preburst_*).
 #include "types.h"
 #include "pso/object/TSceneDirectionalLight.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
@@ -90,7 +93,7 @@ void check_sun(const sl_mat34& world, const float unit[3], int line) {
     length = sqrtf(length);
     check(magnitude(length - 1.0f) <= 1.0f / 2048.0f, "the direction's length", line);
     for (int i = 0; i < 3; i++) {
-        // GXInitLightDir's stored direction, the light's negated, along the z axis.
+        // The stored direction, the light's negated as GXInitLightDir stores it, along the z axis.
         check(length > 0.0f && near(world.m[i][2] / length, -unit[i], 1e-5f), "the direction", line);
         // To 1e-6 of the light's distance: a float there is good to 8.
         check(magnitude(world.m[i][3] - (x[i] + 1e8f * world.m[i][2])) <= 100.0f, "the place", line);
@@ -139,7 +142,7 @@ const sl_light_desc* light_of(const sl_resolved_frame& r, sl_light light, sl_mat
 // The scene's light, which TSceneDirectionalLight::render turns to the camera's view and loads into slot 0, sits in the
 // world where the game put it, far out against the light's direction from the eye, and along the direction GX stores,
 // so core, which takes both through the draw's view, lights as GX lights in the game's eye space. A point light the
-// game places in eye space (GXInitLightPos of a world point through the view) comes back at its world point. A light
+// game places in eye space (the position of a world point through the view) comes back at its world point. A light
 // that holds through the frame is one light of the frame; one changed between draws is one for each value, the first
 // taken again when the game loads it again. The camera moved, the world's light is the same.
 int preburst_check_light_world_space() {
@@ -157,8 +160,8 @@ int preburst_check_light_world_space() {
     const Vec point = {100.0f, 25.0f, -300.0f};
     Vec in_eye;
     PSMTXMultVec(camera_matrix, &point, &in_eye);
-    GXInitLightPos(&gx_light_objects[1], in_eye.x, in_eye.y, in_eye.z);
-    GXInitLightColor(&gx_light_objects[1], GXColor{10, 20, 30, 40});
+    preburst_light_position(&gx_light_objects[1], in_eye.x, in_eye.y, in_eye.z);
+    preburst_light_color(&gx_light_objects[1], 10, 20, 30, 40);
     load_gx_light_slot(1);
 
     sl_light first[8], again[8];
@@ -191,8 +194,8 @@ int preburst_check_light_world_space() {
     }
 
     // Changed between draws: a light for each value, the first's taken again.
-    preburst_gx_light_counts before;
-    preburst_gx_light_get_counts(&before);
+    preburst_lights_counts before;
+    preburst_lights_get_counts(&before);
     sl_light a[8], b[8], c[8];
     CHECK(draw(1, a) == 1);
     set_scene_light_color(0.0f, 1.0f, 0.0f);
@@ -205,8 +208,8 @@ int preburst_check_light_world_space() {
     if (!end_frame(r))
         return finish("light_world_space");
     CHECK(r.light_count == 2);
-    preburst_gx_light_counts after;
-    preburst_gx_light_get_counts(&after);
+    preburst_lights_counts after;
+    preburst_lights_get_counts(&after);
     CHECK(after.between == before.between + 1);
     CHECK(after.values == before.values + 3);
     const sl_light_desc* green = light_of(r, b[0], &world);
@@ -241,8 +244,8 @@ int preburst_check_light_object_owners() {
         const Vec point = {x, 0.0f, 0.0f};
         Vec in_eye;
         PSMTXMultVec(camera_matrix, &point, &in_eye);
-        GXInitLightPos(&gx_light_objects[1], in_eye.x, in_eye.y, in_eye.z);
-        GXInitLightColor(&gx_light_objects[1], GXColor{255, 255, 255, 255});
+        preburst_light_position(&gx_light_objects[1], in_eye.x, in_eye.y, in_eye.z);
+        preburst_light_color(&gx_light_objects[1], 255, 255, 255, 255);
         load_gx_light_slot(1);
         preburst_object_begin(object);
         const uint32_t n = draw(2, lights);
@@ -279,9 +282,9 @@ int preburst_check_light_object_owners() {
     return finish("light_object_owners");
 }
 
-// The scene's light keeps the spot and distance attenuation of TSceneDirectionalLight::render's own GXInitLightSpot
-// and GXInitLightDistAttn, a cutoff of 180 degrees and no attenuation, over the values slot 0 was loaded with before;
-// and a light the SDK's functions set up reaches the frame with the SDK's coefficients.
+// The scene's light keeps the spot and distance attenuation of TSceneDirectionalLight::render's own, a cutoff of 180
+// degrees and no attenuation, over the values slot 0 was loaded with before; and a light set up as the SDK's functions
+// set one up reaches the frame with the SDK's coefficients.
 int preburst_check_light_spot_attn_kept() {
     if (!start())
         return 1;
@@ -291,19 +294,19 @@ int preburst_check_light_spot_attn_kept() {
     TSceneDirectionalLight light(nullptr);
 
     // Slot 0 first with a spot and a distance attenuation of its own.
-    GXInitLightSpot(&gx_light_objects[0], 30.0f, GX_SP_COS);
-    GXInitLightDistAttn(&gx_light_objects[0], 100.0f, 0.5f, GX_DA_MEDIUM);
+    preburst_light_spot(&gx_light_objects[0], 30.0f, GX_SP_COS);
+    preburst_light_distance(&gx_light_objects[0], 100.0f, 0.5f, GX_DA_MEDIUM);
     load_gx_light_slot(0);
     sl_light before[8];
     CHECK(draw(1, before) == 1);
 
     // Then the scene's light, and slot 1 with the SDK's squared cosine and steep attenuation.
     light.render();
-    GXInitLightPos(&gx_light_objects[1], 0.0f, 0.0f, -10.0f);
-    GXInitLightDir(&gx_light_objects[1], 0.0f, 0.0f, -1.0f);
-    GXInitLightSpot(&gx_light_objects[1], 45.0f, GX_SP_COS2);
-    GXInitLightDistAttn(&gx_light_objects[1], 200.0f, 0.25f, GX_DA_STEEP);
-    GXInitLightColor(&gx_light_objects[1], GXColor{255, 255, 255, 255});
+    preburst_light_position(&gx_light_objects[1], 0.0f, 0.0f, -10.0f);
+    preburst_light_direction(&gx_light_objects[1], 0.0f, 0.0f, -1.0f);
+    preburst_light_spot(&gx_light_objects[1], 45.0f, GX_SP_COS2);
+    preburst_light_distance(&gx_light_objects[1], 200.0f, 0.25f, GX_DA_STEEP);
+    preburst_light_color(&gx_light_objects[1], 255, 255, 255, 255);
     load_gx_light_slot(1);
     sl_light after[8];
     CHECK(draw(3, after) == 2);
@@ -351,6 +354,344 @@ int preburst_check_light_spot_attn_kept() {
         }
     }
     return finish("light_spot_attn_kept");
+}
+
+// The SDK's own GXLight.c, compiled as the oracle (tests/game_light_sdk.c).
+extern "C" {
+void preburst_sdk_light_attn_k(void* object, float k0, float k1, float k2);
+void preburst_sdk_light_spot(void* object, float cutoff, uint32_t function);
+void preburst_sdk_light_distance(void* object, float ref_distance, float ref_brightness, uint32_t function);
+void preburst_sdk_light_position(void* object, float x, float y, float z);
+void preburst_sdk_light_direction(void* object, float x, float y, float z);
+void preburst_sdk_light_color(void* object, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+uint32_t preburst_sdk_light_load(void* object, uint32_t light, uint8_t* command, uint32_t words[17]);
+uint32_t preburst_sdk_channel_color(int material, uint32_t channel, uint8_t r, uint8_t g, uint8_t b, uint8_t a,
+                                    uint8_t* command, uint32_t words[2]);
+uint32_t preburst_sdk_channel_register(int material, uint32_t index);
+}
+
+namespace {
+
+bool same_bits(const float* got, const float* want, int n) { return std::memcmp(got, want, n * sizeof(float)) == 0; }
+
+uint32_t bits(float x) {
+    uint32_t b;
+    std::memcpy(&b, &x, sizeof b);
+    return b;
+}
+
+// A slot's values against those worked by hand.
+void check_slot(const preburst_light* slot, const uint8_t color[4], const float a[3], const float k[3],
+                const float pos[3], const float dir[3], int line) {
+    check(std::memcmp(slot->color, color, 4) == 0, "the color", line);
+    check(same_bits(slot->angle_attenuation, a, 3), "the angle attenuation", line);
+    check(same_bits(slot->distance_attenuation, k, 3), "the distance attenuation", line);
+    check(same_bits(slot->position, pos, 3), "the position", line);
+    check(same_bits(slot->direction, dir, 3), "the direction", line);
+}
+
+// A channel's register, red in the top byte, from preburst_channel_colors' bytes.
+uint32_t channel_register(const uint8_t color[4]) {
+    return (uint32_t)color[0] << 24 | (uint32_t)color[1] << 16 | (uint32_t)color[2] << 8 | color[3];
+}
+
+} // namespace
+
+// The lights' seam keeps what the SDK computes into a light object, worked by hand: the spot's and the distance's
+// functions, a cutoff out of (0, 90], a brightness out of (0, 1) and a negative distance each turning theirs off, and
+// the direction kept negated. A load leaves the object in its bit's slot, GX_LIGHT_NULL's in slot 0, and a load of the
+// same values changes nothing.
+int preburst_check_light_kept() {
+    if (!start())
+        return 1;
+    preburst_lights_counts before;
+    preburst_lights_get_counts(&before);
+    GXLightObj light;
+    std::memset(&light, 0, sizeof light);
+    preburst_light_spot(&light, 180.0f, GX_SP_COS);
+    preburst_light_distance(&light, 100.0f, 0.5f, GX_DA_GENTLE);
+    preburst_light_position(&light, 1.0f, 2.0f, 3.0f);
+    preburst_light_direction(&light, 0.0f, 0.5f, 1.0f);
+    preburst_light_color(&light, 10, 20, 30, 40);
+    preburst_light_load(&light, GX_LIGHT3);
+    const uint8_t color[4] = {10, 20, 30, 40};
+    const float off[3] = {1.0f, 0.0f, 0.0f};
+    const float gentle[3] = {1.0f, 0.01f, 0.0f}; // (1 - 0.5) / (0.5 * 100)
+    const float pos[3] = {1.0f, 2.0f, 3.0f};
+    const float dir[3] = {-0.0f, -0.5f, -1.0f};
+    const preburst_light* slot3 = preburst_light_slot(3);
+    check_slot(slot3, color, off, gentle, pos, dir, __LINE__);
+    CHECK(slot3->changes == 1);
+    CHECK(preburst_light_slot(0)->changes == 0);
+    CHECK(preburst_light_slot(8) == nullptr);
+    preburst_light_load(&light, GX_LIGHT3);
+    CHECK(slot3->changes == 1);
+
+    preburst_light_distance(&light, 100.0f, 0.5f, GX_DA_MEDIUM);
+    preburst_light_load(&light, GX_LIGHT3);
+    const float medium[3] = {1.0f, 0.005f, 0.00005f};
+    check_slot(slot3, color, off, medium, pos, dir, __LINE__);
+    CHECK(slot3->changes == 2);
+    preburst_light_distance(&light, 100.0f, 0.5f, GX_DA_STEEP);
+    preburst_light_load(&light, GX_LIGHT3);
+    const float steep[3] = {1.0f, 0.0f, 0.0001f};
+    check_slot(slot3, color, off, steep, pos, dir, __LINE__);
+    preburst_light_distance(&light, 100.0f, 1.0f, GX_DA_STEEP);
+    preburst_light_load(&light, GX_LIGHT3);
+    check_slot(slot3, color, off, off, pos, dir, __LINE__);
+    preburst_light_distance(&light, -1.0f, 0.5f, GX_DA_GENTLE);
+    preburst_light_load(&light, GX_LIGHT3);
+    check_slot(slot3, color, off, off, pos, dir, __LINE__);
+    preburst_light_attenuation(&light, 0.25f, 0.5f, 0.75f);
+    preburst_light_load(&light, GX_LIGHT3);
+    const float k[3] = {0.25f, 0.5f, 0.75f};
+    check_slot(slot3, color, off, k, pos, dir, __LINE__);
+
+    // The spot's functions, from the console's cosine of 60 degrees.
+    const float c = 0.5f;
+    const float d = (1.0f - c) * (1.0f - c);
+    const struct {
+        uint32_t function;
+        float a[3];
+    } spots[] = {{GX_SP_FLAT, {-1000.0f * c, 1000.0f, 0.0f}},
+                 {GX_SP_COS, {-c / (1.0f - c), 1.0f / (1.0f - c), 0.0f}},
+                 {GX_SP_COS2, {0.0f, -c / (1.0f - c), 1.0f / (1.0f - c)}},
+                 {GX_SP_SHARP, {c * (c - 2.0f) / d, 2.0f / d, -1.0f / d}},
+                 {GX_SP_RING1, {-4.0f * c / d, 4.0f * (1.0f + c) / d, -4.0f / d}},
+                 {GX_SP_RING2, {1.0f - 2.0f * c * c / d, 4.0f * c / d, -2.0f / d}}};
+    for (const auto& spot : spots) {
+        preburst_light_spot(&light, 60.0f, spot.function);
+        preburst_light_load(&light, GX_LIGHT3);
+        for (int i = 0; i < 3; i++)
+            CHECK(near(slot3->angle_attenuation[i], spot.a[i], 1e-5f));
+    }
+    preburst_light_spot(&light, 0.0f, GX_SP_SHARP);
+    preburst_light_load(&light, GX_LIGHT3);
+    check_slot(slot3, color, off, k, pos, dir, __LINE__);
+    // A light other than GX_LIGHT0 to 7 loads into slot 0, as the SDK's does.
+    preburst_light_load(&light, GX_LIGHT_NULL);
+    CHECK(preburst_light_slot(0)->changes == 1);
+
+    preburst_lights_counts after;
+    preburst_lights_get_counts(&after);
+    CHECK(after.inits - before.inits == 17);
+    CHECK(after.loads - before.loads == 15);
+    CHECK(after.changed - before.changed == 13); // the negative distance repeats the bright one
+    return finish("light_kept");
+}
+
+// A slot's values drawn with in a frame: one is held, two or more change between draws; one loaded after the frame's
+// last draw is neither, and held in the next frame a draw takes it in.
+int preburst_check_light_counted() {
+    if (!start())
+        return 1;
+    look(0.0f, 10.0f, 50.0f);
+    sl_light lights[8];
+    sl_resolved_frame r;
+    preburst_lights_counts before;
+    preburst_lights_get_counts(&before);
+    GXLightObj light;
+    std::memset(&light, 0, sizeof light);
+    preburst_light_color(&light, 1, 1, 1, 1);
+    // Slot 1: a value drawn with, then another drawn with: between, with 2 values.
+    preburst_light_load(&light, GX_LIGHT1);
+    draw(0, lights);
+    preburst_light_color(&light, 2, 2, 2, 2);
+    preburst_light_load(&light, GX_LIGHT1);
+    // Slot 2: two values with no draw between them, the second drawn with: held.
+    preburst_light_load(&light, GX_LIGHT2);
+    preburst_light_color(&light, 3, 3, 3, 3);
+    preburst_light_load(&light, GX_LIGHT2);
+    draw(0, lights);
+    // Slot 4: loaded after the frame's last draw.
+    preburst_light_load(&light, GX_LIGHT4);
+    if (!end_frame(r))
+        return finish("light_counted");
+    preburst_lights_counts after;
+    preburst_lights_get_counts(&after);
+    CHECK(after.held - before.held == 1);
+    CHECK(after.between - before.between == 1);
+    CHECK(after.values - before.values == 2);
+    draw(0, lights);
+    if (!end_frame(r))
+        return finish("light_counted");
+    preburst_lights_get_counts(&before);
+    CHECK(before.held - after.held == 3);
+    CHECK(before.between - after.between == 0);
+    return finish("light_counted");
+}
+
+// The channels' colors start as GXInit leaves them, a black ambient and a white material, and each write sets its
+// channel's register as GXSetChanAmbColor and GXSetChanMatColor do: a color channel keeps the alpha, an alpha channel
+// sets the alpha alone, a channel with its alpha sets all four, and any other channel nothing.
+int preburst_check_channel_colors() {
+    if (!start())
+        return 1;
+    uint8_t ambient[2][4], material[2][4];
+    preburst_channel_colors(ambient, material);
+    for (int c = 0; c < 2; c++) {
+        CHECK(channel_register(ambient[c]) == 0u);
+        CHECK(channel_register(material[c]) == 0xFFFFFFFFu);
+    }
+    preburst_channel_ambient(GX_COLOR0, 1, 2, 3, 4);
+    preburst_channel_ambient(GX_ALPHA0, 9, 9, 9, 5);
+    preburst_channel_material(GX_COLOR1A1, 6, 7, 8, 9);
+    preburst_channel_material(GX_ALPHA1, 0, 0, 0, 1);
+    preburst_channel_ambient(GX_COLOR_NULL, 7, 7, 7, 7);
+    preburst_channel_colors(ambient, material);
+    CHECK(channel_register(ambient[0]) == 0x01020305u);
+    CHECK(channel_register(ambient[1]) == 0u);
+    CHECK(channel_register(material[0]) == 0xFFFFFFFFu);
+    CHECK(channel_register(material[1]) == 0x06070801u);
+    return finish("channel_colors");
+}
+
+// The lights' seam against the SDK's own GXLight.c: each init writes the light object's 64 bytes as the SDK's does,
+// bit for bit, over every function and the values at and past each edge (cutoffs of 0 or less, 90 and over 90,
+// distances below 0 and 0, brightnesses of 0 and 1, infinities and NaN), over an object's other bytes kept; a load of
+// each light id leaves in the slot the SDK addresses the values it writes the hardware's light registers, and no other
+// slot changes; and the channels' registers are the SDK's after GXInit's writes and after each write to every channel.
+int preburst_check_light_sdk() {
+    if (!start())
+        return 1;
+    GXLightObj seam, sdk;
+    std::memset(&seam, 0xA5, sizeof seam);
+    std::memcpy(&sdk, &seam, sizeof sdk);
+    uint32_t inits = 0, differ = 0;
+    const auto same = [&](const char* what, double x, double y, double z) {
+        inits++;
+        if (std::memcmp(&seam, &sdk, sizeof seam) != 0) {
+            if (differ++ < 10)
+                std::printf("game_lights.cpp: %s at %g %g %g: the object's bytes differ from the SDK's\n", what, x, y,
+                            z);
+            std::memcpy(&seam, &sdk, sizeof seam);
+        }
+    };
+    const float inf = __builtin_inff(), nan = __builtin_nanf("");
+    const float cutoffs[] = {-90.0f, -1.0f,   -0.0f, 0.0f,      1e-30f, 0.001f, 1.0f,   15.0f, 30.0f, 45.0f,
+                             60.0f,  89.999f, 90.0f, 90.00001f, 91.0f,  180.0f, 360.0f, inf,   -inf,  nan};
+    for (const float cutoff : cutoffs)
+        for (uint32_t function = 0; function <= 8; function++) {
+            preburst_light_spot(&seam, cutoff, function);
+            preburst_sdk_light_spot(&sdk, cutoff, function);
+            same("spot", cutoff, function, 0);
+        }
+    const float distances[] = {-1e6f, -1.0f, -0.0f, 0.0f, 1e-30f, 0.5f, 1.0f, 100.0f, 1e8f, inf, nan};
+    const float brightnesses[] = {-1.0f, 0.0f, 1e-30f, 0.1f, 0.5f, 0.9f, 0.99999994f, 1.0f, 2.0f, nan};
+    for (const float distance : distances)
+        for (const float brightness : brightnesses)
+            for (uint32_t function = 0; function <= 5; function++) {
+                preburst_light_distance(&seam, distance, brightness, function);
+                preburst_sdk_light_distance(&sdk, distance, brightness, function);
+                same("distance", distance, brightness, function);
+            }
+    const float values[][3] = {{0.0f, 0.0f, 0.0f}, {-0.0f, 1.0f, -1.0f}, {1e8f, -1e-8f, 3.5f},
+                               {inf, -inf, nan},   {0.6f, -0.8f, 0.0f},  {100000000.0f, 10000.0f, -2.0f}};
+    for (const auto& v : values) {
+        preburst_light_position(&seam, v[0], v[1], v[2]);
+        preburst_sdk_light_position(&sdk, v[0], v[1], v[2]);
+        same("position", v[0], v[1], v[2]);
+        preburst_light_direction(&seam, v[0], v[1], v[2]);
+        preburst_sdk_light_direction(&sdk, v[0], v[1], v[2]);
+        same("direction", v[0], v[1], v[2]);
+        preburst_light_attenuation(&seam, v[0], v[1], v[2]);
+        preburst_sdk_light_attn_k(&sdk, v[0], v[1], v[2]);
+        same("attenuation", v[0], v[1], v[2]);
+    }
+    const uint8_t colors[][4] = {{0, 0, 0, 0}, {255, 255, 255, 255}, {1, 2, 3, 4}, {0x80, 0x7F, 0xFE, 0x01}};
+    for (const auto& c : colors) {
+        preburst_light_color(&seam, c[0], c[1], c[2], c[3]);
+        preburst_sdk_light_color(&sdk, c[0], c[1], c[2], c[3]);
+        same("color", c[0], c[1], c[2]);
+    }
+    CHECK(differ == 0);
+    CHECK(inits == 20 * 9 + 11 * 10 * 6 + 6 * 3 + 4);
+
+    // Each light id's load, the object a new value each time so that each load changes its slot.
+    const uint32_t ids[] = {GX_LIGHT0, GX_LIGHT1, GX_LIGHT2,     GX_LIGHT3, GX_LIGHT4, GX_LIGHT5,
+                            GX_LIGHT6, GX_LIGHT7, GX_LIGHT_NULL, 3u,        0x100u,    0xFFFFFFFFu};
+    uint32_t n = 0;
+    for (const uint32_t id : ids) {
+        n++;
+        GXLightObj object;
+        std::memset(&object, 0, sizeof object);
+        preburst_light_color(&object, (uint8_t)(n * 17), (uint8_t)(n * 29), (uint8_t)(n * 43), (uint8_t)(n * 61));
+        preburst_light_spot(&object, 10.0f * n, n % 7);
+        preburst_light_distance(&object, 50.0f * n, 0.5f, n % 4);
+        preburst_light_position(&object, 1.0f * n, -2.0f * n, 3.0f * n);
+        preburst_light_direction(&object, 0.25f * n, 0.5f, -1.0f);
+        uint32_t changes[8];
+        for (uint32_t i = 0; i < 8; i++)
+            changes[i] = preburst_light_slot(i)->changes;
+        preburst_light_load(&object, id);
+        uint8_t command = 0;
+        uint32_t words[17] = {};
+        CHECK(preburst_sdk_light_load(&object, id, &command, words) == 18);
+        CHECK(command == 0x10);
+        const uint32_t address = words[0] & 0xFFFFu;
+        CHECK((words[0] & ~0xFFFFu) == 0xF0000u && address >= 0x600u && address < 0x680u && (address & 0xFu) == 0);
+        const uint32_t slot = (address - 0x600u) >> 4;
+        // GX_LIGHT0 to 7 are the bits 0 to 7; the SDK takes any other id as slot 0.
+        uint32_t want = 0;
+        for (uint32_t i = 0; i < 8; i++)
+            if (id == 1u << i)
+                want = i;
+        CHECK(slot == want);
+        for (uint32_t i = 0; i < 8; i++)
+            CHECK(preburst_light_slot(i)->changes == changes[i] + (i == slot ? 1u : 0u));
+        const preburst_light* loaded = preburst_light_slot(slot & 7u);
+        CHECK(words[1] == 0 && words[2] == 0 && words[3] == 0);
+        CHECK(channel_register(loaded->color) == words[4]);
+        for (int i = 0; i < 3; i++) {
+            CHECK(bits(loaded->angle_attenuation[i]) == words[5 + i]);
+            CHECK(bits(loaded->distance_attenuation[i]) == words[8 + i]);
+            CHECK(bits(loaded->position[i]) == words[11 + i]);
+            CHECK(bits(loaded->direction[i]) == words[14 + i]);
+        }
+    }
+
+    // The channels: GXInit's writes (GXInit.c, __GXInitGX) on the SDK's, the seam's own start.
+    uint8_t command = 0;
+    uint32_t words[2] = {};
+    preburst_sdk_channel_color(0, GX_COLOR0A0, 0, 0, 0, 0, &command, words);
+    preburst_sdk_channel_color(1, GX_COLOR0A0, 255, 255, 255, 255, &command, words);
+    preburst_sdk_channel_color(0, GX_COLOR1A1, 0, 0, 0, 0, &command, words);
+    preburst_sdk_channel_color(1, GX_COLOR1A1, 255, 255, 255, 255, &command, words);
+    const auto registers_same = [&](int line) {
+        uint8_t ambient[2][4], material[2][4];
+        preburst_channel_colors(ambient, material);
+        for (uint32_t c = 0; c < 2; c++) {
+            check(channel_register(ambient[c]) == preburst_sdk_channel_register(0, c), "the ambient register", line);
+            check(channel_register(material[c]) == preburst_sdk_channel_register(1, c), "the material register", line);
+        }
+    };
+    registers_same(__LINE__);
+    const uint32_t channels[] = {GX_COLOR0,   GX_COLOR1,   GX_ALPHA0, GX_ALPHA1,
+                                 GX_COLOR0A0, GX_COLOR1A1, 6u,        GX_COLOR_NULL};
+    uint32_t refused = 0;
+    for (uint32_t i = 0; i < 64; i++) {
+        const int is_material = (i / 8) & 1;
+        const uint32_t channel = channels[(i + i / 8) % 8];
+        const uint8_t r = (uint8_t)(i * 37 + 1), g = (uint8_t)(i * 53 + 2), b = (uint8_t)(i * 71 + 3),
+                      a = (uint8_t)(i * 97 + 4);
+        if (is_material)
+            preburst_channel_material(channel, r, g, b, a);
+        else
+            preburst_channel_ambient(channel, r, g, b, a);
+        const uint32_t writes = preburst_sdk_channel_color(is_material, channel, r, g, b, a, &command, words);
+        registers_same(__LINE__);
+        if (writes == 0) {
+            refused++;
+            continue;
+        }
+        CHECK(writes == 3 && command == 0x10);
+        // The XF register the hardware reads, and the value: the seam's.
+        const uint32_t index = (channel == GX_COLOR0 || channel == GX_ALPHA0 || channel == GX_COLOR0A0) ? 0u : 1u;
+        CHECK(words[0] == 0x1000u + index + (is_material ? 12u : 10u));
+        CHECK(words[1] == preburst_sdk_channel_register(is_material, index));
+    }
+    CHECK(refused == 16);
+    return finish("light_sdk");
 }
 
 // The scene's fog, as apply_scene_fog hands GX the scene's type, distances, color and projection planes, reaches a

@@ -226,13 +226,13 @@ void preburst_chunk_release(void);
 // tests, whose null sink widens nothing. The game's thread.
 void preburst_distance_set_widening(float widening);
 
-// The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for GX's light
-// n as GXLoadLightObjImm last loaded it, becomes a light of the open frame, turned from the eye space the game computed
-// it in to the world by the inverse of `view`, the view the draw's desc takes (world to eye; NULL is the identity):
-// lights[n] is its handle, the zero handle for a light not in the mask, one never loaded, or one the frame refused. A
-// light of the frame with the same values in the same view is taken again. Returns the lights filled, the highest in
-// the mask plus 1, and 0 with no frame open or an empty mask. Each call counts as a draw for the lights' held and
-// between counts (preburst_gx_lights_drawn). The game's thread.
+// The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for light slot
+// n as the last load left it (preburst_light_load), becomes a light of the open frame, turned from the eye space the
+// game computed it in to the world by the inverse of `view`, the view the draw's desc takes (world to eye; NULL is the
+// identity): lights[n] is its handle, the zero handle for a light not in the mask, one never loaded, or one the frame
+// refused. A light of the frame with the same values in the same view is taken again. Returns the lights filled, the
+// highest in the mask plus 1, and 0 with no frame open or an empty mask. Each call counts as a draw for the lights'
+// held and between counts (preburst_lights_frame_end). The game's thread.
 uint32_t preburst_lights_record(uint32_t mask, const sl_mat34* view, sl_light lights[8]);
 // The fog GX's registers hold, as core's: *fog its sl_fog, *fog_range 1 with the range adjustment, and params' fog
 // values; the rest of params is left as it is. The game's thread.
@@ -254,7 +254,7 @@ typedef struct preburst_draw_lighting {
     sl_light lights[8];    // GX's lights 0 to light_count - 1, by preburst_lights_record
     uint32_t light_count;  // entries of lights filled
     uint32_t light_mask;   // the lights the game's GXSetChanCtrl enables, bit n for light n
-    uint8_t ambient[2][4]; // the channels' ambient and material registers, RGBA (preburst_gx_channel_colors)
+    uint8_t ambient[2][4]; // the channels' ambient and material registers, RGBA (preburst_channel_colors)
     uint8_t material[2][4];
     uint8_t fog; // preburst_fog_for_draw's
     uint8_t fog_range;
