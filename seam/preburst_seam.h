@@ -281,6 +281,13 @@ int32_t preburst_draw_kind(int32_t kind);
 // of them with the last tick's and they show as the tick drew them (sonarlib's kits/ninja/screen.h,
 // sl_ninja_screen_state's unordered); 0 after. The overrides that draw the particle tree set it around it.
 void preburst_draw_unordered(int32_t on);
+// The view matrix, world to eye, by which the game placed what it draws until the next call over the scene
+// (PREBURST_KIND_OVER_SCENE), when it projected the draws' points from the world through the matrix it draws by
+// (current_matrix), as a particle's sprite that is not in the screen's space: the kit records them in that camera's
+// world, so at a present between two ticks they move with the scene's blended camera and stay where the world shows
+// them (sonarlib's kits/ninja/screen.h, sl_ninja_screen_state's scene_view). NULL after, and for a draw the game placed
+// on the screen. The overrides that draw the particles' sprites set it for each sprite.
+void preburst_draw_scene_view(const float (*view)[4]);
 // A point of the scene the game projected to the frame (project_world_to_screen): x and y in the viewport's pixels, and
 // whether it lies before the eye (in_front; an orthographic projection's always does). What the object that projected
 // it draws next of the game's 2D in its render, centered, tied to no window and of the automatic kind, as a speech

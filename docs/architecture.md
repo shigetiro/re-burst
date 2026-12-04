@@ -172,7 +172,13 @@ The seams the adapter's run reaches, through overrides:
   order of its own, are marked unordered (`preburst_draw_unordered`, sonarlib's `unordered`, in the overrides of
   `run_frame` and `TMainTask::render_particle_effects`), so their runs pair with none and show as the tick drew them,
   where a sprite blended with another's place of the tick before strewed or collapsed the title's sparkles and the
-  load's tunnel between ticks; `preburst_view_particles_unordered` checks it.
+  load's tunnel between ticks; `preburst_view_particles_unordered` checks it. A sprite the game placed from the world,
+  projected through the tick's camera (each sprite whose type is not 1; a type-1 sprite's place is the screen's), is
+  marked as placed by that camera (`preburst_draw_scene_view`, sonarlib's `scene_view`, in the overrides of the five
+  `TQuadSprite*::render` and of `TParticleBallistic::draw_sprite_quad`): sonarlib records it in the world and shows
+  it at a present between two ticks through the scene's blended camera, as the world, where it stood at the tick
+  camera's place and so ran a part of a tick ahead of the world, stepping back at each tick, left and right as the
+  player strafed (Forest 1's floating particles among them).
   The game's windows, the field's HUD and the in-game menus alike, are laid out on any display and at any UI scale by
   sonarlib's rule (`sl_panel_layout_run`, its docs/rendering.md): the override of `TWindowCtrlScreen::render`, the
   one place each viewport's windows are drawn, hands each window of the viewport's root to it, and `seam/windows.cpp`

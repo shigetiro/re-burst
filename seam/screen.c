@@ -375,6 +375,18 @@ int32_t preburst_draw_kind(int32_t kind) {
 
 void preburst_draw_unordered(int32_t on) { state.unordered = on != 0; }
 
+// The scene's view matrix the draws over the scene were placed by (preburst_seam.h), read by the kit in each draw.
+static sl_mat34 scene_view;
+
+void preburst_draw_scene_view(const float (*view)[4]) {
+    if (view) {
+        memcpy(scene_view.m, view, sizeof scene_view.m);
+        state.scene_view = &scene_view;
+    } else {
+        state.scene_view = NULL;
+    }
+}
+
 // Ties the draws and the views opened until the next preburst_draw_anchor to the rectangle rect on the frame, at
 // anchor, the UI scale ui_scale, 0 for the display's rule, and moved by offset_x and offset_y.
 static void tie_to(const float rect[4], uint32_t anchor, uint32_t ui_scale, int32_t offset_x, int32_t offset_y) {

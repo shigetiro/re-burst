@@ -1,0 +1,120 @@
+// sonar-override: psov3 .text:0x801E5F7C seam
+// The particle tree's TQuadSpriteSclColRot sprites: the game projects each sprite's place from the world through the matrix it
+// draws by, the tick's camera (transform_point_by_current_matrix), and draws the quad in its 2D at that place, over the scene
+// (override/TMainTask_render_particle_effects.cpp). A sprite so placed (its type is not 1; a type-1 sprite's place
+// is the screen's) is marked as placed by that camera (seam/screen.c, preburst_draw_scene_view), so the kit records
+// it in the world and at a present between two ticks it moves with the scene's blended camera, as the world does,
+// not a tick ahead of it. Every other line is the game's.
+// Nothing retires it: it is the particles' seam.
+#include "preburst_seam.h"
+#include "pso/render/RenderSbssGlobals.h"
+void TQuadSpriteSclColRot::render() {
+    RotatedQuadSpriteRect q;
+    Vec out;
+    Vec pos;
+    u32 flags;
+    f32 c;
+    f32 one;
+    f32 zero;
+    f32 sw;
+    f32 s;
+    f32 d;
+    f32 sh;
+    f32 cx;
+    f32 cy;
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 h;
+    s32 i;
+    QuadSpriteNode *n;
+
+    if (queued == 0) {
+        return;
+    }
+    flags = definition->flags;
+    if (flags & 2) {
+        if (flags & 4) {
+            set_inverse_alpha_blend();
+        } else {
+            set_default_alpha_blend();
+        }
+    } else if (flags & 4) {
+        set_inverse_color_blend();
+    } else {
+        set_additive_blend();
+    }
+    sw = screen_projection.distance;
+    cx = screen_projection.center_x;
+    cy = screen_projection.center_y;
+    sh = sw * (480.0f / (480.0f * screen_projection.width));
+    begin_effect_render();
+    begin_screen_draw(1);
+    set_texture_list(definition->texlist);
+    set_draw_texture_and_color(definition->texture, definition->color);
+    one = -1.0f;
+    zero = 0.0f;
+    for (i = 0; i < definition->uv_count; i++) {
+        const f32 *uv;
+        n = lists[i].next;
+        uv = definition->uvs[i];
+        q.u = uv[0];
+        q.v = uv[1];
+        q.edge_a_u = uv[2] - uv[0];
+        q.edge_a_v = zero;
+        q.edge_b_u = zero;
+        q.edge_b_v = uv[3] - uv[1];
+        while (n != NULL) {
+            f32 sx, sy;
+            pos.x = n->pos.x + n->offset.x;
+            pos.y = n->pos.y + n->offset.y;
+            pos.z = n->pos.z + n->offset.z;
+            if (n->type != 1) {
+                transform_point_by_current_matrix(&pos.x, &out);
+                out.y = -out.y;
+            } else {
+                VecCopy(&out, &pos);
+            }
+            if (out.z <= one || n->type == 1) {
+                set_constant_material_color(n->color);
+                if (n->type != 1) {
+                    d = 1.0f / -out.z;
+                    sx = sh * d;
+                    sy = sw * d;
+                    x = out.x * sx + cx;
+                    y = out.y * sy + cy;
+                    w = sx;
+                    h = sy;
+                } else {
+                    h = w = 1.0f;
+                    d = out.z;
+                    x = out.x;
+                    y = out.y;
+                }
+                w *= definition->width;
+                h *= definition->height;
+                w *= n->scale_x;
+                h *= n->scale_y;
+                c = cos_table_lookup(n->angle);
+                s = -sin_table_lookup(n->angle);
+                q.depth = d;
+                q.x = x - (w * c + h * s);
+                q.y = y - (-w * s + h * c);
+                w += w;
+                h += h;
+                q.edge_a_x = w * c;
+                q.edge_a_y = -w * s;
+                q.edge_b_x = h * s;
+                q.edge_b_y = h * c;
+                preburst_draw_scene_view(n->type != 1 ? *current_matrix : NULL);
+                draw_rotated_quad(&q.x);
+            }
+            n = n->next;
+        }
+        end_screen_draw();
+    }
+    preburst_draw_scene_view(NULL);
+    end_effect_render();
+    quad_sprite_reset_entries();
+    set_default_alpha_blend();
+}

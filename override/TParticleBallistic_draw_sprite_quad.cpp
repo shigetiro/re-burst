@@ -4,9 +4,12 @@
 // as drawn over the scene (seam/screen.c, preburst_draw_kind), as the tree's sprites are
 // (override/TMainTask_render_particle_effects.cpp), so on a display of another shape it stays on what it was drawn
 // over, at the scene's size, in a view that widens as the scene's does, not placed as the game's 2D, centered and at
-// the UI scale; the kind it replaces comes back after, for a sprite drawn inside another's mark. Nothing retires it:
-// it is the particles' seam.
+// the UI scale; the kind it replaces comes back after, for a sprite drawn inside another's mark. A sprite placed from
+// the world (its type is not 1) is marked as placed by the matrix it was projected through, the tick's camera
+// (seam/screen.c, preburst_draw_scene_view), as the tree's sprites are, so at a present between two ticks it moves
+// with the scene's blended camera and stays where the world shows it. Nothing retires it: it is the particles' seam.
 #include "preburst_seam.h"
+#include "pso/render/RenderSbssGlobals.h"
 
 void TParticleBallistic::draw_sprite_quad(s32 kind) {
     Vec view;
@@ -93,7 +96,9 @@ void TParticleBallistic::draw_sprite_quad(s32 kind) {
         quad.edge_a_y = -sx * s;
         quad.edge_b_x = sy * s;
         quad.edge_b_y = sy * c;
+        preburst_draw_scene_view(sprite.type != 1 ? *current_matrix : NULL);
         draw_rotated_quad(&quad.x);
+        preburst_draw_scene_view(NULL);
     }
     end_screen_draw();
     end_effect_render();
