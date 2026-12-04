@@ -167,11 +167,27 @@ bool host_pointer(uint64_t word) {
 #endif
 }
 
+// The stack guard the host's compiler puts in the game's stack frames (-fstack-protector, on by default on many Linux
+// toolchains), random in each process: the game copies stack bytes it never reads, as on the console, where they are
+// the same in every run (AsyncFileRead's entries take eight words of context from a smaller struct on the caller's
+// stack, BmlResource's model loads), and the guard lies among them. x86-64 Linux keeps it at %fs:0x28 for every
+// thread; elsewhere none is known and 0 is taken for it, a value no word is masked for.
+uint64_t stack_guard() {
+#if defined(__x86_64__) && defined(__linux__)
+    uint64_t guard;
+    __asm__("movq %%fs:0x28, %0" : "=r"(guard));
+    return guard;
+#else
+    return 0;
+#endif
+}
+
 // The state hashes' "pools" entry: each live block's size and bytes, in address order, with its pointers left out
 // as their values. The host's pointers move with what the host allocated before, which the drawing changes (the
 // draws it records, the seam's own copies) though the game's state is the same; so a word that points into a live
 // block is hashed as that block's rank and the offset, and any other word that is likely a host pointer
-// (host_pointer) as one mark. Two words of game data that together look like one lose their values.
+// (host_pointer) or is the stack guard (stack_guard) as one mark. Two words of game data that together look like one
+// lose their values.
 void hash_pools(void*, sl_state_hasher* hasher) {
     const HostScope scope;
     auto& order = made().order;
@@ -180,12 +196,17 @@ void hash_pools(void*, sl_state_hasher* hasher) {
     for (const auto& [block, size] : blocks)
         order.emplace_back(reinterpret_cast<uintptr_t>(block), size);
     std::sort(order.begin(), order.end());
+    const uint64_t guard = stack_guard();
     for (const auto& [address, size] : order) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(address);
         const size_t whole = size / sizeof(uint64_t);
         words.resize(whole);
         std::memcpy(words.data(), bytes, whole * sizeof(uint64_t));
         for (uint64_t& word : words) {
+            if (guard != 0 && word == guard) {
+                word = ~static_cast<uint64_t>(0);
+                continue;
+            }
             if (!host_pointer(word))
                 continue;
             const auto next = std::upper_bound(order.begin(), order.end(),
