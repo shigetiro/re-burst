@@ -53,10 +53,9 @@ SCENES = {"town": ("city_input.txt", 7500, 9000), "forest": ("forest_input.txt",
 COUNTS = [("preburst", "draws", "screen draws"), ("preburst_chunk", "calls", "chunk calls"),
           ("preburst_chunk", "sections", "chunk sections"), ("preburst_chunk", "nodes", "chunk nodes"),
           ("preburst_chunk", "cpu_vertices", "cpu vertices"),
-          ("preburst_chunk", "unbound_draws", "chunk unbound draws"),
-          ("preburst_chunk", "gx_calls", "chunk gx calls"), ("preburst_ginja", "calls", "ginja calls"),
+          ("preburst_chunk", "unbound_draws", "chunk unbound draws"), ("preburst_ginja", "calls", "ginja calls"),
           ("preburst_ginja", "sections", "ginja sections"), ("preburst_ginja", "nodes", "ginja nodes"),
-          ("preburst_ginja", "unbound_draws", "ginja unbound draws"), ("preburst_ginja", "gx_calls", "ginja gx calls")]
+          ("preburst_ginja", "unbound_draws", "ginja unbound draws")]
 QUIET = {"SDL_VIDEO_DRIVER": "offscreen", "SDL_AUDIO_DRIVER": "dummy"}
 FPS = re.compile(r"fps (\d+(?:\.\d+)?) tick (\d+)")
 START = re.compile(r"preburst_measure: start tick \d+")
