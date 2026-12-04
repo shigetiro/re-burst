@@ -331,6 +331,16 @@ add_test(NAME preburst_goldens
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_goldens PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_goldens: skipped, " TIMEOUT 1800
                                                  FIXTURES_SETUP preburst_goldens_4x3)
+# The measured runs: preburst_port --headless --measure on the GPU sink through lavapipe, with preburst_city's presses
+# to tick 7700, measured from 7400 in the town: a pipeline list written from no list, then every pipeline made from it
+# before the first frame and every draw specialized, then at 144 Hz and 360 Hz, the same game, and its state trace the
+# same as the null sinks' run's (tests/measure_test.cmake); skipped without the package or lavapipe.
+add_test(NAME preburst_measure
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt" -DTICKS=7700 -DFROM=7400
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/measure" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/measure_test.cmake")
+set_tests_properties(preburst_measure PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_measure: skipped, " TIMEOUT 2700)
 # The menus' goldens: the same, with tests/menus_input.txt's presses past the title through the character maker:
 # tests/menus.scenes's title menu, game mode, character select, the maker's pages, its confirmation and the episode
 # select.
