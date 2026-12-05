@@ -204,6 +204,15 @@ add_test(NAME preburst_seats
                  "-DSL_REPLAY=$<TARGET_FILE:sl-replay>" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/seats"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/seats_test.cmake")
 set_tests_properties(preburst_seats PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_seats: skipped, " TIMEOUT 1800)
+# One player who never joins: preburst_port --headless with tests/solo_pad_input.txt's gamepad and
+# tests/solo_keyboard_input.txt's keyboard, each seated by press and again by plug: each run reaches the character
+# maker, and by press plays the same game as by plug (tests/solo_test.cmake).
+add_test(NAME preburst_solo
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DPAD_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_pad_input.txt"
+                 "-DKEYBOARD_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_keyboard_input.txt" -DTICKS=1600
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/solo" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_test.cmake")
+set_tests_properties(preburst_solo PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_solo: skipped, " TIMEOUT 1800)
 # The calendar: preburst_port --headless once, answering YES to the time set's first message with
 # tests/calendar_input.txt's presses, which returns to the console's menu: the program ends cleanly, once, and does not
 # launch the game again into the same message (tests/calendar_test.cmake).

@@ -1,0 +1,26 @@
+# One player on a keyboard who never joins, as a device script (sonar/dev/input_script.h): solo_pad_input.txt's
+# presses on the keys the GameCube profile binds to the same buttons, the arrows for the D-pad, Space for A and Return
+# for Start. With `seats press`, the keyboard added at retrace 0 has no port until its first press, the up arrow at the
+# trial agreement, which makes it player 1 and reaches the game (tests/solo_test.cmake).
+seats press
+0 0 add keyboard
+1200 0 press up
+1210 0 release up
+1240 0 press space
+1250 0 release space
+1320 0 press space
+1330 0 release space
+1600 0 press return
+1608 0 release return
+1700 0 press down
+1708 0 release down
+1760 0 press space
+1768 0 release space
+2300 0 press space
+2308 0 release space
+2500 0 press space
+2508 0 release space
+2600 0 press up
+2608 0 release up
+2700 0 press space
+2708 0 release space
