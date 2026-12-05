@@ -1907,6 +1907,19 @@
       "unit": "psov3/pso/ui/frontend/TTitleBackground"
     },
     {
+      "address": ".text:0x80336D0C",
+      "begin": 3879,
+      "blob": "1c308e8ab388923dd7b5b76664104d25e285d10d",
+      "end": 4368,
+      "file": "override/TTitleBackground_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TTitleBackground.cpp",
+      "symbol": "render__16TTitleBackgroundFv",
+      "text_sha256": "78ab04d1f7d77c41696812235cb87e2838ff7054e42843f963eeb44277a3f917",
+      "unit": "psov3/pso/ui/frontend/TTitleBackground"
+    },
+    {
       "address": ".text:0x800782B8",
       "begin": 2772,
       "blob": "4d9236abf533eb50392d82f9a2e3c24d12e2cb0f",

@@ -3,8 +3,8 @@
 # in (1 the logos, a the boot's scenes: the agreement, the time set and the title), frame the frame's number from 1.
 # The frames are tests/boot_input.txt's, whose presses the agreement and the time set's first message wait for.
 # sides=any: on a wider display the agreement's and the time set's grid tunnel repeats into the added columns
-# (override/TAdBackGC_render.cpp), and the title's sparkles, drawn over the scene, reach them, so the wide run compares
-# those scenes' middle alone (sl-capture compare).
+# (override/TAdBackGC_render.cpp), and the title's art's edges and its sparkles, drawn over the scene, reach them
+# (override/TTitleBackground_render.cpp), so the wide run compares those scenes' middle alone (sl-capture compare).
 logo_sega phase=1 frame=c8
 logo_sonic_team phase=1 frame=15e
 logo_fade phase=1 frame=1e0
