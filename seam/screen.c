@@ -16,6 +16,7 @@
 #include <sonar/fmt/gx/projection.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/log.h>
+#include <sonar/render.h>
 #include <sonar/sonar.h>
 
 #include <math.h>
@@ -60,7 +61,7 @@ static sl_ninja_screen_vertex* vertices; // the open draw's, and room for the la
 static uint32_t capacity;
 static uint32_t open_count; // the open draw's vertices; 0 with none open
 static sl_ninja_screen_primitive open_primitive;
-static uint64_t dropped, untextured, text, left, right, edges, over, in_scene;
+static uint64_t dropped, untextured, text, left, right, edges, over, in_scene, backdrops;
 static uint64_t tev_draws; // the world's draws recorded with a tev (preburst_screen_tev_draws)
 static uint64_t drawn;     // the 2D draws the kit took (preburst_screen_drawn)
 
@@ -70,6 +71,10 @@ _Static_assert(PREBURST_ANCHOR_STRETCH == SL_ANCHOR_STRETCH, "the anchors are so
 _Static_assert(PREBURST_ANCHOR_BOTTOM == SL_ANCHOR_BOTTOM, "the anchors are sonarlib's");
 _Static_assert(PREBURST_KIND_OVER_SCENE == SL_NINJA_SCREEN_OVER_SCENE, "the kinds are the kit's");
 _Static_assert(PREBURST_KIND_EDGES == SL_NINJA_SCREEN_EDGES, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP == SL_NINJA_SCREEN_BACKDROP, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP_REPEATED == SL_NINJA_SCREEN_BACKDROP_REPEATED, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP_MIRRORED == SL_NINJA_SCREEN_BACKDROP_MIRRORED, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP_HELD == SL_NINJA_SCREEN_BACKDROP_HELD, "the kinds are the kit's");
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 
@@ -417,6 +422,19 @@ int32_t preburst_draw_kind(int32_t kind) {
     return was;
 }
 
+void preburst_draw_backdrop_columns(float columns[2]) {
+    const float widening = sl_render_get_widening();
+    columns[0] = 320.0f - 320.0f * widening;
+    columns[1] = 320.0f + 320.0f * widening;
+}
+
+uint32_t preburst_draw_middle_ui_scale(void) {
+    sl_target_layout layout = {SL_SIZE(sl_target_layout)};
+    if (sl_render_get_target_layout(&layout) != SL_OK || layout.ui_scale == 0)
+        return 100;
+    return sl_anchor_ui_scale(SL_ANCHOR_CENTER, layout.ui_scale);
+}
+
 void preburst_draw_unordered(int32_t on) { state.unordered = on != 0; }
 
 // The scene's view matrix the draws over the scene were placed by (preburst_seam.h), read by the kit in each draw.
@@ -761,6 +779,7 @@ void preburst_screen_end(void) {
         edges += state.kind == SL_NINJA_SCREEN_EDGES;
         over += state.kind == SL_NINJA_SCREEN_OVER_SCENE;
         in_scene += scened;
+        backdrops += state.kind >= SL_NINJA_SCREEN_BACKDROP;
     }
     if (scened)
         state.kind = SL_NINJA_SCREEN_AUTOMATIC;
@@ -823,6 +842,7 @@ void preburst_screen_get_counts(preburst_screen_counts* out) {
                                     .edges = edges,
                                     .over = over,
                                     .in_scene = in_scene,
+                                    .backdrops = backdrops,
                                     .dropped = dropped,
                                     .refused = stats.refused,
                                     .runs = stats.runs,

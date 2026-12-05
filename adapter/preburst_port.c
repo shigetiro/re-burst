@@ -135,27 +135,28 @@
 // screen draw in their frame, a split screen's tiles, the views core refused, the frames begun in a new phase, the 3D
 // chunk strips left undrawn, the game's shadow passes and their copies to the shadow map core took, and the game's
 // captures of the scene and their copies core took (preburst_seam.h, The scene's view). Then
-// "preburst_screen: left <L> right <R> edges <E> over <O>": of the screen's draws the kit took, those anchored against
-// the display's left edge and its right, those whose content reaches the frame's edges and those drawn over the scene
-// (preburst_seam.h, preburst_draw_anchor and preburst_draw_kind), which a run with --goldens prints too, after its
-// goldens line. Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set
-// <S> ranges <R> colors <K> draws <D> lights <N> refused <X>": the inits of the game's light objects, the loads into
-// the light slots and those of them that changed their slot, the frames' slots drawn with one light, those drawn with
-// more and the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the scene's fogs set, those
-// that changed the fog, the range adjustments set (preburst_fog_counts), and the channels' color writes; then
-// the draws on the kits that took the lights, the frames' lights they made and those refused. Then "preburst_strip:
-// particle <P> trail <T> line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn
-// as frame meshes, by family, those of them drawn through TEV past one stage, those dropped, those core refused and
-// those drawn untextured (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's
-// player in slot 0 stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then
-// "preburst_floor: <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the
-// floor the game stands on, its area, and the game's updates since boot at --start-floor's ask, at the first update on
-// its floor loaded, "-" for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P>
-// draws <D> calls <C> specialized <S> general <G>": the render module's presents that handed a frame to the sink, its
-// draws, its draw commands, and the draws drawn by shaders made for their material and by the general shader
-// (sl_render_stats in sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use
-// (sonar.video.texture_packs), "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs
-// hold, the game's textures a pack holds, those drawn from it, and the files refused, each logged with why. With
+// "preburst_screen: left <L> right <R> edges <E> over <O> in_scene <I> backdrops <K>": of the screen's draws the kit
+// took, those anchored against the display's left edge and its right, those whose content reaches the frame's edges,
+// those drawn over the scene, those at a point of the scene and the backdrops' (preburst_seam.h, preburst_draw_anchor,
+// preburst_draw_kind and preburst_draw_scene_point), which a run with --goldens prints too, after its goldens line.
+// Then "preburst_lights: inits <I> loads <L> changed <C> held <H> between <B> values <V> fogs <F> fog_set <S> ranges
+// <R> colors <K> draws <D> lights <N> refused <X>": the inits of the game's light objects, the loads into the light
+// slots and those of them that changed their slot, the frames' slots drawn with one light, those drawn with more and
+// the lights those were drawn with (preburst_seam.h, preburst_lights_counts), the scene's fogs set, those that changed
+// the fog, the range adjustments set (preburst_fog_counts), and the channels' color writes; then the draws on the kits
+// that took the lights, the frames' lights they made and those refused. Then "preburst_strip: particle <P> trail <T>
+// line <L> fan <F> tev <V> dropped <X> refused <R> untextured <U>": the game's 3D strips drawn as frame meshes, by
+// family, those of them drawn through TEV past one stage, those dropped, those core refused and those drawn untextured
+// (preburst_seam.h, The game's 3D strips). Then "preburst_player: <x> <y> <z>", where the game's player in slot 0
+// stands, to two decimals, or "preburst_player: -" with none (preburst_seam.h, The players). Then "preburst_floor:
+// <episode>:<floor> area <a> asked <t> arrived <t> tick <t>": the episode the menus chose and the floor the game stands
+// on, its area, and the game's updates since boot at --start-floor's ask, at the first update on its floor loaded, "-"
+// for none, and at the end (preburst_seam.h, The floors). Then "preburst_render: presents <P> draws <D> calls <C>
+// specialized <S> general <G>": the render module's presents that handed a frame to the sink, its draws, its draw
+// commands, and the draws drawn by shaders made for their material and by the general shader (sl_render_stats in
+// sonar/render/present.h), all 0 on the null sinks. While a texture pack is in use (sonar.video.texture_packs),
+// "preburst_packs: files <f> found <n> replaced <r> refused <x>": the files the packs hold, the game's textures a pack
+// holds, those drawn from it, and the files refused, each logged with why. With
 // --rooms, "preburst_rooms: <state> rooms <r>/<n> missed <id> stops <s> objects <m>/<n> enemies <m>/<n> groups <g>
 // unhidden <o>+<e> events <b>/<n>" follows: the pass's state, waiting, running, done, or left when the game took the
 // player off the floor; the scene's rooms the game found the player in of all of them, and the lowest room's id it did
@@ -670,8 +671,8 @@ static void report_screen(void) {
     preburst_screen_counts screen;
     preburst_screen_get_counts(&screen);
     printf("preburst_screen: left %" PRIu64 " right %" PRIu64 " edges %" PRIu64 " over %" PRIu64 " in_scene %" PRIu64
-           "\n",
-           screen.left, screen.right, screen.edges, screen.over, screen.in_scene);
+           " backdrops %" PRIu64 "\n",
+           screen.left, screen.right, screen.edges, screen.over, screen.in_scene, screen.backdrops);
 }
 
 // Prints the run's line (the file's head) and returns the exit code: 1 when a submitted frame had a problem, which the

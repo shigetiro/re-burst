@@ -34,8 +34,9 @@
 # SCRIPT may name several scripts, -DSCRIPT=<presses>[;...], each one's retraces past the last before's: they are joined
 # in their order in OUT_DIR/input.txt, as one run of the presses of each after the last's.
 #
-# Each run prints the screen's line, "preburst_screen: left <L> right <R> edges <E> over <O> in_scene <I>"
-# (adapter/preburst_port.c), which the test prints too. -DCOUNTS="<name> ..." names those of its counts that must be above 0 in each run.
+# Each run prints the screen's line, "preburst_screen: left <L> right <R> edges <E> over <O> in_scene <I> backdrops
+# <K>" (adapter/preburst_port.c), which the test prints too. -DCOUNTS="<name> ..." names those of its counts that
+# must be above 0 in each run.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
