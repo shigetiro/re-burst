@@ -1061,7 +1061,7 @@ bool host_scene(const uint8_t* file, size_t size, Bytes& out, std::string& error
     for (const sl_schema_walk_gap& gap : walked.gaps)
         gaps.push_back(RelGap{gap.host, gap.size});
     // load_scene_rel_file reads a floor's file into a buffer of its size (TScene.cpp:554-560); only the lobby's has a
-    // buffer of 0x80000 bytes (:546-553), and no lobby's scene is converted yet.
+    // buffer of 0x80000 bytes (:546-553), which every lobby's host scene fits (tests/game_scene.cpp, lobby_block_of).
     if (!write_inline(walked.data.data(), walked.data.size(), walked.slots, walked.root, table.trailer, gaps,
                       Order::host, out, error))
         return false;
