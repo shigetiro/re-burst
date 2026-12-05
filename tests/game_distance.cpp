@@ -13,8 +13,8 @@
 //
 // What the game hides beside or behind the view that may light it or cast a shadow into it (preburst_distance_near):
 // with a reach outside the view (preburst_distance_set_reach, as sonarlib's shadows and added lights give it), a probe
-// of radius 1 beside the game's 4:3 side or behind the eye within the lights' reach, or whose shadow, thrown along the
-// key light's way, falls into the view, or
+// of radius 1 beside the game's 4:3 side or behind the eye within the lights' reach, or within its shadow's throw, the
+// key light's way's length, whichever way the light falls, as its test's sphere need not bound its drawing, or
 // straddling the eye's plane at 4:3, is drawn once with the game's result kept, its draws unseen, or for their light
 // alone where only the lights reach the view, in the frame's later pass too, and one farther, or farther above or below
 // the view, is hidden; with no reach, at the game's 4:3, every one is hidden, and at 16:9 one straddling the eye's
@@ -454,16 +454,15 @@ int preburst_check_distance_near_view() {
         {200.0f, -100.0f, 1.0f, 50.0f, 0.0f, {}, false, 0}, // 98 outside
         {0.0f, 30.0f, 1.0f, 50.0f, 0.0f, {}, true, 2},      // 30 behind the eye
         {0.0f, 80.0f, 1.0f, 50.0f, 0.0f, {}, false, 0},     // 80 behind
-        // Its shadow thrown 40 radii from 30 behind the eye, into the view, and away from it; 20, short of it but
-        // within a spread of 10 radii more, and short of it with none.
+        // Its shadow thrown 40 radii from 30 behind the eye, into the view or away from it: within the throw either
+        // way; 20, short of it but within a spread of 10 radii more, and short of it with none.
         {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, -40.0f}, true, 1},
-        {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, 40.0f}, false, 0},
+        {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, 40.0f}, true, 1},
         {0.0f, 30.0f, 1.0f, 0.0f, 10.0f, {0.0f, 0.0f, -20.0f}, true, 1},
         {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, -20.0f}, false, 0},
-        // From 42 outside the right side, thrown 60 radii toward the view, it may shade it, and away from it not;
-        // thrown 20 away with the lights' 50, it may only light it.
-        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {-60.0f, 0.0f, 0.0f}, true, 1},
-        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {60.0f, 0.0f, 0.0f}, false, 0},
+        // From 42 outside the right side, thrown 60 radii away from the view: within its throw, it may shade the view;
+        // thrown 20 with the lights' 50, it may only light it.
+        {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {60.0f, 0.0f, 0.0f}, true, 1},
         {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, {20.0f, 0.0f, 0.0f}, true, 2},
         {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {0.0f, 20.0f, 0.0f}, false, 0},
         {0.0f, 0.5f, 1.0f, 50.0f, 0.0f, {}, true, 2}, // across the eye's plane at 4:3, the view the game's: for its

@@ -101,10 +101,11 @@ float factor = 1.0f;   // sl_render_get_draw_distance, read as each frame ends, 
 float widening = 1.0f; // sl_render_get_widening, read as each frame ends, for the next
 bool lit;              // the next frame's shadows or added lights reach outside the view (sl_render_get_reach and
                        // sl_render_get_shadow_throw)
-float share;  // the next frame's shadow's spread beside its way, in a caster's radii (sl_render_get_shadow_throw)
-float way[3]; // and its way in the world, in a caster's radii; 0 with shadows off
-bool shading; // the way is not 0
-bool giving;  // the added lights reach outside the view (sl_render_get_reach)
+float share;        // the next frame's shadow's spread beside its way, in a caster's radii (sl_render_get_shadow_throw)
+float way[3];       // and its way in the world, in a caster's radii; 0 with shadows off
+float throw_length; // the way's length
+bool shading;       // the way is not 0
+bool giving;        // the added lights reach outside the view (sl_render_get_reach)
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
@@ -270,6 +271,7 @@ void read_reach() {
         std::memcpy(way, test_way, sizeof way);
     }
     shading = way[0] != 0.0f || way[1] != 0.0f || way[2] != 0.0f;
+    throw_length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
     giving = light_reach(1.0f) > 0.0f;
     lit = shading || giving;
 }
@@ -514,23 +516,22 @@ int preburst_distance_lit(const void* member) { return lit && drawing(member); }
 
 namespace {
 
-// preburst_distance_nearness's answer, for a sphere that bounds the thing's drawing, or one that says where it stands
-// and how far the game takes it to reach, as an object's test does (preburst_distance_near).
-int nearness(const void* member, const float view[3], float radius) {
+// preburst_distance_nearness's answer, for a sphere that bounds the thing's drawing (`bounded`), or one that only says
+// where it stands and how far the game takes it to reach, as an object's test does (preburst_distance_near).
+int nearness(const void* member, const float view[3], float radius, bool bounded) {
     float p[4][4];
     if (!reaching() || !drawing(member) || !preburst_draw_held_projection(p))
         return 0;
     const float r = radius > 0.0f && std::isfinite(radius) ? radius : 0.0f;
-    // The sphere lights the view while it lies within its radius and the lights' reach of it, and shades it while,
-    // swept from its centre by its radius times the shadow's way in the eye's space, it lies within its radius and the
-    // shadow's spread of it somewhere along the sweep: the way is as long as the light takes to fall the sphere's
-    // diameter, so the sweep reaches as far as the shadow of a drawing that rises that high above where it stands, as
-    // an object's test's sphere, about its feet, may. A shadow falls only along the way: what lies on the light's side
-    // of the view, or past it, casts none into it.
+    // The sphere lights the view while it lies within its radius and the lights' reach of it. A sphere that bounds the
+    // drawing shades it while, swept from its centre by its radius times the shadow's way in the eye's space, it lies
+    // within its radius and the shadow's spread of it somewhere along the sweep. One that does not bound it, as a tall
+    // tree's drawing rises far above the place it stands, says nothing of where its shadow falls: it shades the view
+    // while it lies within its radius and the shadow's throw, its way's length and spread, of it on every side.
     const float lights = r + light_reach(r);
-    const float shaded = r + r * share;
+    const float shaded = bounded ? r + r * share : r + r * (throw_length + share);
     float swept[3] = {};
-    if (shading) {
+    if (shading && bounded) {
         const sl_mat34& eye = *preburst_view_current_camera();
         for (int k = 0; k < 3; ++k)
             swept[k] = r * (eye.m[k][0] * way[0] + eye.m[k][1] * way[1] + eye.m[k][2] * way[2]);
@@ -576,11 +577,11 @@ int nearness(const void* member, const float view[3], float radius) {
 } // namespace
 
 int preburst_distance_nearness(const void* member, const float view[3], float radius) {
-    return nearness(member, view, radius);
+    return nearness(member, view, radius, true);
 }
 
 int preburst_distance_near(const void* member, const float view[3], float radius) {
-    const int near = nearness(member, view, radius);
+    const int near = nearness(member, view, radius, false);
     if (near == 0)
         return 0;
     // The object the test is for: the one whose bytes hold member, or the run's.
