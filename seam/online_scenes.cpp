@@ -126,12 +126,16 @@ TAdServerListGC::TAdServerListGC(TObject* parent) : TObject(parent), message(NUL
     int32_t chosen = -1;
     count = preburst_online_servers(choices, list_max, &chosen);
     message = create_message_window_for_size((NJS_POINT2*)list_message_position, (NJS_POINT2*)list_message_size);
+    // Each message is one line added, broken by '\n' as the console's own texts are: flag 1 scrolls the window to the
+    // line added last (TWindowMessage::append_line_colored), so a second line added would hide the first.
     if (count != 0) {
-        message->append_line("Choose the server to connect to,", 1);
-        message->append_line("or add one by its address.", 1);
+        message->append_line("Choose the server to connect to,\n"
+                             "or add one by its address.",
+                             1);
     } else {
-        message->append_line("Add the server to connect to,", 1);
-        message->append_line("by its address.", 1);
+        message->append_line("Add the server to connect to,\n"
+                             "by its address.",
+                             1);
     }
     menu = create_titled_window_menu(&list_menu_position, (s32)count + 1, "SERVER", local_client_id);
     for (uint32_t i = 0; i < count; i++) {
@@ -258,8 +262,9 @@ TAdServerAddGC::~TAdServerAddGC() {
 void TAdServerAddGC::open_keyboard() {
     TWindowMessage* window =
         create_message_window_for_size((NJS_POINT2*)add_message_position, (NJS_POINT2*)add_message_size);
-    window->append_line("Enter the server's address: its host name", 1);
-    window->append_line("or IP address, and :port when it is not 9103.", 1);
+    window->append_line("Enter the server's address: its host name\n"
+                        "or IP address, and :port when it is not 9103.",
+                        1);
     prompt_window = window;
     callback_window =
         TAdEnterSerialAccessGC::create_callback(&add_callback_position, &add_callback_size, render_address);
