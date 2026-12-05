@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 746407eb10164cf0a2d7144e218cbedca05f9f8a
+    GIT_TAG a93c96b9746e1d7e638a150aad8bbf173c804d5f
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
