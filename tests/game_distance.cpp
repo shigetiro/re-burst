@@ -14,8 +14,9 @@
 // What the game hides beside or behind the view that may light it or cast a shadow into it (preburst_distance_near):
 // with a reach outside the view (preburst_distance_set_reach, as sonarlib's shadows and added lights give it), a probe
 // of radius 1 beside the game's 4:3 side or behind the eye within the reach is drawn once with the game's result kept,
-// its draws unseen, in the frame's later pass too, and one farther is hidden; with no reach, at the game's 4:3, every
-// one is hidden, and at 16:9 one straddling the eye's plane is drawn, seen (preburst_distance_near_view).
+// its draws unseen, in the frame's later pass too, and one farther, or farther above or below the view, is hidden;
+// with no reach, at the game's 4:3, every one is hidden, and at 16:9 one straddling the eye's plane is drawn, seen
+// (preburst_distance_near_view).
 //
 // The values a drawing run writes to the models (seam/models.cpp, preburst_models_keep): three probes write a model
 // they share as the game's renders do, through the seam calls the port's overrides of scroll_ginja_mesh_uvs and
@@ -71,9 +72,9 @@ Vec point;   // the point is_point_on_screen is asked for, outside every block
 // material colour for the next draw, as the game's draws do, which the seam puts back as well.
 struct Probe : TObjBase {
     Test test;
-    Probe(Test t, float x, float z) : TObjBase(nullptr), test(t) {
+    Probe(Test t, float x, float z, float y) : TObjBase(nullptr), test(t) {
         position.x = x;
-        position.y = 0.0f;
+        position.y = y;
         position.z = z;
         point = position;
     }
@@ -143,8 +144,8 @@ struct Result {
 };
 
 // A frame of the probe drawn at x, z by `test` with the display's widening, as the game's walk draws it.
-Result frame(Test test, float x, float widening, float z = -100.0f) {
-    Probe* probe = ::new (static_cast<void*>(block)) Probe(test, x, z);
+Result frame(Test test, float x, float widening, float z = -100.0f, float y = 0.0f) {
+    Probe* probe = ::new (static_cast<void*>(block)) Probe(test, x, z, y);
     preburst_distance_block(block, sizeof block);
 
     // The game's own render, at its 4:3, outside the seam: the bytes and rand's state the game keeps.
@@ -161,7 +162,7 @@ Result frame(Test test, float x, float widening, float z = -100.0f) {
     model_material_color = color_before;
 
     // The walk's render through the seam, at the widening asked.
-    probe = ::new (static_cast<void*>(block)) Probe(test, x, z);
+    probe = ::new (static_cast<void*>(block)) Probe(test, x, z, y);
     drawn = 0;
     unseen = 0;
     renders = 0;
@@ -435,8 +436,9 @@ int preburst_check_distance_near_view() {
         float widening; // the display's
         float lights;   // the reach's light part, and its shadow part in radii
         float share;
-        bool kept;   // whether the drawing keeps it
-        bool unseen; // and only for the reach, its draws unseen
+        bool kept;      // whether the drawing keeps it
+        bool unseen;    // and only for the reach, its draws unseen
+        float y = 0.0f; // above the view's centre: 0.87 y - 0.5 * 100 outside its top's plane
     };
     static const Place places[] = {
         {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true, true},   // 42 outside the right side: within the lights' 50 and 1
@@ -451,11 +453,14 @@ int preburst_check_distance_near_view() {
         {0.0f, 0.5f, 1.0f, 0.0f, 0.0f, false, false},
         {0.0f, 0.5f, wide, 0.0f, 0.0f, true, false}, // at 16:9 the sphere across the eye's plane
         {0.0f, 2.0f, wide, 0.0f, 0.0f, false, false},
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, true, true, 100.0f},    // and 37 above the top: within the lights' 50
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, false, false, 160.0f},  // 89 above
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, false, false, -160.0f}, // and below
     };
     for (Test test : {Test::visibility, Test::detail, Test::point}) {
         for (const Place& at : places) {
             preburst_distance_set_reach(at.lights, at.share);
-            const Result r = frame(test, at.x, at.widening, at.z);
+            const Result r = frame(test, at.x, at.widening, at.z, at.y);
             CHECK(r.same);
             CHECK(r.kept == 0);
             CHECK(r.drawn == (at.kept ? 1 : 0));

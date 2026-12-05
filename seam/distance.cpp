@@ -421,15 +421,18 @@ int preburst_distance_nearness(const void* member, const float view[3], float ra
         return 0;
     const float r = radius > 0.0f && std::isfinite(radius) ? radius : 0.0f;
     const float within = r + reach_of(r);
-    // The planes of the display's sides, |clip x| <= widening * clip w, and of the eye, clip w >= 0, in the eye's
-    // space, each by its distance outside: the sphere is near while it lies within `within` of each, and may show
-    // while it lies within its radius of each.
+    // The planes of the display's sides, |clip x| <= widening * clip w, of its top and bottom, |clip y| <= clip w,
+    // and of the eye, clip w >= 0, in the eye's space, each by its distance outside: the sphere is near while it lies
+    // within `within` of each, and may show while it lies within its radius of each.
     const float wide = std::max(widening, 1.0f);
     bool shows = true;
-    for (int side = 0; side < 3; ++side) {
+    for (int side = 0; side < 5; ++side) {
+        const int axis = side < 2 ? 0 : 1;
+        const float sign = side % 2 == 0 ? 1.0f : -1.0f;
+        const float edge = side < 2 ? wide : side < 4 ? 1.0f : 0.0f;
         float plane[4];
         for (int k = 0; k < 4; ++k)
-            plane[k] = side == 0 ? p[0][k] - wide * p[3][k] : side == 1 ? -p[0][k] - wide * p[3][k] : -p[3][k];
+            plane[k] = side < 4 ? sign * p[axis][k] - edge * p[3][k] : -p[3][k];
         const float length = std::sqrt(plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]);
         const float outside = plane[0] * view[0] + plane[1] * view[1] + plane[2] * view[2] + plane[3];
         if (!(length > 0.0f) || !(outside <= within * length))
