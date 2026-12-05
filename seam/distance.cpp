@@ -101,10 +101,10 @@ float factor = 1.0f;   // sl_render_get_draw_distance, read as each frame ends, 
 float widening = 1.0f; // sl_render_get_widening, read as each frame ends, for the next
 bool lit;              // the next frame's shadows or added lights reach outside the view (sl_render_get_reach and
                        // sl_render_get_shadow_throw)
-float share;        // the next frame's shadow's spread beside its way, in a caster's radii (sl_render_get_shadow_throw)
-float way[3];       // and its way in the world, in a caster's radii; 0 with shadows off
-bool shading;       // the way is not 0
-bool giving;        // the added lights reach outside the view (sl_render_get_reach)
+float share;  // the next frame's shadow's spread beside its way, in a caster's radii (sl_render_get_shadow_throw)
+float way[3]; // and its way in the world, in a caster's radii; 0 with shadows off
+bool shading; // the way is not 0
+bool giving;  // the added lights reach outside the view (sl_render_get_reach)
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
