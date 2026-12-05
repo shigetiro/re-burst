@@ -16,7 +16,9 @@
 # threshold, -DTHRESHOLD, is 8 by default: core maps the game's columns onto a wider frame in floats, which moves an
 # edge's coverage by a few levels, so the middle is not the same byte for byte. -DSHARE=<fraction>, 0 by default, is
 # the share of a scene's middle that may differ by more than the threshold (sl-capture compare --share). At a THRESHOLD
-# of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the run's --set overrides.
+# of 0 each picture must be REFERENCE's byte for byte. -DSETTINGS=<key>=<value>[;...] are the run's --set overrides;
+# with sonar.video.widescreen=false among them the display shows the console's frame alone and each picture is 640
+# wide, whatever the display's width.
 # -DREGIONS=<name>,<x>,<y>,<w>,<h>,<anchor>[;...], rectangles of the game's picture each anchored left, center or right
 # as the game's draws there are, compares only those, each at its anchor's place in the wider frame (sl-capture compare
 # --region), not the middle and the sides. A THRESHOLD of "changed", for a setting that changes the picture, runs
@@ -100,6 +102,10 @@ if(NOT "${DISPLAY}" STREQUAL "")
     foreach(setting IN LISTS SETTINGS)
         list(APPEND display --set "${setting}")
     endforeach()
+    # With widescreen off the display shows the console's frame alone, its sides bars, and the pictures are 640 wide.
+    if("sonar.video.widescreen=false" IN_LIST SETTINGS)
+        set(width 640)
+    endif()
     if("${THRESHOLD}" STREQUAL "")
         set(THRESHOLD 8)
     endif()

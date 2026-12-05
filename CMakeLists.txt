@@ -409,6 +409,8 @@ set_tests_properties(preburst_load_wide PROPERTIES SKIP_REGULAR_EXPRESSION "preb
 # clear's or a rule's that reaches the display's edge, but in the scenes their lists give sides=any. In the game mode's
 # scene, the rules under the headers, at rows 32 on the right and 43 on the left, are their colors to the display's
 # edges; in the class select's, the wall's right strip at row 240 is within 8 of its color to the display's right edge.
+# With widescreen off the same displays show the console's frame alone, each scene the 4:3 run's byte for byte: the
+# backdrops' fills and the rules' reach to the display's sides turn off with it.
 # The menus' scenes may each have up to 3 of the middle's 307,200 pixels past the threshold (a share of 0.00001): the
 # maker's preview is 3D, drawn in the scene's view, which the wider display widens (Hor+), so its projection is not the
 # 4:3 run's, and its floats can put a pixel's center on the other side of a triangle's edge, a pixel the 4:3 run leaves
@@ -426,6 +428,8 @@ if(TARGET sl-capture)
     set(preburst_menus_edge_rows "game_mode,32,right game_mode,43,left class_select,240,right")
     foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-;-;0"
                           "menus;21x9;1120;menus_input.txt;3200;8;-;${preburst_menus_edge_rows};0.00001"
+                          "goldens;ws_off;854;boot_input.txt;2100;0;sonar.video.widescreen=false;-;0"
+                          "menus;ws_off;1120;menus_input.txt;3200;0;sonar.video.widescreen=false;-;0"
                           "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150;-;0"
                           "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true;-;0")
         list(GET wide 0 run)
