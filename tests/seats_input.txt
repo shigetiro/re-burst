@@ -1,0 +1,17 @@
+# Seats by press (sonar/dev/input_script.h): two gamepads added at retrace 0, neither with a port until it presses
+# Start. The second presses first, at retrace 20, and is player 1; the first then presses, at retrace 40, and is player
+# 2. Player 1 then answers the trial agreement and the time set's first message with boot_input.txt's presses, which
+# reach the title as preburst_boot's do (tests/seats_test.cmake).
+seats press
+0 0 add gamepad
+0 1 add gamepad
+20 1 press start
+30 1 release start
+40 0 press start
+50 0 release start
+1200 1 press dpad-up
+1210 1 release dpad-up
+1240 1 press south
+1250 1 release south
+1320 1 press south
+1330 1 release south
