@@ -58,6 +58,13 @@ struct Logged {
     size_t at;
 };
 
+// An object preburst_distance_near kept for the reach alone, and the mark its draws take (sl_frame_unseen 1, or
+// sl_frame_unseen_light's 2).
+struct Unseen {
+    const void* object;
+    int mark;
+};
+
 // The seam's containers, made on the host's heap and never destroyed. Every drawn object of a run looks up `blocks` and
 // logs its block, so `blocks` is hashed and the log is reserved as it is made: a run takes the host's heap only when
 // the log must grow.
@@ -70,7 +77,9 @@ struct Containers {
     std::vector<unsigned char> drawn;                // the run's blocks' bytes as it left them, while its trial runs
     std::vector<std::pair<uintptr_t, size_t>> order; // hash_pools's blocks in address order
     std::vector<uint64_t> words;                     // and a block's words
-    std::vector<const void*> unseen;                 // the objects preburst_distance_near kept by the reach alone
+    std::vector<Unseen> unseen;                      // the objects preburst_distance_near kept by the reach alone
+    std::unordered_map<const void*, bool> dark;      // the things kept for their light that gave none when last tried
+    std::vector<std::pair<const void*, bool>> tried; // this frame's tries of them, and whether one gave light
 };
 
 Containers& made() {
@@ -81,23 +90,36 @@ Containers& made() {
         made->saved.reserve(64 * 1024);
         made->blocks.reserve(4096);
         made->unseen.reserve(64);
+        made->dark.reserve(4096);
+        made->tried.reserve(1024);
         return made;
     }();
     return *containers;
 }
 
-float factor = 1.0f;    // sl_render_get_draw_distance, read as each frame ends, for the next
-float widening = 1.0f;  // sl_render_get_widening, read as each frame ends, for the next
-bool lit;               // the next frame's shadows or added lights reach outside the view (sl_render_get_reach)
+float factor = 1.0f;   // sl_render_get_draw_distance, read as each frame ends, for the next
+float widening = 1.0f; // sl_render_get_widening, read as each frame ends, for the next
+bool lit;              // the next frame's shadows or added lights reach outside the view (sl_render_get_reach and
+                       // sl_render_get_shadow_throw)
+float share;        // the next frame's shadow's spread beside its way, in a caster's radii (sl_render_get_shadow_throw)
+float way[3];       // and its way in the world, in a caster's radii; 0 with shadows off
+float throw_length; // the way's length
+bool shading;       // the way is not 0
+bool giving;        // the added lights reach outside the view (sl_render_get_reach)
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
 bool broken;            // the open drawing run took or freed a pool block
 bool broken_told;
 unsigned long saved_rand; // rand's state as the open drawing run began
-bool marked;              // the draws are recorded unseen (sl_frame_unseen) from now on
-// preburst_distance_set_reach's, for the tests; lights below 0: sonarlib's (sl_render_get_reach).
-float test_lights = -1.0f, test_share = 0.0f;
+int marked;               // the draws' mark from now on: 0 seen, 1 unseen (sl_frame_unseen), 2 unseen for their light
+                          // alone (sl_frame_unseen_light)
+uint32_t frames;          // frames ended, which spread the tries of what gave no light
+uint32_t light_count;     // the open frame's draws recorded for their light alone, as of the last change of mark to
+                          // or from 2: all of them while the mark is not 2
+// preburst_distance_set_reach's, for the tests; lights below 0: sonarlib's (sl_render_get_reach and
+// sl_render_get_shadow_throw).
+float test_lights = -1.0f, test_share = 0.0f, test_way[3];
 std::vector<Logged>& logged = made().logged;
 std::vector<unsigned char>& saved = made().saved;
 std::unordered_map<const void*, size_t>& blocks = made().blocks;
@@ -106,7 +128,11 @@ std::vector<unsigned char>& copy_bytes = made().copy_bytes;
 std::vector<unsigned char>& drawn = made().drawn;
 // This frame's objects preburst_distance_near kept for the reach alone: each of their drawing runs, in every pass of
 // the frame, records its draws unseen.
-std::vector<const void*>& unseen = made().unseen;
+std::vector<Unseen>& unseen = made().unseen;
+std::unordered_map<const void*, bool>& dark = made().dark;
+std::vector<std::pair<const void*, bool>>& tried = made().tried;
+// A thing kept for its light alone that gave none is tried again once every retry frames, each at its own frame.
+constexpr uint32_t retry = 64;
 
 // The logged block that holds `at`, or NULL.
 const Logged* logged_holding(const void* at) {
@@ -232,27 +258,78 @@ void hash_pools(void*, sl_state_hasher* hasher) {
     }
 }
 
-// How far outside the view a thing of `radius` may still light it or cast a shadow into it (sl_render_get_reach).
-float reach_of(float radius) {
-    return test_lights < 0.0f ? sl_render_get_reach(radius) : std::max(test_lights, radius * test_share);
+// How far outside the view the light a thing of `radius` gives may still light it (sl_render_get_reach).
+float light_reach(float radius) { return test_lights < 0.0f ? sl_render_get_reach(radius) : test_lights; }
+
+// Reads the next frame's reach: where a shadow falls (sl_render_get_shadow_throw), and whether shadows or lights reach
+// outside the view.
+void read_reach() {
+    if (test_lights < 0.0f) {
+        share = sl_render_get_shadow_throw(way);
+    } else {
+        share = test_share;
+        std::memcpy(way, test_way, sizeof way);
+    }
+    shading = way[0] != 0.0f || way[1] != 0.0f || way[2] != 0.0f;
+    throw_length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+    giving = light_reach(1.0f) > 0.0f;
+    lit = shading || giving;
 }
 
 // Whether the hooks keep for the drawing what lies near the view (preburst_distance_near): beside the game's 4:3, or
 // within the shadows' and the added lights' reach of the view.
 bool reaching() { return widening > 1.0f || lit; }
 
-// Records the draws from now on unseen or not (sl_frame_unseen) in the open frame, if any, where it changes; each
-// frame starts seen.
-void mark(bool to) {
+// Gives the draws from now on the mark `to` in the open frame, if any, where it changes: 0 seen, 1 unseen
+// (sl_frame_unseen), 2 unseen for their light alone (sl_frame_unseen_light), the two sharing one mark. Each frame
+// starts seen.
+void mark(int to) {
     if (to == marked)
         return;
+    const int from = marked;
     marked = to;
-    if (sl_frame* const frame = preburst_frame_open(); frame != nullptr)
-        sl_frame_unseen(frame, to ? 1 : 0);
+    if (sl_frame* const frame = preburst_frame_open(); frame != nullptr) {
+        if (to == 2) {
+            light_count = sl_frame_unseen_light(frame, 1);
+        } else if (from == 2) {
+            light_count = sl_frame_unseen_light(frame, 0);
+            if (to == 1)
+                sl_frame_unseen(frame, 1);
+        } else {
+            sl_frame_unseen(frame, to);
+        }
+    }
 }
 
-bool listed_unseen(const void* object) {
-    return !unseen.empty() && std::find(unseen.begin(), unseen.end(), object) != unseen.end();
+// The open frame's draws recorded for their light alone so far (sl_frame_unseen_light), its mark kept: asked of the
+// frame only under the mark 2, as no other mark adds to them.
+uint32_t light_draws() {
+    if (marked != 2)
+        return light_count;
+    sl_frame* const frame = preburst_frame_open();
+    return frame != nullptr ? sl_frame_unseen_light(frame, 1) : light_count;
+}
+
+// The mark this frame's object kept for the reach alone takes, or 0.
+int listed_mark(const void* object) {
+    for (const Unseen& entry : unseen) {
+        if (entry.object == object)
+            return entry.mark;
+    }
+    return 0;
+}
+
+// Notes that a thing kept for its light alone was drawn this frame, and whether it gave light; preburst_distance_frame
+// learns from the frame's tries.
+void note_tried(const void* key, bool gave) {
+    for (auto& entry : tried) {
+        if (entry.first == key) {
+            entry.second = entry.second || gave;
+            return;
+        }
+    }
+    const HostScope scope;
+    tried.emplace_back(key, gave);
 }
 
 } // namespace
@@ -263,11 +340,25 @@ void preburst_distance_frame(void) {
     widening = sl_render_get_widening();
     // The reach changes only as a frame begins, so all of a frame's hooks answer alike; one read here may be a frame
     // late, which only keeps a frame's objects drawn once more or once less.
-    lit = reach_of(1.0f) > 0.0f;
+    read_reach();
     copies.clear();
     copy_bytes.clear();
     unseen.clear();
-    marked = false;
+    marked = 0;
+    light_count = 0;
+    // What the frame drew for its light alone: a thing that gave none in any of its passes is left out until its next
+    // try, and one that gave some is tried again in each frame it is kept.
+    if (!tried.empty()) {
+        const HostScope scope;
+        for (const auto& entry : tried) {
+            if (entry.second)
+                dark.erase(entry.first);
+            else
+                dark[entry.first] = true;
+        }
+        tried.clear();
+    }
+    ++frames;
 }
 
 void preburst_distance_block(const void* block, uintptr_t size) {
@@ -280,6 +371,8 @@ void preburst_distance_block(const void* block, uintptr_t size) {
         blocks[block] = static_cast<size_t>(size);
     else
         blocks.erase(block);
+    if (!dark.empty())
+        dark.erase(block);
 }
 
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*)) {
@@ -319,9 +412,11 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     // An object kept for the reach alone earlier in the frame draws unseen in its later passes too. A run gives back
     // the mark it found, a call inside a call the outer one's and the top one the frame's, once its trial and the
     // game's run, which ask the tests again, are done: what the run marked does not reach the draws after it.
-    const bool outer = marked;
-    if (listed_unseen(block))
-        mark(true);
+    const int outer = marked;
+    if (const int listed = listed_mark(block); listed != 0)
+        mark(listed);
+    // An object kept for its light alone, in this run or before it, is noted with whether its run gave light.
+    const uint32_t lights_before = giving ? light_draws() : 0;
     // A block the drawing changed earlier in the frame is drawn from the drawing's bytes (a frame has none until its
     // first difference).
     const bool copied = from_copy(block, size);
@@ -329,6 +424,8 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     diverged = diverged || copied;
     if (run)
         fn(object);
+    if (giving && run && marked == 2 && listed_mark(block) == 2 && preburst_frame_open() != nullptr)
+        note_tried(block, light_draws() > lights_before);
     if (!top) {
         mark(outer);
         return;
@@ -417,17 +514,36 @@ int preburst_distance_reaches(const void* member) { return reaching() && drawing
 
 int preburst_distance_lit(const void* member) { return lit && drawing(member); }
 
-int preburst_distance_nearness(const void* member, const float view[3], float radius) {
+namespace {
+
+// preburst_distance_nearness's answer, for a sphere that bounds the thing's drawing (`bounded`), or one that only says
+// where it stands and how far the game takes it to reach, as an object's test does (preburst_distance_near).
+int nearness(const void* member, const float view[3], float radius, bool bounded) {
     float p[4][4];
     if (!reaching() || !drawing(member) || !preburst_draw_held_projection(p))
         return 0;
     const float r = radius > 0.0f && std::isfinite(radius) ? radius : 0.0f;
-    const float within = r + reach_of(r);
+    // The sphere lights the view while it lies within its radius and the lights' reach of it. A sphere that bounds the
+    // drawing shades it while, swept from its centre by its radius times the shadow's way in the eye's space, it lies
+    // within its radius and the shadow's spread of it somewhere along the sweep. One that does not bound it, as a tall
+    // tree's drawing rises far above the place it stands, says nothing of where its shadow falls: it shades the view
+    // while it lies within its radius and the farther of the lights' reach and the shadow's throw, its way's length and
+    // spread, of it on every side.
+    const float lights = r + light_reach(r);
+    const float shaded = bounded ? r + r * share : r + std::max(lights - r, r * (throw_length + share));
+    float swept[3] = {};
+    if (shading && bounded) {
+        const sl_mat34& eye = *preburst_view_current_camera();
+        for (int k = 0; k < 3; ++k)
+            swept[k] = r * (eye.m[k][0] * way[0] + eye.m[k][1] * way[1] + eye.m[k][2] * way[2]);
+    }
     // The planes of the display's sides, |clip x| <= widening * clip w, of its top and bottom, |clip y| <= clip w,
-    // and of the eye, clip w >= 0, in the eye's space, each by its distance outside: the sphere is near while it lies
-    // within `within` of each, and may show while it lies within its radius of each.
+    // and of the eye, clip w >= 0, in the eye's space, each by its distance outside: the sphere is near while it lights
+    // or shades the view by each, and may show while it lies within its radius of each. Along the sweep, the share of
+    // it within reach of every plane so far is [from, to].
     const float wide = std::max(widening, 1.0f);
-    bool shows = true;
+    bool shows = true, lighting = lights > r;
+    float from = 0.0f, to = shading ? 1.0f : -1.0f;
     for (int side = 0; side < 5; ++side) {
         const int axis = side < 2 ? 0 : 1;
         const float sign = side % 2 == 0 ? 1.0f : -1.0f;
@@ -437,44 +553,96 @@ int preburst_distance_nearness(const void* member, const float view[3], float ra
             plane[k] = side < 4 ? sign * p[axis][k] - edge * p[3][k] : -p[3][k];
         const float length = std::sqrt(plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]);
         const float outside = plane[0] * view[0] + plane[1] * view[1] + plane[2] * view[2] + plane[3];
-        if (!(length > 0.0f) || !(outside <= within * length))
+        if (!(length > 0.0f))
             return 0;
         shows = shows && outside <= r * length;
+        lighting = lighting && outside <= lights * length;
+        const float along = plane[0] * swept[0] + plane[1] * swept[1] + plane[2] * swept[2];
+        const float room = shaded * length - outside;
+        if (along > 0.0f)
+            to = std::min(to, room / along);
+        else if (along < 0.0f)
+            from = std::max(from, room / along);
+        else if (!(room >= 0.0f))
+            to = -1.0f;
+        if (!shows && !lighting && !(from <= to))
+            return 0;
     }
-    return shows ? 1 : 2;
+    const bool shades = from <= to;
+    // What may show is drawn in the view only on the wider display, whose setting shows what the game hides at its
+    // sides; at the game's 4:3 it is kept for the reach alone, as the view stays the game's, and what only lights the
+    // view for its light alone.
+    return shows && widening > 1.0f ? 1 : shades || !lighting ? 2 : 3;
+}
+
+} // namespace
+
+int preburst_distance_nearness(const void* member, const float view[3], float radius) {
+    return nearness(member, view, radius, true);
 }
 
 int preburst_distance_near(const void* member, const float view[3], float radius) {
-    const int near = preburst_distance_nearness(member, view, radius);
+    const int near = nearness(member, view, radius, false);
     if (near == 0)
         return 0;
     // The object the test is for: the one whose bytes hold member, or the run's.
     const Logged* const held = member != nullptr ? logged_holding(member) : nullptr;
     const void* const object = held != nullptr ? held->block : logged.front().block;
-    const auto at = std::find(unseen.begin(), unseen.end(), object);
-    if (near == 2 && at == unseen.end()) {
+    if (near == 3 && preburst_distance_dark(object))
+        return 0;
+    const int to = near - 1;
+    const auto at =
+        std::find_if(unseen.begin(), unseen.end(), [object](const Unseen& entry) { return entry.object == object; });
+    if (to != 0 && at == unseen.end()) {
         const HostScope scope;
-        unseen.push_back(object);
-    } else if (near == 1 && at != unseen.end()) {
+        unseen.push_back({object, to});
+    } else if (to != 0) {
+        at->mark = to;
+    } else if (at != unseen.end()) {
         unseen.erase(at);
     }
-    mark(near == 2);
+    mark(to);
     return near;
 }
 
-void preburst_distance_unseen(int unseen_from_now) { mark(unseen_from_now != 0); }
+void preburst_distance_unseen(int unseen_from_now) { mark(unseen_from_now == 2 ? 2 : unseen_from_now != 0 ? 1 : 0); }
+
+uint32_t preburst_distance_light_draws(void) { return light_draws(); }
+
+int preburst_distance_dark(const void* key) {
+    if (dark.empty())
+        return 0;
+    if (dark.find(key) == dark.end())
+        return 0;
+    // Each thing is tried again at its own frame of every retry: a lamp the game lights later, or an address the game
+    // reused, waits for its try at most that long.
+    const auto phase = static_cast<uint32_t>((reinterpret_cast<uintptr_t>(key) >> 2) * 2654435761u) >> 26;
+    return (frames + phase) % retry != 0 ? 1 : 0;
+}
+
+void preburst_distance_tried(const void* key, int gave) {
+    if (preburst_frame_open() != nullptr)
+        note_tried(key, gave != 0);
+}
+
+void preburst_distance_forget_dark(void) {
+    dark.clear();
+    tried.clear();
+}
 
 void preburst_distance_set_widening(float value) { widening = value; }
 
-void preburst_distance_set_reach(float lights, float share) {
+void preburst_distance_set_reach(float lights, float spread, const float* toward) {
     test_lights = lights;
-    test_share = share;
-    lit = reach_of(1.0f) > 0.0f;
+    test_share = spread;
+    for (int k = 0; k < 3; ++k)
+        test_way[k] = toward != nullptr ? toward[k] : 0.0f;
+    read_reach();
 }
 
 int preburst_distance_muted(void) { return muted > 0; }
 
-int preburst_distance_marked(void) { return marked ? 1 : 0; }
+int preburst_distance_marked(void) { return marked; }
 
 void preburst_distance_drawn(const void* object, const void* member, void* out, uintptr_t size) {
     const auto copy = copies.empty() ? copies.end() : copies.find(object);

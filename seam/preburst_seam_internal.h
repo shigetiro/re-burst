@@ -241,11 +241,12 @@ void preburst_chunk_release(void);
 // tests, whose null sink widens nothing. The game's thread.
 void preburst_distance_set_widening(float widening);
 // The reach outside the view the draw distance's hooks keep by (seam/distance.cpp, preburst_distance_near): from now
-// on, the larger of `lights` and a thing's radius times `share`, in place of sonarlib's sl_render_get_reach; a
-// `lights` below 0 gives sonarlib's back. For the tests, whose null sink reaches nothing. The game's thread.
-void preburst_distance_set_reach(float lights, float share);
-// Whether the draw distance's seam records the draws from now on unseen (preburst_distance_near,
-// preburst_distance_unseen), with a frame open or not: for the tests. The game's thread.
+// on, the lights' reach `lights` and a shadow's spread `share` and way `way` (in the world, in a caster's radii; NULL
+// for none), in place of sonarlib's sl_render_get_reach and sl_render_get_shadow_throw; a `lights` below 0 gives
+// sonarlib's back. For the tests, whose null sink reaches nothing. The game's thread.
+void preburst_distance_set_reach(float lights, float share, const float* way);
+// The mark the draw distance's seam gives the draws from now on (preburst_distance_near, preburst_distance_unseen): 0
+// seen, 1 unseen, 2 for their light alone, with a frame open or not: for the tests. The game's thread.
 int preburst_distance_marked(void);
 
 // The lights and the fog of a draw on the kits (seam/lights.c, step 17f). Each light of `mask`, bit n for light slot
