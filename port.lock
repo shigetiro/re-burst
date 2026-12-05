@@ -4039,6 +4039,19 @@
       "unit": "psov3/DebugFont"
     },
     {
+      "address": ".text:0x8001C5C4",
+      "begin": 1806,
+      "blob": "696cb9bf75ec331f8271dc88877e7793c8b7d7a2",
+      "end": 1976,
+      "file": "override/render_logo_with_default.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TitleBackground.cpp",
+      "symbol": "render_logo_with_default__FP11NJS_TEXLISTiif",
+      "text_sha256": "9e2a67c32766736369765f4e671c5f1674e90b2c232eddb4a2308fb2eec80413",
+      "unit": "psov3/pso/ui/frontend/TitleBackground"
+    },
+    {
       "address": ".text:0x801E2E34",
       "begin": 1537,
       "blob": "820f0dd9567ad4a035c2589be196bdf5991c5120",

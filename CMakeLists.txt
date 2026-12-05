@@ -394,14 +394,15 @@ set_tests_properties(preburst_pioneer2 PROPERTIES SKIP_REGULAR_EXPRESSION "prebu
                                                   FIXTURES_SETUP preburst_pioneer2_4x3)
 # The loads at 21:9 (1120): tests/city_input.txt's presses through the boot's loads and the floor's load into Pioneer 2,
 # tests/load.scenes's pictures written and not compared, since the particles' frames move with the host's load times.
-# The run's screen line counts the draws anchored right, the boot's loads' compass, and those drawn over the scene, the
-# title's sparkles and the floor's load's warp.
+# The run's screen line counts the draws anchored right, the boot's loads' compass, those drawn over the scene, the
+# title's sparkles and the floor's load's warp, and the backdrops', the logos' plates, the title's art and the grid's
+# tunnel behind the boot's screens.
 add_test(NAME preburst_load_wide
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_load_wide "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
                  -DTICKS=3700 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/load.scenes"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/load_wide" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
-                 -DDISPLAY=1120x480 "-DCOUNTS=right over" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+                 -DDISPLAY=1120x480 "-DCOUNTS=right over backdrops" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_load_wide PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_load_wide: skipped, " TIMEOUT 1800)
 # The same scenes once on a wider display, 480 high: the title's at 16:9 (854), the menus' at 21:9 (1120), each the
 # runs above in its middle within sl-capture compare's threshold of 8, each row of the columns beside it one color, the
