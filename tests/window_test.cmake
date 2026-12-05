@@ -22,10 +22,20 @@
 # the line of the saves, and the recording's replay, --headless --replay, must exit 0 with the same line: a window's
 # run, its calendar the host's and its saves the player's, runs again with no window.
 #
+# The remembered window: a recorded window that is not virtual, so it remembers (SL_WINDOW_REMEMBER), on the offscreen
+# driver, with its own user directory and no settings file. The first run's device script changes a setting of each
+# kind the overlay shows, video, overlay and sound, and the port's own, which applies at a tick, resizes the window to
+# 1000x700 as a player's drag does, and closes it: the run must exit 0 before --ticks's limit, and the file must then
+# hold each value and the window's size. The window first opened at 1280x960, centered on the driver's 1024x768
+# display, so its place is partly off it. The second run's script only closes the window: it must exit 0, its log must
+# say the window opened as remembered at 1000 x 700, and the file must be as the first run left it but for the place,
+# moved as little as keeps the window whole on its display, to 0, 0. A third run the same must leave the file byte for
+# byte as the second did, as a run that changes nothing writes nothing.
+#
 # Bad assignments: with no settings file, --set sonar.audio.volum=30, a key nothing registers, and --set
 # sonar.audio.volume=500, a value its setting refuses, must each exit 2 with stderr naming the assignment, before the
 # game starts. Bad options: --headless with --virtual, with --user-dir and with --set, --headless without --ticks,
-# --input-script in a window, and --record with --replay, must each exit 2 with the usage.
+# --input-script in a window that is not recorded, and --record with --replay, must each exit 2 with the usage.
 #
 # It prints every line it checks. When PACKAGE names no file or there is no lavapipe it prints the line the test's
 # SKIP_REGULAR_EXPRESSION matches and returns.
@@ -146,6 +156,67 @@ message("its replay: exit ${result}:\n${line}\n${replayed_saves}")
 if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT replayed_saves STREQUAL recorded_saves)
     message(FATAL_ERROR "preburst_window: the replay of the recorded window did not exit 0 with its saves' line:\n"
                         "${output}${errors}")
+endif()
+
+# The remembered window.
+set(remembered "${OUT_DIR}/remembered")
+set(remembered_settings "${remembered}/config/settings.toml")
+file(REMOVE_RECURSE "${remembered}")
+string(CONCAT changes "# preburst_window's remembered window: what a player changes, then the window closed.\n"
+       "30 set sonar.video.sharpness=60\n30 set sonar.ui.toasts=false\n30 set sonar.audio.volume=40\n"
+       "30 set port.skip_logos=false\n60 size 1000 700\n120 close\n")
+file(WRITE "${OUT_DIR}/remembered_input.txt" "${changes}")
+file(WRITE "${OUT_DIR}/closed_input.txt" "120 close\n")
+run_port(--ticks 900 --user-dir "${remembered}" --set sonar.video.render_scale=1 --record
+         "${OUT_DIR}/remembered.rec" --input-script "${OUT_DIR}/remembered_input.txt")
+set(kept "")
+if(EXISTS "${remembered_settings}")
+    file(READ "${remembered_settings}" kept)
+endif()
+message("remembered window, changed: exit ${result}, ${seconds} s:\n${line}\n${kept}")
+if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR ticks STREQUAL "" OR NOT ticks LESS 900)
+    message(FATAL_ERROR "preburst_window: the changing run did not exit 0 with one line at its script's close:\n"
+                        "${output}${errors}")
+endif()
+foreach(held IN ITEMS "\\[sonar.video\\]\n([^[]*\n)?sharpness = 60\n" "\\[sonar.ui\\]\n([^[]*\n)?toasts = false\n"
+                      "\\[sonar.audio\\]\n([^[]*\n)?volume = 40\n" "\\[port\\]\n([^[]*\n)?skip_logos = false\n"
+                      "\\[sonar.window\\]\n([^[]*\n)?height = 700\n" "\\[sonar.window\\]\n([^[]*\n)?width = 1000\n")
+    if(NOT kept MATCHES "${held}")
+        message(FATAL_ERROR "preburst_window: the settings file does not hold ${held}:\n${kept}${errors}")
+    endif()
+endforeach()
+# Reopens the remembered window, whose script only closes it, and reads the run's log line of where it opened into
+# `opened` and the settings file into `reopened`.
+macro(reopen_remembered)
+    file(GLOB logs "${remembered}/logs/log-*.log")
+    run_port(--ticks 900 --user-dir "${remembered}" --set sonar.video.render_scale=1 --record
+             "${OUT_DIR}/remembered.rec" --input-script "${OUT_DIR}/closed_input.txt")
+    file(GLOB new_logs "${remembered}/logs/log-*.log")
+    list(REMOVE_ITEM new_logs ${logs})
+    set(opened "")
+    if(new_logs MATCHES "^[^;]+$")
+        file(READ "${new_logs}" log_text)
+        string(REGEX MATCH "a remembering window opens [^\n]*" opened "${log_text}")
+    endif()
+    file(READ "${remembered_settings}" reopened)
+endmacro()
+string(REGEX REPLACE "\nx = -?[0-9]+\ny = -?[0-9]+\n" "\nx = 0\ny = 0\n" moved "${kept}")
+reopen_remembered()
+message("remembered window, reopened: exit ${result}, ${seconds} s:\n${line}\n${opened}\n${reopened}")
+if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT opened MATCHES "^a remembering window opens as remembered, 1000 x 700"
+   OR NOT reopened STREQUAL moved)
+    message(FATAL_ERROR "preburst_window: the second run did not exit 0 in the remembered window, 1000 x 700, and "
+                        "leave the settings as they were with the window whole on its display:\n${output}${errors}")
+endif()
+file(SHA256 "${remembered_settings}" before)
+reopen_remembered()
+file(SHA256 "${remembered_settings}" after)
+message("remembered window, reopened again: exit ${result}, ${seconds} s:\n${line}\n${opened}\n"
+        "${remembered_settings} sha256 ${before} before, ${after} after")
+if(NOT result EQUAL 0 OR NOT count EQUAL 1 OR NOT opened MATCHES "^a remembering window opens as remembered, 1000 x 700"
+   OR NOT after STREQUAL before)
+    message(FATAL_ERROR "preburst_window: the third run did not exit 0 in the remembered window, 1000 x 700, and "
+                        "leave the settings byte for byte:\n${output}${errors}")
 endif()
 
 # Bad assignments.
