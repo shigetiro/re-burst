@@ -304,6 +304,61 @@ to the host's order; its pop frees them. CRI's ADX middleware compiles as the ga
 until step 19 reads the game's SFD movies, so the movie phase ends before its first frame, the game's own path for a
 player that failed.
 
+### Online play
+
+`seam/online.cpp`, `seam/online_lobby.cpp` and four `change` overrides. The title's ONLINE GAME connects to a server the
+player chooses in place of Sega's, through the game's own scenes. `kits/avetcp` is the broadband adapter, so there is
+no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and downloads, is the server's.
+
+- **The network's settings** (`override/load_network_info.cpp`). There is no settings file on the card. Broadband by
+  DHCP fills `ntInf`, as its load does for a file it cannot read. The DNS servers are the lease's, which the kit
+  answers by the host's lookup.
+- **The server** (`override/TProtocol_set_server_info.cpp`). The game's one connect goes to the chosen host and port,
+  not to `game04.st-pso.games.sega.net`. With no server chosen it answers the game's 2, "cannot resolve", and looks
+  nothing up: Sega's names never leave the host.
+- **The Hunter's License** (`override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp`). The chosen server's
+  license fills the serial number, the access key and the password, and the online phase follows. The screens that ask
+  for them are not shown. With none, the console's screens take the character's license or ask for one.
+- **The character's save** (`override/store_serial_access_key.cpp`). While a server's license is in use, the game
+  stores none of it in the character, which keeps its own.
+
+The setting `port.online.server` chooses the server. It is either the name of an entry in `config:servers.toml` or
+`host[:port]`, and the port is 9103 when left out. It is empty by default, which means none. An entry looks like this:
+
+```toml
+[[server]]
+name = "Home"
+host = "192.168.1.20"   # a name or an IPv4 address, at most 31 characters
+port = 9103             # optional
+license = "made"        # optional: "made", "save" or "fixed"
+```
+
+Each `license` value takes the license from a different place:
+
+- **`made`**, the default. The port makes the license on the server's first connect, from the host's random source:
+  a serial of 8 hexadecimal digits, an access key of 12 digits and a password of 8 letters and digits. It is kept for
+  that server.
+- **`save`**. The character's own, a console's imported with `sl-card` among them.
+- **`fixed`**. The serial, access key and password the player writes in the license file.
+
+A server named by `host:port` that has no entry gets a made license, kept under `<host>_<port>`.
+
+The entries hold no secret, so they live in the config folder with the settings. A license is a server's account key,
+which cannot be fetched again once lost. It lives in the data folder, in `user:servers/<entry>/license.toml`, with the
+keys `serial`, `access_key` and `password`:
+
+- it is written atomically;
+- on POSIX hosts its folder is 0700 and the file 0600;
+- it never goes in `settings.toml`, the log or a recording.
+
+A headless run has no user folders, so it keeps a made license in memory for that run alone.
+
+`--network` is a headless run with the network on (adapter/preburst_port.c). It is paced, since a server answers in
+its own time and not as recorded, and its report adds a line of the seam's counts and the lobby the game is in.
+`preburst_online_store` and `preburst_online_overrides` test the store and the overrides without a server.
+`preburst_online` (tests/online_test.py) runs the whole path against a newserv on 127.0.0.1. It is registered only
+when `PREBURST_NEWSERV` names one at configure time.
+
 ## The rules
 
 - **The decompilation is never edited.** `./preburst check` proves it at every configure. A change that keeps the
@@ -330,15 +385,15 @@ changes. A conflict is left in `.sl_port/update/` to resolve.
 
 ### What the overrides are
 
-There are 311 overrides and 10 shadowed headers. By kind, `./preburst status` counts:
+There are 395 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
 
 | Kind | Overrides | What they are |
 |---|---|---|
-| `seam` | 134 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, and the start of the disc's other programs |
-| `portability` | 152 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
+| `seam` | 233 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, and the start of the disc's other programs |
+| `portability` | 133 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
 | `enhancement` | 19 | The draw distance's hooks |
 | `interpolation` | 4 | The object walks and `TObject`'s destructor, which own the draws' ids |
-| `change` | 2 | `TMovie`'s constructor until step 19, and the skippable logos |
+| `change` | 6 | `TMovie`'s constructor until step 19, the skippable logos, and online play's four: the network's settings, the server, the Hunter's License and its save (Online play) |
 
 The seams stay: they are the port. The portability overrides each name the decompilation's change that retires them,
 and are reported to pso-decomp, never fixed here. By cause they are:

@@ -907,6 +907,39 @@ target_compile_definitions(preburst_online_store
 target_link_libraries(preburst_online_store PRIVATE preburst_online sonar::core)
 add_test(NAME preburst_online_store COMMAND preburst_online_store)
 set_tests_properties(preburst_online_store PROPERTIES TIMEOUT 60)
+# Online play end to end on a server of the test's own (tests/online_test.py): newserv on 127.0.0.1, its config written
+# from its checkout's example with every listener on 127.0.0.1 alone, and preburst_port --headless --network from the
+# boot into its lobby with tests/online_input.txt's presses and a Hunter's License the port makes. Registered only when
+# PREBURST_NEWSERV names a newserv executable at configure time, as the option or in the environment: without one there
+# is no such test, since no other server is ever reached. PREBURST_NEWSERV_SYSTEM is newserv's system folder, by
+# default the one beside the executable, where newserv's own build leaves it.
+set(PREBURST_NEWSERV "" CACHE FILEPATH "A newserv executable for preburst_online's server on 127.0.0.1 (empty: none)")
+set(PREBURST_NEWSERV_SYSTEM "" CACHE PATH "newserv's system folder (empty: the one beside PREBURST_NEWSERV)")
+set(preburst_newserv "${PREBURST_NEWSERV}")
+if(preburst_newserv STREQUAL "" AND DEFINED ENV{PREBURST_NEWSERV})
+    set(preburst_newserv "$ENV{PREBURST_NEWSERV}")
+endif()
+set(preburst_newserv_system "${PREBURST_NEWSERV_SYSTEM}")
+if(preburst_newserv_system STREQUAL "" AND DEFINED ENV{PREBURST_NEWSERV_SYSTEM})
+    set(preburst_newserv_system "$ENV{PREBURST_NEWSERV_SYSTEM}")
+endif()
+if(NOT preburst_newserv STREQUAL "")
+    if(preburst_newserv_system STREQUAL "")
+        cmake_path(GET preburst_newserv PARENT_PATH preburst_newserv_system)
+        cmake_path(APPEND preburst_newserv_system "system")
+    endif()
+    if(NOT EXISTS "${preburst_newserv}" OR NOT EXISTS "${preburst_newserv_system}/config.example.json")
+        message(FATAL_ERROR "PREBURST_NEWSERV: no newserv at ${preburst_newserv}, or no config.example.json in its "
+                            "system folder ${preburst_newserv_system} (PREBURST_NEWSERV_SYSTEM names another)")
+    endif()
+    add_test(NAME preburst_online
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_test.py"
+                     --port $<TARGET_FILE:preburst_port> --package "${PREBURST_PACKAGE}"
+                     --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_input.txt" --ticks 9600
+                     --newserv "${preburst_newserv}" --system "${preburst_newserv_system}"
+                     --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online")
+    set_tests_properties(preburst_online PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_online: skipped, " TIMEOUT 3300)
+endif()
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
 set(PREBURST_MUSYX_UNITS ${PREBURST_PORT_UNITS})

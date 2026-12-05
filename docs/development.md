@@ -172,6 +172,18 @@ option.
 - `--record <recording>`: records the run so `./preburst replay <recording>` can run it again. A recorded run is
   offline.
 
+Online play uses ONLINE GAME on the title, with a server of your choice. The details are in
+[Online play](architecture.md#online-play).
+
+- **Choose the server.** Set `port.online.server` to the name of an entry in `servers.toml`, which sits in your
+  config folder next to `settings.toml`, or to `host[:port]`. For example: `--set port.online.server=127.0.0.1:9103`.
+- **The license.** The port makes a Hunter's License for each server on its first connect. It keeps the license in
+  your data folder, at `servers/<entry>/license.toml`, readable by you alone. Back that file up: the server knows your
+  account by it.
+- **A console's character.** Import your card with
+  `sl-card --app preburst --org sonarlib import card-a <card image or GCI>`, quitting the game first. Give the server's
+  entry `license = "save"` to log in with that character's own license.
+
 The rest are for the tests and for debugging.
 
 - `--headless --ticks <n>`: no window, deterministic, on sonarlib's null sinks, with each frame hashed.
@@ -209,6 +221,11 @@ The rest are for the tests and for debugging.
   pipeline list in that file, `--render-scale <n>` draws at that scale, and `--fps` prints the frames a second.
 - `--watchdog <seconds>`, with `--headless`: when no tick happens for that long, prints `preburst_watchdog:` and
   aborts on the game thread, so the crash report shows where it was.
+- `--network`, with `--headless`: the network is on for a test against a server of your own. Choose the server with
+  `--set port.online.server=<host[:port]>`. The run is paced and keeps a made license in memory. It ends with a
+  `preburst_online:` line: the connects, the licenses made and given, the last connect's result and the lobby. Not with
+  `--record`, `--replay`, `--goldens` or `--measure`. `PREBURST_NEWSERV=<newserv>` at configure time registers
+  `preburst_online`, which runs it against that newserv on 127.0.0.1 (tests/online_test.py).
 
 ## Edits
 
