@@ -1360,6 +1360,10 @@ void preburst_distance_unseen(int unseen);
 // Whether preburst_distance_near may answer nonzero for the object whose bytes hold `member` (NULL as for
 // preburst_distance_within): for a hook that would work out where a thing lies only to ask it.
 int preburst_distance_reaches(const void* member);
+// Whether sonarlib draws shadows or added lights that reach outside the view (sl_render_get_reach above 0) while the
+// object whose bytes hold `member` (NULL as for preburst_distance_within) is drawn for the drawing: for a hook that
+// keeps a thing for the reach alone, as the map's cull does its sections (override/TScene_render.cpp).
+int preburst_distance_lit(const void* member);
 // The `active` a talk object's render shows (a TOQuestTalkBase: the Rico capsules' cone, the lab capsules' light), in
 // seam/player.cpp on the game's types. The game's update_active_state sets it, for activation 1, while a player stands
 // within 70 across the ground on the object's floor, which the update reads to offer the talk and the renders read to

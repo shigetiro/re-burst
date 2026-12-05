@@ -415,6 +415,8 @@ int preburst_distance_on_screen(const void* member, float x, float left, float r
 
 int preburst_distance_reaches(const void* member) { return reaching() && drawing(member); }
 
+int preburst_distance_lit(const void* member) { return lit && drawing(member); }
+
 int preburst_distance_nearness(const void* member, const float view[3], float radius) {
     float p[4][4];
     if (!reaching() || !drawing(member) || !preburst_draw_held_projection(p))

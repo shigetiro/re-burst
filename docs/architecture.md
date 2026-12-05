@@ -265,7 +265,12 @@ name, and `preburst_seam_audit` when a file that names GX is missing from the se
 `game`, the default, every hook gives the game's answer. At `far_plane` the game's distance tests, its objects' view
 depth, the boxes' fade, the corpse marks, the doors, the lens flares, the map's cull radius, answer out to the view's
 far plane, while the game keeps its own answer. A display wider than 4:3 also widens the game's screen-edge tests, so
-objects at the sides no longer pop in and out as the camera turns.
+objects at the sides no longer pop in and out as the camera turns. While shadows or added lights are drawn, a thing
+the game hides beside or behind the view but within its radius and their reach (sonarlib's `sl_render_get_reach`) is
+drawn too, marked unseen (`sl_frame_unseen`): sonarlib casts its shadow and takes its light, and leaves it out of the
+view's own pass, so a shadow or a light reaching into the view does not leave with its thing. The map's sections and
+rooms in reach are drawn so after the game's (`override/TScene_render.cpp`). With both off the reach is 0, and nothing
+more is drawn.
 
 The game decides visibility inside an object's render, and the render writes the object: its visibility flags, a
 fade's alpha, `rand()`. So the walks draw each object for the drawing first, with its pool block, `rand()`'s state and

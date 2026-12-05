@@ -11,15 +11,18 @@
 // per-object depths) and mode 3 (update_records_in_range: the reflection pass alone) stay the game's, and so does the
 // 10000 view depth of a room's objects (update_room_object_visibility), which is no use of the radius.
 // With the display wider than 4:3 or sonarlib's shadows or added lights drawn (preburst_distance_reaches), the drawing
-// in modes 0 and 2 also keeps what the cull hides beside or behind the eye that lies near enough to the view to show
-// in it, light it or cast a shadow into it (preburst_distance_near): a section (mode 0, and mode 2 where the camera
-// stands in no listed room and the game falls back to mode 0) or a room the camera's room lists, or a section that is
-// no room (mode 2, check_object_in_view_cone), within the radius; and a room's object, which
-// update_room_object_visibility hides behind the eye (is_in_view_depth) by its centre. What may show in the view
-// (preburst_distance_nearness 1) is drawn with what the cull keeps; what lies only within the reach, which may light
-// the view or cast a shadow into it, is drawn apart after it, marked unseen (preburst_distance_unseen), so that
-// sonarlib draws it only into the shadows and the lights: a section, or a room's object with its room's other objects
-// left out, where the area draws a room's objects by their marks.
+// in modes 0 and 2 also keeps a room's object that update_room_object_visibility hides behind the eye
+// (is_in_view_depth) by its centre where it lies near enough to the view to show in it, light it or cast a shadow into
+// it (preburst_distance_nearness). While shadows or added lights are drawn (preburst_distance_lit), it also keeps what
+// the cull hides beside or behind the eye within the radius that lies within their reach of the view: a section (mode
+// 0, and mode 2 where the camera stands in no listed room and the game falls back to mode 0) or a room the camera's
+// room lists, or a section that is no room (mode 2, check_object_in_view_cone). A room's object that may show in the
+// view (preburst_distance_nearness 1) is drawn with what the cull keeps; what lies only within the reach, and every
+// section and room kept, are drawn apart after it, marked unseen (preburst_distance_unseen), so that sonarlib draws
+// them only into the shadows and the lights: a section, or a room's object with its room's other objects left out,
+// where the area draws a room's objects by their marks. The culls hide a section or a room within the radius only by
+// its centre, behind the eye or outside a cone about the view, as the console does at every width: drawn in the view,
+// the ones whose sphere meets it changed no picture of the Forest and added 8 in 100 to the view's draws.
 // No class fix exists for it below this function: the root's radius is the far value of every cull, read from the scene
 // file in each, and this is where the culls are chosen; scaling it here for the drawing is one hook for both modes, and
 // the marks the culls leave are where what they hid behind the eye is found again.
@@ -110,10 +113,12 @@ const s16 *listed_rooms(s32 *count) {
 }
 
 // Keeps for the drawing what the cull of `mode` (0 or 2) hid behind the eye within `far` across the ground that lies
-// near the view (preburst_distance_nearness): marks what may show, and lists what lies only within the reach
-// (unseen_parts). A room's objects only in a room drawn whose objects are drawn by their marks.
+// near the view (preburst_distance_nearness): marks a room's object that may show, and lists what lies only within the
+// reach and, while shadows or added lights are drawn, the sections and rooms near it (unseen_parts). A room's objects
+// only in a room drawn whose objects are drawn by their marks.
 void keep_near(TScene *scene, s32 mode, f32 far) {
     unseen_count = 0;
+    const bool lit = preburst_distance_lit(scene) != 0;
     SceneMaterialSection *sec = scene_material_root->sections;
     const bool by_marks = rooms_by_marks();
     for (s32 i = 0; i < scene_material_root->count && by_marks; i++, sec++) {
@@ -133,6 +138,9 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
             }
         }
     }
+    if (!lit) {
+        return;
+    }
     s32 listed = 0;
     const s16 *ids = mode == 2 ? listed_rooms(&listed) : NULL;
     const auto keep = [&](SceneMaterialSection *section) {
@@ -140,7 +148,8 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
             xz_distance_squared(&section->position, &camera_ctrl_instance->pos) >= far * far) {
             return;
         }
-        if (keep_part(near_view(scene, &section->position.x, section->radius), NULL, &section->flags) && ids == NULL) {
+        const int near = near_view(scene, &section->position.x, section->radius) != 0 ? 2 : 0;
+        if (keep_part(near, NULL, &section->flags) && ids == NULL) {
             scene->visible_section_count++; // as cull_sections_within_map_radius counts what it marks
         }
     };
