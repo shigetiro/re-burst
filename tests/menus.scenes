@@ -4,19 +4,22 @@
 # maker's scenes, in the main menu's phase 5, show its preview from the creation menu to the confirmation: a chunk tree
 # its proportion blend writes, drawn on the kit as a morph of the blend's samples at its weights (step 17g). The episode
 # select's, in phase 6, shows the game's 2D only. sides=any: on a wider display the added columns are not one color
-# along each row in the title's two scenes, whose sparkles drawn over the scene reach them, and in the maker's six from
-# the class select to the confirmation, where the character creation's wall's right strip, which fades from alpha 0xFF
-# at x 384 to 0xEC at the frame's right edge, reaches the display's edge, so the wide run compares their middle alone
-# (sl-capture compare); its EDGE_ROWS check the wall's strip at the display's right edge.
+# along each row in the title's two scenes, whose sparkles drawn over the scene reach them, in the menus' four over the
+# grid's tunnel, the game mode's, the character select's, the character creation's and the episode select's, whose
+# tunnel repeats into them (override/TAdBackGC_render.cpp), and in the maker's six from the class select to the
+# confirmation, whose wall's pattern repeats into them and whose right strip, which fades from alpha 0xFF at x 384 to
+# 0xEC at the frame's right edge, reaches the display's edge (override/TChCrEffWall_render.cpp), so the wide run
+# compares their middle alone (sl-capture compare); its EDGE_ROWS check the game mode's rules and the wall's strip at
+# the display's edges.
 title_menu phase=a frame=32f sides=any
 offline_game phase=a frame=366 sides=any
-game_mode phase=a frame=3e8
-character_select phase=a frame=4b0
-create_character phase=a frame=514
+game_mode phase=a frame=3e8 sides=any
+character_select phase=a frame=4b0 sides=any
+create_character phase=a frame=514 sides=any
 class_select phase=5 frame=5dc sides=any
 hucaseal phase=5 frame=6a4 sides=any
 creation_menu phase=5 frame=6fe sides=any
 head phase=5 frame=73a sides=any
 character_name phase=5 frame=992 sides=any
 confirmation phase=5 frame=bb8 sides=any
-episode_select phase=6 frame=c4e
+episode_select phase=6 frame=c4e sides=any

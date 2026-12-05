@@ -308,6 +308,19 @@
       "unit": "psov3/pso/system/SubtractiveRng"
     },
     {
+      "address": ".text:0x8029A7B0",
+      "begin": 1546,
+      "blob": "73f9fc1aabac0efaf174d6f85b1df570f833f189",
+      "end": 2146,
+      "file": "override/TAdBackGC_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdBackGC.cpp",
+      "symbol": "render__9TAdBackGCFv",
+      "text_sha256": "4029ed27e696415e7da3216041bac045370b4314e34fa45d2ce9e35352252f25",
+      "unit": "psov3/pso/ui/frontend/TAdBackGC"
+    },
+    {
       "address": ".text:0x80019BD8",
       "begin": 6690,
       "blob": "61499fa50e35885ec3425127ab39a724d7c74f1b",
