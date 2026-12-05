@@ -146,14 +146,23 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # game's lists the chunk draws take (seam/texlist.cpp), the boot's logos a press ends, read from the game's
 # controllers under port.skip_logos (seam/logos.cpp), the game's draw state the draw distance's runs keep and put
 # back (seam/draw_state.cpp), and the lights of the scene the game keeps as data, its actors' light objects, for
-# core's added lights (seam/scene_lights.cpp), and the models' check, which hashes the bound models' bytes the game's
-# types lay out (seam/model_check.cpp). They read the game's data, so they link only with the game.
+# core's added lights (seam/scene_lights.cpp), the models' check, which hashes the bound models' bytes the game's
+# types lay out (seam/model_check.cpp), whether the game is in an online lobby, from TLobby's statics
+# (seam/online_lobby.cpp), and the online flow's server list, made of the game's scenes and windows
+# (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
-            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp)
+            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
+            seam/online_scenes.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
 target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja)
+
+# Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
+# config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
+# (preburst_online_store) links it without the game.
+add_library(preburst_online OBJECT seam/online.cpp)
+target_link_libraries(preburst_online PRIVATE sonar::core)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
 # mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
@@ -161,7 +170,7 @@ target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::
 add_executable(preburst_port adapter/preburst_port.c)
 target_include_directories(preburst_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_players preburst_msl
-                      sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
+                      preburst_online sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The port's version, which its log's first line and a crash report name: the checkout's commit, written into
 # preburst_version.h at each build (cmake/version.cmake), and only when it changed, so a build of the same commit
 # compiles nothing again.
@@ -281,9 +290,10 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
 # bm4_ps_ma_body.bml, Vol Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
 # bm_obj_seabed_dolphin.bml. The Seabed's lower floor, 2:11, loads the dolphin's too and stands, but has no test here
 # while it draws a terminal's screen unbound: a tree's child drawn as a tree of its own (TObjComputer::draw_model,
-# TObjComputer.cpp:172).
+# TObjComputer.cpp:172). preburst_floor_lobby is floor 15, the online lobby, which the game loads offline too: its
+# scene, its objects and its set files, the last of the disc's files the importer converts.
 foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "jungle 2 2:7 25" "cave2 1 1:4 4"
-                       "cave3 1 1:5 5" "volopt 1 1:13 13" "seabed_upper 2 2:10 28")
+                       "cave3 1 1:5 5" "volopt 1 1:13 13" "seabed_upper 2 2:10 28" "lobby 1 1:15 15")
     string(REPLACE " " ";" floor "${floor}")
     list(GET floor 0 name)
     list(GET floor 1 episode)
@@ -297,24 +307,20 @@ foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "
     set_tests_properties(preburst_floor_${name} PROPERTIES
                          SKIP_REGULAR_EXPRESSION "preburst_floor_${name}: skipped, " TIMEOUT 1800)
 endforeach()
-# A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
-# 2, asking by --start-floor for floor 15, the online lobby, whose scene Scene/map_lobby_06n.rel the package leaves
-# out until step 16 lays out the lobby: the run ends there, not with 0, and names the file and the step; the stop is an
-# abort, whose crash report then names the abort, the port's version and the importer's, the stack's functions, and
-# the adapter's lines of the run, its phase and its floor (tests/pending_test.cmake). The lobby's files are the last
-# the package leaves for a later step: once they are converted, the test takes a file the importer leaves out on
-# purpose.
-add_test(NAME preburst_pending_file
-         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+# A file the importer leaves out on purpose is named with its reason and the game goes on: preburst_port --headless
+# once to Episode I's Pioneer 2 and by --start-floor to floor 15, the online lobby, past movie.rel, CRI's Sofdec, which
+# the port has no use for: the run ends at its last tick with 0 on the floor, and its log names the file with the
+# leave row's reason (tests/left_file_test.cmake). A file left for a later step would stop the game with its name and
+# the step; the importer leaves none now that the lobby's files are converted.
+add_test(NAME preburst_left_file
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_left_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
-                 -DTICKS=4500 -DFLOOR=1:15 "-DFILE=Scene/map_lobby_06n\\.rel" -DSTEP=16
-                 "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
-                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
-set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
-                     TIMEOUT 900)
+                 -DTICKS=4500 -DFLOOR=1:15 "-DFILE=movie\\.rel" "-DREASON=native code: CRI's Sofdec"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/left_file_test.cmake")
+set_tests_properties(preburst_left_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_left_file: skipped, " TIMEOUT 900)
 # A recorded run runs again as it ran: preburst_port --headless with --record and then --replay, past the title with
-# --check-models, then to the pending file's stop above, whose replay must stop in the same tick with the same lines,
-# then a recording cut to its half, whose replay says so (tests/replay_test.cmake).
+# --check-models, then by --start-floor to the online lobby, whose replay must arrive in the same tick and end with the
+# same frame, then a recording cut to its half, whose replay says so (tests/replay_test.cmake).
 add_test(NAME preburst_replay
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"
@@ -748,7 +754,9 @@ add_test(NAME preburst_seam_audit
 # (tests/game_view.cpp, tests/game_project_sdk.c, preburst_view_project_sdk).
 # The draw distance's seam (seam/distance.cpp) on the game's tests of the screen's edges, an object beside the 4:3
 # screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), and on the
-# models' values its drawing runs write (preburst_distance_model_writes).
+# models' values its drawing runs write (preburst_distance_model_writes). Online play's overrides without a server:
+# set_server_info with no server chosen answers "cannot resolve" and looks nothing up, and a license the port gives for
+# a server stays out of the character's save (tests/game_online.cpp, preburst_online_overrides).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -759,7 +767,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_strip.cpp
                tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
                tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_project_sdk.c
-               tests/game_distance.cpp)
+               tests/game_distance.cpp tests/game_online.cpp)
 # The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own, ahead of the port's
 # (include/dolphin/gx/GXVert.h, which has none); GXTransform.c's three matrix writers include the console's
 # paired-single assembly (orig_asm), which the projection's oracle never runs: the build gives them empty files.
@@ -775,7 +783,7 @@ target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_players
-                      preburst_msl sonar::legacy
+                      preburst_msl preburst_online sonar::legacy
                       sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs sonar::fmt_gx
                           preburst_import_lib)
@@ -815,6 +823,7 @@ add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance
 add_test(NAME preburst_texture_wave_dirty COMMAND preburst_game_test texture_wave_dirty)
 add_test(NAME preburst_shape_motion_morph COMMAND preburst_game_test shape_motion_morph)
 add_test(NAME preburst_model_check COMMAND preburst_game_test model_check)
+add_test(NAME preburst_online_overrides COMMAND preburst_game_test online_overrides)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
 add_test(NAME preburst_uv_scroll_offset COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
@@ -914,6 +923,50 @@ target_link_libraries(preburst_net PRIVATE preburst_net_units sonar::legacy sona
 add_test(NAME preburst_net COMMAND preburst_net)
 # A host with no IPv4 address of its own has no network for the kit; the test says so and is skipped.
 set_tests_properties(preburst_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+# Online play's store without the game or a server (tests/online_store.cpp): port.online.server's choice from
+# servers.toml or host[:port], each entry's Hunter's License made, kept private and given again, a fixed one read, the
+# character's own left to the game, nothing given with no server chosen, no license's value in the log, and the game's
+# server list: the servers listed, and an address added to servers.toml.
+add_executable(preburst_online_store tests/online_store.cpp)
+target_include_directories(preburst_online_store PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_compile_definitions(preburst_online_store
+                           PRIVATE PREBURST_ONLINE_STORE_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online_store")
+target_link_libraries(preburst_online_store PRIVATE preburst_online sonar::core)
+add_test(NAME preburst_online_store COMMAND preburst_online_store)
+set_tests_properties(preburst_online_store PROPERTIES TIMEOUT 60)
+# Online play end to end on a server of the test's own (tests/online_test.py): newserv on 127.0.0.1, its config written
+# from its checkout's example with every listener on 127.0.0.1 alone, and preburst_port --headless --network from the
+# boot into its lobby with tests/online_input.txt's presses and a Hunter's License the port makes. Registered only when
+# PREBURST_NEWSERV names a newserv executable at configure time, as the option or in the environment: without one there
+# is no such test, since no other server is ever reached. PREBURST_NEWSERV_SYSTEM is newserv's system folder, by
+# default the one beside the executable, where newserv's own build leaves it.
+set(PREBURST_NEWSERV "" CACHE FILEPATH "A newserv executable for preburst_online's server on 127.0.0.1 (empty: none)")
+set(PREBURST_NEWSERV_SYSTEM "" CACHE PATH "newserv's system folder (empty: the one beside PREBURST_NEWSERV)")
+set(preburst_newserv "${PREBURST_NEWSERV}")
+if(preburst_newserv STREQUAL "" AND DEFINED ENV{PREBURST_NEWSERV})
+    set(preburst_newserv "$ENV{PREBURST_NEWSERV}")
+endif()
+set(preburst_newserv_system "${PREBURST_NEWSERV_SYSTEM}")
+if(preburst_newserv_system STREQUAL "" AND DEFINED ENV{PREBURST_NEWSERV_SYSTEM})
+    set(preburst_newserv_system "$ENV{PREBURST_NEWSERV_SYSTEM}")
+endif()
+if(NOT preburst_newserv STREQUAL "")
+    if(preburst_newserv_system STREQUAL "")
+        cmake_path(GET preburst_newserv PARENT_PATH preburst_newserv_system)
+        cmake_path(APPEND preburst_newserv_system "system")
+    endif()
+    if(NOT EXISTS "${preburst_newserv}" OR NOT EXISTS "${preburst_newserv_system}/config.example.json")
+        message(FATAL_ERROR "PREBURST_NEWSERV: no newserv at ${preburst_newserv}, or no config.example.json in its "
+                            "system folder ${preburst_newserv_system} (PREBURST_NEWSERV_SYSTEM names another)")
+    endif()
+    add_test(NAME preburst_online
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_test.py"
+                     --port $<TARGET_FILE:preburst_port> --package "${PREBURST_PACKAGE}"
+                     --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_input.txt" --ticks 10200
+                     --newserv "${preburst_newserv}" --system "${preburst_newserv_system}"
+                     --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online")
+    set_tests_properties(preburst_online PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_online: skipped, " TIMEOUT 3300)
+endif()
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
 set(PREBURST_MUSYX_UNITS ${PREBURST_PORT_UNITS})

@@ -39,7 +39,8 @@
 // (tests/game_strip.cpp): strip_families, strip_two_stages, strip_swap, strip_ids_stable and strip_hash
 // (preburst_strip_*); and the draw distance's seam on the game's tests of the screen's edges (tests/game_distance.cpp):
 // distance_edges (preburst_distance_edges), and on the models' values a drawing run writes: distance_model_writes
-// (preburst_distance_model_writes).
+// (preburst_distance_model_writes); and online play's overrides without a server (tests/game_online.cpp):
+// online_overrides (preburst_online_overrides).
 #include "types.h"
 
 #include <cstdio>
@@ -107,6 +108,7 @@ int preburst_check_ginja_written_values();
 int preburst_check_uv_scroll_offset_ginja();
 int preburst_check_texture_wave_dirty();
 int preburst_check_model_check();
+int preburst_check_online_overrides();
 int preburst_check_ginja_swap();
 int preburst_check_light_world_space();
 int preburst_check_light_object_owners();
@@ -224,6 +226,7 @@ int main(int argc, char** argv) {
         {"strip_hash", preburst_check_strip_hash},
         {"distance_edges", preburst_check_distance_edges},
         {"distance_model_writes", preburst_check_distance_model_writes},
+        {"online_overrides", preburst_check_online_overrides},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)

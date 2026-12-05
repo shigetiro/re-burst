@@ -1,0 +1,90 @@
+# The player's presses from the boot to a server's lobby, online, as a device script (sonar/dev/input_script.h), on a
+# gamepad added at retrace 0 to port 0, which preburst_online's run takes (tests/online_test.py) with --network and
+# port.online.server naming the test's own server on 127.0.0.1. A frame is two retraces. The card in slot A is the one
+# the time set formatted in memory, so the character is made here, as tests/city_input.txt makes it.
+#
+# tests/boot_input.txt's to the title, then Start at the title and A on ONLINE GAME, the entry the title's menu starts
+# on: the network's settings are the port's (override/load_network_info.cpp), so the character select opens with no
+# question, and A on the first of slot A's empty characters asks whether to create one.
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1760 0 press south
+1768 0 release south
+2500 0 press south
+2508 0 release south
+# Up to YES and A, and tests/city_input.txt's presses to HUcaseal named AAA: the character maker opens on its classes.
+2600 0 press dpad-up
+2608 0 release dpad-up
+2700 0 press south
+2708 0 release south
+3200 0 press south
+3208 0 release south
+3260 0 press dpad-down
+3268 0 release dpad-down
+3300 0 press dpad-down
+3308 0 release dpad-down
+3340 0 press dpad-down
+3348 0 release dpad-down
+3400 0 press south
+3408 0 release south
+3600 0 press south
+3608 0 release south
+3800 0 press dpad-right
+3808 0 release dpad-right
+3900 0 press south
+3908 0 release south
+4100 0 press dpad-down
+4108 0 release dpad-down
+4140 0 press dpad-down
+4148 0 release dpad-down
+4180 0 press dpad-down
+4188 0 release dpad-down
+4400 0 press south
+4408 0 release south
+4600 0 press dpad-down
+4608 0 release dpad-down
+4700 0 press south
+4708 0 release south
+4760 0 press south
+4768 0 release south
+4820 0 press south
+4828 0 release south
+5400 0 press dpad-up
+5408 0 release dpad-up
+5440 0 press dpad-up
+5448 0 release dpad-up
+5480 0 press dpad-up
+5488 0 release dpad-up
+5540 0 press dpad-right
+5548 0 release dpad-right
+5620 0 press south
+5628 0 release south
+5800 0 press dpad-down
+5808 0 release dpad-down
+5840 0 press dpad-down
+5848 0 release dpad-down
+5900 0 press south
+5908 0 release south
+# A on CONFIRM: the game saves the character to PSO_CHARACTER on the card. Online, the episode select gives way at once to
+# the license agreement (TAdLicAgreementGC), whose cursor starts on the entry that declines: up to the one that agrees,
+# and A. With no Episode III save on the card, the network's password is next, which the port's settings pass, and
+# the port's server list opens (seam/online_scenes.cpp) on the chosen server, the test's own: A on it, and the port's
+# Hunter's License for it fills the serial number, the access key and the password: the game connects.
+6100 0 press south
+6108 0 release south
+6800 0 press dpad-up
+6808 0 release dpad-up
+6900 0 press south
+6908 0 release south
+7400 0 press south
+7408 0 release south
+# The server's menu after its login: A on its first entry, which goes to the lobby.
+8200 0 press south
+8208 0 release south

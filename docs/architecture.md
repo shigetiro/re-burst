@@ -304,6 +304,70 @@ to the host's order; its pop frees them. CRI's ADX middleware compiles as the ga
 until step 19 reads the game's SFD movies, so the movie phase ends before its first frame, the game's own path for a
 player that failed.
 
+### Online play
+
+`seam/online.cpp`, `seam/online_lobby.cpp`, `seam/online_scenes.cpp` and five `change` overrides. The title's ONLINE
+GAME connects to a server the player chooses in place of Sega's, through the game's own scenes. `kits/avetcp` is the
+broadband adapter, so there is no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and downloads,
+is the server's.
+
+- **The network's settings** (`override/load_network_info.cpp`). There is no settings file on the card. Broadband by
+  DHCP fills `ntInf`, as its load does for a file it cannot read. The DNS servers are the lease's, which the kit
+  answers by the host's lookup.
+- **The server** (`override/TProtocol_set_server_info.cpp`). The game's one connect goes to the chosen host and port,
+  not to `game04.st-pso.games.sega.net`. With no server chosen it answers the game's 2, "cannot resolve", and looks
+  nothing up: Sega's names never leave the host.
+- **The server list** (`override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp`,
+  `override/TAdMultiChgGameModeGC_create_mode_scene.cpp`, `seam/online_scenes.cpp`). After the license agreement,
+  where the console asks for the Hunter's License, the game lists the servers: the entries of `servers.toml` and the
+  chosen one, with the chosen one selected and "Add a server" last. The list is made of the game's own windows, as
+  the scene states 30 and 31 that `create_mode_scene` adds after the console's 0 to 29. A on a server chooses it and
+  connects. "Add a server" opens the game's keyboard, as the PPP password's screen does, for an address, `host[:port]`.
+  The address is saved to `servers.toml` as an entry named `host:port` and chosen, and the list opens again. B goes
+  back. The game's keyboard takes the pad, as on the console.
+- **The Hunter's License** (`seam/online_scenes.cpp`). The chosen server's license fills the serial number, the
+  access key and the password, and the online phase follows. The screens that ask for them are not shown. With none,
+  the console's screens take the character's license or ask for one.
+- **The character's save** (`override/store_serial_access_key.cpp`). While a server's license is in use, the game
+  stores none of it in the character, which keeps its own.
+
+The setting `port.online.server` chooses the server. It is either the name of an entry in `config:servers.toml` or
+`host[:port]`, and the port is 9103 when left out. It is empty by default, which means none. An entry looks like this:
+
+```toml
+[[server]]
+name = "Home"
+host = "192.168.1.20"   # a name or an IPv4 address, at most 31 characters
+port = 9103             # optional
+license = "made"        # optional: "made", "save" or "fixed"
+```
+
+Each `license` value takes the license from a different place:
+
+- **`made`**, the default. The port makes the license on the server's first connect, from the host's random source:
+  a serial of 8 hexadecimal digits, an access key of 12 digits and a password of 8 letters and digits. It is kept for
+  that server.
+- **`save`**. The character's own, a console's imported with `sl-card` among them.
+- **`fixed`**. The serial, access key and password the player writes in the license file.
+
+A server named by `host:port` that has no entry gets a made license, kept under `<host>_<port>`.
+
+The entries hold no secret, so they live in the config folder with the settings. A license is a server's account key,
+which cannot be fetched again once lost. It lives in the data folder, in `user:servers/<entry>/license.toml`, with the
+keys `serial`, `access_key` and `password`:
+
+- it is written atomically;
+- on POSIX hosts its folder is 0700 and the file 0600;
+- it never goes in `settings.toml`, the log or a recording.
+
+A headless run has no user folders, so it keeps a made license in memory for that run alone.
+
+`--network` is a headless run with the network on (adapter/preburst_port.c). It is paced, since a server answers in
+its own time and not as recorded, and its report adds a line of the seam's counts and the lobby the game is in.
+`preburst_online_store` and `preburst_online_overrides` test the store and the overrides without a server.
+`preburst_online` (tests/online_test.py) runs the whole path against a newserv on 127.0.0.1. It is registered only
+when `PREBURST_NEWSERV` names one at configure time.
+
 ## The rules
 
 - **The decompilation is never edited.** `./preburst check` proves it at every configure. A change that keeps the
@@ -330,15 +394,15 @@ changes. A conflict is left in `.sl_port/update/` to resolve.
 
 ### What the overrides are
 
-There are 311 overrides and 10 shadowed headers. By kind, `./preburst status` counts:
+There are 396 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
 
 | Kind | Overrides | What they are |
 |---|---|---|
-| `seam` | 134 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, and the start of the disc's other programs |
-| `portability` | 152 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
+| `seam` | 233 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, and the start of the disc's other programs |
+| `portability` | 133 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
 | `enhancement` | 19 | The draw distance's hooks |
 | `interpolation` | 4 | The object walks and `TObject`'s destructor, which own the draws' ids |
-| `change` | 2 | `TMovie`'s constructor until step 19, and the skippable logos |
+| `change` | 7 | `TMovie`'s constructor until step 19, the skippable logos, and online play's five: the network's settings, the server, the server list's two and the license's save (Online play) |
 
 The seams stay: they are the port. The portability overrides each name the decompilation's change that retires them,
 and are reported to pso-decomp, never fixed here. By cause they are:
@@ -466,9 +530,9 @@ files from, on sonarlib's `sonar::import`. Only it and the tests read the disc (
    CRC-32s of the files the game's integrity check reads, so the check passes on converted files as it did on the
    disc.
 4. **What it leaves out.** The package records each file it does not hold and why, so the game's file system can tell
-   a file the port left out from one the disc never had. Opening a file left for a later step stops the game with
-   the file's name and the step, as a game that went on without it would crash somewhere else. `./preburst status`
-   counts the release's files by what the package holds of each.
+   a file the port left out from one the disc never had. Opening a file left for a later step would stop the game with
+   the file's name and the step, as a game that went on without it would crash somewhere else; no file waits for a
+   later step now. `./preburst status` counts the release's files by what the package holds of each.
 
 The converters lay each relocatable file out again at the host's sizes with sonarlib's schema walker and the game's own
 structures in `importer/preburst.schema` and `importer/walk_roots.h`, then write it in the game's form, enciphered or
@@ -547,7 +611,7 @@ game-specific work here.
 | 13 (done) | The importer, which writes `preburst.pkg` from the player's disc. |
 | 14 (done) | The boot: the game's `main` from the package, through its logos and title, with sound and the pad. |
 | 15 (done) | The title's draws on `kits/ninja`. |
-| 16 | The rest of the disc: every file the game reads converted or copied. Only the online lobby's scenes remain. |
+| 16 (done) | The rest of the disc: every file the game reads converted or copied, the online lobby's scenes last. |
 | 17 | The draws: every unit that calls GX moved to a seam on the kits, with nothing translated or interpreted, and the stubs deleted with the last call; with the measures Animal Crossing's port has. |
 | 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files. |
 | 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`. |

@@ -89,7 +89,8 @@ struct Totals {
            rooms = 0, info_files = 0, infos = 0, archives = 0, members = 0, converted = 0, absent = 0, set_tables = 0,
            set_areas = 0, set_layouts = 0, set_entries = 0, set_table_most = 0, camera_banks = 0, camera_motions = 0,
            camera_keys = 0, radar_maps = 0, radar_regions = 0, wave_files = 0, waves = 0, wave_bytes = 0, indirects = 0,
-           fmt2_uvs = 0, quat_motions = 0, credit_lines = 0, gap_files = 0, gaps = 0, gap_bytes = 0;
+           fmt2_uvs = 0, quat_motions = 0, credit_lines = 0, gap_files = 0, gaps = 0, gap_bytes = 0, lobby_files = 0,
+           lobby_fullest = 0, lobby_fullest_block = 1;
 };
 Totals totals;
 
@@ -969,6 +970,26 @@ const char* recipe_of(const std::string& path) {
 
 bool is(const char* recipe, const char* name) { return recipe != nullptr && std::strcmp(recipe, name) == 0; }
 
+// The block an online lobby's scene loader reads the file at path into, or 0 for a file of no lobby. The lobbies,
+// Scene/map_lobby_* and the soccer fields' Scene/map_soccer*, take one block of a fixed size in turn, the console's,
+// and the loader loads nothing from a file past it: 0x80000 bytes for n.rel or nm.rel, 0x10000 for c.rel and 256 for
+// the .tam, b.bin and i.bin (TScene.cpp:503, 546, 608, 638 and 665).
+size_t lobby_block_of(const std::string& path) {
+    if (path.rfind("Scene/map_lobby_", 0) != 0 && path.rfind("Scene/map_soccer", 0) != 0)
+        return 0;
+    const auto ends = [&](const char* tail) {
+        const size_t n = std::strlen(tail);
+        return path.size() >= n && path.compare(path.size() - n, n, tail) == 0;
+    };
+    if (ends("n.rel") || ends("nm.rel"))
+        return 0x80000;
+    if (ends("c.rel"))
+        return 0x10000;
+    if (ends(".tam") || ends("b.bin") || ends("bm.bin") || ends("i.bin"))
+        return 256;
+    return 0;
+}
+
 // ---- A scene built here ----
 
 // An fmt2 scene of one section, laid out as the disc's: a static object whose flags hold 0x200, its first word an
@@ -1254,6 +1275,16 @@ int preburst_check_scene_files(const char* dir) {
             fail(std::string("the importer's ") + recipe + " refuses it: " + why);
             continue;
         }
+        if (const size_t block = lobby_block_of(path)) {
+            ++totals.lobby_files;
+            if (host.size() * totals.lobby_fullest_block > totals.lobby_fullest * block) {
+                totals.lobby_fullest = host.size();
+                totals.lobby_fullest_block = block;
+            }
+            if (host.size() > block)
+                fail("the host's file is " + std::to_string(host.size()) + " bytes, past the lobby loader's block of " +
+                     std::to_string(block));
+        }
         if (is(recipe, "rel.scene") || is(recipe, "rel.collision") || is(recipe, "rel.set_data_table") ||
             is(recipe, "rel.camera_bank") || is(recipe, "rel.radar") || is(recipe, "rel.texture_wave") ||
             is(recipe, "rel.credit_lines")) {
@@ -1325,7 +1356,12 @@ int preburst_check_scene_files(const char* dir) {
                 totals.camera_banks, totals.camera_motions, totals.camera_keys, totals.radar_maps, totals.radar_regions,
                 totals.wave_files, totals.waves, totals.wave_bytes);
     std::printf("preburst_scene_files: %zu credit lines read as TAdEndText reads them\n", totals.credit_lines);
+    std::printf("preburst_scene_files: %zu files of the online lobbies, each within its loader's fixed block, the "
+                "fullest %zu bytes of %zu\n",
+                totals.lobby_files, totals.lobby_fullest, totals.lobby_fullest_block);
     where = "the disc";
+    if (totals.lobby_files == 0)
+        fail("the importer converts no file of the online lobbies");
     if (totals.credit_lines == 0)
         fail("rel.credit_lines converts no file of the disc");
     if (totals.indirects == 0 || totals.fmt2_uvs == 0 || totals.quat_motions == 0)
