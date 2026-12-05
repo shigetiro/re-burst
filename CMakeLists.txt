@@ -146,10 +146,11 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # game's lists the chunk draws take (seam/texlist.cpp), the boot's logos a press ends, read from the game's
 # controllers under port.skip_logos (seam/logos.cpp), the game's draw state the draw distance's runs keep and put
 # back (seam/draw_state.cpp), and the lights of the scene the game keeps as data, its actors' light objects, for
-# core's added lights (seam/scene_lights.cpp), and the models' check, which hashes the bound models' bytes the game's
-# types lay out (seam/model_check.cpp). They read the game's data, so they link only with the game.
+# core's added lights (seam/scene_lights.cpp), the models' check, which hashes the bound models' bytes the game's
+# types lay out (seam/model_check.cpp), and whether the game is in an online lobby, from TLobby's statics
+# (seam/online_lobby.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
-            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp)
+            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)

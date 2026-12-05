@@ -5,7 +5,7 @@
 //          [--measure [--measure-from <tick>] [--present-hz <n>] [--pipeline-list <file>] [--render-scale <n>]
 //           [--fps]]
 //          [--check-texels] [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
-//          [--watchdog <seconds>]
+//          [--watchdog <seconds>] [--network [--set <key>=<value>]...]
 // preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
 //          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--fps] [--check-texels]
 //          [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
@@ -38,11 +38,20 @@
 //   end of a recording cut short begins its lines with "preburst_replay: cut short after <T> ticks: the recorded run
 //   stopped there and this one did not". A replay is of the game's own run: a failure of the window's presents, of the
 //   GPU sink or of online play is not in a recording.
-// - --headless: deterministic, on the null sinks, each frame hashed, with no network and no user directory, so its
-//   log and a crash report go to stderr only. It needs --ticks, or --replay: the run ends at the retrace where the
+// - --headless: deterministic, on the null sinks, each frame hashed, with no network (but --network's) and no user
+//   directory, so its log and a crash report go to stderr only. It needs --ticks, or --replay: the run ends at the retrace where the
 //   runtime has begun the limit's ticks. No device connects, unless --input-script loads a device script
 //   (sonar/dev/input_script.h), whose devices reach the game's pads through input's GameCube profile at the retraces
 //   it gives, as a player's would.
+// - --network, headless: the same run, but with the broadband adapter on the host's network (kits/avetcp, its network
+//   live though the run's time is virtual, SL_NET_INIT_LIVE) and paced by the host's clock, so a server's answers
+//   come in time; for the test against a local server (tests/online_test.py). Each --set overrides a setting for the
+//   run, port.online.server the server's (seam/online.cpp); no settings file is read, and with no user directory a
+//   license made for a server is kept in memory for the run only. Not with --replay, --record, --goldens or --measure:
+//   what a server sends is in no recording. The run's lines add "preburst_online: connects <c> refused <r> connected
+//   <n> made <m> given <g> result <x> lobby <l> <lobby> block <b>": the game's connects given a server and those given
+//   none, those the server answered, the licenses made and given, the last connect's result (0 connected, 1 no answer,
+//   2 not found, -1 none), and 1 with the lobby's and block's numbers once the game is in a lobby, else 0.
 // - --goldens, headless: the same run, but on the GPU sink with no window, writing the frames the scenes file names
 //   into the directory (sonar/dev/goldens.h). Each frame's keys are `phase`, the main loop's phase it was drawn in,
 //   and `frame`, its number from 1 (seam/frame.c). The main thread serves the captures until every scene is written,
@@ -211,6 +220,7 @@
 #include <sonar/kit/card/card.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/kit/musyx/musyx.h>
+#include <sonar/net.h>
 #include <sonar/os.h>
 #include <sonar/render.h>
 #include <sonar/runtime.h>
@@ -271,6 +281,7 @@
 #define PREBURST_CLOSE_WAIT_NS 2000000000u
 
 static int headless;             // --headless
+static int network;              // --network: the broadband adapter on the host's network, headless
 static int ticks_given;          // --ticks
 static uint64_t tick_limit;      // and its limit
 static const char* input_script; // --input-script
@@ -342,6 +353,7 @@ static int usage_error(void) {
           "                                     [--fights-level <level>] [--fights-limit <updates>]\n"
           "                                     [--fights-exit]]]\n"
           "                                  [--record <recording>] [--watchdog <seconds>]\n"
+          "                                  [--network [--set <key>=<value>]...]\n"
           "                                  [--goldens <scenes> <dir>\n"
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                  [--measure [--measure-from <tick>] [--present-hz <n>]\n"
@@ -780,6 +792,17 @@ static int report(void) {
                    " phase %" PRId32 "\n",
                    fights.warp, fights.warps, fights.warp_to, fights.warp_after, fights.landed, fights.phase);
     }
+    if (network) {
+        preburst_online_counts online;
+        int32_t lobby = -1;
+        int32_t block = -1;
+        preburst_online_get_counts(&online);
+        const int32_t entered_lobby = preburst_online_lobby(&lobby, &block);
+        printf("preburst_online: connects %" PRIu32 " refused %" PRIu32 " connected %" PRIu32 " made %" PRIu32
+               " given %" PRIu32 " result %" PRId32 " lobby %" PRId32 " %" PRId32 " block %" PRId32 "\n",
+               online.connects, online.refused, online.connected, online.licenses_made, online.licenses_given,
+               online.last_result, entered_lobby, lobby, block);
+    }
     fflush(stdout);
     if (models_report) {
         preburst_models_print();
@@ -1145,7 +1168,7 @@ static void* game_main(void* arg) {
     }
     desc.tick_mode = SL_TICK_FIXED;
     desc.deterministic = deterministic;
-    desc.paced = deterministic && !headless;
+    desc.paced = deterministic && (!headless || network); // a server's answers come in its time, not the run's
     result = sl_runtime_start(&desc);
     if (result != SL_OK)
         end_run(failed("sl_runtime_start", result));
@@ -1520,6 +1543,8 @@ int main(int argc, char** argv) {
             package = argv[++i];
         } else if (strcmp(argv[i], "--headless") == 0) {
             headless = 1;
+        } else if (strcmp(argv[i], "--network") == 0) {
+            network = 1;
         } else if (strcmp(argv[i], "--ticks") == 0 && i + 1 < argc && !ticks_given) {
             if (!parse_ticks(argv[++i], &tick_limit))
                 return usage_error();
@@ -1608,8 +1633,10 @@ int main(int argc, char** argv) {
         return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
     if (display_given && goldens == NULL)
         return usage_error(); // the display is the goldens'
-    if (headless && assignment_count != 0 && !display_given)
-        return usage_error(); // headless, only the goldens' display binds a setting a --set can name
+    if (headless && assignment_count != 0 && !display_given && !network)
+        return usage_error(); // headless, only the goldens' display and the network bind a setting a --set can name
+    if (network && (!headless || replay_path != NULL || record_path != NULL || goldens != NULL || measure))
+        return usage_error(); // the network is a headless test's, whose server answers as it will, not as recorded
     if (!headless && (input_script != NULL || goldens != NULL || start_episode != 0))
         return usage_error(); // a script, the goldens and a start floor are the tests'
     if (replay_path != NULL && (record_path != NULL || input_script != NULL || start_episode != 0))
@@ -1694,18 +1721,20 @@ int main(int argc, char** argv) {
         result = sl_window_init(NULL);
         if (result != SL_OK)
             return failed("sl_window_init", result);
-    } else if (display_given) {
+    } else if (display_given || network) {
         // Each --set before the window system and the render module, where a window's settings file and --sets are
         // taken, so what they decide as they start (the GPU sink's scene of rays) is what a window launched with
-        // those values starts with; the goldens' display's bind registers the video settings, which take them. Then
-        // the window system before the render module, as in a window: --display's window is virtual, and shows
-        // nowhere.
+        // those values starts with; the goldens' display's bind registers the video settings, which take them, and
+        // the port's online setting takes --network's server. Then the window system before the render module, as in
+        // a window: --display's window is virtual, and shows nowhere.
         const int code = override_assignments();
         if (code != 0)
             return code;
-        result = sl_window_init(NULL);
-        if (result != SL_OK)
-            return failed("sl_window_init", result);
+        if (display_given) {
+            result = sl_window_init(NULL);
+            if (result != SL_OK)
+                return failed("sl_window_init", result);
+        }
     }
     {
         // The game's 640 x 480 frame (the main target's default): on the GPU sink in a window, with --goldens and with
@@ -1805,6 +1834,10 @@ int main(int argc, char** argv) {
     result = (sl_result)preburst_logo_skip_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
+    // And port.online.server (seam/online.cpp), the server the game's online path reaches in place of Sega's.
+    result = (sl_result)preburst_online_register();
+    if (result != SL_OK)
+        return failed("sl_settings_register", result);
     {
         // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
         // gamepad on the first free one, as the window's pump reports them. Headless, no device connects but a device
@@ -1855,7 +1888,7 @@ int main(int argc, char** argv) {
     result = sl_memcard_settings_bind("card-a", NULL);
     if (result != SL_OK)
         return failed("sl_memcard_settings_bind", result);
-    if (display_given) {
+    if (display_given || network) {
         const int code = check_assignments(); // every setting --set can name headless is registered now
         if (code != 0)
             return code;
@@ -1912,12 +1945,16 @@ int main(int argc, char** argv) {
             return failed("sl_musyx_init", result);
     }
     {
-        // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window. In a
-        // deterministic run, headless, recorded or a replay, and on a host without sockets, the game finds no adapter,
-        // as on a console without one.
+        // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window and in a
+        // --network run, whose network is live though its time is virtual. In another deterministic run, headless,
+        // recorded or a replay, and on a host without sockets, the game finds no adapter, as on a console without one.
         uint32_t type = PREBURST_EXI_NONE;
-        if (!deterministic) {
-            result = sl_avetcp_init(NULL);
+        if (!deterministic || network) {
+            sl_net_desc net = {SL_SIZE(sl_net_desc)};
+            sl_avetcp_desc avetcp = {SL_SIZE(sl_avetcp_desc)};
+            net.flags = network ? SL_NET_INIT_LIVE : 0u;
+            avetcp.net = &net;
+            result = sl_avetcp_init(&avetcp);
             if (result == SL_OK)
                 type = PREBURST_EXI_BROADBAND;
             else if (result == SL_ERROR_UNSUPPORTED)
