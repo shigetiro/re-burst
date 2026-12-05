@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 645173610dbd3658978e934eafc78cfd3c1d2b0b
+    GIT_TAG c1aac5ee42d903e0080ccb874f690e5488e8eb25
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -753,10 +753,11 @@ add_test(NAME preburst_seam_audit
 # The draws' projection of a point (seam/screen.c) against the SDK's own GXTransform.c, compiled the same way
 # (tests/game_view.cpp, tests/game_project_sdk.c, preburst_view_project_sdk).
 # The draw distance's seam (seam/distance.cpp) on the game's tests of the screen's edges, an object beside the 4:3
-# screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), and on the
-# models' values its drawing runs write (preburst_distance_model_writes). Online play's overrides without a server:
-# set_server_info with no server chosen answers "cannot resolve" and looks nothing up, and a license the port gives for
-# a server stays out of the character's save (tests/game_online.cpp, preburst_online_overrides).
+# screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), on the
+# models' values its drawing runs write (preburst_distance_model_writes), and on what lies near enough to the view to
+# light it or shade it (preburst_distance_near_view). Online play's overrides without a server: set_server_info with
+# no server chosen answers "cannot resolve" and looks nothing up, and a license the port gives for a server stays out
+# of the character's save (tests/game_online.cpp, preburst_online_overrides).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -820,6 +821,7 @@ foreach(check IN ITEMS families two_stages swap ids_stable)
 endforeach()
 add_test(NAME preburst_distance_edges COMMAND preburst_game_test distance_edges)
 add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance_model_writes)
+add_test(NAME preburst_distance_near_view COMMAND preburst_game_test distance_near_view)
 add_test(NAME preburst_texture_wave_dirty COMMAND preburst_game_test texture_wave_dirty)
 add_test(NAME preburst_shape_motion_morph COMMAND preburst_game_test shape_motion_morph)
 add_test(NAME preburst_model_check COMMAND preburst_game_test model_check)

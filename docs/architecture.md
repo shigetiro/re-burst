@@ -264,8 +264,20 @@ name, and `preburst_seam_audit` when a file that names GX is missing from the se
 `seam/distance.cpp`. sonarlib's `sonar.video.draw_distance` on the game's hiding by distance, for the drawing alone. At
 `game`, the default, every hook gives the game's answer. At `far_plane` the game's distance tests, its objects' view
 depth, the boxes' fade, the corpse marks, the doors, the lens flares, the map's cull radius, answer out to the view's
-far plane, while the game keeps its own answer. A display wider than 4:3 also widens the game's screen-edge tests, so
-objects at the sides no longer pop in and out as the camera turns.
+far plane, while the game keeps its own answer. A display wider than 4:3 also widens the game's screen-edge tests, and
+shows a thing the game hides by its centre behind the eye whose sphere reaches into the view, so objects at the sides no
+longer pop in and out as the camera turns. While shadows or added lights are drawn, a thing the game hides beside or
+behind the view is drawn too, marked unseen (`sl_frame_unseen`), where its light may reach the view (within its radius
+and the lights' reach, sonarlib's `sl_render_get_reach`) or its shadow may fall into it (its sphere swept along the key
+light's way, `sl_render_get_shadow_throw`): sonarlib casts its shadow and takes its light, and leaves it out of the
+view's own pass, so a shadow or a light reaching into the view does not leave with its thing, and a caster whose shadow
+falls away from the view is not drawn. An object's test gives a sphere about where it stands, not one that holds its
+drawing, so an object is kept within its shadow's throw of the view whichever way the light falls; the map's objects
+are kept one by one by their drawings' spheres (their models' spheres placed by their nodes, learned once a section),
+so only those whose shadow falls into the view are drawn (`override/TScene_render.cpp`). A thing within the lights'
+reach alone is drawn for its light alone (`sl_frame_unseen_light`), of which sonarlib keeps only the draws that may
+give light; one that gave none, most of the map, is left out after its first try and tried again once every 64 frames.
+With both off the reach is 0, and nothing is drawn for it.
 
 The game decides visibility inside an object's render, and the render writes the object: its visibility flags, a
 fade's alpha, `rand()`. So the walks draw each object for the drawing first, with its pool block, `rand()`'s state and

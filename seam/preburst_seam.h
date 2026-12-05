@@ -1389,7 +1389,11 @@ int32_t preburst_state_trace_line(char* out, uint32_t size, int header);
 // With the display wider than the game's 4:3 (sl_render_get_widening above 1, widescreen on), the same walks run, and
 // the game's tests of the screen's left and right edges (TObjBase::update_object_view_visibility,
 // classify_actor_view_detail, is_point_on_screen, and the camera's, the well's, the bridges' and the doors' own) ask
-// preburst_distance_on_screen whether the drawing shows what the game hides past them. The game's thread.
+// preburst_distance_on_screen whether the drawing shows what the game hides past them. With that wider display, or
+// with sonarlib's shadows or added lights drawn (sl_render_get_shadow_throw's way or sl_render_get_reach not 0), those
+// tests, the same tests of what lies behind the eye and the map's cull ask preburst_distance_near whether a thing the
+// game hides beside or behind the view lies near enough to it to show, to light it or to cast a shadow into it. The
+// game's thread.
 
 // As the game's frame ends, after its submit (preburst_frame_end), so that all of the next frame's draws answer by the
 // settings that frame's start applied: reads the setting and the display's widening, and drops the drawing's bytes the
@@ -1422,6 +1426,59 @@ int preburst_distance_within(const void* member, float distance, float limit, in
 // drawn for the drawing, the display is wider than 4:3, and x is within the edges moved out by 320 times the widening
 // less 1, the display's added side; else 0, the game's answer. The widening is the one preburst_distance_frame read.
 int preburst_distance_on_screen(const void* member, float x, float left, float right);
+// Whether the drawing keeps a thing the game hides beside or behind the view, the sphere that bounds its drawing at
+// `view` in the eye's space (the game's current matrix) with `radius`: nonzero while the object whose bytes hold
+// `member` (NULL as for preburst_distance_within) is drawn for the drawing, the display is wider than 4:3 or sonarlib
+// draws shadows or added lights, the draws hold a perspective projection (preburst_draw_projection), and by each of the
+// display's sides, the game's 4:3 ones widened by the widening, its top and bottom, and the eye's plane, the sphere
+// lies within its radius, where it may show, or within its radius and the lights' reach (sl_render_get_reach), where
+// its light reaches the view, or, at some place along its sweep from its centre by its radius times the way the key
+// light throws its shadow (sl_render_get_shadow_throw, turned into the eye's space by the camera's view,
+// preburst_view_current_camera), within its radius and the shadow's spread, where its shadow may fall into the view: 1
+// while the display is wider than 4:3 and it may show, 3 where it only lights the view, and 2 where its shadow may fall
+// into the view and it shows nothing there, or at the game's 4:3 where it may show, as the view stays the game's; else
+// 0, the game's answer. What lies farther shows nothing, gives no light there and casts no shadow into the view. The
+// widening is the one preburst_distance_frame read, the reach and the way the frame's. A hook that uses it to change
+// what the drawing gets calls preburst_distance_differs, unless it puts back all it changed before the object's draw
+// ends, as the map's cull does (override/TScene_render.cpp).
+int preburst_distance_nearness(const void* member, const float view[3], float radius);
+// preburst_distance_nearness for the object being drawn: the object whose bytes hold `member`, or with NULL the run's,
+// its sphere the one its test takes, at the place it stands with the radius the game gives it, which need not bound its
+// drawing (a tall tree's rises far above it): it shades the view while it lies within its radius and the shadow's throw
+// (the way's length and the spread, times its radius) of the view on every side, whichever way the light falls, and
+// lights it within its radius and the lights' reach, as preburst_distance_nearness's sphere. Where it answers 2, the
+// object's draws from then on, and those of its drawing runs in the frame's later passes (the deferred draws, the
+// second pass), are recorded unseen (sl_frame_unseen): sonarlib leaves them out of the view's own pass and keeps them
+// for the shadows and the lights the view takes. Where it answers 3, they are recorded for their light alone
+// (sl_frame_unseen_light), and sonarlib keeps only those that may give light; an object whose drawing runs in a frame
+// gave none is answered 0 for until its next try (preburst_distance_dark). Where it answers 1, they are seen again.
+int preburst_distance_near(const void* member, const float view[3], float radius);
+// Records the open frame's draws from now on unseen (sl_frame_unseen) when `unseen` is 1, for their light alone
+// (sl_frame_unseen_light) when it is 2, else seen: for a hook that draws apart what preburst_distance_nearness answered
+// 2 or 3 for, as the map's cull does. A drawing run gives back at its end the mark it found; each frame starts seen.
+void preburst_distance_unseen(int unseen);
+// The open frame's draws so far recorded for their light alone and kept (sl_frame_unseen_light's count), 0 without a
+// frame open: a hook compares it before and after it draws a thing for its light alone, and tells
+// preburst_distance_tried.
+uint32_t preburst_distance_light_draws(void);
+// Notes that the thing `key` (an address that names it, such as its flags) was drawn for its light alone in the open
+// frame, and whether it gave light (`gave` nonzero); nothing without a frame open. As the frame ends, a thing that gave
+// none in any of the frame's tries is dark, and one that gave some is not.
+void preburst_distance_tried(const void* key, int gave);
+// Whether the thing `key` is dark: tried for its light alone and gave none, so a hook leaves it out where it would draw
+// it for its light alone. Each dark thing is tried again in one frame of every 64, its own, so a lamp lit later, or a
+// thing at an address reused, is found again.
+int preburst_distance_dark(const void* key);
+// Forgets every dark thing: for a hook whose keys name another map's things now.
+void preburst_distance_forget_dark(void);
+// Whether preburst_distance_near may answer nonzero for the object whose bytes hold `member` (NULL as for
+// preburst_distance_within): for a hook that would work out where a thing lies only to ask it.
+int preburst_distance_reaches(const void* member);
+// Whether sonarlib draws shadows or added lights that reach outside the view (sl_render_get_shadow_throw's way or
+// sl_render_get_reach not 0) while the object whose bytes hold `member` (NULL as for preburst_distance_within) is drawn
+// for the drawing: for a hook that keeps a thing for the reach alone, as the map's cull does its sections
+// (override/TScene_render.cpp).
+int preburst_distance_lit(const void* member);
 // The `active` a talk object's render shows (a TOQuestTalkBase: the Rico capsules' cone, the lab capsules' light), in
 // seam/player.cpp on the game's types. The game's update_active_state sets it, for activation 1, while a player stands
 // within 70 across the ground on the object's floor, which the update reads to offer the talk and the renders read to

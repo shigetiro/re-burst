@@ -129,6 +129,7 @@ int preburst_check_strip_ids_stable();
 int preburst_check_strip_hash();
 int preburst_check_distance_edges();
 int preburst_check_distance_model_writes();
+int preburst_check_distance_near_view();
 int preburst_check_set_rows(const char* dir);
 int preburst_check_area_scripts(const char* dir);
 int preburst_check_motion_files(const char* dir);
@@ -227,6 +228,7 @@ int main(int argc, char** argv) {
         {"distance_edges", preburst_check_distance_edges},
         {"distance_model_writes", preburst_check_distance_model_writes},
         {"online_overrides", preburst_check_online_overrides},
+        {"distance_near_view", preburst_check_distance_near_view},
     };
     for (const Check& view_check : view_checks)
         if (std::strcmp(argv[1], view_check.name) == 0)
