@@ -731,7 +731,9 @@ add_test(NAME preburst_seam_audit
 # (tests/game_view.cpp, tests/game_project_sdk.c, preburst_view_project_sdk).
 # The draw distance's seam (seam/distance.cpp) on the game's tests of the screen's edges, an object beside the 4:3
 # screen drawn at 16:9 with the game's result kept (tests/game_distance.cpp, preburst_distance_edges), and on the
-# models' values its drawing runs write (preburst_distance_model_writes).
+# models' values its drawing runs write (preburst_distance_model_writes). Online play's overrides without a server:
+# set_server_info with no server chosen answers "cannot resolve" and looks nothing up, and a license the port gives for
+# a server stays out of the character's save (tests/game_online.cpp, preburst_online_overrides).
 add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp tests/game_formats.cpp
                tests/game_order.cpp
                tests/game_heap.cpp tests/game_card.cpp tests/game_adx.cpp tests/game_prs.cpp tests/game_ninja.cpp
@@ -742,7 +744,7 @@ add_executable(preburst_game_test tests/game_main.cpp tests/game_byte_order.cpp 
                tests/game_strip.cpp
                tests/disc_image.cpp tests/game_lights.cpp tests/game_light_sdk.c tests/game_fog_sdk.c
                tests/game_frame.cpp tests/game_frame_sdk.c tests/game_texture_sdk.c tests/game_project_sdk.c
-               tests/game_distance.cpp)
+               tests/game_distance.cpp tests/game_online.cpp)
 # The oracles compile with the SDK's own GXVert.h, whose write-gather pipe each renames to its own, ahead of the port's
 # (include/dolphin/gx/GXVert.h, which has none); GXTransform.c's three matrix writers include the console's
 # paired-single assembly (orig_asm), which the projection's oracle never runs: the build gives them empty files.
@@ -798,6 +800,7 @@ add_test(NAME preburst_distance_model_writes COMMAND preburst_game_test distance
 add_test(NAME preburst_texture_wave_dirty COMMAND preburst_game_test texture_wave_dirty)
 add_test(NAME preburst_shape_motion_morph COMMAND preburst_game_test shape_motion_morph)
 add_test(NAME preburst_model_check COMMAND preburst_game_test model_check)
+add_test(NAME preburst_online_overrides COMMAND preburst_game_test online_overrides)
 add_test(NAME preburst_strip_hash COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
                                           -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/strip_hash_test.cmake")
 add_test(NAME preburst_uv_scroll_offset COMMAND "${CMAKE_COMMAND}" -DGAME_TEST=$<TARGET_FILE:preburst_game_test>
@@ -897,6 +900,16 @@ target_link_libraries(preburst_net PRIVATE preburst_net_units sonar::legacy sona
 add_test(NAME preburst_net COMMAND preburst_net)
 # A host with no IPv4 address of its own has no network for the kit; the test says so and is skipped.
 set_tests_properties(preburst_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+# Online play's store without the game or a server (tests/online_store.cpp): port.online.server's choice from
+# servers.toml or host[:port], each entry's Hunter's License made, kept private and given again, a fixed one read, the
+# character's own left to the game, nothing given with no server chosen, and no license's value in the log.
+add_executable(preburst_online_store tests/online_store.cpp)
+target_include_directories(preburst_online_store PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_compile_definitions(preburst_online_store
+                           PRIVATE PREBURST_ONLINE_STORE_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online_store")
+target_link_libraries(preburst_online_store PRIVATE preburst_online sonar::core)
+add_test(NAME preburst_online_store COMMAND preburst_online_store)
+set_tests_properties(preburst_online_store PROPERTIES TIMEOUT 60)
 # MusyX's runtime, compiled as the game's units are and linked on the kits, without the hardware layer, which is left
 # out, or the effects in its subfolders, which the test does not use: PSO's start, then a stream as PSO plays its music.
 set(PREBURST_MUSYX_UNITS ${PREBURST_PORT_UNITS})
