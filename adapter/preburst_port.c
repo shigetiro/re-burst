@@ -39,10 +39,10 @@
 //   stopped there and this one did not". A replay is of the game's own run: a failure of the window's presents, of the
 //   GPU sink or of online play is not in a recording.
 // - --headless: deterministic, on the null sinks, each frame hashed, with no network (but --network's) and no user
-//   directory, so its log and a crash report go to stderr only. It needs --ticks, or --replay: the run ends at the retrace where the
-//   runtime has begun the limit's ticks. No device connects, unless --input-script loads a device script
-//   (sonar/dev/input_script.h), whose devices reach the game's pads through input's GameCube profile at the retraces
-//   it gives, as a player's would.
+//   directory, so its log and a crash report go to stderr only. It needs --ticks, or --replay: the run ends at the
+//   retrace where the runtime has begun the limit's ticks. No device connects, unless --input-script loads a device
+//   script (sonar/dev/input_script.h), whose devices reach the game's pads through input's GameCube profile at the
+//   retraces it gives, as a player's would.
 // - --network, headless: the same run, but with the broadband adapter on the host's network (kits/avetcp, its network
 //   live though the run's time is virtual, SL_NET_INIT_LIVE) and paced by the host's clock, so a server's answers
 //   come in time; for the test against a local server (tests/online_test.py). Each --set overrides a setting for the

@@ -99,7 +99,7 @@ std::string read_text(const fs::path& path) {
 
 unsigned mode_of(const fs::path& path) {
 #if !defined(_WIN32)
-    struct stat info {};
+    struct stat info{};
     if (stat(path.c_str(), &info) != 0)
         return 0;
     return (unsigned)(info.st_mode & 0777);
@@ -298,8 +298,8 @@ void with_user_folders(const fs::path& root, const preburst_license& kept_in_mem
     CHECK(after.licenses_made == before.licenses_made && after.licenses_given == before.licenses_given);
 
     // No license's value reached the log.
-    for (const fs::path& made : {root / "servers" / "Local" / "license.toml",
-                                 root / "servers" / "127.0.0.1_9500" / "license.toml"}) {
+    for (const fs::path& made :
+         {root / "servers" / "Local" / "license.toml", root / "servers" / "127.0.0.1_9500" / "license.toml"}) {
         const std::string kept = read_text(made);
         for (const char* key : {"serial = \"", "access_key = \"", "password = \""}) {
             const size_t at = kept.find(key);

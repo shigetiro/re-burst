@@ -1873,8 +1873,9 @@ int rules_mode() {
                                                          : left_by_rule(*rule, false).reason;
         }
         // The first heading is there when a row whose files the game stops at leaves some out.
-        const bool any_stop = std::any_of(pending_by_rule.begin(), pending_by_rule.end(),
-                                          [](const std::pair<const Rule* const, Row>& row) { return !row.first->ahead; });
+        const bool any_stop =
+            std::any_of(pending_by_rule.begin(), pending_by_rule.end(),
+                        [](const std::pair<const Rule* const, Row>& row) { return !row.first->ahead; });
         CHECK(contains(text, "\nPending, by the importer's rule (importer/rules.cpp): the game stops when it opens "
                              "one, with the rule's reason:\n") == any_stop);
         for (const Rule& rule : rules()) {

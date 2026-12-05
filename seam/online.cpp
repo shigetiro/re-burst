@@ -120,7 +120,8 @@ struct TomlValue {
 
 // Calls `fn` for each header and key of `text` (NUL-terminated, which it writes in place), in order. A line that does
 // not parse is logged with its number, `what` naming the file, and skipped.
-template <typename Fn> void parse_toml(char* text, const char* what, Fn fn) {
+template <typename Fn>
+void parse_toml(char* text, const char* what, Fn fn) {
     char table[64] = "";
     uint32_t line_number = 0;
     for (char* line = text; line != nullptr;) {
@@ -211,8 +212,9 @@ template <typename Fn> void parse_toml(char* text, const char* what, Fn fn) {
             }
         }
         if (bad)
-            SL_WARN(module, "%s, line %u: not a line this reads (`[[server]]`, `key = \"text\"` or `key = 123`); "
-                            "skipped",
+            SL_WARN(module,
+                    "%s, line %u: not a line this reads (`[[server]]`, `key = \"text\"` or `key = 123`); "
+                    "skipped",
                     what, line_number);
         line = next;
     }
@@ -315,8 +317,9 @@ int find_saved(const char* name, Entry* entry) {
             else if (std::strcmp(value.text, "fixed") == 0)
                 e.source = Source::fixed;
             else
-                SL_WARN(module, "servers.toml: license = \"%s\" is none of \"made\", \"save\" or \"fixed\"; \"made\" "
-                                "is taken",
+                SL_WARN(module,
+                        "servers.toml: license = \"%s\" is none of \"made\", \"save\" or \"fixed\"; \"made\" "
+                        "is taken",
                         value.text);
         } else {
             SL_WARN(module, "servers.toml: %s is not a key of a [[server]] (name, host, port, license); ignored",
@@ -329,8 +332,9 @@ int find_saved(const char* name, Entry* entry) {
     if (entry->port == 0)
         entry->port = default_port;
     if (!valid_host(entry->host)) {
-        SL_WARN(module, "servers.toml: the server \"%s\" has no host, or one with characters other than letters, "
-                        "digits, '.' and '-'",
+        SL_WARN(module,
+                "servers.toml: the server \"%s\" has no host, or one with characters other than letters, "
+                "digits, '.' and '-'",
                 name);
         return -1;
     }
@@ -370,8 +374,9 @@ int chosen_server(Entry* entry) {
         }
     }
     if (!valid_host(value)) {
-        SL_WARN(module, "port.online.server: \"%s\" is neither a server in servers.toml nor a host (letters, digits, "
-                        "'.' and '-') with an optional :port",
+        SL_WARN(module,
+                "port.online.server: \"%s\" is neither a server in servers.toml nor a host (letters, digits, "
+                "'.' and '-') with an optional :port",
                 value);
         return 0;
     }
@@ -424,8 +429,9 @@ int read_license(const char* folder, preburst_license* license) {
     });
     std::memset(file_text, 0, size);
     if (!valid_license(*license)) {
-        SL_WARN(module, "%s is not a license the game takes: a serial of 8 hexadecimal digits, not all 0, an access "
-                        "key of 12 digits and a password of 1 to 8 letters and digits",
+        SL_WARN(module,
+                "%s is not a license the game takes: a serial of 8 hexadecimal digits, not all 0, an access "
+                "key of 12 digits and a password of 1 to 8 letters and digits",
                 path);
         *license = preburst_license{};
         return -1;
@@ -490,13 +496,14 @@ bool write_license(const Entry& entry, const preburst_license& license) {
     std::snprintf(relative, sizeof relative, "servers/%s", entry.folder);
     restrict_folder(relative);
     char text[512];
-    const int length = std::snprintf(text, sizeof text,
-                                     "# The Hunter's License pre:burst made for the server \"%s\" on its first connect.\n"
-                                     "# The server knows its player by it: keep this file, and keep it private.\n"
-                                     "serial = \"%s\"\n"
-                                     "access_key = \"%s\"\n"
-                                     "password = \"%s\"\n",
-                                     entry.folder, license.serial, license.access_key, license.password);
+    const int length =
+        std::snprintf(text, sizeof text,
+                      "# The Hunter's License pre:burst made for the server \"%s\" on its first connect.\n"
+                      "# The server knows its player by it: keep this file, and keep it private.\n"
+                      "serial = \"%s\"\n"
+                      "access_key = \"%s\"\n"
+                      "password = \"%s\"\n",
+                      entry.folder, license.serial, license.access_key, license.password);
     char path[name_max + 64];
     std::snprintf(path, sizeof path, "user:servers/%s/license.toml", entry.folder);
     result = sl_fs_write_atomic(path, text, (size_t)length);
@@ -530,8 +537,7 @@ void kept_license(const Entry& entry, preburst_license* license) {
     const uint32_t slot = kept_count < 8 ? kept_count++ : 7;
     std::memcpy(kept[slot].folder, entry.folder, sizeof kept[slot].folder);
     kept[slot].license = *license;
-    SL_INFO(module, "made a Hunter's License for \"%s\", kept for this run alone: it has no user folders",
-            entry.name);
+    SL_INFO(module, "made a Hunter's License for \"%s\", kept for this run alone: it has no user folders", entry.name);
 }
 
 } // namespace
@@ -574,7 +580,8 @@ extern "C" void preburst_online_connected(int32_t result) {
         connected.fetch_add(1, std::memory_order_relaxed);
         SL_INFO(module, "connected");
     } else {
-        SL_WARN(module, "the connection failed: %s", result == 2 ? "the host is not found" : "the server does not answer");
+        SL_WARN(module, "the connection failed: %s",
+                result == 2 ? "the host is not found" : "the server does not answer");
     }
 }
 
@@ -590,8 +597,9 @@ extern "C" int32_t preburst_online_license(preburst_license* license) {
     if (made == SL_ERROR_NOT_FOUND) {
         // No user folders: the license lasts for the run.
         if (entry.source == Source::fixed) {
-            SL_WARN(module, "\"%s\" takes a license of its own, which a run without user folders cannot read: the "
-                            "game asks for one",
+            SL_WARN(module,
+                    "\"%s\" takes a license of its own, which a run without user folders cannot read: the "
+                    "game asks for one",
                     entry.name);
             return 0;
         }
@@ -602,8 +610,9 @@ extern "C" int32_t preburst_online_license(preburst_license* license) {
             return 0;
         if (read == 0) {
             if (entry.source == Source::fixed) {
-                SL_WARN(module, "\"%s\" takes the license in user:servers/%s/license.toml, which is missing: the "
-                                "game asks for one",
+                SL_WARN(module,
+                        "\"%s\" takes the license in user:servers/%s/license.toml, which is missing: the "
+                        "game asks for one",
                         entry.name, entry.folder);
                 return 0;
             }
