@@ -9273,6 +9273,14 @@ A layout record's object built and kept as the base its callers use: a pointer c
 bytes read."""
 
 [[safe]]
+function = "listed_rooms(s32 *) [src/pso/system/scene/TScene.cpp]"
+pattern = "cast"
+types = "s16 from RoomVisibilityTable"
+reason = """
+A room visibility table's section ids after its rooms, read as update_room_visibility_from_camera reads them, which
+the import converts as 16-bit words (importer/table.cpp host_room_visibility)"""
+
+[[safe]]
 function = "load_area_enemy_set(s32, s32, s32, s32)"
 pattern = "cast"
 types = "EnemySetRecord from u8"
