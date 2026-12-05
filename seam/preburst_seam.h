@@ -1354,15 +1354,15 @@ int preburst_distance_on_screen(const void* member, float x, float left, float r
 // ends, as the map's cull does (override/TScene_render.cpp).
 int preburst_distance_nearness(const void* member, const float view[3], float radius);
 // preburst_distance_nearness for the object being drawn: the object whose bytes hold `member`, or with NULL the run's,
-// its sphere the one its test takes, at the place it stands with the radius the game gives it, which need not bound
-// its drawing (a tall tree's rises far above it): it shades the view while it lies within its radius and the farther
-// of the lights' reach and the shadow's throw (the way's length and the spread, times its radius) of the view on every
-// side, whichever way the light falls. Where it answers 2, the object's draws from then on, and those of its drawing
-// runs in the frame's later passes (the deferred draws, the second pass), are recorded unseen (sl_frame_unseen):
-// sonarlib leaves them out of the view's own pass and keeps them for the shadows and the lights the view takes. Where
-// it answers 3, they are recorded for their light alone (sl_frame_unseen_light), and sonarlib keeps only those that may
-// give light; an object whose drawing runs in a frame gave none is answered 0 for until its next try
-// (preburst_distance_dark). Where it answers 1, they are seen again.
+// its sphere the one its test takes, at the place it stands with the radius the game gives it, which need not bound its
+// drawing (a tall tree's rises far above it): it shades the view while it lies within its radius and the shadow's throw
+// (the way's length and the spread, times its radius) of the view on every side, whichever way the light falls, and
+// lights it within its radius and the lights' reach, as preburst_distance_nearness's sphere. Where it answers 2, the
+// object's draws from then on, and those of its drawing runs in the frame's later passes (the deferred draws, the
+// second pass), are recorded unseen (sl_frame_unseen): sonarlib leaves them out of the view's own pass and keeps them
+// for the shadows and the lights the view takes. Where it answers 3, they are recorded for their light alone
+// (sl_frame_unseen_light), and sonarlib keeps only those that may give light; an object whose drawing runs in a frame
+// gave none is answered 0 for until its next try (preburst_distance_dark). Where it answers 1, they are seen again.
 int preburst_distance_near(const void* member, const float view[3], float radius);
 // Records the open frame's draws from now on unseen (sl_frame_unseen) when `unseen` is 1, for their light alone
 // (sl_frame_unseen_light) when it is 2, else seen: for a hook that draws apart what preburst_distance_nearness answered

@@ -460,10 +460,10 @@ int preburst_check_distance_near_view() {
         {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, 40.0f}, true, 1},
         {0.0f, 30.0f, 1.0f, 0.0f, 10.0f, {0.0f, 0.0f, -20.0f}, true, 1},
         {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, -20.0f}, false, 0},
-        // From 42 outside the right side, thrown 60 radii away from the view, and 20 with the lights' 50: within the
-        // farther of the two, it may shade the view.
+        // From 42 outside the right side, thrown 60 radii away from the view: within its throw, it may shade the view;
+        // thrown 20 with the lights' 50, it may only light it.
         {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {60.0f, 0.0f, 0.0f}, true, 1},
-        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, {20.0f, 0.0f, 0.0f}, true, 1},
+        {130.0f, -100.0f, 1.0f, 50.0f, 0.0f, {20.0f, 0.0f, 0.0f}, true, 2},
         {130.0f, -100.0f, 1.0f, 0.0f, 0.0f, {0.0f, 20.0f, 0.0f}, false, 0},
         {0.0f, 0.5f, 1.0f, 50.0f, 0.0f, {}, true, 2}, // across the eye's plane at 4:3, the view the game's: for its
                                                       // light

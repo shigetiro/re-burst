@@ -527,10 +527,9 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     // drawing shades it while, swept from its centre by its radius times the shadow's way in the eye's space, it lies
     // within its radius and the shadow's spread of it somewhere along the sweep. One that does not bound it, as a tall
     // tree's drawing rises far above the place it stands, says nothing of where its shadow falls: it shades the view
-    // while it lies within its radius and the farther of the lights' reach and the shadow's throw, its way's length and
-    // spread, of it on every side.
+    // while it lies within its radius and the shadow's throw, its way's length and spread, of it on every side.
     const float lights = r + light_reach(r);
-    const float shaded = bounded ? r + r * share : r + std::max(lights - r, r * (throw_length + share));
+    const float shaded = bounded ? r + r * share : r + r * (throw_length + share);
     float swept[3] = {};
     if (shading && bounded) {
         const sl_mat34& eye = *preburst_view_current_camera();
