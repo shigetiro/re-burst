@@ -6,9 +6,9 @@
 //           [--fps]]
 //          [--check-texels] [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //          [--watchdog <seconds>]
-// preburst_port --package <file> [--record <recording> | --replay <recording>] [--ticks <n>] [--virtual]
-//          [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--fps] [--check-texels]
-//          [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
+// preburst_port --package <file> [--record <recording> [--input-script <script>] | --replay <recording>]
+//          [--ticks <n>] [--virtual] [--size <width>x<height>] [--user-dir <dir>] [--set <key>=<value>]... [--fps]
+//          [--check-texels] [--check-models] [--models-report] [--state-hashes <file>] [--state-trace <file>]
 //
 // Phantasy Star Online Episode I & II Plus on sonarlib: the program's main, and the only file of it that is not the
 // game's, a seam's or an override's (docs/architecture.md, The adapter). It starts sonarlib in the order Animal
@@ -16,21 +16,29 @@
 // and AVE-TCP calls run on, and creates the game thread "main", which starts the runtime and runs the game's main
 // (seam/boot.cpp), which never returns.
 //
-// - The player's window, the default: on the GPU sink, in real time, with the game's pads on the keyboard and
-//   gamepads, its sound on the audio device and its network on the host's (kits/avetcp). The main thread presents
-//   until the window is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or
-//   every one under --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for
-//   the run, and shows sonarlib's overlay on F1. Its log is also a file, user:logs/log-<time>-<process>.log, the last
-//   five runs' kept, and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window
-//   virtual (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests. --size
-//   opens the window at that size in pixels instead of 1280x960, as a measure at a player's size wants.
+// - The player's window, the default: on the GPU sink, in real time, with the game's pads on the keyboard and gamepads,
+//   its sound on the audio device and its network on the host's (kits/avetcp). The main thread presents until the
+//   window is closed, or until --ticks's limit when it is given. It mounts the player's user directories, or every one
+//   under --user-dir's directory, keeps the settings in config:settings.toml with each --set over them for the run, and
+//   shows sonarlib's overlay on F1. A setting the player changes is in the file once it has held for
+//   PREBURST_SETTINGS_SETTLE_NS, written on sonarlib's own thread so that no frame waits for the disk
+//   (sl_settings_autosave), and at once when the run ends in any way but a crash or a kill: its window closed, the
+//   game's end, or the disc booting again. A run that changes none leaves the file as it is. The window opens where the
+//   player left it, at its size, place, maximized state, display and mode (sonarlib's SL_WINDOW_REMEMBER, kept in the
+//   file's sonar.window table). Its log is also a file, user:logs/log-<time>-<process>.log, the last five runs' kept,
+//   and a crash report is written beside it (sonarlib's docs/logging.md). --virtual makes the window virtual
+//   (SL_WINDOW_VIRTUAL): it opens nothing on the desktop, and presents as a shown one, for the tests. --size opens the
+//   window at that size in pixels instead of 1280x960, as a measure at a player's size wants. Either leaves the
+//   remembered window as it is.
 // - --record: writes what the game takes of the pads and of the settings into the file, behind the cards' saves and
 //   the calendar as the run found them (sonarlib's sl_input_record_start), so that a run that fails can be run again
 //   (--replay). The run is deterministic, in a window too: there the game's time is virtual, paced by the host's clock
 //   (sonarlib's runtime.h, a paced run), and the game finds no broadband adapter, as no recording holds what a server
 //   sends. Each tick's bytes are in the file as the tick begins, so a run that crashes, hangs or is killed leaves a
 //   recording that replays up to the tick it stopped in. A window that is closed, and --ticks's limit, end the
-//   recording first, at the next tick.
+//   recording first, at the next tick. --input-script, with --record in a window, loads a device script once the
+//   window's settings are registered, so its set steps may name every setting the overlay shows and its size steps
+//   resize the window, for the tests.
 // - --replay: runs a recording again, headless or in a window. Os starts at the recorded calendar, the cards are a
 //   store in memory with the recorded saves, never the player's, the start floor is the recorded run's, and the game
 //   takes the recorded pads and settings (sl_input_replay_start). The run ends where the recording does, or at
@@ -269,6 +277,9 @@
 #define PREBURST_RECORD_DATA_VERSION 1u
 // How long a closed window waits for the game's side to end its recording, in nanoseconds.
 #define PREBURST_CLOSE_WAIT_NS 2000000000u
+// How long a setting's change holds before sonarlib's autosave writes the settings file, in nanoseconds: a slider's
+// drag or the window's resize is one write when it stops, and a crash loses no change older than this.
+#define PREBURST_SETTINGS_SETTLE_NS 250000000u
 
 static int headless;             // --headless
 static int ticks_given;          // --ticks
@@ -310,20 +321,19 @@ static int virtual_window;          // --virtual
 static int size_given;              // --size
 static uint32_t window_width;       // and the window's size in pixels
 static uint32_t window_height;
-static const char* user_dir;        // --user-dir
-static const char** assignments;    // each --set's key=value, in order
-static int assignment_count;        // and how many
-static char settings_path[4096];    // the settings file's host path
-static char user_path[4096];        // and user:'s
-static int settings_broken;         // the file did not load, so it is never saved
-static atomic_int settings_changed; // a setting's value in effect changed since the last save
-static int deterministic;           // the run is on virtual time: headless, recorded or a replay
-static const char* record_path;     // --record
-static FILE* record_file;           // its file while it is written, unbuffered
-static int record_stopping;         // the game's side asked the recording to end
-static uint8_t record_data[3];      // the recording's port data (PREBURST_RECORD_DATA_VERSION)
-static const char* replay_path;     // --replay
-static uint8_t* replay_bytes;       // its recording, whole, kept for the run
+static const char* user_dir;     // --user-dir
+static const char** assignments; // each --set's key=value, in order
+static int assignment_count;     // and how many
+static char settings_path[4096]; // the settings file's host path
+static char user_path[4096];     // and user:'s
+static int settings_broken;      // the file did not load, so it is never saved
+static int deterministic;        // the run is on virtual time: headless, recorded or a replay
+static const char* record_path;  // --record
+static FILE* record_file;        // its file while it is written, unbuffered
+static int record_stopping;      // the game's side asked the recording to end
+static uint8_t record_data[3];   // the recording's port data (PREBURST_RECORD_DATA_VERSION)
+static const char* replay_path;  // --replay
+static uint8_t* replay_bytes;    // its recording, whole, kept for the run
 static size_t replay_size;
 static sl_input_replay_info replay_info = {SL_SIZE(sl_input_replay_info)}; // and what it says of its start
 static sl_save_store card_store;                                           // the cards' store (start_cards)
@@ -346,7 +356,8 @@ static int usage_error(void) {
           "                                   [--display <width>x<height> [--set <key>=<value>]...]]\n"
           "                                  [--measure [--measure-from <tick>] [--present-hz <n>]\n"
           "                                   [--pipeline-list <file>] [--render-scale <n>] [--fps]]\n"
-          "                                 | [--record <recording> | --replay <recording>] [--ticks <n>]\n"
+          "                                 | [--record <recording> [--input-script <script>]\n"
+          "                                    | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
           "                                   [--set <key>=<value>]... [--fps]]\n"
           "                                [--check-texels] [--check-models] [--models-report]\n"
@@ -399,9 +410,11 @@ static _Noreturn void exit_run(int code) {
     _Exit(code);
 }
 
-// Ends the process with `code`, as every run does once the game's thread runs, since that thread never returns: the
-// renderer's pipeline list and cache, which sl_render_shutdown would write, are written first.
+// Ends the process with `code`, as every run does once the game's thread runs, since that thread never returns: a
+// setting the player changed that still settles, and the renderer's pipeline list and cache, which sl_shutdown and
+// sl_render_shutdown would write, are written first.
 static _Noreturn void end_run(int code) {
+    (void)sl_settings_autosave_flush();
     (void)sl_render_save_pipelines();
     exit_run(code);
 }
@@ -1188,25 +1201,10 @@ static sl_result start_audio(void) {
     return result;
 }
 
-// Marks the settings changed, on whichever thread applied the change: the main loop saves them. A setting never
-// written to the file (SL_SETTING_TRANSIENT) changes nothing there, as the video preset does when it follows a --set
-// of one of its settings, so it marks nothing.
-static void settings_changed_watch(void* user, sl_setting setting) {
-    sl_setting_info info = {SL_SIZE(sl_setting_info)};
-    (void)user;
-    if (sl_settings_get_info(setting, &info) == SL_OK && (info.flags & SL_SETTING_TRANSIENT) != 0)
-        return;
-    atomic_store(&settings_changed, 1);
-}
-
-// Writes the settings file when a setting changed since the last save, unless the file did not load, so a run that
-// changes nothing leaves the player's text as it is. A failure is printed and the run goes on. Main thread.
+// Ends the settings' autosave, which first writes a change that is still to hold, unless the file did not load and it
+// never started. A failure is printed and the run goes on. Main thread.
 static void save_settings(void) {
-    sl_result result;
-    if (settings_broken || !atomic_load(&settings_changed))
-        return;
-    atomic_store(&settings_changed, 0);
-    result = sl_settings_save_file(NULL);
+    const sl_result result = sl_settings_autosave_stop();
     if (result != SL_OK)
         fprintf(stderr, "preburst_port: cannot save the settings: %s\n", sl_result_string(result));
 }
@@ -1244,9 +1242,9 @@ static int override_assignments(void) {
 }
 
 // A window's settings, after sl_fs_init: prints the file's host path, loads config:settings.toml, takes each --set
-// over it for the run, watches the settings to save them, and binds os's system settings before os starts, so the game
-// boots with the stored ones. A file that does not load is left as it is: the run goes on at the defaults and never
-// saves it. Returns 0, or main's exit code.
+// over it for the run, and binds os's system settings before os starts, so the game boots with the stored ones. A file
+// that does not load is left as it is: the run goes on at the defaults and never saves it. Returns 0, or main's exit
+// code.
 static int start_settings(void) {
     static const char file[] = "/settings.toml";
     sl_settings_error error;
@@ -1276,9 +1274,6 @@ static int start_settings(void) {
     code = override_assignments();
     if (code != 0)
         return code;
-    result = sl_settings_add_watch(settings_changed_watch, NULL);
-    if (result != SL_OK)
-        return failed("sl_settings_add_watch", result);
     result = sl_os_settings_bind();
     if (result != SL_OK)
         return failed("sl_os_settings_bind", result);
@@ -1455,10 +1450,10 @@ static int start_record(void) {
 }
 
 // A window's main loop: presents the latest submitted frame at the window's alpha for the image's presentation time,
-// with the overlay over it. The pump updates input. The settings are saved when they changed, while the overlay is
-// hidden and at the end. The player's own window ends when it is closed or, with --ticks, when the runtime has begun
-// the limit's ticks, and its line is printed here. A deterministic window, recorded or a replay, ends on the game's
-// side, which prints the lines (watch_run): a close asks it to, and when the game does not come to a retrace within
+// with the overlay over it. The pump updates input. The settings are saved on sonarlib's thread once a change has held,
+// and here at the end. The player's own window ends when it is closed or, with --ticks, when the runtime has begun the
+// limit's ticks, and its line is printed here. A deterministic window, recorded or a replay, ends on the game's side,
+// which prints the lines (watch_run): a close asks it to, and when the game does not come to a retrace within
 // PREBURST_CLOSE_WAIT_NS, as one that hangs, the run ends here with 1; its recording holds it up to its last tick.
 // Returns the exit code.
 static int present(sl_window shown) {
@@ -1501,8 +1496,6 @@ static int present(sl_window shown) {
         (void)sl_window_present(shown, alpha);
         if (fps_given)
             fps_line(++presents);
-        if (!sl_ui_is_visible())
-            save_settings();
     }
     save_settings();
     return deterministic ? atomic_load(&run_code) : report();
@@ -1610,8 +1603,8 @@ int main(int argc, char** argv) {
         return usage_error(); // the display is the goldens'
     if (headless && assignment_count != 0 && !display_given)
         return usage_error(); // headless, only the goldens' display binds a setting a --set can name
-    if (!headless && (input_script != NULL || goldens != NULL || start_episode != 0))
-        return usage_error(); // a script, the goldens and a start floor are the tests'
+    if (!headless && ((input_script != NULL && record_path == NULL) || goldens != NULL || start_episode != 0))
+        return usage_error(); // a script, the goldens and a start floor are the tests'; a window's script is recorded
     if (replay_path != NULL && (record_path != NULL || input_script != NULL || start_episode != 0))
         return usage_error(); // a replay starts as its recording says, and the game takes the recorded pads
     if (goldens != NULL && (record_path != NULL || replay_path != NULL))
@@ -1808,13 +1801,14 @@ int main(int argc, char** argv) {
     {
         // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
         // gamepad on the first free one, as the window's pump reports them. Headless, no device connects but a device
-        // script's, whose steps are all queued at its load, so input then has room for 65536 events.
+        // script's, whose steps are all queued at its load, so input then has room for 65536 events. A window's script
+        // loads once the window's settings are registered.
         sl_input_desc desc = {SL_SIZE(sl_input_desc)};
         desc.event_capacity = input_script != NULL ? 1u << 16 : 0u;
         result = sl_input_init(&desc);
         if (result != SL_OK)
             return failed("sl_input_init", result);
-        if (input_script != NULL) {
+        if (input_script != NULL && headless) {
             const int code = load_input_script();
             if (code != 0)
                 return code;
@@ -1864,8 +1858,9 @@ int main(int argc, char** argv) {
     if (result != SL_OK)
         return failed("sl_audio_init", result);
     if (!headless) {
-        // The window, whose pump adds the host's keyboard and gamepads to input; then its mode, pacing and limiter,
-        // the volume and the rumble strength as the settings hold them, and the overlay.
+        // The window, whose pump adds the host's keyboard and gamepads to input, where the player left it unless
+        // --size or --virtual asks otherwise; then its mode, pacing and limiter, the volume and the rumble strength as
+        // the settings hold them, the overlay, and a recorded window's device script.
         sl_window_desc desc = {SL_SIZE(sl_window_desc)};
         int code;
         desc.title = "Phantasy Star Online";
@@ -1874,6 +1869,8 @@ int main(int argc, char** argv) {
         desc.pacing = SL_WINDOW_PACING_VSYNC;
         if (virtual_window)
             desc.flags |= SL_WINDOW_VIRTUAL; // nothing on the desktop
+        else if (!size_given)
+            desc.flags |= SL_WINDOW_REMEMBER;
         shown = sl_window_create(&desc);
         if (shown.id == 0)
             return failed("sl_window_create", SL_ERROR_UNSUPPORTED);
@@ -1889,6 +1886,8 @@ int main(int argc, char** argv) {
         code = check_assignments(); // every setting --set can name is registered now
         if (code == 0)
             code = start_overlay();
+        if (code == 0 && input_script != NULL)
+            code = load_input_script();
         if (code != 0)
             return code;
     }
@@ -1942,6 +1941,13 @@ int main(int argc, char** argv) {
         const int code = start_record();
         if (code != 0)
             return code;
+    }
+    if (!headless && !settings_broken) {
+        // The settings saved as the player changes them, on sonarlib's thread, and only when the file would change:
+        // a run that changes nothing leaves the player's text as it is.
+        result = sl_settings_autosave(NULL, PREBURST_SETTINGS_SETTLE_NS);
+        if (result != SL_OK)
+            return failed("sl_settings_autosave", result);
     }
     {
         // The game's main on a game thread of its own, at the default priority and stack.
