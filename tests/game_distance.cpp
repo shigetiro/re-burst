@@ -23,7 +23,8 @@
 // beside the 4:3 edge at 16:9, is drawn at the step's time and left out of the game's values, which catch up as the
 // game draws it on its screen (preburst_distance_model_writes). A scroll gated by a global for every probe that draws
 // the model, drawn first by the drawing alone, stays the game's once a tick, for the probe the game draws after it as
-// well; and a texture index set by the drawing alone is drawn and not kept.
+// well; and a texture index set by the drawing alone is drawn and not kept. A probe kept for the reach alone, whose
+// writes are tried again, leaves its draws' unseen mark to none drawn after it.
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/item/TItem.h"
@@ -206,6 +207,7 @@ int scroll_gate;                            // the tick a gated write's first re
 int unmuted;                                // the renders whose draws are not muted
 int seen_t[2];                              // t's sum each probe's drawn render read
 int seen_slot[2];                           // and the texture index written, -1 for none
+int seen_unseen[2];                         // and whether its draws were recorded unseen (preburst_distance_marked)
 
 // The model's values as its draw takes them (preburst_models_tree_values), through a binding of one node.
 void model_values(int* t, int* slot) {
@@ -259,6 +261,7 @@ struct Scroller : TObjBase {
         if (!preburst_distance_muted()) {
             ++unmuted;
             model_values(&seen_t[which], &seen_slot[which]);
+            seen_unseen[which] = preburst_distance_marked();
         }
     }
 };
@@ -293,6 +296,7 @@ void scroller_tick(Scroller* const* probes, int count, float widening) {
     for (int n = 0; n < count; ++n) {
         seen_t[n] = -1;
         seen_slot[n] = -1;
+        seen_unseen[n] = -1;
         preburst_distance_render(probes[n], 1, 1, render_scroller);
     }
 }
@@ -347,6 +351,19 @@ int preburst_check_distance_model_writes() {
     model_values(&t, &slot);
     CHECK(slot == -1);
     drop_scrollers(1);
+    // A texture index set by a probe kept for the reach alone, beside the 4:3 side, whose writes are tried again with
+    // its draws muted, and asks the test again: its draws are unseen, and those of the probe on the screen after it
+    // seen, as is the frame after the tick.
+    scroll_tick = 0;
+    preburst_distance_set_reach(50.0f, 0.0f);
+    Scroller* reached[2] = {make_scroller(0, Write::slot, 130.0f), make_scroller(1, Write::slot, 0.0f)};
+    scroller_tick(reached, 2, 1.0f);
+    CHECK(unmuted == 2);
+    CHECK(seen_unseen[0] == 1);
+    CHECK(seen_unseen[1] == 0);
+    CHECK(preburst_distance_marked() == 0);
+    preburst_distance_set_reach(-1.0f, 0.0f);
+    drop_scrollers(2);
     sl_shutdown();
     if (failures == 0)
         std::printf("preburst_distance_model_writes: passed\n");

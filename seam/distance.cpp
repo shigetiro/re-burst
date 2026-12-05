@@ -316,8 +316,9 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         logged.push_back({block, size, saved.size()});
         saved.insert(saved.end(), block, block + size);
     }
-    // An object kept for the reach alone earlier in the frame draws unseen in its later passes too; a call inside a
-    // call gives the outer one back its mark.
+    // An object kept for the reach alone earlier in the frame draws unseen in its later passes too. A run gives back
+    // the mark it found, a call inside a call the outer one's and the top one the frame's, once its trial and the
+    // game's run, which ask the tests again, are done: what the run marked does not reach the draws after it.
     const bool outer = marked;
     if (listed_unseen(block))
         mark(true);
@@ -332,7 +333,6 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
         mark(outer);
         return;
     }
-    mark(false);
     if (diverged && !broken) {
         // The models' values the run changed are tried: the run again from the game's bytes, its draws muted, tells the
         // writes made again, which come from state the put back undoes (preburst_models_keep).
@@ -380,6 +380,7 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     mode = Mode::idle;
     logged.clear();
     saved.clear();
+    mark(outer);
 }
 
 float preburst_distance_factor(const void* member) {

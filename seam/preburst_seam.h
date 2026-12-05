@@ -1354,8 +1354,8 @@ int preburst_distance_nearness(const void* member, const float view[3], float ra
 // pass and keeps them for the shadows and the lights the view takes. Where it answers 1, they are seen again.
 int preburst_distance_near(const void* member, const float view[3], float radius);
 // Records the open frame's draws from now on unseen (sl_frame_unseen) when `unseen` is nonzero, else seen: for a hook
-// that draws apart what preburst_distance_nearness answered 2 for, as the map's cull does. The open drawing run's end
-// records seen again; each frame starts seen.
+// that draws apart what preburst_distance_nearness answered 2 for, as the map's cull does. A drawing run gives back at
+// its end the mark it found; each frame starts seen.
 void preburst_distance_unseen(int unseen);
 // Whether preburst_distance_near may answer nonzero for the object whose bytes hold `member` (NULL as for
 // preburst_distance_within): for a hook that would work out where a thing lies only to ask it.
