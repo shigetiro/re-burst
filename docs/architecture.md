@@ -271,10 +271,10 @@ behind the view is drawn too, marked unseen (`sl_frame_unseen`), where its light
 and the lights' reach, sonarlib's `sl_render_get_reach`) or its shadow may fall into it (its sphere swept along the key
 light's way, `sl_render_get_shadow_throw`): sonarlib casts its shadow and takes its light, and leaves it out of the
 view's own pass, so a shadow or a light reaching into the view does not leave with its thing, and a caster whose shadow
-falls away from the view is not drawn. An object's test gives a sphere about where it stands, not one that holds its
-drawing, so an object is kept within its shadow's throw of the view whichever way the light falls; the map's objects
-are kept one by one by their drawings' spheres (their models' spheres placed by their nodes, learned once a section),
-so only those whose shadow falls into the view are drawn (`override/TScene_render.cpp`). A thing within the lights'
+falls away from the view is not drawn. An object's test gives a sphere about where it stands, its feet, swept as far as
+the shadow of a drawing that rises its diameter above them falls; the map's objects are kept one by one by their
+drawings' spheres (their models' spheres placed by their nodes, learned once a section), so only those whose shadow
+falls into the view are drawn (`override/TScene_render.cpp`). A thing within the lights'
 reach alone is drawn for its light alone (`sl_frame_unseen_light`), of which sonarlib keeps only the draws that may
 give light; one that gave none, most of the map, is left out after its first try and tried again once every 64 frames.
 With both off the reach is 0, and nothing is drawn for it.
