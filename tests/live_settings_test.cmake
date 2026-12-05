@@ -29,8 +29,8 @@
 # pictures of a case that passes are removed, those of one that fails kept.
 #
 # A started run takes its --sets before the render module starts, as a window takes its settings file. A run prints
-# what its device cannot draw, as "the GPU has no ray queries", where shadows=rays draws as shadows=medium, started or
-# live alike.
+# what its device cannot draw, as "the GPU has no ray queries", where shadows=rays draws as shadows=medium and
+# reflections=rays as reflections=screen, started or live alike.
 #
 # With FLOOR, each run asks for that floor by --start-floor after SCRIPT's presses (tests/floor_test.cmake's), so the
 # cases run where it stands; START must then be past its arrival.
