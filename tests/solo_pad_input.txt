@@ -1,0 +1,27 @@
+# One player on a gamepad who never joins, as a device script (sonar/dev/input_script.h): `seats press`, and the
+# gamepad added at retrace 0 has no port until its first press, boot_input.txt's up at the trial agreement, which makes
+# it player 1 and reaches the game. Then menus_input.txt's presses to the character maker: boot_input.txt's to the
+# title, Start there, down to OFFLINE GAME and A, A on SINGLE MODE, A on slot A's first empty character, and up to YES
+# and A, which opens the maker on its classes, in phase 5, near frame 1500 (tests/solo_test.cmake).
+seats press
+0 0 add gamepad
+1200 0 press dpad-up
+1210 0 release dpad-up
+1240 0 press south
+1250 0 release south
+1320 0 press south
+1330 0 release south
+1600 0 press start
+1608 0 release start
+1700 0 press dpad-down
+1708 0 release dpad-down
+1760 0 press south
+1768 0 release south
+2300 0 press south
+2308 0 release south
+2500 0 press south
+2508 0 release south
+2600 0 press dpad-up
+2608 0 release dpad-up
+2700 0 press south
+2708 0 release south

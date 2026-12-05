@@ -194,6 +194,25 @@ add_test(NAME preburst_logos
                  "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/tests" -DTICKS=1920
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/logos_test.cmake")
 set_tests_properties(preburst_logos PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_logos: skipped, " TIMEOUT 900)
+# Seats by press: preburst_port --headless once past the title with tests/seats_input.txt's presses, recorded, two pads
+# that take no port until each presses Start, the second first: sl-replay's reading of the recording must connect port
+# 0 at the second's press and port 1 at the first's, and the line must show the boot's phases (tests/seats_test.cmake).
+add_custom_target(preburst_seats_tool ALL DEPENDS sl-replay)
+add_test(NAME preburst_seats
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/seats_input.txt" -DTICKS=2100
+                 "-DSL_REPLAY=$<TARGET_FILE:sl-replay>" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/seats"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/seats_test.cmake")
+set_tests_properties(preburst_seats PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_seats: skipped, " TIMEOUT 1800)
+# One player who never joins: preburst_port --headless with tests/solo_pad_input.txt's gamepad and
+# tests/solo_keyboard_input.txt's keyboard, each seated by press and again by plug: each run reaches the character
+# maker, and by press plays the same game as by plug (tests/solo_test.cmake).
+add_test(NAME preburst_solo
+         COMMAND "${CMAKE_COMMAND}" "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DPAD_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_pad_input.txt"
+                 "-DKEYBOARD_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_keyboard_input.txt" -DTICKS=1600
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/solo" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/solo_test.cmake")
+set_tests_properties(preburst_solo PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_solo: skipped, " TIMEOUT 1800)
 # The calendar: preburst_port --headless once, answering YES to the time set's first message with
 # tests/calendar_input.txt's presses, which returns to the console's menu: the program ends cleanly, once, and does not
 # launch the game again into the same message (tests/calendar_test.cmake).
