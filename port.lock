@@ -334,6 +334,19 @@
       "unit": "psov3/pso/ui/frontend/TAdLoadQuestCellGC"
     },
     {
+      "address": ".text:0x8023EAC4",
+      "begin": 9811,
+      "blob": "f5be7a84ecc91db770751babca44120b260c286f",
+      "end": 9995,
+      "file": "override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes.cpp",
+      "symbol": "open_enter_serial_access_scene__21TAdMultiChgGameModeGCFv",
+      "text_sha256": "cf09c149477b7900f45863919b2e6207a6265feea9c724476da42ad6ff3c4af3",
+      "unit": "psov3/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes"
+    },
+    {
       "address": ".text:0x802C5040",
       "begin": 4642,
       "blob": "85ae516b2ff07e2c9065b60a7a6aad4d76600843",
@@ -1631,6 +1644,19 @@
       "source": "include/pso/network/TProtocolLateHelpers.h",
       "symbol": "__dl__9TProtocolFPv",
       "text_sha256": "6ac6d4342385334c15e787933b2fbacc35fa24da7e60335e16bcae7f0eb31dd1",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DAEB0",
+      "begin": 12780,
+      "blob": "708378e301d406410e6825c41b0c6eff4f352cd7",
+      "end": 13569,
+      "file": "override/TProtocol_set_server_info.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "set_server_info__9TProtocolFPCcPCcPCcPCcPCcUs",
+      "text_sha256": "3999048beccbfca83212e806a6ae1f520a55c27ecf06ce1c0fe7714823a29f60",
       "unit": "psov3/pso/network/TProtocol"
     },
     {
@@ -3558,6 +3584,19 @@
       "unit": "psov3/pso/ui/font/TNECFontEORFunction"
     },
     {
+      "address": ".text:0x80145A94",
+      "begin": 779,
+      "blob": "f46570796616ca89257f88d231e342cebd70a59b",
+      "end": 4716,
+      "file": "override/load_network_info.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/NetworkSettings.cpp",
+      "symbol": "load_network_info__Fv",
+      "text_sha256": "1c5c801784c6cf300a81e3a47a2050d6fbe0462374e925a425afc488f9661dcc",
+      "unit": "psov3/pso/network/NetworkSettings"
+    },
+    {
       "address": ".text:0x803DE328",
       "begin": 12707,
       "blob": "ea4fe0f1891c285fdb5d878d4e1fc603505be4f6",
@@ -4908,6 +4947,19 @@
       "symbol": "sin_table_lookup",
       "text_sha256": "730269a7186ff15b7bc01ea75c6b79edb13ab7583170240f1b0f9bbac6b841f4",
       "unit": "psov3/SinCosTable"
+    },
+    {
+      "address": ".text:0x8032B0A8",
+      "begin": 6469,
+      "blob": "6e4eb254265768a9df319f6d21e5b608e0b374af",
+      "end": 6992,
+      "file": "override/store_serial_access_key.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdEnterBaseGC.cpp",
+      "symbol": "store_serial_access_key__FPCcPCcPCc",
+      "text_sha256": "f643a1fe17ac57310a7f916fab53be1ed42bcf7aac320b83543956448375dc6d",
+      "unit": "psov3/pso/ui/frontend/TAdEnterBaseGC"
     },
     {
       "address": ".text:0x803E37A8",

@@ -1134,6 +1134,54 @@ int32_t preburst_logo_skip_register(void);
 // always with port.skip_logos off or not registered. The game's thread.
 int32_t preburst_logo_skip(int32_t stage);
 
+// --- Online play (seam/online.cpp, seam/online_lobby.cpp) ------------------------------------------------------
+
+// Registers port.online.server, the server the title's ONLINE GAME connects to: the name of an entry in
+// config:servers.toml, or host[:port] (9103 when left out); empty, the default, for none. Returns
+// sl_settings_register's result. The main thread, before os starts.
+int32_t preburst_online_register(void);
+// For TProtocol::set_server_info, in place of the game's table of Sega's servers: the chosen server's host,
+// NUL-terminated, into `host` (`capacity` bytes, the game's 32), and its port into *port. 1, or 0 when no server is
+// chosen, the one chosen cannot be used or its host does not fit, each logged: the game then answers "cannot resolve"
+// and looks nothing up. The game's thread.
+int32_t preburst_online_server(char* host, uint32_t capacity, uint16_t* port);
+// For TProtocol::set_server_info, after the game's connect: its result, 0 connected, 1 the server did not answer, 2 the
+// host was not found. Counted and logged. The game's thread.
+void preburst_online_connected(int32_t result);
+
+// A Hunter's License as the game takes it: the serial as 8 hexadecimal digits, the access key's 12 digits and the
+// password's 1 to 8 letters and digits, each NUL-terminated.
+typedef struct preburst_license {
+    char serial[9];
+    char access_key[13];
+    char password[9];
+} preburst_license;
+// For TAdMultiChgGameModeGC::open_enter_serial_access_scene: the chosen server's license into *license, made for it on
+// its first connect and kept with it, or the one written in its entry's license file: 1, and the license is in use
+// (preburst_online_license_in_use) until the next call. 0, with *license zeroed and none in use, when no server is
+// chosen, its entry takes the character's own license (`license = "save"`), or its license cannot be read or made
+// (logged): the game's own scenes then take the character's or ask. The license's values are never logged. The
+// game's thread.
+int32_t preburst_online_license(preburst_license* license);
+// 1 while a license from preburst_online_license is in use, so the game keeps it out of the character's save
+// (store_serial_access_key's override). Any thread.
+int32_t preburst_online_license_in_use(void);
+
+// What the online seam did this run, for the port's report.
+typedef struct preburst_online_counts {
+    uint32_t connects;       // set_server_info calls given a server
+    uint32_t refused;        // those given none
+    uint32_t connected;      // connects whose server answered (result 0)
+    uint32_t licenses_made;  // licenses made for a server
+    uint32_t licenses_given; // licenses handed to the game
+    int32_t last_result;     // the last connect's result, -1 before any
+} preburst_online_counts;
+void preburst_online_get_counts(preburst_online_counts* out);
+// 1 when the game is in a server's lobby, which the server's 67 entered (TLobby::lobby_entered_flag), with its lobby's
+// and block's numbers in *lobby and *block (either may be NULL); 0 otherwise. A moment's values, read without a lock.
+// Any thread.
+int32_t preburst_online_lobby(int32_t* lobby, int32_t* block);
+
 // --- The players (seam/player.cpp) --------------------------------------------------------------------------------
 
 // The position of player_slot_table[slot], the game's player in that slot, as x, y and z in `xyz`: 1, or 0 when the

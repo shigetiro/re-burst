@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 3f3ec80fe75330e7cbe998bfa39f29b8e8857ad9
+    GIT_TAG d05799a059fae06f65bfacc869ca340f435f97ee
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -155,13 +155,19 @@ preburst_port_includes(preburst_players)
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
 target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja)
 
+# Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
+# config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
+# (preburst_online_store) links it without the game.
+add_library(preburst_online OBJECT seam/online.cpp)
+target_link_libraries(preburst_online PRIVATE sonar::core)
+
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
 # mounts the package ./preburst import writes, and runs the game's main on a game thread. ./preburst play runs it on the
 # player's package.
 add_executable(preburst_port adapter/preburst_port.c)
 target_include_directories(preburst_port PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_port PRIVATE preburst_game preburst_seam preburst_boot preburst_players preburst_msl
-                      sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
+                      preburst_online sonar::legacy sonar::kit_dolphin_sdk sonar::kit_musyx sonar::kit_avetcp)
 # The port's version, which its log's first line and a crash report name: the checkout's commit, written into
 # preburst_version.h at each build (cmake/version.cmake), and only when it changed, so a build of the same commit
 # compiles nothing again.
@@ -751,7 +757,7 @@ target_compile_definitions(preburst_game_test
                            PRIVATE PREBURST_INTEGRITY_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_integrity")
 preburst_port_includes(preburst_game_test "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_link_libraries(preburst_game_test PRIVATE preburst_game preburst_seam preburst_boot preburst_players
-                      preburst_msl sonar::legacy
+                      preburst_msl preburst_online sonar::legacy
                       sonar::kit_dolphin_sdk
                       sonar::kit_musyx sonar::kit_avetcp sonar::fmt_disc sonar::fmt_prs sonar::fmt_afs sonar::fmt_gx
                           preburst_import_lib)
