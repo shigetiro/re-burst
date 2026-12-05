@@ -9,11 +9,10 @@
 # model's bytes changed without a seam's report, with the same line of the saves and of the card and no line of a
 # recording cut short.
 #
-# A run that stops: SCRIPT's presses into Pioneer 2 and --start-floor FLOOR, a floor one of whose files the package
-# leaves out, recorded: the run aborts at the file (tests/pending_test.cmake), which leaves the recording up to that
-# tick. Its replay must abort too, and both crash reports must have the same line of sonarlib's DVD kit and the same
-# lines of the run's tick, the main loop's phase and the floor, the first with "recording: <file>" and the second with
-# "replay: <file>". These runs have no core dump where a POSIX shell can turn it off.
+# A run to a floor: SCRIPT's presses into Pioneer 2 and --start-floor FLOOR, recorded for TICKS, must exit 0 on the
+# floor; its replay, which takes no script, no --ticks and no --start-floor, must exit 0 by itself with the same floor
+# line, the ask's tick and the arrival's included, the same last frame's hash and the same line of the saves. These
+# runs, and the whole run's, have no core dump where a POSIX shell can turn it off.
 #
 # A run that stopped where its replay does not: the whole run's recording, cut to its first half by PYTHON, must replay
 # to its last tick, exit 0, and print the line of a recording cut short.
@@ -55,7 +54,7 @@ endmacro()
 
 # Sets <prefix>_<line> to the output's line of each kind, "" without one.
 macro(end_lines prefix)
-    foreach(kind IN ITEMS preburst preburst_saves preburst_card preburst_replay)
+    foreach(kind IN ITEMS preburst preburst_saves preburst_card preburst_replay preburst_floor)
         string(REGEX MATCH "(^|\n)${kind}: [^\n]*" ${prefix}_${kind} "${output}")
         string(STRIP "${${prefix}_${kind}}" ${prefix}_${kind})
     endforeach()
@@ -81,36 +80,28 @@ if(NOT result EQUAL 0 OR replayed_preburst STREQUAL "" OR NOT replayed_preburst_
                         "${output}${shown}")
 endif()
 
-# A run that stops.
-set(stopped "${OUT_DIR}/stopped.rec")
-set(kinds "DVD[A-Za-z]+\\(\\): '[^'\n]*' is not in the package" "\nrun: headless, ticks [0-9]+\n" "\nphase: [0-9]+\n"
-          "\nfloor: [^\n]*\n")
+# A run to a floor.
+set(floor "${OUT_DIR}/floor.rec")
 foreach(run IN ITEMS recording replay)
     if(run STREQUAL "recording")
-        run_port(--ticks "${TICKS}" --input-script "${SCRIPT}" --start-floor "${FLOOR}" --record "${stopped}")
+        run_port(--ticks "${TICKS}" --input-script "${SCRIPT}" --start-floor "${FLOOR}" --record "${floor}")
     else()
-        run_port(--replay "${stopped}")
+        run_port(--replay "${floor}")
     endif()
-    set(${run}_lines "")
-    foreach(kind IN LISTS kinds)
-        string(REGEX MATCH "${kind}" found "${stderr}")
-        string(STRIP "${found}" found)
-        if(found STREQUAL "")
-            message(FATAL_ERROR "${NAME}: the ${run}'s run to ${FLOOR} has no match for \"${kind}\":\n"
-                                "${output}${shown}")
-        endif()
-        string(APPEND ${run}_lines "${found}\n")
-    endforeach()
-    string(FIND "${stderr}" "\n${run}: ${stopped}\n" named)
-    message("${NAME}: ${run}: exit ${result}\n${${run}_lines}")
-    if(result EQUAL 0 OR named EQUAL -1 OR NOT stderr MATCHES "sonarlib crash report\n")
-        message(FATAL_ERROR "${NAME}: the ${run}'s run to ${FLOOR} did not stop with a crash report that has "
-                            "\"${run}: ${stopped}\":\n${output}${shown}")
+    end_lines(${run})
+    string(REGEX MATCH " hash [0-9a-f]+$" ${run}_hash "${${run}_preburst}")
+    message("${NAME}: ${run} to ${FLOOR}: exit ${result}\n${${run}_preburst_floor}\n${${run}_hash}\n"
+            "${${run}_preburst_saves}")
+    if(NOT result EQUAL 0 OR "${${run}_hash}" STREQUAL "" OR NOT "${${run}_preburst_replay}" STREQUAL ""
+       OR NOT "${${run}_preburst_floor}" MATCHES "^preburst_floor: ${FLOOR} area [0-9]+ asked [0-9]+ arrived [0-9]+ ")
+        message(FATAL_ERROR "${NAME}: the ${run}'s run to ${FLOOR} did not end on the floor with its lines:\n"
+                            "${output}${shown}")
     endif()
 endforeach()
-if(NOT replay_lines STREQUAL recording_lines)
-    message(FATAL_ERROR "${NAME}: the replay stopped elsewhere than the recorded run:\n${recording_lines}\n"
-                        "${replay_lines}")
+if(NOT replay_preburst_floor STREQUAL recording_preburst_floor OR NOT replay_hash STREQUAL recording_hash
+   OR NOT replay_preburst_saves STREQUAL recording_preburst_saves)
+    message(FATAL_ERROR "${NAME}: the replay to ${FLOOR} ended elsewhere than the recorded run:\n"
+                        "${recording_preburst_floor}${recording_hash}\n${replay_preburst_floor}${replay_hash}")
 endif()
 
 # A run that stopped where its replay does not.

@@ -34,12 +34,6 @@ constexpr const char* dolphin_bml =
     "the dolphin's models and motions (TObjPathObj.cpp:43), a BML archive whose body's motion, d_dolf.njm, its draw "
     "samples with packed rotation (:246-248) and whose five paths it samples without (:149-164)";
 
-// The lobby's archives, online only (pso-16.md's E11).
-constexpr const char* lobby_bml =
-    "the online lobby's models and motions, a BML archive the lobby's objects read (TObjLobbyMain.cpp:64, "
-    "TObjButterflyLobby.cpp:26, TObjFish.cpp:445, LobbyGoGoBall.cpp:83-87): left for the step that converts the lobby "
-    "(E11)";
-
 // The BML archives at the disc's root no code names.
 constexpr const char* unnamed_bml =
     "never read: no string of the game's executable and no source of the decompilation names it";
@@ -129,10 +123,9 @@ const std::vector<Rule> table = {
      "(TPhotonFarlla.cpp:204, TPhotonMagicSquare.cpp:43)"},
     // The other BML archives at the disc's root (step 16d), each read by the name its reader's resource descriptor
     // gives (BmlResource.cpp), and decided by its motions' keys as the archives' members above are.
-    {"bm_obj_lobby_*.bml", later, nullptr, 16, false, 16, lobby_bml},
-    {"bm_butterfly_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
-    {"bm_sakana_obj_lobby.bml", later, nullptr, 16, false, 16, lobby_bml},
-    {"biri_ball.bml", later, nullptr, 16, false, 16, lobby_bml},
+    {"bm_sakana_obj_lobby.bml", convert, "bml-packed.ninja", 0, false, 16,
+     "the online lobby's school of fish's models and motions, a BML archive whose motions TObjFish samples with packed "
+     "rotation, as the areas' fish (TObjFish.cpp:177 and 440; E11)"},
     {"bm_obj_seabed_dolphin.bml", convert, "bml-dolphin.ninja", 0, false, 16, dolphin_bml},
     {"ad_f_moyouring.bml", leave, nullptr, 0, false, 16, unnamed_bml},
     {"bm_eff_freeze.bml", leave, nullptr, 0, false, 16, unnamed_bml},
@@ -167,13 +160,6 @@ const std::vector<Rule> table = {
     {"SetDataTable*.rel", convert, "rel.set_data_table", 0, false, 16,
      "a drop mode's set file names by area and layout, relocatable MapSetModule data (update_drop_item, "
      "FloorWaveEvents.cpp:252-269)"},
-    // The lobby's scene files, online only: left for the step that lays out the lobby against its fixed buffers
-    // (pso-16.md's E11, TScene.cpp:490-670).
-    {"Scene/map_lobby_*.rel", later, nullptr, 16, false, 16,
-     "the online lobby's scene and collision, read into the lobby's fixed buffers (E11, TScene.cpp:490-670)"},
-    {"Scene/map_soccer*.rel", later, nullptr, 16, false, 16,
-     "the online lobby's soccer field's scene and collision, read into the lobby's fixed buffers (E11, "
-     "TScene.cpp:490-670)"},
     // The ship's boss room's other files, map_boss01sw*: no code names them. The game reads a floor's scene files by
     // the names of floor_map_registry and the boss rooms' tables, none of which is boss01sw; its n.rel's tag is no
     // format the game knows (scene_format_dispatch_tables, TScene.cpp:61-65) and its c.rel's groups overlap.
@@ -373,9 +359,10 @@ const std::vector<Rule> table = {
     {"*.tpl", leave, nullptr, 0, false, 13, "read only by the web browser, iwanaga.dol"},
     {"**/*.scc", leave, nullptr, 0, false, 13, "Visual SourceSafe's records, left on the disc"},
     {"*.bnr", leave, nullptr, 0, false, 13, "the disc's banner, which the console's menu reads"},
-    // The online lobby's set files: left for the step that lays out the lobby against its fixed buffers (E11).
-    {"SET/map_lobby_*.dat", later, nullptr, 16, false, 16,
-     "the online lobby's objects, read with the lobby's scene into its fixed buffers (E11)"},
+    // The online lobby's set files (pso-16.md's E11).
+    {"SET/map_lobby_*o.dat", copy, nullptr, 0, false, 16,
+     "the online lobby's objects, which load_map_set_data reads from SET/ as the set archives' rows "
+     "(MapSetData.cpp:685-704; step 16b's E3)"},
 };
 
 constexpr sl_draw_class unknown = SL_DRAW_CLASS_UNKNOWN, world = SL_DRAW_CLASS_WORLD,
@@ -438,6 +425,8 @@ const std::vector<ClassRule> class_table = {
     {"re_b_mark_base.bml", world, "a tombstone's base (TObjTombstone.cpp:52-55)"},
     {"rico_ring.bml", world, "Rico's ring in the title's demo (TAdRicoRingCtrl.cpp:35-38)"},
     {"bm_ply_photon_chair.bml", world, "the chairs the players sit on (TPlyPhotonChair.cpp:32-34)"},
+    {"bm_butterfly_lobby.bml", world, "the online lobby's butterflies (TObjButterflyLobby.cpp:28-31)"},
+    {"biri_ball.bml", world, "the soccer lobby's ball, its goal and the toys beside it (LobbyGoGoBall.cpp:85-91)"},
     // The effects.
     {"Effect_nt.rel", effect, "the boot's effect models"},
     {"bm_tec_regurar.bml", effect, "the techniques' models"},

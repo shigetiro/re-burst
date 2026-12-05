@@ -269,9 +269,10 @@ set_tests_properties(preburst_bind_every_draw PROPERTIES SKIP_REGULAR_EXPRESSION
 # bm4_ps_ma_body.bml, Vol Opt's room its door's, bm_o_door_vo_ship.bml, and the Seabed's upper floor the dolphin's,
 # bm_obj_seabed_dolphin.bml. The Seabed's lower floor, 2:11, loads the dolphin's too and stands, but has no test here
 # while it draws a terminal's screen unbound: a tree's child drawn as a tree of its own (TObjComputer::draw_model,
-# TObjComputer.cpp:172).
+# TObjComputer.cpp:172). preburst_floor_lobby is floor 15, the online lobby, which the game loads offline too: its
+# scene, its objects and its set files, the last of the disc's files the importer converts.
 foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "jungle 2 2:7 25" "cave2 1 1:4 4"
-                       "cave3 1 1:5 5" "volopt 1 1:13 13" "seabed_upper 2 2:10 28")
+                       "cave3 1 1:5 5" "volopt 1 1:13 13" "seabed_upper 2 2:10 28" "lobby 1 1:15 15")
     string(REPLACE " " ";" floor "${floor}")
     list(GET floor 0 name)
     list(GET floor 1 episode)
@@ -285,24 +286,20 @@ foreach(floor IN ITEMS "episode1 1 1:1 1" "episode2 2 2:14 32" "cave1 1 1:3 3" "
     set_tests_properties(preburst_floor_${name} PROPERTIES
                          SKIP_REGULAR_EXPRESSION "preburst_floor_${name}: skipped, " TIMEOUT 1800)
 endforeach()
-# A file the port does not convert yet stops the run by its name: preburst_port --headless once to Episode I's Pioneer
-# 2, asking by --start-floor for floor 15, the online lobby, whose scene Scene/map_lobby_06n.rel the package leaves
-# out until step 16 lays out the lobby: the run ends there, not with 0, and names the file and the step; the stop is an
-# abort, whose crash report then names the abort, the port's version and the importer's, the stack's functions, and
-# the adapter's lines of the run, its phase and its floor (tests/pending_test.cmake). The lobby's files are the last
-# the package leaves for a later step: once they are converted, the test takes a file the importer leaves out on
-# purpose.
-add_test(NAME preburst_pending_file
-         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_pending_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
+# A file the importer leaves out on purpose is named with its reason and the game goes on: preburst_port --headless
+# once to Episode I's Pioneer 2 and by --start-floor to floor 15, the online lobby, past movie.rel, CRI's Sofdec, which
+# the port has no use for: the run ends at its last tick with 0 on the floor, and its log names the file with the
+# leave row's reason (tests/left_file_test.cmake). A file left for a later step would stop the game with its name and
+# the step; the importer leaves none now that the lobby's files are converted.
+add_test(NAME preburst_left_file
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_left_file "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/episode1_input.txt"
-                 -DTICKS=4500 -DFLOOR=1:15 "-DFILE=Scene/map_lobby_06n\\.rel" -DSTEP=16
-                 "-DVERSION_HEADER=${preburst_generated}/preburst_version.h"
-                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/pending_test.cmake")
-set_tests_properties(preburst_pending_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_pending_file: skipped, "
-                     TIMEOUT 900)
+                 -DTICKS=4500 -DFLOOR=1:15 "-DFILE=movie\\.rel" "-DREASON=native code: CRI's Sofdec"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/left_file_test.cmake")
+set_tests_properties(preburst_left_file PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_left_file: skipped, " TIMEOUT 900)
 # A recorded run runs again as it ran: preburst_port --headless with --record and then --replay, past the title with
-# --check-models, then to the pending file's stop above, whose replay must stop in the same tick with the same lines,
-# then a recording cut to its half, whose replay says so (tests/replay_test.cmake).
+# --check-models, then by --start-floor to the online lobby, whose replay must arrive in the same tick and end with the
+# same frame, then a recording cut to its half, whose replay says so (tests/replay_test.cmake).
 add_test(NAME preburst_replay
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_replay "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/replay"

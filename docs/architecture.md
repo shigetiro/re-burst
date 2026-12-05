@@ -466,9 +466,9 @@ files from, on sonarlib's `sonar::import`. Only it and the tests read the disc (
    CRC-32s of the files the game's integrity check reads, so the check passes on converted files as it did on the
    disc.
 4. **What it leaves out.** The package records each file it does not hold and why, so the game's file system can tell
-   a file the port left out from one the disc never had. Opening a file left for a later step stops the game with
-   the file's name and the step, as a game that went on without it would crash somewhere else. `./preburst status`
-   counts the release's files by what the package holds of each.
+   a file the port left out from one the disc never had. Opening a file left for a later step would stop the game with
+   the file's name and the step, as a game that went on without it would crash somewhere else; no file waits for a
+   later step now. `./preburst status` counts the release's files by what the package holds of each.
 
 The converters lay each relocatable file out again at the host's sizes with sonarlib's schema walker and the game's own
 structures in `importer/preburst.schema` and `importer/walk_roots.h`, then write it in the game's form, enciphered or
@@ -547,7 +547,7 @@ game-specific work here.
 | 13 (done) | The importer, which writes `preburst.pkg` from the player's disc. |
 | 14 (done) | The boot: the game's `main` from the package, through its logos and title, with sound and the pad. |
 | 15 (done) | The title's draws on `kits/ninja`. |
-| 16 | The rest of the disc: every file the game reads converted or copied. Only the online lobby's scenes remain. |
+| 16 (done) | The rest of the disc: every file the game reads converted or copied, the online lobby's scenes last. |
 | 17 | The draws: every unit that calls GX moved to a seam on the kits, with nothing translated or interpreted, and the stubs deleted with the last call; with the measures Animal Crossing's port has. |
 | 18 | Input and saves: the ASCII keyboard, the memory card on `kits/card`, a Dolphin card's saves imported and exported as GCI files. |
 | 19 | Movies: a reader of Sofdec's SFD files in sonarlib, answering the game's hooks into `movie.rel`. |
