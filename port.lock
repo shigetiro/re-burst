@@ -308,6 +308,19 @@
       "unit": "psov3/pso/system/SubtractiveRng"
     },
     {
+      "address": ".text:0x8029A7B0",
+      "begin": 1546,
+      "blob": "73f9fc1aabac0efaf174d6f85b1df570f833f189",
+      "end": 2146,
+      "file": "override/TAdBackGC_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdBackGC.cpp",
+      "symbol": "render__9TAdBackGCFv",
+      "text_sha256": "4029ed27e696415e7da3216041bac045370b4314e34fa45d2ce9e35352252f25",
+      "unit": "psov3/pso/ui/frontend/TAdBackGC"
+    },
+    {
       "address": ".text:0x80019BD8",
       "begin": 6690,
       "blob": "61499fa50e35885ec3425127ab39a724d7c74f1b",
@@ -1891,6 +1904,19 @@
       "source": "src/pso/ui/frontend/TTitleBackground.cpp",
       "symbol": "__ct__16TTitleBackgroundFP11TTitleScene",
       "text_sha256": "81c8326bd8bd04efe77f32b6f88b86e621b034318b0dd7c59cdd70b04c0ff18a",
+      "unit": "psov3/pso/ui/frontend/TTitleBackground"
+    },
+    {
+      "address": ".text:0x80336D0C",
+      "begin": 3879,
+      "blob": "1c308e8ab388923dd7b5b76664104d25e285d10d",
+      "end": 4368,
+      "file": "override/TTitleBackground_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TTitleBackground.cpp",
+      "symbol": "render__16TTitleBackgroundFv",
+      "text_sha256": "78ab04d1f7d77c41696812235cb87e2838ff7054e42843f963eeb44277a3f917",
       "unit": "psov3/pso/ui/frontend/TTitleBackground"
     },
     {
@@ -4011,6 +4037,19 @@
       "symbol": "render_debug_text",
       "text_sha256": "ed0c0a5c0502f235a7326fdb3e3037286c7cf110acfcd5e7f1d28d2c7073c449",
       "unit": "psov3/DebugFont"
+    },
+    {
+      "address": ".text:0x8001C5C4",
+      "begin": 1806,
+      "blob": "696cb9bf75ec331f8271dc88877e7793c8b7d7a2",
+      "end": 1976,
+      "file": "override/render_logo_with_default.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TitleBackground.cpp",
+      "symbol": "render_logo_with_default__FP11NJS_TEXLISTiif",
+      "text_sha256": "9e2a67c32766736369765f4e671c5f1674e90b2c232eddb4a2308fb2eec80413",
+      "unit": "psov3/pso/ui/frontend/TitleBackground"
     },
     {
       "address": ".text:0x801E2E34",

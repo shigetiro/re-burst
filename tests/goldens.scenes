@@ -2,11 +2,14 @@
 # first frame whose keys hold every value its line gives, in hex. phase is the main loop's phase the frame was drawn
 # in (1 the logos, a the boot's scenes: the agreement, the time set and the title), frame the frame's number from 1.
 # The frames are tests/boot_input.txt's, whose presses the agreement and the time set's first message wait for.
-# sides=any: on a wider display the title's sparkles, drawn over the scene, reach the added columns, so the wide run
-# compares the title's middle alone (sl-capture compare).
+# sides=any: on a wider display the agreement's and the time set's grid tunnel repeats into the added columns
+# (override/TAdBackGC_render.cpp), and the title's art's edges and its sparkles, drawn over the scene, reach them
+# (override/TTitleBackground_render.cpp), so the wide run compares those scenes' middle alone (sl-capture compare).
+# The logos' plates' edges' color fills the added columns (override/render_logo_with_default.cpp), one color along
+# each row.
 logo_sega phase=1 frame=c8
 logo_sonic_team phase=1 frame=15e
 logo_fade phase=1 frame=1e0
-agreement phase=a frame=244
-time_set phase=a frame=280
+agreement phase=a frame=244 sides=any
+time_set phase=a frame=280 sides=any
 title phase=a frame=3e8 sides=any

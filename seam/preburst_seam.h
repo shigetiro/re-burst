@@ -298,8 +298,24 @@ void preburst_draw_windows(int32_t on);
 // display's; PREBURST_KIND_OVER_SCENE for what is drawn over the 3D at the places the game projected it, the effects
 // the game draws in its 2D: the particles' sprites, glares, lens flares. The overrides of the functions that draw them
 // set it around their draws and 0 after, or the kind it returns, the one it replaces, where the draw may run inside
-// another's mark.
+// another's mark. PREBURST_KIND_BACKDROP and the kinds after it for what the game draws behind the rest to fill the
+// frame, a menu's or a loading screen's art, its logos' plates, the patterns and effects over them: kept at the
+// frame's height in the display's middle, not at the UI scale, and on a wider display filled to its sides, by the
+// kind, from what the game draws (sonarlib's SL_NINJA_SCREEN_BACKDROP): PREBURST_KIND_BACKDROP_REPEATED for art that
+// repeats at the frame's width, PREBURST_KIND_BACKDROP_MIRRORED for art that does not repeat,
+// PREBURST_KIND_BACKDROP_HELD for a plate whose edges' colour fills the sides, and PREBURST_KIND_BACKDROP for what
+// fills none, as an effect kept on its art, or what the override draws across the columns itself
+// (preburst_draw_backdrop_columns).
 int32_t preburst_draw_kind(int32_t kind);
+// The frame's columns, from first to last, that a backdrop shows on the display (PREBURST_KIND_BACKDROP): 0 to 640 at
+// the console's shape and with sonar.video.widescreen off, and wider on a wider display, 320 less and more 320 times
+// the display's widening (sonarlib's sl_render_get_widening). For an override whose art repeats at a period of its own,
+// which draws it again across them.
+void preburst_draw_backdrop_columns(float columns[2]);
+// The UI scale in percent the game's 2D in the display's middle is drawn at: sonar.video.ui_scale, at most 100
+// (sonarlib's sl_anchor_ui_scale for SL_ANCHOR_CENTER), and 100 before the first present and on the null sink. For an
+// override that covers what a smaller scale shows of a draw past the frame's edges.
+uint32_t preburst_draw_middle_ui_scale(void);
 // 1 while the game draws a list it rebuilds each tick in an order of its own, the particles' sprites, whose quad k need
 // not be the last tick's quad k: their runs take no id, so with sonar.video.smooth_motion on the presenter blends none
 // of them with the last tick's and they show as the tick drew them (sonarlib's kits/ninja/screen.h,
@@ -356,11 +372,15 @@ int32_t preburst_windows_menu_joins_hud(void);
 // The marks' values for the overrides, which include none of sonarlib's headers: sonarlib's sl_anchor
 // (sonar/render/frame.h) and sl_ninja_screen_kind, which seam/screen.c checks them against.
 enum {
-    PREBURST_ANCHOR_RIGHT = 2,     // SL_ANCHOR_RIGHT, against the display's right edge
-    PREBURST_ANCHOR_STRETCH = 3,   // SL_ANCHOR_STRETCH, stretched across the display
-    PREBURST_ANCHOR_BOTTOM = 0x20, // SL_ANCHOR_BOTTOM, a row: the UI scale holds the frame's bottom row
-    PREBURST_KIND_OVER_SCENE = 1,  // SL_NINJA_SCREEN_OVER_SCENE
-    PREBURST_KIND_EDGES = 2        // SL_NINJA_SCREEN_EDGES
+    PREBURST_ANCHOR_RIGHT = 2,           // SL_ANCHOR_RIGHT, against the display's right edge
+    PREBURST_ANCHOR_STRETCH = 3,         // SL_ANCHOR_STRETCH, stretched across the display
+    PREBURST_ANCHOR_BOTTOM = 0x20,       // SL_ANCHOR_BOTTOM, a row: the UI scale holds the frame's bottom row
+    PREBURST_KIND_OVER_SCENE = 1,        // SL_NINJA_SCREEN_OVER_SCENE
+    PREBURST_KIND_EDGES = 2,             // SL_NINJA_SCREEN_EDGES
+    PREBURST_KIND_BACKDROP = 4,          // SL_NINJA_SCREEN_BACKDROP
+    PREBURST_KIND_BACKDROP_REPEATED = 5, // SL_NINJA_SCREEN_BACKDROP_REPEATED
+    PREBURST_KIND_BACKDROP_MIRRORED = 6, // SL_NINJA_SCREEN_BACKDROP_MIRRORED
+    PREBURST_KIND_BACKDROP_HELD = 7      // SL_NINJA_SCREEN_BACKDROP_HELD
 };
 
 // --- The textures (seam/texture.c) --------------------------------------------------------------------------------
@@ -440,6 +460,7 @@ typedef struct preburst_screen_counts {
     uint64_t edges;      // of them, the game's 2D whose content reaches the frame's edges (preburst_draw_kind)
     uint64_t over;       // of them, drawn over the scene (preburst_draw_kind)
     uint64_t in_scene;   // of them, the game's UI at a point of the scene (preburst_draw_scene_point)
+    uint64_t backdrops;  // of them, a backdrop's (preburst_draw_kind)
     uint64_t dropped;    // draws that reached no frame: none given, a primitive or count GX does not take, or no memory
     uint64_t refused;    // runs core refused
     uint64_t runs;       // runs the kit recorded

@@ -394,20 +394,23 @@ set_tests_properties(preburst_pioneer2 PROPERTIES SKIP_REGULAR_EXPRESSION "prebu
                                                   FIXTURES_SETUP preburst_pioneer2_4x3)
 # The loads at 21:9 (1120): tests/city_input.txt's presses through the boot's loads and the floor's load into Pioneer 2,
 # tests/load.scenes's pictures written and not compared, since the particles' frames move with the host's load times.
-# The run's screen line counts the draws anchored right, the boot's loads' compass, and those drawn over the scene, the
-# title's sparkles and the floor's load's warp.
+# The run's screen line counts the draws anchored right, the boot's loads' compass, those drawn over the scene, the
+# title's sparkles and the floor's load's warp, and the backdrops', the logos' plates, the title's art and the grid's
+# tunnel behind the boot's screens.
 add_test(NAME preburst_load_wide
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_load_wide "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>"
                  "-DPACKAGE=${PREBURST_PACKAGE}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/city_input.txt"
                  -DTICKS=3700 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/load.scenes"
                  "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/load_wide" "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}"
-                 -DDISPLAY=1120x480 "-DCOUNTS=right over" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+                 -DDISPLAY=1120x480 "-DCOUNTS=right over backdrops" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_load_wide PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_load_wide: skipped, " TIMEOUT 1800)
 # The same scenes once on a wider display, 480 high: the title's at 16:9 (854), the menus' at 21:9 (1120), each the
 # runs above in its middle within sl-capture compare's threshold of 8, each row of the columns beside it one color, the
 # clear's or a rule's that reaches the display's edge, but in the scenes their lists give sides=any. In the game mode's
 # scene, the rules under the headers, at rows 32 on the right and 43 on the left, are their colors to the display's
 # edges; in the class select's, the wall's right strip at row 240 is within 8 of its color to the display's right edge.
+# With widescreen off the same displays show the console's frame alone, each scene the 4:3 run's byte for byte: the
+# backdrops' fills and the rules' reach to the display's sides turn off with it.
 # The menus' scenes may each have up to 3 of the middle's 307,200 pixels past the threshold (a share of 0.00001): the
 # maker's preview is 3D, drawn in the scene's view, which the wider display widens (Hor+), so its projection is not the
 # 4:3 run's, and its floats can put a pixel's center on the other side of a triangle's edge, a pixel the 4:3 run leaves
@@ -425,6 +428,8 @@ if(TARGET sl-capture)
     set(preburst_menus_edge_rows "game_mode,32,right game_mode,43,left class_select,240,right")
     foreach(wide IN ITEMS "goldens;16x9;854;boot_input.txt;2100;8;-;-;0"
                           "menus;21x9;1120;menus_input.txt;3200;8;-;${preburst_menus_edge_rows};0.00001"
+                          "goldens;ws_off;854;boot_input.txt;2100;0;sonar.video.widescreen=false;-;0"
+                          "menus;ws_off;1120;menus_input.txt;3200;0;sonar.video.widescreen=false;-;0"
                           "menus;ui150;640;menus_input.txt;3200;0;sonar.video.ui_scale=150;-;0"
                           "menus;smooth_text;640;menus_input.txt;3200;changed;sonar.video.smooth_text=true;-;0")
         list(GET wide 0 run)
