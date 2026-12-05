@@ -175,8 +175,10 @@ option.
 Online play uses ONLINE GAME on the title, with a server of your choice. The details are in
 [Online play](architecture.md#online-play).
 
-- **Choose the server.** Set `port.online.server` to the name of an entry in `servers.toml`, which sits in your
-  config folder next to `settings.toml`, or to `host[:port]`. For example: `--set port.online.server=127.0.0.1:9103`.
+- **Choose the server.** After the license agreement, the game lists your servers. Pick one with A, or pick "Add a
+  server" and type its address, `host[:port]`, with the game's keyboard. The address is saved to `servers.toml`, which
+  sits in your config folder next to `settings.toml`. The server you pick is kept in `port.online.server`, which you
+  can also set yourself, for example `--set port.online.server=127.0.0.1:9103`.
 - **The license.** The port makes a Hunter's License for each server on its first connect. It keeps the license in
   your data folder, at `servers/<entry>/license.toml`, readable by you alone. Back that file up: the server knows your
   account by it.

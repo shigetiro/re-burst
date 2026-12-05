@@ -306,9 +306,10 @@ player that failed.
 
 ### Online play
 
-`seam/online.cpp`, `seam/online_lobby.cpp` and four `change` overrides. The title's ONLINE GAME connects to a server the
-player chooses in place of Sega's, through the game's own scenes. `kits/avetcp` is the broadband adapter, so there is
-no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and downloads, is the server's.
+`seam/online.cpp`, `seam/online_lobby.cpp`, `seam/online_scenes.cpp` and five `change` overrides. The title's ONLINE
+GAME connects to a server the player chooses in place of Sega's, through the game's own scenes. `kits/avetcp` is the
+broadband adapter, so there is no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and downloads,
+is the server's.
 
 - **The network's settings** (`override/load_network_info.cpp`). There is no settings file on the card. Broadband by
   DHCP fills `ntInf`, as its load does for a file it cannot read. The DNS servers are the lease's, which the kit
@@ -316,9 +317,17 @@ no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and dow
 - **The server** (`override/TProtocol_set_server_info.cpp`). The game's one connect goes to the chosen host and port,
   not to `game04.st-pso.games.sega.net`. With no server chosen it answers the game's 2, "cannot resolve", and looks
   nothing up: Sega's names never leave the host.
-- **The Hunter's License** (`override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp`). The chosen server's
-  license fills the serial number, the access key and the password, and the online phase follows. The screens that ask
-  for them are not shown. With none, the console's screens take the character's license or ask for one.
+- **The server list** (`override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp`,
+  `override/TAdMultiChgGameModeGC_create_mode_scene.cpp`, `seam/online_scenes.cpp`). After the license agreement,
+  where the console asks for the Hunter's License, the game lists the servers: the entries of `servers.toml` and the
+  chosen one, with the chosen one selected and "Add a server" last. The list is made of the game's own windows, as
+  the scene states 30 and 31 that `create_mode_scene` adds after the console's 0 to 29. A on a server chooses it and
+  connects. "Add a server" opens the game's keyboard, as the PPP password's screen does, for an address, `host[:port]`.
+  The address is saved to `servers.toml` as an entry named `host:port` and chosen, and the list opens again. B goes
+  back. The game's keyboard takes the pad, as on the console.
+- **The Hunter's License** (`seam/online_scenes.cpp`). The chosen server's license fills the serial number, the
+  access key and the password, and the online phase follows. The screens that ask for them are not shown. With none,
+  the console's screens take the character's license or ask for one.
 - **The character's save** (`override/store_serial_access_key.cpp`). While a server's license is in use, the game
   stores none of it in the character, which keeps its own.
 
@@ -385,7 +394,7 @@ changes. A conflict is left in `.sl_port/update/` to resolve.
 
 ### What the overrides are
 
-There are 395 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
+There are 396 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
 
 | Kind | Overrides | What they are |
 |---|---|---|
@@ -393,7 +402,7 @@ There are 395 overrides and 11 shadowed headers. By kind, `./preburst status` co
 | `portability` | 133 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
 | `enhancement` | 19 | The draw distance's hooks |
 | `interpolation` | 4 | The object walks and `TObject`'s destructor, which own the draws' ids |
-| `change` | 6 | `TMovie`'s constructor until step 19, the skippable logos, and online play's four: the network's settings, the server, the Hunter's License and its save (Online play) |
+| `change` | 7 | `TMovie`'s constructor until step 19, the skippable logos, and online play's five: the network's settings, the server, the server list's two and the license's save (Online play) |
 
 The seams stay: they are the port. The portability overrides each name the decompilation's change that retires them,
 and are reported to pso-decomp, never fixed here. By cause they are:

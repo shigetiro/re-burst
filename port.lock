@@ -334,6 +334,19 @@
       "unit": "psov3/pso/ui/frontend/TAdLoadQuestCellGC"
     },
     {
+      "address": ".text:0x8023ED34",
+      "begin": 12148,
+      "blob": "f5be7a84ecc91db770751babca44120b260c286f",
+      "end": 15235,
+      "file": "override/TAdMultiChgGameModeGC_create_mode_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes.cpp",
+      "symbol": "create_mode_scene__21TAdMultiChgGameModeGCFv",
+      "text_sha256": "bd59908858b0cd088bde15a919ee33d2d575fdc22c00e732df3f662bd24bc1eb",
+      "unit": "psov3/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes"
+    },
+    {
       "address": ".text:0x8023EAC4",
       "begin": 9811,
       "blob": "f5be7a84ecc91db770751babca44120b260c286f",

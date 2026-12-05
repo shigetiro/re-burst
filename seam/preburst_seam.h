@@ -1134,7 +1134,7 @@ int32_t preburst_logo_skip_register(void);
 // always with port.skip_logos off or not registered. The game's thread.
 int32_t preburst_logo_skip(int32_t stage);
 
-// --- Online play (seam/online.cpp, seam/online_lobby.cpp) ------------------------------------------------------
+// --- Online play (seam/online.cpp, seam/online_lobby.cpp, seam/online_scenes.cpp) ------------------------------
 
 // Registers port.online.server, the server the title's ONLINE GAME connects to: the name of an entry in
 // config:servers.toml, or host[:port] (9103 when left out); empty, the default, for none. Returns
@@ -1177,6 +1177,26 @@ typedef struct preburst_online_counts {
     int32_t last_result;     // the last connect's result, -1 before any
 } preburst_online_counts;
 void preburst_online_get_counts(preburst_online_counts* out);
+// The server list of the game's online flow (seam/online_scenes.cpp): one server the player can pick, by the name
+// port.online.server takes, and its address.
+typedef struct preburst_online_choice {
+    char name[65];
+    char host[256];
+    uint16_t port;
+} preburst_online_choice;
+// The servers to pick from into out[0..capacity): servers.toml's usable entries in the file's order, the first of each
+// name, and before them the chosen host[:port] when servers.toml does not save it. Returns how many; *chosen (may be
+// NULL) is the chosen one's index, -1 when none is chosen. The game's thread.
+uint32_t preburst_online_servers(preburst_online_choice* out, uint32_t capacity, int32_t* chosen);
+// Chooses the server port.online.server names (`name` as preburst_online_servers gives it): 1, 0 when it cannot be set
+// (logged). The port's settings save it with the rest. The game's thread.
+int32_t preburst_online_choose(const char* name);
+// 1 when `text` is host[:port] (letters, digits, '.' and '-'; a port from 1 to 65535), 0 otherwise. Any thread.
+int32_t preburst_online_address_valid(const char* text);
+// Saves the server at `text` (host[:port]) to servers.toml as "host:port", unless an entry there has that name or that
+// host and port, and chooses it: 1 saved or there already, 0 chosen but not saved (no config folder, as in a headless
+// run, or the file cannot be written; logged), -1 not an address. The game's thread.
+int32_t preburst_online_add(const char* text);
 // 1 when the game is in a server's lobby, which the server's 67 entered (TLobby::lobby_entered_flag), with its lobby's
 // and block's numbers in *lobby and *block (either may be NULL); 0 otherwise. A moment's values, read without a lock.
 // Any thread.

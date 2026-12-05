@@ -3,8 +3,9 @@
 // user:servers/<entry>/license.toml, written whole (no .tmp left) in folders of mode 0700 and a file of 0600 on POSIX
 // hosts, the same license given again, a fixed one read and a bad one refused, an entry that takes the character's own
 // ("save") given none; with no server chosen nothing is given, so the game looks no name up; a run without user folders
-// keeps a made license in memory; and no license's value reaches the log. The user folders are the test's own, under
-// the build's tmp folder, never the player's.
+// keeps a made license in memory; no license's value reaches the log; and the game's server list, its servers listed
+// and an address added to servers.toml. The user folders are the test's own, under the build's tmp folder, never the
+// player's.
 #include "preburst_seam.h"
 
 #include <sonar/fs.h>
@@ -74,6 +75,14 @@ bool is_made(const preburst_license& license) {
 
 void choose(const char* server) {
     CHECK(sl_settings_set_string(sl_settings_find("port.online.server"), server) == SL_OK);
+}
+
+// port.online.server's value.
+std::string chosen_name() {
+    char text[300] = "";
+    size_t length = 0;
+    CHECK(sl_settings_get_string(sl_settings_find("port.online.server"), text, sizeof text, &length) == SL_OK);
+    return std::string(text);
 }
 
 // The server the seam gives set_server_info: 1 with its host and port, or 0.
@@ -162,6 +171,18 @@ void without_user_folders(preburst_license* kept) {
     // A host longer than the game's 31 characters is refused, not cut.
     choose("a-host-name-longer-than-the-game.example");
     CHECK(server(&host, &port) == 0);
+
+    // The list's "Add a server" with no config folder: chosen for the run, not saved; the list shows it alone.
+    CHECK(preburst_online_add("127.0.0.1:9600") == 0);
+    CHECK(chosen_name() == "127.0.0.1:9600");
+    CHECK(server(&host, &port) == 1);
+    CHECK(host == "127.0.0.1" && port == 9600);
+    preburst_online_choice list[4];
+    int32_t chosen = -1;
+    CHECK(preburst_online_servers(list, 4, &chosen) == 1);
+    CHECK(chosen == 0 && std::strcmp(list[0].name, "127.0.0.1:9600") == 0 && list[0].port == 9600);
+    choose("");
+    CHECK(preburst_online_servers(list, 4, &chosen) == 0 && chosen == -1);
     sl_fs_shutdown();
 }
 
@@ -316,6 +337,94 @@ void with_user_folders(const fs::path& root, const preburst_license& kept_in_mem
     sl_fs_shutdown();
 }
 
+// The server list of the game's online flow (seam/online_scenes.cpp): servers.toml's usable entries in the file's
+// order, the first of a name, and the chosen address first when no entry saves it; an address added is checked,
+// saved once as host:port with servers.toml written whole, and chosen; one there already, by name or by host and
+// port, is chosen as it is.
+void server_list(const fs::path& root) {
+    const fs::path file = root / "config" / "servers.toml";
+    write_text(file, "[[server]]\n"
+                     "name = \"Local\"\n"
+                     "host = \"127.0.0.1\"\n"
+                     "port = 9300\n"
+                     "[[server]]\n"
+                     "name = \"Bad host\"\n"
+                     "host = \"a b\"\n"
+                     "[[server]]\n"
+                     "name = \"Local\"\n"
+                     "host = \"127.0.0.9\"\n"
+                     "[[server]]\n"
+                     "name = \"Other\"\n"
+                     "host = \"other.invalid\"\n"
+                     "port = 9100");
+    sl_fs_desc desc{};
+    desc.io_threads = 1;
+    desc.user_root = root.c_str();
+    CHECK(sl_fs_init(&desc) == SL_OK);
+    preburst_online_choice list[8];
+    int32_t chosen = 5;
+
+    choose("");
+    CHECK(preburst_online_servers(list, 8, &chosen) == 2);
+    CHECK(chosen == -1);
+    CHECK(std::strcmp(list[0].name, "Local") == 0 && std::strcmp(list[0].host, "127.0.0.1") == 0);
+    CHECK(list[0].port == 9300);
+    CHECK(std::strcmp(list[1].name, "Other") == 0 && std::strcmp(list[1].host, "other.invalid") == 0);
+    CHECK(list[1].port == 9100);
+    choose("Other");
+    CHECK(preburst_online_servers(list, 8, &chosen) == 2 && chosen == 1);
+    choose("127.0.0.1:9500");
+    CHECK(preburst_online_servers(list, 8, &chosen) == 3 && chosen == 0);
+    CHECK(std::strcmp(list[0].name, "127.0.0.1:9500") == 0 && list[0].port == 9500);
+    CHECK(std::strcmp(list[1].name, "Local") == 0 && std::strcmp(list[2].name, "Other") == 0);
+    CHECK(preburst_online_servers(list, 1, &chosen) == 1 && chosen == 0);
+    CHECK(std::strcmp(list[0].name, "127.0.0.1:9500") == 0);
+
+    // Not an address: refused, and nothing written or chosen.
+    const std::string before = read_text(file);
+    for (const char* bad : {"", "a b", "host:0", "host:65536", "host:", ":9100", "host:12x", "host;rm"}) {
+        CHECK(preburst_online_address_valid(bad) == 0);
+        CHECK(preburst_online_add(bad) == -1);
+    }
+    CHECK(read_text(file) == before);
+    CHECK(chosen_name() == "127.0.0.1:9500");
+
+    // There already, by host and port or by name: chosen as it is, nothing written.
+    CHECK(preburst_online_add("127.0.0.1:9300") == 1);
+    CHECK(chosen_name() == "Local");
+    CHECK(read_text(file) == before);
+
+    // New: saved as host:port after what the file holds, whole, and chosen, once.
+    CHECK(preburst_online_address_valid("localhost") == 1);
+    CHECK(preburst_online_add("localhost") == 1);
+    CHECK(chosen_name() == "localhost:9103");
+    const std::string after = read_text(file);
+    CHECK(after == before + "\n\n[[server]]\nname = \"localhost:9103\"\nhost = \"localhost\"\nport = 9103\n");
+    CHECK(!has_tmp(root / "config"));
+    CHECK(preburst_online_add("localhost:9103") == 1);
+    CHECK(preburst_online_add("localhost") == 1);
+    CHECK(read_text(file) == after);
+    CHECK(preburst_online_servers(list, 8, &chosen) == 3 && chosen == 2);
+    CHECK(std::strcmp(list[2].name, "localhost:9103") == 0 && list[2].port == 9103);
+    std::string host;
+    uint16_t port = 0;
+    CHECK(server(&host, &port) == 1);
+    CHECK(host == "localhost" && port == 9103);
+    // Its license is kept where the address's was before it was saved: servers/localhost_9103.
+    preburst_license license{};
+    CHECK(preburst_online_license(&license) == 1);
+    CHECK(fs::exists(root / "servers" / "localhost_9103" / "license.toml"));
+    CHECK(read_text(file).find(license.access_key) == std::string::npos);
+
+    // An empty servers.toml, and none: the first entry starts the file.
+    fs::remove(file);
+    CHECK(preburst_online_add("10.0.0.2:9000") == 1);
+    CHECK(read_text(file) == "[[server]]\nname = \"10.0.0.2:9000\"\nhost = \"10.0.0.2\"\nport = 9000\n");
+    CHECK(preburst_online_servers(list, 8, &chosen) == 1 && chosen == 0);
+    choose("");
+    sl_fs_shutdown();
+}
+
 } // namespace
 
 int main() {
@@ -337,6 +446,7 @@ int main() {
     preburst_license kept{};
     without_user_folders(&kept);
     with_user_folders(root, kept);
+    server_list(root);
 
     sl_log_remove_sink(sink);
     sl_shutdown();

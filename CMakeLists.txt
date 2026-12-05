@@ -147,10 +147,12 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # controllers under port.skip_logos (seam/logos.cpp), the game's draw state the draw distance's runs keep and put
 # back (seam/draw_state.cpp), and the lights of the scene the game keeps as data, its actors' light objects, for
 # core's added lights (seam/scene_lights.cpp), the models' check, which hashes the bound models' bytes the game's
-# types lay out (seam/model_check.cpp), and whether the game is in an online lobby, from TLobby's statics
-# (seam/online_lobby.cpp). They read the game's data, so they link only with the game.
+# types lay out (seam/model_check.cpp), whether the game is in an online lobby, from TLobby's statics
+# (seam/online_lobby.cpp), and the online flow's server list, made of the game's scenes and windows
+# (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
-            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp)
+            seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
+            seam/online_scenes.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
@@ -899,7 +901,8 @@ add_test(NAME preburst_net COMMAND preburst_net)
 set_tests_properties(preburst_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 # Online play's store without the game or a server (tests/online_store.cpp): port.online.server's choice from
 # servers.toml or host[:port], each entry's Hunter's License made, kept private and given again, a fixed one read, the
-# character's own left to the game, nothing given with no server chosen, and no license's value in the log.
+# character's own left to the game, nothing given with no server chosen, no license's value in the log, and the game's
+# server list: the servers listed, and an address added to servers.toml.
 add_executable(preburst_online_store tests/online_store.cpp)
 target_include_directories(preburst_online_store PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 target_compile_definitions(preburst_online_store
@@ -935,7 +938,7 @@ if(NOT preburst_newserv STREQUAL "")
     add_test(NAME preburst_online
              COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_test.py"
                      --port $<TARGET_FILE:preburst_port> --package "${PREBURST_PACKAGE}"
-                     --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_input.txt" --ticks 9600
+                     --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_input.txt" --ticks 10200
                      --newserv "${preburst_newserv}" --system "${preburst_newserv_system}"
                      --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online")
     set_tests_properties(preburst_online PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_online: skipped, " TIMEOUT 3300)

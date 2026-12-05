@@ -75,14 +75,16 @@
 # A on CONFIRM: the game saves the character to PSO_CHARACTER on the card. Online, the episode select gives way at once to
 # the license agreement (TAdLicAgreementGC), whose cursor starts on the entry that declines: up to the one that agrees,
 # and A. With no Episode III save on the card, the network's password is next, which the port's settings pass, and
-# the port's Hunter's License for the chosen server fills the serial number, the access key and the password
-# (override/TAdMultiChgGameModeGC_open_enter_serial_access_scene.cpp): the game connects.
+# the port's server list opens (seam/online_scenes.cpp) on the chosen server, the test's own: A on it, and the port's
+# Hunter's License for it fills the serial number, the access key and the password: the game connects.
 6100 0 press south
 6108 0 release south
 6800 0 press dpad-up
 6808 0 release dpad-up
 6900 0 press south
 6908 0 release south
+7400 0 press south
+7408 0 release south
 # The server's menu after its login: A on its first entry, which goes to the lobby.
-7600 0 press south
-7608 0 release south
+8200 0 press south
+8208 0 release south

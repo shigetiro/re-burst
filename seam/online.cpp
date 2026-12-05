@@ -268,38 +268,34 @@ bool parse_port(const char* digits, uint16_t* port) {
     return true;
 }
 
-// The entry named `name` in config:servers.toml into *entry: 1, 0 when the file or the entry is missing, -1 when the
-// entry is there but not usable (logged).
-int find_saved(const char* name, Entry* entry) {
+// Calls on_entry(const Entry&) for each [[server]] of config:servers.toml, in the file's order, its port 9103 when it
+// gives none and its folder not yet made: 1, 0 when the file is missing, -1 when it cannot be read (logged).
+template <typename Fn>
+int each_saved(Fn on_entry) {
     size_t size = 0;
     const int read = read_file("config:servers.toml", &size);
     if (read <= 0)
         return read;
-    struct State {
-        const char* name;
-        Entry* entry;
-        Entry current;
-        bool in_server;
-        bool found;
-        bool bad;
-    } state{name, entry, {}, false, false, false};
-    auto finish = [&state] {
-        if (state.in_server && !state.found && std::strcmp(state.current.name, state.name) == 0) {
-            state.found = true;
-            *state.entry = state.current;
-        }
+    Entry current{};
+    bool in_server = false;
+    auto finish = [&] {
+        if (!in_server)
+            return;
+        if (current.port == 0)
+            current.port = default_port;
+        on_entry(static_cast<const Entry&>(current));
     };
     parse_toml(file_text, "servers.toml", [&](const TomlValue& value) {
         if (value.array_start) {
             finish();
-            state.in_server = std::strcmp(value.table, "server") == 0;
-            state.current = Entry{};
-            state.current.source = Source::made;
+            in_server = std::strcmp(value.table, "server") == 0;
+            current = Entry{};
+            current.source = Source::made;
             return;
         }
-        if (!state.in_server || std::strcmp(value.table, "server") != 0)
+        if (!in_server || std::strcmp(value.table, "server") != 0)
             return;
-        Entry& e = state.current;
+        Entry& e = current;
         if (std::strcmp(value.key, "name") == 0 && !value.is_integer) {
             copy_text(e.name, sizeof e.name, value.text, std::strlen(value.text));
         } else if (std::strcmp(value.key, "host") == 0 && !value.is_integer) {
@@ -327,10 +323,23 @@ int find_saved(const char* name, Entry* entry) {
         }
     });
     finish();
-    if (!state.found)
+    return 1;
+}
+
+// The entry named `name` in config:servers.toml into *entry, the first of that name: 1, 0 when the file or the entry
+// is missing, -1 when the entry is there but not usable (logged).
+int find_saved(const char* name, Entry* entry) {
+    bool found = false;
+    const int read = each_saved([&](const Entry& e) {
+        if (!found && std::strcmp(e.name, name) == 0) {
+            found = true;
+            *entry = e;
+        }
+    });
+    if (read <= 0)
+        return read;
+    if (!found)
         return 0;
-    if (entry->port == 0)
-        entry->port = default_port;
     if (!valid_host(entry->host)) {
         SL_WARN(module,
                 "servers.toml: the server \"%s\" has no host, or one with characters other than letters, "
@@ -343,6 +352,32 @@ int find_saved(const char* name, Entry* entry) {
         return -1;
     }
     return 1;
+}
+
+// host[:port], as port.online.server or the game's keyboard gives it, into *entry, its port 9103 when left out, named
+// "<host>_<port>" as its folder: 1, or 0 when it is not one (unlogged; the caller says why).
+bool parse_address(const char* text, Entry* entry) {
+    char value[host_max + 8];
+    const size_t length = std::strlen(text);
+    if (length == 0 || length >= sizeof value)
+        return false;
+    std::memcpy(value, text, length + 1);
+    *entry = Entry{};
+    entry->source = Source::made;
+    entry->port = default_port;
+    char* colon = std::strrchr(value, ':');
+    if (colon != nullptr) {
+        *colon = '\0';
+        if (!parse_port(colon + 1, &entry->port))
+            return false;
+    }
+    if (!valid_host(value) || std::strlen(value) > host_max)
+        return false;
+    copy_text(entry->host, sizeof entry->host, value, std::strlen(value));
+    char name[host_max + 8];
+    std::snprintf(name, sizeof name, "%s_%u", entry->host, (unsigned)entry->port);
+    copy_text(entry->name, sizeof entry->name, name, std::strlen(name));
+    return make_folder(entry->name, entry->folder);
 }
 
 // The server port.online.server names: 1 with *entry filled, 0 when it names none (logged once a call, unless empty).
@@ -362,29 +397,13 @@ int chosen_server(Entry* entry) {
     if (saved != 0)
         return saved > 0 ? 1 : 0;
     // host[:port], not saved.
-    *entry = Entry{};
-    entry->source = Source::made;
-    entry->port = default_port;
-    char* colon = std::strrchr(value, ':');
-    if (colon != nullptr) {
-        *colon = '\0';
-        if (!parse_port(colon + 1, &entry->port)) {
-            SL_WARN(module, "port.online.server: the port in \"%s:%s\" is not one from 1 to 65535", value, colon + 1);
-            return 0;
-        }
-    }
-    if (!valid_host(value)) {
+    if (!parse_address(value, entry)) {
         SL_WARN(module,
                 "port.online.server: \"%s\" is neither a server in servers.toml nor a host (letters, digits, "
-                "'.' and '-') with an optional :port",
+                "'.' and '-') with an optional :port from 1 to 65535",
                 value);
         return 0;
     }
-    copy_text(entry->host, sizeof entry->host, value, std::strlen(value));
-    char name[host_max + 8];
-    std::snprintf(name, sizeof name, "%s_%u", entry->host, (unsigned)entry->port);
-    copy_text(entry->name, sizeof entry->name, name, std::strlen(name));
-    make_folder(entry->name, entry->folder);
     return 1;
 }
 
@@ -644,4 +663,130 @@ extern "C" void preburst_online_get_counts(preburst_online_counts* out) {
     out->licenses_made = licenses_made.load(std::memory_order_relaxed);
     out->licenses_given = licenses_given.load(std::memory_order_relaxed);
     out->last_result = last_result.load(std::memory_order_relaxed);
+}
+
+extern "C" uint32_t preburst_online_servers(preburst_online_choice* out, uint32_t capacity, int32_t* chosen) {
+    if (chosen != nullptr)
+        *chosen = -1;
+    if (out == nullptr || capacity == 0)
+        return 0;
+    char value[host_max + 8] = "";
+    size_t length = 0;
+    if (server_setting.id == 0 || sl_settings_get_string(server_setting, value, sizeof value, &length) != SL_OK)
+        value[0] = '\0';
+    uint32_t count = 0;
+    bool skipped = false;
+    each_saved([&](const Entry& e) {
+        char folder[name_max + 1];
+        if (!valid_host(e.host) || !make_folder(e.name, folder))
+            return;
+        for (uint32_t i = 0; i < count; i++)
+            if (std::strcmp(out[i].name, e.name) == 0)
+                return;
+        if (count == capacity) {
+            skipped = true;
+            return;
+        }
+        preburst_online_choice& choice = out[count++];
+        choice = preburst_online_choice{};
+        copy_text(choice.name, sizeof choice.name, e.name, std::strlen(e.name));
+        copy_text(choice.host, sizeof choice.host, e.host, std::strlen(e.host));
+        choice.port = e.port;
+    });
+    if (skipped)
+        SL_INFO(module, "servers.toml holds more servers than the list shows (%u): the first are listed",
+                (unsigned)capacity);
+    if (value[0] == '\0')
+        return count;
+    for (uint32_t i = 0; i < count; i++)
+        if (std::strcmp(out[i].name, value) == 0) {
+            if (chosen != nullptr)
+                *chosen = (int32_t)i;
+            return count;
+        }
+    // The setting names a host[:port] no entry saves: listed first, so the list shows what is chosen.
+    Entry entry{};
+    if (std::strlen(value) >= sizeof out->name || !parse_address(value, &entry))
+        return count;
+    if (count == capacity)
+        count--;
+    std::memmove(out + 1, out, count * sizeof *out);
+    out[0] = preburst_online_choice{};
+    copy_text(out[0].name, sizeof out[0].name, value, std::strlen(value));
+    copy_text(out[0].host, sizeof out[0].host, entry.host, std::strlen(entry.host));
+    out[0].port = entry.port;
+    if (chosen != nullptr)
+        *chosen = 0;
+    return count + 1;
+}
+
+extern "C" int32_t preburst_online_choose(const char* name) {
+    if (name == nullptr || server_setting.id == 0)
+        return 0;
+    const sl_result result = sl_settings_set_string(server_setting, name);
+    if (result != SL_OK) {
+        SL_WARN(module, "port.online.server cannot be set to \"%s\": %s", name, sl_result_string(result));
+        return 0;
+    }
+    SL_INFO(module, "the server \"%s\" is chosen", name);
+    return 1;
+}
+
+extern "C" int32_t preburst_online_address_valid(const char* text) {
+    Entry entry{};
+    return text != nullptr && parse_address(text, &entry) ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_add(const char* text) {
+    Entry entry{};
+    if (text == nullptr || !parse_address(text, &entry))
+        return -1;
+    // Saved as "host:port", whose folder is the one a license made for the address alone already has (parse_address).
+    char name[name_max + 1];
+    const int named = std::snprintf(name, sizeof name, "%s:%u", entry.host, (unsigned)entry.port);
+    if (named <= 0 || (size_t)named >= sizeof name) {
+        SL_WARN(module, "the server \"%s\" has a host too long for servers.toml's names: it is chosen and not saved",
+                text);
+        return preburst_online_choose(text) != 0 ? 0 : -1;
+    }
+    // An entry of that name, or of that host and port, is chosen as it is.
+    char there[name_max + 1] = "";
+    const int read = each_saved([&](const Entry& e) {
+        if (there[0] == '\0' && (std::strcmp(e.name, name) == 0 || std::strcmp(e.name, text) == 0 ||
+                                 (std::strcmp(e.host, entry.host) == 0 && e.port == entry.port)))
+            copy_text(there, sizeof there, e.name, std::strlen(e.name));
+    });
+    if (there[0] != '\0')
+        return preburst_online_choose(there);
+    if (read < 0) {
+        SL_WARN(module, "servers.toml cannot be read, so \"%s\" is chosen and not saved", name);
+        preburst_online_choose(name);
+        return 0;
+    }
+    // each_saved's parse wrote into file_text: read again, whole, to add to it.
+    size_t size = 0;
+    if (read > 0 && read_file("config:servers.toml", &size) <= 0) {
+        SL_WARN(module, "servers.toml cannot be read again, so \"%s\" is chosen and not saved", name);
+        preburst_online_choose(name);
+        return 0;
+    }
+    char added[name_max + host_max + 64];
+    const char* gap = size == 0 ? "" : (file_text[size - 1] == '\n' ? "\n" : "\n\n");
+    const int length = std::snprintf(added, sizeof added, "%s[[server]]\nname = \"%s\"\nhost = \"%s\"\nport = %u\n",
+                                     gap, name, entry.host, (unsigned)entry.port);
+    if (length <= 0 || (size_t)length >= sizeof added || size + (size_t)length > file_max) {
+        SL_WARN(module, "servers.toml has no room for \"%s\": it is chosen and not saved", name);
+        preburst_online_choose(name);
+        return 0;
+    }
+    std::memcpy(file_text + size, added, (size_t)length + 1);
+    const sl_result result = sl_fs_write_atomic("config:servers.toml", file_text, size + (size_t)length);
+    if (result != SL_OK) {
+        SL_WARN(module, "servers.toml cannot be written (%s): \"%s\" is chosen and not saved", sl_result_string(result),
+                name);
+        preburst_online_choose(name);
+        return 0;
+    }
+    SL_INFO(module, "added the server \"%s\" to servers.toml", name);
+    return preburst_online_choose(name);
 }

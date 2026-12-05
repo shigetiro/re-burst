@@ -10,12 +10,12 @@ preburst_online's run (CMakeLists.txt, registered only when PREBURST_NEWSERV nam
 127.0.0.1 alone: the GameCube's game server on a free port, and no DNS, IP stack, PPP or HTTP listener; the rest of the
 checkout's system folder is linked, and the players', licenses' and teams' folders are new. It starts newserv there,
 waits for its port, and runs preburst_port --headless --network with --set port.online.server=127.0.0.1:<port> and the
-script's presses (tests/online_input.txt): the boot, a character made, ONLINE GAME, the license agreement, the connect
-with a Hunter's License the port made for the server, kept in memory, and the server's menu to its lobby. The port must
-exit 0 with its run line, and its online line (adapter/preburst_port.c, --network) must show one license made and
-given, a connect answered (result 0), none refused, and the game in a lobby. newserv's log must show the login. Nothing
-leaves the host: the server and the port's connect are on 127.0.0.1, and with port.online.server set no name of Sega's
-is looked up.
+script's presses (tests/online_input.txt): the boot, a character made, ONLINE GAME, the license agreement, the server
+list (seam/online_scenes.cpp), the connect with a Hunter's License the port made for the server, kept in memory, and the
+server's menu to its lobby. The port must exit 0 with its run line, and its online line (adapter/preburst_port.c,
+--network) must show one license made and given, a connect answered (result 0), none refused, and the game in a lobby;
+its log, the server chosen in the list. newserv's log must show the login. Nothing leaves the host: the server and the
+port's connect are on 127.0.0.1, and with port.online.server set no name of Sega's is looked up.
 
 It prints the port's lines and, on a failure, the end of both logs, which stay in <work> (newserv.log and
 preburst_port.log). No package: it says it is skipped and returns 0.
@@ -193,6 +193,8 @@ def main():
              output, server_log)
     if in_lobby != 1:
         fail("the game is not in a lobby at the run's end", output, server_log)
+    if f'the server "127.0.0.1:{port}" is chosen' not in output:
+        fail("the server was not chosen in the game's server list", output, server_log)
     if not re.search(r"login", server_log, re.I):
         fail("newserv's log shows no login", output, server_log)
     print(f"preburst_online: ok, lobby {lobby} block {block}")
