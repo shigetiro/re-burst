@@ -19,6 +19,11 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
             visibility = 1;
             return 1;
         }
+        if (preburst_distance_factor(this) > 1.0f) {
+            preburst_distance_differs();
+            visibility = 1;
+            return 1;
+        }
         visibility = 0;
         return 0;
     }

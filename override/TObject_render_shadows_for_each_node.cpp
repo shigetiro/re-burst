@@ -1,14 +1,21 @@
 // sonar-override: psov3 .text:0x8022A81C interpolation
-// The game's shadow walk, each object's render_shadows() marked as its own, as the draw walk marks render()
-// (override/TObject_render_nodes.cpp). Everything else is the game's. Nothing in the decompilation retires it: the
-// marks are the presenter's, which the console has not.
+// The game's shadow walk, each object's render_shadows() marked as its own and run through the draw distance's seam
+// (seam/preburst_seam.h, The draw distance), as the draw walk marks render() (override/TObject_render_nodes.cpp).
+// Everything else is the game's. Nothing in the decompilation retires it: the marks are the presenter's and the draw
+// distance the port's, which the console has not.
 #include "preburst_seam.h"
+
+namespace {
+
+void render_child_shadows(void *child) { static_cast<TObject *>(child)->render_shadows(); }
+
+} // namespace
 
 void TObject::render_shadows_for_each_node() {
     for (TObject *child = this->m_down; child != NULL; child = child->m_next) {
         if (!(child->m_flags & DISALLOW_RENDER_SHADOWS)) {
             preburst_object_begin(child);
-            child->render_shadows();
+            preburst_distance_render(child, 1, 1, render_child_shadows);
             preburst_object_end();
             child->render_shadows_for_each_node();
         }

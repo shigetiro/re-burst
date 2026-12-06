@@ -22,6 +22,11 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
             visibility = 1;
             return 1;
         }
+        if (preburst_distance_factor(this) > 1.0f) {
+            preburst_distance_differs();
+            visibility = 1;
+            return 1;
+        }
         visibility = 0;
         return 0;
     }
