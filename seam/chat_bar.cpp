@@ -2,14 +2,14 @@
 // High-resolution native in-game keyboard chat bar & smooth fading message panel built directly on PSO's original
 // decomp chat pipeline and rendered via sonarlib's native RmlUi HUD layer (#port-hud):
 // - Keeps 100% of original GameCube controller chat (Y button -> Soft Keyboard / Word Select / Symbol Chat).
-// - Press Enter or '/' in gameplay to open the translucent frosted-glass lower-left composer bar; type with a real PC
-//   keyboard (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete, Up/Down sent-history recall).
+// - Press Enter or '/' in gameplay to open the dynamically scaled lower-left composer bar; type with a real PC
+//   keyboard (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete, Ctrl+Backspace word delete,
+//   Ctrl+C/Ctrl+V clipboard support, Up/Down sent-history recall).
 // - Press Enter to submit straight through PSO's original chat_accept_submission -> submit_chat_text pipeline
 //   (with \tE / \tJ language tag), firing original TProtocol::send_chat online, TWindowFukidasi speech balloon + sound
 //   offline, TWindowMessageLog history, and quest chat sensors.
 // - Mirrors every line added to PSO's chat log (local + online received + controller chats) into a 200-line scrollback
-//   panel rendered at full native window DPI with FreeType typography, speaker accenting, and smooth cubic fadeouts
-//   driven by real frame delta_seconds.
+//   panel rendered at full native window DPI with exact single-curve fadeouts driven by real frame delta_seconds.
 // - Inactive when headless / without RmlUi overlay so deterministic tests are untouched.
 #include "preburst_seam.h"
 
@@ -61,6 +61,10 @@ struct ChatState {
     size_t draft_len = 0;
     size_t cursor = 0;
 
+    // Snapshot kept during composer fade-out so closing does not flash an empty "0/66" strip.
+    char closing_draft[chat_capacity + 1] = "";
+    size_t closing_len = 0;
+
     // Sent message recall history (newest at (hist_head - 1)).
     char history[history_max][chat_capacity + 1] = {};
     size_t hist_count = 0;
@@ -85,6 +89,13 @@ struct ChatState {
         blink_sec = 0.0f;
     }
 
+    void close_composer() {
+        std::memcpy(closing_draft, draft, draft_len + 1);
+        closing_len = draft_len;
+        composer_open = false;
+        reset_draft();
+    }
+
     void set_draft(const char* src) {
         size_t len = std::strlen(src);
         if (len > chat_capacity)
@@ -107,12 +118,37 @@ struct ChatState {
         blink_sec = 0.0f;
     }
 
+    void insert_text(const char* src) {
+        if (src == nullptr)
+            return;
+        for (const char* p = src; *p != '\0' && draft_len < chat_capacity; ++p) {
+            if (*p >= 0x20 && *p <= 0x7E)
+                insert_char(*p);
+        }
+    }
+
     void backspace() {
         if (cursor == 0)
             return;
         std::memmove(draft + cursor - 1, draft + cursor, draft_len - cursor + 1);
         --draft_len;
         --cursor;
+        hist_browse = -1;
+        blink_sec = 0.0f;
+    }
+
+    void backspace_word() {
+        if (cursor == 0)
+            return;
+        size_t start = cursor;
+        while (start > 0 && draft[start - 1] == ' ')
+            --start;
+        while (start > 0 && draft[start - 1] != ' ')
+            --start;
+        const size_t removed = cursor - start;
+        std::memmove(draft + start, draft + cursor, draft_len - cursor + 1);
+        draft_len -= removed;
+        cursor = start;
         hist_browse = -1;
         blink_sec = 0.0f;
     }
@@ -298,7 +334,8 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
     if (!g_chat.composer_open) {
         if (!down)
             return 0;
-        if (hid == SL_INPUT_KEY_RETURN && !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL))) {
+        if ((hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER) &&
+            !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL))) {
             g_chat.composer_open = true;
             g_chat.reset_draft();
             return 1;
@@ -331,11 +368,9 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
     if (!down)
         return 0;
 
+    const bool ctrl = (modifiers & (SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_GUI)) != 0;
     switch (hid) {
-    case SL_INPUT_KEY_ESCAPE:
-        g_chat.composer_open = false;
-        g_chat.reset_draft();
-        return 1;
+    case SL_INPUT_KEY_ESCAPE: g_chat.close_composer(); return 1;
     case SL_INPUT_KEY_RETURN:
     case SL_INPUT_KEY_KP_ENTER:
         if (g_chat.draft_len > 0) {
@@ -344,10 +379,14 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
             g_chat.push_history(g_chat.draft);
             g_chat.scroll_offset = 0;
         }
-        g_chat.composer_open = false;
-        g_chat.reset_draft();
+        g_chat.close_composer();
         return 1;
-    case SL_INPUT_KEY_BACKSPACE: g_chat.backspace(); return 1;
+    case SL_INPUT_KEY_BACKSPACE:
+        if (ctrl)
+            g_chat.backspace_word();
+        else
+            g_chat.backspace();
+        return 1;
     case SL_INPUT_KEY_DELETE: g_chat.del_char(); return 1;
     case SL_INPUT_KEY_LEFT:
         if (g_chat.cursor > 0) {
@@ -394,7 +433,18 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
         return 1;
     case SL_INPUT_KEY_TAB: g_chat.log_expanded = !g_chat.log_expanded; return 1;
     default: {
-        if ((modifiers & (SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_ALT)) == 0) {
+        if (ctrl && hid == SL_INPUT_KEY_C) {
+            if (g_chat.draft_len > 0)
+                (void)sl_ui_set_clipboard(g_chat.draft);
+            return 1;
+        }
+        if (ctrl && hid == SL_INPUT_KEY_V) {
+            char clip[256] = "";
+            if (sl_ui_get_clipboard(clip, sizeof clip) == SL_OK && clip[0] != '\0')
+                g_chat.insert_text(clip);
+            return 1;
+        }
+        if ((modifiers & (SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_GUI)) == 0) {
             const char ch = hid_to_ascii(hid, (modifiers & SL_WINDOW_MOD_SHIFT) != 0);
             if (ch != 0)
                 g_chat.insert_char(ch);
@@ -414,8 +464,7 @@ extern "C" void preburst_chat_tick(int32_t original_chat_active) {
         std::lock_guard<std::mutex> lock(g_chat.mutex);
         g_chat.in_game = true;
         if (original_chat_active != 0 && g_chat.composer_open) {
-            g_chat.composer_open = false;
-            g_chat.reset_draft();
+            g_chat.close_composer();
         }
         if (g_chat.has_pending_submit && TWindowCtrl::is_submit_cooldown_clear()) {
             std::memcpy(to_send, g_chat.pending_submit, sizeof to_send);
@@ -444,6 +493,8 @@ extern "C" void preburst_chat_leave_game(void) {
     g_chat.has_pending_submit = false;
     g_chat.composer_anim = 0.0f;
     g_chat.panel_anim = 0.0f;
+    g_chat.closing_draft[0] = '\0';
+    g_chat.closing_len = 0;
     g_chat.reset_draft();
 }
 
@@ -461,6 +512,9 @@ extern "C" void preburst_chat_render(void) {}
 extern "C" void preburst_chat_present(float delta_seconds) {
     if (!sl_ui_is_initialized())
         return;
+    // Pause fade timers while the settings/network overlay sheet is open so messages don't expire off-screen.
+    if (sl_ui_is_visible())
+        return;
 
     const float dt = (delta_seconds > 0.0f && delta_seconds < 0.25f) ? delta_seconds : (1.0f / 60.0f);
 
@@ -474,7 +528,6 @@ extern "C" void preburst_chat_present(float delta_seconds) {
     size_t draft_len = 0;
     size_t cursor = 0;
     size_t scroll_offset = 0;
-    size_t total_count = 0;
 
     struct ShownLine {
         char text[256];
@@ -501,13 +554,17 @@ extern "C" void preburst_chat_present(float delta_seconds) {
             composer_open = g_chat.composer_open;
             log_expanded = g_chat.log_expanded;
             if (composer_open) {
-                g_chat.composer_anim = std::min(1.0f, g_chat.composer_anim + dt / 0.13f);
+                g_chat.composer_anim = std::min(1.0f, g_chat.composer_anim + dt / 0.12f);
                 g_chat.blink_sec += dt;
             } else {
-                g_chat.composer_anim = std::max(0.0f, g_chat.composer_anim - dt / 0.18f);
+                g_chat.composer_anim = std::max(0.0f, g_chat.composer_anim - dt / 0.15f);
+                if (g_chat.composer_anim <= 0.005f) {
+                    g_chat.closing_draft[0] = '\0';
+                    g_chat.closing_len = 0;
+                }
             }
 
-            total_count = g_chat.log_count;
+            const size_t total_count = g_chat.log_count;
             const size_t visible = log_expanded ? expanded_visible_rows : recent_visible_rows;
             const size_t max_scroll = total_count > visible ? total_count - visible : 0;
             if (g_chat.scroll_offset > max_scroll)
@@ -538,18 +595,26 @@ extern "C" void preburst_chat_present(float delta_seconds) {
                 ++shown_count;
             }
 
+            // Ease panel in smoothly when messages appear, and follow max_line_a directly on natural fade-out so the
+            // container and individual rows share one smooth curve without double-multiplying opacity.
             const float target_panel = shown_count > 0 ? max_line_a : 0.0f;
             if (target_panel > g_chat.panel_anim)
                 g_chat.panel_anim = std::min(target_panel, g_chat.panel_anim + dt / 0.14f);
             else
-                g_chat.panel_anim = std::max(target_panel, g_chat.panel_anim - dt / 0.22f);
+                g_chat.panel_anim = std::max(target_panel, g_chat.panel_anim - dt / 0.18f);
 
             composer_anim = g_chat.composer_anim;
             panel_anim = g_chat.panel_anim;
             blink_sec = g_chat.blink_sec;
-            std::memcpy(draft, g_chat.draft, g_chat.draft_len + 1);
-            draft_len = g_chat.draft_len;
-            cursor = g_chat.cursor;
+            if (composer_open) {
+                std::memcpy(draft, g_chat.draft, g_chat.draft_len + 1);
+                draft_len = g_chat.draft_len;
+                cursor = g_chat.cursor;
+            } else {
+                std::memcpy(draft, g_chat.closing_draft, g_chat.closing_len + 1);
+                draft_len = g_chat.closing_len;
+                cursor = g_chat.closing_len;
+            }
 
             if (composer_anim <= 0.005f && (shown_count == 0 || panel_anim <= 0.005f)) {
                 need_clear = g_chat.hud_active;
@@ -573,15 +638,22 @@ extern "C" void preburst_chat_present(float delta_seconds) {
 
     out.raw("<div id=\"pso-chat\">");
 
-    // Recent messages strip: sharp, minimal dark translucent panel matching pso-rewritten at native DPI.
+    // Recent messages strip: sharp, minimal dark translucent panel scaling dynamically with resolution.
     if (shown_count > 0 && panel_anim > 0.005f) {
-        const float pa = smoothstep(panel_anim);
-        out.fmt("<div class=\"pso-chat-log%s\" style=\"opacity: %.3f;\">", log_expanded ? " expanded" : "", pa);
+        const float pa = std::clamp(panel_anim, 0.0f, 1.0f);
+        if (pa < 0.995f)
+            out.fmt("<div class=\"pso-chat-log%s\" style=\"opacity: %.3f;\">", log_expanded ? " expanded" : "", pa);
+        else
+            out.fmt("<div class=\"pso-chat-log%s\">", log_expanded ? " expanded" : "");
         if (scroll_offset > 0)
             out.fmt("<div class=\"pso-chat-meta\">+%u newer (PgUp/PgDn)</div>", static_cast<unsigned>(scroll_offset));
         for (size_t i = 0; i < shown_count; ++i) {
-            const float la = std::clamp(shown[i].alpha, 0.0f, 1.0f);
-            out.fmt("<div class=\"pso-chat-row\" style=\"opacity: %.3f;\">", la);
+            // Divide out container opacity so each line renders at its exact target alpha (pa * rel == shown[i].alpha).
+            const float rel = pa > 0.005f ? std::clamp(shown[i].alpha / pa, 0.0f, 1.0f) : 0.0f;
+            if (rel < 0.995f)
+                out.fmt("<div class=\"pso-chat-row\" style=\"opacity: %.3f;\">", rel);
+            else
+                out.raw("<div class=\"pso-chat-row\">");
             out.escaped(shown[i].text);
             out.raw("</div>");
         }
@@ -591,9 +663,12 @@ extern "C" void preburst_chat_present(float delta_seconds) {
     // Composer bar: crisp dark strip with 1dp cyan top line, inline caret, and 0/66 counter.
     if (composer_anim > 0.005f) {
         const float ca = smoothstep(composer_anim);
-        out.fmt("<div class=\"pso-chat-input\" style=\"opacity: %.3f;\">", ca);
+        if (ca < 0.995f)
+            out.fmt("<div class=\"pso-chat-input\" style=\"opacity: %.3f;\">", ca);
+        else
+            out.raw("<div class=\"pso-chat-input\">");
         out.raw("<div class=\"pso-chat-text\">");
-        const bool caret_on = (static_cast<int>(blink_sec * 2.0f) % 2) == 0;
+        const bool caret_on = composer_open && ((static_cast<int>(blink_sec * 2.0f) % 2) == 0);
         const size_t c = std::min(cursor, draft_len);
         if (c > 0)
             out.escaped(draft, c);

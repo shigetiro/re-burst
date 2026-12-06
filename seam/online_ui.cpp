@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Clean, PSO-styled Online Servers & Hunter's License RmlUi interface (mouse + real keyboard + controller),
-// PSO cobalt/cyan theme + RCSS stylesheet (including the native high-res #port-hud chat bar), and the thread-safe
-// bridge allowing the game thread to open sonarlib's settings overlay or compact Online sheet on the main thread.
+// PSO-themed RmlUi Network & Hunter's License interface (mouse + real keyboard + copy/paste + controller with OSK),
+// PSO Episode I & II cobalt/cyan overlay theme & RCSS (including the dynamically scaled native #port-hud chat bar),
+// and the thread-safe bridge allowing the game thread to open sonarlib's settings overlay or compact Online sheet.
 #include "preburst_seam.h"
 
 #include <sonar/log.h>
 #include <sonar/ui.h>
 
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,11 +25,11 @@ enum OpenKind : int32_t {
     OPEN_ONLINE_MANAGE = 3,
 };
 
-// Focused sub-views so the Online modal stays minimal, uncrowded, and effortless with a controller.
+// Focused sub-views so the Online modal stays minimal, scannable, and effortless on both keyboard and controller.
 enum OnlineView : uint8_t {
     VIEW_LIST = 0,    // Pick a server (or jump to Add / Edit / Hunter's License)
     VIEW_EDIT = 1,    // Add or Edit a single server preset
-    VIEW_LICENSE = 2, // View / edit / generate 10-digit decimal Serial, Access Key, and Password
+    VIEW_LICENSE = 2, // View / edit / copy / paste / generate Hunter's License credentials
 };
 
 std::atomic<int32_t> g_open_request{OPEN_NONE};
@@ -39,23 +40,112 @@ std::atomic<int32_t> g_connect_outcome{0};
 
 sl_ui_page g_online_page{};
 
-// Minimal stylesheet for the native high-res #port-hud chat bar (sharp dark translucent strips with 1dp cyan top
-// border, matching pso-rewritten at full window DPI) and clean status banners on the overlay's Online page.
-// Leaves sonarlib's own sheet geometry and theme untouched so the overlay never collapses or looks out of place.
+// PSO Episode I & II cobalt/cyan styling for the compact Network modal and the dynamically scaled native #port-hud
+// chat bar. Explicit height on #sheet.compact guarantees RmlUi flex layout never collapses the scrollable body.
 constexpr const char* pso_port_rcss = R"RCSS(
+#sheet.compact {
+    width: 72%;
+    min-width: 520dp;
+    max-width: 760dp;
+    height: 76%;
+    min-height: 460dp;
+    max-height: 720dp;
+    border: 1dp #5cd8ff6b;
+    border-top: 2dp #5cd8ffd9;
+    box-shadow: #000000a6 0 24dp 68dp, #4fd6ff24 0 0 28dp, #9be8ff2e 0 1dp 0 0 inset;
+}
+#sheet.compact #page {
+    padding: 22dp 26dp 16dp;
+}
+#sheet.compact #page-title {
+    font-size: 22dp;
+    letter-spacing: 0.4dp;
+    color: #f0f9ff;
+}
+#sheet.compact #page-lede {
+    font-size: 13dp;
+    color: #8ec0e4;
+    margin-top: 3dp;
+}
+#sheet.compact #foot {
+    padding: 11dp 26dp 13dp;
+    border-top: 1dp #5cd4ff33;
+}
+#sheet.compact .section {
+    margin-top: 16dp;
+}
+#sheet.compact .row {
+    min-height: 46dp;
+    padding: 9dp 14dp;
+}
+#sheet.compact .row.focus {
+    background-color: #4fd6ff24;
+}
+#sheet.compact input.field {
+    width: 260dp;
+    font-family: "JetBrains Mono";
+    font-size: 13dp;
+    border-radius: 6dp;
+}
+#sheet.compact .btn.small {
+    padding: 4dp 11dp;
+    font-size: 12dp;
+    border-radius: 6dp;
+    border-color: #5cd8ff55;
+    background-color: #4fd6ff1a;
+    color: #dff6ff;
+}
+#sheet.compact .row.focus .btn.small {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    border-color: transparent;
+    font-weight: 600;
+}
+.plain #sheet.compact {
+    background-color: #07162be8;
+    box-shadow: none;
+    border-color: #5cd8ff66;
+}
+.plain #osk {
+    background-color: #07162bf2;
+}
+
+.pso-summary {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10dp;
+    padding: 9dp 14dp;
+    margin-top: 10dp;
+    border-radius: var(--radius-box);
+    background-color: #04102299;
+    border: 1dp #5cd8ff40;
+    border-left: 3dp var(--accent);
+    font-size: 12dp;
+    color: var(--fg-2);
+}
+.pso-summary b {
+    color: var(--fg);
+    font-family: "JetBrains Mono";
+    font-weight: 600;
+}
 .pso-banner {
     display: block;
-    padding: 8dp 12dp;
-    margin-bottom: 10dp;
-    border-radius: 6dp;
-    background-color: var(--accent-soft);
-    border: 1dp var(--line);
-    color: var(--fg);
+    padding: 9dp 13dp;
+    margin-top: 10dp;
+    border-radius: 7dp;
+    background-color: #4fd6ff1c;
+    border: 1dp #4fd6ff59;
+    border-left: 3dp #4fd6ff;
+    color: #e6f8ff;
     font-size: 13dp;
 }
 .pso-banner.err {
-    background-color: #f2707a22;
+    background-color: #f2707a1f;
     border-color: #f2707a66;
+    border-left: 3dp #f2707a;
     color: #ffdce0;
 }
 .pso-note {
@@ -66,11 +156,14 @@ constexpr const char* pso_port_rcss = R"RCSS(
 }
 
 /* ---- Native high-resolution in-game Chat Bar (#port-hud) ---- */
+/* Scales dynamically with window width while staying readable at 4:3 through 4K / ultrawide. */
 #pso-chat {
     position: absolute;
     left: 18dp;
     bottom: 18dp;
-    width: 440dp;
+    width: 40%;
+    min-width: 460dp;
+    max-width: 820dp;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -78,13 +171,15 @@ constexpr const char* pso_port_rcss = R"RCSS(
 .pso-chat-log {
     display: flex;
     flex-direction: column;
-    padding: 6dp 10dp;
-    background-color: #00000099;
-    border-top: 1dp #4db3e666;
+    padding: 7dp 11dp;
+    background-color: #030a14a6;
+    border-top: 1dp #4fd6ff7a;
+    backdrop-filter: blur(10dp);
+    box-shadow: #00000059 0 6dp 18dp;
 }
 .pso-chat-log.expanded {
-    background-color: #000000b8;
-    border-top: 1dp #4db3e699;
+    background-color: #030a14c4;
+    border-top: 1dp #4fd6ffb3;
 }
 .pso-chat-meta {
     display: block;
@@ -93,7 +188,7 @@ constexpr const char* pso_port_rcss = R"RCSS(
     color: #8cb8d4;
     padding-bottom: 4dp;
     margin-bottom: 4dp;
-    border-bottom: 1dp #4db3e633;
+    border-bottom: 1dp #4fd6ff33;
 }
 .pso-chat-row {
     display: block;
@@ -109,10 +204,12 @@ constexpr const char* pso_port_rcss = R"RCSS(
     align-items: center;
     gap: 10dp;
     margin-top: 6dp;
-    padding: 6dp 10dp;
+    padding: 7dp 11dp;
     min-height: 28dp;
-    background-color: #000000bf;
-    border-top: 1dp #4db3e6cc;
+    background-color: #030a14c8;
+    border-top: 1dp #4fd6ffe0;
+    backdrop-filter: blur(12dp);
+    box-shadow: #00000066 0 6dp 20dp;
 }
 .pso-chat-text {
     flex: 1 1 0;
@@ -129,7 +226,7 @@ constexpr const char* pso_port_rcss = R"RCSS(
     width: 6dp;
     height: 2dp;
     vertical-align: baseline;
-    background-color: #4db3e6f0;
+    background-color: #4fd6fff0;
     margin-left: 1dp;
 }
 .pso-chat-cnt {
@@ -140,6 +237,19 @@ constexpr const char* pso_port_rcss = R"RCSS(
 }
 .pso-chat-cnt.warn {
     color: #f2b860;
+}
+.plain .pso-chat-log {
+    backdrop-filter: none;
+    box-shadow: none;
+    background-color: #000000b3;
+}
+.plain .pso-chat-log.expanded {
+    background-color: #000000cc;
+}
+.plain .pso-chat-input {
+    backdrop-filter: none;
+    box-shadow: none;
+    background-color: #000000d9;
 }
 )RCSS";
 
@@ -160,7 +270,7 @@ struct OnlineUiState {
     char form_port[16] = "9103";
     uint8_t form_license_mode = PREBURST_LICENSE_MADE;
 
-    // Hunter's License form fields: Serial is ALWAYS displayed & edited as 10-digit decimal!
+    // Hunter's License form fields: Serial is ALWAYS displayed & edited as 10-digit decimal.
     char lic_serial_dec[16] = "";
     char lic_access[16] = "";
     char lic_password[16] = "";
@@ -181,12 +291,95 @@ void copy_str(char* dst, size_t cap, const char* src) {
     std::snprintf(dst, cap, "%s", src);
 }
 
+void trim_copy(char* dst, size_t cap, const char* src) {
+    if (cap == 0)
+        return;
+    if (src == nullptr) {
+        dst[0] = '\0';
+        return;
+    }
+    while (*src != '\0' && std::isspace(static_cast<unsigned char>(*src)))
+        ++src;
+    size_t len = std::strlen(src);
+    while (len > 0 && std::isspace(static_cast<unsigned char>(src[len - 1])))
+        --len;
+    if (len >= cap)
+        len = cap - 1;
+    std::memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
 void set_status(const char* msg, bool err = false) {
     copy_str(g_ui.status_msg, sizeof g_ui.status_msg, msg);
     g_ui.status_is_error = err;
 }
 
 const char* mode_pill(uint8_t mode) { return mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Server File"; }
+
+bool parse_port_u16(const char* text, uint16_t* out) {
+    if (text == nullptr || text[0] == '\0') {
+        *out = 9103;
+        return true;
+    }
+    char* end = nullptr;
+    const unsigned long v = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || v == 0 || v > 65535)
+        return false;
+    *out = static_cast<uint16_t>(v);
+    return true;
+}
+
+// Splits a pasted or typed "host" or "host:port" (optionally with a scheme prefix) into host and port fields.
+bool apply_host_or_address(const char* raw, bool update_port) {
+    char clean[300];
+    trim_copy(clean, sizeof clean, raw);
+    char* p = clean;
+    if (std::strncmp(p, "http://", 7) == 0)
+        p += 7;
+    else if (std::strncmp(p, "https://", 8) == 0)
+        p += 8;
+    if (char* slash = std::strchr(p, '/'))
+        *slash = '\0';
+
+    char* colon = std::strrchr(p, ':');
+    if (colon != nullptr && colon[1] != '\0') {
+        uint16_t port = 9103;
+        if (parse_port_u16(colon + 1, &port)) {
+            *colon = '\0';
+            copy_str(g_ui.form_host, sizeof g_ui.form_host, p);
+            if (update_port)
+                std::snprintf(g_ui.form_port, sizeof g_ui.form_port, "%u", (unsigned)port);
+            return g_ui.form_host[0] != '\0';
+        }
+    }
+    copy_str(g_ui.form_host, sizeof g_ui.form_host, p);
+    return g_ui.form_host[0] != '\0';
+}
+
+bool is_alnum_ascii(char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+
+bool strip_access_key(const char* in, char out[13]) {
+    size_t len = 0;
+    for (const char* p = in; *p != '\0'; ++p) {
+        if (*p == ' ' || *p == '\t' || *p == '-')
+            continue;
+        if (len >= 12 || !is_alnum_ascii(*p))
+            return false;
+        out[len++] = *p;
+    }
+    out[len] = '\0';
+    return len == 12;
+}
+
+bool valid_password(const char* in) {
+    const size_t len = std::strlen(in);
+    if (len == 0 || len > 8)
+        return false;
+    for (size_t i = 0; i < len; ++i)
+        if (!is_alnum_ascii(in[i]))
+            return false;
+    return true;
+}
 
 void load_license_into_form(const char* server_name) {
     preburst_license lic{};
@@ -263,6 +456,25 @@ void write_list_view(sl_ui_writer* w) {
     int32_t chosen = -1;
     const uint32_t count = preburst_online_list(entries, max_entries, &chosen);
 
+    char serial_summary[32];
+    format_serial_summary(serial_summary, sizeof serial_summary);
+    sl_ui_write_open(w, "div", nullptr, "pso-summary");
+    sl_ui_write_leaf(w, "span", nullptr, nullptr);
+    if (chosen >= 0 && (uint32_t)chosen < count) {
+        sl_ui_write_text(w, "Active: ");
+        sl_ui_write_markup(w, "<b>");
+        sl_ui_write_text(w, entries[chosen].name);
+        sl_ui_write_markup(w, "</b>");
+    } else {
+        sl_ui_write_text(w, "Active: None selected");
+    }
+    sl_ui_write_leaf(w, "span", nullptr, nullptr);
+    sl_ui_write_text(w, "Hunter's License: ");
+    sl_ui_write_markup(w, "<b>");
+    sl_ui_write_text(w, serial_summary);
+    sl_ui_write_markup(w, "</b>");
+    sl_ui_write_close(w);
+
     sl_ui_write_section(w, g_ui.connect_mode ? "Choose Server to Connect" : "Saved Servers");
     if (count == 0) {
         sl_ui_write_leaf(w, "div", nullptr, "pso-note");
@@ -270,13 +482,14 @@ void write_list_view(sl_ui_writer* w) {
     }
     for (uint32_t i = 0; i < count; ++i) {
         const bool active = (int32_t)i == chosen;
-        char label[160];
-        if (std::strcmp(entries[i].name, entries[i].host) == 0)
-            std::snprintf(label, sizeof label, "%s%s:%u", active ? "\xE2\x97\x8F  " : "", entries[i].host,
-                          (unsigned)entries[i].port);
+        char label[180];
+        const char* src = entries[i].license_mode == PREBURST_LICENSE_SAVE ? "Card" : "File";
+        if (std::strcmp(entries[i].name, entries[i].host) == 0 || std::strchr(entries[i].name, ':') != nullptr)
+            std::snprintf(label, sizeof label, "%s%s:%u  [%s]", active ? "\xE2\x97\x8F  " : "", entries[i].host,
+                          (unsigned)entries[i].port, src);
         else
-            std::snprintf(label, sizeof label, "%s%s  (%s:%u)", active ? "\xE2\x97\x8F  " : "", entries[i].name,
-                          entries[i].host, (unsigned)entries[i].port);
+            std::snprintf(label, sizeof label, "%s%s  (%s:%u · %s)", active ? "\xE2\x97\x8F  " : "", entries[i].name,
+                          entries[i].host, (unsigned)entries[i].port, src);
         char id[24];
         std::snprintf(id, sizeof id, "srv-%u", i);
         const char* pill = g_ui.connect_mode ? "Connect" : (active ? "Active" : "Select");
@@ -291,8 +504,6 @@ void write_list_view(sl_ui_writer* w) {
         std::snprintf(edit_lbl, sizeof edit_lbl, "Edit Server (%s)", g_ui.selected_server);
         sl_ui_write_button(w, "go-edit", edit_lbl, "Edit");
     }
-    char serial_summary[32];
-    format_serial_summary(serial_summary, sizeof serial_summary);
     sl_ui_write_button(w, "go-license", "Hunter's License", serial_summary);
     sl_ui_write_section_close(w);
 }
@@ -303,6 +514,7 @@ void write_edit_view(sl_ui_writer* w) {
     sl_ui_write_field(w, "fld-host", "Host or IP", g_ui.form_host);
     sl_ui_write_field(w, "fld-port", "Port", g_ui.form_port);
     sl_ui_write_button(w, "btn-lic-mode", "License Source", mode_pill(g_ui.form_license_mode));
+    sl_ui_write_button(w, "btn-srv-paste", "Paste Address from Clipboard", "Paste");
     sl_ui_write_section_close(w);
 
     sl_ui_write_section(w, "Actions");
@@ -344,7 +556,9 @@ void write_license_view(sl_ui_writer* w) {
     }
     sl_ui_write_section_close(w);
 
-    sl_ui_write_section(w, "Actions");
+    sl_ui_write_section(w, "Clipboard & Actions");
+    sl_ui_write_button(w, "btn-lic-copy", "Copy License to Clipboard", "Copy");
+    sl_ui_write_button(w, "btn-lic-paste", "Paste License from Clipboard", "Paste");
     sl_ui_write_button(w, "btn-lic-gen", "Generate Random License", "Generate");
     sl_ui_write_button(w, "btn-lic-save", "Save License", "Save");
     sl_ui_write_button(w, "back", "Back to Servers", "Back");
@@ -370,31 +584,100 @@ void handle_online_field(void* user, const char* id, const char* text) {
     (void)user;
     if (id == nullptr || text == nullptr)
         return;
-    if (std::strcmp(id, "fld-name") == 0)
-        copy_str(g_ui.form_name, sizeof g_ui.form_name, text);
-    else if (std::strcmp(id, "fld-host") == 0)
-        copy_str(g_ui.form_host, sizeof g_ui.form_host, text);
-    else if (std::strcmp(id, "fld-port") == 0)
-        copy_str(g_ui.form_port, sizeof g_ui.form_port, text);
-    else if (std::strcmp(id, "fld-serial") == 0)
-        copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, text);
-    else if (std::strcmp(id, "fld-access") == 0)
-        copy_str(g_ui.lic_access, sizeof g_ui.lic_access, text);
-    else if (std::strcmp(id, "fld-pass") == 0)
-        copy_str(g_ui.lic_password, sizeof g_ui.lic_password, text);
+    if (std::strcmp(id, "fld-name") == 0) {
+        trim_copy(g_ui.form_name, sizeof g_ui.form_name, text);
+    } else if (std::strcmp(id, "fld-host") == 0) {
+        (void)apply_host_or_address(text, true);
+    } else if (std::strcmp(id, "fld-port") == 0) {
+        trim_copy(g_ui.form_port, sizeof g_ui.form_port, text);
+    } else if (std::strcmp(id, "fld-serial") == 0) {
+        trim_copy(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, text);
+    } else if (std::strcmp(id, "fld-access") == 0) {
+        trim_copy(g_ui.lic_access, sizeof g_ui.lic_access, text);
+    } else if (std::strcmp(id, "fld-pass") == 0) {
+        trim_copy(g_ui.lic_password, sizeof g_ui.lic_password, text);
+    }
 }
 
-bool parse_port_u16(const char* text, uint16_t* out) {
-    if (text == nullptr || text[0] == '\0') {
-        *out = 9103;
-        return true;
+// Parses clipboard text containing a full license (key: value lines or whitespace-separated tokens) or a single
+// serial / access key, updating matching form fields and returning how many fields were filled.
+int paste_license_text(const char* clip) {
+    if (clip == nullptr || clip[0] == '\0')
+        return 0;
+    bool got_serial = false;
+    bool got_access = false;
+    bool got_pass = false;
+
+    // First pass: check labeled lines ("Serial: ...", "Access Key: ...", "Password: ...").
+    const char* p = clip;
+    while (*p != '\0') {
+        const char* eol = std::strchr(p, '\n');
+        const size_t len = eol ? static_cast<size_t>(eol - p) : std::strlen(p);
+        char line[160];
+        const size_t take = len < sizeof(line) - 1 ? len : sizeof(line) - 1;
+        std::memcpy(line, p, take);
+        line[take] = '\0';
+        if (char* colon = std::strchr(line, ':')) {
+            *colon = '\0';
+            char key[48];
+            char val[112];
+            trim_copy(key, sizeof key, line);
+            trim_copy(val, sizeof val, colon + 1);
+            for (char* c = key; *c; ++c)
+                *c = static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+            char hex[9];
+            char norm_ak[13];
+            if (std::strstr(key, "serial") != nullptr && preburst_online_normalize_serial(val, hex) != 0) {
+                char dec[11] = "";
+                preburst_online_serial_to_decimal(hex, dec);
+                copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec);
+                got_serial = true;
+            } else if (std::strstr(key, "access") != nullptr && strip_access_key(val, norm_ak)) {
+                copy_str(g_ui.lic_access, sizeof g_ui.lic_access, norm_ak);
+                got_access = true;
+            } else if (std::strstr(key, "pass") != nullptr && valid_password(val)) {
+                copy_str(g_ui.lic_password, sizeof g_ui.lic_password, val);
+                got_pass = true;
+            }
+        }
+        p = eol ? eol + 1 : p + len;
     }
-    char* end = nullptr;
-    const unsigned long v = std::strtoul(text, &end, 10);
-    if (end == text || *end != '\0' || v == 0 || v > 65535)
-        return false;
-    *out = static_cast<uint16_t>(v);
-    return true;
+
+    if (got_serial || got_access || got_pass)
+        return (got_serial ? 1 : 0) + (got_access ? 1 : 0) + (got_pass ? 1 : 0);
+
+    // Second pass: tokenize by whitespace / commas / semicolons and match serial, access key, and password.
+    char buf[512];
+    copy_str(buf, sizeof buf, clip);
+    char* tok = buf;
+    while (*tok != '\0') {
+        while (*tok != '\0' && (std::isspace(static_cast<unsigned char>(*tok)) || *tok == ',' || *tok == ';'))
+            ++tok;
+        if (*tok == '\0')
+            break;
+        char* end = tok;
+        while (*end != '\0' && !std::isspace(static_cast<unsigned char>(*end)) && *end != ',' && *end != ';')
+            ++end;
+        const char saved = *end;
+        *end = '\0';
+
+        char hex[9];
+        char norm_ak[13];
+        if (!got_serial && preburst_online_normalize_serial(tok, hex) != 0) {
+            char dec[11] = "";
+            preburst_online_serial_to_decimal(hex, dec);
+            copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec);
+            got_serial = true;
+        } else if (!got_access && strip_access_key(tok, norm_ak)) {
+            copy_str(g_ui.lic_access, sizeof g_ui.lic_access, norm_ak);
+            got_access = true;
+        } else if (!got_pass && (got_serial || got_access) && valid_password(tok)) {
+            copy_str(g_ui.lic_password, sizeof g_ui.lic_password, tok);
+            got_pass = true;
+        }
+        tok = saved ? end + 1 : end;
+    }
+    return (got_serial ? 1 : 0) + (got_access ? 1 : 0) + (got_pass ? 1 : 0);
 }
 
 void handle_online_act(void* user, const char* id, const char* value) {
@@ -473,6 +756,19 @@ void handle_online_act(void* user, const char* id, const char* value) {
         return;
     }
 
+    if (std::strcmp(id, "btn-srv-paste") == 0) {
+        char clip[300] = "";
+        if (sl_ui_get_clipboard(clip, sizeof clip) != SL_OK || clip[0] == '\0') {
+            set_status("Clipboard is empty.", true);
+            return;
+        }
+        if (apply_host_or_address(clip, true))
+            set_status("Pasted server address from clipboard.");
+        else
+            set_status("Clipboard did not contain a valid host or host:port.", true);
+        return;
+    }
+
     if (std::strcmp(id, "btn-srv-save") == 0) {
         uint16_t port = 9103;
         if (!parse_port_u16(g_ui.form_port, &port)) {
@@ -532,6 +828,38 @@ void handle_online_act(void* user, const char* id, const char* value) {
         return;
     }
 
+    if (std::strcmp(id, "btn-lic-copy") == 0) {
+        if (g_ui.lic_serial_dec[0] == '\0' && g_ui.lic_access[0] == '\0' && g_ui.lic_password[0] == '\0') {
+            set_status("No Hunter's License fields to copy yet.", true);
+            return;
+        }
+        char clip[160];
+        std::snprintf(clip, sizeof clip, "Serial: %s\nAccess Key: %s\nPassword: %s", g_ui.lic_serial_dec,
+                      g_ui.lic_access, g_ui.lic_password);
+        (void)sl_ui_set_clipboard(clip);
+        set_status("Copied Hunter's License to clipboard.");
+        return;
+    }
+
+    if (std::strcmp(id, "btn-lic-paste") == 0) {
+        char clip[512] = "";
+        if (sl_ui_get_clipboard(clip, sizeof clip) != SL_OK || clip[0] == '\0') {
+            set_status("Clipboard is empty.", true);
+            return;
+        }
+        const int filled = paste_license_text(clip);
+        if (filled > 0) {
+            g_ui.hide_credentials = false;
+            char msg[128];
+            std::snprintf(msg, sizeof msg, "Pasted %d license field%s from clipboard. Press Save License to keep.",
+                          filled, filled == 1 ? "" : "s");
+            set_status(msg);
+        } else {
+            set_status("Clipboard did not contain a valid Serial Number or Access Key.", true);
+        }
+        return;
+    }
+
     if (std::strcmp(id, "btn-lic-gen") == 0) {
         preburst_license fresh{};
         (void)preburst_online_generate_license(nullptr, &fresh);
@@ -551,25 +879,15 @@ void handle_online_act(void* user, const char* id, const char* value) {
             set_status("Serial Number must be 10 decimal digits (non-zero, e.g. 0123456789).", true);
             return;
         }
-        // Strip dashes/spaces from Access Key (e.g. XXXX-XXXX-XXXX) before validating into 12-char field.
-        size_t ak_len = 0;
-        for (const char* p = g_ui.lic_access; *p != '\0'; ++p) {
-            if (*p == ' ' || *p == '\t' || *p == '-')
-                continue;
-            if (ak_len + 1 < sizeof lic.access_key)
-                lic.access_key[ak_len++] = *p;
-            else {
-                ak_len = sizeof lic.access_key;
-                break;
-            }
-        }
-        lic.access_key[ak_len < sizeof lic.access_key ? ak_len : sizeof lic.access_key - 1] = '\0';
-        copy_str(lic.password, sizeof lic.password, g_ui.lic_password);
-        if (ak_len != 12 || preburst_online_license_valid(&lic) == 0) {
-            set_status("Access Key must be 12 letters/digits and Password 1-8 letters/digits.", true);
+        if (!strip_access_key(g_ui.lic_access, lic.access_key)) {
+            set_status("Access Key must be 12 letters or digits.", true);
             return;
         }
-        // Normalize displayed 10-digit decimal serial and stripped access key.
+        copy_str(lic.password, sizeof lic.password, g_ui.lic_password);
+        if (!valid_password(lic.password) || preburst_online_license_valid(&lic) == 0) {
+            set_status("Password must be 1 to 8 letters or digits.", true);
+            return;
+        }
         char dec[11] = "";
         preburst_online_serial_to_decimal(lic.serial, dec);
         copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec);
@@ -593,9 +911,20 @@ void handle_online_act(void* user, const char* id, const char* value) {
 }
 
 void apply_pso_theme() {
+    (void)sl_ui_set_theme_token("accent", "#4fd6ff");
+    (void)sl_ui_set_theme_token("accent-ink", "#041526");
+    (void)sl_ui_set_theme_token("sheet", "#07162bd0");
+    (void)sl_ui_set_theme_token("raise", "#5cc8ff10");
+    (void)sl_ui_set_theme_token("raise-2", "#5cc8ff20");
+    (void)sl_ui_set_theme_token("line", "#5cd4ff38");
+    (void)sl_ui_set_theme_token("fg", "#eef7ff");
+    (void)sl_ui_set_theme_token("fg-2", "#9ac1de");
+    (void)sl_ui_set_theme_token("fg-3", "#628ab0");
+    (void)sl_ui_set_theme_token("well", "#030c1899");
+    (void)sl_ui_set_theme_token("radius", "10dp");
     const sl_result r = sl_ui_set_stylesheet(pso_port_rcss);
     if (r != SL_OK)
-        SL_WARN("preburst.ui", "failed to apply port stylesheet: %s", sl_result_string(r));
+        SL_WARN("preburst.ui", "failed to apply PSO stylesheet: %s", sl_result_string(r));
 }
 
 } // namespace
