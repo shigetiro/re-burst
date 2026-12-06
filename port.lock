@@ -1478,6 +1478,19 @@
       "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
     },
     {
+      "address": ".text:0x801582C4",
+      "begin": 794,
+      "blob": "e1d38c967abe39df6013c4d34ce1f224e2e7b208",
+      "end": 1151,
+      "file": "override/TObjMapObject_is_in_view_depth.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/object/base/TObjMapObject.cpp",
+      "symbol": "is_in_view_depth__13TObjMapObjectFf",
+      "text_sha256": "ab9aefce491c6c5d747307eca1abff83af5ba5644570b059c9664c057a1ba024",
+      "unit": "psov3/pso/object/base/TObjMapObject"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2701,
       "blob": "2fe36b731beafdbc858d4ea9d9dd0417bf275a67",

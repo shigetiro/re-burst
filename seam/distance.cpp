@@ -276,9 +276,9 @@ void read_reach() {
     lit = shading || giving;
 }
 
-// Whether the hooks keep for the drawing what lies near the view (preburst_distance_near): beside the game's 4:3, or
-// within the shadows' and the added lights' reach of the view.
-bool reaching() { return widening > 1.0f || lit; }
+// Whether the hooks keep for the drawing what lies near the view (preburst_distance_near): beside the game's 4:3, under
+// extended draw distance, or within the shadows' and the added lights' reach of the view.
+bool reaching() { return factor > 1.0f || widening > 1.0f || lit; }
 
 // Gives the draws from now on the mark `to` in the open frame, if any, where it changes: 0 seen, 1 unseen
 // (sl_frame_unseen), 2 unseen for their light alone (sl_frame_unseen_light), the two sharing one mark. Each frame
@@ -568,10 +568,10 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
             return 0;
     }
     const bool shades = from <= to;
-    // What may show is drawn in the view only on the wider display, whose setting shows what the game hides at its
-    // sides; at the game's 4:3 it is kept for the reach alone, as the view stays the game's, and what only lights the
-    // view for its light alone.
-    return shows && widening > 1.0f ? 1 : shades || !lighting ? 2 : 3;
+    // What may show is drawn in the view on a wider display or under extended draw distance; at the game's 4:3 and
+    // game draw distance it is kept for the reach alone, as the view stays the game's, and what only lights the view
+    // for its light alone.
+    return shows && (widening > 1.0f || factor > 1.0f) ? 1 : shades || !lighting ? 2 : 3;
 }
 
 } // namespace

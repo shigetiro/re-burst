@@ -329,8 +329,30 @@ void keep_room(TScene *scene, SceneMaterialSection *room) {
     }
 }
 
-// Keeps of a section the cull hid the objects that lie near the view, none of them shown: by each static object's
-// drawing's sphere where it is known, else, as an animated object's, by the section's sphere. Whether one was kept.
+// Saved flags for sections and objects rescued onto the visible screen by keep_section, restored right after
+// render_map_sections() so the game's own cull state is untouched.
+constexpr s32 rescued_max = 8192;
+u32 *rescued_at[rescued_max];
+u32 rescued_word[rescued_max];
+s32 rescued_count;
+
+void save_rescued(u32 *word) {
+    if (rescued_count < rescued_max) {
+        rescued_at[rescued_count] = word;
+        rescued_word[rescued_count++] = *word;
+    }
+}
+
+void restore_rescued() {
+    while (rescued_count > 0) {
+        rescued_count--;
+        *rescued_at[rescued_count] = rescued_word[rescued_count];
+    }
+}
+
+// Keeps of a section the cull hid the objects that lie near the view: what visibly enters the display frustum
+// (near == 1, which preburst_distance_nearness answers only on a wider display or under extended draw distance) is
+// drawn on screen, and what lies only in shadow/light reach (near == 2 or 3) is listed for draw_unseen.
 bool keep_section(TScene *scene, SceneMaterialSection *section) {
     SectionBounds *known = bounds_of(scene, section);
     const bool bounded = known != NULL && known->first >= 0;
@@ -338,8 +360,7 @@ bool keep_section(TScene *scene, SceneMaterialSection *section) {
     int whole = -1;
     const auto section_near = [&]() {
         if (whole < 0) {
-            const int near = near_view(scene, &section->position.x, section->radius);
-            whole = near == 1 ? 2 : near;
+            whole = near_view(scene, &section->position.x, section->radius);
         }
         return whole;
     };
@@ -350,9 +371,10 @@ bool keep_section(TScene *scene, SceneMaterialSection *section) {
         return false;
     }
     bool kept = false;
+    bool shown = false;
     SceneMaterialStatic *object = section->objects;
     for (s32 k = 0; k < section->count; k++, object++) {
-        if (object->node == NULL || !apart(object->flags)) {
+        if (object->node == NULL) {
             continue;
         }
         int near;
@@ -363,23 +385,45 @@ bool keep_section(TScene *scene, SceneMaterialSection *section) {
         } else {
             near = 0;
         }
-        kept = keep_part(near == 1 ? 2 : near, section, &object->flags) || kept;
+        if (near != 1 && !apart(object->flags)) {
+            continue;
+        }
+        if (near == 1) {
+            if (!(object->flags & 0x10000)) {
+                save_rescued(&object->flags);
+            }
+            shown = true;
+        }
+        kept = keep_part(near, section, &object->flags) || kept;
     }
     SceneMaterialAnimated *anim = section->animated;
     for (s32 k = 0; k < section->animatedCount; k++, anim++) {
-        if (anim->node != NULL && apart(anim->flags)) {
-            kept = keep_part(section_near(), section, &anim->flags) || kept;
+        if (anim->node != NULL) {
+            const int near = section_near();
+            if (near != 1 && !apart(anim->flags)) {
+                continue;
+            }
+            if (near == 1) {
+                if (!(anim->flags & 0x10000)) {
+                    save_rescued(&anim->flags);
+                }
+                shown = true;
+            }
+            kept = keep_part(near, section, &anim->flags) || kept;
         }
+    }
+    if (shown) {
+        save_rescued(&section->flags);
+        section->flags |= (section->flags & 0x80000) ? 0x10000 : (0x10000 | 0x100000);
     }
     return kept;
 }
 
-// Keeps for the drawing what the cull of `mode` (0 or 2) hid behind the eye within `far` across the ground that lies
-// near the view (preburst_distance_nearness): marks a room's object that may show, and lists what lies only within the
-// reach and, while shadows or added lights are drawn, the objects of the sections and rooms near it (unseen_parts). A
-// room's objects only in a room drawn whose objects are drawn by their marks.
-void keep_near(TScene *scene, s32 mode, f32 far) {
+// Keeps for the drawing what the cull of `mode` (0, 1 or 2) hid behind the eye, outside the 4:3 view cone, or outside
+// the console's room visibility list within `far` across the ground that lies near the view (preburst_distance_nearness).
+void keep_near(TScene *scene, s32 mode, f32 far, f32 factor) {
     unseen_count = 0;
+    rescued_count = 0;
     if (bounds_root != scene_material_root || bounds_sections != scene_material_root->sections ||
         bounds_count != scene_material_root->count || bounds_area != get_current_floor_area()) {
         forget_bounds();
@@ -390,6 +434,7 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
         bounds_area = get_current_floor_area();
     }
     const bool lit = preburst_distance_lit(scene) != 0;
+    const bool reaches = preburst_distance_reaches(scene) != 0;
     SceneMaterialSection *sec = scene_material_root->sections;
     if (rooms_by_marks()) {
         for (s32 i = 0; i < scene_material_root->count; i++, sec++) {
@@ -398,13 +443,14 @@ void keep_near(TScene *scene, s32 mode, f32 far) {
             }
         }
     }
-    if (!lit) {
+    if (!lit && !reaches) {
         return;
     }
     s32 listed = 0;
-    const s16 *ids = mode == 2 ? listed_rooms(&listed) : NULL;
+    const s16 *ids = (mode == 2 && !(factor > 1.0f)) ? listed_rooms(&listed) : NULL;
     const auto keep = [&](SceneMaterialSection *section) {
-        if (section == NULL || (section->flags & (0x10000 | 0x80000)) ||
+        if (section == NULL || (section->flags & 0x10000) ||
+            (!(factor > 1.0f) && (section->flags & 0x80000)) ||
             xz_distance_squared(&section->position, &camera_ctrl_instance->pos) >= far * far) {
             return;
         }
@@ -540,7 +586,7 @@ void TScene::render() {
         s32 drawing = -1;
         if ((factor != 1.0f || reaches) && scene_material_root->radius > 0.0f) {
             drawing = get_cull_mode();
-            if (drawing != 0 && drawing != 2) {
+            if (drawing != 0 && drawing != 1 && drawing != 2) {
                 drawing = -1;
             }
         }
@@ -552,11 +598,12 @@ void TScene::render() {
             scene_material_root->radius = radius * factor;
             (this->*tbl[drawing])();
             scene_material_root->radius = radius;
-            if (reaches) {
-                keep_near(this, drawing, radius * factor);
+            if (reaches || factor > 1.0f) {
+                keep_near(this, drawing, radius * factor, factor);
             }
             render_map_sections();
-            if (reaches) {
+            restore_rescued();
+            if (reaches || factor > 1.0f) {
                 draw_unseen(this);
             }
             for (i = 0; i < scene_material_root->count; i++) {

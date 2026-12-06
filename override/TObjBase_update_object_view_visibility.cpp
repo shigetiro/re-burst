@@ -27,8 +27,21 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
     }
     transform_point_by_current_matrix(&position.x, &probe.point);
     const Vec centre = probe.point;
+    const auto near_actor = [&]() {
+        if (preburst_distance_near(this, &centre.x, radius)) {
+            return 1;
+        }
+        if (preburst_distance_factor(this) > 1.0f) {
+            const Vec torso = {centre.x, centre.y + 12.0f, centre.z};
+            const f32 r = radius < 24.0f ? 24.0f : radius;
+            if (preburst_distance_near(this, &torso.x, r)) {
+                return 1;
+            }
+        }
+        return 0;
+    };
     if (probe.point.z > 0.0f) {
-        if (!preburst_distance_near(this, &centre.x, radius)) {
+        if (!near_actor()) {
             visibility = 0;
             return 0;
         }
@@ -46,7 +59,7 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
-            if (!preburst_distance_near(this, &centre.x, radius)) {
+            if (!near_actor()) {
                 visibility = 0;
                 return 0;
             }
@@ -58,7 +71,7 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         probe.point.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(0, &probe.point, probe.screen);
         if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
-            if (!preburst_distance_near(this, &centre.x, radius)) {
+            if (!near_actor()) {
                 visibility = 0;
                 return 0;
             }
