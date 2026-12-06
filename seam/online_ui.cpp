@@ -25,9 +25,9 @@ enum OpenKind : int32_t {
     OPEN_ONLINE_MANAGE = 3,
 };
 
-// Focused sub-views so the Online modal stays minimal, scannable, and effortless on both keyboard and controller.
+// Focused sub-views so the Online modal stays minimal, scannable, and effortless on mouse, keyboard, and controller.
 enum OnlineView : uint8_t {
-    VIEW_LIST = 0,    // Pick a server (or jump to Add / Edit / Hunter's License)
+    VIEW_LIST = 0,    // Select/highlight a server preset, connect, or jump to Edit / Add / Hunter's License
     VIEW_EDIT = 1,    // Add or Edit a single server preset
     VIEW_LICENSE = 2, // View / edit / copy / paste / generate Hunter's License credentials
 };
@@ -44,18 +44,18 @@ sl_ui_page g_online_page{};
 // chat bar. Explicit height on #sheet.compact guarantees RmlUi flex layout never collapses the scrollable body.
 constexpr const char* pso_port_rcss = R"RCSS(
 #sheet.compact {
-    width: 72%;
-    min-width: 520dp;
-    max-width: 760dp;
-    height: 76%;
-    min-height: 460dp;
-    max-height: 720dp;
+    width: 74%;
+    min-width: 540dp;
+    max-width: 780dp;
+    height: 78%;
+    min-height: 480dp;
+    max-height: 740dp;
     border: 1dp #5cd8ff6b;
     border-top: 2dp #5cd8ffd9;
     box-shadow: #000000a6 0 24dp 68dp, #4fd6ff24 0 0 28dp, #9be8ff2e 0 1dp 0 0 inset;
 }
 #sheet.compact #page {
-    padding: 22dp 26dp 16dp;
+    padding: 20dp 26dp 16dp;
 }
 #sheet.compact #page-title {
     font-size: 22dp;
@@ -72,17 +72,18 @@ constexpr const char* pso_port_rcss = R"RCSS(
     border-top: 1dp #5cd4ff33;
 }
 #sheet.compact .section {
-    margin-top: 16dp;
+    margin-top: 15dp;
 }
 #sheet.compact .row {
-    min-height: 46dp;
+    min-height: 45dp;
     padding: 9dp 14dp;
+    cursor: pointer;
 }
 #sheet.compact .row.focus {
     background-color: #4fd6ff24;
 }
 #sheet.compact input.field {
-    width: 260dp;
+    width: 280dp;
     font-family: "JetBrains Mono";
     font-size: 13dp;
     border-radius: 6dp;
@@ -108,6 +109,70 @@ constexpr const char* pso_port_rcss = R"RCSS(
 }
 .plain #osk {
     background-color: #07162bf2;
+}
+
+/* Highlighted/selected server preset row (persists cleanly while mouse/focus moves to Edit/License/Connect). */
+.pso-sel .row {
+    background-color: #4fd6ff1c;
+    border-left: 3dp var(--accent);
+    padding-left: 11dp;
+}
+.pso-sel .row:hover,
+.pso-sel .row.focus {
+    background-color: #4fd6ff2e;
+}
+.pso-sel .row .name {
+    color: #ffffff;
+    font-weight: 600;
+}
+.pso-sel .row .btn.small {
+    background-color: #4fd6ff33;
+    border-color: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+/* Primary action rows (Connect, Save, initial Add Server). */
+.pso-cta .row {
+    background-color: #4fd6ff22;
+    border-left: 3dp var(--accent);
+    padding-left: 11dp;
+}
+.pso-cta .row:hover,
+.pso-cta .row.focus {
+    background-color: #4fd6ff38;
+}
+.pso-cta .row .name {
+    color: #ffffff;
+    font-weight: 600;
+}
+.pso-cta .row .btn.small {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    border-color: transparent;
+    font-weight: 700;
+}
+
+/* Destructive action row (Delete Server and armed Confirm Delete). */
+.pso-danger .row .name {
+    color: #ffb3ba;
+}
+.pso-danger .row .btn.small {
+    border-color: #f2707a66;
+    background-color: #f2707a1f;
+    color: #ffdce0;
+}
+.pso-danger .row.focus .btn.small,
+.pso-danger.armed .row .btn.small {
+    background-color: var(--bad);
+    color: #1c0508;
+    border-color: transparent;
+    font-weight: 700;
+}
+.pso-danger.armed .row {
+    background-color: #f2707a24;
+    border-left: 3dp var(--bad);
+    padding-left: 11dp;
 }
 
 .pso-summary {
@@ -150,7 +215,7 @@ constexpr const char* pso_port_rcss = R"RCSS(
 }
 .pso-note {
     display: block;
-    padding: 8dp 14dp;
+    padding: 9dp 14dp;
     font-size: 12dp;
     color: var(--fg-2);
 }
@@ -428,9 +493,9 @@ void sync_selection() {
     }
 }
 
-void format_serial_summary(char* out, size_t cap) {
+void format_serial_summary(char* out, size_t cap, uint8_t license_mode) {
     if (g_ui.lic_serial_dec[0] == '\0') {
-        copy_str(out, cap, "Not set");
+        copy_str(out, cap, license_mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Auto on connect");
         return;
     }
     if (g_ui.hide_credentials) {
@@ -456,60 +521,118 @@ void write_list_view(sl_ui_writer* w) {
     int32_t chosen = -1;
     const uint32_t count = preburst_online_list(entries, max_entries, &chosen);
 
+    // Resolve the currently highlighted preset index (preferring g_ui.selected_server, else chosen, else 0).
+    int32_t sel_idx = -1;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (g_ui.selected_server[0] != '\0' && std::strcmp(entries[i].name, g_ui.selected_server) == 0) {
+            sel_idx = static_cast<int32_t>(i);
+            break;
+        }
+    }
+    if (sel_idx < 0 && chosen >= 0 && static_cast<uint32_t>(chosen) < count)
+        sel_idx = chosen;
+    if (sel_idx < 0 && count > 0)
+        sel_idx = 0;
+    if (sel_idx >= 0 && std::strcmp(g_ui.selected_server, entries[sel_idx].name) != 0) {
+        copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entries[sel_idx].name);
+        load_license_into_form(entries[sel_idx].name);
+    }
+
+    const uint8_t sel_mode = sel_idx >= 0 ? entries[sel_idx].license_mode : PREBURST_LICENSE_MADE;
     char serial_summary[32];
-    format_serial_summary(serial_summary, sizeof serial_summary);
+    format_serial_summary(serial_summary, sizeof serial_summary, sel_mode);
+
+    // Top primary Connect CTA when entering via ONLINE GAME (one press connects to the highlighted preset; clicking any
+    // preset below highlights/selects it without connecting so it can be inspected, edited, or launched intentionally).
+    if (g_ui.connect_mode && sel_idx >= 0) {
+        const preburst_online_entry& cur = entries[sel_idx];
+        char connect_lbl[192];
+        if (std::strcmp(cur.name, cur.host) == 0 || std::strchr(cur.name, ':') != nullptr)
+            std::snprintf(connect_lbl, sizeof connect_lbl, "Connect to %s:%u", cur.host, (unsigned)cur.port);
+        else
+            std::snprintf(connect_lbl, sizeof connect_lbl, "Connect to %s  (%s:%u)", cur.name, cur.host,
+                          (unsigned)cur.port);
+        sl_ui_write_section(w, "Ready to Connect");
+        sl_ui_write_open(w, "div", nullptr, "pso-cta");
+        sl_ui_write_button(w, "btn-connect", connect_lbl, "Connect");
+        sl_ui_write_close(w);
+        sl_ui_write_section_close(w);
+    }
+
+    // Selected server summary strip (address + Hunter's License status at a glance).
     sl_ui_write_open(w, "div", nullptr, "pso-summary");
     sl_ui_write_leaf(w, "span", nullptr, nullptr);
-    if (chosen >= 0 && (uint32_t)chosen < count) {
-        sl_ui_write_text(w, "Active: ");
+    if (sel_idx >= 0) {
+        char addr[300];
+        std::snprintf(addr, sizeof addr, "%s:%u", entries[sel_idx].host, (unsigned)entries[sel_idx].port);
+        sl_ui_write_text(w, "Selected: ");
         sl_ui_write_markup(w, "<b>");
-        sl_ui_write_text(w, entries[chosen].name);
+        sl_ui_write_text(w, entries[sel_idx].name);
         sl_ui_write_markup(w, "</b>");
+        if (std::strcmp(entries[sel_idx].name, addr) != 0) {
+            sl_ui_write_text(w, " (");
+            sl_ui_write_text(w, addr);
+            sl_ui_write_text(w, ")");
+        }
     } else {
-        sl_ui_write_text(w, "Active: None selected");
+        sl_ui_write_text(w, "No server selected");
     }
     sl_ui_write_leaf(w, "span", nullptr, nullptr);
-    sl_ui_write_text(w, "Hunter's License: ");
+    sl_ui_write_text(w, "License: ");
     sl_ui_write_markup(w, "<b>");
     sl_ui_write_text(w, serial_summary);
     sl_ui_write_markup(w, "</b>");
     sl_ui_write_close(w);
 
-    sl_ui_write_section(w, g_ui.connect_mode ? "Choose Server to Connect" : "Saved Servers");
+    // Server presets list: clicking or activating any preset highlights and selects it without connecting.
+    sl_ui_write_section(w, "Saved Servers");
     if (count == 0) {
         sl_ui_write_leaf(w, "div", nullptr, "pso-note");
-        sl_ui_write_text(w, "No servers saved yet. Choose Add Server below to configure a private server.");
+        sl_ui_write_text(w, "No servers saved yet. Choose Add New Server below to configure a private server.");
     }
     for (uint32_t i = 0; i < count; ++i) {
-        const bool active = (int32_t)i == chosen;
-        char label[180];
+        const bool selected = static_cast<int32_t>(i) == sel_idx;
+        char label[184];
         const char* src = entries[i].license_mode == PREBURST_LICENSE_SAVE ? "Card" : "File";
+        const char* dot = selected ? "\xE2\x97\x8F  " : "\xE2\x97\x8B  ";
         if (std::strcmp(entries[i].name, entries[i].host) == 0 || std::strchr(entries[i].name, ':') != nullptr)
-            std::snprintf(label, sizeof label, "%s%s:%u  [%s]", active ? "\xE2\x97\x8F  " : "", entries[i].host,
-                          (unsigned)entries[i].port, src);
+            std::snprintf(label, sizeof label, "%s%s:%u  [%s]", dot, entries[i].host, (unsigned)entries[i].port, src);
         else
-            std::snprintf(label, sizeof label, "%s%s  (%s:%u · %s)", active ? "\xE2\x97\x8F  " : "", entries[i].name,
-                          entries[i].host, (unsigned)entries[i].port, src);
+            std::snprintf(label, sizeof label, "%s%s  (%s:%u · %s)", dot, entries[i].name, entries[i].host,
+                          (unsigned)entries[i].port, src);
         char id[24];
         std::snprintf(id, sizeof id, "srv-%u", i);
-        const char* pill = g_ui.connect_mode ? "Connect" : (active ? "Active" : "Select");
-        sl_ui_write_button(w, id, label, pill);
+        if (selected)
+            sl_ui_write_open(w, "div", nullptr, "pso-sel");
+        sl_ui_write_button(w, id, label, selected ? "Selected" : "Select");
+        if (selected)
+            sl_ui_write_close(w);
     }
     sl_ui_write_section_close(w);
 
-    sl_ui_write_section(w, "Manage");
-    sl_ui_write_button(w, "go-add", "Add Server", "New");
-    if (count > 0 && g_ui.selected_server[0] != '\0') {
-        char edit_lbl[120];
-        std::snprintf(edit_lbl, sizeof edit_lbl, "Edit Server (%s)", g_ui.selected_server);
+    // Selected server management and preset creation.
+    sl_ui_write_section(w, sel_idx >= 0 ? "Selected Server & Management" : "Get Started");
+    if (sel_idx >= 0) {
+        char edit_lbl[128];
+        std::snprintf(edit_lbl, sizeof edit_lbl, "Edit \"%s\"", entries[sel_idx].name);
         sl_ui_write_button(w, "go-edit", edit_lbl, "Edit");
+
+        char lic_lbl[128];
+        std::snprintf(lic_lbl, sizeof lic_lbl, "Hunter's License — %s", entries[sel_idx].name);
+        sl_ui_write_button(w, "go-license", lic_lbl, serial_summary);
     }
-    sl_ui_write_button(w, "go-license", "Hunter's License", serial_summary);
+    if (count == 0)
+        sl_ui_write_open(w, "div", nullptr, "pso-cta");
+    sl_ui_write_button(w, "go-add", "Add New Server", "+ New");
+    if (count == 0)
+        sl_ui_write_close(w);
+    if (sel_idx < 0)
+        sl_ui_write_button(w, "go-license", "Hunter's License", serial_summary);
     sl_ui_write_section_close(w);
 }
 
 void write_edit_view(sl_ui_writer* w) {
-    sl_ui_write_section(w, g_ui.editing_existing ? "Edit Server" : "Add Server");
+    sl_ui_write_section(w, g_ui.editing_existing ? "Edit Server Preset" : "Add Server Preset");
     sl_ui_write_field(w, "fld-name", "Nickname", g_ui.form_name);
     sl_ui_write_field(w, "fld-host", "Host or IP", g_ui.form_host);
     sl_ui_write_field(w, "fld-port", "Port", g_ui.form_port);
@@ -518,10 +641,14 @@ void write_edit_view(sl_ui_writer* w) {
     sl_ui_write_section_close(w);
 
     sl_ui_write_section(w, "Actions");
+    sl_ui_write_open(w, "div", nullptr, "pso-cta");
     sl_ui_write_button(w, "btn-srv-save", g_ui.editing_existing ? "Save Changes" : "Save Server", "Save");
+    sl_ui_write_close(w);
     if (g_ui.editing_existing) {
+        sl_ui_write_open(w, "div", nullptr, g_ui.confirm_delete ? "pso-danger armed" : "pso-danger");
         sl_ui_write_button(w, "btn-srv-del", g_ui.confirm_delete ? "Confirm Delete Server" : "Delete Server",
                            g_ui.confirm_delete ? "Confirm" : "Delete");
+        sl_ui_write_close(w);
     }
     sl_ui_write_button(w, "back", "Back to Servers", "Back");
     sl_ui_write_section_close(w);
@@ -547,7 +674,7 @@ void write_license_view(sl_ui_writer* w) {
     } else {
         char masked[128];
         char ser[32];
-        format_serial_summary(ser, sizeof ser);
+        format_serial_summary(ser, sizeof ser, PREBURST_LICENSE_MADE);
         std::snprintf(masked, sizeof masked, "Serial: %s   |   Access Key: %s   |   Password: %s", ser,
                       g_ui.lic_access[0] ? "************" : "(not set)",
                       g_ui.lic_password[0] ? "********" : "(not set)");
@@ -557,10 +684,12 @@ void write_license_view(sl_ui_writer* w) {
     sl_ui_write_section_close(w);
 
     sl_ui_write_section(w, "Clipboard & Actions");
+    sl_ui_write_open(w, "div", nullptr, "pso-cta");
+    sl_ui_write_button(w, "btn-lic-save", "Save License", "Save");
+    sl_ui_write_close(w);
     sl_ui_write_button(w, "btn-lic-copy", "Copy License to Clipboard", "Copy");
     sl_ui_write_button(w, "btn-lic-paste", "Paste License from Clipboard", "Paste");
     sl_ui_write_button(w, "btn-lic-gen", "Generate Random License", "Generate");
-    sl_ui_write_button(w, "btn-lic-save", "Save License", "Save");
     sl_ui_write_button(w, "back", "Back to Servers", "Back");
     sl_ui_write_section_close(w);
 }
@@ -608,7 +737,6 @@ int paste_license_text(const char* clip) {
     bool got_access = false;
     bool got_pass = false;
 
-    // First pass: check labeled lines ("Serial: ...", "Access Key: ...", "Password: ...").
     const char* p = clip;
     while (*p != '\0') {
         const char* eol = std::strchr(p, '\n');
@@ -646,7 +774,6 @@ int paste_license_text(const char* clip) {
     if (got_serial || got_access || got_pass)
         return (got_serial ? 1 : 0) + (got_access ? 1 : 0) + (got_pass ? 1 : 0);
 
-    // Second pass: tokenize by whitespace / commas / semicolons and match serial, access key, and password.
     char buf[512];
     copy_str(buf, sizeof buf, clip);
     char* tok = buf;
@@ -692,6 +819,18 @@ void handle_online_act(void* user, const char* id, const char* value) {
         return;
     }
 
+    if (std::strcmp(id, "btn-connect") == 0) {
+        if (g_ui.selected_server[0] == '\0') {
+            set_status("Select or add a server first.", true);
+            return;
+        }
+        (void)preburst_online_choose(g_ui.selected_server);
+        g_connect_outcome.store(1, std::memory_order_release);
+        g_ui.connect_mode = false;
+        (void)sl_ui_hide();
+        return;
+    }
+
     if (std::strcmp(id, "go-add") == 0) {
         preburst_online_entry blank{};
         blank.port = 9103;
@@ -728,6 +867,7 @@ void handle_online_act(void* user, const char* id, const char* value) {
         return;
     }
 
+    // Selecting a server preset highlights it and updates active selection + license preview without connecting.
     if (std::strncmp(id, "srv-", 4) == 0) {
         const uint32_t idx = (uint32_t)std::strtoul(id + 4, nullptr, 10);
         preburst_online_entry entries[max_entries];
@@ -737,16 +877,7 @@ void handle_online_act(void* user, const char* id, const char* value) {
         (void)preburst_online_choose(entries[idx].name);
         copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entries[idx].name);
         load_license_into_form(entries[idx].name);
-        if (g_ui.connect_mode) {
-            g_connect_outcome.store(1, std::memory_order_release);
-            g_ui.connect_mode = false;
-            (void)sl_ui_hide();
-        } else {
-            char msg[160];
-            std::snprintf(msg, sizeof msg, "Active server set to %s (%s:%u).", entries[idx].name, entries[idx].host,
-                          (unsigned)entries[idx].port);
-            set_status(msg);
-        }
+        set_status("");
         return;
     }
 
@@ -935,7 +1066,7 @@ extern "C" void preburst_online_ui_register(void) {
     apply_pso_theme();
     sl_ui_markup_page_desc desc = {SL_SIZE(sl_ui_markup_page_desc)};
     desc.title = "Network & Hunter's License";
-    desc.lede = "Private server presets and GameCube Hunter's License.";
+    desc.lede = "Select a private server preset to connect, edit, or manage its Hunter's License.";
     desc.write = write_online_page;
     desc.act = handle_online_act;
     desc.field = handle_online_field;

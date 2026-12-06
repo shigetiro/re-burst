@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// End-to-end headless RmlUi interaction test for the PSO Network & Hunter's License modal (seam/online_ui.cpp):
+// verifies zero RCSS warnings, selecting/highlighting presets with mouse or keyboard without premature connecting,
+// editing the selected preset with clipboard host:port auto-splitting, Hunter's License copy/paste/generate/save,
+// explicit Connect CTA, Esc/B back navigation, and controller on-screen keyboard (#osk) entry.
+#include "preburst_seam.h"
+
+#include <sonar/fs.h>
+#include <sonar/input.h>
+#include <sonar/log.h>
+#include <sonar/settings.h>
+#include <sonar/sonar.h>
+#include <sonar/ui.h>
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <mutex>
+#include <string>
+#include <system_error>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+int failures = 0;
+
+void check(bool ok, const char* what, int line) {
+    if (!ok) {
+        ++failures;
+        std::printf("online_ui_test.cpp:%d: FAILED: %s\n", line, what);
+    }
+}
+#define CHECK(x) check((x), #x, __LINE__)
+
+std::mutex g_log_mutex;
+std::string g_warn_logs;
+
+void capture_log(void*, const sl_log_record* record) {
+    if (record == nullptr || record->level < SL_LOG_WARN)
+        return;
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    if (record->module != nullptr) {
+        g_warn_logs += record->module;
+        g_warn_logs += ": ";
+    }
+    if (record->message != nullptr)
+        g_warn_logs += record->message;
+    g_warn_logs += '\n';
+}
+
+preburst_license g_memcard_lic{};
+bool g_memcard_has_lic = false;
+
+void frame(int count = 1) {
+    for (int i = 0; i < count; ++i) {
+        preburst_ui_poll_main(1.0f / 60.0f);
+        sl_ui_frame_desc desc = {SL_SIZE(sl_ui_frame_desc)};
+        desc.delta_seconds = 1.0f / 60.0f;
+        desc.width = 1280;
+        desc.height = 720;
+        desc.framebuffer_scale = 1.0f;
+        CHECK(sl_ui_frame(&desc) == SL_OK);
+    }
+}
+
+void key_press(uint32_t code, bool down) {
+    sl_ui_event e{};
+    e.type = SL_UI_EVENT_KEY;
+    e.code = code;
+    e.down = down ? 1 : 0;
+    (void)sl_ui_handle_event(&e);
+}
+
+void key(uint32_t code) {
+    key_press(code, true);
+    key_press(code, false);
+    frame();
+}
+
+void pad(uint32_t button) {
+    sl_ui_event e{};
+    e.type = SL_UI_EVENT_GAMEPAD_BUTTON;
+    e.code = button;
+    e.down = 1;
+    (void)sl_ui_handle_event(&e);
+    e.down = 0;
+    (void)sl_ui_handle_event(&e);
+    frame();
+}
+
+void mouse_click(float x, float y) {
+    sl_ui_event mv{};
+    mv.type = SL_UI_EVENT_MOUSE_MOVE;
+    mv.x = x;
+    mv.y = y;
+    (void)sl_ui_handle_event(&mv);
+    frame();
+    sl_ui_event dn{};
+    dn.type = SL_UI_EVENT_MOUSE_BUTTON;
+    dn.code = 0;
+    dn.down = 1;
+    (void)sl_ui_handle_event(&dn);
+    sl_ui_event up{};
+    up.type = SL_UI_EVENT_MOUSE_BUTTON;
+    up.code = 0;
+    up.down = 0;
+    (void)sl_ui_handle_event(&up);
+    frame();
+}
+
+std::string chosen_server() {
+    char buf[256] = "";
+    size_t len = 0;
+    (void)sl_settings_get_string(sl_settings_find("port.online.server"), buf, sizeof buf, &len);
+    return std::string(buf);
+}
+
+void seed_servers() {
+    preburst_online_entry a{};
+    std::strcpy(a.name, "Schthack");
+    std::strcpy(a.host, "pso.schthack.com");
+    a.port = 9103;
+    a.license_mode = PREBURST_LICENSE_MADE;
+    CHECK(preburst_online_save_entry(nullptr, &a) == 1);
+
+    preburst_online_entry b{};
+    std::strcpy(b.name, "Sylverant");
+    std::strcpy(b.host, "pso.sylverant.net");
+    b.port = 9103;
+    b.license_mode = PREBURST_LICENSE_MADE;
+    CHECK(preburst_online_save_entry(nullptr, &b) == 1);
+
+    CHECK(preburst_online_choose("Schthack") == 1);
+}
+
+} // namespace
+
+// Stubs for game-side hooks called by seam/online_ui.cpp.
+extern "C" int32_t preburst_memcard_get_license(preburst_license* out) {
+    if (!g_memcard_has_lic || out == nullptr)
+        return 0;
+    *out = g_memcard_lic;
+    return 1;
+}
+
+extern "C" int32_t preburst_memcard_set_license(const preburst_license* in) {
+    if (in == nullptr)
+        return 0;
+    g_memcard_lic = *in;
+    g_memcard_has_lic = true;
+    return 1;
+}
+
+extern "C" void preburst_chat_present(float) {}
+
+int main() {
+    const fs::path root = fs::path(PREBURST_ONLINE_UI_TEST_DIR);
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root, ec);
+
+    sl_init_desc init = {SL_SIZE(sl_init_desc)};
+    init.app_name = "preburst-online-ui-test";
+    init.log_level = SL_LOG_INFO;
+    init.flags = SL_INIT_NO_LOG_FILE | SL_INIT_NO_CRASH_HANDLER;
+    CHECK(sl_init(&init) == SL_OK);
+    sl_log_set_console(0);
+    sl_log_sink sink{};
+    CHECK(sl_log_add_sink(capture_log, nullptr, &sink) == SL_OK);
+
+    sl_fs_desc fsd = {SL_SIZE(sl_fs_desc)};
+    fsd.io_threads = 1;
+    fsd.user_root = root.c_str();
+    CHECK(sl_fs_init(&fsd) == SL_OK);
+    CHECK(preburst_online_register() == SL_OK);
+    CHECK(sl_ui_init(nullptr) == SL_OK);
+
+    preburst_online_ui_register();
+    CHECK(preburst_ui_available() == 1);
+    seed_servers();
+
+    // 1. Open Online Connect modal: initial focus is on Connect CTA; selecting Sylverant highlights it WITHOUT
+    //    connecting, keeping the modal open so the user can inspect, edit, or manage its license.
+    preburst_ui_open_online_connect();
+    frame(2);
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(preburst_ui_online_connect_result() == 0);
+    CHECK(chosen_server() == "Schthack");
+
+    // Stops in connect_mode with 2 servers:
+    // 0: btn-connect, 1: srv-0 (Schthack), 2: srv-1 (Sylverant), 3: go-edit, 4: go-license, 5: go-add.
+    key(SL_INPUT_KEY_DOWN); // srv-0
+    key(SL_INPUT_KEY_DOWN); // srv-1 (Sylverant)
+    key(SL_INPUT_KEY_RETURN);
+    CHECK(chosen_server() == "Sylverant");
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(preburst_ui_online_connect_result() == 0);
+
+    // 2. Mouse click on Schthack row selects/highlights Schthack WITHOUT connecting!
+    //    Scan the Saved Servers band below the Connect card (y >= 290) so we click a preset row with the mouse.
+    bool clicked_schthack = false;
+    for (float y = 295.0f; y <= 460.0f && !clicked_schthack; y += 14.0f) {
+        mouse_click(600.0f, y);
+        CHECK(preburst_ui_online_connect_result() == 0);
+        CHECK(sl_ui_is_visible() == 1);
+        if (chosen_server() == "Schthack")
+            clicked_schthack = true;
+    }
+    CHECK(clicked_schthack);
+
+    // Re-select Sylverant via keyboard so we can edit Sylverant specifically.
+    key(SL_INPUT_KEY_DOWN); // from srv-0 to srv-1
+    key(SL_INPUT_KEY_RETURN);
+    CHECK(chosen_server() == "Sylverant");
+    CHECK(preburst_ui_online_connect_result() == 0);
+
+    // 3. Open Edit for Sylverant, paste "gc.sylverant.net:9200" via clipboard button, save, and verify persistence.
+    key(SL_INPUT_KEY_DOWN); // go-edit
+    key(SL_INPUT_KEY_RETURN);
+    CHECK(sl_ui_set_clipboard("https://gc.sylverant.net:9200/play") == SL_OK);
+    // In VIEW_EDIT, stops are: 0 fld-name, 1 fld-host, 2 fld-port, 3 btn-lic-mode, 4 btn-srv-paste, 5 btn-srv-save...
+    // Move to top then step to btn-srv-paste (4) and btn-srv-save (5).
+    for (int i = 0; i < 8; ++i)
+        key(SL_INPUT_KEY_UP);
+    for (int i = 0; i < 4; ++i)
+        key(SL_INPUT_KEY_DOWN);
+    key(SL_INPUT_KEY_RETURN); // Paste Address from Clipboard
+    key(SL_INPUT_KEY_DOWN);   // Save Changes
+    key(SL_INPUT_KEY_RETURN);
+
+    preburst_online_entry list[8];
+    int32_t sel = -1;
+    CHECK(preburst_online_list(list, 8, &sel) == 2);
+    CHECK(sel == 1);
+    CHECK(std::strcmp(list[1].name, "Sylverant") == 0);
+    CHECK(std::strcmp(list[1].host, "gc.sylverant.net") == 0);
+    CHECK(list[1].port == 9200);
+
+    // 4. Open Hunter's License for Sylverant: Generate -> Copy -> Paste -> Save -> Esc returns to Server List.
+    for (int i = 0; i < 8; ++i)
+        key(SL_INPUT_KEY_UP);
+    for (int i = 0; i < 4; ++i)
+        key(SL_INPUT_KEY_DOWN); // go-license
+    key(SL_INPUT_KEY_RETURN);
+    // In VIEW_LICENSE (unmasked):
+    // 0 tog-hide, 1 fld-serial, 2 fld-access, 3 fld-pass, 4 btn-lic-save, 5 btn-lic-copy, 6 btn-lic-paste,
+    // 7 btn-lic-gen, 8 back.
+    for (int i = 0; i < 10; ++i)
+        key(SL_INPUT_KEY_UP);
+    for (int i = 0; i < 7; ++i)
+        key(SL_INPUT_KEY_DOWN);
+    key(SL_INPUT_KEY_RETURN); // Generate Random License
+    key(SL_INPUT_KEY_UP);     // Paste
+    key(SL_INPUT_KEY_UP);     // Copy
+    key(SL_INPUT_KEY_RETURN); // Copy License to Clipboard
+    char clip[256] = "";
+    CHECK(sl_ui_get_clipboard(clip, sizeof clip) == SL_OK);
+    CHECK(std::strstr(clip, "Serial: ") != nullptr);
+    CHECK(std::strstr(clip, "Access Key: ") != nullptr);
+    CHECK(std::strstr(clip, "Password: ") != nullptr);
+    key(SL_INPUT_KEY_UP);     // Save License
+    key(SL_INPUT_KEY_RETURN); // Save License
+    preburst_license saved_lic{};
+    CHECK(preburst_online_get_license("Sylverant", &saved_lic) == 1);
+    CHECK(g_memcard_has_lic && std::strcmp(g_memcard_lic.serial, saved_lic.serial) == 0);
+    // Esc returns to VIEW_LIST without closing the modal.
+    key(SL_INPUT_KEY_ESCAPE);
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(preburst_ui_online_connect_result() == 0);
+
+    // 5. Explicit Connect CTA connects to Sylverant and hides the modal.
+    for (int i = 0; i < 8; ++i)
+        key(SL_INPUT_KEY_UP); // stop 0: btn-connect
+    key(SL_INPUT_KEY_RETURN);
+    CHECK(preburst_ui_online_connect_result() == 1);
+    CHECK(sl_ui_is_visible() == 0);
+    CHECK(chosen_server() == "Sylverant");
+
+    // 6. Re-open Connect modal and cancel with controller East (B).
+    preburst_ui_open_online_connect();
+    frame(2);
+    CHECK(sl_ui_is_visible() == 1);
+    pad(SL_INPUT_GAMEPAD_EAST);
+    CHECK(sl_ui_is_visible() == 0);
+    CHECK(preburst_ui_online_connect_result() == -1);
+
+    // 7. Controller-only flow with #osk: open Manage modal, Add New Server, type nickname "Qw" with OSK, paste host,
+    //    and save.
+    preburst_ui_open_online_manage();
+    frame(2);
+    CHECK(sl_ui_is_visible() == 1);
+    // Manage mode stops: 0 srv-0, 1 srv-1, 2 go-edit, 3 go-license, 4 go-add.
+    for (int i = 0; i < 4; ++i)
+        pad(SL_INPUT_GAMEPAD_DPAD_DOWN);
+    pad(SL_INPUT_GAMEPAD_SOUTH); // go-add -> VIEW_EDIT
+    for (int i = 0; i < 8; ++i)
+        pad(SL_INPUT_GAMEPAD_DPAD_UP); // fld-name
+    pad(SL_INPUT_GAMEPAD_SOUTH);       // opens #osk at row 1 col 0 ('q')
+    pad(SL_INPUT_GAMEPAD_NORTH);       // uppercase ('Q')
+    pad(SL_INPUT_GAMEPAD_SOUTH);       // types 'Q'
+    pad(SL_INPUT_GAMEPAD_NORTH);       // symbols
+    pad(SL_INPUT_GAMEPAD_NORTH);       // lowercase ('q')
+    pad(SL_INPUT_GAMEPAD_DPAD_RIGHT);  // 'w'
+    pad(SL_INPUT_GAMEPAD_SOUTH);       // types 'w'
+    pad(SL_INPUT_GAMEPAD_START);       // commit "Qw"
+
+    CHECK(sl_ui_set_clipboard("127.0.0.1:9400") == SL_OK);
+    for (int i = 0; i < 4; ++i)
+        pad(SL_INPUT_GAMEPAD_DPAD_DOWN); // btn-srv-paste
+    pad(SL_INPUT_GAMEPAD_SOUTH);
+    pad(SL_INPUT_GAMEPAD_DPAD_DOWN); // btn-srv-save
+    pad(SL_INPUT_GAMEPAD_SOUTH);
+
+    CHECK(preburst_online_list(list, 8, &sel) == 3);
+    CHECK(sel == 2);
+    CHECK(std::strcmp(list[2].name, "Qw") == 0);
+    CHECK(std::strcmp(list[2].host, "127.0.0.1") == 0);
+    CHECK(list[2].port == 9400);
+
+    // Confirm zero RmlUi/stylesheet warnings during the entire interaction flow.
+    {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        if (!g_warn_logs.empty()) {
+            std::printf("Unexpected warnings:\n%s", g_warn_logs.c_str());
+            CHECK(false);
+        }
+    }
+
+    sl_ui_shutdown();
+    sl_fs_shutdown();
+    sl_log_remove_sink(sink);
+    sl_shutdown();
+    fs::remove_all(root, ec);
+
+    if (failures != 0) {
+        std::printf("preburst_online_ui: %d failed\n", failures);
+        return 1;
+    }
+    std::printf("preburst_online_ui: ok\n");
+    return 0;
+}

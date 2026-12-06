@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG dec69173ff404218428e967f770ec515220e9d25
+    GIT_TAG 6b49dbc7a7066b57c0ade04f5f740260ea4aee63
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -936,6 +936,13 @@ target_compile_definitions(preburst_online_store
 target_link_libraries(preburst_online_store PRIVATE preburst_online sonar::core)
 add_test(NAME preburst_online_store COMMAND preburst_online_store)
 set_tests_properties(preburst_online_store PROPERTIES TIMEOUT 60)
+add_executable(preburst_online_ui tests/online_ui_test.cpp seam/online_ui.cpp)
+target_include_directories(preburst_online_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/seam")
+target_compile_definitions(preburst_online_ui
+                           PRIVATE PREBURST_ONLINE_UI_TEST_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online_ui")
+target_link_libraries(preburst_online_ui PRIVATE preburst_online sonar::core)
+add_test(NAME preburst_online_ui COMMAND preburst_online_ui)
+set_tests_properties(preburst_online_ui PROPERTIES TIMEOUT 60)
 # Online play end to end on a server of the test's own (tests/online_test.py): newserv on 127.0.0.1, its config written
 # from its checkout's example with every listener on 127.0.0.1 alone, and preburst_port --headless --network from the
 # boot into its lobby with tests/online_input.txt's presses and a Hunter's License the port makes. Registered only when
