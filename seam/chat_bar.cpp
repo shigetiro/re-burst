@@ -573,61 +573,34 @@ extern "C" void preburst_chat_present(float delta_seconds) {
 
     out.raw("<div id=\"pso-chat\">");
 
-    // Recent messages frosted-glass panel.
+    // Recent messages strip: sharp, minimal dark translucent panel matching pso-rewritten at native DPI.
     if (shown_count > 0 && panel_anim > 0.005f) {
         const float pa = smoothstep(panel_anim);
-        const float slide = (1.0f - pa) * 4.0f;
-        out.fmt("<div class=\"pso-chat-log%s\" style=\"opacity: %.3f; transform: translateY(%.1fdp);\">",
-                log_expanded ? " expanded" : "", pa, slide);
-        if (scroll_offset > 0 || log_expanded) {
-            out.raw("<div class=\"pso-chat-meta\">");
-            if (scroll_offset > 0)
-                out.fmt("<span>History &#x00B7; +%u newer</span>", static_cast<unsigned>(scroll_offset));
-            else
-                out.fmt("<span>Chat Log (%u)</span>", static_cast<unsigned>(total_count));
-            out.raw("<span>PgUp/PgDn Scroll &#x00B7; Tab Close</span></div>");
-        }
+        out.fmt("<div class=\"pso-chat-log%s\" style=\"opacity: %.3f;\">", log_expanded ? " expanded" : "", pa);
+        if (scroll_offset > 0)
+            out.fmt("<div class=\"pso-chat-meta\">+%u newer (PgUp/PgDn)</div>", static_cast<unsigned>(scroll_offset));
         for (size_t i = 0; i < shown_count; ++i) {
             const float la = std::clamp(shown[i].alpha, 0.0f, 1.0f);
             out.fmt("<div class=\"pso-chat-row\" style=\"opacity: %.3f;\">", la);
-            const char* sep = std::strstr(shown[i].text, " > ");
-            if (sep != nullptr && sep > shown[i].text && static_cast<size_t>(sep - shown[i].text) <= 24) {
-                out.raw("<span class=\"pso-chat-who\">");
-                out.escaped(shown[i].text, static_cast<size_t>(sep - shown[i].text));
-                out.raw("</span><span class=\"pso-chat-sep\">&#x203A;</span><span class=\"pso-chat-body\">");
-                out.escaped(sep + 3);
-                out.raw("</span>");
-            } else {
-                out.raw("<span class=\"pso-chat-sys\">");
-                out.escaped(shown[i].text);
-                out.raw("</span>");
-            }
+            out.escaped(shown[i].text);
             out.raw("</div>");
         }
         out.raw("</div>");
     }
 
-    // Composer input bar (with smooth open/close fade + slide).
+    // Composer bar: crisp dark strip with 1dp cyan top line, inline caret, and 0/66 counter.
     if (composer_anim > 0.005f) {
         const float ca = smoothstep(composer_anim);
-        const float slide = (1.0f - ca) * 6.0f;
-        out.fmt("<div class=\"pso-chat-input\" style=\"opacity: %.3f; transform: translateY(%.1fdp);\">", ca, slide);
-        out.raw("<span class=\"pso-chat-tag\">SAY</span>");
+        out.fmt("<div class=\"pso-chat-input\" style=\"opacity: %.3f;\">", ca);
         out.raw("<div class=\"pso-chat-text\">");
-        const float phase = blink_sec - static_cast<float>(static_cast<int>(blink_sec));
-        const float tri = phase < 0.5f ? (1.0f - phase * 2.0f) : ((phase - 0.5f) * 2.0f);
-        const float caret_a = 0.25f + 0.75f * smoothstep(tri);
-        if (draft_len == 0) {
-            out.fmt("<span class=\"pso-chat-caret\" style=\"opacity: %.2f;\"></span>", caret_a);
-            out.raw("<span class=\"pso-chat-ph\">Message&#x2026; (Enter to send, Esc to cancel)</span>");
-        } else {
-            const size_t c = std::min(cursor, draft_len);
-            if (c > 0)
-                out.escaped(draft, c);
-            out.fmt("<span class=\"pso-chat-caret\" style=\"opacity: %.2f;\"></span>", caret_a);
-            if (c < draft_len)
-                out.escaped(draft + c);
-        }
+        const bool caret_on = (static_cast<int>(blink_sec * 2.0f) % 2) == 0;
+        const size_t c = std::min(cursor, draft_len);
+        if (c > 0)
+            out.escaped(draft, c);
+        if (caret_on)
+            out.raw("<span class=\"pso-chat-caret\"></span>");
+        if (c < draft_len)
+            out.escaped(draft + c);
         out.raw("</div>");
         out.fmt("<span class=\"pso-chat-cnt%s\">%u/%u</span>", draft_len >= 58 ? " warn" : "",
                 static_cast<unsigned>(draft_len), static_cast<unsigned>(chat_capacity));

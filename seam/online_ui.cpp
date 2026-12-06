@@ -39,63 +39,38 @@ std::atomic<int32_t> g_connect_outcome{0};
 
 sl_ui_page g_online_page{};
 
-// PSO Episode I & II holographic cobalt/cyan styling for both the compact Online modal and the native high-res chat.
+// Minimal stylesheet for the native high-res #port-hud chat bar (sharp dark translucent strips with 1dp cyan top
+// border, matching pso-rewritten at full window DPI) and clean status banners on the overlay's Online page.
+// Leaves sonarlib's own sheet geometry and theme untouched so the overlay never collapses or looks out of place.
 constexpr const char* pso_port_rcss = R"RCSS(
-#sheet.compact {
-    width: 66%;
-    max-width: 680dp;
-    height: auto;
-    max-height: 76%;
-    border: 1dp #58d4ff66;
-    box-shadow: #00000099 0 24dp 64dp, #4cd6ff22 0 0 24dp, #8ce6ff33 0 1dp 0 0 inset;
-}
-#sheet.compact #page {
-    padding: 20dp 24dp 14dp;
-}
-#sheet.compact #page-title {
-    font-size: 20dp;
-    letter-spacing: 0.6dp;
-    color: #eef9ff;
-}
-#sheet.compact #page-lede {
-    font-size: 13dp;
-    color: #8cc2e6;
-    margin-bottom: 12dp;
-}
-#sheet.compact #foot {
-    padding: 10dp 24dp 14dp;
-    border-top: 1dp #58d4ff2e;
-}
 .pso-banner {
     display: block;
-    padding: 9dp 13dp;
-    margin-bottom: 12dp;
-    border-radius: 7dp;
-    background-color: #4cd6ff1c;
-    border: 1dp #4cd6ff55;
-    border-left: 3dp #4cd6ff;
-    color: #e4f7ff;
+    padding: 8dp 12dp;
+    margin-bottom: 10dp;
+    border-radius: 6dp;
+    background-color: var(--accent-soft);
+    border: 1dp var(--line);
+    color: var(--fg);
     font-size: 13dp;
 }
 .pso-banner.err {
-    background-color: #f2707a1c;
+    background-color: #f2707a22;
     border-color: #f2707a66;
-    border-left: 3dp #f2707a;
     color: #ffdce0;
 }
 .pso-note {
     display: block;
     padding: 8dp 14dp;
     font-size: 12dp;
-    color: #8cb7d6;
+    color: var(--fg-2);
 }
 
 /* ---- Native high-resolution in-game Chat Bar (#port-hud) ---- */
 #pso-chat {
     position: absolute;
-    left: 22dp;
-    bottom: 22dp;
-    width: 470dp;
+    left: 18dp;
+    bottom: 18dp;
+    width: 440dp;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -103,117 +78,68 @@ constexpr const char* pso_port_rcss = R"RCSS(
 .pso-chat-log {
     display: flex;
     flex-direction: column;
-    padding: 10dp 14dp;
-    background-color: #061426bd;
-    border: 1dp #58d8ff3d;
-    border-left: 2dp #4fd6ffaa;
-    border-radius: 10dp;
-    backdrop-filter: blur(18dp) saturate(1.25);
-    box-shadow: #00000073 0 10dp 28dp;
+    padding: 6dp 10dp;
+    background-color: #00000099;
+    border-top: 1dp #4db3e666;
 }
 .pso-chat-log.expanded {
-    background-color: #061426d9;
-    border-color: #58d8ff66;
+    background-color: #000000b8;
+    border-top: 1dp #4db3e699;
 }
 .pso-chat-meta {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
+    display: block;
+    font-family: "JetBrains Mono";
     font-size: 11dp;
-    color: #79b8dc;
-    padding-bottom: 6dp;
-    margin-bottom: 6dp;
-    border-bottom: 1dp #58d8ff29;
+    color: #8cb8d4;
+    padding-bottom: 4dp;
+    margin-bottom: 4dp;
+    border-bottom: 1dp #4db3e633;
 }
 .pso-chat-row {
     display: block;
-    font-family: Figtree;
-    font-size: 14dp;
+    font-family: "JetBrains Mono";
+    font-size: 13dp;
     line-height: 1.42;
-    padding: 1dp 0;
-}
-.pso-chat-who {
-    font-weight: bold;
-    color: #7ee4ff;
-}
-.pso-chat-sep {
-    color: #4b9bc2;
-    margin: 0 6dp;
-}
-.pso-chat-body {
-    color: #f2f8ff;
-}
-.pso-chat-sys {
-    color: #b7d7ee;
+    color: #f4f7fa;
+    white-space: pre-wrap;
 }
 .pso-chat-input {
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 10dp;
-    margin-top: 8dp;
-    padding: 8dp 12dp;
-    background-color: #071930df;
-    border: 1dp #58d8ff8c;
-    border-radius: 9dp;
-    backdrop-filter: blur(22dp) saturate(1.3);
-    box-shadow: #00000080 0 8dp 24dp, #4fd6ff1f 0 0 12dp;
-}
-.pso-chat-tag {
-    flex: 0 0 auto;
-    font-family: "JetBrains Mono";
-    font-weight: bold;
-    font-size: 10dp;
-    letter-spacing: 0.8dp;
-    color: #7ee4ff;
-    background-color: #4fd6ff22;
-    border: 1dp #4fd6ff4d;
-    border-radius: 5dp;
-    padding: 2dp 6dp;
+    margin-top: 6dp;
+    padding: 6dp 10dp;
+    min-height: 28dp;
+    background-color: #000000bf;
+    border-top: 1dp #4db3e6cc;
 }
 .pso-chat-text {
     flex: 1 1 0;
     min-width: 0;
-    font-family: Figtree;
-    font-size: 14dp;
+    font-family: "JetBrains Mono";
+    font-size: 13dp;
     line-height: 1.3;
-    color: #f6fbff;
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
 }
-.pso-chat-ph {
-    color: #7aa3c4;
-}
 .pso-chat-caret {
     display: inline-block;
-    width: 2dp;
-    height: 15dp;
-    vertical-align: middle;
-    background-color: #63deff;
-    margin: 0 1dp;
+    width: 6dp;
+    height: 2dp;
+    vertical-align: baseline;
+    background-color: #4db3e6f0;
+    margin-left: 1dp;
 }
 .pso-chat-cnt {
     flex: 0 0 auto;
     font-family: "JetBrains Mono";
-    font-size: 11dp;
-    color: #84b4d6;
-    background-color: #ffffff0e;
-    border-radius: 5dp;
-    padding: 2dp 6dp;
+    font-size: 12dp;
+    color: #b2cce6;
 }
 .pso-chat-cnt.warn {
-    color: #f5c062;
-    background-color: #f5c0621f;
-}
-.plain .pso-chat-log {
-    backdrop-filter: none;
-    box-shadow: none;
-    background-color: #061426e0;
-}
-.plain .pso-chat-input {
-    backdrop-filter: none;
-    box-shadow: none;
-    background-color: #071930ee;
+    color: #f2b860;
 }
 )RCSS";
 
@@ -667,20 +593,9 @@ void handle_online_act(void* user, const char* id, const char* value) {
 }
 
 void apply_pso_theme() {
-    (void)sl_ui_set_theme_token("accent", "#4cd6ff");
-    (void)sl_ui_set_theme_token("accent-ink", "#041626");
-    (void)sl_ui_set_theme_token("sheet", "#061428d4");
-    (void)sl_ui_set_theme_token("raise", "#58c8ff12");
-    (void)sl_ui_set_theme_token("raise-2", "#58c8ff22");
-    (void)sl_ui_set_theme_token("line", "#58d4ff36");
-    (void)sl_ui_set_theme_token("fg", "#eef7ff");
-    (void)sl_ui_set_theme_token("fg-2", "#9bc2e0");
-    (void)sl_ui_set_theme_token("fg-3", "#5d85a8");
-    (void)sl_ui_set_theme_token("well", "#030a1688");
-    (void)sl_ui_set_theme_token("radius", "10dp");
     const sl_result r = sl_ui_set_stylesheet(pso_port_rcss);
     if (r != SL_OK)
-        SL_WARN("preburst.ui", "failed to apply PSO stylesheet: %s", sl_result_string(r));
+        SL_WARN("preburst.ui", "failed to apply port stylesheet: %s", sl_result_string(r));
 }
 
 } // namespace
