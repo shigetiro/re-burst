@@ -1278,8 +1278,8 @@ void preburst_ui_open_online_manage(void);
 void preburst_ui_open_online_connect(void);
 // Connect modal outcome: 0 pending, 1 connect chosen server, -1 cancelled. Any thread.
 int32_t preburst_ui_online_connect_result(void);
-// Services pending open requests and publishes overlay visibility. Main thread each frame before sl_ui_frame.
-void preburst_ui_poll_main(void);
+// Services pending open requests, publishes overlay visibility, and updates the native high-res chat HUD.
+void preburst_ui_poll_main(float delta_seconds);
 
 // --- Real Keyboard -> GameCube ASCII Keyboard SI Seam (seam/keyboard.cpp) -----------------------------------------
 // Attaches the virtual GC ASCII keyboard on SI channel 3 and installs the window input hook. Main thread, windowed.
@@ -1303,8 +1303,10 @@ void preburst_chat_tick(int32_t original_chat_active);
 void preburst_chat_leave_game(void);
 // Mirrors a chat line added to PSO's original chat log into the fading recent-line panel. Game thread.
 void preburst_chat_on_log_line(const char* text);
-// Draws the fading recent-line panel and translucent composer bar anchored bottom-left. Game thread (render_ui).
+// Legacy game-thread render hook (no-op: chat renders natively on sonarlib's high-res HUD layer).
 void preburst_chat_render(void);
+// Updates the native high-res RmlUi chat HUD with smooth per-frame fadeouts. Main thread before sl_ui_frame.
+void preburst_chat_present(float delta_seconds);
 
 // --- The players (seam/player.cpp) --------------------------------------------------------------------------------
 

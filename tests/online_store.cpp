@@ -438,30 +438,32 @@ void server_list(const fs::path& root) {
         CHECK(std::strcmp(entries[1].name, "Ephinea GC") == 0);
         CHECK(entries[1].license_mode == PREBURST_LICENSE_FIXED);
 
-        // 10-digit GC portal decimal <-> 8-hex serial normalization.
+        // 10-digit GC portal decimal (including dashed XX-XXXX-XXXX) <-> 8-hex serial normalization.
         char norm[9] = "";
         char bad_norm[9] = "";
         char dec[11] = "";
         CHECK(preburst_online_normalize_serial("0195948557", norm) == 1);
+        CHECK(std::strcmp(norm, "0BADF00D") == 0);
+        CHECK(preburst_online_normalize_serial("01-9594-8557", norm) == 1);
         CHECK(std::strcmp(norm, "0BADF00D") == 0);
         preburst_online_serial_to_decimal("0badf00d", dec);
         CHECK(std::strcmp(dec, "0195948557") == 0);
         CHECK(preburst_online_normalize_serial("00000000", bad_norm) == 0);
         CHECK(preburst_online_normalize_serial("0000000000", bad_norm) == 0);
 
-        // Set license using normalized serial, verify stored as 8-hex and read back.
+        // Set license using normalized serial and Schthack-style 12-char alphanumeric access key.
         preburst_license manual{};
         std::strcpy(manual.serial, norm);
-        std::strcpy(manual.access_key, "987654321098");
+        std::strcpy(manual.access_key, "AbCd1234EfGh");
         std::strcpy(manual.password, "Hunter7");
         CHECK(preburst_online_license_valid(&manual) == 1);
         CHECK(preburst_online_set_license("Ephinea GC", &manual) == 1);
         preburst_license got{};
         CHECK(preburst_online_get_license("Ephinea GC", &got) == 1);
         CHECK(std::strcmp(got.serial, "0BADF00D") == 0);
-        CHECK(std::strcmp(got.access_key, "987654321098") == 0);
+        CHECK(std::strcmp(got.access_key, "AbCd1234EfGh") == 0);
         CHECK(std::strcmp(got.password, "Hunter7") == 0);
-        CHECK(!logged("0BADF00D") && !logged("987654321098") && !logged("Hunter7"));
+        CHECK(!logged("0BADF00D") && !logged("AbCd1234EfGh") && !logged("Hunter7"));
 
         // Rename preset and verify license migrated to new folder.
         preburst_online_entry renamed = preset;

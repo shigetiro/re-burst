@@ -485,22 +485,27 @@ int chosen_server(Entry* entry) {
     return 1;
 }
 
-// Normalizes a serial string entered either as 8 hex digits or 10 decimal digits (GameCube box/portal format) into
-// uppercase 8-character hex. Returns true if valid and non-zero.
+// Normalizes a serial string entered as 10 decimal digits (GC box / Schthack / Sylverant format, optional dashes
+// like 01-9594-8557) or 8 hex digits into internal uppercase 8-character hex. Returns true if valid and non-zero.
 bool normalize_serial(const char* in, char out[9]) {
     if (in == nullptr)
         return false;
-    while (*in == ' ' || *in == '\t')
-        ++in;
-    size_t len = std::strlen(in);
-    while (len > 0 && (in[len - 1] == ' ' || in[len - 1] == '\t'))
-        --len;
+    char stripped[16];
+    size_t len = 0;
+    for (const char* p = in; *p != '\0'; ++p) {
+        if (*p == ' ' || *p == '\t' || *p == '-')
+            continue;
+        if (len + 1 >= sizeof stripped)
+            return false;
+        stripped[len++] = *p;
+    }
+    stripped[len] = '\0';
     if (len == 10) {
         uint64_t dec = 0;
         for (size_t i = 0; i < 10; ++i) {
-            if (!is_digit(in[i]))
+            if (!is_digit(stripped[i]))
                 return false;
-            dec = dec * 10 + (uint64_t)(in[i] - '0');
+            dec = dec * 10 + (uint64_t)(stripped[i] - '0');
         }
         if (dec == 0 || dec > 0xFFFFFFFFu)
             return false;
@@ -510,7 +515,7 @@ bool normalize_serial(const char* in, char out[9]) {
     if (len == 8) {
         uint32_t hex = 0;
         for (size_t i = 0; i < 8; ++i) {
-            const char c = in[i];
+            const char c = stripped[i];
             const char u = (c >= 'a' && c <= 'f') ? (char)(c - 'a' + 'A') : c;
             if (!is_digit(u) && !(u >= 'A' && u <= 'F'))
                 return false;
@@ -521,6 +526,22 @@ bool normalize_serial(const char* in, char out[9]) {
         return hex != 0;
     }
     return false;
+}
+
+// Strips dashes and whitespace from an access key (e.g. XXXX-XXXX-XXXX -> XXXXXXXXXXXX).
+bool normalize_access_key(const char* in, char out[13]) {
+    if (in == nullptr)
+        return false;
+    size_t len = 0;
+    for (const char* p = in; *p != '\0'; ++p) {
+        if (*p == ' ' || *p == '\t' || *p == '-')
+            continue;
+        if (len >= 12 || !is_alnum(*p))
+            return false;
+        out[len++] = *p;
+    }
+    out[len] = '\0';
+    return len == 12;
 }
 
 // Resolves a server name (either saved in servers.toml or host[:port]) to its Entry and folder. Caller holds lock.
@@ -546,7 +567,7 @@ bool valid_license(const preburst_license& license) {
         value = value * 16 + (unsigned)(is_digit(u) ? u - '0' : u - 'A' + 10);
     }
     for (const char* c = license.access_key; *c != '\0'; c++)
-        if (!is_digit(*c))
+        if (!is_alnum(*c))
             return false;
     for (const char* c = license.password; *c != '\0'; c++)
         if (!is_alnum(*c))
@@ -1077,6 +1098,8 @@ extern "C" int32_t preburst_online_license_valid(const preburst_license* license
     preburst_license norm = *license;
     if (!normalize_serial(license->serial, norm.serial))
         return 0;
+    if (!normalize_access_key(license->access_key, norm.access_key))
+        return 0;
     return valid_license(norm) ? 1 : 0;
 }
 
@@ -1122,7 +1145,8 @@ extern "C" int32_t preburst_online_set_license(const char* server_name, const pr
     if (in == nullptr)
         return -1;
     preburst_license norm = *in;
-    if (!normalize_serial(in->serial, norm.serial) || !valid_license(norm))
+    if (!normalize_serial(in->serial, norm.serial) || !normalize_access_key(in->access_key, norm.access_key) ||
+        !valid_license(norm))
         return -1;
     Entry entry{};
     if (!resolve_server_entry(server_name, &entry))

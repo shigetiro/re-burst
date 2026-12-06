@@ -1,31 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// pso-rewritten-style in-game keyboard chat bar & fading recent-line panel built directly on PSO's original decomp
-// chat system:
+// High-resolution native in-game keyboard chat bar & smooth fading message panel built directly on PSO's original
+// decomp chat pipeline and rendered via sonarlib's native RmlUi HUD layer (#port-hud):
 // - Keeps 100% of original GameCube controller chat (Y button -> Soft Keyboard / Word Select / Symbol Chat).
-// - Press Enter or '/' in gameplay to open the translucent lower-left composer bar; type with a real PC keyboard
-//   (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete, Up/Down sent-history recall).
+// - Press Enter or '/' in gameplay to open the translucent frosted-glass lower-left composer bar; type with a real PC
+//   keyboard (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete, Up/Down sent-history recall).
 // - Press Enter to submit straight through PSO's original chat_accept_submission -> submit_chat_text pipeline
 //   (with \tE / \tJ language tag), firing original TProtocol::send_chat online, TWindowFukidasi speech balloon + sound
 //   offline, TWindowMessageLog history, and quest chat sensors.
 // - Mirrors every line added to PSO's chat log (local + online received + controller chats) into a 200-line scrollback
-//   panel above the composer (10s hold + 1s fade, PgUp/PgDn scroll, Tab toggles expanded log).
-// - Anchored SL_ANCHOR_LEFT | SL_ANCHOR_BOTTOM so it scales cleanly at any aspect ratio and sonar.video.ui_scale.
+//   panel rendered at full native window DPI with FreeType typography, speaker accenting, and smooth cubic fadeouts
+//   driven by real frame delta_seconds.
 // - Inactive when headless / without RmlUi overlay so deterministic tests are untouched.
 #include "preburst_seam.h"
 
 #include <sonar/input.h>
+#include <sonar/ui.h>
 #include <sonar/window.h>
 
-#include "pso/render/Draw2D.h"
-#include "pso/system/NinjaTypes.h"
 #include "pso/ui/Language.h"
-#include "pso/ui/MenuText.h"
 #include "pso/ui/chat/ChatShortcuts.h"
-#include "pso/ui/font/MenuFontGlyphs.h"
 #include "pso/ui/window/TWindowCtrl.h"
 
 #include <algorithm>
-#include <atomic>
+#include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -33,27 +31,17 @@
 
 namespace {
 
-constexpr size_t chat_capacity = 66;        // Original TWindowChat keyboard text field capacity (200px x 2 lines)
-constexpr size_t log_max_lines = 200;       // Scrollback capacity (matching pso-rewritten)
-constexpr size_t history_max = 32;          // Sent message recall ring
-constexpr uint32_t recent_hold_ticks = 300; // 10s at 30 Hz
-constexpr uint32_t recent_fade_ticks = 30;  // 1s fade at 30 Hz
+constexpr size_t chat_capacity = 66;    // Original TWindowChat keyboard text field capacity
+constexpr size_t log_max_lines = 200;   // Scrollback capacity (matching pso-rewritten)
+constexpr size_t history_max = 32;      // Sent message recall ring
+constexpr float recent_hold_sec = 8.0f; // Seconds a message stays fully opaque before fading
+constexpr float recent_fade_sec = 1.5f; // Smooth cubic fade-out duration
 constexpr size_t recent_visible_rows = 6;
 constexpr size_t expanded_visible_rows = 12;
 
-// pso-rewritten lower-left geometry in PSO's 640x480 logical frame (anchored LEFT | BOTTOM).
-constexpr float bar_x = 12.0f;
-constexpr float composer_y = 442.0f;
-constexpr float composer_h = 26.0f;
-constexpr float panel_w = 396.0f;
-constexpr float panel_gap = 6.0f;
-constexpr float panel_pad = 6.0f;
-constexpr float text_inset = 8.0f;
-constexpr float row_h = 18.0f;
-
 struct LogEntry {
     char text[256];
-    uint32_t age;
+    float age_sec;
 };
 
 struct ChatState {
@@ -61,7 +49,12 @@ struct ChatState {
     bool in_game = false;
     bool composer_open = false;
     bool log_expanded = false;
-    uint32_t tick = 0;
+
+    // Smooth visual animation state (driven on main thread by real delta_seconds).
+    float composer_anim = 0.0f; // 0 = hidden, 1 = fully visible
+    float panel_anim = 0.0f;    // 0 = hidden, 1 = fully visible
+    float blink_sec = 0.0f;
+    bool hud_active = false;
 
     // Composer text buffer and cursor byte index.
     char draft[chat_capacity + 1] = "";
@@ -72,23 +65,24 @@ struct ChatState {
     char history[history_max][chat_capacity + 1] = {};
     size_t hist_count = 0;
     size_t hist_head = 0;
-    int hist_browse = -1; // -1 = not browsing, 0 = newest, ...
+    int hist_browse = -1;
 
     // Queued submission waiting for game thread / PSO submit cooldown.
     bool has_pending_submit = false;
     char pending_submit[chat_capacity + 1] = "";
 
-    // Scrollback log ring (newest at index log_count - 1 after wrapping).
+    // Scrollback log ring.
     LogEntry log[log_max_lines] = {};
     size_t log_head = 0;
     size_t log_count = 0;
-    size_t scroll_offset = 0; // rows scrolled up from bottom
+    size_t scroll_offset = 0;
 
     void reset_draft() {
         draft[0] = '\0';
         draft_len = 0;
         cursor = 0;
         hist_browse = -1;
+        blink_sec = 0.0f;
     }
 
     void set_draft(const char* src) {
@@ -99,6 +93,7 @@ struct ChatState {
         draft[len] = '\0';
         draft_len = len;
         cursor = len;
+        blink_sec = 0.0f;
     }
 
     void insert_char(char c) {
@@ -109,6 +104,7 @@ struct ChatState {
         ++draft_len;
         ++cursor;
         hist_browse = -1;
+        blink_sec = 0.0f;
     }
 
     void backspace() {
@@ -118,6 +114,7 @@ struct ChatState {
         --draft_len;
         --cursor;
         hist_browse = -1;
+        blink_sec = 0.0f;
     }
 
     void del_char() {
@@ -126,17 +123,18 @@ struct ChatState {
         std::memmove(draft + cursor, draft + cursor + 1, draft_len - cursor);
         --draft_len;
         hist_browse = -1;
+        blink_sec = 0.0f;
     }
 
-    void push_history(const char* text) {
-        if (text[0] == '\0')
+    void push_history(const char* line) {
+        if (line[0] == '\0')
             return;
         if (hist_count > 0) {
-            const size_t last = (hist_head + history_max - 1) % history_max;
-            if (std::strcmp(history[last], text) == 0)
+            const size_t prev = (hist_head + history_max - 1) % history_max;
+            if (std::strcmp(history[prev], line) == 0)
                 return;
         }
-        std::snprintf(history[hist_head], sizeof history[0], "%s", text);
+        std::snprintf(history[hist_head], sizeof history[hist_head], "%s", line);
         hist_head = (hist_head + 1) % history_max;
         if (hist_count < history_max)
             ++hist_count;
@@ -145,50 +143,55 @@ struct ChatState {
     void push_log(const char* raw) {
         if (raw == nullptr || raw[0] == '\0')
             return;
-        // Strip PSO's internal \tE / \tJ language tags anywhere in the formatted line (e.g. "Name > \tEHello").
+        // Strip PSO control sequences (\tX language/color tags) and control chars into clean display text.
         char clean[256];
         size_t out = 0;
-        for (size_t i = 0; raw[i] != '\0' && out + 1 < sizeof clean; ++i) {
-            if (raw[i] == '\t' && raw[i + 1] != '\0') {
-                ++i;
+        for (const unsigned char* p = reinterpret_cast<const unsigned char*>(raw); *p != 0 && out + 1 < sizeof clean;
+             ++p) {
+            if (*p == '\t' && p[1] != 0) {
+                ++p;
                 continue;
             }
-            if ((unsigned char)raw[i] >= 0x20u)
-                clean[out++] = raw[i];
+            if (*p == '\n' || *p == '\r') {
+                clean[out++] = ' ';
+                continue;
+            }
+            if (*p >= 0x20)
+                clean[out++] = static_cast<char>(*p);
         }
+        while (out > 0 && clean[out - 1] == ' ')
+            --out;
         clean[out] = '\0';
         if (out == 0)
             return;
-        const size_t slot = (log_head + log_count) % log_max_lines;
-        if (log_count == log_max_lines)
-            log_head = (log_head + 1) % log_max_lines;
-        else
+
+        size_t slot;
+        if (log_count < log_max_lines) {
+            slot = (log_head + log_count) % log_max_lines;
             ++log_count;
+        } else {
+            slot = log_head;
+            log_head = (log_head + 1) % log_max_lines;
+        }
         std::memcpy(log[slot].text, clean, out + 1);
-        log[slot].age = 0;
+        log[slot].age_sec = 0.0f;
+        if (scroll_offset > 0)
+            ++scroll_offset;
     }
 };
 
 ChatState g_chat;
 
+// Maps USB HID usage + shift modifier to printable US ASCII, or 0 if non-printable.
 char hid_to_ascii(uint16_t hid, bool shift) {
     if (hid >= SL_INPUT_KEY_A && hid <= SL_INPUT_KEY_Z)
         return static_cast<char>((shift ? 'A' : 'a') + (hid - SL_INPUT_KEY_A));
     if (hid >= SL_INPUT_KEY_1 && hid <= SL_INPUT_KEY_9) {
-        static const char shifted[] = "!@#$%^&*(";
+        static constexpr char shifted[] = "!@#$%^&*(";
         return shift ? shifted[hid - SL_INPUT_KEY_1] : static_cast<char>('1' + (hid - SL_INPUT_KEY_1));
     }
-    if (hid == SL_INPUT_KEY_0)
-        return shift ? ')' : '0';
-    if (hid >= SL_INPUT_KEY_KP_1 && hid <= SL_INPUT_KEY_KP_9)
-        return static_cast<char>('1' + (hid - SL_INPUT_KEY_KP_1));
     switch (hid) {
-    case SL_INPUT_KEY_KP_0: return '0';
-    case SL_INPUT_KEY_KP_PERIOD: return '.';
-    case SL_INPUT_KEY_KP_DIVIDE: return '/';
-    case SL_INPUT_KEY_KP_MULTIPLY: return '*';
-    case SL_INPUT_KEY_KP_MINUS: return '-';
-    case SL_INPUT_KEY_KP_PLUS: return '+';
+    case SL_INPUT_KEY_0: return shift ? ')' : '0';
     case SL_INPUT_KEY_SPACE: return ' ';
     case SL_INPUT_KEY_MINUS: return shift ? '_' : '-';
     case SL_INPUT_KEY_EQUALS: return shift ? '+' : '=';
@@ -202,109 +205,84 @@ char hid_to_ascii(uint16_t hid, bool shift) {
     case SL_INPUT_KEY_COMMA: return shift ? '<' : ',';
     case SL_INPUT_KEY_PERIOD: return shift ? '>' : '.';
     case SL_INPUT_KEY_SLASH: return shift ? '?' : '/';
+    case SL_INPUT_KEY_KP_DIVIDE: return '/';
+    case SL_INPUT_KEY_KP_MULTIPLY: return '*';
+    case SL_INPUT_KEY_KP_MINUS: return '-';
+    case SL_INPUT_KEY_KP_PLUS: return '+';
+    case SL_INPUT_KEY_KP_PERIOD: return '.';
+    case SL_INPUT_KEY_KP_1: return '1';
+    case SL_INPUT_KEY_KP_2: return '2';
+    case SL_INPUT_KEY_KP_3: return '3';
+    case SL_INPUT_KEY_KP_4: return '4';
+    case SL_INPUT_KEY_KP_5: return '5';
+    case SL_INPUT_KEY_KP_6: return '6';
+    case SL_INPUT_KEY_KP_7: return '7';
+    case SL_INPUT_KEY_KP_8: return '8';
+    case SL_INPUT_KEY_KP_9: return '9';
+    case SL_INPUT_KEY_KP_0: return '0';
     default: return 0;
     }
 }
 
-float line_alpha(uint32_t age, bool pinned) {
+float smoothstep(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+float line_alpha(float age_sec, bool pinned) {
     if (pinned)
         return 1.0f;
-    if (age >= recent_hold_ticks + recent_fade_ticks)
+    if (age_sec <= recent_hold_sec)
+        return 1.0f;
+    if (age_sec >= recent_hold_sec + recent_fade_sec)
         return 0.0f;
-    if (age > recent_hold_ticks)
-        return static_cast<float>(recent_hold_ticks + recent_fade_ticks - age) / static_cast<float>(recent_fade_ticks);
-    return 1.0f;
+    const float t = 1.0f - (age_sec - recent_hold_sec) / recent_fade_sec;
+    return smoothstep(t);
 }
 
-uint32_t rgba_u32(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    return ((uint32_t)r << 24) | ((uint32_t)g << 16) | ((uint32_t)b << 8) | (uint32_t)a;
-}
+struct RmlBuf {
+    char* data;
+    size_t cap;
+    size_t len;
 
-uint32_t argb_u32(uint8_t a, uint8_t r, uint8_t g, uint8_t b) {
-    return ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
-}
+    void raw(const char* s) {
+        if (!s || len >= cap)
+            return;
+        const size_t n = std::strlen(s);
+        const size_t take = std::min(n, cap - 1 - len);
+        std::memcpy(data + len, s, take);
+        len += take;
+        data[len] = '\0';
+    }
 
-void draw_rect(float x, float y, float w, float h, uint32_t rgba) {
-    NJS_POINT2 pos[4] = {{x, y}, {x, y + h}, {x + w, y + h}, {x + w, y}};
-    NJS_COLOR col[4];
-    for (int i = 0; i < 4; ++i)
-        col[i].color = rgba;
-    NJS_POINT2COL poly{};
-    poly.p = pos;
-    poly.col = col;
-    poly.tex = NULL;
-    poly.num = 4;
-    draw_polygon_2d(&poly, 4, 6, -2.0f);
-}
-
-struct WrappedRow {
-    char text[128];
-    uint32_t age;
-};
-
-// Word-wraps `src` to `max_w` pixels using PSO's bitmap font width, appending to rows[0..max_rows).
-void wrap_into_rows(const char* src, uint32_t age, float max_w, WrappedRow* rows, size_t& count, size_t max_rows) {
-    char line[128] = "";
-    size_t line_len = 0;
-    const char* p = src;
-    while (*p != '\0' && count < max_rows) {
-        // Extract next space-delimited token (preserving leading spaces if any).
-        char word[128];
-        size_t wlen = 0;
-        while (*p == ' ')
-            ++p;
-        while (*p != '\0' && *p != ' ' && wlen + 1 < sizeof word)
-            word[wlen++] = *p++;
-        word[wlen] = '\0';
-        if (wlen == 0)
-            break;
-
-        char cand[128];
-        if (line_len == 0)
-            std::snprintf(cand, sizeof cand, "%s", word);
-        else
-            std::snprintf(cand, sizeof cand, "%s %s", line, word);
-        if (static_cast<float>(calc_text_width(cand)) <= max_w) {
-            std::snprintf(line, sizeof line, "%s", cand);
-            line_len = std::strlen(line);
-        } else {
-            if (line_len > 0 && count < max_rows) {
-                std::snprintf(rows[count].text, sizeof rows[count].text, "%s", line);
-                rows[count].age = age;
-                ++count;
-            }
-            // If a single word exceeds max_w, split by characters.
-            size_t off = 0;
-            while (off < wlen && count < max_rows) {
-                size_t take = wlen - off;
-                char piece[128];
-                while (take > 1) {
-                    std::memcpy(piece, word + off, take);
-                    piece[take] = '\0';
-                    if (static_cast<float>(calc_text_width(piece)) <= max_w)
-                        break;
-                    --take;
-                }
-                std::memcpy(piece, word + off, take);
-                piece[take] = '\0';
-                off += take;
-                if (off < wlen) {
-                    std::snprintf(rows[count].text, sizeof rows[count].text, "%s", piece);
-                    rows[count].age = age;
-                    ++count;
-                } else {
-                    std::snprintf(line, sizeof line, "%s", piece);
-                    line_len = std::strlen(line);
-                }
+    void escaped(const char* s, size_t max_bytes = SIZE_MAX) {
+        if (!s)
+            return;
+        for (size_t i = 0; s[i] != '\0' && i < max_bytes && len + 8 < cap; ++i) {
+            switch (s[i]) {
+            case '&': raw("&amp;"); break;
+            case '<': raw("&lt;"); break;
+            case '>': raw("&gt;"); break;
+            case '"': raw("&quot;"); break;
+            default:
+                data[len++] = s[i];
+                data[len] = '\0';
+                break;
             }
         }
     }
-    if (line_len > 0 && count < max_rows) {
-        std::snprintf(rows[count].text, sizeof rows[count].text, "%s", line);
-        rows[count].age = age;
-        ++count;
+
+    void fmt(const char* format, ...) {
+        if (len + 1 >= cap)
+            return;
+        va_list args;
+        va_start(args, format);
+        const int n = std::vsnprintf(data + len, cap - len, format, args);
+        va_end(args);
+        if (n > 0)
+            len = std::min(cap - 1, len + static_cast<size_t>(n));
     }
-}
+};
 
 } // namespace
 
@@ -372,15 +350,25 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
     case SL_INPUT_KEY_BACKSPACE: g_chat.backspace(); return 1;
     case SL_INPUT_KEY_DELETE: g_chat.del_char(); return 1;
     case SL_INPUT_KEY_LEFT:
-        if (g_chat.cursor > 0)
+        if (g_chat.cursor > 0) {
             --g_chat.cursor;
+            g_chat.blink_sec = 0.0f;
+        }
         return 1;
     case SL_INPUT_KEY_RIGHT:
-        if (g_chat.cursor < g_chat.draft_len)
+        if (g_chat.cursor < g_chat.draft_len) {
             ++g_chat.cursor;
+            g_chat.blink_sec = 0.0f;
+        }
         return 1;
-    case SL_INPUT_KEY_HOME: g_chat.cursor = 0; return 1;
-    case SL_INPUT_KEY_END: g_chat.cursor = g_chat.draft_len; return 1;
+    case SL_INPUT_KEY_HOME:
+        g_chat.cursor = 0;
+        g_chat.blink_sec = 0.0f;
+        return 1;
+    case SL_INPUT_KEY_END:
+        g_chat.cursor = g_chat.draft_len;
+        g_chat.blink_sec = 0.0f;
+        return 1;
     case SL_INPUT_KEY_UP:
         if (g_chat.hist_count > 0) {
             if (g_chat.hist_browse + 1 < static_cast<int>(g_chat.hist_count))
@@ -425,12 +413,6 @@ extern "C" void preburst_chat_tick(int32_t original_chat_active) {
     {
         std::lock_guard<std::mutex> lock(g_chat.mutex);
         g_chat.in_game = true;
-        ++g_chat.tick;
-        for (size_t i = 0; i < g_chat.log_count; ++i) {
-            const size_t slot = (g_chat.log_head + i) % log_max_lines;
-            if (g_chat.log[slot].age < recent_hold_ticks + recent_fade_ticks)
-                ++g_chat.log[slot].age;
-        }
         if (original_chat_active != 0 && g_chat.composer_open) {
             g_chat.composer_open = false;
             g_chat.reset_draft();
@@ -460,6 +442,8 @@ extern "C" void preburst_chat_leave_game(void) {
     g_chat.composer_open = false;
     g_chat.log_expanded = false;
     g_chat.has_pending_submit = false;
+    g_chat.composer_anim = 0.0f;
+    g_chat.panel_anim = 0.0f;
     g_chat.reset_draft();
 }
 
@@ -470,110 +454,186 @@ extern "C" void preburst_chat_on_log_line(const char* text) {
     g_chat.push_log(text);
 }
 
-extern "C" void preburst_chat_render(void) {
-    if (preburst_ui_available() == 0)
+// Legacy 640x480 render_ui hook: chat now renders at full native resolution on sonarlib's HUD layer
+// (preburst_chat_present), so nothing is drawn on the 480p game frame.
+extern "C" void preburst_chat_render(void) {}
+
+extern "C" void preburst_chat_present(float delta_seconds) {
+    if (!sl_ui_is_initialized())
         return;
 
+    const float dt = (delta_seconds > 0.0f && delta_seconds < 0.25f) ? delta_seconds : (1.0f / 60.0f);
+
+    bool in_game = false;
     bool composer_open = false;
     bool log_expanded = false;
-    uint32_t tick = 0;
+    float composer_anim = 0.0f;
+    float panel_anim = 0.0f;
+    float blink_sec = 0.0f;
     char draft[chat_capacity + 1] = "";
     size_t draft_len = 0;
     size_t cursor = 0;
     size_t scroll_offset = 0;
-    static WrappedRow rows[256];
-    size_t total_rows = 0;
+    size_t total_count = 0;
+
+    struct ShownLine {
+        char text[256];
+        float alpha;
+    };
+    ShownLine shown[expanded_visible_rows];
+    size_t shown_count = 0;
+    bool need_clear = false;
 
     {
         std::lock_guard<std::mutex> lock(g_chat.mutex);
-        if (!g_chat.in_game)
-            return;
-        composer_open = g_chat.composer_open;
-        log_expanded = g_chat.log_expanded;
-        tick = g_chat.tick;
-        std::memcpy(draft, g_chat.draft, g_chat.draft_len + 1);
-        draft_len = g_chat.draft_len;
-        cursor = g_chat.cursor;
-        scroll_offset = g_chat.scroll_offset;
+        in_game = g_chat.in_game;
+        if (!in_game) {
+            need_clear = g_chat.hud_active;
+            g_chat.hud_active = false;
+        } else {
+            // Advance per-message fade timers smoothly in real wall-clock seconds.
+            for (size_t i = 0; i < g_chat.log_count; ++i) {
+                const size_t slot = (g_chat.log_head + i) % log_max_lines;
+                if (g_chat.log[slot].age_sec < recent_hold_sec + recent_fade_sec + 0.5f)
+                    g_chat.log[slot].age_sec += dt;
+            }
 
-        // Wrap only the newest 48 entries (more than enough to fill any scrollback view).
-        const size_t start = g_chat.log_count > 48 ? g_chat.log_count - 48 : 0;
-        for (size_t i = start; i < g_chat.log_count && total_rows < 256; ++i) {
-            const size_t slot = (g_chat.log_head + i) % log_max_lines;
-            wrap_into_rows(g_chat.log[slot].text, g_chat.log[slot].age, panel_w - 2.0f * text_inset - 8.0f, rows,
-                           total_rows, 256);
-        }
-        const size_t vis = log_expanded ? expanded_visible_rows : recent_visible_rows;
-        const size_t max_scroll = total_rows > vis ? total_rows - vis : 0;
-        if (scroll_offset > max_scroll) {
-            scroll_offset = max_scroll;
-            g_chat.scroll_offset = max_scroll;
+            composer_open = g_chat.composer_open;
+            log_expanded = g_chat.log_expanded;
+            if (composer_open) {
+                g_chat.composer_anim = std::min(1.0f, g_chat.composer_anim + dt / 0.13f);
+                g_chat.blink_sec += dt;
+            } else {
+                g_chat.composer_anim = std::max(0.0f, g_chat.composer_anim - dt / 0.18f);
+            }
+
+            total_count = g_chat.log_count;
+            const size_t visible = log_expanded ? expanded_visible_rows : recent_visible_rows;
+            const size_t max_scroll = total_count > visible ? total_count - visible : 0;
+            if (g_chat.scroll_offset > max_scroll)
+                g_chat.scroll_offset = max_scroll;
+            scroll_offset = g_chat.scroll_offset;
+
+            const bool pinned = composer_open || log_expanded || scroll_offset > 0;
+            const size_t end = total_count - scroll_offset;
+            size_t begin = end > visible ? end - visible : 0;
+            if (!pinned) {
+                while (begin < end) {
+                    const size_t slot = (g_chat.log_head + begin) % log_max_lines;
+                    if (line_alpha(g_chat.log[slot].age_sec, false) > 0.005f)
+                        break;
+                    ++begin;
+                }
+            }
+
+            float max_line_a = 0.0f;
+            for (size_t i = begin; i < end && shown_count < expanded_visible_rows; ++i) {
+                const size_t slot = (g_chat.log_head + i) % log_max_lines;
+                const float a = line_alpha(g_chat.log[slot].age_sec, pinned);
+                if (a <= 0.005f && !pinned)
+                    continue;
+                std::memcpy(shown[shown_count].text, g_chat.log[slot].text, sizeof shown[shown_count].text);
+                shown[shown_count].alpha = a;
+                max_line_a = std::max(max_line_a, a);
+                ++shown_count;
+            }
+
+            const float target_panel = shown_count > 0 ? max_line_a : 0.0f;
+            if (target_panel > g_chat.panel_anim)
+                g_chat.panel_anim = std::min(target_panel, g_chat.panel_anim + dt / 0.14f);
+            else
+                g_chat.panel_anim = std::max(target_panel, g_chat.panel_anim - dt / 0.22f);
+
+            composer_anim = g_chat.composer_anim;
+            panel_anim = g_chat.panel_anim;
+            blink_sec = g_chat.blink_sec;
+            std::memcpy(draft, g_chat.draft, g_chat.draft_len + 1);
+            draft_len = g_chat.draft_len;
+            cursor = g_chat.cursor;
+
+            if (composer_anim <= 0.005f && (shown_count == 0 || panel_anim <= 0.005f)) {
+                need_clear = g_chat.hud_active;
+                g_chat.hud_active = false;
+                in_game = false;
+            } else {
+                g_chat.hud_active = true;
+            }
         }
     }
 
-    const bool pinned = composer_open || log_expanded || scroll_offset > 0;
-    const size_t visible = log_expanded ? expanded_visible_rows : recent_visible_rows;
-    const size_t end = total_rows - scroll_offset;
-    size_t begin = end > visible ? end - visible : 0;
-    if (!pinned) {
-        while (begin < end && line_alpha(rows[begin].age, false) <= 0.0f)
-            ++begin;
-    }
-
-    if (!composer_open && begin >= end)
+    if (!in_game) {
+        if (need_clear)
+            (void)sl_ui_set_hud("");
         return;
-
-    // Anchor bottom-left so the chat bar stays cleanly in the lower-left corner on any aspect ratio and UI scale.
-    preburst_draw_anchor(PREBURST_ANCHOR_LEFT | PREBURST_ANCHOR_BOTTOM);
-
-    if (begin < end) {
-        float max_a = 0.0f;
-        for (size_t i = begin; i < end; ++i)
-            max_a = std::max(max_a, line_alpha(rows[i].age, pinned));
-        const float panel_h = static_cast<float>(end - begin) * row_h + 2.0f * panel_pad;
-        const float panel_y = composer_y - panel_gap - panel_h;
-        draw_rect(bar_x, panel_y, panel_w, panel_h, rgba_u32(0, 0, 0, static_cast<uint8_t>(153.0f * max_a)));
-        draw_rect(bar_x, panel_y, panel_w, 1.0f, rgba_u32(77, 179, 230, static_cast<uint8_t>(90.0f * max_a)));
-        float y = panel_y + panel_pad;
-        for (size_t i = begin; i < end; ++i) {
-            const float a = line_alpha(rows[i].age, pinned);
-            const uint8_t alpha_byte = static_cast<uint8_t>(std::clamp(a * 255.0f, 0.0f, 255.0f));
-            draw_menu_text(bar_x + text_inset, y, rows[i].text, argb_u32(alpha_byte, 245, 248, 255));
-            y += row_h;
-        }
-        // Subtle cyan scrollbar thumb on the right edge when pinned and scrollable.
-        if (pinned && total_rows > visible) {
-            const float track_h = panel_h - 8.0f;
-            const float thumb_h =
-                std::max(12.0f, track_h * static_cast<float>(visible) / static_cast<float>(total_rows));
-            const float frac = static_cast<float>(begin) / static_cast<float>(total_rows - visible);
-            const float thumb_y = panel_y + 4.0f + frac * (track_h - thumb_h);
-            draw_rect(bar_x + panel_w - 5.0f, panel_y + 4.0f, 2.0f, track_h, rgba_u32(255, 255, 255, 36));
-            draw_rect(bar_x + panel_w - 5.0f, thumb_y, 2.0f, thumb_h, rgba_u32(77, 179, 230, 190));
-        }
     }
 
-    if (composer_open) {
-        draw_rect(bar_x, composer_y, panel_w, composer_h, rgba_u32(0, 0, 0, 191));
-        draw_rect(bar_x, composer_y, panel_w, 1.0f, rgba_u32(77, 179, 230, 204));
-        draw_menu_text(bar_x + text_inset, composer_y + 5.0f, draft, argb_u32(255, 255, 255, 255));
+    static char rml[SL_UI_HUD_MAX_LEN];
+    rml[0] = '\0';
+    RmlBuf out{rml, sizeof rml, 0};
 
-        // Blinking underscore cursor at the current byte position (toggles every 15 ticks).
-        if ((tick / 15u) % 2u == 0u) {
-            char prefix[chat_capacity + 1];
+    out.raw("<div id=\"pso-chat\">");
+
+    // Recent messages frosted-glass panel.
+    if (shown_count > 0 && panel_anim > 0.005f) {
+        const float pa = smoothstep(panel_anim);
+        const float slide = (1.0f - pa) * 4.0f;
+        out.fmt("<div class=\"pso-chat-log%s\" style=\"opacity: %.3f; transform: translateY(%.1fdp);\">",
+                log_expanded ? " expanded" : "", pa, slide);
+        if (scroll_offset > 0 || log_expanded) {
+            out.raw("<div class=\"pso-chat-meta\">");
+            if (scroll_offset > 0)
+                out.fmt("<span>History &#x00B7; +%u newer</span>", static_cast<unsigned>(scroll_offset));
+            else
+                out.fmt("<span>Chat Log (%u)</span>", static_cast<unsigned>(total_count));
+            out.raw("<span>PgUp/PgDn Scroll &#x00B7; Tab Close</span></div>");
+        }
+        for (size_t i = 0; i < shown_count; ++i) {
+            const float la = std::clamp(shown[i].alpha, 0.0f, 1.0f);
+            out.fmt("<div class=\"pso-chat-row\" style=\"opacity: %.3f;\">", la);
+            const char* sep = std::strstr(shown[i].text, " > ");
+            if (sep != nullptr && sep > shown[i].text && static_cast<size_t>(sep - shown[i].text) <= 24) {
+                out.raw("<span class=\"pso-chat-who\">");
+                out.escaped(shown[i].text, static_cast<size_t>(sep - shown[i].text));
+                out.raw("</span><span class=\"pso-chat-sep\">&#x203A;</span><span class=\"pso-chat-body\">");
+                out.escaped(sep + 3);
+                out.raw("</span>");
+            } else {
+                out.raw("<span class=\"pso-chat-sys\">");
+                out.escaped(shown[i].text);
+                out.raw("</span>");
+            }
+            out.raw("</div>");
+        }
+        out.raw("</div>");
+    }
+
+    // Composer input bar (with smooth open/close fade + slide).
+    if (composer_anim > 0.005f) {
+        const float ca = smoothstep(composer_anim);
+        const float slide = (1.0f - ca) * 6.0f;
+        out.fmt("<div class=\"pso-chat-input\" style=\"opacity: %.3f; transform: translateY(%.1fdp);\">", ca, slide);
+        out.raw("<span class=\"pso-chat-tag\">SAY</span>");
+        out.raw("<div class=\"pso-chat-text\">");
+        const float phase = blink_sec - static_cast<float>(static_cast<int>(blink_sec));
+        const float tri = phase < 0.5f ? (1.0f - phase * 2.0f) : ((phase - 0.5f) * 2.0f);
+        const float caret_a = 0.25f + 0.75f * smoothstep(tri);
+        if (draft_len == 0) {
+            out.fmt("<span class=\"pso-chat-caret\" style=\"opacity: %.2f;\"></span>", caret_a);
+            out.raw("<span class=\"pso-chat-ph\">Message&#x2026; (Enter to send, Esc to cancel)</span>");
+        } else {
             const size_t c = std::min(cursor, draft_len);
-            std::memcpy(prefix, draft, c);
-            prefix[c] = '\0';
-            const float cx = bar_x + text_inset + static_cast<float>(calc_text_width(prefix));
-            draw_rect(cx, composer_y + 19.0f, 7.0f, 2.0f, rgba_u32(77, 179, 230, 240));
+            if (c > 0)
+                out.escaped(draft, c);
+            out.fmt("<span class=\"pso-chat-caret\" style=\"opacity: %.2f;\"></span>", caret_a);
+            if (c < draft_len)
+                out.escaped(draft + c);
         }
-
-        char counter[16];
-        std::snprintf(counter, sizeof counter, "%u/%u", static_cast<unsigned>(draft_len),
-                      static_cast<unsigned>(chat_capacity));
-        const float cw = static_cast<float>(calc_text_width(counter));
-        draw_menu_text(bar_x + panel_w - 8.0f - cw, composer_y + 5.0f, counter, argb_u32(220, 178, 204, 230));
+        out.raw("</div>");
+        out.fmt("<span class=\"pso-chat-cnt%s\">%u/%u</span>", draft_len >= 58 ? " warn" : "",
+                static_cast<unsigned>(draft_len), static_cast<unsigned>(chat_capacity));
+        out.raw("</div>");
     }
 
-    preburst_draw_anchor(0);
+    out.raw("</div>");
+    (void)sl_ui_set_hud(rml);
 }

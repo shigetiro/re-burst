@@ -1516,7 +1516,7 @@ static int present(sl_window shown) {
         (void)sl_render_present(alpha);
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
-        preburst_ui_poll_main();
+        preburst_ui_poll_main(overlay.delta_seconds);
         (void)sl_ui_frame(&overlay);
         last = now;
         (void)sl_window_present(shown, alpha);
