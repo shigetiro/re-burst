@@ -111,6 +111,7 @@ extern "C" void preburst_distance_drawn(const void*, const void* member, void* o
 extern "C" int32_t preburst_draw_kind(int32_t) { return 0; }
 extern "C" void preburst_draw_unordered(int32_t) {}
 extern "C" void preburst_windows_layer(int32_t) {}
+extern "C" void preburst_chat_render(void) {}
 
 // The objects' seam (seam/objects.cpp), which TObject's walks and destructor tell of each object's draws and end
 // (override/TObject_render_nodes.cpp, override/TObject__TObject.cpp): the network draws nothing, so no id is made.

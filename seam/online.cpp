@@ -29,7 +29,9 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <random>
 
 #if !defined(_WIN32)
@@ -72,8 +74,84 @@ struct KeptLicense {
 KeptLicense kept[8];
 uint32_t kept_count;
 
-// The text of a file read whole (servers.toml, a license file), which the game's thread alone reads.
+// The text of a file read whole (servers.toml, a license file), guarded by online_mutex so the game thread and the
+// main-thread Online UI page can share servers.toml and license files safely.
+std::mutex online_mutex;
 char file_text[file_max + 1];
+
+// Writes escaped TOML basic string (`\"` and `\\`) into dst; returns bytes written or -1 on overflow.
+int write_toml_string(char* dst, size_t cap, const char* src) {
+    size_t n = 0;
+    if (n + 1 >= cap)
+        return -1;
+    dst[n++] = '"';
+    for (const char* p = src; *p != '\0'; ++p) {
+        if (*p == '"' || *p == '\\') {
+            if (n + 2 >= cap)
+                return -1;
+            dst[n++] = '\\';
+            dst[n++] = *p;
+        } else if ((unsigned char)*p >= 0x20u && (unsigned char)*p < 0x7Fu) {
+            if (n + 1 >= cap)
+                return -1;
+            dst[n++] = *p;
+        }
+    }
+    if (n + 2 > cap)
+        return -1;
+    dst[n++] = '"';
+    dst[n] = '\0';
+    return static_cast<int>(n);
+}
+
+const char* source_name(Source s) {
+    switch (s) {
+    case Source::save: return "save";
+    case Source::fixed: return "fixed";
+    default: return "made";
+    }
+}
+
+Source source_from_u8(uint8_t mode) {
+    switch (mode) {
+    case PREBURST_LICENSE_SAVE: return Source::save;
+    case PREBURST_LICENSE_FIXED: return Source::fixed;
+    default: return Source::made;
+    }
+}
+
+uint8_t source_to_u8(Source s) {
+    switch (s) {
+    case Source::save: return PREBURST_LICENSE_SAVE;
+    case Source::fixed: return PREBURST_LICENSE_FIXED;
+    default: return PREBURST_LICENSE_MADE;
+    }
+}
+
+// Writes all entries to config:servers.toml atomically. Caller holds online_mutex.
+bool write_all_servers(const Entry* entries, uint32_t count) {
+    size_t pos = 0;
+    char buf[file_max + 1];
+    for (uint32_t i = 0; i < count; ++i) {
+        char qname[name_max * 2 + 4];
+        char qhost[host_max * 2 + 4];
+        if (write_toml_string(qname, sizeof qname, entries[i].name) < 0 ||
+            write_toml_string(qhost, sizeof qhost, entries[i].host) < 0)
+            return false;
+        const int written = std::snprintf(
+            buf + pos, sizeof buf - pos, "%s[[server]]\nname = %s\nhost = %s\nport = %u\nlicense = \"%s\"\n",
+            i == 0 ? "" : "\n", qname, qhost, (unsigned)entries[i].port, source_name(entries[i].source));
+        if (written <= 0 || pos + (size_t)written >= sizeof buf)
+            return false;
+        pos += (size_t)written;
+    }
+    const sl_result result = sl_fs_write_atomic("config:servers.toml", buf, pos);
+    if (result != SL_OK) {
+        SL_WARN(module, "servers.toml cannot be written (%s)", sl_result_string(result));
+        return false;
+    }
+    return true;
+}
 
 void copy_text(char* out, size_t capacity, const char* text, size_t length) {
     if (length >= capacity)
@@ -407,6 +485,56 @@ int chosen_server(Entry* entry) {
     return 1;
 }
 
+// Normalizes a serial string entered either as 8 hex digits or 10 decimal digits (GameCube box/portal format) into
+// uppercase 8-character hex. Returns true if valid and non-zero.
+bool normalize_serial(const char* in, char out[9]) {
+    if (in == nullptr)
+        return false;
+    while (*in == ' ' || *in == '\t')
+        ++in;
+    size_t len = std::strlen(in);
+    while (len > 0 && (in[len - 1] == ' ' || in[len - 1] == '\t'))
+        --len;
+    if (len == 10) {
+        uint64_t dec = 0;
+        for (size_t i = 0; i < 10; ++i) {
+            if (!is_digit(in[i]))
+                return false;
+            dec = dec * 10 + (uint64_t)(in[i] - '0');
+        }
+        if (dec == 0 || dec > 0xFFFFFFFFu)
+            return false;
+        std::snprintf(out, 9, "%08X", (unsigned)dec);
+        return true;
+    }
+    if (len == 8) {
+        uint32_t hex = 0;
+        for (size_t i = 0; i < 8; ++i) {
+            const char c = in[i];
+            const char u = (c >= 'a' && c <= 'f') ? (char)(c - 'a' + 'A') : c;
+            if (!is_digit(u) && !(u >= 'A' && u <= 'F'))
+                return false;
+            hex = (hex << 4) | (uint32_t)(is_digit(u) ? u - '0' : u - 'A' + 10);
+            out[i] = u;
+        }
+        out[8] = '\0';
+        return hex != 0;
+    }
+    return false;
+}
+
+// Resolves a server name (either saved in servers.toml or host[:port]) to its Entry and folder. Caller holds lock.
+bool resolve_server_entry(const char* name, Entry* out) {
+    if (name == nullptr || name[0] == '\0')
+        return chosen_server(out) != 0;
+    const int saved = find_saved(name, out);
+    if (saved > 0)
+        return true;
+    if (saved < 0)
+        return false;
+    return parse_address(name, out);
+}
+
 bool valid_license(const preburst_license& license) {
     if (std::strlen(license.serial) != 8 || std::strlen(license.access_key) != 12 || license.password[0] == '\0')
         return false;
@@ -573,6 +701,7 @@ extern "C" int32_t preburst_online_register(void) {
 }
 
 extern "C" int32_t preburst_online_server(char* host, uint32_t capacity, uint16_t* port) {
+    std::lock_guard<std::mutex> lock(online_mutex);
     Entry entry{};
     if (host == nullptr || port == nullptr || capacity == 0 || chosen_server(&entry) == 0) {
         refused.fetch_add(1, std::memory_order_relaxed);
@@ -605,6 +734,7 @@ extern "C" void preburst_online_connected(int32_t result) {
 }
 
 extern "C" int32_t preburst_online_license(preburst_license* license) {
+    std::lock_guard<std::mutex> lock(online_mutex);
     license_in_use.store(0, std::memory_order_relaxed);
     if (license == nullptr)
         return 0;
@@ -666,6 +796,7 @@ extern "C" void preburst_online_get_counts(preburst_online_counts* out) {
 }
 
 extern "C" uint32_t preburst_online_servers(preburst_online_choice* out, uint32_t capacity, int32_t* chosen) {
+    std::lock_guard<std::mutex> lock(online_mutex);
     if (chosen != nullptr)
         *chosen = -1;
     if (out == nullptr || capacity == 0)
@@ -738,6 +869,7 @@ extern "C" int32_t preburst_online_address_valid(const char* text) {
 }
 
 extern "C" int32_t preburst_online_add(const char* text) {
+    std::lock_guard<std::mutex> lock(online_mutex);
     Entry entry{};
     if (text == nullptr || !parse_address(text, &entry))
         return -1;
@@ -789,4 +921,239 @@ extern "C" int32_t preburst_online_add(const char* text) {
     }
     SL_INFO(module, "added the server \"%s\" to servers.toml", name);
     return preburst_online_choose(name);
+}
+
+extern "C" uint32_t preburst_online_list(preburst_online_entry* out, uint32_t capacity, int32_t* chosen) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (chosen != nullptr)
+        *chosen = -1;
+    if (out == nullptr || capacity == 0)
+        return 0;
+    char value[host_max + 8] = "";
+    size_t length = 0;
+    if (server_setting.id == 0 || sl_settings_get_string(server_setting, value, sizeof value, &length) != SL_OK)
+        value[0] = '\0';
+    uint32_t count = 0;
+    each_saved([&](const Entry& e) {
+        char folder[name_max + 1];
+        if (!valid_host(e.host) || !make_folder(e.name, folder))
+            return;
+        for (uint32_t i = 0; i < count; ++i)
+            if (std::strcmp(out[i].name, e.name) == 0)
+                return;
+        if (count == capacity)
+            return;
+        preburst_online_entry& item = out[count++];
+        item = preburst_online_entry{};
+        copy_text(item.name, sizeof item.name, e.name, std::strlen(e.name));
+        copy_text(item.host, sizeof item.host, e.host, std::strlen(e.host));
+        item.port = e.port;
+        item.license_mode = source_to_u8(e.source);
+    });
+    if (value[0] == '\0')
+        return count;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (std::strcmp(out[i].name, value) == 0) {
+            if (chosen != nullptr)
+                *chosen = (int32_t)i;
+            return count;
+        }
+    }
+    Entry ad_hoc{};
+    if (std::strlen(value) < sizeof out->name && parse_address(value, &ad_hoc)) {
+        if (count == capacity)
+            count--;
+        std::memmove(out + 1, out, count * sizeof *out);
+        out[0] = preburst_online_entry{};
+        copy_text(out[0].name, sizeof out[0].name, value, std::strlen(value));
+        copy_text(out[0].host, sizeof out[0].host, ad_hoc.host, std::strlen(ad_hoc.host));
+        out[0].port = ad_hoc.port;
+        out[0].license_mode = PREBURST_LICENSE_MADE;
+        if (chosen != nullptr)
+            *chosen = 0;
+        return count + 1;
+    }
+    return count;
+}
+
+extern "C" int32_t preburst_online_save_entry(const char* old_name, const preburst_online_entry* entry) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (entry == nullptr)
+        return -1;
+    char new_folder[name_max + 1];
+    if (!make_folder(entry->name, new_folder) || !valid_host(entry->host) || entry->port == 0)
+        return -1;
+    Entry list[64];
+    uint32_t count = 0;
+    const int read = each_saved([&](const Entry& e) {
+        char f[name_max + 1];
+        if (!valid_host(e.host) || !make_folder(e.name, f) || count >= 64)
+            return;
+        for (uint32_t i = 0; i < count; ++i)
+            if (std::strcmp(list[i].name, e.name) == 0)
+                return;
+        list[count] = e;
+        copy_text(list[count].folder, sizeof list[count].folder, f, std::strlen(f));
+        ++count;
+    });
+    if (read < 0)
+        return 0;
+
+    Entry updated{};
+    copy_text(updated.name, sizeof updated.name, entry->name, std::strlen(entry->name));
+    copy_text(updated.folder, sizeof updated.folder, new_folder, std::strlen(new_folder));
+    copy_text(updated.host, sizeof updated.host, entry->host, std::strlen(entry->host));
+    updated.port = entry->port;
+    updated.source = source_from_u8(entry->license_mode);
+
+    const bool editing = old_name != nullptr && old_name[0] != '\0';
+    int32_t replace_idx = -1;
+    char old_folder[name_max + 1] = "";
+    for (uint32_t i = 0; i < count; ++i) {
+        if (editing && std::strcmp(list[i].name, old_name) == 0) {
+            replace_idx = (int32_t)i;
+            copy_text(old_folder, sizeof old_folder, list[i].folder, std::strlen(list[i].folder));
+        } else if (std::strcmp(list[i].name, updated.name) == 0) {
+            if (!editing)
+                replace_idx = (int32_t)i;
+            else
+                return -2; // duplicate nickname
+        }
+    }
+    if (replace_idx >= 0) {
+        list[replace_idx] = updated;
+    } else {
+        if (count >= 64)
+            return 0;
+        list[count++] = updated;
+    }
+    if (!write_all_servers(list, count))
+        return 0;
+
+    // If renamed and the old folder had a license file while the new folder doesn't, migrate it so credentials stay.
+    if (editing && old_folder[0] != '\0' && std::strcmp(old_folder, updated.folder) != 0) {
+        preburst_license existing{};
+        preburst_license already{};
+        if (read_license(old_folder, &existing) > 0 && read_license(updated.folder, &already) == 0)
+            (void)write_license(updated, existing);
+    }
+    (void)preburst_online_choose(updated.name);
+    return 1;
+}
+
+extern "C" int32_t preburst_online_delete_entry(const char* name) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (name == nullptr || name[0] == '\0')
+        return 0;
+    Entry list[64];
+    uint32_t count = 0;
+    bool removed = false;
+    const int read = each_saved([&](const Entry& e) {
+        char f[name_max + 1];
+        if (!valid_host(e.host) || !make_folder(e.name, f) || count >= 64)
+            return;
+        if (std::strcmp(e.name, name) == 0) {
+            removed = true;
+            return;
+        }
+        list[count++] = e;
+    });
+    if (read < 0 || !removed)
+        return 0;
+    if (!write_all_servers(list, count))
+        return 0;
+    char current[host_max + 8] = "";
+    size_t len = 0;
+    if (server_setting.id != 0 && sl_settings_get_string(server_setting, current, sizeof current, &len) == SL_OK &&
+        std::strcmp(current, name) == 0) {
+        (void)preburst_online_choose(count > 0 ? list[0].name : "");
+    }
+    return 1;
+}
+
+extern "C" int32_t preburst_online_license_valid(const preburst_license* license) {
+    if (license == nullptr)
+        return 0;
+    preburst_license norm = *license;
+    if (!normalize_serial(license->serial, norm.serial))
+        return 0;
+    return valid_license(norm) ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_normalize_serial(const char* in, char out_hex[9]) {
+    if (out_hex == nullptr)
+        return 0;
+    out_hex[0] = '\0';
+    return normalize_serial(in, out_hex) ? 1 : 0;
+}
+
+extern "C" void preburst_online_serial_to_decimal(const char* hex_serial, char out_dec[11]) {
+    if (out_dec == nullptr)
+        return;
+    out_dec[0] = '\0';
+    char norm[9];
+    if (!normalize_serial(hex_serial, norm))
+        return;
+    const unsigned long val = std::strtoul(norm, nullptr, 16);
+    std::snprintf(out_dec, 11, "%010lu", val);
+}
+
+extern "C" int32_t preburst_online_get_license(const char* server_name, preburst_license* out) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (out == nullptr)
+        return 0;
+    *out = preburst_license{};
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    if (read_license(entry.folder, out) > 0)
+        return 1;
+    for (uint32_t i = 0; i < kept_count; ++i) {
+        if (std::strcmp(kept[i].folder, entry.folder) == 0) {
+            *out = kept[i].license;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+extern "C" int32_t preburst_online_set_license(const char* server_name, const preburst_license* in) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (in == nullptr)
+        return -1;
+    preburst_license norm = *in;
+    if (!normalize_serial(in->serial, norm.serial) || !valid_license(norm))
+        return -1;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    if (sl_fs_create_directory("user:servers") == SL_ERROR_NOT_FOUND) {
+        for (uint32_t i = 0; i < kept_count; ++i) {
+            if (std::strcmp(kept[i].folder, entry.folder) == 0) {
+                kept[i].license = norm;
+                return 1;
+            }
+        }
+        const uint32_t slot = kept_count < 8 ? kept_count++ : 7;
+        std::memcpy(kept[slot].folder, entry.folder, sizeof kept[slot].folder);
+        kept[slot].license = norm;
+        return 1;
+    }
+    return write_license(entry, norm) ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_generate_license(const char* server_name, preburst_license* out) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    preburst_license fresh{};
+    make_license(&fresh);
+    if (out != nullptr)
+        *out = fresh;
+    if (server_name == nullptr || server_name[0] == '\0')
+        return 1;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 1;
+    if (sl_fs_create_directory("user:servers") != SL_ERROR_NOT_FOUND)
+        (void)write_license(entry, fresh);
+    return 1;
 }

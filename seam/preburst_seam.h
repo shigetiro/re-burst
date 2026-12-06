@@ -372,15 +372,18 @@ int32_t preburst_windows_menu_joins_hud(void);
 // The marks' values for the overrides, which include none of sonarlib's headers: sonarlib's sl_anchor
 // (sonar/render/frame.h) and sl_ninja_screen_kind, which seam/screen.c checks them against.
 enum {
-    PREBURST_ANCHOR_RIGHT = 2,           // SL_ANCHOR_RIGHT, against the display's right edge
-    PREBURST_ANCHOR_STRETCH = 3,         // SL_ANCHOR_STRETCH, stretched across the display
-    PREBURST_ANCHOR_BOTTOM = 0x20,       // SL_ANCHOR_BOTTOM, a row: the UI scale holds the frame's bottom row
-    PREBURST_KIND_OVER_SCENE = 1,        // SL_NINJA_SCREEN_OVER_SCENE
-    PREBURST_KIND_EDGES = 2,             // SL_NINJA_SCREEN_EDGES
-    PREBURST_KIND_BACKDROP = 4,          // SL_NINJA_SCREEN_BACKDROP
-    PREBURST_KIND_BACKDROP_REPEATED = 5, // SL_NINJA_SCREEN_BACKDROP_REPEATED
-    PREBURST_KIND_BACKDROP_MIRRORED = 6, // SL_NINJA_SCREEN_BACKDROP_MIRRORED
-    PREBURST_KIND_BACKDROP_HELD = 7      // SL_NINJA_SCREEN_BACKDROP_HELD
+    PREBURST_ANCHOR_LEFT = 1,             // SL_ANCHOR_LEFT, against the display's left edge
+    PREBURST_ANCHOR_RIGHT = 2,            // SL_ANCHOR_RIGHT, against the display's right edge
+    PREBURST_ANCHOR_STRETCH = 3,          // SL_ANCHOR_STRETCH, stretched across the display
+    PREBURST_ANCHOR_BOTTOM = 0x20,        // SL_ANCHOR_BOTTOM, a row: the UI scale holds the frame's bottom row
+    PREBURST_KIND_OVER_SCENE = 1,         // SL_NINJA_SCREEN_OVER_SCENE
+    PREBURST_KIND_EDGES = 2,              // SL_NINJA_SCREEN_EDGES
+    PREBURST_KIND_BACKDROP = 4,           // SL_NINJA_SCREEN_BACKDROP
+    PREBURST_KIND_BACKDROP_REPEATED = 5,  // SL_NINJA_SCREEN_BACKDROP_REPEATED
+    PREBURST_KIND_BACKDROP_MIRRORED = 6,  // SL_NINJA_SCREEN_BACKDROP_MIRRORED
+    PREBURST_KIND_BACKDROP_HELD = 7,      // SL_NINJA_SCREEN_BACKDROP_HELD
+    PREBURST_KIND_BACKDROP_FEATHERED = 8, // SL_NINJA_SCREEN_BACKDROP_FEATHERED
+    PREBURST_KIND_BACKDROP_BLENDED = 9    // SL_NINJA_SCREEN_BACKDROP_BLENDED
 };
 
 // --- The textures (seam/texture.c) --------------------------------------------------------------------------------
@@ -1222,6 +1225,86 @@ int32_t preburst_online_add(const char* text);
 // and block's numbers in *lobby and *block (either may be NULL); 0 otherwise. A moment's values, read without a lock.
 // Any thread.
 int32_t preburst_online_lobby(int32_t* lobby, int32_t* block);
+
+// License modes for a saved server entry (config:servers.toml `license` key).
+enum {
+    PREBURST_LICENSE_MADE = 0, // generated per server and kept in user:servers/<entry>/license.toml
+    PREBURST_LICENSE_SAVE = 1, // use the GC memory card CharacterFile license
+    PREBURST_LICENSE_FIXED = 2 // manually configured license in user:servers/<entry>/license.toml
+};
+// Full server preset record for the Online manager UI (seam/online_ui.cpp).
+typedef struct preburst_online_entry {
+    char name[65];
+    char host[256];
+    uint16_t port;
+    uint8_t license_mode;
+} preburst_online_entry;
+// Lists saved server entries (and any ad-hoc chosen host[:port] first) with their license mode. Any thread.
+uint32_t preburst_online_list(preburst_online_entry* out, uint32_t capacity, int32_t* chosen);
+// Adds a new preset (old_name NULL/empty) or edits/renames an existing preset in servers.toml, migrating its license
+// file on rename, and selects it: 1 saved, 0 IO/capacity error, -1 invalid fields, -2 duplicate nickname. Any thread.
+int32_t preburst_online_save_entry(const char* old_name, const preburst_online_entry* entry);
+// Deletes the saved server preset named `name` from servers.toml: 1 deleted, 0 not found or IO error. Any thread.
+int32_t preburst_online_delete_entry(const char* name);
+// 1 if the license (accepting 8-char hex or 10-digit decimal GC portal serial) is valid, 0 otherwise. Any thread.
+int32_t preburst_online_license_valid(const preburst_license* license);
+// Normalizes an 8-char hex or 10-digit GC portal decimal serial into 8 uppercase hex chars (`out_hex[9]`): 1 valid.
+int32_t preburst_online_normalize_serial(const char* in, char out_hex[9]);
+// Formats an 8-char hex (or 10-digit decimal) serial into the 10-digit decimal GC private server portal format.
+void preburst_online_serial_to_decimal(const char* hex_serial, char out_dec[11]);
+// Reads the stored Hunter's License for `server_name` without creating one: 1 found, 0 missing. Any thread.
+int32_t preburst_online_get_license(const char* server_name, preburst_license* out);
+// Validates and writes a Hunter's License for `server_name`: 1 written, 0 server/IO error, -1 invalid. Any thread.
+int32_t preburst_online_set_license(const char* server_name, const preburst_license* in);
+// Generates a fresh Hunter's License (and writes it to `server_name` if non-empty): 1 ok. Any thread.
+int32_t preburst_online_generate_license(const char* server_name, preburst_license* out);
+
+// Reads or updates the Hunter's License in the currently loaded GC Memory Card CharacterFile (seam/online_scenes.cpp).
+int32_t preburst_memcard_get_license(preburst_license* out);
+int32_t preburst_memcard_set_license(const preburst_license* in);
+
+// --- Online & System Settings Overlay Bridge (seam/online_ui.cpp) -------------------------------------------------
+// Registers the interactive "Online" RmlUi page (mouse + real keyboard + controller). Main thread after sl_ui_init.
+void preburst_online_ui_register(void);
+// 1 when the interactive RmlUi overlay is available (windowed play), 0 headless. Any thread.
+int32_t preburst_ui_available(void);
+// 1 while an overlay open request is pending or the RmlUi overlay is currently visible. Any thread.
+int32_t preburst_ui_is_open(void);
+// Requests the main thread to open the full sonarlib settings overlay (Options -> System Settings). Any thread.
+void preburst_ui_open_settings(void);
+// Requests the main thread to open the compact Online & Hunter's License manager (Title Options). Any thread.
+void preburst_ui_open_online_manage(void);
+// Requests the main thread to open the compact Online server connect modal (Online Game). Any thread.
+void preburst_ui_open_online_connect(void);
+// Connect modal outcome: 0 pending, 1 connect chosen server, -1 cancelled. Any thread.
+int32_t preburst_ui_online_connect_result(void);
+// Services pending open requests and publishes overlay visibility. Main thread each frame before sl_ui_frame.
+void preburst_ui_poll_main(void);
+
+// --- Real Keyboard -> GameCube ASCII Keyboard SI Seam (seam/keyboard.cpp) -----------------------------------------
+// Attaches the virtual GC ASCII keyboard on SI channel 3 and installs the window input hook. Main thread, windowed.
+void preburst_keyboard_init(void);
+// Reference-counted modal GC text-entry control (TKeyBoardControl) enter/leave hooks. Game thread.
+void preburst_keyboard_control_enter(void);
+void preburst_keyboard_control_leave(void);
+// Marks whether the Title Screen cheat-code detector (TItemReverseTechCtrl) is active. Game thread.
+void preburst_title_cheats_set(int32_t active);
+// Marks whether PSO's original Y-button TWindowChat keyboard/composer is currently open. Game thread.
+void preburst_keyboard_chat_active_set(int32_t active);
+// Marks whether the game is currently in gameplay (for in-game F2-F12 shortcuts). Game thread.
+void preburst_keyboard_in_game_set(int32_t active);
+
+// --- In-Game Keyboard Chat Bar (seam/chat_bar.cpp) ----------------------------------------------------------------
+// Processes a host keyboard event for the lower-left chat bar: returns 1 if consumed. Window thread (input hook).
+int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down);
+// Advances chat timers and flushes any queued submission through PSO's original chat_accept_submission. Game thread.
+void preburst_chat_tick(int32_t original_chat_active);
+// Clears in-game chat bar state when leaving gameplay (TWindowChat destructor). Game thread.
+void preburst_chat_leave_game(void);
+// Mirrors a chat line added to PSO's original chat log into the fading recent-line panel. Game thread.
+void preburst_chat_on_log_line(const char* text);
+// Draws the fading recent-line panel and translucent composer bar anchored bottom-left. Game thread (render_ui).
+void preburst_chat_render(void);
 
 // --- The players (seam/player.cpp) --------------------------------------------------------------------------------
 

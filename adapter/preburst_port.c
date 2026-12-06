@@ -1383,6 +1383,7 @@ static int start_overlay(void) {
     result = sl_ui_add_page(&page, NULL);
     if (result != SL_OK)
         return failed("sl_ui_add_page", result);
+    preburst_online_ui_register();
     return 0;
 }
 
@@ -1515,6 +1516,7 @@ static int present(sl_window shown) {
         (void)sl_render_present(alpha);
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
+        preburst_ui_poll_main();
         (void)sl_ui_frame(&overlay);
         last = now;
         (void)sl_window_present(shown, alpha);
@@ -1937,6 +1939,8 @@ int main(int argc, char** argv) {
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_init", result);
+        if (!headless && !deterministic && !virtual_window)
+            preburst_keyboard_init();
         result = sl_dolphin_sdk_get_aram(&musyx.aram, &musyx.aram_size);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_get_aram", result);

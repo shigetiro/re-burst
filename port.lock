@@ -321,6 +321,19 @@
       "unit": "psov3/pso/ui/frontend/TAdBackGC"
     },
     {
+      "address": ".text:0x8029BAC8",
+      "begin": 968,
+      "blob": "9f9141ce71e4ae1da8ece530efe4c7b74a5c01d2",
+      "end": 1479,
+      "file": "override/TAdBackTxtGC_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdBackTxtGC.cpp",
+      "symbol": "render__12TAdBackTxtGCFv",
+      "text_sha256": "77b9f0264b48632a9d119fa7dbd4c315da7ad9ba7d86fa0c4f0bf23baff57ae7",
+      "unit": "psov3/pso/ui/frontend/TAdBackTxtGC"
+    },
+    {
       "address": ".text:0x80019BD8",
       "begin": 6690,
       "blob": "61499fa50e35885ec3425127ab39a724d7c74f1b",
@@ -345,6 +358,19 @@
       "symbol": "render_state__18TAdLoadQuestCellGCFv",
       "text_sha256": "ce50defd0f9e0da766c5282b1a1d00ca55e441df6d215958f94aec5d56387968",
       "unit": "psov3/pso/ui/frontend/TAdLoadQuestCellGC"
+    },
+    {
+      "address": ".text:0x80349EB0",
+      "begin": 5103,
+      "blob": "ec95543a7256258968d27af0046bc9b35890121c",
+      "end": 5291,
+      "file": "override/TAdLoadQuestLineGC_render_by_state.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdLoadQuestLineGC.cpp",
+      "symbol": "render_by_state__18TAdLoadQuestLineGCFv",
+      "text_sha256": "0259ea618e78dc67854c4901ef829d79fbd7aef68430bc3154a09ccb8441dbec",
+      "unit": "psov3/pso/ui/frontend/TAdLoadQuestLineGC"
     },
     {
       "address": ".text:0x8023ED34",
@@ -384,6 +410,19 @@
       "symbol": "__ct__19TAdPlyChrSelPlateGCFP7TObjectPC17ChrSelPlateLayout",
       "text_sha256": "91cc33e5527eacbad465cefdbce0014a20818bd14cdb2598faa7ce74820e8cbc",
       "unit": "psov3/pso/ui/frontend/TAdPlyChrSelPlateGC"
+    },
+    {
+      "address": ".text:0x8029BD98",
+      "begin": 1374,
+      "blob": "1722b8481d7b67854f6fedcb9a912d1a05473420",
+      "end": 1932,
+      "file": "override/TAdRayGC_render.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdRayGC.cpp",
+      "symbol": "render__8TAdRayGCFv",
+      "text_sha256": "4f35c9a8d674a1ae82fcfe47eced0fb4aa6e2d132ae112d023031e9fe1d4efd8",
+      "unit": "psov3/pso/ui/frontend/TAdRayGC"
     },
     {
       "address": ".text:0x80200998",
@@ -904,6 +943,58 @@
       "symbol": "__dt__15TItemHeapObjectFv",
       "text_sha256": "03aa62de9c88f8282f44d5433b112f045b028240f95bd17703fc91f96e051625",
       "unit": "psov3/pso/item/mag/TItemMagSub"
+    },
+    {
+      "address": ".text:0x8011A684",
+      "begin": 1151,
+      "blob": "c3a351afa8669d7899d718c457e0898ccabc0594",
+      "end": 1373,
+      "file": "override/TItemReverseTechCtrl_TItemReverseTechCtrl.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/item/TItemReverseTechCtrl.cpp",
+      "symbol": "__ct__20TItemReverseTechCtrlFP7TObject",
+      "text_sha256": "d62d64351183d131afd609cc10ace4b1794a92f4e65cbc200696c4991342f64b",
+      "unit": "psov3/pso/item/TItemReverseTechCtrl"
+    },
+    {
+      "address": ".text:0x8011A728",
+      "begin": 2243,
+      "blob": "c3a351afa8669d7899d718c457e0898ccabc0594",
+      "end": 2291,
+      "file": "override/TItemReverseTechCtrl__TItemReverseTechCtrl.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/item/TItemReverseTechCtrl.cpp",
+      "symbol": "__dt__20TItemReverseTechCtrlFv",
+      "text_sha256": "f38fe39456558239a28ad36c2dd6bc83e36df8a29f2de0a1b146e60b484e8e5c",
+      "unit": "psov3/pso/item/TItemReverseTechCtrl"
+    },
+    {
+      "address": ".text:0x80131D9C",
+      "begin": 1573,
+      "blob": "9b07d91ccc85ad8110cb77aaa4469eda12a17da3",
+      "end": 2637,
+      "file": "override/TKeyBoardControl_TKeyBoardControl.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/keyboard/TKeyBoardControl.cpp",
+      "symbol": "__ct__16TKeyBoardControlFP7TObjectUlUlUcl",
+      "text_sha256": "2b0a7f10b8a9f001fd21d22a5d58e6ac72cf338f0de402cf8327622e4f257e93",
+      "unit": "psov3/pso/ui/keyboard/TKeyBoardControl"
+    },
+    {
+      "address": ".text:0x80131D10",
+      "begin": 1296,
+      "blob": "9b07d91ccc85ad8110cb77aaa4469eda12a17da3",
+      "end": 1508,
+      "file": "override/TKeyBoardControl__TKeyBoardControl.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/keyboard/TKeyBoardControl.cpp",
+      "symbol": "__dt__16TKeyBoardControlFv",
+      "text_sha256": "3608ea1874e32e7da0a9396808e1d0d7b0f83490c7e9fb50768487c7a8d018f4",
+      "unit": "psov3/pso/ui/keyboard/TKeyBoardControl"
     },
     {
       "address": ".text:0x801A5694",
@@ -2011,6 +2102,32 @@
       "unit": "psov3/pso/network/TUdpSocket"
     },
     {
+      "address": ".text:0x80247B40",
+      "begin": 11248,
+      "blob": "cfea57867d00c9f41772b009b2d16274722f9e27",
+      "end": 12267,
+      "file": "override/TWindowChat__TWindowChat.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/chat/TWindowChat.cpp",
+      "symbol": "__dt__11TWindowChatFv",
+      "text_sha256": "eaad702af65c384527ac321c13da232c508e1ec8452cd8bec810a92f612646e4",
+      "unit": "psov3/pso/ui/chat/TWindowChat"
+    },
+    {
+      "address": ".text:0x80247AB0",
+      "begin": 10918,
+      "blob": "cfea57867d00c9f41772b009b2d16274722f9e27",
+      "end": 11246,
+      "file": "override/TWindowChat_run_task.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/chat/TWindowChat.cpp",
+      "symbol": "run_task__11TWindowChatFv",
+      "text_sha256": "0b6d98e69c7b58a480ae9a0b202493eb0a82dbc7d67ab1cfc23d8b65b0250bc5",
+      "unit": "psov3/pso/ui/chat/TWindowChat"
+    },
+    {
       "address": ".text:0x8024CA5C",
       "begin": 23421,
       "blob": "87bfae067ed3ec56bc22042d4d62c828e9e52ae1",
@@ -2037,6 +2154,32 @@
       "unit": "psov3/pso/ui/window/TWindowMenuMainMenu"
     },
     {
+      "address": ".text:0x8026BB68",
+      "begin": 11314,
+      "blob": "e208345941add61b4ff11deacef7627b0bd3d351",
+      "end": 12092,
+      "file": "override/TWindowOptionCtrl_create_menu.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowOptionCtrl.cpp",
+      "symbol": "create_menu__17TWindowOptionCtrlFv",
+      "text_sha256": "5052c9f10dc9fcc90e2bffb63f7f0564feb18358e04d597cc3cc203ade0cccda",
+      "unit": "psov3/pso/ui/window/TWindowOptionCtrl"
+    },
+    {
+      "address": ".text:0x8026BCC0",
+      "begin": 4029,
+      "blob": "e208345941add61b4ff11deacef7627b0bd3d351",
+      "end": 11273,
+      "file": "override/TWindowOptionCtrl_run_task.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowOptionCtrl.cpp",
+      "symbol": "run_task__17TWindowOptionCtrlFv",
+      "text_sha256": "a98f3e59694711c7a4f4dd8846a641bd65ad67cc98ff7e90499c7bc095277431",
+      "unit": "psov3/pso/ui/window/TWindowOptionCtrl"
+    },
+    {
       "address": ".text:0x8027B62C",
       "begin": 11148,
       "blob": "00967a5ecd2b8e5721e3938f99278bdee3a9838d",
@@ -2048,6 +2191,32 @@
       "symbol": "create_action_menu__13TWindowSubMagFl",
       "text_sha256": "a210e2e68aec774b02b12972f7f4b51dc694ae3c5d227ad564859e8089e414b9",
       "unit": "psov3/pso/ui/window/TWindowSubMag"
+    },
+    {
+      "address": ".text:0x8027CB84",
+      "begin": 5025,
+      "blob": "64f5061f662e88202ba92a98632de7702aab12db",
+      "end": 6153,
+      "file": "override/TWindowSubOption_create_option_menu_window.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubQuestBoard.cpp",
+      "symbol": "create_option_menu_window__16TWindowSubOptionFv",
+      "text_sha256": "0b0b46491f991cbbbb61950531e0d285848d3b964c81a7933b197f9af8e2333c",
+      "unit": "psov3/pso/ui/window/TWindowSubQuestBoard"
+    },
+    {
+      "address": ".text:0x8027CCCC",
+      "begin": 4183,
+      "blob": "64f5061f662e88202ba92a98632de7702aab12db",
+      "end": 4985,
+      "file": "override/TWindowSubOption_run_task.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubQuestBoard.cpp",
+      "symbol": "run_task__16TWindowSubOptionFv",
+      "text_sha256": "77937a681309c9fe38ec6e835f1a1f215744f37147a0fdb5cab9a93ec2d87e05",
+      "unit": "psov3/pso/ui/window/TWindowSubQuestBoard"
     },
     {
       "address": ".text:0x80327B40",
@@ -2347,6 +2516,19 @@
       "symbol": "capture_viewport_texture__Fv",
       "text_sha256": "d778f3d7ed84c1d0ae61f8d81f9b93e0ade4851bf6a22f325760c9818367e6cd",
       "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
+      "address": ".text:0x8026A89C",
+      "begin": 6413,
+      "blob": "11b6cea30233af3027a222448561a037956cafa5",
+      "end": 7005,
+      "file": "override/chat_log_add_line.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowMessageLog.cpp",
+      "symbol": "chat_log_add_line__FPCc",
+      "text_sha256": "6b5aa4f0e0d4fa7a54ed8c0ffae35c37e0ce96a3ad24bdf2e61f5c4200261131",
+      "unit": "psov3/pso/ui/window/TWindowMessageLog"
     },
     {
       "address": ".text:0x801FD770",

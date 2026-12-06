@@ -421,6 +421,80 @@ void server_list(const fs::path& root) {
     CHECK(preburst_online_add("10.0.0.2:9000") == 1);
     CHECK(read_text(file) == "[[server]]\nname = \"10.0.0.2:9000\"\nhost = \"10.0.0.2\"\nport = 9000\n");
     CHECK(preburst_online_servers(list, 8, &chosen) == 1 && chosen == 0);
+
+    // Full server preset CRUD (nickname, edit/rename with license migration, delete) and Hunter's License helpers.
+    {
+        preburst_online_entry preset{};
+        std::strcpy(preset.name, "Ephinea GC");
+        std::strcpy(preset.host, "gc.example.org");
+        preset.port = 9103;
+        preset.license_mode = PREBURST_LICENSE_FIXED;
+        CHECK(preburst_online_save_entry(nullptr, &preset) == 1);
+        CHECK(chosen_name() == "Ephinea GC");
+
+        preburst_online_entry entries[8];
+        int32_t sel = -1;
+        CHECK(preburst_online_list(entries, 8, &sel) == 2 && sel == 1);
+        CHECK(std::strcmp(entries[1].name, "Ephinea GC") == 0);
+        CHECK(entries[1].license_mode == PREBURST_LICENSE_FIXED);
+
+        // 10-digit GC portal decimal <-> 8-hex serial normalization.
+        char norm[9] = "";
+        char bad_norm[9] = "";
+        char dec[11] = "";
+        CHECK(preburst_online_normalize_serial("0195948557", norm) == 1);
+        CHECK(std::strcmp(norm, "0BADF00D") == 0);
+        preburst_online_serial_to_decimal("0badf00d", dec);
+        CHECK(std::strcmp(dec, "0195948557") == 0);
+        CHECK(preburst_online_normalize_serial("00000000", bad_norm) == 0);
+        CHECK(preburst_online_normalize_serial("0000000000", bad_norm) == 0);
+
+        // Set license using normalized serial, verify stored as 8-hex and read back.
+        preburst_license manual{};
+        std::strcpy(manual.serial, norm);
+        std::strcpy(manual.access_key, "987654321098");
+        std::strcpy(manual.password, "Hunter7");
+        CHECK(preburst_online_license_valid(&manual) == 1);
+        CHECK(preburst_online_set_license("Ephinea GC", &manual) == 1);
+        preburst_license got{};
+        CHECK(preburst_online_get_license("Ephinea GC", &got) == 1);
+        CHECK(std::strcmp(got.serial, "0BADF00D") == 0);
+        CHECK(std::strcmp(got.access_key, "987654321098") == 0);
+        CHECK(std::strcmp(got.password, "Hunter7") == 0);
+        CHECK(!logged("0BADF00D") && !logged("987654321098") && !logged("Hunter7"));
+
+        // Rename preset and verify license migrated to new folder.
+        preburst_online_entry renamed = preset;
+        std::strcpy(renamed.name, "Sylverant");
+        renamed.port = 9200;
+        CHECK(preburst_online_save_entry("Ephinea GC", &renamed) == 1);
+        CHECK(chosen_name() == "Sylverant");
+        preburst_license migrated{};
+        CHECK(preburst_online_get_license("Sylverant", &migrated) == 1);
+        CHECK(same(got, migrated));
+
+        // Duplicate rename is rejected (-2).
+        preburst_online_entry dup = renamed;
+        std::strcpy(dup.name, "10.0.0.2:9000");
+        CHECK(preburst_online_save_entry("Sylverant", &dup) == -2);
+
+        // Regenerate fresh license and confirm it persists and never logs.
+        preburst_license fresh{};
+        CHECK(preburst_online_generate_license("Sylverant", &fresh) == 1);
+        CHECK(is_made(fresh));
+        CHECK(!same(fresh, migrated));
+        preburst_license reread{};
+        CHECK(preburst_online_get_license("Sylverant", &reread) == 1);
+        CHECK(same(fresh, reread));
+        CHECK(!logged(fresh.serial) && !logged(fresh.access_key) && !logged(fresh.password));
+
+        // Delete preset and verify selection moves cleanly.
+        CHECK(preburst_online_delete_entry("Sylverant") == 1);
+        CHECK(preburst_online_delete_entry("Sylverant") == 0);
+        CHECK(preburst_online_list(entries, 8, &sel) == 1 && sel == 0);
+        CHECK(chosen_name() == "10.0.0.2:9000");
+    }
+
     choose("");
     sl_fs_shutdown();
 }

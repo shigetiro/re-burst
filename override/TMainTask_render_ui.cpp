@@ -20,6 +20,7 @@ void TMainTask::render_ui() {
     preburst_windows_layer(0);
     tl_radermap->allow_rendering();
     tl_radermap->render_nodes();
+    preburst_chat_render();
 
     set_model_render_flags(saved_render_flags);
     restore_depth_buffer_settings();

@@ -66,6 +66,7 @@ static uint64_t tev_draws; // the world's draws recorded with a tev (preburst_sc
 static uint64_t drawn;     // the 2D draws the kit took (preburst_screen_drawn)
 
 // The overrides mark their draws with preburst_seam.h's values, which are sonarlib's.
+_Static_assert(PREBURST_ANCHOR_LEFT == SL_ANCHOR_LEFT, "the anchors are sonarlib's");
 _Static_assert(PREBURST_ANCHOR_RIGHT == SL_ANCHOR_RIGHT, "the anchors are sonarlib's");
 _Static_assert(PREBURST_ANCHOR_STRETCH == SL_ANCHOR_STRETCH, "the anchors are sonarlib's");
 _Static_assert(PREBURST_ANCHOR_BOTTOM == SL_ANCHOR_BOTTOM, "the anchors are sonarlib's");
@@ -75,6 +76,8 @@ _Static_assert(PREBURST_KIND_BACKDROP == SL_NINJA_SCREEN_BACKDROP, "the kinds ar
 _Static_assert(PREBURST_KIND_BACKDROP_REPEATED == SL_NINJA_SCREEN_BACKDROP_REPEATED, "the kinds are the kit's");
 _Static_assert(PREBURST_KIND_BACKDROP_MIRRORED == SL_NINJA_SCREEN_BACKDROP_MIRRORED, "the kinds are the kit's");
 _Static_assert(PREBURST_KIND_BACKDROP_HELD == SL_NINJA_SCREEN_BACKDROP_HELD, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP_FEATHERED == SL_NINJA_SCREEN_BACKDROP_FEATHERED, "the kinds are the kit's");
+_Static_assert(PREBURST_KIND_BACKDROP_BLENDED == SL_NINJA_SCREEN_BACKDROP_BLENDED, "the kinds are the kit's");
 
 // --- The draws' state ---------------------------------------------------------------------------------------------
 

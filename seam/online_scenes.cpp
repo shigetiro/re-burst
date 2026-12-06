@@ -26,6 +26,7 @@
 #include "pso/system/ControllerInputState.h"
 #include "pso/system/MainPhase.h"
 #include "pso/system/SoundEffect.h"
+#include "pso/system/save/CharacterFile.h"
 #include "pso/system/task/TMainTask.h"
 #include "pso/ui/MenuText.h"
 #include "pso/ui/font/MenuFontGlyphs.h"
@@ -37,6 +38,7 @@
 #include "pso/ui/frontend/TAdMultiChgGameModeGC.h"
 #include "pso/ui/frontend/TAdPlyChrSelPlateGC.h"
 #include "pso/ui/frontend/TAdSelectCurGC.h"
+#include "pso/ui/frontend/TAdSinglePlyChrSelectGC.h"
 #include "pso/ui/keyboard/KeyBoardMenu.h"
 #include "pso/ui/keyboard/SystemBootInit.h"
 #include "pso/ui/keyboard/TKeyBoardControl.h"
@@ -98,6 +100,14 @@ void connect_chosen() {
         TAdEnterSerialAccessGC::initialize_serial_input(license.serial);
         TAdEnterSerialAccessGC::set_access_key(license.access_key);
         TAdEnterPasswordGC::set_password(license.password);
+        // Populate an empty GC Memory Card character record with the active license while preserving any imported
+        // console license already on the card.
+        CharacterFile* instance = TAdSinglePlyChrSelectGC::get_instance();
+        if (instance != NULL && instance->serial_number[0] == '\0') {
+            strncpy(instance->serial_number, license.serial, sizeof(instance->serial_number) - 1);
+            strncpy(instance->access_key, license.access_key, sizeof(instance->access_key) - 1);
+            strncpy(instance->password, license.password, sizeof(instance->password) - 1);
+        }
         memset(&license, 0, sizeof(license));
         request_main_phase(MAIN_PHASE_ONLINE);
         return;
@@ -115,14 +125,21 @@ struct TAdServerListGC : public TObject {
     TWindowMenu* menu;
     uint32_t count;
     bool done;
+    bool using_overlay;
     preburst_online_choice choices[list_max];
     char labels[list_max][label_max + 1];
 };
 
-TAdServerListGC::TAdServerListGC(TObject* parent) : TObject(parent), message(NULL), menu(NULL), count(0), done(false) {
+TAdServerListGC::TAdServerListGC(TObject* parent)
+    : TObject(parent), message(NULL), menu(NULL), count(0), done(false), using_overlay(false) {
     m_name = "TAdServerListGC";
     new TAdBackGC(this);
     new TAdBackTxtGC(this);
+    if (preburst_ui_available() != 0) {
+        using_overlay = true;
+        preburst_ui_open_online_connect();
+        return;
+    }
     int32_t chosen = -1;
     count = preburst_online_servers(choices, list_max, &chosen);
     message = create_message_window_for_size((NJS_POINT2*)list_message_position, (NJS_POINT2*)list_message_size);
@@ -173,7 +190,20 @@ void TAdServerListGC::close_windows() {
 }
 
 void TAdServerListGC::run_task() {
-    if (done || menu == NULL)
+    if (done)
+        return;
+    if (using_overlay) {
+        const int32_t outcome = preburst_ui_online_connect_result();
+        if (outcome == 0)
+            return;
+        done = true;
+        if (outcome > 0)
+            connect_chosen();
+        else
+            TAdMultiChgGameModeGC::open_lic_agreement_scene();
+        return;
+    }
+    if (menu == NULL)
         return;
     if (menu->is_cancelled()) {
         done = true;
@@ -357,3 +387,34 @@ void TAdServerAddGC::run_task() {
 TObject* preburst_server_list_scene(TObject* parent) { return new TAdServerListGC(parent); }
 
 TObject* preburst_server_add_scene(TObject* parent) { return new TAdServerAddGC(parent); }
+
+extern "C" int32_t preburst_memcard_get_license(preburst_license* out) {
+    if (out == NULL)
+        return 0;
+    memset(out, 0, sizeof(*out));
+    CharacterFile* instance = TAdSinglePlyChrSelectGC::get_instance();
+    if (instance == NULL)
+        return 0;
+    memcpy(out->serial, instance->serial_number, sizeof(out->serial) - 1);
+    out->serial[sizeof(out->serial) - 1] = '\0';
+    memcpy(out->access_key, instance->access_key, sizeof(out->access_key) - 1);
+    out->access_key[sizeof(out->access_key) - 1] = '\0';
+    memcpy(out->password, instance->password, sizeof(out->password) - 1);
+    out->password[sizeof(out->password) - 1] = '\0';
+    return out->serial[0] != '\0' ? 1 : 0;
+}
+
+extern "C" int32_t preburst_memcard_set_license(const preburst_license* in) {
+    if (in == NULL)
+        return 0;
+    CharacterFile* instance = TAdSinglePlyChrSelectGC::get_instance();
+    if (instance == NULL)
+        return 0;
+    memset(instance->serial_number, 0, sizeof(instance->serial_number));
+    memset(instance->access_key, 0, sizeof(instance->access_key));
+    memset(instance->password, 0, sizeof(instance->password));
+    strncpy(instance->serial_number, in->serial, sizeof(instance->serial_number) - 1);
+    strncpy(instance->access_key, in->access_key, sizeof(instance->access_key) - 1);
+    strncpy(instance->password, in->password, sizeof(instance->password) - 1);
+    return 1;
+}

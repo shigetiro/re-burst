@@ -152,11 +152,11 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
-            seam/online_scenes.cpp)
+            seam/online_scenes.cpp seam/online_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
-target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja)
+target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk)
 
 # Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
 # config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
