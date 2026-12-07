@@ -185,12 +185,17 @@ uint64_t ginja_hash(const GinjaModel* model, uint64_t& bytes, bool& whole) {
 
 } // namespace
 
+extern "C" {
+int32_t preburst_model_check_active = 0;
+}
+
 extern "C" void preburst_model_check(int32_t on) {
     const std::lock_guard<std::mutex> hold(lock);
     if (on == 0) {
         const HostScope scope;
         kept.clear();
     }
+    preburst_model_check_active = on != 0 ? 1 : 0;
     checking.store(on != 0, std::memory_order_release);
 }
 

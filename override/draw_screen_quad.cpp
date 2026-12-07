@@ -7,6 +7,10 @@
 #include "preburst_seam.h"
 
 void draw_screen_quad(u32 argb, s32 cropped, f32 border) {
+    if (preburst_movie_is_ending() != 0) {
+        preburst_movie_draw_frame();
+        return;
+    }
     f32 top_left;
     f32 right;
     f32 bottom;

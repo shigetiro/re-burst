@@ -33,7 +33,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 4e02803ee80a62f12085f9575721cf8082e4357d
+    GIT_TAG 3c5d5aae5216b6f3c2283408a3190b6b8d930a51
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -152,11 +152,12 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
-            seam/online_scenes.cpp seam/online_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp)
+            seam/online_scenes.cpp seam/online_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
-target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk)
+target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk
+                      sonar::fmt_sfd)
 
 # Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
 # config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test

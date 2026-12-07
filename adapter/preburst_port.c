@@ -1241,6 +1241,7 @@ static sl_result start_fs(void) {
     if (headless) {
         desc.app_name = "preburst_port";
         desc.flags = SL_FS_INIT_NO_USER_MOUNT;
+        preburst_movie_set_auto_end(1);
     } else {
         desc.org_name = "sonarlib";
         desc.app_name = "preburst";
@@ -1627,8 +1628,8 @@ int main(int argc, char** argv) {
         return usage_error();
     if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || size_given || user_dir != NULL))
         return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
-    if (display_given && goldens == NULL)
-        return usage_error(); // the display is the goldens'
+    if (display_given && goldens == NULL && !measure)
+        return usage_error(); // the display is the goldens' or a measured run's
     if (headless && assignment_count != 0 && !display_given && !network)
         return usage_error(); // headless, only the goldens' display and the network bind a setting a --set can name
     if (network && (!headless || replay_path != NULL || record_path != NULL || goldens != NULL || measure))
@@ -1796,13 +1797,14 @@ int main(int argc, char** argv) {
         preburst_frame_on_submit(measure_frame);
     }
     if (display_given) {
-        // The goldens' display, whose bind registers the video settings: each --set, taken above, overrides one for
-        // the run, and the main target follows the display through them from the first capture, as it follows a
-        // player's window. No settings file is read and none is written. The --sets are checked once the card's bind
-        // has registered its settings too.
-        result = sl_goldens_display(display_width, display_height);
+        // The goldens' or measured run's display, whose bind registers the video settings: each --set, taken above,
+        // overrides one for the run, and the main target follows the display through them, as it follows a player's
+        // window. No settings file is read and none is written. The --sets are checked once the card's bind has
+        // registered its settings too.
+        result = measure ? sl_measure_display(display_width, display_height)
+                         : sl_goldens_display(display_width, display_height);
         if (result != SL_OK)
-            return failed("sl_goldens_display", result);
+            return failed(measure ? "sl_measure_display" : "sl_goldens_display", result);
     }
     preburst_texture_check(check_texels);
     preburst_model_check(check_models);

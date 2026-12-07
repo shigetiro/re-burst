@@ -1603,6 +1603,14 @@ void preburst_draw_state_put_back(void);
 // sonarlib refused it. After sl_init.
 int preburst_draw_state_state_add(void);
 
+// --- Native Sofdec movie playback from the imported package (seam/movie.cpp) -----------------------------------------
+void preburst_movie_install_hooks(void);
+void preburst_movie_set_auto_end(int32_t enable);
+int32_t preburst_movie_is_auto_end(void);
+void preburst_movie_probe_file(const char* filename);
+int32_t preburst_movie_is_ending(void);
+void preburst_movie_draw_frame(void);
+
 #ifdef __cplusplus
 }
 #endif

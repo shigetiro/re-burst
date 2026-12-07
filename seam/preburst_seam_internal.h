@@ -162,6 +162,7 @@ void preburst_models_place(const void* model, char* place, size_t size);
 // when ginja is not 0, hashes its models' bytes, on the game's thread; a seam's write to the model at model was
 // reported, which the model's next draw takes as its bytes; and a load or free over [start, start + size) forgets the
 // hashes in it, on any thread. Each does nothing with the check off.
+extern int32_t preburst_model_check_active;
 void preburst_model_check_draw(const sl_ninja_binding* binding, int32_t ginja);
 void preburst_model_check_written(const void* model);
 void preburst_model_check_forget(const void* start, uint64_t size);
