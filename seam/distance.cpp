@@ -543,6 +543,13 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     const float wide = std::max(widening, 1.0f);
     bool shows = true, lighting = lights > r;
     float from = 0.0f, to = shading ? 1.0f : -1.0f;
+    // Elevated casters (overhead ships, bridges, hanging props) sit many radii above the camera; extend their downward
+    // shadow sweep along the light direction far enough to reach below the camera plane so their shadows do not cut out
+    // when the object flies above the top of the frustum.
+    if (shading && bounded && swept[1] < -1e-4f && view[1] > r) {
+        const float drop = (view[1] + 2.0f * r) / (-swept[1]);
+        to = std::max(1.0f, std::min(16.0f, drop));
+    }
     for (int side = 0; side < 5; ++side) {
         const int axis = side < 2 ? 0 : 1;
         const float sign = side % 2 == 0 ? 1.0f : -1.0f;

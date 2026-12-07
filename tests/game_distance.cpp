@@ -498,6 +498,7 @@ int preburst_check_distance_near_view() {
     struct Bounded {
         float x, z, widening, lights, share, way[3];
         int nearness;
+        float y = 0.0f;
     };
     static const Bounded spheres[] = {
         {0.0f, 30.0f, 1.0f, 0.0f, 0.0f, {0.0f, 0.0f, -40.0f}, 2},  // 30 behind the eye, thrown 40 radii into the view
@@ -511,10 +512,14 @@ int preburst_check_distance_near_view() {
         {130.0f, -100.0f, 1.0f, 30.0f, 0.0f, {60.0f, 0.0f, 0.0f}, 0}, // and past their 30
         {0.0f, 0.5f, 1.0f, 0.0f, 0.0f, {0.0f, -2.0f, 0.0f}, 2},       // across the eye's plane at 4:3
         {0.0f, 0.5f, wide, 0.0f, 0.0f, {0.0f, -2.0f, 0.0f}, 1},       // and at 16:9
+        // Elevated overhead caster above the frustum top whose downward light ray projects into the view: kept even
+        // when one diameter-sweep is short, and culled when its downward ray misses horizontally.
+        {0.0f, -100.0f, 1.0f, 0.0f, 0.0f, {0.0f, -20.0f, 0.0f}, 2, 140.0f},
+        {180.0f, -100.0f, 1.0f, 0.0f, 0.0f, {0.0f, -20.0f, 0.0f}, 0, 140.0f},
     };
     for (const Bounded& at : spheres) {
         preburst_distance_set_reach(at.lights, at.share, at.way);
-        Probe* probe = ::new (static_cast<void*>(block)) Probe(Test::sphere, at.x, at.z, 0.0f);
+        Probe* probe = ::new (static_cast<void*>(block)) Probe(Test::sphere, at.x, at.z, at.y);
         preburst_distance_block(block, sizeof block);
         preburst_distance_frame();
         preburst_distance_set_widening(at.widening);
