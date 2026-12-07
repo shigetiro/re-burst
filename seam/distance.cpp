@@ -32,6 +32,7 @@
 #include <sonar/dev/state.h>
 #include <sonar/log.h>
 #include <sonar/render.h>
+#include <sonar/settings.h>
 
 #include <algorithm>
 #include <cmath>
@@ -106,6 +107,9 @@ float way[3];       // and its way in the world, in a caster's radii; 0 with sha
 float throw_length; // the way's length
 bool shading;       // the way is not 0
 bool giving;        // the added lights reach outside the view (sl_render_get_reach)
+bool reflecting;    // dynamic reflections or bounce lighting are active: keep overhead objects above the frustum
+sl_setting reflections_setting;
+sl_setting bounce_setting;
 Mode mode = Mode::idle; // the run preburst_distance_render has open
 int muted;              // the game's run of a drawn object: its draws are dropped
 bool diverged;          // the open drawing run differs from the game's
@@ -261,19 +265,33 @@ void hash_pools(void*, sl_state_hasher* hasher) {
 // How far outside the view the light a thing of `radius` gives may still light it (sl_render_get_reach).
 float light_reach(float radius) { return test_lights < 0.0f ? sl_render_get_reach(radius) : test_lights; }
 
-// Reads the next frame's reach: where a shadow falls (sl_render_get_shadow_throw), and whether shadows or lights reach
-// outside the view.
+// Reads the next frame's reach: where a shadow falls (sl_render_get_shadow_throw), and whether shadows, lights, or
+// reflections/bounce reach outside the view.
 void read_reach() {
     if (test_lights < 0.0f) {
         share = sl_render_get_shadow_throw(way);
+        if (reflections_setting.id == 0)
+            reflections_setting = sl_settings_find("sonar.video.reflections");
+        if (bounce_setting.id == 0)
+            bounce_setting = sl_settings_find("sonar.video.bounce_lighting");
+        bool refl_on = false;
+        if (reflections_setting.id != 0) {
+            char mode_name[32] = {};
+            size_t len = 0;
+            if (sl_settings_get_string(reflections_setting, mode_name, sizeof mode_name, &len) == SL_OK)
+                refl_on = len > 0 && std::strcmp(mode_name, "off") != 0;
+        }
+        const bool bounce_on = bounce_setting.id != 0 && sl_settings_get_bool(bounce_setting) != 0;
+        reflecting = refl_on || bounce_on;
     } else {
         share = test_share;
         std::memcpy(way, test_way, sizeof way);
+        reflecting = false;
     }
     shading = way[0] != 0.0f || way[1] != 0.0f || way[2] != 0.0f;
     throw_length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
     giving = light_reach(1.0f) > 0.0f;
-    lit = shading || giving;
+    lit = shading || giving || reflecting;
 }
 
 // Whether the hooks keep for the drawing what lies near the view (preburst_distance_near): beside the game's 4:3, under
@@ -531,10 +549,17 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     const float lights = r + light_reach(r);
     const float shaded = bounded ? r + r * share : r + r * (throw_length + share);
     float swept[3] = {};
-    if (shading && bounded) {
-        const sl_mat34& eye = *preburst_view_current_camera();
+    float down[3] = {};
+    const sl_mat34* const eye = (shading && bounded) || reflecting ? preburst_view_current_camera() : nullptr;
+    if (shading && bounded && eye != nullptr) {
         for (int k = 0; k < 3; ++k)
-            swept[k] = r * (eye.m[k][0] * way[0] + eye.m[k][1] * way[1] + eye.m[k][2] * way[2]);
+            swept[k] = r * (eye->m[k][0] * way[0] + eye->m[k][1] * way[1] + eye->m[k][2] * way[2]);
+    }
+    if (reflecting && eye != nullptr) {
+        // World-down (-Y) in eye space for checking whether an elevated overhead object projects downward into the
+        // camera frustum (and can therefore reflect onto floors, water, ramps, or angled surfaces below it).
+        for (int k = 0; k < 3; ++k)
+            down[k] = -eye->m[k][1];
     }
     // The planes of the display's sides, |clip x| <= widening * clip w, of its top and bottom, |clip y| <= clip w,
     // and of the eye, clip w >= 0, in the eye's space, each by its distance outside: the sphere is near while it lights
@@ -549,6 +574,15 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     if (shading && bounded && swept[1] < -1e-4f && view[1] > r) {
         const float drop = (view[1] + 2.0f * r) / (-swept[1]);
         to = std::max(1.0f, std::min(16.0f, drop));
+    }
+    // Overhead reflectors (ships, ceiling lights, signs, arches, canopies) above the frustum reflect downward onto
+    // visible geometry even when shadows are off or point another way: sweep vertically downward in world space into
+    // the camera frustum.
+    float refl_from = 0.0f;
+    float refl_to = -1.0f;
+    if (reflecting && down[1] < -1e-4f && view[1] > -r) {
+        const float drop = (view[1] + 2.0f * r) / (-down[1]);
+        refl_to = std::max(0.0f, std::min(2500.0f, drop));
     }
     for (int side = 0; side < 5; ++side) {
         const int axis = side < 2 ? 0 : 1;
@@ -571,10 +605,20 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
             from = std::max(from, room / along);
         else if (!(room >= 0.0f))
             to = -1.0f;
-        if (!shows && !lighting && !(from <= to))
+        if (refl_from <= refl_to) {
+            const float r_along = plane[0] * down[0] + plane[1] * down[1] + plane[2] * down[2];
+            const float r_room = r * length - outside;
+            if (r_along > 0.0f)
+                refl_to = std::min(refl_to, r_room / r_along);
+            else if (r_along < 0.0f)
+                refl_from = std::max(refl_from, r_room / r_along);
+            else if (!(r_room >= 0.0f))
+                refl_to = -1.0f;
+        }
+        if (!shows && !lighting && !(from <= to) && !(refl_from <= refl_to))
             return 0;
     }
-    const bool shades = from <= to;
+    const bool shades = from <= to || refl_from <= refl_to;
     // What may show is drawn in the view on a wider display or under extended draw distance; at the game's 4:3 and
     // game draw distance it is kept for the reach alone, as the view stays the game's, and what only lights the view
     // for its light alone.

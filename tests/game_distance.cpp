@@ -45,12 +45,14 @@
 
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/render.h>
+#include <sonar/settings.h>
 #include <sonar/sonar.h>
 
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <new>
+#include <utility>
 
 namespace {
 
@@ -531,6 +533,33 @@ int preburst_check_distance_near_view() {
         CHECK(nearness == 0);
         preburst_distance_block(block, 0);
         probe->~Probe();
+    }
+    // Overhead objects above the frustum top are kept for downward reflections even when shadows and lights are off,
+    // while overhead objects horizontally outside the view remain culled.
+    {
+        preburst_distance_set_reach(-1.0f, 0.0f, nullptr);
+        sl_setting refl_setting = sl_settings_find("sonar.video.reflections");
+        if (!refl_setting.id) {
+            sl_setting_desc refl{};
+            refl.struct_size = sizeof refl;
+            refl.key = "sonar.video.reflections";
+            refl.type = SL_SETTING_STRING;
+            refl.default_string = "off";
+            CHECK(sl_settings_register(&refl, &refl_setting) == SL_OK);
+        }
+        CHECK(sl_settings_set_string(refl_setting, "rays") == SL_OK);
+        for (const auto& c : std::initializer_list<std::pair<float, int>>{{0.0f, 2}, {180.0f, 0}}) {
+            Probe* probe = ::new (static_cast<void*>(block)) Probe(Test::sphere, c.first, -100.0f, 140.0f);
+            preburst_distance_block(block, sizeof block);
+            preburst_distance_frame();
+            preburst_distance_set_widening(1.0f);
+            nearness = -1;
+            preburst_distance_render(probe, 1, 1, render_probe);
+            CHECK(nearness == c.second);
+            preburst_distance_block(block, 0);
+            probe->~Probe();
+        }
+        CHECK(sl_settings_set_string(refl_setting, "off") == SL_OK);
     }
     // Outside a render the game's answer whatever the reach.
     preburst_distance_set_reach(50.0f, 0.0f, nullptr);
