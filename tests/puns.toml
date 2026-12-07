@@ -635,14 +635,6 @@ through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 [[safe]]
 function = "sndStreamARAMUpdate(u32, u32, u32, u32, u32)"
 pattern = "cast"
-types = "u32 from s16"
-reason = """
-UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for its own pass; its data reaches it
-through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
-
-[[safe]]
-function = "sndStreamARAMUpdate(u32, u32, u32, u32, u32)"
-pattern = "cast"
 types = "u8 from s16"
 ordinal = [1, 2]
 reason = """
@@ -650,12 +642,11 @@ UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for i
 through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 
 [[safe]]
-function = "streamHandle()"
-pattern = "cast"
-types = "u32 from s16"
+function = "sndStreamARAMUpdate(u32, u32, u32, u32, u32)"
+pattern = "index"
+types = "u8 from s16"
 reason = """
-UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for its own pass; its data reaches it
-through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
+An ADPCM stream (type == 1) stores raw ADPCM bytes in buffer; byte 0 is the predictor/scale loop header byte."""
 
 [[safe]]
 function = "streamHandle()"
@@ -670,9 +661,10 @@ through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
 function = "streamHandle()"
 pattern = "index"
 types = "u8 from s16"
+ordinal = [1, 2]
 reason = """
-UNTRIAGED: MusyX's runtime, one library family past the triage's cap, left for its own pass; its data reaches it
-through sl_musyx_group_to_host in the host's order (sample read: mcmdSetADSR)"""
+An ADPCM stream (type == 1) stores raw ADPCM bytes in buffer; byte 0 is the predictor/scale loop header byte, and
+other byte offsets pass raw ADPCM slices to the stream update callback."""
 
 [[safe]]
 function = "synthInit(u32, u32)"
@@ -8549,24 +8541,6 @@ The table's lengths read by sl_load_be32 from the ACX table's bytes, which are t
 data read in place)."""
 
 [[safe]]
-function = "DoCrossTalk(s32 *, s32 *, f32, f32)"
-pattern = "cast"
-types = "char from s32"
-ordinal = [1, 2]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
-function = "DoCrossTalk(s32 *, s32 *, f32, f32)"
-pattern = "cast"
-types = "uint32_t from char"
-ordinal = [1, 2, 3, 4, 5, 6, 7, 8]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
 function = "G_SetTelepipeState_6x68::bswap()"
 pattern = "cast"
 types = "u8 from u32"
@@ -8615,23 +8589,6 @@ types = "SynthSeqTrackEntry::<anonymous union>.note.velocityAdd s8 against jumpT
 reason = """
 Unreached: the game plays no MusyX song (no sndSeqPlay or seqPlaySong outside MusyX). The arrangement's notes and
 jumps would be the file's bytes; the s8 reads read them alike, the pattern pointer reads none."""
-
-[[safe]]
-function = "HandleReverb(s32 *, SoundReverb *, s32)"
-pattern = "cast"
-types = "char from s32"
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
-function = "HandleReverb(s32 *, SoundReverb *, s32)"
-pattern = "cast"
-types = "uint32_t from char"
-ordinal = [1, 2]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
 
 [[safe]]
 function = "TAdSinglePlyChrSelectGC::build_default_save_file()"
@@ -9173,42 +9130,6 @@ types = "AdxFrame from s8"
 reason = """
 An ADX header or frame read from the stream's bytes, which are the disc's, by sl_load_be16 and sl_load_be32
 (porting.md: big-endian data read in place), and its bytes by their offsets."""
-
-[[safe]]
-function = "do_src1(_SND_CHORUS_SRCINFO *)"
-pattern = "cast"
-types = "char from s32"
-ordinal = [1, 2]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
-function = "do_src1(_SND_CHORUS_SRCINFO *)"
-pattern = "cast"
-types = "uint32_t from char"
-ordinal = [1, 2]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
-function = "do_src2(_SND_CHORUS_SRCINFO *)"
-pattern = "cast"
-types = "char from s32"
-ordinal = [1, 2]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
-
-[[safe]]
-function = "do_src2(_SND_CHORUS_SRCINFO *)"
-pattern = "cast"
-types = "uint32_t from char"
-ordinal = [1, 2, 3, 4]
-reason = """
-A C fallback of the assembly: each load and store at a byte address is the instruction's, at the width of the s32
-sample words of MusyX's buffers it addresses, so it reads them as they were written."""
 
 [[safe]]
 function = "init_item_drop_tables()"

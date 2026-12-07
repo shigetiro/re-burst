@@ -491,6 +491,27 @@ void test_reverb() {
             if (i != 110)
                 exact("HandleReverb predelay preDelay[1..119] untouched", r.preDelay[i], 0.0f);
     }
+    // Short predelay (<= 110 frames): the stray 0x1b8 write at float index 110 is guarded so a short buffer never
+    // overflows, while the one-sample predelay audio output stays identical.
+    {
+        setup_reverb(r, 0.5f, 0.5f, 0.25f, 0.5f, 0.4f, 0.3f, 8);
+        f32 short_buf[12];
+        for (int i = 0; i < 8; ++i)
+            short_buf[i] = 0.0f;
+        for (int i = 8; i < 12; ++i)
+            short_buf[i] = 12345.0f;
+        r.rv.preDelay[1] = short_buf;
+        r.rv.preDelayCurrent[1] = short_buf;
+        std::memset(r.samples, 0, sizeof r.samples);
+        r.samples[0] = 1000000;
+        HandleReverb(r.samples, &r.rv, 1);
+        eq_at("HandleReverb short predelay", "out", 0, r.samples[0], 300000);
+        eq_at("HandleReverb short predelay", "out", 3, r.samples[3], -11250);
+        eq_field("HandleReverb short predelay", "sum", sum(r.samples, 160), 911380);
+        eq_field("HandleReverb short predelay", "weighted sum", weighted_sum(r.samples, 160), 21530014);
+        for (int i = 8; i < 12; ++i)
+            exact_field("HandleReverb short predelay", "sentinel", short_buf[i], 12345.0f);
+    }
 }
 
 } // namespace

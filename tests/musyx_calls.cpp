@@ -131,6 +131,24 @@ int main() {
     CHECK(magnitude(second / first - 2.0f) < 0.02f);
     CHECK(left.size() == right.size() && magnitude(right[19 * kFrame] - left[19 * kFrame]) < 1e-6f);
 
+    // An ADPCM stream (flags bit 0) exercises both sndStreamARAMUpdate's and streamHandle's loop-header reads
+    // (previously dereferencing buffer + 0x40000000 through MUSYX_CACHED_TO_UNCACHED).
+    constexpr u32 kAdpcmSamples = 14 * 64;
+    static u8 adpcm_buf[8 * 64 + 32];
+    for (u32 i = 0; i < 64; ++i) {
+        adpcm_buf[i * 8] = 0x05; // pred 0, scale 5
+        for (u32 j = 1; j < 8; ++j)
+            adpcm_buf[i * 8 + j] = 0x11;
+    }
+    SND_ADPCMSTREAM_INFO adpcm_info{};
+    const u32 adpcm_stream = sndStreamAllocEx(255, adpcm_buf, kAdpcmSamples, 32000, 127, 64, 0, 0, 0, 0, 0x10001,
+                                              on_update, 0, &adpcm_info);
+    CHECK(adpcm_stream != 0xFFFFFFFFu);
+    CHECK(sndStreamActivate(adpcm_stream) == 1);
+    sndStreamARAMUpdate(adpcm_stream, 0, kAdpcmSamples, 0, 0);
+    CHECK(sl_audio_step(4) == SL_OK);
+    sndStreamFree(adpcm_stream);
+
     sl_musyx_stats stats{};
     CHECK(sl_musyx_get_stats(&stats) == SL_OK);
     CHECK(stats.frames >= 20);
