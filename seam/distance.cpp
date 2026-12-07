@@ -548,12 +548,20 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     // while it lies within its radius and the shadow's throw, its way's length and spread, of it on every side.
     const float lights = r + light_reach(r);
     const float shaded = bounded ? r + r * share : r + r * (throw_length + share);
+    const float elev_shaded = r + r * share;
     float swept[3] = {};
+    float elev_swept[3] = {};
     float down[3] = {};
-    const sl_mat34* const eye = (shading && bounded) || reflecting ? preburst_view_current_camera() : nullptr;
-    if (shading && bounded && eye != nullptr) {
+    const sl_mat34* const eye = (shading || reflecting) ? preburst_view_current_camera() : nullptr;
+    if (shading && eye != nullptr) {
+        float way_eye[3];
         for (int k = 0; k < 3; ++k)
-            swept[k] = r * (eye->m[k][0] * way[0] + eye->m[k][1] * way[1] + eye->m[k][2] * way[2]);
+            way_eye[k] = r * (eye->m[k][0] * way[0] + eye->m[k][1] * way[1] + eye->m[k][2] * way[2]);
+        if (bounded) {
+            std::memcpy(swept, way_eye, sizeof swept);
+        } else {
+            std::memcpy(elev_swept, way_eye, sizeof elev_swept);
+        }
     }
     if (reflecting && eye != nullptr) {
         // World-down (-Y) in eye space for checking whether an elevated overhead object projects downward into the
@@ -570,20 +578,30 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     float from = 0.0f, to = shading ? 1.0f : -1.0f;
     // Elevated casters (overhead ships, bridges, hanging props) sit many radii above the camera; extend their downward
     // shadow sweep along the light direction far enough to reach below the camera plane so their shadows do not cut out
-    // when the object flies above the top of the frustum.
+    // when the object flies above the top of the frustum — for both bounded scene models and unbounded TObjBase actors.
     if (shading && bounded && swept[1] < -1e-4f && view[1] > r) {
         const float drop = (view[1] + 2.0f * r) / (-swept[1]);
         to = std::max(1.0f, std::min(16.0f, drop));
     }
+    float elev_from = 0.0f;
+    float elev_to = -1.0f;
+    if (shading && !bounded && elev_swept[1] < -1e-4f && view[1] > r) {
+        const float drop = (view[1] + 2.0f * r) / (-elev_swept[1]);
+        elev_to = std::max(1.0f, std::min(16.0f, drop));
+    }
     // Overhead reflectors (ships, ceiling lights, signs, arches, canopies) above the frustum reflect downward onto
-    // visible geometry even when shadows are off or point another way: sweep vertically downward in world space into
-    // the camera frustum.
+    // visible geometry even when shadows are off or point another way: sweep vertically downward across 2x height
+    // (reaching the mirrored image below the floor) and also keep objects within a proportional 360-degree radius of
+    // the camera so reflections off visible walls, glass, ramps, and floors never cut out behind or beside the view.
     float refl_from = 0.0f;
     float refl_to = -1.0f;
     if (reflecting && down[1] < -1e-4f && view[1] > -r) {
-        const float drop = (view[1] + 2.0f * r) / (-down[1]);
+        const float drop = 2.0f * (view[1] + 2.0f * r) / (-down[1]);
         refl_to = std::max(0.0f, std::min(2500.0f, drop));
     }
+    const float reach_360 = reflecting && r > 0.0f ? r + std::min(8.0f * r, 450.0f) : 0.0f;
+    const bool refl_nearby =
+        reach_360 > 0.0f && (view[0] * view[0] + view[1] * view[1] + view[2] * view[2]) <= reach_360 * reach_360;
     for (int side = 0; side < 5; ++side) {
         const int axis = side < 2 ? 0 : 1;
         const float sign = side % 2 == 0 ? 1.0f : -1.0f;
@@ -605,6 +623,16 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
             from = std::max(from, room / along);
         else if (!(room >= 0.0f))
             to = -1.0f;
+        if (elev_from <= elev_to) {
+            const float e_along = plane[0] * elev_swept[0] + plane[1] * elev_swept[1] + plane[2] * elev_swept[2];
+            const float e_room = elev_shaded * length - outside;
+            if (e_along > 0.0f)
+                elev_to = std::min(elev_to, e_room / e_along);
+            else if (e_along < 0.0f)
+                elev_from = std::max(elev_from, e_room / e_along);
+            else if (!(e_room >= 0.0f))
+                elev_to = -1.0f;
+        }
         if (refl_from <= refl_to) {
             const float r_along = plane[0] * down[0] + plane[1] * down[1] + plane[2] * down[2];
             const float r_room = r * length - outside;
@@ -615,10 +643,10 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
             else if (!(r_room >= 0.0f))
                 refl_to = -1.0f;
         }
-        if (!shows && !lighting && !(from <= to) && !(refl_from <= refl_to))
+        if (!shows && !lighting && !refl_nearby && !(from <= to) && !(elev_from <= elev_to) && !(refl_from <= refl_to))
             return 0;
     }
-    const bool shades = from <= to || refl_from <= refl_to;
+    const bool shades = from <= to || elev_from <= elev_to || refl_from <= refl_to || refl_nearby;
     // What may show is drawn in the view on a wider display or under extended draw distance; at the game's 4:3 and
     // game draw distance it is kept for the reach alone, as the view stays the game's, and what only lights the view
     // for its light alone.

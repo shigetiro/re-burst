@@ -548,6 +548,9 @@ int preburst_check_distance_near_view() {
             CHECK(sl_settings_register(&refl, &refl_setting) == SL_OK);
         }
         CHECK(sl_settings_set_string(refl_setting, "rays") == SL_OK);
+        // Overhead objects above the frustum top are kept for downward reflections even when shadows and lights are
+        // off, objects within the proportional 360-degree reflection radius behind/beside the camera stay kept for
+        // wall/floor reflections, while far-off horizontal objects remain culled.
         for (const auto& c : std::initializer_list<std::pair<float, int>>{{0.0f, 2}, {180.0f, 0}}) {
             Probe* probe = ::new (static_cast<void*>(block)) Probe(Test::sphere, c.first, -100.0f, 140.0f);
             preburst_distance_block(block, sizeof block);
@@ -559,7 +562,33 @@ int preburst_check_distance_near_view() {
             preburst_distance_block(block, 0);
             probe->~Probe();
         }
+        // Nearby object behind the camera (within 9*r; Probe radius is 1) is kept for reflections on visible
+        // walls/floors/probe, while a distant object behind the camera remains culled.
+        for (const auto& c : std::initializer_list<std::pair<float, int>>{{5.0f, 2}, {40.0f, 0}}) {
+            Probe* probe = ::new (static_cast<void*>(block)) Probe(Test::sphere, 3.0f, c.first, 4.0f);
+            preburst_distance_block(block, sizeof block);
+            preburst_distance_frame();
+            preburst_distance_set_widening(1.0f);
+            nearness = -1;
+            preburst_distance_render(probe, 1, 1, render_probe);
+            CHECK(nearness == c.second);
+            preburst_distance_block(block, 0);
+            probe->~Probe();
+        }
         CHECK(sl_settings_set_string(refl_setting, "off") == SL_OK);
+        // Elevated unbounded TObjBase actor high above the frustum casting a downward directional shadow stays kept
+        // even when reflections are off.
+        {
+            const float down_way[3] = {0.0f, -20.0f, 0.0f};
+            preburst_distance_set_reach(0.0f, 0.0f, down_way);
+            const Result r = frame(Test::visibility, 0.0f, 1.0f, 20.0f, 140.0f);
+            CHECK(r.drawn == 0); // straight down behind eye (z=+20) misses the view
+            const float fwd_way[3] = {0.0f, -20.0f, -8.0f};
+            preburst_distance_set_reach(0.0f, 0.0f, fwd_way);
+            const Result r2 = frame(Test::visibility, 0.0f, 1.0f, 20.0f, 140.0f);
+            CHECK(r2.drawn == 1);
+            CHECK(r2.unseen == 1);
+        }
     }
     // Outside a render the game's answer whatever the reach.
     preburst_distance_set_reach(50.0f, 0.0f, nullptr);
