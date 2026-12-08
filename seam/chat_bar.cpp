@@ -13,6 +13,8 @@
 // - Inactive when headless / without RmlUi overlay so deterministic tests are untouched.
 #include "preburst_seam.h"
 
+#if defined(SONAR_WITH_UI)
+
 #include <sonar/input.h>
 #include <sonar/ui.h>
 #include <sonar/window.h>
@@ -685,3 +687,25 @@ extern "C" void preburst_chat_present(float delta_seconds) {
     out.raw("</div>");
     (void)sl_ui_set_hud(rml);
 }
+
+#else
+
+extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down) {
+    (void)hid;
+    (void)modifiers;
+    (void)down;
+    return 0;
+}
+extern "C" void preburst_chat_tick(int32_t original_chat_active) {
+    preburst_keyboard_in_game_set(1);
+    preburst_keyboard_chat_active_set(original_chat_active);
+}
+extern "C" void preburst_chat_leave_game(void) {
+    preburst_keyboard_in_game_set(0);
+    preburst_keyboard_chat_active_set(0);
+}
+extern "C" void preburst_chat_on_log_line(const char* text) { (void)text; }
+extern "C" void preburst_chat_render(void) {}
+extern "C" void preburst_chat_present(float delta_seconds) { (void)delta_seconds; }
+
+#endif

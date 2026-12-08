@@ -6,6 +6,7 @@ build-pgo/
 build-pgo-clang/
 build-legacy-gl1/
 build-dreamcast/
+build-dreamcast-import/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json
@@ -27,3 +28,4 @@ __pycache__/
 # The package ./preburst import writes from the player's disc, and its cache
 /preburst.pkg
 /import-cache/
+/import-cache-dc/

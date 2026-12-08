@@ -4,6 +4,8 @@
 // and the thread-safe bridge allowing the game thread to open sonarlib's settings overlay or compact Online sheet.
 #include "preburst_seam.h"
 
+#if defined(SONAR_WITH_UI)
+
 #include <sonar/log.h>
 #include <sonar/ui.h>
 
@@ -1141,3 +1143,16 @@ extern "C" void preburst_ui_poll_main(float delta_seconds) {
     }
     preburst_chat_present(delta_seconds);
 }
+
+#else
+
+extern "C" void preburst_online_ui_register(void) {}
+extern "C" int32_t preburst_ui_available(void) { return 0; }
+extern "C" int32_t preburst_ui_is_open(void) { return 0; }
+extern "C" void preburst_ui_open_settings(void) {}
+extern "C" void preburst_ui_open_online_manage(void) {}
+extern "C" void preburst_ui_open_online_connect(void) {}
+extern "C" int32_t preburst_ui_online_connect_result(void) { return -1; }
+extern "C" void preburst_ui_poll_main(float delta_seconds) { (void)delta_seconds; }
+
+#endif

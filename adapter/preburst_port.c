@@ -282,7 +282,7 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 // The console's main memory for the game: the SDK kit's largest on desktop, as the game's structures take more room
 // at 64-bit host sizes than at the console's; budgeted for Dreamcast's 16 MB total main RAM.
 #if defined(__DREAMCAST__)
-#define PREBURST_MAIN_MEMORY (4u * 1024u * 1024u)
+#define PREBURST_MAIN_MEMORY (3u * 1024u * 1024u)
 #define PREBURST_ARAM_MEMORY (512u * 1024u)
 #else
 #define PREBURST_MAIN_MEMORY (64u * 1024u * 1024u)
@@ -293,7 +293,11 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 // sndInit's 8-bit count allows; the game asks for 48.
 #define PREBURST_AUDIO_RATE 32029u
 #define PREBURST_AUDIO_FRAME 160u
+#if defined(__DREAMCAST__)
+#define PREBURST_AUDIO_VOICES 64u
+#else
 #define PREBURST_AUDIO_VOICES 256u
+#endif
 // EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
 // stands in for, or the type a game takes for no adapter.
 #define PREBURST_EXI_BROADBAND 0x04020200u
@@ -1264,6 +1268,9 @@ static sl_result start_fs(void) {
         desc.app_name = "preburst";
         desc.user_root = user_dir;
     }
+#if defined(__DREAMCAST__)
+    desc.io_threads = 1;
+#endif
     return sl_fs_init(&desc);
 }
 
@@ -1360,6 +1367,9 @@ static int check_assignments(void) {
 // the controls as input's GameCube profile binds them by default, the port's setting and the files' host paths. Returns
 // 0, or main's exit code.
 static int start_overlay(void) {
+#if !defined(SONAR_WITH_UI)
+    return 0;
+#else
     static char settings_line[sizeof settings_path + 32];
     static char user_line[sizeof user_path + 32];
     sl_ui_item items[12];
@@ -1403,6 +1413,7 @@ static int start_overlay(void) {
         return failed("sl_ui_add_page", result);
     preburst_online_ui_register();
     return 0;
+#endif
 }
 
 // The cards' store, which CARDInit puts the settings' cards in (sl_dolphin_sdk_desc.card_store), and a recording
@@ -1532,10 +1543,14 @@ static int present(sl_window shown) {
         alpha = sl_window_alpha(shown, now);
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
         (void)sl_render_present(alpha);
+#if defined(SONAR_WITH_UI)
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
         preburst_ui_poll_main(overlay.delta_seconds);
         (void)sl_ui_frame(&overlay);
+#else
+        (void)overlay;
+#endif
         last = now;
         (void)sl_window_present(shown, alpha);
         if (fps_given)
@@ -1785,16 +1800,22 @@ int main(int argc, char** argv) {
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
         // Dreamcast (16 MB RAM / 8 MB VRAM): keep frame/draw tables tight for the 2-slot fixed-function sink.
-        desc.max_frame_mesh_bytes = 256u << 10;
-        desc.max_meshes = 512;
-        desc.max_models = 512;
-        desc.max_materials = 512;
-        desc.max_textures = 512;
-        desc.max_frame_meshes = 128;
-        desc.max_views = 16;
-        desc.max_draws = 1024;
-        desc.max_xforms = 1024;
-        desc.max_morph_weights = 512;
+        desc.max_frame_mesh_bytes = 128u << 10;
+        desc.max_meshes = 256;
+        desc.max_models = 256;
+        desc.max_materials = 256;
+        desc.max_textures = 256;
+        desc.max_frame_meshes = 64;
+        desc.max_views = 8;
+        desc.max_draws = 512;
+        desc.max_xforms = 512;
+        desc.max_xform_refs = 1024;
+        desc.max_texture_refs = 512;
+        desc.max_lights = 64;
+        desc.max_light_refs = 512;
+        desc.max_snaps = 64;
+        desc.max_copies = 16;
+        desc.max_morph_weights = 128;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -1953,8 +1974,13 @@ int main(int argc, char** argv) {
         sl_window_desc desc = {SL_SIZE(sl_window_desc)};
         int code;
         desc.title = "pre:burst";
+#if defined(__DREAMCAST__)
+        desc.width = size_given ? window_width : 640;
+        desc.height = size_given ? window_height : 480;
+#else
         desc.width = size_given ? window_width : 1280;
         desc.height = size_given ? window_height : 960;
+#endif
         desc.pacing = SL_WINDOW_PACING_VSYNC;
         if (virtual_window)
             desc.flags |= SL_WINDOW_VIRTUAL; // nothing on the desktop

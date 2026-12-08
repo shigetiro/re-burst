@@ -149,35 +149,46 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
   cmake --preset legacy-gl1 -DSONARLIB_DIR=../sonarlib
   cmake --build --preset legacy-gl1
   ```
-- **Optional Dreamcast (KallistiOS) CMake target (experimental):**
-  Using a local KallistiOS install (with `GLdc`, `freetype`, `mkdcdisc`, and `python3-clang` for `sl_port.py`):
-  ```sh
-  source /opt/toolchains/dc/kos/environ.sh
-  cmake --preset dreamcast-kos -DSONARLIB_DIR=../sonarlib
-  cmake --build --preset dreamcast-kos --target preburst_port
-  # Optional self-boot CDI image (requires mkdcdisc):
-  cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi
-  ```
-  Or build with zero host SDK install using [cmake/Containerfile.dreamcast](cmake/Containerfile.dreamcast) (extends
-  `docker.io/kallistios/dc-kos-toolchain:latest` with `clang19` + `py3-clang19` for `sl_port.py`):
-  ```sh
-  podman build -f cmake/Containerfile.dreamcast -t preburst-dc-toolchain cmake
-  podman run --rm --userns=keep-id -v "$PWD/..:/ws" -w /ws/pso-sonarlib preburst-dc-toolchain bash -c \
-    "cmake --preset dreamcast-kos -DSONARLIB_DIR=/ws/sonarlib && \
-     cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
-  ```
+- **Optional Dreamcast (KallistiOS) CMake target & full-asset CDI (experimental):**
+  1. Build the native 32-bit host importer & `sl-package` (`dreamcast-import` preset; matches SH-4's 32-bit little-endian ABI) and pack all 4,770 PSO assets losslessly into a seekable LZ4-block format v2 package (~1.33 GB vs ~1.96 GB raw):
+     ```sh
+     cmake --preset dreamcast-import -DSONARLIB_DIR=../sonarlib
+     cmake --build --preset dreamcast-import
+     ./build-dreamcast-import/preburst-import --disc "decomp/orig/GPOE8P/Phantasy Star Online Episode I & II Plus (USA).iso" \
+       --out build-dreamcast-import/preburst-raw.pkg --cache import-cache-dc --jobs $(nproc)
+     ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package pack \
+       build-dreamcast-import/preburst-raw.pkg build-dreamcast-import/preburst.pkg
+     ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package verify build-dreamcast-import/preburst.pkg
+     ```
+  2. Build the Dreamcast SH-4 ELF and self-booting CDI bundling `1ST_READ.BIN` + `/cd/preburst.pkg` using a local KallistiOS install (`GLdc`, `mkdcdisc`, `python3-clang`):
+     ```sh
+     source /opt/toolchains/dc/kos/environ.sh
+     cmake --preset dreamcast-kos -DSONARLIB_DIR=../sonarlib
+     cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j$(nproc)
+     ```
+     Or with zero host SDK install using [cmake/Containerfile.dreamcast](cmake/Containerfile.dreamcast) (extends
+     `docker.io/kallistios/dc-kos-toolchain:latest` with `clang19` + `py3-clang19` for `sl_port.py`):
+     ```sh
+     podman build -f cmake/Containerfile.dreamcast -t preburst-dc-toolchain cmake
+     podman run --rm --userns=keep-id -v "$PWD/..:/ws" -w /ws/pso-sonarlib preburst-dc-toolchain bash -c \
+       "cmake --preset dreamcast-kos -DSONARLIB_DIR=/ws/sonarlib && \
+        cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
+     ```
+     Pass `-DPREBURST_DREAMCAST_PACKAGE=/path/to/preburst.pkg` to bundle a package from a different location.
 
 ### Dreamcast Hardware Readiness
 
-The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, ~9.5 MB static RAM
-footprint with `-Os`, `--gc-sections`, and 2-slot low-memory `Renderer`) and self-booting disc image
-(`build-dreamcast/preburst-dc.cdi`) build end-to-end via KallistiOS + GLdc + RmlUi + FreeType + Maple + AICA.
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **7.11 MiB** static RAM
+footprint with `-Os`, `--gc-sections`, 2-slot low-memory `Renderer`, and `SONAR_WITH_UI=OFF`) and full-asset
+self-booting disc image (`build-dreamcast/preburst-dc.cdi`, 1.5 GB containing all 4,770 PSO assets in `/cd/preburst.pkg`)
+build end-to-end and boot in Flycast through KallistiOS, GLdc (PowerVR2 CLX2 640x480), AICA audio, Maple input,
+mounting the 1.33 GB LZ4-block `/cd/preburst.pkg`, `OSInit()`, and `DVDInit()` (indexing all 2,763 game files from disc).
 
-To run full gameplay on Dreamcast hardware or an emulator, the remaining item is a **Dreamcast-sized asset package**:
-`preburst.pkg` from the GameCube ISO is ~1.97 GB (larger than a 700 MB CD-R / 1.1 GB GD-ROM), so Dreamcast runtime
-requires either an SD/GDEmu-streamed package or a Dreamcast asset packer pass emitting PVR VQ textures and AICA ADPCM
-audio. *(Higher-RAM legacy/handheld consoles such as PS Vita with 512 MB RAM, Wii with 88 MB RAM, or New 3DS with
-256 MB RAM do not hit the 16 MB Dreamcast RAM wall.)*
+The remaining runtime milestone for full gameplay on a stock 16 MB Dreamcast is adapting GameCube PSO's hardcoded memory
+layout (`SystemBootInit.cpp` reserves 1.45 MB for unused GameCube XFB/FIFO buffers plus a `0x518000` / 5.09 MB fixed heap
+and `ARAlloc(0xc00000)` / 12 MB of GameCube ARAM — ~20–36 MB total vs Dreamcast's 16 MB physical RAM). *(Higher-RAM
+legacy/handheld consoles such as PS Vita with 512 MB RAM, Wii with 88 MB RAM, or New 3DS with 256 MB RAM do not hit the
+16 MB Dreamcast RAM wall.)*
 
 
 ## Taking the decompilation's new work

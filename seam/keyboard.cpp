@@ -211,6 +211,7 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
     if (record == nullptr || record->kind != SL_INPUT_DEVICE_KEYBOARD || record->event.type != SL_INPUT_EVENT_KEY)
         return 0;
 
+#if defined(SONAR_WITH_UI)
     // Never interfere with the sonarlib RmlUi overlay when it is open.
     if (sl_ui_is_initialized() && sl_ui_is_visible()) {
         if (record->event.value == 0) {
@@ -219,6 +220,7 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         }
         return 0;
     }
+#endif
 
     const uint16_t hid = record->event.code;
     const bool down = record->event.value != 0;

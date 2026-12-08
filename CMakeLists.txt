@@ -37,7 +37,7 @@ if(PREBURST_DREAMCAST)
     set(SONAR_GPU_PROFILE "legacy")
     set(SONAR_WITH_SDL3 OFF)
     set(SONAR_BUILD_SHADERS OFF)
-    set(SONAR_WITH_UI ON)
+    set(SONAR_WITH_UI OFF)
     set(SONAR_UI_COMPACT_FONTS ON)
     add_compile_options(-Os -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables)
 elseif(PREBURST_LEGACY_GL1)
@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG c80fe09eed01537c7781d7f4d0e327f412be3756
+    GIT_TAG ffb98208ef972451670eca511d9560eeee648d85
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -214,13 +214,20 @@ if(PREBURST_DREAMCAST)
     # reclaiming ~1.7 MB of Dreamcast's 16 MB main RAM alongside -Os and --gc-sections.
     target_compile_options(preburst_game PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
     target_link_options(preburst_port PRIVATE -Wl,--gc-sections)
+    set(PREBURST_DREAMCAST_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/build-dreamcast-import/preburst.pkg" CACHE FILEPATH
+        "Path to the 32-bit Dreamcast preburst.pkg bundled at /cd/preburst.pkg in preburst-dc.cdi")
     find_program(PREBURST_MKDCDISC mkdcdisc)
     if(PREBURST_MKDCDISC)
         add_custom_target(preburst-dreamcast-cdi
-                          COMMAND "${PREBURST_MKDCDISC}" -N -e "$<TARGET_FILE:preburst_port>"
-                                  -o "${CMAKE_CURRENT_BINARY_DIR}/preburst-dc.cdi" -n "PREBURST"
+                          COMMAND "${CMAKE_COMMAND}"
+                                  "-DMKDCDISC=${PREBURST_MKDCDISC}"
+                                  "-DELF=$<TARGET_FILE:preburst_port>"
+                                  "-DPACKAGE=${PREBURST_DREAMCAST_PACKAGE}"
+                                  "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/preburst-dc.cdi"
+                                  "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/cdroot"
+                                  -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dreamcast-cdi.cmake"
                           DEPENDS preburst_port
-                          COMMENT "Building Dreamcast CDI image: preburst-dc.cdi"
+                          COMMENT "Building Dreamcast CDI image with assets: preburst-dc.cdi"
                           VERBATIM)
     else()
         add_custom_target(preburst-dreamcast-cdi
