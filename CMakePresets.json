@@ -17,14 +17,25 @@
     {"name": "pgo", "inherits": "default", "displayName": "pre:burst, profile-guided",
      "binaryDir": "${sourceDir}/build-pgo"},
     {"name": "pgo-clang", "inherits": "clang", "displayName": "pre:burst, built by Clang, profile-guided",
-     "binaryDir": "${sourceDir}/build-pgo-clang"}
+     "binaryDir": "${sourceDir}/build-pgo-clang"},
+    {"name": "legacy-gl1", "inherits": "default",
+     "displayName": "pre:burst, legacy fixed-function GL1 profile (zero shaders, compact RmlUi)",
+     "binaryDir": "${sourceDir}/build-legacy-gl1",
+     "cacheVariables": {"PREBURST_LEGACY_GL1": "ON", "PREBURST_RAYS": "OFF"}},
+    {"name": "dreamcast-kos", "generator": "Ninja",
+     "displayName": "pre:burst, Sega Dreamcast (KallistiOS + GLdc, experimental)",
+     "binaryDir": "${sourceDir}/build-dreamcast",
+     "toolchainFile": "${sourceDir}/cmake/dreamcast-kos.cmake",
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
   ],
   "buildPresets": [
     {"name": "default", "configurePreset": "default"},
     {"name": "clang", "configurePreset": "clang"},
     {"name": "asan", "configurePreset": "asan"},
     {"name": "pgo", "configurePreset": "pgo"},
-    {"name": "pgo-clang", "configurePreset": "pgo-clang"}
+    {"name": "pgo-clang", "configurePreset": "pgo-clang"},
+    {"name": "legacy-gl1", "configurePreset": "legacy-gl1", "targets": ["preburst_port"]},
+    {"name": "dreamcast-kos", "configurePreset": "dreamcast-kos", "targets": ["preburst_port"]}
   ],
   "testPresets": [
     {"name": "default", "configurePreset": "default", "output": {"outputOnFailure": true},

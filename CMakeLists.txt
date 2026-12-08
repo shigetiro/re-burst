@@ -19,11 +19,33 @@ find_package(Python3 3.11 COMPONENTS Interpreter REQUIRED)
 set(SONARLIB_DIR "" CACHE PATH "A sonarlib checkout to build against instead of the pinned commit (empty: fetch it)")
 set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${SONARLIB_DIR}" CACHE PATH "" FORCE)
 
+option(PREBURST_DREAMCAST
+       "Build pre:burst targeting Sega Dreamcast (KallistiOS + GLdc fixed-function sink, zero shaders, compact RmlUi)"
+       OFF)
+option(PREBURST_LEGACY_GL1
+       "Build pre:burst against sonarlib's legacy fixed-function profile (zero shaders, compact RmlUi fonts)"
+       OFF)
+
 # Ray tracing: sonarlib's pinned SDL3 built from source with its ray query patches, so sonar.video.shadows = rays
 # traces on a GPU with ray queries. Off (./preburst build --no-rays, or -DPREBURST_RAYS=OFF), an installed SDL 3.4 is
 # taken when there is one and rays draw as shadow maps. Set as plain variables, which sonarlib's options take over
 # their cache, so a tree configured before this option keeps no older choice.
 option(PREBURST_RAYS "Build sonarlib's SDL3 from source with its ray query patches (OFF: no ray tracing)" ON)
+if(PREBURST_DREAMCAST)
+    set(PREBURST_RAYS OFF)
+    set(SONAR_TARGET_CONSOLE "dreamcast")
+    set(SONAR_GPU_PROFILE "legacy")
+    set(SONAR_WITH_SDL3 OFF)
+    set(SONAR_BUILD_SHADERS OFF)
+    set(SONAR_WITH_UI ON)
+    set(SONAR_UI_COMPACT_FONTS ON)
+elseif(PREBURST_LEGACY_GL1)
+    set(PREBURST_RAYS OFF)
+    set(SONAR_GPU_PROFILE "legacy")
+    set(SONAR_BUILD_SHADERS OFF)
+    set(SONAR_WITH_UI ON)
+    set(SONAR_UI_COMPACT_FONTS ON)
+endif()
 set(SONAR_SDL3_RAYS ${PREBURST_RAYS})
 if(PREBURST_RAYS)
     set(SONAR_FETCH_SDL3 ON)
@@ -33,7 +55,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG b8fc356076b98e3d80c7a8b7d1c7d60ad5fd377c
+    GIT_TAG 1401086e06512ccd9b0b989a815f4a135356d8de
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -183,6 +205,26 @@ add_custom_target(preburst_version
                   BYPRODUCTS "${preburst_generated}/preburst_version.h" VERBATIM)
 add_dependencies(preburst_port preburst_version)
 target_include_directories(preburst_port PRIVATE "${preburst_generated}")
+
+# Optional Dreamcast self-boot CDI image target when building with PREBURST_DREAMCAST=ON and mkdcdisc installed.
+if(PREBURST_DREAMCAST)
+    find_program(PREBURST_MKDCDISC mkdcdisc)
+    if(PREBURST_MKDCDISC)
+        add_custom_target(preburst-dreamcast-cdi
+                          COMMAND "${PREBURST_MKDCDISC}" -e "$<TARGET_FILE:preburst_port>"
+                                  -o "${CMAKE_CURRENT_BINARY_DIR}/preburst-dc.cdi" -n "PREBURST"
+                          DEPENDS preburst_port
+                          COMMENT "Building Dreamcast CDI image: preburst-dc.cdi"
+                          VERBATIM)
+    else()
+        add_custom_target(preburst-dreamcast-cdi
+                          COMMAND "${CMAKE_COMMAND}" -E echo
+                                  "mkdcdisc not found on PATH; install mkdcdisc from KallistiOS utils to build preburst-dc.cdi"
+                          COMMAND "${CMAKE_COMMAND}" -E false
+                          DEPENDS preburst_port
+                          VERBATIM)
+    endif()
+endif()
 # The boot and the window's path run the package ./preburst import writes (README.md), and are skipped without it, when
 # their scripts say so. The boot: preburst_port --headless twice past the title, with tests/boot_input.txt's presses,
 # the same line both times. The window's path: preburst_port --virtual, with the user directories under the build tree,

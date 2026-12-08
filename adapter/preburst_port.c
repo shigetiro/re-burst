@@ -249,6 +249,11 @@
 #include <string.h>
 #include <time.h>
 
+#if defined(__DREAMCAST__)
+#include <kos.h>
+KOS_INIT_FLAGS(INIT_DEFAULT);
+#endif
+
 #if defined(__unix__) || defined(__APPLE__)
 #include <pthread.h>
 #include <signal.h>
@@ -307,7 +312,7 @@ static uint64_t measure_from;      // --measure-from: the tick the measured fram
 static uint32_t present_hz;        // --present-hz: the measured run's display rate; 0, each frame presented once
 static const char* pipeline_list;  // --pipeline-list: the measured run's pipeline list, a host file
 static uint64_t render_scale;      // --render-scale: the measured run's render scale; 0, 1x
-static sl_gpu_backend gpu_backend; // --backend: auto, sdlgpu or gl
+static sl_gpu_backend gpu_backend; // --backend: auto, sdlgpu, gl or gl1
 static int gpu_backend_given;
 static uint64_t measured;           // the frames handed to the measured run
 static uint64_t measured_first;     // the tick of the first
@@ -375,7 +380,7 @@ static int usage_error(void) {
           "                                    | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
           "                                   [--set <key>=<value>]... [--fps]]\n"
-          "                                [--backend auto|sdlgpu|gl]\n"
+          "                                [--backend auto|sdlgpu|gl|gl1]\n"
           "                                [--check-texels] [--check-models] [--models-report]\n"
           "                                [--state-hashes <file>] [--state-trace <file>]\n",
           stderr);
@@ -1631,6 +1636,8 @@ int main(int argc, char** argv) {
                 gpu_backend = SL_GPU_BACKEND_SDLGPU;
             else if (strcmp(name, "gl") == 0)
                 gpu_backend = SL_GPU_BACKEND_GL;
+            else if (strcmp(name, "gl1") == 0)
+                gpu_backend = SL_GPU_BACKEND_GL1;
             else
                 return usage_error();
             gpu_backend_given = 1;
@@ -1638,6 +1645,12 @@ int main(int argc, char** argv) {
             return usage_error();
         }
     }
+#if defined(__DREAMCAST__)
+    if (package == NULL)
+        package = "/cd/preburst.pkg";
+    if (!gpu_backend_given)
+        gpu_backend = SL_GPU_BACKEND_GL1;
+#endif
     if (package == NULL)
         return usage_error();
     if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || size_given || user_dir != NULL))
@@ -1761,6 +1774,16 @@ int main(int argc, char** argv) {
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
+#if defined(__DREAMCAST__)
+        // Dreamcast (16 MB RAM / 8 MB VRAM): keep frame/draw tables tight for the fixed-function sink.
+        desc.max_frame_mesh_bytes = 512u << 10;
+        desc.max_meshes = 1024;
+        desc.max_models = 1024;
+        desc.max_frame_meshes = 256;
+        desc.max_views = 16;
+        desc.max_draws = 2048;
+        desc.max_xforms = 2048;
+#else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
         // 4,500 ticks, and 12,000 on a random walk), with room for the floors that do not load yet and for four
@@ -1779,6 +1802,7 @@ int main(int argc, char** argv) {
         desc.max_views = 64;
         desc.max_draws = 16384;
         desc.max_xforms = 16384;
+#endif
         // 10 units a meter: core then gives a map's lamps 110 units of light and a glow that moves, a Foie or a
         // photon blast, 50, the radii pso-rewritten's lights use (SceneLights.hpp, defaultEmitterRadius and
         // defaultParticleLightRadius).
