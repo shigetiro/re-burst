@@ -7,6 +7,100 @@
 #include <stdint.h>
 #include <string.h>
 
+static void reverb_comb_stage(SoundReverbDelay *d, f32 fb, const f32 *in, f32 *out, int add) {
+    uint32_t w = (uint32_t)d->writeOffset >> 2;
+    uint32_t r = (uint32_t)d->readOffset >> 2;
+    const uint32_t len = (uint32_t)d->byteLength >> 2;
+    f32 *const s = d->samples;
+    f32 last = d->last;
+    uint32_t i = 0;
+    while (i < 160u) {
+        if (w < len && r < len) {
+            uint32_t chunk = 160u - i;
+            const uint32_t tw = len - w;
+            const uint32_t tr = len - r;
+            if (tw < chunk)
+                chunk = tw;
+            if (tr < chunk)
+                chunk = tr;
+            const uint32_t end = i + chunk;
+            if (add) {
+                for (; i < end; ++i, ++w, ++r) {
+                    s[w] = sl_fp_madds_f(fb, last, in[i]);
+                    last = s[r];
+                    out[i] = sl_fp_adds_f(out[i], last);
+                }
+            } else {
+                for (; i < end; ++i, ++w, ++r) {
+                    s[w] = sl_fp_madds_f(fb, last, in[i]);
+                    last = s[r];
+                    out[i] = last;
+                }
+            }
+            if (w == len)
+                w = 0;
+            if (r == len)
+                r = 0;
+        } else {
+            s[w] = sl_fp_madds_f(fb, last, in[i]);
+            if (++w == len)
+                w = 0;
+            last = s[r];
+            if (++r == len)
+                r = 0;
+            out[i] = add ? sl_fp_adds_f(out[i], last) : last;
+            ++i;
+        }
+    }
+    d->writeOffset = (s32)(w << 2);
+    d->readOffset = (s32)(r << 2);
+    d->last = last;
+}
+
+static void reverb_allpass_stage(SoundReverbDelay *d, f32 coloration, f32 *buf) {
+    uint32_t w = (uint32_t)d->writeOffset >> 2;
+    uint32_t r = (uint32_t)d->readOffset >> 2;
+    const uint32_t len = (uint32_t)d->byteLength >> 2;
+    f32 *const s = d->samples;
+    f32 last = d->last;
+    uint32_t i = 0;
+    while (i < 160u) {
+        if (w < len && r < len) {
+            uint32_t chunk = 160u - i;
+            const uint32_t tw = len - w;
+            const uint32_t tr = len - r;
+            if (tw < chunk)
+                chunk = tw;
+            if (tr < chunk)
+                chunk = tr;
+            const uint32_t end = i + chunk;
+            for (; i < end; ++i, ++w, ++r) {
+                const f32 ap = sl_fp_madds_f(coloration, last, buf[i]);
+                s[w] = ap;
+                buf[i] = sl_fp_nmsubs_f(coloration, ap, last);
+                last = s[r];
+            }
+            if (w == len)
+                w = 0;
+            if (r == len)
+                r = 0;
+        } else {
+            const f32 ap = sl_fp_madds_f(coloration, last, buf[i]);
+            s[w] = ap;
+            if (++w == len)
+                w = 0;
+            buf[i] = sl_fp_nmsubs_f(coloration, ap, last);
+            last = s[r];
+            if (++r == len)
+                r = 0;
+            ++i;
+        }
+    }
+    d->writeOffset = (s32)(w << 2);
+    d->readOffset = (s32)(r << 2);
+    d->last = last;
+}
+
 void HandleReverb(s32 *sptr, SoundReverb *rv, s32 k) {
     const f32 c0_3 = value0_3;
     const f32 c0_6 = value0_6;
@@ -22,42 +116,6 @@ void HandleReverb(s32 *sptr, SoundReverb *rv, s32 k) {
     const f32 fb2 = rv->feedback[k * 3 + 2];
     f32 lpLast = rv->lowPassLast[k];
 
-    uint32_t cw0 = (uint32_t)comb[0].writeOffset >> 2;
-    uint32_t cr0 = (uint32_t)comb[0].readOffset >> 2;
-    const uint32_t clen0 = (uint32_t)comb[0].byteLength >> 2;
-    f32 *const cs0 = comb[0].samples;
-    f32 cl0 = comb[0].last;
-
-    uint32_t cw1 = (uint32_t)comb[1].writeOffset >> 2;
-    uint32_t cr1 = (uint32_t)comb[1].readOffset >> 2;
-    const uint32_t clen1 = (uint32_t)comb[1].byteLength >> 2;
-    f32 *const cs1 = comb[1].samples;
-    f32 cl1 = comb[1].last;
-
-    uint32_t cw2 = (uint32_t)comb[2].writeOffset >> 2;
-    uint32_t cr2 = (uint32_t)comb[2].readOffset >> 2;
-    const uint32_t clen2 = (uint32_t)comb[2].byteLength >> 2;
-    f32 *const cs2 = comb[2].samples;
-    f32 cl2 = comb[2].last;
-
-    uint32_t aw0 = (uint32_t)allPass[0].writeOffset >> 2;
-    uint32_t ar0 = (uint32_t)allPass[0].readOffset >> 2;
-    const uint32_t alen0 = (uint32_t)allPass[0].byteLength >> 2;
-    f32 *const as0 = allPass[0].samples;
-    f32 al0 = allPass[0].last;
-
-    uint32_t aw1 = (uint32_t)allPass[1].writeOffset >> 2;
-    uint32_t ar1 = (uint32_t)allPass[1].readOffset >> 2;
-    const uint32_t alen1 = (uint32_t)allPass[1].byteLength >> 2;
-    f32 *const as1 = allPass[1].samples;
-    f32 al1 = allPass[1].last;
-
-    uint32_t aw2 = (uint32_t)allPass[2].writeOffset >> 2;
-    uint32_t ar2 = (uint32_t)allPass[2].readOffset >> 2;
-    const uint32_t alen2 = (uint32_t)allPass[2].byteLength >> 2;
-    f32 *const as2 = allPass[2].samples;
-    f32 al2 = allPass[2].last;
-
     const int32_t preDelayFrames = rv->preDelayFrames;
     f32 *const pdBase = rv->preDelay[k];
     f32 *const pdCur = rv->preDelayCurrent[k];
@@ -71,99 +129,64 @@ void HandleReverb(s32 *sptr, SoundReverb *rv, s32 k) {
         pdWord = (uint32_t)(uintptr_t)pdNext;
     }
 
-    for (int i = 0; i < 160; ++i) {
-        const f32 x = (f32)sptr[i];
-        f32 in = x;
-        if (preDelayFrames != 0) {
-            in = *pdCur;
-            *pdCur = x;
-            if (pdOverlap)
-                memcpy(pdBase + 110, &pdWord, sizeof pdWord);
+    f32 xBuf[160];
+    f32 inBuf[160];
+    f32 accBuf[160];
+
+    // Stage 0: convert samples and apply the original one-sample predelay behavior bit-for-bit.
+    if (preDelayFrames == 0) {
+        for (int i = 0; i < 160; ++i) {
+            const f32 x = (f32)sptr[i];
+            xBuf[i] = x;
+            inBuf[i] = x;
         }
+    } else if (!pdOverlap) {
+        f32 prev = *pdCur;
+        for (int i = 0; i < 160; ++i) {
+            const f32 x = (f32)sptr[i];
+            xBuf[i] = x;
+            inBuf[i] = prev;
+            prev = x;
+        }
+        *pdCur = prev;
+    } else {
+        for (int i = 0; i < 160; ++i) {
+            const f32 x = (f32)sptr[i];
+            xBuf[i] = x;
+            inBuf[i] = *pdCur;
+            *pdCur = x;
+            memcpy(pdBase + 110, &pdWord, sizeof pdWord);
+        }
+    }
 
-        const f32 c0 = sl_fp_madds_f(fb0, cl0, in);
-        const f32 c1 = sl_fp_madds_f(fb1, cl1, in);
-        cs0[cw0] = c0;
-        if (++cw0 == clen0)
-            cw0 = 0;
-        cs1[cw1] = c1;
-        if (++cw1 == clen1)
-            cw1 = 0;
-        cl0 = cs0[cr0];
-        if (++cr0 == clen0)
-            cr0 = 0;
-        cl1 = cs1[cr1];
-        if (++cr1 == clen1)
-            cr1 = 0;
-        f32 acc = sl_fp_adds_f(cl0, cl1);
+    // Stages 1-3: parallel comb filters (disjoint delay lines), preserving exact sl_fp_adds_f((c0 + c1) + c2) order.
+    reverb_comb_stage(&comb[0], fb0, inBuf, accBuf, 0);
+    reverb_comb_stage(&comb[1], fb1, inBuf, accBuf, 1);
+    reverb_comb_stage(&comb[2], fb2, inBuf, accBuf, 1);
 
-        const f32 c2 = sl_fp_madds_f(fb2, cl2, in);
-        cs2[cw2] = c2;
-        if (++cw2 == clen2)
-            cw2 = 0;
-        cl2 = cs2[cr2];
-        if (++cr2 == clen2)
-            cr2 = 0;
-        acc = sl_fp_adds_f(acc, cl2);
+    // Stages 4-5: first two series all-pass filters.
+    reverb_allpass_stage(&allPass[0], coloration, accBuf);
+    reverb_allpass_stage(&allPass[1], coloration, accBuf);
 
-        const f32 ap0 = sl_fp_madds_f(coloration, al0, acc);
-        as0[aw0] = ap0;
-        if (++aw0 == alen0)
-            aw0 = 0;
-        acc = sl_fp_nmsubs_f(coloration, ap0, al0);
-        al0 = as0[ar0];
-        if (++ar0 == alen0)
-            ar0 = 0;
+    // Stage 6: low-pass damping filter.
+    for (int i = 0; i < 160; ++i) {
+        const f32 scaled = sl_fp_muls_f(accBuf[i], c0_3);
+        lpLast = sl_fp_madds_f(damping, lpLast, scaled);
+        accBuf[i] = lpLast;
+    }
 
-        const f32 ap1 = sl_fp_madds_f(coloration, al1, acc);
-        as1[aw1] = ap1;
-        if (++aw1 == alen1)
-            aw1 = 0;
-        acc = sl_fp_nmsubs_f(coloration, ap1, al1);
-        al1 = as1[ar1];
-        if (++ar1 == alen1)
-            ar1 = 0;
+    // Stage 7: final all-pass filter.
+    reverb_allpass_stage(&allPass[2], coloration, accBuf);
 
-        acc = sl_fp_muls_f(acc, c0_3);
-        acc = sl_fp_madds_f(damping, lpLast, acc);
-        lpLast = acc;
-
-        const f32 ap2 = sl_fp_madds_f(coloration, al2, acc);
-        as2[aw2] = ap2;
-        if (++aw2 == alen2)
-            aw2 = 0;
-        acc = sl_fp_nmsubs_f(coloration, ap2, al2);
-        al2 = as2[ar2];
-        if (++ar2 == alen2)
-            ar2 = 0;
-
-        const f32 dryPart = sl_fp_muls_f(dry, x);
-        const f32 out = sl_fp_madds_f(wet, acc, dryPart);
+    // Stage 8: wet/dry mix and float-to-i32 truncation.
+    for (int i = 0; i < 160; ++i) {
+        const f32 dryPart = sl_fp_muls_f(dry, xBuf[i]);
+        const f32 out = sl_fp_madds_f(wet, accBuf[i], dryPart);
         sptr[i] = sl_fp_fctiwz_i32((double)out);
     }
 
     if (pdWriteBug)
         memcpy(pdBase + 110, &pdWord, sizeof pdWord);
-
-    comb[0].writeOffset = (s32)(cw0 << 2);
-    comb[0].readOffset = (s32)(cr0 << 2);
-    comb[0].last = cl0;
-    comb[1].writeOffset = (s32)(cw1 << 2);
-    comb[1].readOffset = (s32)(cr1 << 2);
-    comb[1].last = cl1;
-    comb[2].writeOffset = (s32)(cw2 << 2);
-    comb[2].readOffset = (s32)(cr2 << 2);
-    comb[2].last = cl2;
-
-    allPass[0].writeOffset = (s32)(aw0 << 2);
-    allPass[0].readOffset = (s32)(ar0 << 2);
-    allPass[0].last = al0;
-    allPass[1].writeOffset = (s32)(aw1 << 2);
-    allPass[1].readOffset = (s32)(ar1 << 2);
-    allPass[1].last = al1;
-    allPass[2].writeOffset = (s32)(aw2 << 2);
-    allPass[2].readOffset = (s32)(ar2 << 2);
-    allPass[2].last = al2;
 
     rv->lowPassLast[k] = lpLast;
 }
