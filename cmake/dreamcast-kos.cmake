@@ -3,19 +3,23 @@
 #
 # Usage:
 #   source /opt/toolchains/dc/kos/environ.sh
-#   SONARLIB_DIR=/path/to/sonarlib cmake --preset dreamcast-kos
+#   cmake --preset dreamcast-kos -DSONARLIB_DIR=/path/to/sonarlib
 #   cmake --build --preset dreamcast-kos --target preburst_port
 
-if(DEFINED ENV{KOS_BASE} AND EXISTS "$ENV{KOS_BASE}/utils/cmake/kallistios.cmake")
-    include("$ENV{KOS_BASE}/utils/cmake/kallistios.cmake")
-elseif(EXISTS "/opt/toolchains/dc/kos/utils/cmake/kallistios.cmake")
+if(DEFINED ENV{KOS_CMAKE_TOOLCHAIN} AND EXISTS "$ENV{KOS_CMAKE_TOOLCHAIN}")
+    include("$ENV{KOS_CMAKE_TOOLCHAIN}")
+elseif(DEFINED ENV{KOS_BASE} AND EXISTS "$ENV{KOS_BASE}/utils/cmake/dreamcast.toolchain.cmake")
+    include("$ENV{KOS_BASE}/utils/cmake/dreamcast.toolchain.cmake")
+elseif(EXISTS "/opt/toolchains/dc/kos/utils/cmake/dreamcast.toolchain.cmake")
     set(ENV{KOS_BASE} "/opt/toolchains/dc/kos")
-    include("/opt/toolchains/dc/kos/utils/cmake/kallistios.cmake")
+    include("/opt/toolchains/dc/kos/utils/cmake/dreamcast.toolchain.cmake")
+elseif(DEFINED ENV{KOS_BASE} AND EXISTS "$ENV{KOS_BASE}/utils/cmake/kallistios.cmake")
+    include("$ENV{KOS_BASE}/utils/cmake/kallistios.cmake")
 else()
     message(FATAL_ERROR
         "pre:burst dreamcast-kos toolchain: KallistiOS not found.\n"
-        "Install KallistiOS + kos-ports (GLdc, freetype) and source environ.sh so KOS_BASE is set,\n"
-        "or install to /opt/toolchains/dc/kos.")
+        "Run inside docker.io/kallistios/dc-kos-toolchain:latest, or install KallistiOS + kos-ports\n"
+        "(GLdc, freetype) and source environ.sh so KOS_BASE / KOS_CMAKE_TOOLCHAIN are set.")
 endif()
 
 set(PREBURST_DREAMCAST ON CACHE BOOL "" FORCE)

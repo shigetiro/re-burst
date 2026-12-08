@@ -146,18 +146,20 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
   ```
   Or build the shader-less legacy profile (`SONAR_GPU_PROFILE=legacy`, `SONAR_UI_COMPACT_FONTS=ON`):
   ```sh
-  SONARLIB_DIR=../sonarlib cmake --preset legacy-gl1
+  cmake --preset legacy-gl1 -DSONARLIB_DIR=../sonarlib
   cmake --build --preset legacy-gl1
   ```
 - **Optional Dreamcast (KallistiOS) CMake target (experimental):**
-  Once KallistiOS, kos-ports (`GLdc`, `freetype`), and `mkdcdisc` are installed and `KOS_BASE` is sourced:
+  Using a local KallistiOS install (with `GLdc`, `freetype`, `mkdcdisc`, and `python3-clang` for `sl_port.py`):
   ```sh
   source /opt/toolchains/dc/kos/environ.sh
-  SONARLIB_DIR=../sonarlib cmake --preset dreamcast-kos
+  cmake --preset dreamcast-kos -DSONARLIB_DIR=../sonarlib
   cmake --build --preset dreamcast-kos --target preburst_port
   # Optional self-boot CDI image (requires mkdcdisc):
   cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi
   ```
+  Or run ephemerally with `podman` / `docker` (zero host SDK install) using `docker.io/kallistios/dc-kos-toolchain:latest`
+  (with `python3-clang` + `libclang` installed for `sl_port.py`'s decomp rewrite passes).
 
 ### Dreamcast Hardware Readiness (What Is Still Needed for a Bootable `psov3` Image)
 

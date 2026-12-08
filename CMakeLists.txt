@@ -55,7 +55,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 1401086e06512ccd9b0b989a815f4a135356d8de
+    GIT_TAG c40b9909a6392edc7d39d3cc291bb1856bfac8b0
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -211,7 +211,7 @@ if(PREBURST_DREAMCAST)
     find_program(PREBURST_MKDCDISC mkdcdisc)
     if(PREBURST_MKDCDISC)
         add_custom_target(preburst-dreamcast-cdi
-                          COMMAND "${PREBURST_MKDCDISC}" -e "$<TARGET_FILE:preburst_port>"
+                          COMMAND "${PREBURST_MKDCDISC}" -N -e "$<TARGET_FILE:preburst_port>"
                                   -o "${CMAKE_CURRENT_BINARY_DIR}/preburst-dc.cdi" -n "PREBURST"
                           DEPENDS preburst_port
                           COMMENT "Building Dreamcast CDI image: preburst-dc.cdi"
