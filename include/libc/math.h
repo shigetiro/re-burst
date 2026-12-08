@@ -7,8 +7,8 @@
 //   them in each unit; in C the SDK's float sqrt replaces the host compiler's built-in double one without a warning;
 // - __fpclassifyf and __fpclassifyd return int, as MSL defines them, where long is wider on the host;
 // - #pragma cplusplus, which the host's compilers do not know, is gone.
-#ifndef _MATH_H_
-#define _MATH_H_
+#ifndef PREBURST_LIBC_MATH_H
+#define PREBURST_LIBC_MATH_H
 
 #undef NAN
 #undef HUGE_VALF

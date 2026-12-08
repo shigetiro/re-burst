@@ -250,7 +250,10 @@
 #include <time.h>
 
 #if defined(__DREAMCAST__)
+#pragma push_macro("sqrtf")
+#undef sqrtf
 #include <kos.h>
+#pragma pop_macro("sqrtf")
 KOS_INIT_FLAGS(INIT_DEFAULT);
 #endif
 
@@ -276,9 +279,15 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 // wrote.
 #define PREBURST_IMPORTER_ID "preburst"
 #define PREBURST_IMPORTER_VERSION 2u
-// The console's main memory for the game: the SDK kit's largest, as the game's structures take more room at the
-// host's sizes than at the console's.
+// The console's main memory for the game: the SDK kit's largest on desktop, as the game's structures take more room
+// at 64-bit host sizes than at the console's; budgeted for Dreamcast's 16 MB total main RAM.
+#if defined(__DREAMCAST__)
+#define PREBURST_MAIN_MEMORY (4u * 1024u * 1024u)
+#define PREBURST_ARAM_MEMORY (512u * 1024u)
+#else
 #define PREBURST_MAIN_MEMORY (64u * 1024u * 1024u)
+#define PREBURST_ARAM_MEMORY 0u
+#endif
 // The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
 // console's 32,029 Hz, 5 ms. The voices: the most the kit sorts, as its own audio start asks for, past the 255 that
 // sndInit's 8-bit count allows; the game asks for 48.
@@ -1775,14 +1784,17 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Dreamcast (16 MB RAM / 8 MB VRAM): keep frame/draw tables tight for the fixed-function sink.
-        desc.max_frame_mesh_bytes = 512u << 10;
-        desc.max_meshes = 1024;
-        desc.max_models = 1024;
-        desc.max_frame_meshes = 256;
+        // Dreamcast (16 MB RAM / 8 MB VRAM): keep frame/draw tables tight for the 2-slot fixed-function sink.
+        desc.max_frame_mesh_bytes = 256u << 10;
+        desc.max_meshes = 512;
+        desc.max_models = 512;
+        desc.max_materials = 512;
+        desc.max_textures = 512;
+        desc.max_frame_meshes = 128;
         desc.max_views = 16;
-        desc.max_draws = 2048;
-        desc.max_xforms = 2048;
+        desc.max_draws = 1024;
+        desc.max_xforms = 1024;
+        desc.max_morph_weights = 512;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -1975,6 +1987,7 @@ int main(int argc, char** argv) {
         sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
         sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
         sdk.main_memory_size = PREBURST_MAIN_MEMORY;
+        sdk.aram_size = PREBURST_ARAM_MEMORY;
         sdk.disc = "game:";
         sdk.card_store = card_store;
         result = sl_dolphin_sdk_init(&sdk);

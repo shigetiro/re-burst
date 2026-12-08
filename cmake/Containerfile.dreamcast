@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Portable Sega Dreamcast (KallistiOS + GLdc) build container for pre:burst.
+# Extends the official multi-arch KallistiOS toolchain image with libclang and
+# Python's clang.cindex bindings needed by sonarlib's sl_port.py rewrite passes.
+#
+# Build once:
+#   podman build -f cmake/Containerfile.dreamcast -t preburst-dc-toolchain .
+#
+# Build pre:burst ELF + self-boot CDI (from the parent dir holding sonarlib + pso-sonarlib):
+#   podman run --rm --userns=keep-id -v "$PWD:/ws" -w /ws/pso-sonarlib preburst-dc-toolchain bash -c \
+#     "cmake --preset dreamcast-kos -DSONARLIB_DIR=/ws/sonarlib && \
+#      cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
+FROM docker.io/kallistios/dc-kos-toolchain:latest
+
+RUN apk add --no-cache clang19 clang19-libclang py3-clang19 && \
+    ln -sf /usr/lib/llvm19/lib/libclang.so /usr/lib/libclang.so

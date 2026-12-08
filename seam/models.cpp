@@ -72,7 +72,11 @@ namespace {
 using namespace preburst_import;
 
 // The entries' bytes kept read while nothing binds their models.
+#if defined(__DREAMCAST__)
+constexpr uint64_t idle_budget = 256u << 10;
+#else
 constexpr uint64_t idle_budget = 16u << 20;
+#endif
 // The distinct missed files and unbound models the report lists; the counts go on past them.
 constexpr size_t misses_kept = 4096, unbound_kept = 4096;
 // The roots of the host's memory tried for a compile (preburst_models_compile_host) whose logs are kept; tries past

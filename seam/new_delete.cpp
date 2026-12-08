@@ -18,13 +18,21 @@ void operator delete(void* block, const std::nothrow_t&) noexcept { ::operator d
 void operator delete[](void* block, const std::nothrow_t&) noexcept { ::operator delete[](block); }
 
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+#if defined(__cpp_exceptions)
     try {
         return ::operator new(size);
     } catch (const std::bad_alloc&) { return nullptr; }
+#else
+    return ::operator new(size);
+#endif
 }
 
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
+#if defined(__cpp_exceptions)
     try {
         return ::operator new[](size);
     } catch (const std::bad_alloc&) { return nullptr; }
+#else
+    return ::operator new[](size);
+#endif
 }

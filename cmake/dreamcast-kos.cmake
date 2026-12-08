@@ -35,3 +35,8 @@ set(SONAR_WITH_UI ON CACHE BOOL "" FORCE)
 set(SONAR_UI_COMPACT_FONTS ON CACHE BOOL "" FORCE)
 set(SONAR_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(SONAR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+# Optimize Dreamcast SH-4 builds for 16 MB RAM: -Os + section GC + no unwind tables.
+string(APPEND CMAKE_C_FLAGS_INIT " -Os -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables")
+string(APPEND CMAKE_CXX_FLAGS_INIT " -Os -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables")
+string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " -Wl,--gc-sections")

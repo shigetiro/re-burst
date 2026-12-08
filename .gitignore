@@ -4,6 +4,8 @@ build-clang/
 build-asan/
 build-pgo/
 build-pgo-clang/
+build-legacy-gl1/
+build-dreamcast/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json

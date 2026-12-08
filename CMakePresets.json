@@ -26,7 +26,7 @@
      "displayName": "pre:burst, Sega Dreamcast (KallistiOS + GLdc, experimental)",
      "binaryDir": "${sourceDir}/build-dreamcast",
      "toolchainFile": "${sourceDir}/cmake/dreamcast-kos.cmake",
-     "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
+     "cacheVariables": {"CMAKE_BUILD_TYPE": "MinSizeRel"}}
   ],
   "buildPresets": [
     {"name": "default", "configurePreset": "default"},

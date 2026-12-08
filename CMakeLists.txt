@@ -39,6 +39,7 @@ if(PREBURST_DREAMCAST)
     set(SONAR_BUILD_SHADERS OFF)
     set(SONAR_WITH_UI ON)
     set(SONAR_UI_COMPACT_FONTS ON)
+    add_compile_options(-Os -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables)
 elseif(PREBURST_LEGACY_GL1)
     set(PREBURST_RAYS OFF)
     set(SONAR_GPU_PROFILE "legacy")
@@ -55,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG c40b9909a6392edc7d39d3cc291bb1856bfac8b0
+    GIT_TAG c80fe09eed01537c7781d7f4d0e327f412be3756
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -146,7 +147,8 @@ add_library(preburst_boot OBJECT seam/frame.c seam/video.c seam/screen.c seam/vi
             seam/chunk.cpp
             seam/lights.c seam/strip.cpp seam/objects.cpp seam/pool_marks.c seam/distance.cpp)
 target_link_libraries(preburst_boot PRIVATE sonar::core sonar::kit_dolphin_os sonar::kit_dolphin_sdk sonar::kit_musyx
-                      sonar::kit_ninja sonar::fmt_gx preburst_model_store ${CMAKE_DL_LIBS})
+                      sonar::kit_ninja sonar::fmt_gx preburst_model_store
+                      $<$<NOT:$<BOOL:${PREBURST_DREAMCAST}>>:${CMAKE_DL_LIBS}>)
 
 # The game's units, with CodeWarrior's spellings and the exact-sim flags from sonar::legacy.
 set(PREBURST_GAME_UNITS ${PREBURST_PORT_UNITS})
@@ -208,6 +210,10 @@ target_include_directories(preburst_port PRIVATE "${preburst_generated}")
 
 # Optional Dreamcast self-boot CDI image target when building with PREBURST_DREAMCAST=ON and mkdcdisc installed.
 if(PREBURST_DREAMCAST)
+    # Strip C++ exception unwind tables from the 1,577 decomp units (keeps RTTI for dynamic_cast in seams),
+    # reclaiming ~1.7 MB of Dreamcast's 16 MB main RAM alongside -Os and --gc-sections.
+    target_compile_options(preburst_game PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    target_link_options(preburst_port PRIVATE -Wl,--gc-sections)
     find_program(PREBURST_MKDCDISC mkdcdisc)
     if(PREBURST_MKDCDISC)
         add_custom_target(preburst-dreamcast-cdi
@@ -225,6 +231,9 @@ if(PREBURST_DREAMCAST)
                           VERBATIM)
     endif()
 endif()
+
+# Desktop/host test suite and disc importer tools are skipped when cross-compiling for Dreamcast.
+if(NOT PREBURST_DREAMCAST)
 # The boot and the window's path run the package ./preburst import writes (README.md), and are skipped without it, when
 # their scripts say so. The boot: preburst_port --headless twice past the title, with tests/boot_input.txt's presses,
 # the same line both times. The window's path: preburst_port --virtual, with the user directories under the build tree,
@@ -1171,3 +1180,4 @@ add_test(NAME preburst_import_help COMMAND preburst-import --help)
 set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
 sonar_add_schema_check(preburst_import_schema importer/preburst.schema TARGET preburst_import_test)
+endif()

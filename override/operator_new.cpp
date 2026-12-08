@@ -12,7 +12,11 @@ void *operator new(size_t size) {
     if (preburst_heap_is_host(global_allocator)) {
         void *block = std::malloc(size != 0 ? size : 1);
         if (block == NULL) {
+#if defined(__cpp_exceptions)
             throw std::bad_alloc();
+#else
+            return NULL;
+#endif
         }
         return block;
     }

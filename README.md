@@ -158,26 +158,26 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
   # Optional self-boot CDI image (requires mkdcdisc):
   cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi
   ```
-  Or run ephemerally with `podman` / `docker` (zero host SDK install) using `docker.io/kallistios/dc-kos-toolchain:latest`
-  (with `python3-clang` + `libclang` installed for `sl_port.py`'s decomp rewrite passes).
+  Or build with zero host SDK install using [cmake/Containerfile.dreamcast](cmake/Containerfile.dreamcast) (extends
+  `docker.io/kallistios/dc-kos-toolchain:latest` with `clang19` + `py3-clang19` for `sl_port.py`):
+  ```sh
+  podman build -f cmake/Containerfile.dreamcast -t preburst-dc-toolchain cmake
+  podman run --rm --userns=keep-id -v "$PWD/..:/ws" -w /ws/pso-sonarlib preburst-dc-toolchain bash -c \
+    "cmake --preset dreamcast-kos -DSONARLIB_DIR=/ws/sonarlib && \
+     cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
+  ```
 
-### Dreamcast Hardware Readiness (What Is Still Needed for a Bootable `psov3` Image)
+### Dreamcast Hardware Readiness
 
-While the graphics sink (`FixedSink` / `Gl1Driver`), RmlUi overlay (`FixedUiRenderer` + compact fonts), KOS platform
-shim (Maple pads, Puru Puru rumble, Maple keyboard, AICA `snd_stream`), and CMake toolchain are in place, **building a
-playable `psov3` (Episode I & II Plus) Dreamcast image still requires**:
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, ~9.5 MB static RAM
+footprint with `-Os`, `--gc-sections`, and 2-slot low-memory `Renderer`) and self-booting disc image
+(`build-dreamcast/preburst-dc.cdi`) build end-to-end via KallistiOS + GLdc + RmlUi + FreeType + Maple + AICA.
 
-1. **KallistiOS SDK + kos-ports** (`sh-elf-gcc`, `libkallisti`, `GLdc`, `freetype`, and `mkdcdisc`) installed locally
-   or in a Dreamcast SDK container.
-2. **16 MB Dreamcast RAM budgeting for GameCube `psov3`**: the GameCube game assumes 24 MB MEM1 + 16 MB ARAM (40 MB
-   total) and `sonarlib` currently keeps 5 frame slots in `Renderer`. Booting `psov3` inside Dreamcast's 16 MB main
-   RAM requires a 2-slot low-memory `Renderer` mode, reducing `kits/dolphin_sdk`'s MEM1 arena + replacing its 16 MB
-   host ARAM buffer with direct 2 MB AICA ADPCM streaming, and lowering `seam/models.cpp` idle cache budgets.
-3. **Dreamcast-sized asset package**: `preburst.pkg` from the GameCube ISO is ~1.97 GB (larger than a 700 MB CD-R /
-   1.1 GB GD-ROM), so Dreamcast builds need either an SD/GDEmu-streamed package or a Dreamcast asset packer pass
-   emitting PVR VQ textures and ADPCM audio.
-   *(Note: higher-RAM legacy/handheld consoles such as PS Vita with 512 MB RAM, Wii with 88 MB RAM, or New 3DS with
-   256 MB RAM do not hit the 16 MB Dreamcast RAM wall.)*
+To run full gameplay on Dreamcast hardware or an emulator, the remaining item is a **Dreamcast-sized asset package**:
+`preburst.pkg` from the GameCube ISO is ~1.97 GB (larger than a 700 MB CD-R / 1.1 GB GD-ROM), so Dreamcast runtime
+requires either an SD/GDEmu-streamed package or a Dreamcast asset packer pass emitting PVR VQ textures and AICA ADPCM
+audio. *(Higher-RAM legacy/handheld consoles such as PS Vita with 512 MB RAM, Wii with 88 MB RAM, or New 3DS with
+256 MB RAM do not hit the 16 MB Dreamcast RAM wall.)*
 
 
 ## Taking the decompilation's new work

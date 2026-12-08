@@ -836,8 +836,8 @@ void give_tev(const GinjaSegment& seg, sl_ninja_ginja_desc& desc) {
         return;
     const GinjaTev& t = ginja_tevs[seg.tev];
     if (t.extra != 0 && (desc.flags & SL_NINJA_DRAW_EXTRA_STAGES) != 0) {
-        desc.extra_stage_count = static_cast<uint8_t>(std::min(seg.state.post_stages, 15));
-        desc.extra_texgen_count = static_cast<uint8_t>(std::min(seg.state.post_texgens, 8));
+        desc.extra_stage_count = static_cast<uint8_t>(std::min<int32_t>(seg.state.post_stages, 15));
+        desc.extra_texgen_count = static_cast<uint8_t>(std::min<int32_t>(seg.state.post_texgens, 8));
         desc.stages = t.stages;
         desc.stage_count = t.stage_count;
         desc.texgens = t.texgen_count != 0 ? t.texgens : nullptr;

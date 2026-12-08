@@ -34,7 +34,7 @@
 #include <mutex>
 #include <random>
 
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__DREAMCAST__)
 #include <sys/stat.h>
 #endif
 
@@ -635,7 +635,7 @@ void make_license(preburst_license* license) {
 
 // Makes a host folder of the data folder owner-only (0700) on POSIX hosts.
 void restrict_folder(const char* relative) {
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__DREAMCAST__)
     char root[1024];
     size_t length = 0;
     if (sl_fs_user_dir(SL_USER_DIR_DATA, root, sizeof root, &length) != SL_OK)
@@ -680,7 +680,7 @@ bool write_license(const Entry& entry, const preburst_license& license) {
         SL_WARN(module, "%s cannot be written: %s", path, sl_result_string(result));
         return false;
     }
-#if !defined(_WIN32)
+#if !defined(_WIN32) && !defined(__DREAMCAST__)
     char root[1024];
     size_t root_length = 0;
     if (sl_fs_user_dir(SL_USER_DIR_DATA, root, sizeof root, &root_length) == SL_OK) {
