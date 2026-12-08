@@ -409,6 +409,10 @@ void preburst_draw_tlut(uint32_t name, int32_t format, uint32_t count, const voi
 // The game wrote or freed size bytes at texels: a texture made from any of them is made again when next drawn. Each
 // override of a function that writes or frees texels the game has drawn with calls it.
 void preburst_draw_texels_changed(const void* texels, uint32_t size);
+// The game updated a dynamic texture's texels in place (such as a menu font glyph page or indirect warp buffer): kept
+// in a persistent SL_TEXTURE_DYNAMIC texture and uploaded at most once per frame before submit, avoiding per-write GPU
+// texture creation and broken 2D draw batches.
+void preburst_draw_texels_dynamic(const void* texels, uint32_t size);
 // The game loaded a texture's texels: a GX format, its size, and whether the levels after the first follow it, down to
 // 1 x 1. Its texture is made now, under the load, as its draws will make it, and kept until the texels change
 // (preburst_draw_texels_changed), so that no draw decodes it. A CI texture, whose palette is the one bound at its draw,

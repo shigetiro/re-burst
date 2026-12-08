@@ -579,15 +579,15 @@ int nearness(const void* member, const float view[3], float radius, bool bounded
     // Elevated casters (overhead ships, bridges, hanging props) sit many radii above the camera; extend their downward
     // shadow sweep along the light direction far enough to reach below the camera plane so their shadows do not cut out
     // when the object flies above the top of the frustum — for both bounded scene models and unbounded TObjBase actors.
-    if (shading && bounded && swept[1] < -1e-4f && view[1] > r) {
+    if (shading && bounded && swept[1] < -1e-4f && view[1] > 0.0f) {
         const float drop = (view[1] + 2.0f * r) / (-swept[1]);
-        to = std::max(1.0f, std::min(16.0f, drop));
+        to = std::max(1.0f, std::min(24.0f, drop));
     }
     float elev_from = 0.0f;
     float elev_to = -1.0f;
-    if (shading && !bounded && elev_swept[1] < -1e-4f && view[1] > r) {
+    if (shading && !bounded && elev_swept[1] < -1e-4f && view[1] > 0.0f) {
         const float drop = (view[1] + 2.0f * r) / (-elev_swept[1]);
-        elev_to = std::max(1.0f, std::min(16.0f, drop));
+        elev_to = std::max(1.0f, std::min(24.0f, drop));
     }
     // Overhead reflectors (ships, ceiling lights, signs, arches, canopies) above the frustum reflect downward onto
     // visible geometry even when shadows are off or point another way: sweep vertically downward across 2x height

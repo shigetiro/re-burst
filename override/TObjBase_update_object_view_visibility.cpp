@@ -55,8 +55,11 @@ s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
         return 1;
     }
     if (probe.point.z < -far_depth && !preburst_distance_within(this, -probe.point.z, far_depth, 0)) {
-        visibility = 0;
-        return 0;
+        if (!near_actor()) {
+            visibility = 0;
+            return 0;
+        }
+        preburst_distance_differs();
     }
     if (probe.point.x < 0.0f) {
         probe.point.x = __fmadds(camera_right.x, radius, position.x);

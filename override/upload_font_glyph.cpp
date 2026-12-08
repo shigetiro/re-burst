@@ -27,7 +27,7 @@ void upload_font_glyph(u16 c, MenuGlyphEntry *g) {
             src++;
         }
     }
-    preburst_draw_texels_changed(tex, 0x8000);
+    preburst_draw_texels_dynamic(tex, 0x8000);
     DCStoreRange(tex, 0x8000);
     menu_font_upload_flags |= 1;
 }

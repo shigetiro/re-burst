@@ -7,5 +7,5 @@
 void TEffIndirectCtrl::copy_and_flush_texture(u8 *source) {
     memcpy(pixels, source, 0x1000);
     DCFlushRange(pixels, 0x1000);
-    preburst_draw_texels_changed(pixels, 0x1000);
+    preburst_draw_texels_dynamic(pixels, 0x1000);
 }
