@@ -302,11 +302,13 @@ static const char* goldens_dir;  // and its directory
 static int display_given;        // --display: the goldens' display
 static uint32_t display_width;   // and its size in pixels
 static uint32_t display_height;
-static int measure;                 // --measure
-static uint64_t measure_from;       // --measure-from: the tick the measured frames begin at; 0, the first
-static uint32_t present_hz;         // --present-hz: the measured run's display rate; 0, each frame presented once
-static const char* pipeline_list;   // --pipeline-list: the measured run's pipeline list, a host file
-static uint64_t render_scale;       // --render-scale: the measured run's render scale; 0, 1x
+static int measure;                // --measure
+static uint64_t measure_from;      // --measure-from: the tick the measured frames begin at; 0, the first
+static uint32_t present_hz;        // --present-hz: the measured run's display rate; 0, each frame presented once
+static const char* pipeline_list;  // --pipeline-list: the measured run's pipeline list, a host file
+static uint64_t render_scale;      // --render-scale: the measured run's render scale; 0, 1x
+static sl_gpu_backend gpu_backend; // --backend: auto, sdlgpu or gl
+static int gpu_backend_given;
 static uint64_t measured;           // the frames handed to the measured run
 static uint64_t measured_first;     // the tick of the first
 static uint64_t measured_last;      // and of the latest
@@ -373,6 +375,7 @@ static int usage_error(void) {
           "                                    | --replay <recording>] [--ticks <n>]\n"
           "                                   [--virtual] [--size <width>x<height>] [--user-dir <dir>]\n"
           "                                   [--set <key>=<value>]... [--fps]]\n"
+          "                                [--backend auto|sdlgpu|gl]\n"
           "                                [--check-texels] [--check-models] [--models-report]\n"
           "                                [--state-hashes <file>] [--state-trace <file>]\n",
           stderr);
@@ -1620,6 +1623,17 @@ int main(int argc, char** argv) {
             record_path = argv[++i];
         } else if (strcmp(argv[i], "--replay") == 0 && i + 1 < argc && replay_path == NULL) {
             replay_path = argv[++i];
+        } else if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc && !gpu_backend_given) {
+            const char* name = argv[++i];
+            if (strcmp(name, "auto") == 0)
+                gpu_backend = SL_GPU_BACKEND_AUTO;
+            else if (strcmp(name, "sdlgpu") == 0)
+                gpu_backend = SL_GPU_BACKEND_SDLGPU;
+            else if (strcmp(name, "gl") == 0)
+                gpu_backend = SL_GPU_BACKEND_GL;
+            else
+                return usage_error();
+            gpu_backend_given = 1;
         } else {
             return usage_error();
         }
@@ -1743,6 +1757,7 @@ int main(int argc, char** argv) {
         // core's default, 1 MiB, refuses them.
         sl_render_desc desc = {SL_SIZE(sl_render_desc)};
         desc.sink = headless && goldens == NULL && !measure ? SL_RENDER_SINK_NULL : SL_RENDER_SINK_GPU;
+        desc.backend = gpu_backend;
         desc.flags = headless ? SL_RENDER_HASH_FRAMES : 0u;
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x

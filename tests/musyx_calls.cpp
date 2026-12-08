@@ -141,8 +141,8 @@ int main() {
             adpcm_buf[i * 8 + j] = 0x11;
     }
     SND_ADPCMSTREAM_INFO adpcm_info{};
-    const u32 adpcm_stream = sndStreamAllocEx(255, adpcm_buf, kAdpcmSamples, 32000, 127, 64, 0, 0, 0, 0, 0x10001,
-                                              on_update, 0, &adpcm_info);
+    const u32 adpcm_stream =
+        sndStreamAllocEx(255, adpcm_buf, kAdpcmSamples, 32000, 127, 64, 0, 0, 0, 0, 0x10001, on_update, 0, &adpcm_info);
     CHECK(adpcm_stream != 0xFFFFFFFFu);
     CHECK(sndStreamActivate(adpcm_stream) == 1);
     sndStreamARAMUpdate(adpcm_stream, 0, kAdpcmSamples, 0, 0);
