@@ -149,14 +149,14 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
   cmake --preset legacy-gl1 -DSONARLIB_DIR=../sonarlib
   cmake --build --preset legacy-gl1
   ```
-- **Optional Dreamcast (KallistiOS) CMake target & full-asset CDI (experimental):**
-  1. Build the native 32-bit host importer & `sl-package` (`dreamcast-import` preset; matches SH-4's 32-bit little-endian ABI) and pack all 4,770 PSO assets losslessly into a seekable LZ4-block format v2 package (~1.33 GB vs ~1.96 GB raw):
+- **Optional Dreamcast (KallistiOS) CMake target & CDI (requires 32 MB RAM mod / Flycast `Dreamcast.RamMod32MB = yes`):**
+  1. Build the native 32-bit host importer & `sl-package` (`dreamcast-import` preset; matches SH-4's 32-bit little-endian ABI) and pack the PSO assets into a seekable LZ4-block format v2 package (`--exclude-ext .sfd` drops 331 MiB of unplayed Sofdec FMVs, shrinking `preburst.pkg` from 1.27 GiB to **942 MiB** and `preburst-dc.cdi` from 1.53 GB to **~1.1 GB**):
      ```sh
      cmake --preset dreamcast-import -DSONARLIB_DIR=../sonarlib
      cmake --build --preset dreamcast-import
      ./build-dreamcast-import/preburst-import --disc "decomp/orig/GPOE8P/Phantasy Star Online Episode I & II Plus (USA).iso" \
        --out build-dreamcast-import/preburst-raw.pkg --cache import-cache-dc --jobs $(nproc)
-     ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package pack \
+     ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package pack --exclude-ext .sfd \
        build-dreamcast-import/preburst-raw.pkg build-dreamcast-import/preburst.pkg
      ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package verify build-dreamcast-import/preburst.pkg
      ```
@@ -175,20 +175,22 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
         cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
      ```
      Pass `-DPREBURST_DREAMCAST_PACKAGE=/path/to/preburst.pkg` to bundle a package from a different location.
+  3. Run in Flycast with **32 MB RAM** enabled (`Dreamcast.RamMod32MB = yes` in Flycast Settings -> Advanced / `emu.cfg`).
 
 ### Dreamcast Hardware Readiness
 
-The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **7.11 MiB** static RAM
-footprint with `-Os`, `--gc-sections`, 2-slot low-memory `Renderer`, and `SONAR_WITH_UI=OFF`) and full-asset
-self-booting disc image (`build-dreamcast/preburst-dc.cdi`, 1.5 GB containing all 4,770 PSO assets in `/cd/preburst.pkg`)
-build end-to-end and boot in Flycast through KallistiOS, GLdc (PowerVR2 CLX2 640x480), AICA audio, Maple input,
-mounting the 1.33 GB LZ4-block `/cd/preburst.pkg`, `OSInit()`, and `DVDInit()` (indexing all 2,763 game files from disc).
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **6.35 MiB** static RAM
+footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, 2-slot fixed-function `FixedSink`, and `SONAR_WITH_UI=OFF`)
+and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB** with `--exclude-ext .sfd` for Flycast,
+GDEMU, or MODE) boot end-to-end in Flycast (`Dreamcast.RamMod32MB = yes`) through `NOW LOADING`, SEGA/Sonic Team/CRI
+logos, License Agreement, Calendar, Slot A save creation, the animated **Title Screen**, and the **Main Menu** with
+native 32,029 Hz stereo AICA audio and Maple controller input.
 
-The remaining runtime milestone for full gameplay on a stock 16 MB Dreamcast is adapting GameCube PSO's hardcoded memory
-layout (`SystemBootInit.cpp` reserves 1.45 MB for unused GameCube XFB/FIFO buffers plus a `0x518000` / 5.09 MB fixed heap
-and `ARAlloc(0xc00000)` / 12 MB of GameCube ARAM — ~20–36 MB total vs Dreamcast's 16 MB physical RAM). *(Higher-RAM
-legacy/handheld consoles such as PS Vita with 512 MB RAM, Wii with 88 MB RAM, or New 3DS with 256 MB RAM do not hit the
-16 MB Dreamcast RAM wall.)*
+Full Episode I & II Plus requires a **32 MB RAM-modded Dreamcast** (or Flycast's `Dreamcast.RamMod32MB = yes`): static
+ELF + GLdc + package index + audio take ~10.4 MiB before game boot, and the GameCube game's `sys_heap_handle` (~10.5 MiB)
+plus ARAM (~5.1 MiB) plus host/model/save runtime (~5.5 MiB) total ~31.5 MiB, exceeding a stock 16 MB Dreamcast. Fitting
+on a physical 700/800 MB CD-R would additionally require lossy downsampling of the 515 MiB of 44.1/48 kHz `.adx`/`.afs`
+music archives. *(Higher-RAM legacy/handheld consoles such as PS Vita, Wii, or New 3DS do not hit the Dreamcast RAM wall.)*
 
 
 ## Taking the decompilation's new work

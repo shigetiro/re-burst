@@ -94,7 +94,11 @@ typedef struct dynamic_target {
     sl_texture texture;
 } dynamic_target;
 
+#if defined(__DREAMCAST__)
+enum { made_slots = 256, copy_slots = 8, dynamic_slots = 8 };
+#else
 enum { made_slots = 1024, copy_slots = 8, dynamic_slots = 8 };
+#endif
 
 static map maps[PREBURST_TEXTURE_MAPS];
 static made_texture made[made_slots];

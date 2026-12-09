@@ -140,6 +140,10 @@ void sfd_destroy(MwsfdPly* ply) {
 void sfd_start_fname(MwsfdPly* ply, const char* filename) {
     if (!ply || !filename)
         return;
+#if defined(__DREAMCAST__)
+    reinterpret_cast<NativeSofdecPly*>(ply)->status = MWSFD_STAT_PLAYEND;
+    return;
+#else
     const HostScope scope;
     auto* p = reinterpret_cast<NativeSofdecPly*>(ply);
     if (p->decoder) {
@@ -172,6 +176,7 @@ void sfd_start_fname(MwsfdPly* ply, const char* filename) {
             p->status = 2;
         }
     }
+#endif
 }
 
 s32 sfd_get_status(MwsfdPly* ply) {
@@ -199,14 +204,26 @@ s32 hook_finish() {
     return 0;
 }
 
-s32 hook_calc_work(MwsfdCrePrm*) { return 0x100000; }
+s32 hook_calc_work(MwsfdCrePrm*) {
+#if defined(__DREAMCAST__)
+    return 64;
+#else
+    return 0x100000;
+#endif
+}
 
 MwsfdPly* hook_create(MwsfdCrePrm* params) {
     const HostScope scope;
     auto* p = new NativeSofdecPly{};
     p->base.vt = &sfd_vtbl;
+#if defined(__DREAMCAST__)
+    // Software 640x480 MPEG1 SFD decode exceeds Dreamcast's RAM and NPOT texture budget; finish cleanly to Title/Menu.
+    p->decoder = nullptr;
+    p->status = MWSFD_STAT_PLAYEND;
+#else
     p->decoder = sl_sfd_open(nullptr);
     p->status = p->decoder ? 1 : MWSFD_STAT_PLAYEND;
+#endif
     p->is_ending = params && params->file_type == 1;
     p->out_width = params && params->max_width > 0 ? static_cast<uint32_t>(params->max_width) : 640u;
     p->out_height = params && params->max_height > 0 ? static_cast<uint32_t>(params->max_height) : 480u;
@@ -218,6 +235,10 @@ MwsfdPly* hook_create(MwsfdCrePrm* params) {
 void hook_entry_fname(MwsfdPly* ply, const char* filename) {
     if (!ply || !filename)
         return;
+#if defined(__DREAMCAST__)
+    reinterpret_cast<NativeSofdecPly*>(ply)->status = MWSFD_STAT_PLAYEND;
+    return;
+#else
     const HostScope scope;
     auto* p = reinterpret_cast<NativeSofdecPly*>(ply);
     if (!p->decoder)
@@ -230,6 +251,7 @@ void hook_entry_fname(MwsfdPly* ply, const char* filename) {
     if (sl_sfd_queue(p->decoder, path.c_str()) != SL_OK) {
         SL_WARN("movie", "failed to queue '%s' from imported package", path.c_str());
     }
+#endif
 }
 
 void hook_start_seamless(MwsfdPly* ply) {

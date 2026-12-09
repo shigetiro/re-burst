@@ -1738,6 +1738,19 @@
       "unit": "psov3/pso/effect/particle/TParticle"
     },
     {
+      "address": ".text:0x800867E4",
+      "begin": 1849,
+      "blob": "e99ed9f66e1dc17facb7a54da4d12d2986d89344",
+      "end": 1960,
+      "file": "override/TParticleCtrl_init_heap.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/effect/particle/TParticle.cpp",
+      "symbol": "init_heap__13TParticleCtrlFUl",
+      "text_sha256": "0957fd2ade36d26ccb8dd264c603a2b606261d4bc7be57d74a9f4aab8bc69f05",
+      "unit": "psov3/pso/effect/particle/TParticle"
+    },
+    {
       "address": ".text:0x80086248",
       "begin": 4517,
       "blob": "e99ed9f66e1dc17facb7a54da4d12d2986d89344",
@@ -2321,6 +2334,19 @@
       "symbol": "adxb_decode_header",
       "text_sha256": "c11e96d1b1d7fd68488f081d8ad8caa182351a3bcf1ed900e02cf09017d3bc36",
       "unit": "psov3/adx/AdxBsc"
+    },
+    {
+      "address": ".text:0x803DB1B4",
+      "begin": 2570,
+      "blob": "ee4d3ac09c0038c3a914a0fff33fb7946583d599",
+      "end": 2836,
+      "file": "override/alloc_buffer_from_heap.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "middleware/ginja/src/GinjaTextureHeader.c",
+      "symbol": "alloc_buffer_from_heap",
+      "text_sha256": "fab596ae89b1af70f79aaf9946e83f2bc2914867325430b8b13404a00d541460",
+      "unit": "psov3/GinjaTextureHeader"
     },
     {
       "address": ".text:0x803F74CC",
@@ -3478,6 +3504,19 @@
       "symbol": "gx_write_u32__Fl",
       "text_sha256": "09ffe1a57382b090b247426d46de5b1e777cd77e05ce3f0f480587100841ade1",
       "unit": "psov3/pso/render/ScreenSpriteDraw"
+    },
+    {
+      "address": ".text:0x8022780C",
+      "begin": 17799,
+      "blob": "0f68d503a3fdf294e702bfc0f20fc743170f6795",
+      "end": 19416,
+      "file": "override/init_adx_audio_system.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/MusicControl.cpp",
+      "symbol": "init_adx_audio_system__Fv",
+      "text_sha256": "c8b93d2736c1410afc9b1f545135fcb280de48e6d86addca2e840b5361199b29",
+      "unit": "psov3/pso/audio/MusicControl"
     },
     {
       "address": ".text:0x803DB05C",

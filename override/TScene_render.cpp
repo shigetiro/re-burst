@@ -36,6 +36,7 @@
 // enhancement.
 #include "preburst_seam.h"
 
+#if !defined(__DREAMCAST__)
 // The room visibility table update_room_visibility_from_camera reads (TScene.cpp's, loaded with the floor).
 extern void *floor_bin_buffer;
 // The matrix a node tree's walk saves for its nodes that take its rotation (ModelDrawContext.c's).
@@ -570,6 +571,7 @@ void draw_unseen(TScene *scene) {
 }
 
 } // namespace
+#endif // !__DREAMCAST__
 
 void TScene::render() {
     static void (TScene::*tbl[4])() = {
@@ -581,6 +583,15 @@ void TScene::render() {
     s32 i;
 
     if (floor_scene_ready_flag != 0 && scene_material_root != NULL) {
+#if defined(__DREAMCAST__)
+        if (TMainTask::get_render_pass() == 0) {
+            for (i = 0; i < scene_material_root->count; i++) {
+                scene_material_root->sections[i].flags &= ~0x10000;
+            }
+            (this->*tbl[get_cull_mode()])();
+        }
+        render_map_sections();
+#else
         const f32 factor = preburst_distance_factor(this);
         const int reaches = preburst_distance_reaches(this);
         s32 drawing = -1;
@@ -619,6 +630,7 @@ void TScene::render() {
             }
             render_map_sections();
         }
+#endif
         set_material_alpha_compare_reference(0xBF);
     }
 }

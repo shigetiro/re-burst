@@ -254,6 +254,8 @@
 #undef sqrtf
 #include <kos.h>
 #pragma pop_macro("sqrtf")
+#include <malloc.h>
+#include <unistd.h>
 KOS_INIT_FLAGS(INIT_DEFAULT);
 #endif
 
@@ -1234,6 +1236,10 @@ static sl_result start_audio(void) {
     desc.tier = SL_AUDIO_TIER_EXACT;
     desc.pacing = SL_AUDIO_PACE_ALARM;
     desc.console_rate = PREBURST_AUDIO_RATE;
+#if defined(__DREAMCAST__)
+    // AICA hardware supports 32,029 Hz natively, avoiding software sinc resampling and ~250 KiB of table RAM.
+    desc.output_rate = PREBURST_AUDIO_RATE;
+#endif
     desc.frame_samples = PREBURST_AUDIO_FRAME;
     desc.max_voices = PREBURST_AUDIO_VOICES;
     desc.frame_fn = audio_frame;
@@ -1424,6 +1430,7 @@ static int start_overlay(void) {
 static int start_cards(void) {
     sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
     sl_result result;
+#if !defined(__DREAMCAST__)
     if (!headless && replay_path == NULL) {
         result = sl_save_store_open(NULL, &card_store);
         if (result == SL_OK)
@@ -1431,6 +1438,7 @@ static int start_cards(void) {
         fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
                 sl_result_string(result));
     }
+#endif
     desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
     result = sl_save_store_open(&desc, &card_store);
     return result == SL_OK ? 0 : failed("sl_save_store_open", result);
@@ -1542,16 +1550,35 @@ static int present(sl_window shown) {
         now = sl_window_frame_begin(shown);
         alpha = sl_window_alpha(shown, now);
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
+#if defined(__DREAMCAST__)
+        {
+            // Dreamcast runs on a single 200 MHz SH-4 core with a 30 Hz game loop; present only when the game thread
+            // submits a new frame so the main thread does not re-render identical frames and starve game/DVD work.
+            static uint64_t last_presented_frame = 0;
+            const uint64_t cur_frame = preburst_frame_count();
+            if (cur_frame == 0 || cur_frame == last_presented_frame) {
+                thd_sleep(8);
+                continue;
+            }
+            if (sl_render_present(1.0f) == SL_ERROR_NOT_FOUND && last_presented_frame == 0) {
+                thd_sleep(8);
+                continue;
+            }
+            last_presented_frame = cur_frame;
+        }
+#else
         (void)sl_render_present(alpha);
+#endif
 #if defined(SONAR_WITH_UI)
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
         preburst_ui_poll_main(overlay.delta_seconds);
         (void)sl_ui_frame(&overlay);
+        last = now;
 #else
         (void)overlay;
+        (void)last;
 #endif
-        last = now;
         (void)sl_window_present(shown, alpha);
         if (fps_given)
             fps_line(++presents);
@@ -1799,8 +1826,8 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Dreamcast (16 MB RAM / 8 MB VRAM): keep frame/draw tables tight for the 2-slot fixed-function sink.
-        desc.max_frame_mesh_bytes = 128u << 10;
+        // Dreamcast (8 MB VRAM, 32 MB RAM mod): keep frame/draw tables tight for the 2-slot fixed-function sink.
+        desc.max_frame_mesh_bytes = 96u << 10;
         desc.max_meshes = 256;
         desc.max_models = 256;
         desc.max_materials = 256;
@@ -2012,8 +2039,47 @@ int main(int argc, char** argv) {
         // memory.
         sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
         sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
+#if defined(__DREAMCAST__)
+        {
+            const uintptr_t cur_brk = (uintptr_t)sbrk(0);
+            const uintptr_t mem_top = (uintptr_t)_arch_mem_top;
+            const struct mallinfo mi = mallinfo();
+            const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
+            const size_t free_total = free_top + (size_t)mi.fordblks;
+            // Keep headroom for KOS threads, DVDInit, CARDInit, GLdc TA/textures, PendingTex, LZ4 buffers, and stack.
+            const size_t reserve = free_total > (12u * 1024u * 1024u) ? (5632u * 1024u) : (1536u * 1024u);
+            size_t budget = free_total > reserve ? (free_total - reserve) : (2u * 1024u * 1024u);
+            size_t aram_budget;
+            size_t main_budget;
+            if (budget > (24u * 1024u * 1024u)) {
+                aram_budget = 16u * 1024u * 1024u;
+                main_budget = budget - aram_budget;
+                if (main_budget > (24u * 1024u * 1024u))
+                    main_budget = 24u * 1024u * 1024u;
+            } else if (budget > (12u * 1024u * 1024u)) {
+                aram_budget = 5248u * 1024u;
+                main_budget = budget - aram_budget;
+            } else {
+                // Stock 16 MB Dreamcast: prioritize main game heap while reserving enough ARAM for boot SFX.
+                aram_budget = 1024u * 1024u;
+                if (budget <= aram_budget + (2u * 1024u * 1024u))
+                    aram_budget = 512u * 1024u;
+                main_budget = budget > aram_budget ? (budget - aram_budget) : (2u * 1024u * 1024u);
+            }
+            main_budget &= ~0xFFFu;
+            aram_budget &= ~0xFFFu;
+            fprintf(stderr,
+                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> main=%u KiB aram=%u KiB\n",
+                    (unsigned long)mem_top, (unsigned long)cur_brk, (unsigned)(free_top >> 10),
+                    (unsigned)((size_t)mi.fordblks >> 10), (unsigned)(main_budget >> 10),
+                    (unsigned)(aram_budget >> 10));
+            sdk.main_memory_size = (uint32_t)main_budget;
+            sdk.aram_size = (uint32_t)aram_budget;
+        }
+#else
         sdk.main_memory_size = PREBURST_MAIN_MEMORY;
         sdk.aram_size = PREBURST_ARAM_MEMORY;
+#endif
         sdk.disc = "game:";
         sdk.card_store = card_store;
         result = sl_dolphin_sdk_init(&sdk);
@@ -2037,6 +2103,10 @@ int main(int argc, char** argv) {
             sl_net_desc net = {SL_SIZE(sl_net_desc)};
             sl_avetcp_desc avetcp = {SL_SIZE(sl_avetcp_desc)};
             net.flags = network ? SL_NET_INIT_LIVE : 0u;
+#if defined(__DREAMCAST__)
+            net.max_sockets = 16;
+            net.max_lookups = 4;
+#endif
             avetcp.net = &net;
             result = sl_avetcp_init(&avetcp);
             if (result == SL_OK)

@@ -24,6 +24,24 @@ void init_game_systems(void) {
     cfg.render_mode = NULL;
     cfg.render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF);
     cfg.present_interval = 2;
+#if defined(__DREAMCAST__)
+    // Dreamcast renders via sonarlib FixedSink + GLdc (dedicated 8 MB VRAM); GameCube XFB/FIFO buffers are unused.
+    // Reclaim the 1.48 MB XFB/FIFO reservation and unify texture buffers onto sys_heap_handle (override/alloc_buffer_from_heap.cpp)
+    // so 99.9% of the Dreamcast main arena is one contiguous heap.
+    {
+        static u8 dc_xfb_a[64] __attribute__((aligned(32)));
+        static u8 dc_xfb_b[64] __attribute__((aligned(32)));
+        static u8 dc_fifo[64] __attribute__((aligned(32)));
+        (void)size;
+        cfg.display_framebuffer = dc_xfb_a;
+        cfg.draw_framebuffer = dc_xfb_b;
+        cfg.fifo_buffer = dc_fifo;
+        cfg.fifo_size = sizeof(dc_fifo);
+        cfg.heap = (u8 *)OSInitAlloc((void *)((lo + 0x1Fu) & ~0x1Fu), hi, 2);
+        cfg.heap_size = 0x100u;
+        start = cfg.heap + cfg.heap_size;
+    }
+#else
     size = calc_framebuffer_size_bytes(NULL);
     cfg.display_framebuffer = (u8 *)((lo + 0x1F) & ~0x1F);
     cfg.fifo_size = 0x40000;
@@ -32,6 +50,7 @@ void init_game_systems(void) {
     cfg.heap = (u8 *)OSInitAlloc(cfg.fifo_buffer + 0x40000, hi, 2);
     cfg.heap_size = 0x518000;
     start = cfg.heap + 0x518000;
+#endif
     init_system_heap_and_global_allocator(start, hi - start);
     init_video_and_gx(&cfg);
     OSSetArenaLo(hi);

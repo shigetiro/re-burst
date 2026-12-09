@@ -40,6 +40,7 @@
 
 #include <sonar/alloc.h>
 #include <sonar/dev/alloc.h>
+#include <sonar/endian.h>
 #include <sonar/fs.h>
 #include <sonar/hash.h>
 #include <sonar/kit/dolphin_os/dolphin_os.h>
@@ -73,7 +74,7 @@ using namespace preburst_import;
 
 // The entries' bytes kept read while nothing binds their models.
 #if defined(__DREAMCAST__)
-constexpr uint64_t idle_budget = 256u << 10;
+constexpr uint64_t idle_budget = 0;
 #else
 constexpr uint64_t idle_budget = 16u << 20;
 #endif
@@ -581,8 +582,165 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
         return nullptr;
     }
     uint64_t length = 0;
-    Bytes bytes;
     sl_result r = sl_fs_size(file, &length);
+#if defined(__DREAMCAST__)
+    // Stream PBMS model entries directly from the package one model at a time on Dreamcast so large model stores
+    // (1-7 MiB) never require 2-3x whole-file copies in host RAM simultaneously.
+    constexpr size_t pbms_header_size = 40;
+    constexpr size_t pbms_unit_size = 28;
+    constexpr size_t pbms_compile_size = 24;
+    constexpr size_t pbms_node_size = 8;
+    constexpr size_t pbms_model_size = 16;
+    uint8_t hdr[pbms_header_size] = {};
+    size_t got = 0;
+    if (r == SL_OK) {
+        if (length < pbms_header_size) {
+            sl_fs_close(file);
+            ++s.counts.failures;
+            SL_ERROR("preburst.models", "%s is not a model store: too short", path.c_str());
+            return nullptr;
+        }
+        r = sl_fs_read(file, 0, hdr, pbms_header_size, &got);
+    }
+    if (r != SL_OK || got != pbms_header_size) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s cannot be read: %s", path.c_str(),
+                 r != SL_OK ? sl_result_string(r) : "it is shorter than its size");
+        return nullptr;
+    }
+    if (std::memcmp(hdr, "PBMS", 4) != 0 || sl_load_le32(hdr + 4) != model_store_version ||
+        sl_load_le32(hdr + 32) != length || sl_load_le32(hdr + 36) != 0) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s is not a valid model store", path.c_str());
+        return nullptr;
+    }
+    const uint32_t compile_ver = sl_load_le32(hdr + 8);
+    const uint32_t ptr_size = sl_load_le32(hdr + 12);
+    const uint64_t n_units = sl_load_le32(hdr + 16);
+    const uint64_t n_compiles = sl_load_le32(hdr + 20);
+    const uint64_t n_nodes = sl_load_le32(hdr + 24);
+    const uint64_t n_models = sl_load_le32(hdr + 28);
+    const uint64_t tables = pbms_header_size + n_units * pbms_unit_size + n_compiles * pbms_compile_size +
+                            n_nodes * pbms_node_size + n_models * pbms_model_size;
+    if (compile_ver != sl_ninja_compile_version() || ptr_size != sizeof(void*) || n_units != 1 || tables > length) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s is refused: header/table mismatch", path.c_str());
+        return nullptr;
+    }
+    Bytes table_bytes(static_cast<size_t>(tables - pbms_header_size));
+    got = 0;
+    r = sl_fs_read(file, pbms_header_size, table_bytes.data(), table_bytes.size(), &got);
+    if (r != SL_OK || got != table_bytes.size()) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s tables cannot be read", path.c_str());
+        return nullptr;
+    }
+    auto get64 = [](const uint8_t* p) -> uint64_t {
+        return sl_load_le32(p) | (uint64_t{sl_load_le32(p + 4)} << 32);
+    };
+    const uint8_t* p = table_bytes.data();
+    const uint64_t u_hash = get64(p);
+    const uint32_t u_size = sl_load_le32(p + 8);
+    const uint32_t u_first_compile = sl_load_le32(p + 16);
+    const uint32_t u_compile_count = sl_load_le32(p + 20);
+    const sl_draw_class u_cls = static_cast<sl_draw_class>(sl_load_le32(p + 24));
+    p += pbms_unit_size;
+    if (u_hash != hash || u_size != size || u_first_compile > n_compiles ||
+        u_compile_count > n_compiles - u_first_compile || u_cls > SL_DRAW_CLASS_HUD) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s is refused: unit mismatch", path.c_str());
+        return nullptr;
+    }
+    const uint8_t* compiles_ptr = p;
+    const uint8_t* nodes_ptr = compiles_ptr + n_compiles * pbms_compile_size;
+    const uint8_t* models_ptr = nodes_ptr + n_nodes * pbms_node_size;
+
+    auto unit = std::make_unique<Unit>();
+    unit->hash = hash;
+    unit->size = size;
+    unit->cls = u_cls;
+    unit->entry_bytes = length;
+    const uint64_t live_before = sl_mem_stats().bytes_live;
+    unit->models.reserve(static_cast<size_t>(n_models));
+    Bytes model_buf;
+    for (uint64_t i = 0; i < n_models; ++i) {
+        const uint8_t* mp = models_ptr + i * pbms_model_size;
+        const uint64_t at = sl_load_le32(mp + 8);
+        const uint64_t mbytes = sl_load_le32(mp + 12);
+        if (at < tables || at > length || mbytes > length - at) {
+            sl_fs_close(file);
+            for (sl_ninja_model* made : unit->models)
+                sl_ninja_model_release(made);
+            ++s.counts.failures;
+            return nullptr;
+        }
+        model_buf.resize(static_cast<size_t>(mbytes));
+        size_t mgot = 0;
+        const sl_result mr = sl_fs_read(file, at, model_buf.data(), model_buf.size(), &mgot);
+        sl_ninja_model* model = nullptr;
+        const sl_result read =
+            (mr == SL_OK && mgot == model_buf.size()) ? sl_ninja_model_read(model_buf.data(), model_buf.size(), &model)
+                                                      : (mr != SL_OK ? mr : SL_ERROR_IO);
+        if (read != SL_OK) {
+            sl_fs_close(file);
+            for (sl_ninja_model* made : unit->models)
+                sl_ninja_model_release(made);
+            ++s.counts.failures;
+            SL_ERROR("preburst.models", "model %" PRIu64 " of %s cannot be read: %s", i, path.c_str(),
+                     sl_result_string(read));
+            return nullptr;
+        }
+        sl_ninja_model_counts counts{};
+        if (sl_ninja_model_get_counts(model, &counts) == SL_OK) {
+            unit->sections += counts.sections;
+            unit->vertices += counts.vertices;
+        }
+        unit->models.push_back(model);
+    }
+    Bytes().swap(model_buf);
+    sl_fs_close(file);
+    const uint64_t live_after = sl_mem_stats().bytes_live;
+    unit->model_bytes = live_after > live_before ? live_after - live_before : 0;
+    unit->compiles.reserve(u_compile_count);
+    for (uint32_t i = 0; i < u_compile_count; ++i) {
+        const uint8_t* cp = compiles_ptr + size_t{u_first_compile + i} * pbms_compile_size;
+        const uint32_t c_host = sl_load_le32(cp + 0);
+        const ModelWalk c_walk = static_cast<ModelWalk>(sl_load_le32(cp + 4));
+        const ModelFormat c_fmt = static_cast<ModelFormat>(sl_load_le32(cp + 8));
+        const uint32_t c_model = sl_load_le32(cp + 12);
+        const uint32_t c_first_node = sl_load_le32(cp + 16);
+        const uint32_t c_node_count = sl_load_le32(cp + 20);
+        Compile compile{c_host,
+                        c_walk == ModelWalk::tree_motion ? SL_NINJA_COMPILE_MOTION
+                        : c_walk == ModelWalk::model     ? SL_NINJA_COMPILE_MODEL
+                                                         : 0u,
+                        c_walk != ModelWalk::model,
+                        c_fmt == ModelFormat::ginja,
+                        c_model,
+                        {},
+                        {}};
+        for (uint32_t n = 0; n < c_node_count; ++n) {
+            const uint8_t* np = nodes_ptr + size_t{c_first_node + n} * pbms_node_size;
+            const uint32_t n_obj = sl_load_le32(np + 0);
+            const uint32_t n_mod = sl_load_le32(np + 4);
+            if (n_mod != no_offset)
+                compile.nodes.emplace_back(n_mod, n);
+            if (compile.tree && n_obj != no_offset && n_obj != c_host)
+                compile.inner.push_back(n_obj);
+        }
+        unit->compiles.push_back(std::move(compile));
+    }
+    ++s.counts.reads;
+    Unit* kept = unit.get();
+    s.units.emplace(hash, std::move(unit));
+    return kept;
+#else
+    Bytes bytes;
     size_t got = 0;
     if (r == SL_OK) {
         bytes.resize(static_cast<size_t>(length));
@@ -635,6 +793,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     unit->size = size;
     unit->cls = store.units[0].cls;
     unit->entry_bytes = bytes.size();
+    Bytes().swap(bytes);
     const uint64_t live_before = sl_mem_stats().bytes_live;
     unit->models.reserve(store.models.size());
     for (size_t i = 0; i < store.models.size(); ++i) {
@@ -683,6 +842,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     Unit* kept = unit.get();
     s.units.emplace(hash, std::move(unit));
     return kept;
+#endif
 }
 
 // Binds each of the unit's compiles at the block at data.
