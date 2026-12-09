@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Online game server selection scene (docs/architecture.md, Online play):
 // Keeps PSO's live animated blue holographic grid/code backdrop (TAdBackGC + TAdBackTxtGC) running behind the screen.
-// - In desktop windowed play (preburst_ui_available() != 0), opens the PSO-themed RmlUi Network & Hunter's License
-//   modal (seam/online_ui.cpp) with full mouse, keyboard, copy/paste, and controller + OSK support.
-// - When RmlUi is disabled (console builds such as Dreamcast with SONAR_WITH_UI=OFF, or headless runs), presents a
-//   complete native PSO TWindowMenu / TWindowMessage / TKeyBoardControl server manager supporting server selection,
-//   adding new host:port entries, deleting servers, and viewing/regenerating Hunter's Licenses with zero RmlUi RAM.
+// - When RmlUi is active (desktop windowed play, preburst_ui_available() != 0), opens the PSO-themed RmlUi Network &
+//   Hunter's License modal (seam/online_ui.cpp).
+// - When RmlUi is disabled (console builds such as Dreamcast with SONAR_WITH_UI=OFF, or headless runs), mirrors the
+//   exact same RmlUi layout and three-view flow (VIEW_LIST, VIEW_EDIT, VIEW_LICENSE) using native PSO windowing
+//   (TWindowMessage, TWindowMenu, TKeyBoardControl).
 #include "online_scenes.h"
 
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "preburst_seam.h"
@@ -33,26 +35,123 @@ extern s32 game_mode_scene_change_state;
 
 namespace {
 
-constexpr uint32_t list_max = 8;
-constexpr size_t label_max = 72;
+constexpr uint32_t max_entries = 8;
+constexpr size_t label_max = 88;
+// Maximum menu entries in VIEW_LIST: Connect + max_entries + Edit + License + Add + Back.
+constexpr uint32_t max_menu_rows = max_entries + 6;
 
-constexpr s32 action_add_server = 1000;
-constexpr s32 action_manage_server = 1001;
-constexpr s32 action_back = -1;
+enum OnlineView : uint8_t {
+    VIEW_LIST = 0,
+    VIEW_EDIT = 1,
+    VIEW_LICENSE = 2,
+};
 
-constexpr s32 manage_connect = 1;
-constexpr s32 manage_license = 2;
-constexpr s32 manage_delete = 3;
-constexpr s32 manage_back = 4;
+enum FieldTarget : uint8_t {
+    FIELD_NONE = 0,
+    FIELD_NAME = 1,
+    FIELD_HOST = 2,
+    FIELD_PORT = 3,
+    FIELD_SERIAL = 4,
+    FIELD_ACCESS = 5,
+    FIELD_PASS = 6,
+};
 
-constexpr s32 license_generate = 1;
-constexpr s32 license_back = 2;
+// Action values matching seam/online_ui.cpp's controls.
+constexpr s32 act_connect = 1000;
+constexpr s32 act_go_edit = 1001;
+constexpr s32 act_go_license = 1002;
+constexpr s32 act_go_add = 1003;
+constexpr s32 act_back = -1;
 
-const f32 msg_pos[2] = {46.0f, 84.0f};
-const f32 msg_size[2] = {548.0f, 110.0f};
-const NJS_POINT2 menu_pos = {85.0f, 208.0f};
-const NJS_POINT2 kb_pos = {96.0f, 212.0f};
-constexpr f32 menu_width = 470.0f;
+constexpr s32 act_fld_name = 2000;
+constexpr s32 act_fld_host = 2001;
+constexpr s32 act_fld_port = 2002;
+constexpr s32 act_lic_mode = 2003;
+constexpr s32 act_srv_save = 2004;
+constexpr s32 act_srv_del = 2005;
+constexpr s32 act_edit_back = 2006;
+
+constexpr s32 act_tog_hide = 3000;
+constexpr s32 act_fld_serial = 3001;
+constexpr s32 act_fld_access = 3002;
+constexpr s32 act_fld_pass = 3003;
+constexpr s32 act_lic_save = 3004;
+constexpr s32 act_lic_gen = 3005;
+constexpr s32 act_lic_back = 3006;
+
+const f32 msg_pos[2] = {42.0f, 68.0f};
+const f32 msg_size[2] = {556.0f, 118.0f};
+const NJS_POINT2 menu_pos = {68.0f, 198.0f};
+const NJS_POINT2 kb_pos = {96.0f, 204.0f};
+constexpr f32 menu_width = 504.0f;
+
+void copy_str(char* dst, size_t cap, const char* src) {
+    if (cap == 0)
+        return;
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    snprintf(dst, cap, "%s", src);
+}
+
+void trim_copy(char* dst, size_t cap, const char* src) {
+    if (cap == 0)
+        return;
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    while (*src != '\0' && isspace((unsigned char)*src))
+        ++src;
+    size_t len = strlen(src);
+    while (len > 0 && isspace((unsigned char)src[len - 1]))
+        --len;
+    if (len >= cap)
+        len = cap - 1;
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+bool parse_port_u16(const char* text, uint16_t* out) {
+    if (text == NULL || text[0] == '\0') {
+        *out = 9103;
+        return true;
+    }
+    char* end = NULL;
+    const unsigned long v = strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || v == 0 || v > 65535)
+        return false;
+    *out = (uint16_t)v;
+    return true;
+}
+
+bool is_alnum_ascii(char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+
+bool strip_access_key(const char* in, char out[13]) {
+    size_t len = 0;
+    for (const char* p = in; *p != '\0'; ++p) {
+        if (*p == ' ' || *p == '\t' || *p == '-')
+            continue;
+        if (len >= 12 || !is_alnum_ascii(*p))
+            return false;
+        out[len++] = *p;
+    }
+    out[len] = '\0';
+    return len == 12;
+}
+
+bool valid_password(const char* in) {
+    const size_t len = strlen(in);
+    if (len == 0 || len > 8)
+        return false;
+    for (size_t i = 0; i < len; ++i)
+        if (!is_alnum_ascii(in[i]))
+            return false;
+    return true;
+}
+
+const char* mode_label(uint8_t mode) { return mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Server File"; }
 
 void open_mode_scene(s32 state) {
     TAdMultiChgGameModeGC::sync_mode_state();
@@ -81,46 +180,103 @@ void connect_chosen() {
 }
 
 struct TAdServerListGC : public TObject {
-    enum Mode { mode_list = 0, mode_add = 1, mode_manage = 2, mode_license = 3 };
-
-    explicit TAdServerListGC(TObject* parent);
+    explicit TAdServerListGC(TObject* parent, bool start_in_add = false);
     ~TAdServerListGC() override;
     void run_task() override;
 
-    void open_native_list(const char* status = NULL);
-    void open_native_add(const char* status = NULL);
-    void open_native_manage(uint32_t index);
-    void open_native_license(const char* status = NULL);
     void clear_native();
+    void set_status(const char* msg, bool err = false);
+    void sync_selection();
+    void load_license_into_form(const char* server_name);
+    void populate_edit_form(const preburst_online_entry& e, bool editing);
+    void format_serial_summary(char* out, size_t cap, uint8_t license_mode) const;
+    bool apply_host_or_address(const char* raw, bool update_port);
+
+    void open_list_view(s16 focus_row = 0);
+    void open_edit_view(s16 focus_row = 0);
+    void open_license_view(s16 focus_row = 0);
+    void open_field_keyboard(FieldTarget field, const char* prompt, s32 max_len);
+    void finish_field_keyboard();
 
     bool use_rmlui;
     bool done;
-    Mode mode;
+    OnlineView view;
+    FieldTarget active_field;
+    bool editing_existing;
+    bool confirm_delete;
+    bool hide_credentials;
+
     TWindowMessage* message;
     TWindowMenu* menu;
     TKeyBoardControl* keyboard;
+
     uint32_t count;
-    int32_t chosen_index;
-    uint32_t managed_index;
-    preburst_online_choice servers[list_max];
-    char labels[list_max][label_max + 1];
+    int32_t sel_idx;
+    preburst_online_entry entries[max_entries];
+
+    char selected_server[65];
+    char editing_old_name[65];
+
+    // Edit Server Preset form fields (exact mirror of seam/online_ui.cpp).
+    char form_name[65];
+    char form_host[256];
+    char form_port[16];
+    uint8_t form_license_mode;
+
+    // Hunter's License form fields (10-digit decimal Serial, 12-char Access Key, 1-8 char Password).
+    char lic_serial_dec[16];
+    char lic_access[16];
+    char lic_password[16];
+
+    char status_msg[160];
+    bool status_is_error;
+
+    char row_labels[max_menu_rows][label_max + 1];
 };
 
-TAdServerListGC::TAdServerListGC(TObject* parent)
-    : TObject(parent), use_rmlui(preburst_ui_available() != 0), done(false), mode(mode_list), message(NULL), menu(NULL),
-      keyboard(NULL), count(0), chosen_index(-1), managed_index(0) {
+TAdServerListGC::TAdServerListGC(TObject* parent, bool start_in_add)
+    : TObject(parent), use_rmlui(preburst_ui_available() != 0), done(false), view(VIEW_LIST), active_field(FIELD_NONE),
+      editing_existing(false), confirm_delete(false), hide_credentials(false), message(NULL), menu(NULL),
+      keyboard(NULL), count(0), sel_idx(-1), form_license_mode(PREBURST_LICENSE_MADE), status_is_error(false) {
     m_name = "TAdServerListGC";
-    memset(servers, 0, sizeof servers);
+    memset(entries, 0, sizeof entries);
+    selected_server[0] = '\0';
+    editing_old_name[0] = '\0';
+    form_name[0] = '\0';
+    form_host[0] = '\0';
+    copy_str(form_port, sizeof form_port, "9103");
+    lic_serial_dec[0] = '\0';
+    lic_access[0] = '\0';
+    lic_password[0] = '\0';
+    status_msg[0] = '\0';
+    memset(row_labels, 0, sizeof row_labels);
+
     new TAdBackGC(this);
     new TAdBackTxtGC(this);
+
     if (use_rmlui) {
         preburst_ui_open_online_connect();
     } else {
-        open_native_list();
+        sync_selection();
+        if (start_in_add) {
+            preburst_online_entry blank;
+            memset(&blank, 0, sizeof blank);
+            blank.port = 9103;
+            blank.license_mode = PREBURST_LICENSE_MADE;
+            populate_edit_form(blank, false);
+            open_edit_view();
+        } else {
+            open_list_view();
+        }
     }
 }
 
-TAdServerListGC::~TAdServerListGC() { clear_native(); }
+TAdServerListGC::~TAdServerListGC() {
+    clear_native();
+    memset(lic_serial_dec, 0, sizeof lic_serial_dec);
+    memset(lic_access, 0, sizeof lic_access);
+    memset(lic_password, 0, sizeof lic_password);
+}
 
 void TAdServerListGC::clear_native() {
     if (keyboard != NULL) {
@@ -137,110 +293,349 @@ void TAdServerListGC::clear_native() {
     }
 }
 
-void TAdServerListGC::open_native_list(const char* status) {
-    clear_native();
-    mode = mode_list;
-    chosen_index = -1;
-    count = preburst_online_servers(servers, list_max, &chosen_index);
-
-    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
-    if (status != NULL && status[0] != '\0')
-        message->append_line(status, 1);
-    else if (count != 0)
-        message->append_line("Choose a server to connect, or add/manage servers.", 1);
-    else
-        message->append_line("No servers configured. Select Add Server to enter host:port.", 1);
-
-    const s32 extras = count > 0 ? 3 : 2;
-    menu = create_titled_window_menu(&menu_pos, (s32)count + extras, "SERVER", local_client_id);
-    for (uint32_t i = 0; i < count; ++i) {
-        char address[sizeof servers[i].host + 8];
-        snprintf(address, sizeof address, "%s:%u", servers[i].host, (unsigned)servers[i].port);
-        if (strcmp(address, servers[i].name) == 0 || strchr(servers[i].name, ':') != NULL ||
-            strcmp(servers[i].host, servers[i].name) == 0)
-            snprintf(labels[i], sizeof labels[i], "%s", servers[i].name);
-        else
-            snprintf(labels[i], sizeof labels[i], "%s  %s", servers[i].name, address);
-        menu->add_text_entry(labels[i], 6, (s32)i);
-    }
-    menu->add_text_entry("Add Server...", 6, action_add_server);
-    if (count > 0)
-        menu->add_text_entry("Manage / Hunter's License...", 6, action_manage_server);
-    menu->add_text_entry("Back", 6, action_back);
-    menu->update_layout_height(menu_width);
-    if (chosen_index >= 0 && (uint32_t)chosen_index < count)
-        menu->set_selected_index((s16)chosen_index);
+void TAdServerListGC::set_status(const char* msg, bool err) {
+    copy_str(status_msg, sizeof status_msg, msg);
+    status_is_error = err;
 }
 
-void TAdServerListGC::open_native_add(const char* status) {
+void TAdServerListGC::load_license_into_form(const char* server_name) {
+    preburst_license lic;
+    memset(&lic, 0, sizeof lic);
+    bool found = false;
+    if (server_name != NULL && server_name[0] != '\0' && preburst_online_get_license(server_name, &lic) != 0)
+        found = true;
+    else if (preburst_memcard_get_license(&lic) != 0)
+        found = true;
+
+    if (found) {
+        char dec[11] = "";
+        preburst_online_serial_to_decimal(lic.serial, dec);
+        copy_str(lic_serial_dec, sizeof lic_serial_dec, dec[0] ? dec : lic.serial);
+        copy_str(lic_access, sizeof lic_access, lic.access_key);
+        copy_str(lic_password, sizeof lic_password, lic.password);
+    } else {
+        lic_serial_dec[0] = '\0';
+        lic_access[0] = '\0';
+        lic_password[0] = '\0';
+    }
+    memset(&lic, 0, sizeof lic);
+}
+
+void TAdServerListGC::populate_edit_form(const preburst_online_entry& e, bool editing) {
+    editing_existing = editing;
+    confirm_delete = false;
+    copy_str(editing_old_name, sizeof editing_old_name, editing ? e.name : "");
+    copy_str(form_name, sizeof form_name, e.name);
+    copy_str(form_host, sizeof form_host, e.host);
+    snprintf(form_port, sizeof form_port, "%u", (unsigned)(e.port ? e.port : 9103));
+    form_license_mode = e.license_mode == PREBURST_LICENSE_SAVE ? PREBURST_LICENSE_SAVE : PREBURST_LICENSE_MADE;
+}
+
+void TAdServerListGC::sync_selection() {
+    int32_t chosen = -1;
+    count = preburst_online_list(entries, max_entries, &chosen);
+    sel_idx = -1;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (selected_server[0] != '\0' && strcmp(entries[i].name, selected_server) == 0) {
+            sel_idx = (int32_t)i;
+            break;
+        }
+    }
+    if (sel_idx < 0 && chosen >= 0 && (uint32_t)chosen < count)
+        sel_idx = chosen;
+    if (sel_idx < 0 && count > 0)
+        sel_idx = 0;
+    if (sel_idx >= 0) {
+        copy_str(selected_server, sizeof selected_server, entries[sel_idx].name);
+        load_license_into_form(entries[sel_idx].name);
+    } else {
+        selected_server[0] = '\0';
+        load_license_into_form(NULL);
+    }
+}
+
+void TAdServerListGC::format_serial_summary(char* out, size_t cap, uint8_t license_mode) const {
+    if (lic_serial_dec[0] == '\0') {
+        copy_str(out, cap, license_mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Auto on connect");
+        return;
+    }
+    if (hide_credentials) {
+        const size_t len = strlen(lic_serial_dec);
+        if (len >= 4)
+            snprintf(out, cap, "******%s", lic_serial_dec + len - 4);
+        else
+            copy_str(out, cap, "**********");
+        return;
+    }
+    copy_str(out, cap, lic_serial_dec);
+}
+
+bool TAdServerListGC::apply_host_or_address(const char* raw, bool update_port) {
+    char clean[300];
+    trim_copy(clean, sizeof clean, raw);
+    char* p = clean;
+    if (strncmp(p, "http://", 7) == 0)
+        p += 7;
+    else if (strncmp(p, "https://", 8) == 0)
+        p += 8;
+    if (char* slash = strchr(p, '/'))
+        *slash = '\0';
+
+    char* colon = strrchr(p, ':');
+    if (colon != NULL && colon[1] != '\0') {
+        uint16_t port = 9103;
+        if (parse_port_u16(colon + 1, &port)) {
+            *colon = '\0';
+            copy_str(form_host, sizeof form_host, p);
+            if (update_port)
+                snprintf(form_port, sizeof form_port, "%u", (unsigned)port);
+            return form_host[0] != '\0';
+        }
+    }
+    copy_str(form_host, sizeof form_host, p);
+    return form_host[0] != '\0';
+}
+
+// Mirrors seam/online_ui.cpp's write_list_view:
+//   - Summary strip (Selected server + Hunter's License status + optional status banner)
+//   - Primary Connect CTA at row 0 (so one A press connects immediately)
+//   - Saved Servers list (selecting highlights/selects without connecting)
+//   - Edit "<selected>", Hunter's License, Add New Server, Back
+void TAdServerListGC::open_list_view(s16 focus_row) {
     clear_native();
-    mode = mode_add;
+    view = VIEW_LIST;
+    active_field = FIELD_NONE;
+    confirm_delete = false;
+    sync_selection();
+
+    const uint8_t sel_mode = sel_idx >= 0 ? entries[sel_idx].license_mode : PREBURST_LICENSE_MADE;
+    char serial_summary[32];
+    format_serial_summary(serial_summary, sizeof serial_summary, sel_mode);
+
     message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
-    message->append_line("Enter server address (host or host:port).", 1);
-    if (status != NULL && status[0] != '\0')
-        message->append_line(status, 1);
-    keyboard = new TKeyBoardControl(this, 64, 1, 2, local_client_id);
+    if (sel_idx >= 0) {
+        char line1[160];
+        char addr[300];
+        snprintf(addr, sizeof addr, "%s:%u", entries[sel_idx].host, (unsigned)entries[sel_idx].port);
+        if (strcmp(entries[sel_idx].name, addr) != 0)
+            snprintf(line1, sizeof line1, "Selected: %s (%s)", entries[sel_idx].name, addr);
+        else
+            snprintf(line1, sizeof line1, "Selected: %s", entries[sel_idx].name);
+        message->append_line(line1, 1);
+    } else {
+        message->append_line("No server selected. Choose Add New Server below.", 1);
+    }
+    {
+        char line2[128];
+        snprintf(line2, sizeof line2, "License: %s", serial_summary);
+        message->append_line(line2, 1);
+    }
+    if (status_msg[0] != '\0')
+        message->append_line(status_msg, 1);
+
+    uint32_t row = 0;
+    const s32 total_rows = (sel_idx >= 0 ? 1 : 0) + (s32)count + (sel_idx >= 0 ? 4 : 3);
+    menu = create_titled_window_menu(&menu_pos, total_rows, "NETWORK", local_client_id);
+
+    if (sel_idx >= 0) {
+        const preburst_online_entry& cur = entries[sel_idx];
+        if (strcmp(cur.name, cur.host) == 0 || strchr(cur.name, ':') != NULL)
+            snprintf(row_labels[row], sizeof row_labels[row], "Connect to %s:%u", cur.host, (unsigned)cur.port);
+        else
+            snprintf(row_labels[row], sizeof row_labels[row], "Connect to %s (%s:%u)", cur.name, cur.host,
+                     (unsigned)cur.port);
+        menu->add_text_entry(row_labels[row], 6, act_connect);
+        ++row;
+    }
+
+    for (uint32_t i = 0; i < count && row < max_menu_rows; ++i) {
+        const bool selected = (int32_t)i == sel_idx;
+        const char* src = entries[i].license_mode == PREBURST_LICENSE_SAVE ? "Card" : "File";
+        const char* mark = selected ? "* " : "  ";
+        if (strcmp(entries[i].name, entries[i].host) == 0 || strchr(entries[i].name, ':') != NULL)
+            snprintf(row_labels[row], sizeof row_labels[row], "%s%s:%u [%s]", mark, entries[i].host,
+                     (unsigned)entries[i].port, src);
+        else
+            snprintf(row_labels[row], sizeof row_labels[row], "%s%s (%s:%u - %s)", mark, entries[i].name,
+                     entries[i].host, (unsigned)entries[i].port, src);
+        menu->add_text_entry(row_labels[row], 6, (s32)i);
+        ++row;
+    }
+
+    if (sel_idx >= 0 && row < max_menu_rows) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Edit \"%s\"", entries[sel_idx].name);
+        menu->add_text_entry(row_labels[row], 6, act_go_edit);
+        ++row;
+
+        snprintf(row_labels[row], sizeof row_labels[row], "Hunter's License - %s", entries[sel_idx].name);
+        menu->add_text_entry(row_labels[row], 6, act_go_license);
+        ++row;
+    }
+    menu->add_text_entry("Add New Server", 6, act_go_add);
+    if (sel_idx < 0)
+        menu->add_text_entry("Hunter's License", 6, act_go_license);
+    menu->add_text_entry("Back", 6, act_back);
+    menu->update_layout_height(menu_width);
+    if (focus_row > 0 && focus_row < total_rows)
+        menu->set_selected_index(focus_row);
+}
+
+// Mirrors seam/online_ui.cpp's write_edit_view.
+void TAdServerListGC::open_edit_view(s16 focus_row) {
+    clear_native();
+    view = VIEW_EDIT;
+    active_field = FIELD_NONE;
+
+    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
+    message->append_line(editing_existing ? "Edit Server Preset" : "Add Server Preset", 1);
+    if (status_msg[0] != '\0')
+        message->append_line(status_msg, 1);
+    else
+        message->append_line("Select a field to edit, then choose Save.", 1);
+
+    const s32 total_rows = editing_existing ? 7 : 6;
+    menu = create_titled_window_menu(&menu_pos, total_rows, editing_existing ? "EDIT SERVER" : "ADD SERVER",
+                                     local_client_id);
+    uint32_t row = 0;
+    snprintf(row_labels[row], sizeof row_labels[row], "Nickname: %s", form_name[0] ? form_name : "(auto)");
+    menu->add_text_entry(row_labels[row++], 6, act_fld_name);
+
+    snprintf(row_labels[row], sizeof row_labels[row], "Host or IP: %s", form_host[0] ? form_host : "(required)");
+    menu->add_text_entry(row_labels[row++], 6, act_fld_host);
+
+    snprintf(row_labels[row], sizeof row_labels[row], "Port: %s", form_port[0] ? form_port : "9103");
+    menu->add_text_entry(row_labels[row++], 6, act_fld_port);
+
+    snprintf(row_labels[row], sizeof row_labels[row], "License Source: %s", mode_label(form_license_mode));
+    menu->add_text_entry(row_labels[row++], 6, act_lic_mode);
+
+    menu->add_text_entry(editing_existing ? "Save Changes" : "Save Server", 6, act_srv_save);
+    if (editing_existing)
+        menu->add_text_entry(confirm_delete ? "Confirm Delete Server" : "Delete Server", 6, act_srv_del);
+    menu->add_text_entry("Back to Servers", 6, act_edit_back);
+    menu->update_layout_height(menu_width);
+    if (focus_row > 0 && focus_row < total_rows)
+        menu->set_selected_index(focus_row);
+}
+
+// Mirrors seam/online_ui.cpp's write_license_view.
+void TAdServerListGC::open_license_view(s16 focus_row) {
+    clear_native();
+    view = VIEW_LICENSE;
+    active_field = FIELD_NONE;
+
+    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
+    {
+        char title[120];
+        if (selected_server[0] != '\0')
+            snprintf(title, sizeof title, "Hunter's License - %s", selected_server);
+        else
+            copy_str(title, sizeof title, "Hunter's License");
+        message->append_line(title, 1);
+    }
+    if (hide_credentials) {
+        char ser[32];
+        char masked[128];
+        format_serial_summary(ser, sizeof ser, PREBURST_LICENSE_MADE);
+        snprintf(masked, sizeof masked, "SN: %s  AK: %s  PW: %s", ser, lic_access[0] ? "************" : "(not set)",
+                 lic_password[0] ? "********" : "(not set)");
+        message->append_line(masked, 1);
+    } else {
+        message->append_line("10-digit Serial, 12-char Access Key, 1-8 char Password.", 1);
+    }
+    if (status_msg[0] != '\0')
+        message->append_line(status_msg, 1);
+
+    const s32 total_rows = hide_credentials ? 4 : 7;
+    menu = create_titled_window_menu(&menu_pos, total_rows, "HUNTER'S LICENSE", local_client_id);
+    uint32_t row = 0;
+    snprintf(row_labels[row], sizeof row_labels[row], "Mask Credentials: %s", hide_credentials ? "On" : "Off");
+    menu->add_text_entry(row_labels[row++], 6, act_tog_hide);
+
+    if (!hide_credentials) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Serial (10 digits): %s",
+                 lic_serial_dec[0] ? lic_serial_dec : "(not set)");
+        menu->add_text_entry(row_labels[row++], 6, act_fld_serial);
+
+        snprintf(row_labels[row], sizeof row_labels[row], "Access Key (12 chars): %s",
+                 lic_access[0] ? lic_access : "(not set)");
+        menu->add_text_entry(row_labels[row++], 6, act_fld_access);
+
+        snprintf(row_labels[row], sizeof row_labels[row], "Password (1-8 chars): %s",
+                 lic_password[0] ? lic_password : "(not set)");
+        menu->add_text_entry(row_labels[row++], 6, act_fld_pass);
+    }
+
+    menu->add_text_entry("Save License", 6, act_lic_save);
+    menu->add_text_entry("Generate Random License", 6, act_lic_gen);
+    menu->add_text_entry("Back to Servers", 6, act_lic_back);
+    menu->update_layout_height(menu_width);
+    if (focus_row > 0 && focus_row < total_rows)
+        menu->set_selected_index(focus_row);
+}
+
+void TAdServerListGC::open_field_keyboard(FieldTarget field, const char* prompt, s32 max_len) {
+    clear_native();
+    active_field = field;
+    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
+    message->append_line(prompt, 1);
+    if (status_msg[0] != '\0')
+        message->append_line(status_msg, 1);
+    keyboard = new TKeyBoardControl(this, max_len, 1, 2, local_client_id);
     if (keyboard != NULL) {
         NJS_POINT2 pos = kb_pos;
         keyboard->set_position(&pos);
     }
 }
 
-void TAdServerListGC::open_native_manage(uint32_t index) {
-    clear_native();
-    if (index >= count) {
-        open_native_list();
+void TAdServerListGC::finish_field_keyboard() {
+    if (keyboard == NULL) {
+        active_field = FIELD_NONE;
+        if (view == VIEW_EDIT)
+            open_edit_view();
+        else
+            open_license_view();
         return;
     }
-    mode = mode_manage;
-    managed_index = index;
-    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
-    char line[128];
-    snprintf(line, sizeof line, "Server: %s (%s:%u)", servers[index].name, servers[index].host,
-             (unsigned)servers[index].port);
-    message->append_line(line, 1);
-
-    menu = create_titled_window_menu(&menu_pos, 4, "SERVER OPTIONS", local_client_id);
-    menu->add_text_entry("Connect", 6, manage_connect);
-    menu->add_text_entry("Hunter's License", 6, manage_license);
-    menu->add_text_entry("Delete Server", 6, manage_delete);
-    menu->add_text_entry("Back", 6, manage_back);
-    menu->update_layout_height(menu_width);
-}
-
-void TAdServerListGC::open_native_license(const char* status) {
-    clear_native();
-    if (managed_index >= count) {
-        open_native_list();
+    if (keyboard->is_cancelled()) {
+        const FieldTarget prev = active_field;
+        active_field = FIELD_NONE;
+        if (view == VIEW_EDIT) {
+            const s16 row = prev == FIELD_NAME ? 0 : (prev == FIELD_HOST ? 1 : 2);
+            open_edit_view(row);
+        } else {
+            const s16 row = prev == FIELD_SERIAL ? 1 : (prev == FIELD_ACCESS ? 2 : 3);
+            open_license_view(row);
+        }
         return;
     }
-    mode = mode_license;
-    preburst_license lic;
-    memset(&lic, 0, sizeof lic);
-    const int32_t has_lic = preburst_online_get_license(servers[managed_index].name, &lic);
-    message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
-    if (status != NULL && status[0] != '\0')
-        message->append_line(status, 1);
-    if (has_lic != 0) {
-        char dec[11];
-        char line1[96];
-        char line2[96];
-        preburst_online_serial_to_decimal(lic.serial, dec);
-        snprintf(line1, sizeof line1, "SN: %s (%s)  AK: %s", dec, lic.serial, lic.access_key);
-        snprintf(line2, sizeof line2, "Server: %s  PW: %s", servers[managed_index].name,
-                 lic.password[0] ? lic.password : "(none)");
-        message->append_line(line1, 1);
-        message->append_line(line2, 1);
+    if (!keyboard->is_confirmed())
+        return;
+
+    char* text = keyboard->realloc_buffer();
+    const FieldTarget prev = active_field;
+    active_field = FIELD_NONE;
+    if (text != NULL) {
+        switch (prev) {
+        case FIELD_NAME: trim_copy(form_name, sizeof form_name, text); break;
+        case FIELD_HOST: (void)apply_host_or_address(text, true); break;
+        case FIELD_PORT: trim_copy(form_port, sizeof form_port, text); break;
+        case FIELD_SERIAL: trim_copy(lic_serial_dec, sizeof lic_serial_dec, text); break;
+        case FIELD_ACCESS: trim_copy(lic_access, sizeof lic_access, text); break;
+        case FIELD_PASS: trim_copy(lic_password, sizeof lic_password, text); break;
+        case FIELD_NONE:
+        default: break;
+        }
+        delete[] text;
+    }
+    set_status("");
+    if (view == VIEW_EDIT) {
+        const s16 row = prev == FIELD_NAME ? 0 : (prev == FIELD_HOST ? 1 : 2);
+        open_edit_view(row);
     } else {
-        message->append_line("No Hunter's License stored for this server.", 1);
-        message->append_line("Select Generate New to create one.", 1);
+        const s16 row = prev == FIELD_SERIAL ? 1 : (prev == FIELD_ACCESS ? 2 : 3);
+        open_license_view(row);
     }
-    memset(&lic, 0, sizeof lic);
-
-    menu = create_titled_window_menu(&menu_pos, 2, "HUNTER'S LICENSE", local_client_id);
-    menu->add_text_entry("Generate New License", 6, license_generate);
-    menu->add_text_entry("Back", 6, license_back);
-    menu->update_layout_height(menu_width);
 }
 
 void TAdServerListGC::run_task() {
@@ -260,83 +655,209 @@ void TAdServerListGC::run_task() {
         return;
     }
 
-    if (mode == mode_add) {
-        if (keyboard == NULL) {
-            open_native_list();
-            return;
-        }
-        if (keyboard->is_cancelled()) {
-            open_native_list();
-            return;
-        }
-        if (!keyboard->is_confirmed())
-            return;
-        char* text = keyboard->realloc_buffer();
-        const int32_t valid = text != NULL && preburst_online_address_valid(text) != 0;
-        if (valid) {
-            if (preburst_online_add(text) != 0) {
-                delete[] text;
-                open_native_list("Server added.");
-            } else {
-                delete[] text;
-                open_native_add("Could not save server.");
-            }
-        } else {
-            delete[] text;
-            play_sound_effect(0x53F06, 0, 0, 0);
-            open_native_add("Invalid address. Use host or host:port.");
-        }
+    if (active_field != FIELD_NONE) {
+        finish_field_keyboard();
         return;
     }
 
     if (menu == NULL)
         return;
 
-    if (mode == mode_license) {
+    if (view == VIEW_EDIT) {
         if (menu->is_cancelled()) {
-            open_native_manage(managed_index);
-            return;
-        }
-        if (!menu->is_decided())
-            return;
-        if (menu->get_selected_value() == license_generate) {
-            preburst_license lic;
-            memset(&lic, 0, sizeof lic);
-            if (preburst_online_generate_license(servers[managed_index].name, &lic) != 0)
-                open_native_license("Generated new Hunter's License.");
-            else
-                open_native_license("Could not generate license.");
-            memset(&lic, 0, sizeof lic);
-            return;
-        }
-        open_native_manage(managed_index);
-        return;
-    }
-
-    if (mode == mode_manage) {
-        if (menu->is_cancelled()) {
-            open_native_list();
+            set_status("");
+            open_list_view();
             return;
         }
         if (!menu->is_decided())
             return;
         const s32 value = menu->get_selected_value();
-        if (value == manage_connect) {
-            preburst_online_choose(servers[managed_index].name);
-            done = true;
-            clear_native();
-            connect_chosen();
-        } else if (value == manage_license) {
-            open_native_license();
-        } else if (value == manage_delete) {
-            preburst_online_delete_entry(servers[managed_index].name);
-            open_native_list("Server deleted.");
-        } else {
-            open_native_list();
+        switch (value) {
+        case act_fld_name:
+            set_status("");
+            open_field_keyboard(FIELD_NAME, "Enter server nickname (optional).", 64);
+            break;
+        case act_fld_host:
+            set_status("");
+            open_field_keyboard(FIELD_HOST, "Enter Host or IP (or host:port).", 64);
+            break;
+        case act_fld_port:
+            set_status("");
+            open_field_keyboard(FIELD_PORT, "Enter server port (1-65535, default 9103).", 8);
+            break;
+        case act_lic_mode:
+            form_license_mode =
+                form_license_mode == PREBURST_LICENSE_SAVE ? PREBURST_LICENSE_MADE : PREBURST_LICENSE_SAVE;
+            confirm_delete = false;
+            set_status("");
+            open_edit_view(3);
+            break;
+        case act_srv_save: {
+            uint16_t port = 9103;
+            if (!parse_port_u16(form_port, &port)) {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Port must be between 1 and 65535.", true);
+                open_edit_view(2);
+                return;
+            }
+            if (form_host[0] == '\0') {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Enter a Host or IP address first.", true);
+                open_edit_view(1);
+                return;
+            }
+            preburst_online_entry entry;
+            memset(&entry, 0, sizeof entry);
+            copy_str(entry.host, sizeof entry.host, form_host);
+            if (form_name[0] != '\0')
+                copy_str(entry.name, sizeof entry.name, form_name);
+            else
+                snprintf(entry.name, sizeof entry.name, "%s:%u", entry.host, (unsigned)port);
+            entry.port = port;
+            entry.license_mode = form_license_mode;
+            const int32_t res = preburst_online_save_entry(editing_existing ? editing_old_name : NULL, &entry);
+            if (res == 1) {
+                copy_str(selected_server, sizeof selected_server, entry.name);
+                load_license_into_form(entry.name);
+                char msg[140];
+                snprintf(msg, sizeof msg, "Saved %s (%s:%u).", entry.name, entry.host, (unsigned)entry.port);
+                set_status(msg);
+                open_list_view();
+            } else if (res == -2) {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Another server already uses that nickname.", true);
+                open_edit_view(0);
+            } else {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Invalid host or nickname.", true);
+                open_edit_view(1);
+            }
+            break;
+        }
+        case act_srv_del:
+            if (!confirm_delete) {
+                confirm_delete = true;
+                set_status("Press Confirm Delete Server to remove this preset.", true);
+                open_edit_view(5);
+                return;
+            }
+            if (preburst_online_delete_entry(editing_old_name) != 0) {
+                char msg[128];
+                snprintf(msg, sizeof msg, "Deleted %s.", editing_old_name);
+                selected_server[0] = '\0';
+                set_status(msg);
+                open_list_view();
+            } else {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Could not delete that server entry.", true);
+                open_edit_view(5);
+            }
+            break;
+        case act_edit_back:
+        default:
+            set_status("");
+            open_list_view();
+            break;
         }
         return;
     }
 
+    if (view == VIEW_LICENSE) {
+        if (menu->is_cancelled()) {
+            set_status("");
+            open_list_view();
+            return;
+        }
+        if (!menu->is_decided())
+            return;
+        const s32 value = menu->get_selected_value();
+        switch (value) {
+        case act_tog_hide:
+            hide_credentials = !hide_credentials;
+            set_status("");
+            open_license_view(0);
+            break;
+        case act_fld_serial:
+            set_status("");
+            open_field_keyboard(FIELD_SERIAL, "Enter 10-digit decimal Serial Number.", 12);
+            break;
+        case act_fld_access:
+            set_status("");
+            open_field_keyboard(FIELD_ACCESS, "Enter 12-character Access Key.", 16);
+            break;
+        case act_fld_pass:
+            set_status("");
+            open_field_keyboard(FIELD_PASS, "Enter Password (1-8 letters or digits).", 8);
+            break;
+        case act_lic_gen: {
+            preburst_license fresh;
+            memset(&fresh, 0, sizeof fresh);
+            (void)preburst_online_generate_license(NULL, &fresh);
+            char dec[11] = "";
+            preburst_online_serial_to_decimal(fresh.serial, dec);
+            copy_str(lic_serial_dec, sizeof lic_serial_dec, dec);
+            copy_str(lic_access, sizeof lic_access, fresh.access_key);
+            copy_str(lic_password, sizeof lic_password, fresh.password);
+            memset(&fresh, 0, sizeof fresh);
+            hide_credentials = false;
+            set_status("Generated new license. Select Save License to keep.");
+            open_license_view(4);
+            break;
+        }
+        case act_lic_save: {
+            preburst_license lic;
+            memset(&lic, 0, sizeof lic);
+            if (preburst_online_normalize_serial(lic_serial_dec, lic.serial) == 0) {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Serial must be 10 decimal digits (non-zero).", true);
+                open_license_view(hide_credentials ? 1 : 1);
+                return;
+            }
+            if (!strip_access_key(lic_access, lic.access_key)) {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Access Key must be 12 letters or digits.", true);
+                open_license_view(hide_credentials ? 1 : 2);
+                return;
+            }
+            copy_str(lic.password, sizeof lic.password, lic_password);
+            if (!valid_password(lic.password) || preburst_online_license_valid(&lic) == 0) {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Password must be 1 to 8 letters or digits.", true);
+                open_license_view(hide_credentials ? 1 : 3);
+                return;
+            }
+            char dec[11] = "";
+            preburst_online_serial_to_decimal(lic.serial, dec);
+            copy_str(lic_serial_dec, sizeof lic_serial_dec, dec);
+            copy_str(lic_access, sizeof lic_access, lic.access_key);
+
+            bool saved_server = false;
+            if (selected_server[0] != '\0')
+                saved_server = preburst_online_set_license(selected_server, &lic) > 0;
+            const bool saved_card = preburst_memcard_set_license(&lic) != 0;
+            memset(&lic, 0, sizeof lic);
+
+            if (saved_server && saved_card)
+                set_status("Saved Hunter's License to server and Memory Card.");
+            else if (saved_server)
+                set_status("Saved Hunter's License for this server.");
+            else if (saved_card)
+                set_status("Saved Hunter's License to Memory Card.");
+            else
+                set_status("Add and select a server first to save.", true);
+            open_license_view(hide_credentials ? 1 : 4);
+            break;
+        }
+        case act_lic_back:
+        default:
+            set_status("");
+            open_list_view();
+            break;
+        }
+        return;
+    }
+
+    // VIEW_LIST
     if (menu->is_cancelled()) {
         done = true;
         clear_native();
@@ -346,37 +867,63 @@ void TAdServerListGC::run_task() {
     if (!menu->is_decided())
         return;
     const s32 value = menu->get_selected_value();
-    if (value == action_add_server) {
-        open_native_add();
-        return;
-    }
-    if (value == action_manage_server) {
-        const uint32_t target = (chosen_index >= 0 && (uint32_t)chosen_index < count) ? (uint32_t)chosen_index : 0u;
-        open_native_manage(target);
-        return;
-    }
-    if (value < 0 || (uint32_t)value >= count) {
+    if (value == act_connect) {
+        if (selected_server[0] == '\0') {
+            play_sound_effect(0x53F06, 0, 0, 0);
+            set_status("Select or add a server first.", true);
+            open_list_view();
+            return;
+        }
+        (void)preburst_online_choose(selected_server);
         done = true;
         clear_native();
-        TAdMultiChgGameModeGC::open_lic_agreement_scene();
+        connect_chosen();
         return;
     }
-    preburst_online_choose(servers[value].name);
+    if (value == act_go_edit && sel_idx >= 0) {
+        populate_edit_form(entries[sel_idx], true);
+        set_status("");
+        open_edit_view();
+        return;
+    }
+    if (value == act_go_license) {
+        load_license_into_form(selected_server);
+        set_status("");
+        open_license_view();
+        return;
+    }
+    if (value == act_go_add) {
+        preburst_online_entry blank;
+        memset(&blank, 0, sizeof blank);
+        blank.port = 9103;
+        blank.license_mode = PREBURST_LICENSE_MADE;
+        populate_edit_form(blank, false);
+        set_status("");
+        open_edit_view();
+        return;
+    }
+    if (value >= 0 && (uint32_t)value < count) {
+        // Selecting a saved server highlights it and updates selection + license preview without connecting,
+        // matching seam/online_ui.cpp's srv-<i> button behavior.
+        (void)preburst_online_choose(entries[value].name);
+        copy_str(selected_server, sizeof selected_server, entries[value].name);
+        load_license_into_form(entries[value].name);
+        set_status("");
+        open_list_view((s16)(value + 1));
+        return;
+    }
     done = true;
     clear_native();
-    connect_chosen();
+    TAdMultiChgGameModeGC::open_lic_agreement_scene();
 }
 
 struct TAdServerAddGC : public TAdServerListGC {
-    explicit TAdServerAddGC(TObject* parent) : TAdServerListGC(parent) {
-        if (!use_rmlui)
-            open_native_add();
-    }
+    explicit TAdServerAddGC(TObject* parent) : TAdServerListGC(parent, true) {}
 };
 
 } // namespace
 
-TObject* preburst_server_list_scene(TObject* parent) { return new TAdServerListGC(parent); }
+TObject* preburst_server_list_scene(TObject* parent) { return new TAdServerListGC(parent, false); }
 
 TObject* preburst_server_add_scene(TObject* parent) { return new TAdServerAddGC(parent); }
 

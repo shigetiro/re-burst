@@ -5,7 +5,6 @@
 // else is the game's.
 #include <sonar/endian.h>
 #if defined(__DREAMCAST__)
-#include <sonar/time.h>
 #include <stdlib.h>
 #include <string.h>
 #endif
@@ -173,8 +172,6 @@ int32_t preburst_load_gvm_stream(int32_t (*read_fn)(void *ctx, void *dst, uint32
                 }
                 do {
                 } while (is_gvm_load_ok() != 1);
-                if ((i & 3) == 3)
-                    sl_time_sleep_ns(18000000ull);
                 break;
             }
         } else if (data_len > 0u) {
@@ -350,10 +347,6 @@ s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
                 }
                 do {
                 } while (is_gvm_load_ok() != 1);
-#if defined(__DREAMCAST__)
-                if ((i & 3) == 3)
-                    sl_time_sleep_ns(18000000ull);
-#endif
                 break;
             }
         }

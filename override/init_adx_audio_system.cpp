@@ -38,22 +38,17 @@ void init_adx_audio_system(void) {
     adxt_set_error_callback(adxt_error_callback_stub, 0);
 #if defined(__DREAMCAST__)
     {
-        void *direct_ptr = NULL;
-        u32 direct_size = 0;
         const u32 total = ARGetSize();
         const u32 base = ARGetBaseAddress();
-        if (sl_dolphin_sdk_get_aram(&direct_ptr, &direct_size) == SL_OK && direct_size > base && direct_size < total) {
-            // Split ARAM mode (direct Main RAM base + SPU/paged upper DMA region): align MusyX to the direct region so
-            // subsequent ARAlloc pools (TSetManager, PlyMotionData.rlc, warning, keyboard) land in the DMA region.
-            musyx_aram = (direct_size - base) & ~0x1Fu;
-        } else {
-            const u32 usable = total > base ? (total - base) : 0u;
-            if (usable < 0xF00000u) {
-                if (usable > 0x480000u)
-                    musyx_aram = (usable - 0x3A0000u) & ~0x1Fu;
-                else
-                    musyx_aram = (usable / 2u) & ~0x1Fu;
-            }
+        const u32 usable = total > base ? (total - base) : 0u;
+        if (usable < 0xF00000u) {
+            // Reserve 3.875 MiB (0x3E0000) for subsequent Dolphin ARAlloc pools (TSetManager, PlyMotionData.rlc,
+            // warning, keyboard: ~3.59 MiB total) and give MusyX the remainder (~6.11 MiB on the 10 MiB ARAM budget,
+            // covering all 4 base banks + any stage/boss bank).
+            if (usable > 0x580000u)
+                musyx_aram = (usable - 0x3E0000u) & ~0x1Fu;
+            else
+                musyx_aram = (usable / 2u) & ~0x1Fu;
         }
     }
 #endif

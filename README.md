@@ -179,18 +179,22 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
 
 ### Dreamcast Hardware Readiness
 
-The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **6.35 MiB** static RAM
-footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, 2-slot fixed-function `FixedSink`, and `SONAR_WITH_UI=OFF`)
-and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB** with `--exclude-ext .sfd` for Flycast,
-GDEMU, or MODE) boot end-to-end in Flycast (`Dreamcast.RamMod32MB = yes`) through `NOW LOADING`, SEGA/Sonic Team/CRI
-logos, License Agreement, Calendar, Slot A save creation, the animated **Title Screen**, and the **Main Menu** with
-native 32,029 Hz stereo AICA audio and Maple controller input.
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **5.83 MiB** static
+footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, unified `Gl1Driver` / GLdc + `FixedSink`, and
+`SONAR_WITH_UI=OFF`) and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB** with
+`--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target a **32 MB RAM-modded Dreamcast** (or Flycast with
+`Dreamcast.RamMod32MB = yes`):
 
-Full Episode I & II Plus requires a **32 MB RAM-modded Dreamcast** (or Flycast's `Dreamcast.RamMod32MB = yes`): static
-ELF + GLdc + package index + audio take ~10.4 MiB before game boot, and the GameCube game's `sys_heap_handle` (~10.5 MiB)
-plus ARAM (~5.1 MiB) plus host/model/save runtime (~5.5 MiB) total ~31.5 MiB, exceeding a stock 16 MB Dreamcast. Fitting
-on a physical 700/800 MB CD-R would additionally require lossy downsampling of the 515 MiB of 44.1/48 kHz `.adx`/`.afs`
-music archives. *(Higher-RAM legacy/handheld consoles such as PS Vita, Wii, or New 3DS do not hit the Dreamcast RAM wall.)*
+- **Video**: Unified `Gl1Driver` (GLdc) + `FixedSink` at 640×480 with **4,956 KiB free PowerVR2 texture VRAM** (zero
+  VRAM theft), full 256×256 menu font pages, and native-resolution 16-bit twiddled textures (`RGB565` / `ARGB1555` /
+  `ARGB4444`) up to 512×256.
+- **RAM & ARAM**: 10 MiB cached Main-RAM ARAM (`3.875 MiB` reserved for Dolphin `ARAlloc` pools + `~6.11 MiB` for
+  MusyX sound banks) plus ~15.5 MiB unified console heap.
+- **Audio & Saves**: Native 32,029 Hz stereo AICA audio (64 voices, silent-bus aux dormancy), Maple controller input,
+  LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native PSO windows.
+- **Media**: Fitting on a physical 700/800 MB CD-R would additionally require lossy downsampling of the 515 MiB of
+  44.1/48 kHz `.adx`/`.afs` music archives. *(Higher-RAM legacy/handheld consoles such as PS Vita, Wii, or New 3DS do
+  not hit the Dreamcast RAM wall.)*
 
 
 ## Taking the decompilation's new work

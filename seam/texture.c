@@ -294,10 +294,10 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     if (token == NULL || src_texels == NULL || width == 0 || height == 0 || format < 0 || format > 0xFF ||
         is_ci((uint32_t)format))
         return;
-    // On Dreamcast, PowerVR2 textures are capped at <= 8,192 texels (16 KiB at 16-bit); if a mipmapped texture is
-    // larger, step directly to its pre-filtered mip level instead of decoding a 256 KiB-1 MiB RGBA8 scratch buffer.
+    // With full PowerVR2 VRAM dedicated to GLdc textures, keep textures up to 512x256 (131,072 texels) at full
+    // native resolution; only step down mipmapped textures larger than 512x256 (e.g. 512x512 -> 256x256).
     const uint8_t* ptr = (const uint8_t*)src_texels;
-    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 8192u) {
+    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 131072u) {
         const size_t skip = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
         if (skip == 0)
             break;
@@ -316,98 +316,6 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     const size_t bytes = sl_gx_texture_decoded_size(&level, target);
     if (bytes == 0)
         return;
-    // Large RGBA8 textures (256x256 = 256 KiB, 512x512 = 1 MiB) would spike C-heap and are downscaled to <= 128x128
-    // 16-bit by Gl1Driver anyway. Decode in 16-row GX tile bands (<= 32 KiB scratch) and box-filter directly into
-    // 16-bit RGBA4444 (<= 32 KiB) so neither dynamic_decoded nor sl_texture_create ever spikes C-heap.
-    if (target == SL_GX_TARGET_RGBA8 && (uint64_t)width * height > 8192u && width >= 16u && height >= 16u &&
-        (width & 15u) == 0 && (height & 15u) == 0) {
-        uint32_t out_w = width;
-        uint32_t out_h = height;
-        while ((uint64_t)out_w * out_h > 8192u && (out_w > 16u || out_h > 16u)) {
-            if (out_w >= out_h && out_w > 16u)
-                out_w >>= 1;
-            else if (out_h > 16u)
-                out_h >>= 1;
-            else
-                break;
-        }
-        const uint32_t sx = width / out_w;
-        const uint32_t sy = height / out_h;
-        const uint32_t samples = sx * sy;
-        const uint32_t band_h = 16u;
-        const size_t band_src_bytes = sl_gx_texture_size((sl_gx_texture_format)format, width, band_h);
-        const size_t band_rgba_bytes = (size_t)width * band_h * 4u;
-        const size_t out_bytes = (size_t)out_w * out_h * 2u;
-        uint16_t* out16 = (uint16_t*)malloc(out_bytes);
-        if (out16 != NULL && band_src_bytes > 0) {
-            if (band_rgba_bytes > dynamic_decoded_cap) {
-                uint8_t* grown = realloc(dynamic_decoded, band_rgba_bytes);
-                if (grown != NULL) {
-                    dynamic_decoded = grown;
-                    dynamic_decoded_cap = band_rgba_bytes;
-                }
-            }
-            if (dynamic_decoded != NULL && dynamic_decoded_cap >= band_rgba_bytes) {
-                int ok = 1;
-                for (uint32_t y = 0; y < height; y += band_h) {
-                    const uint32_t rows = (y + band_h <= height) ? band_h : (height - y);
-                    const size_t cur_src = sl_gx_texture_size((sl_gx_texture_format)format, width, rows);
-                    const size_t cur_dst = (size_t)width * rows * 4u;
-                    const sl_gx_texture band = {.format = (sl_gx_texture_format)format,
-                                                .width = width,
-                                                .height = rows,
-                                                .data = ptr + (size_t)(y / band_h) * band_src_bytes,
-                                                .size = cur_src};
-                    if (sl_gx_texture_decode(&band, SL_GX_TARGET_RGBA8, dynamic_decoded, cur_dst) != cur_dst) {
-                        ok = 0;
-                        break;
-                    }
-                    for (uint32_t by = 0; by < rows; by += sy) {
-                        uint16_t* dst_row = out16 + (size_t)((y + by) / sy) * out_w;
-                        for (uint32_t ox = 0; ox < out_w; ++ox) {
-                            uint32_t r = 0, g = 0, b = 0, a = 0;
-                            for (uint32_t dy = 0; dy < sy; ++dy) {
-                                const uint8_t* rowp =
-                                    dynamic_decoded + (size_t)(by + dy) * width * 4u + (size_t)ox * sx * 4u;
-                                for (uint32_t dx = 0; dx < sx; ++dx) {
-                                    r += rowp[dx * 4u];
-                                    g += rowp[dx * 4u + 1u];
-                                    b += rowp[dx * 4u + 2u];
-                                    a += rowp[dx * 4u + 3u];
-                                }
-                            }
-                            r = (r / samples) >> 4;
-                            g = (g / samples) >> 4;
-                            b = (b / samples) >> 4;
-                            a = (a / samples) >> 4;
-                            dst_row[ox] = (uint16_t)((r << 12) | (g << 8) | (b << 4) | a);
-                        }
-                    }
-                }
-                if (ok) {
-                    sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
-                    desc.width = out_w;
-                    desc.height = out_h;
-                    desc.format = SL_TEXTURE_RGBA4444;
-                    desc.mip_count = 1;
-                    desc.data = out16;
-                    desc.debug_name = "preburst gvm";
-                    const sl_texture tex = sl_texture_create(&desc);
-                    if (tex.id != 0)
-                        resident_store(token, tex);
-                }
-            }
-            free(out16);
-            if (dynamic_decoded_cap > 16384u) {
-                free(dynamic_decoded);
-                dynamic_decoded = NULL;
-                dynamic_decoded_cap = 0;
-            }
-            return;
-        }
-        free(out16);
-        return;
-    }
     if (bytes > dynamic_decoded_cap) {
         uint8_t* grown = realloc(dynamic_decoded, bytes);
         if (grown == NULL)
@@ -421,25 +329,13 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     desc.width = width;
     desc.height = height;
     desc.mip_count = 1;
+    desc.format = (sl_texture_format)target;
+    desc.data = dynamic_decoded;
     desc.debug_name = "preburst gvm";
-    if (target == SL_GX_TARGET_RGBA8) {
-        // Pack RGBA8 -> 16-bit RGBA4444 in-place so sl_texture_create transfers half the bytes.
-        uint16_t* dst16 = (uint16_t*)dynamic_decoded;
-        const size_t count = (size_t)width * height;
-        for (size_t i = 0; i < count; ++i) {
-            const uint8_t* p = dynamic_decoded + i * 4u;
-            dst16[i] = (uint16_t)(((p[0] & 0xF0u) << 8) | ((p[1] & 0xF0u) << 4) | (p[2] & 0xF0u) | (p[3] >> 4));
-        }
-        desc.format = SL_TEXTURE_RGBA4444;
-        desc.data = dst16;
-    } else {
-        desc.format = (sl_texture_format)target;
-        desc.data = dynamic_decoded;
-    }
     const sl_texture tex = sl_texture_create(&desc);
     if (tex.id != 0)
         resident_store(token, tex);
-    if (dynamic_decoded_cap > 16384u) {
+    if (dynamic_decoded_cap > 65536u) {
         free(dynamic_decoded);
         dynamic_decoded = NULL;
         dynamic_decoded_cap = 0;
@@ -464,7 +360,7 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
     if (pal->entries == NULL || pal->count == 0)
         return 0;
     const uint8_t* ptr = (const uint8_t*)src_texels;
-    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 16384u) {
+    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 65536u) {
         const size_t skip = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
         if (skip == 0)
             break;
@@ -475,84 +371,28 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
     const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
     if (src_size == 0)
         return 0;
-    // Decode in 16-row GX tile bands (<= 16 KiB RGBA8 scratch) and pack directly to 16-bit RGBA4444 (<= 32 KiB for
-    // 128x128 HUD sheets so HUD icons/text remain crisp while reclaiming 640-840 KiB of permanent Main-RAM CI buffers).
-    uint32_t out_w = width;
-    uint32_t out_h = height;
-    while ((uint64_t)out_w * out_h > 16384u && (out_w > 16u || out_h > 16u)) {
-        if (out_w >= out_h && out_w > 16u)
-            out_w >>= 1;
-        else if (out_h > 16u)
-            out_h >>= 1;
-        else
-            break;
-    }
-    if ((width % out_w) != 0 || (height % out_h) != 0 || (width & 7u) != 0 || (height & 7u) != 0)
+    const sl_gx_texture level = {.format = (sl_gx_texture_format)format,
+                                 .width = width,
+                                 .height = height,
+                                 .data = ptr,
+                                 .size = src_size,
+                                 .tlut = pal->entries,
+                                 .tlut_format = (sl_gx_tlut_format)pal->format,
+                                 .tlut_count = pal->count};
+    const size_t bytes = sl_gx_texture_decoded_size(&level, SL_GX_TARGET_RGBA8);
+    if (bytes == 0)
         return 0;
-    const uint32_t sx = width / out_w;
-    const uint32_t sy = height / out_h;
-    const uint32_t samples = sx * sy;
-    const uint32_t band_h = height >= 16u ? 16u : height;
-    const size_t band_src_bytes = sl_gx_texture_size((sl_gx_texture_format)format, width, band_h);
-    const size_t band_rgba_bytes = (size_t)width * band_h * 4u;
-    const size_t out_bytes = (size_t)out_w * out_h * 2u;
-    if (band_src_bytes == 0 || out_bytes == 0)
+    uint8_t* rgba = (uint8_t*)malloc(bytes);
+    if (rgba == NULL)
         return 0;
-    uint16_t* out16 = (uint16_t*)malloc(out_bytes);
-    if (out16 == NULL)
-        return 0;
-    uint8_t* band_rgba = (uint8_t*)malloc(band_rgba_bytes);
-    if (band_rgba == NULL) {
-        free(out16);
-        return 0;
-    }
-    int ok = 1;
-    for (uint32_t y = 0; y < height; y += band_h) {
-        const uint32_t rows = (y + band_h <= height) ? band_h : (height - y);
-        const size_t cur_src = sl_gx_texture_size((sl_gx_texture_format)format, width, rows);
-        const size_t cur_dst = (size_t)width * rows * 4u;
-        const sl_gx_texture band = {.format = (sl_gx_texture_format)format,
-                                    .width = width,
-                                    .height = rows,
-                                    .data = ptr + (size_t)(y / band_h) * band_src_bytes,
-                                    .size = cur_src,
-                                    .tlut = pal->entries,
-                                    .tlut_format = (sl_gx_tlut_format)pal->format,
-                                    .tlut_count = pal->count};
-        if (sl_gx_texture_decode(&band, SL_GX_TARGET_RGBA8, band_rgba, cur_dst) != cur_dst) {
-            ok = 0;
-            break;
-        }
-        for (uint32_t by = 0; by < rows; by += sy) {
-            uint16_t* dst_row = out16 + (size_t)((y + by) / sy) * out_w;
-            for (uint32_t ox = 0; ox < out_w; ++ox) {
-                uint32_t r = 0, g = 0, b = 0, a = 0;
-                for (uint32_t dy = 0; dy < sy; ++dy) {
-                    const uint8_t* rowp = band_rgba + (size_t)(by + dy) * width * 4u + (size_t)ox * sx * 4u;
-                    for (uint32_t dx = 0; dx < sx; ++dx) {
-                        r += rowp[dx * 4u];
-                        g += rowp[dx * 4u + 1u];
-                        b += rowp[dx * 4u + 2u];
-                        a += rowp[dx * 4u + 3u];
-                    }
-                }
-                r = (r / samples) >> 4;
-                g = (g / samples) >> 4;
-                b = (b / samples) >> 4;
-                a = (a / samples) >> 4;
-                dst_row[ox] = (uint16_t)((r << 12) | (g << 8) | (b << 4) | a);
-            }
-        }
-    }
-    free(band_rgba);
     int32_t stored = 0;
-    if (ok) {
+    if (sl_gx_texture_decode(&level, SL_GX_TARGET_RGBA8, rgba, bytes) == bytes) {
         sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
-        desc.width = out_w;
-        desc.height = out_h;
-        desc.format = SL_TEXTURE_RGBA4444;
+        desc.width = width;
+        desc.height = height;
+        desc.format = SL_TEXTURE_RGBA8;
         desc.mip_count = 1;
-        desc.data = out16;
+        desc.data = rgba;
         desc.debug_name = "preburst ci";
         const sl_texture tex = sl_texture_create(&desc);
         if (tex.id != 0) {
@@ -560,7 +400,7 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
             stored = 1;
         }
     }
-    free(out16);
+    free(rgba);
     return stored;
 }
 #endif
@@ -584,21 +424,9 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
             sl_texture_release(d->texture);
         sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
 #if defined(__DREAMCAST__)
-        uint32_t out_w = width;
-        uint32_t out_h = height;
-        if (target == SL_GX_TARGET_RGBA8 && (uint64_t)out_w * out_h > 16384u && out_w >= 16u && out_h >= 16u &&
-            (out_w & 15u) == 0 && (out_h & 15u) == 0) {
-            while ((uint64_t)out_w * out_h > 16384u && (out_w > 16u || out_h > 16u)) {
-                if (out_w >= out_h && out_w > 16u)
-                    out_w >>= 1;
-                else if (out_h > 16u)
-                    out_h >>= 1;
-                else
-                    break;
-            }
-        }
-        desc.width = out_w;
-        desc.height = out_h;
+        // Keep dynamic menu font pages at full native resolution (e.g. 256x256) in PowerVR2's native 16-bit RGBA4444.
+        desc.width = width;
+        desc.height = height;
         desc.format = (target == SL_GX_TARGET_RGBA8) ? SL_TEXTURE_RGBA4444 : (sl_texture_format)target;
 #else
         desc.width = width;
@@ -653,96 +481,6 @@ static void flush_dynamics(void) {
         const size_t bytes = sl_gx_texture_decoded_size(&level, (sl_gx_target)d->target);
         if (bytes == 0)
             continue;
-#if defined(__DREAMCAST__)
-        // On Dreamcast, decode large RGBA8 dynamic textures (e.g. 256x256 menu fonts, 256x128 banners) in 16-row GX
-        // tile bands (<= 16 KiB scratch) straight into 16-bit RGBA4444 (<= 32 KiB) so we never spike C-heap with
-        // 64-262 KiB per-frame allocations.
-        if (d->target == SL_GX_TARGET_RGBA8 && bytes > 32768u && d->width >= 16u && d->height >= 16u &&
-            (d->width & 15u) == 0 && (d->height & 15u) == 0) {
-            uint32_t out_w = d->width;
-            uint32_t out_h = d->height;
-            while ((uint64_t)out_w * out_h > 16384u && (out_w > 16u || out_h > 16u)) {
-                if (out_w >= out_h && out_w > 16u)
-                    out_w >>= 1;
-                else if (out_h > 16u)
-                    out_h >>= 1;
-                else
-                    break;
-            }
-            const uint32_t sx = d->width / out_w;
-            const uint32_t sy = d->height / out_h;
-            const uint32_t samples = sx * sy;
-            const uint32_t band_h = 16u;
-            const size_t band_src_bytes = sl_gx_texture_size((sl_gx_texture_format)d->format, d->width, band_h);
-            const size_t band_rgba_bytes = (size_t)d->width * band_h * 4u;
-            const size_t out_bytes = (size_t)out_w * out_h * 2u;
-            uint16_t* out16 = (uint16_t*)malloc(out_bytes);
-            if (out16 != NULL && band_src_bytes > 0) {
-                if (band_rgba_bytes > dynamic_decoded_cap) {
-                    uint8_t* grown = realloc(dynamic_decoded, band_rgba_bytes);
-                    if (grown != NULL) {
-                        dynamic_decoded = grown;
-                        dynamic_decoded_cap = band_rgba_bytes;
-                    }
-                }
-                if (dynamic_decoded != NULL && dynamic_decoded_cap >= band_rgba_bytes) {
-                    int ok = 1;
-                    for (uint32_t y = 0; y < d->height; y += band_h) {
-                        const uint32_t rows = (y + band_h <= d->height) ? band_h : (d->height - y);
-                        const size_t cur_src = sl_gx_texture_size((sl_gx_texture_format)d->format, d->width, rows);
-                        const size_t cur_dst = (size_t)d->width * rows * 4u;
-                        sl_gx_texture band = {.format = (sl_gx_texture_format)d->format,
-                                              .width = d->width,
-                                              .height = rows,
-                                              .data = (const uint8_t*)d->texels + (size_t)(y / band_h) * band_src_bytes,
-                                              .size = cur_src};
-                        if (p != NULL) {
-                            band.tlut = p->entries;
-                            band.tlut_format = (sl_gx_tlut_format)p->format;
-                            band.tlut_count = p->count;
-                        }
-                        if (sl_gx_texture_decode(&band, SL_GX_TARGET_RGBA8, dynamic_decoded, cur_dst) != cur_dst) {
-                            ok = 0;
-                            break;
-                        }
-                        for (uint32_t by = 0; by < rows; by += sy) {
-                            uint16_t* dst_row = out16 + (size_t)((y + by) / sy) * out_w;
-                            for (uint32_t ox = 0; ox < out_w; ++ox) {
-                                uint32_t r = 0, g = 0, b = 0, a = 0;
-                                for (uint32_t dy = 0; dy < sy; ++dy) {
-                                    const uint8_t* rowp =
-                                        dynamic_decoded + (size_t)(by + dy) * d->width * 4u + (size_t)ox * sx * 4u;
-                                    for (uint32_t dx = 0; dx < sx; ++dx) {
-                                        r += rowp[dx * 4u];
-                                        g += rowp[dx * 4u + 1u];
-                                        b += rowp[dx * 4u + 2u];
-                                        a += rowp[dx * 4u + 3u];
-                                    }
-                                }
-                                r = (r / samples) >> 4;
-                                g = (g / samples) >> 4;
-                                b = (b / samples) >> 4;
-                                a = (a / samples) >> 4;
-                                dst_row[ox] = (uint16_t)((r << 12) | (g << 8) | (b << 4) | a);
-                            }
-                        }
-                    }
-                    if (ok) {
-                        (void)sl_texture_update(d->texture, out16);
-                        d->generation = palette_generation;
-                    }
-                }
-            }
-            free(out16);
-            d->dirty = 0;
-            if (dynamic_decoded_cap > 32768u) {
-                free(dynamic_decoded);
-                dynamic_decoded = NULL;
-                dynamic_decoded_cap = 0;
-            }
-            continue;
-        }
-#endif
         if (bytes > dynamic_decoded_cap) {
             uint8_t* grown = realloc(dynamic_decoded, bytes);
             if (grown == NULL) {
@@ -757,8 +495,7 @@ static void flush_dynamics(void) {
         if (sl_gx_texture_decode(&level, (sl_gx_target)d->target, dynamic_decoded, bytes) == bytes) {
 #if defined(__DREAMCAST__)
             if (d->target == SL_GX_TARGET_RGBA8) {
-                // Pack dynamic RGBA8 textures in-place to 16-bit RGBA4444 so sl_texture_update halves its C-heap copy
-                // and matches PowerVR2's native 16-bit format directly.
+                // Pack dynamic RGBA8 textures in-place to 16-bit RGBA4444 at full resolution so fonts stay crisp.
                 uint16_t* dst16 = (uint16_t*)dynamic_decoded;
                 const size_t px_count = (size_t)d->width * d->height;
                 for (size_t pi = 0; pi < px_count; ++pi) {
@@ -773,7 +510,7 @@ static void flush_dynamics(void) {
             d->generation = palette_generation;
         }
 #if defined(__DREAMCAST__)
-        if (dynamic_decoded_cap > 32768u) {
+        if (dynamic_decoded_cap > 65536u) {
             free(dynamic_decoded);
             dynamic_decoded = NULL;
             dynamic_decoded_cap = 0;

@@ -291,15 +291,10 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 #define PREBURST_ARAM_MEMORY 0u
 #endif
 // The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
-// console's 32,029 Hz, 5 ms. The voices: the most the kit sorts, as its own audio start asks for, past the 255 that
-// sndInit's 8-bit count allows; the game asks for 48.
+// console's 32,029 Hz, 5 ms. The game asks for 48 MusyX voices plus 3 ADX stream voices; 64 fits with headroom.
 #define PREBURST_AUDIO_RATE 32029u
 #define PREBURST_AUDIO_FRAME 160u
-#if defined(__DREAMCAST__)
 #define PREBURST_AUDIO_VOICES 64u
-#else
-#define PREBURST_AUDIO_VOICES 256u
-#endif
 // EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
 // stands in for, or the type a game takes for no adapter.
 #define PREBURST_EXI_BROADBAND 0x04020200u
@@ -1840,24 +1835,24 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Dreamcast (16 MB standard RAM / 8 MB VRAM): keep frame/draw tables tight for the 3-slot fixed-function sink,
-        // leaving maximum Main RAM for PSO's unified sys_heap_handle while comfortably serving Pioneer 2 & Episode 1.
-        desc.max_frame_mesh_bytes = 56u << 10;
-        desc.max_meshes = 384;
-        desc.max_models = 384;
-        desc.max_materials = 256;
+        // Dreamcast (32 MB RAM mod / 8 MB PowerVR2 VRAM via GLdc): full sharp rendering with generous frame/draw
+        // capacities for menus, Pioneer 2, and Episode I & II stages.
+        desc.max_frame_mesh_bytes = 512u << 10;
+        desc.max_meshes = 2048;
+        desc.max_models = 2048;
+        desc.max_materials = 512;
         desc.max_textures = 1024;
-        desc.max_frame_meshes = 48;
-        desc.max_views = 16;
-        desc.max_draws = 320;
-        desc.max_xforms = 384;
-        desc.max_xform_refs = 640;
-        desc.max_texture_refs = 320;
+        desc.max_frame_meshes = 128;
+        desc.max_views = 24;
+        desc.max_draws = 2048;
+        desc.max_xforms = 2048;
+        desc.max_xform_refs = 2048;
+        desc.max_texture_refs = 1024;
         desc.max_lights = 32;
-        desc.max_light_refs = 256;
-        desc.max_snaps = 48;
+        desc.max_light_refs = 512;
+        desc.max_snaps = 64;
         desc.max_copies = 8;
-        desc.max_morph_weights = 64;
+        desc.max_morph_weights = 128;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -2061,39 +2056,25 @@ int main(int argc, char** argv) {
             const struct mallinfo mi = mallinfo();
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
             const size_t free_total = free_top + (size_t)mi.fordblks;
-            // On stock 16 MB Dreamcast, ALL 7.75 MiB of ARAM (4.0 MiB direct MusyX + 3.75 MiB paged DMA ARAM) is
-            // backed by PowerVR2 VRAM (pre-partitioned in Gl1Driver::init) + AICA SPU RAM -> 0 bytes of Main RAM!
-            // Keep a 2.25 MiB unified Main RAM C-heap reserve for GLdc/FixedSink/preburst.models/VMU saves + sys_alloc
-            // C-heap fallback, leaving ~5.4 MiB for sys_heap_handle (effectively ~9 MiB with VRAM-resident
-            // textures/meshes).
-            const size_t reserve = free_total > (12u * 1024u * 1024u) ? (5632u * 1024u) : (2304u * 1024u);
-            size_t budget = free_total > reserve ? (free_total - reserve) : (2u * 1024u * 1024u);
+            // Defined Dreamcast prototype spec: 32 MB RAM mod (Flycast Dreamcast.RamMod32MB = yes) + full 8 MB
+            // PowerVR2 VRAM dedicated to GLdc textures (zero VRAM stolen for ARAM or meshes).
+            //   - 10 MiB cached Main-RAM ARAM (7.5 MiB MusyX sample banks + 2.5 MiB Dolphin ARAlloc pools).
+            //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining Main RAM
+            //     (~15.5 MiB on 32 MB mod) is shared seamlessly across PSO, GLdc, FixedSink, models, and VMU saves.
             size_t aram_budget;
-            size_t main_budget;
-            if (budget > (24u * 1024u * 1024u)) {
-                aram_budget = 16u * 1024u * 1024u;
-                main_budget = budget - aram_budget;
-                if (main_budget > (24u * 1024u * 1024u))
-                    main_budget = 24u * 1024u * 1024u;
-            } else if (budget > (12u * 1024u * 1024u)) {
-                aram_budget = 7680u * 1024u;
-                main_budget = budget;
+            const size_t main_budget = 64u * 1024u;
+            if (mem_top >= 0x8DC00000u && free_total > (16u * 1024u * 1024u)) {
+                aram_budget = 10u * 1024u * 1024u;
             } else {
-                // Stock 16 MB Dreamcast:
-                //   - 7.69 MiB ARAM (4032 KiB direct MusyX in PVR2 VRAM + 3840 KiB paged in AICA SPU = 0 Main RAM),
-                //     leaving 832 KiB PVR2 VRAM for FixedSink 3D meshes and ~902 KiB for GLdc 16-bit textures.
-                //   - 64 KiB arena (12 KiB low memory + 52 KiB heap descriptors; SH-4 hardware FSCA replaces the
-                //     512 KiB Ginja sin/cos lookup table) activates Dolphin SDK's unified console heap in
-                //     OSAllocFromHeap so 100% of remaining Main RAM (~8.2 MiB) is shared seamlessly across PSO, GLdc,
-                //     FixedSink, models, and VMU saves with zero stranded memory between partitions.
-                aram_budget = (4032u + 3840u) * 1024u;
-                main_budget = 64u * 1024u;
+                fprintf(stderr,
+                        "preburst_port: WARNING: 16 MB stock Dreamcast RAM detected (top=0x%lx); full PSO Ep I&II+ "
+                        "requires 32 MB RAM mod (Flycast: Dreamcast.RamMod32MB = yes)\n",
+                        (unsigned long)mem_top);
+                aram_budget = 4608u * 1024u;
             }
-            main_budget &= ~0xFFFu;
-            aram_budget &= ~0xFFFu;
             fprintf(stderr,
-                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> main=%u KiB "
-                    "aram=%u KiB\n",
+                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> unified heap "
+                    "(arena=%u KiB) aram=%u KiB\n",
                     (unsigned long)mem_top, (unsigned long)cur_brk, (unsigned)(free_top >> 10),
                     (unsigned)((size_t)mi.fordblks >> 10), (unsigned)(main_budget >> 10),
                     (unsigned)(aram_budget >> 10));
