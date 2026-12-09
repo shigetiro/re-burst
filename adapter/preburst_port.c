@@ -1569,32 +1569,21 @@ static int present(sl_window shown) {
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
 #if defined(__DREAMCAST__)
         {
-            // PowerVR2 scans out the last presented framebuffer at 60 Hz automatically. On the single-core 200 MHz
-            // SH-4, never waste CPU re-rendering an identical alpha==1.0 frame or starving a heavy 3D scene with
-            // mid-frame re-presents: present at full 60 FPS with 3-slot interpolation whenever present cost is light
-            // (<= 4.5 ms), and yield immediately to the game thread when the frame is already up to date.
+            // PowerVR2 scans out the last presented framebuffer at 60 Hz automatically, and Dreamcast uses the 2-slot
+            // direct-present renderer (no frame interpolation). Present once per new game frame so the single-core
+            // 200 MHz SH-4 never wastes CPU re-rendering identical frames.
             static uint64_t dc_last_presented_frame = 0;
-            static float dc_last_presented_alpha = -1.0f;
-            static uint64_t dc_last_present_ns = 0;
             const uint64_t cur_frame = preburst_frame_count();
-            if (cur_frame == 0) {
-                thd_sleep(10);
-                continue;
-            }
-            if (cur_frame == dc_last_presented_frame &&
-                ((dc_last_presented_alpha >= 0.999f && alpha >= 0.999f) || dc_last_present_ns > 4500000ull)) {
+            if (cur_frame == 0 || cur_frame == dc_last_presented_frame) {
                 thd_sleep(4);
                 continue;
             }
-            const uint64_t t0 = sl_time_now_ns();
-            if (sl_render_present(alpha) == SL_ERROR_NOT_FOUND) {
-                thd_sleep(10);
+            if (sl_render_present(1.0f) == SL_ERROR_NOT_FOUND) {
+                thd_sleep(8);
                 continue;
             }
-            dc_last_present_ns = sl_time_now_ns() - t0;
             dc_last_presented_frame = cur_frame;
-            dc_last_presented_alpha = alpha;
-            (void)sl_window_present(shown, alpha);
+            (void)sl_window_present(shown, 1.0f);
             if (fps_given)
                 fps_line(++presents);
             continue;

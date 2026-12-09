@@ -95,7 +95,7 @@ typedef struct dynamic_target {
 } dynamic_target;
 
 #if defined(__DREAMCAST__)
-enum { made_slots = 256, copy_slots = 4, dynamic_slots = 4, resident_slots = 1024 };
+enum { made_slots = 256, copy_slots = 4, dynamic_slots = 8, resident_slots = 1024 };
 typedef struct resident_target {
     const void* token;
     sl_texture texture;
@@ -483,12 +483,8 @@ static void flush_dynamics(void) {
             continue;
         if (bytes > dynamic_decoded_cap) {
             uint8_t* grown = realloc(dynamic_decoded, bytes);
-            if (grown == NULL) {
-#if defined(__DREAMCAST__)
-                d->dirty = 0;
-#endif
+            if (grown == NULL)
                 continue;
-            }
             dynamic_decoded = grown;
             dynamic_decoded_cap = bytes;
         }

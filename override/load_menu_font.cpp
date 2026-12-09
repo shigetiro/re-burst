@@ -18,9 +18,8 @@ void load_menu_font(void) {
         dc_menu_font_open = DVDOpen((char *)"S18all04.fon", &dc_menu_font_fi) ? 1 : 0;
     }
     if (menu_font_glyph_data != NULL) {
-        if (dc_menu_font_open) {
-            DVDReadPrio(&dc_menu_font_fi, menu_font_glyph_data, DC_MENU_FONT_CACHE_BYTES, 0, 2);
-        } else {
+        if (!dc_menu_font_open ||
+            DVDReadPrio(&dc_menu_font_fi, menu_font_glyph_data, DC_MENU_FONT_CACHE_BYTES, 0, 2) < 0) {
             memset(menu_font_glyph_data, 0, DC_MENU_FONT_CACHE_BYTES);
         }
     }
