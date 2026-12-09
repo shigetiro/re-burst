@@ -34,7 +34,46 @@
 #include <sonar/mem.h>
 #include <string.h>
 
+#if defined(__DREAMCAST__) && !defined(PREBURST_DC_THEAP_HDR_DEFINED)
+#define PREBURST_DC_THEAP_HDR_DEFINED
+struct preburst_dc_theap_hdr {
+    preburst_dc_theap_hdr *prev;
+    preburst_dc_theap_hdr *next;
+    u32 tracked;
+    u32 hdr_bytes;
+};
+static_assert(sizeof(preburst_dc_theap_hdr) == 16, "Dreamcast THeap block header is 16 bytes");
+#endif
+
 PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
+#if defined(__DREAMCAST__)
+    const size_t console = sl_mem_console_size(size, PREBURST_POOL_SCALE);
+    u32 node_size = (PREBURST_POOL_NODE - 1) + align + console;
+    node_size &= -align;
+    if (pad_04 != 0 && pad_0C + node_size > pad_04) {
+        return NULL;
+    }
+    const u32 hdr_bytes = align > 16u ? 32u : 16u;
+    u8 *raw = (u8 *)xmalloc(hdr_bytes + size);
+    if (raw == NULL) {
+        return NULL;
+    }
+    sl_mem_console_size_done();
+    u8 *ptr = raw + hdr_bytes;
+    preburst_dc_theap_hdr *hdr = ((preburst_dc_theap_hdr *)ptr) - 1;
+    hdr->prev = NULL;
+    hdr->next = (preburst_dc_theap_hdr *)heap_nodes;
+    hdr->tracked = node_size;
+    hdr->hdr_bytes = hdr_bytes;
+    if (hdr->next != NULL) {
+        hdr->next->prev = hdr;
+    }
+    heap_nodes = (heap_node *)hdr;
+    pad_0C += node_size;
+    memset(ptr, 0, size);
+    preburst_distance_block(ptr, size);
+    return ptr;
+#else
     heap_node *prev_node = heap_nodes;
     heap_node *node;
     heap_node *tmp;
@@ -82,4 +121,5 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
         }
     }
     return NULL;
+#endif
 }

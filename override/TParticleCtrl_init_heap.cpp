@@ -6,8 +6,8 @@
 void TParticleCtrl::init_heap(u32 size) {
     if (heap == NULL) {
 #if defined(__DREAMCAST__)
-        if (size > 0x40000u)
-            size = 0x40000u;
+        if (size > 0x20000u)
+            size = 0x20000u;
 #endif
         heap = new THeap(size, 0x10);
     }

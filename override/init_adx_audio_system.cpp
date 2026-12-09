@@ -2,14 +2,27 @@
 // ADX and MusyX boot: identical to MusicControl.cpp on desktop, and sized to the available ARAM budget on Dreamcast
 // so MusyX and subsequent ARAlloc pools (floor sets, player motions, warnings) stay inside the allocated ARAM.
 #include <dolphin/os.h>
+#if defined(__DREAMCAST__)
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
+#endif
 #include "preburst_seam.h"
 
 void init_adx_audio_system(void) {
     s32 i;
     u32 musyx_aram = 0xC00000;
 
-    bgm_stream_buffers[0] = xmalloc(0x2D1E4);
-    bgm_stream_buffers[1] = xmalloc(0x2D1E4);
+    const s32 bgm_buf_sizes[2] = {
+        0x2D1E4,
+#if defined(__DREAMCAST__)
+        // Secondary ADX BGM player only streams (never receives .acx bulk loads like slot 0): 32.4 KiB stereo PCM +
+        // 40 KiB (~1.0s) ADX compressed input ring saves 108 KiB of permanent Main RAM without audio underruns.
+        0x121E4,
+#else
+        0x2D1E4,
+#endif
+    };
+    bgm_stream_buffers[0] = xmalloc(bgm_buf_sizes[0]);
+    bgm_stream_buffers[1] = xmalloc(bgm_buf_sizes[1]);
     se_stream_buffer = xmalloc(0xA924);
     adx_rna_work_buffer = static_cast<u8 *>(xmalloc(0xA000));
     gcrna_bridge_init_buffers(adx_rna_work_buffer, 0xA000, 5);
@@ -25,16 +38,22 @@ void init_adx_audio_system(void) {
     adxt_set_error_callback(adxt_error_callback_stub, 0);
 #if defined(__DREAMCAST__)
     {
+        void *direct_ptr = NULL;
+        u32 direct_size = 0;
         const u32 total = ARGetSize();
         const u32 base = ARGetBaseAddress();
-        const u32 usable = total > base ? (total - base) : 0u;
-        // Keep ~3.63 MiB of ARAM free when ARAM >= 5 MiB for TSetManager (1 MiB), PlyMotionData.rlc (1.42 MiB),
-        // warning (512 KiB), and keyboard (670 KiB); on smaller 16 MB budgets, give MusyX half of usable ARAM.
-        if (usable < 0xF00000u) {
-            if (usable > 0x480000u)
-                musyx_aram = (usable - 0x3A0000u) & ~0x1Fu;
-            else
-                musyx_aram = (usable / 2u) & ~0x1Fu;
+        if (sl_dolphin_sdk_get_aram(&direct_ptr, &direct_size) == SL_OK && direct_size > base && direct_size < total) {
+            // Split ARAM mode (direct Main RAM base + SPU/paged upper DMA region): align MusyX to the direct region so
+            // subsequent ARAlloc pools (TSetManager, PlyMotionData.rlc, warning, keyboard) land in the DMA region.
+            musyx_aram = (direct_size - base) & ~0x1Fu;
+        } else {
+            const u32 usable = total > base ? (total - base) : 0u;
+            if (usable < 0xF00000u) {
+                if (usable > 0x480000u)
+                    musyx_aram = (usable - 0x3A0000u) & ~0x1Fu;
+                else
+                    musyx_aram = (usable / 2u) & ~0x1Fu;
+            }
         }
     }
 #endif
@@ -43,7 +62,7 @@ void init_adx_audio_system(void) {
     sndInit(48, 48, 48, 4, 1, musyx_aram);
     adxt_set_error_callback(adxt_error_callback_stub, 0);
     for (i = 0; i < 2; i++) {
-        adxt_players[i] = adx_create_stream_player(2, bgm_stream_buffers[i], 0x2D1E4);
+        adxt_players[i] = adx_create_stream_player(2, bgm_stream_buffers[i], bgm_buf_sizes[i]);
         if (adxt_players[i] == NULL) {
             file_debug_printf("can't create ADXT-BGM #%d", i);
         } else {
@@ -56,7 +75,7 @@ void init_adx_audio_system(void) {
             file_debug_printf("can't create ADXT-SE #%d", i);
         }
     }
-    bgm_stream_buffer_total_size = 0x5A3C8;
+    bgm_stream_buffer_total_size = bgm_buf_sizes[0] + bgm_buf_sizes[1];
     se_stream_buffer_size = 0xA924;
     music_active = 0;
     music_state = 0;

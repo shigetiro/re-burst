@@ -67,6 +67,11 @@
 #if defined(__unix__) || defined(__APPLE__)
 #include <dlfcn.h>
 #endif
+#if defined(__DREAMCAST__)
+#include <malloc.h>
+#include <sonar/time.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -108,8 +113,15 @@ struct Compile {
     bool tree;
     bool ginja;
     uint32_t model;
+#if defined(__DREAMCAST__)
+    uint32_t first_node = 0;
+    uint32_t node_count = 0;
+    uint32_t first_inner = 0;
+    uint32_t inner_count = 0;
+#else
     std::vector<std::pair<uint32_t, uint32_t>> nodes;
     std::vector<uint32_t> inner;
+#endif
 };
 
 // The models read from one entry, kept by the hash of the bytes they were compiled from.
@@ -127,6 +139,15 @@ struct Unit {
     uint64_t refs = 0; // bindings held
     bool idle = false;
     std::list<Unit*>::iterator idle_at;
+#if defined(__DREAMCAST__)
+    bool lazy = false;
+    uint64_t block_refs = 0;
+    uint32_t last_use = 0;
+    std::vector<std::pair<uint32_t, uint32_t>> model_locs;
+    std::vector<uint32_t> model_fail_ms;
+    std::vector<std::pair<uint32_t, uint32_t>> flat_nodes;
+    std::vector<uint32_t> flat_inner;
+#endif
 };
 
 // A block a relocator relocated: its bytes' hash and the unit read for it, NULL for a miss; and whether the polygon
@@ -294,6 +315,17 @@ struct State {
     std::unordered_set<uintptr_t> shaped_models;                 // the blended trees' blended models
     std::map<uintptr_t, std::vector<ShapeMotion>> shape_motions; // by the motions' addresses
     preburst_models_counts counts{};
+#if defined(__DREAMCAST__)
+    struct LazyEntry {
+        Unit* unit = nullptr;
+        uint32_t model_idx = 0;
+        uint32_t bytes = 0;
+        uint32_t loaded_tick = 0;
+    };
+    std::vector<LazyEntry> lazy_lru;
+    uint64_t lazy_bytes = 0;
+    uint32_t find_tick = 0;
+#endif
 };
 
 static_assert(SL_DRAW_CLASS_HUD + 1 == PREBURST_DRAW_CLASSES, "a class of core's past the seam's counts");
@@ -344,8 +376,18 @@ uint64_t elapsed_ns(std::chrono::steady_clock::time_point since) {
 }
 
 void release(State& s, Unit& unit) {
-    for (sl_ninja_model* model : unit.models)
-        sl_ninja_model_release(model);
+#if defined(__DREAMCAST__)
+    std::erase_if(s.lazy_lru, [&](const State::LazyEntry& e) {
+        if (e.unit != &unit)
+            return false;
+        s.lazy_bytes = s.lazy_bytes > e.bytes ? s.lazy_bytes - e.bytes : 0;
+        return true;
+    });
+#endif
+    for (sl_ninja_model* model : unit.models) {
+        if (model != nullptr)
+            sl_ninja_model_release(model);
+    }
     ++s.counts.released;
 }
 
@@ -355,7 +397,11 @@ void unbound_one(const sl_ninja_binding* binding, void* context) {
     Unit& unit = *static_cast<Unit*>(binding->user);
     ++s.counts.unbinds;
     --s.counts.class_bindings[unit.cls];
-    if (unit.refs > 0 && --unit.refs == 0 && !unit.idle) {
+    if (unit.refs > 0 && --unit.refs == 0 && !unit.idle
+#if defined(__DREAMCAST__)
+        && unit.block_refs == 0
+#endif
+    ) {
         unit.idle = true;
         unit.idle_at = s.idle.insert(s.idle.end(), &unit);
         s.idle_bytes += unit.entry_bytes;
@@ -403,8 +449,20 @@ void forget(State& s, uintptr_t start, uint64_t size) {
             it = before;
     }
     while (it != s.blocks.end() && it->first < start + size) {
-        if (it->second.unit != nullptr && s.table != nullptr)
-            sl_ninja_bindings_unbind(s.table, it->first, it->second.size, unbound_one, &s);
+        if (it->second.unit != nullptr) {
+            Unit* unit = it->second.unit;
+            if (s.table != nullptr)
+                sl_ninja_bindings_unbind(s.table, it->first, it->second.size, unbound_one, &s);
+#if defined(__DREAMCAST__)
+            if (unit->lazy && unit->block_refs > 0 && --unit->block_refs == 0 && unit->refs == 0 && !unit->idle) {
+                unit->idle = true;
+                unit->idle_at = s.idle.insert(s.idle.end(), unit);
+                s.idle_bytes += unit->entry_bytes;
+            }
+#else
+            (void)unit;
+#endif
+        }
         it = s.blocks.erase(it);
     }
     const auto written_from = s.written.lower_bound(start), written_to = s.written.lower_bound(start + size);
@@ -490,6 +548,10 @@ sl_ninja_shape* make_shape_motion(State& s, const sl_ninja_binding& base, const 
     return shape;
 }
 
+#if defined(__DREAMCAST__)
+const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner);
+#endif
+
 // The morph of the tree bound as base under walk w, of the samples at samples, moving the nodes of the blended models
 // at models: one made already for the same samples' models and nodes, else one made now. NULL when it cannot be made.
 sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_binding& base, const void* const samples[3],
@@ -510,6 +572,10 @@ sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_bindin
     for (int k = 0; k < 3; ++k) {
         const sl_ninja_binding* sample =
             sl_ninja_bindings_find(s.table, reinterpret_cast<uintptr_t>(samples[k]), base.walk);
+#if defined(__DREAMCAST__)
+        if (sample == nullptr)
+            sample = ensure_lazy_bound_locked(s, reinterpret_cast<uintptr_t>(samples[k]), base.walk, false);
+#endif
         keys[k] = sample != nullptr ? sample->model : nullptr;
         made.keys[k] = sl_ninja_model_key(keys[k]);
         bound = bound && sample != nullptr;
@@ -630,19 +696,25 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
         SL_ERROR("preburst.models", "%s is refused: header/table mismatch", path.c_str());
         return nullptr;
     }
-    Bytes table_bytes(static_cast<size_t>(tables - pbms_header_size));
+    const size_t table_len = static_cast<size_t>(tables - pbms_header_size);
+    uint8_t* table_raw = table_len > 0 ? static_cast<uint8_t*>(std::malloc(table_len)) : nullptr;
+    if (table_len > 0 && table_raw == nullptr) {
+        sl_fs_close(file);
+        ++s.counts.failures;
+        SL_ERROR("preburst.models", "%s tables out of memory (%u bytes)", path.c_str(), (unsigned)table_len);
+        return nullptr;
+    }
     got = 0;
-    r = sl_fs_read(file, pbms_header_size, table_bytes.data(), table_bytes.size(), &got);
-    if (r != SL_OK || got != table_bytes.size()) {
+    r = table_len > 0 ? sl_fs_read(file, pbms_header_size, table_raw, table_len, &got) : SL_OK;
+    if (r != SL_OK || got != table_len) {
+        std::free(table_raw);
         sl_fs_close(file);
         ++s.counts.failures;
         SL_ERROR("preburst.models", "%s tables cannot be read", path.c_str());
         return nullptr;
     }
-    auto get64 = [](const uint8_t* p) -> uint64_t {
-        return sl_load_le32(p) | (uint64_t{sl_load_le32(p + 4)} << 32);
-    };
-    const uint8_t* p = table_bytes.data();
+    auto get64 = [](const uint8_t* p) -> uint64_t { return sl_load_le32(p) | (uint64_t{sl_load_le32(p + 4)} << 32); };
+    const uint8_t* p = table_raw;
     const uint64_t u_hash = get64(p);
     const uint32_t u_size = sl_load_le32(p + 8);
     const uint32_t u_first_compile = sl_load_le32(p + 16);
@@ -651,6 +723,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     p += pbms_unit_size;
     if (u_hash != hash || u_size != size || u_first_compile > n_compiles ||
         u_compile_count > n_compiles - u_first_compile || u_cls > SL_DRAW_CLASS_HUD) {
+        std::free(table_raw);
         sl_fs_close(file);
         ++s.counts.failures;
         SL_ERROR("preburst.models", "%s is refused: unit mismatch", path.c_str());
@@ -665,48 +738,45 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     unit->size = size;
     unit->cls = u_cls;
     unit->entry_bytes = length;
-    const uint64_t live_before = sl_mem_stats().bytes_live;
-    unit->models.reserve(static_cast<size_t>(n_models));
-    Bytes model_buf;
+    unit->lazy = true;
+    unit->model_locs.reserve(static_cast<size_t>(n_models));
+    unit->models.assign(static_cast<size_t>(n_models), nullptr);
+    unit->model_fail_ms.assign(static_cast<size_t>(n_models), 0u);
     for (uint64_t i = 0; i < n_models; ++i) {
         const uint8_t* mp = models_ptr + i * pbms_model_size;
         const uint64_t at = sl_load_le32(mp + 8);
         const uint64_t mbytes = sl_load_le32(mp + 12);
         if (at < tables || at > length || mbytes > length - at) {
+            std::free(table_raw);
             sl_fs_close(file);
-            for (sl_ninja_model* made : unit->models)
-                sl_ninja_model_release(made);
             ++s.counts.failures;
             return nullptr;
         }
-        model_buf.resize(static_cast<size_t>(mbytes));
-        size_t mgot = 0;
-        const sl_result mr = sl_fs_read(file, at, model_buf.data(), model_buf.size(), &mgot);
-        sl_ninja_model* model = nullptr;
-        const sl_result read =
-            (mr == SL_OK && mgot == model_buf.size()) ? sl_ninja_model_read(model_buf.data(), model_buf.size(), &model)
-                                                      : (mr != SL_OK ? mr : SL_ERROR_IO);
-        if (read != SL_OK) {
-            sl_fs_close(file);
-            for (sl_ninja_model* made : unit->models)
-                sl_ninja_model_release(made);
-            ++s.counts.failures;
-            SL_ERROR("preburst.models", "model %" PRIu64 " of %s cannot be read: %s", i, path.c_str(),
-                     sl_result_string(read));
-            return nullptr;
-        }
-        sl_ninja_model_counts counts{};
-        if (sl_ninja_model_get_counts(model, &counts) == SL_OK) {
-            unit->sections += counts.sections;
-            unit->vertices += counts.vertices;
-        }
-        unit->models.push_back(model);
+        unit->model_locs.emplace_back(static_cast<uint32_t>(at), static_cast<uint32_t>(mbytes));
     }
-    Bytes().swap(model_buf);
     sl_fs_close(file);
-    const uint64_t live_after = sl_mem_stats().bytes_live;
-    unit->model_bytes = live_after > live_before ? live_after - live_before : 0;
+    // Exact-size two-pass flat packing eliminates thousands of tiny per-Compile std::vector heap allocations.
+    size_t total_nodes = 0;
+    size_t total_inner = 0;
+    for (uint32_t i = 0; i < u_compile_count; ++i) {
+        const uint8_t* cp = compiles_ptr + size_t{u_first_compile + i} * pbms_compile_size;
+        const uint32_t c_host = sl_load_le32(cp + 0);
+        const bool c_tree = static_cast<ModelWalk>(sl_load_le32(cp + 4)) != ModelWalk::model;
+        const uint32_t c_first_node = sl_load_le32(cp + 16);
+        const uint32_t c_node_count = sl_load_le32(cp + 20);
+        for (uint32_t n = 0; n < c_node_count; ++n) {
+            const uint8_t* np = nodes_ptr + size_t{c_first_node + n} * pbms_node_size;
+            const uint32_t n_obj = sl_load_le32(np + 0);
+            const uint32_t n_mod = sl_load_le32(np + 4);
+            if (n_mod != no_offset)
+                ++total_nodes;
+            if (c_tree && n_obj != no_offset && n_obj != c_host)
+                ++total_inner;
+        }
+    }
     unit->compiles.reserve(u_compile_count);
+    unit->flat_nodes.reserve(total_nodes);
+    unit->flat_inner.reserve(total_inner);
     for (uint32_t i = 0; i < u_compile_count; ++i) {
         const uint8_t* cp = compiles_ptr + size_t{u_first_compile + i} * pbms_compile_size;
         const uint32_t c_host = sl_load_le32(cp + 0);
@@ -715,26 +785,32 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
         const uint32_t c_model = sl_load_le32(cp + 12);
         const uint32_t c_first_node = sl_load_le32(cp + 16);
         const uint32_t c_node_count = sl_load_le32(cp + 20);
-        Compile compile{c_host,
-                        c_walk == ModelWalk::tree_motion ? SL_NINJA_COMPILE_MOTION
-                        : c_walk == ModelWalk::model     ? SL_NINJA_COMPILE_MODEL
-                                                         : 0u,
-                        c_walk != ModelWalk::model,
-                        c_fmt == ModelFormat::ginja,
-                        c_model,
-                        {},
-                        {}};
+        const uint32_t first_node = static_cast<uint32_t>(unit->flat_nodes.size());
+        const uint32_t first_inner = static_cast<uint32_t>(unit->flat_inner.size());
+        const bool is_tree = c_walk != ModelWalk::model;
         for (uint32_t n = 0; n < c_node_count; ++n) {
             const uint8_t* np = nodes_ptr + size_t{c_first_node + n} * pbms_node_size;
             const uint32_t n_obj = sl_load_le32(np + 0);
             const uint32_t n_mod = sl_load_le32(np + 4);
             if (n_mod != no_offset)
-                compile.nodes.emplace_back(n_mod, n);
-            if (compile.tree && n_obj != no_offset && n_obj != c_host)
-                compile.inner.push_back(n_obj);
+                unit->flat_nodes.emplace_back(n_mod, n);
+            if (is_tree && n_obj != no_offset && n_obj != c_host)
+                unit->flat_inner.push_back(n_obj);
         }
-        unit->compiles.push_back(std::move(compile));
+        Compile compile{c_host,
+                        c_walk == ModelWalk::tree_motion ? SL_NINJA_COMPILE_MOTION
+                        : c_walk == ModelWalk::model     ? SL_NINJA_COMPILE_MODEL
+                                                         : 0u,
+                        is_tree,
+                        c_fmt == ModelFormat::ginja,
+                        c_model,
+                        first_node,
+                        static_cast<uint32_t>(unit->flat_nodes.size()) - first_node,
+                        first_inner,
+                        static_cast<uint32_t>(unit->flat_inner.size()) - first_inner};
+        unit->compiles.push_back(compile);
     }
+    std::free(table_raw);
     ++s.counts.reads;
     Unit* kept = unit.get();
     s.units.emplace(hash, std::move(unit));
@@ -847,15 +923,31 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
 
 // Binds each of the unit's compiles at the block at data.
 void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts& counts) {
+#if defined(__DREAMCAST__)
+    if (unit.lazy) {
+        ++unit.block_refs;
+        return;
+    }
+#endif
     std::vector<sl_ninja_binding_node> nodes;
     std::vector<uint64_t> inner;
     for (const Compile& c : unit.compiles) {
         nodes.clear();
+#if defined(__DREAMCAST__)
+        for (uint32_t k = 0; k < c.node_count; ++k) {
+            const auto& [model, index] = unit.flat_nodes[c.first_node + k];
+            nodes.push_back(sl_ninja_binding_node{uint64_t{data} + model, index, 0});
+        }
+        inner.clear();
+        for (uint32_t k = 0; k < c.inner_count; ++k)
+            inner.push_back(uint64_t{data} + unit.flat_inner[c.first_inner + k]);
+#else
         for (const auto& [model, index] : c.nodes)
             nodes.push_back(sl_ninja_binding_node{uint64_t{data} + model, index, 0});
         inner.clear();
         for (uint32_t object : c.inner)
             inner.push_back(uint64_t{data} + object);
+#endif
         sl_ninja_binding_desc desc{};
         desc.walk = c.walk;
         desc.root = uint64_t{data} + c.root;
@@ -877,6 +969,213 @@ void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts
         ++(c.tree ? counts.trees : counts.models);
     }
 }
+
+#if defined(__DREAMCAST__)
+uint32_t dc_free_ram_bytes() {
+    const struct mallinfo mi = mallinfo();
+    const uintptr_t brk = reinterpret_cast<uintptr_t>(sbrk(0));
+    constexpr uintptr_t top = 0x8cfef000u;
+    const uint32_t unmapped = brk < top ? static_cast<uint32_t>(top - brk) : 0u;
+    return static_cast<uint32_t>(mi.fordblks) + unmapped;
+}
+
+bool lazy_model_pinned(const State& s, const sl_ninja_model* model) {
+    if (model == nullptr)
+        return false;
+    for (const auto& [root, sh] : s.shapes) {
+        if (sh.bases[0] == model || sh.bases[1] == model)
+            return true;
+    }
+    for (const auto& [motion, list] : s.shape_motions) {
+        for (const ShapeMotion& m : list) {
+            if (m.base == model)
+                return true;
+        }
+    }
+    return false;
+}
+
+void evict_lazy_models_locked(State& s, uint64_t target_bytes, size_t min_keep, Unit* protect_unit,
+                              uint32_t protect_idx, bool force_recent) {
+    constexpr uint32_t low_ram_threshold = 384u << 10;
+    int evicted = 0;
+    const int max_evict = force_recent ? 64 : 6;
+    while (evicted < max_evict && s.lazy_lru.size() > min_keep &&
+           (s.lazy_bytes > target_bytes || s.lazy_lru.size() > 110 || dc_free_ram_bytes() < low_ram_threshold)) {
+        size_t victim = s.lazy_lru.size();
+        uint32_t oldest = UINT32_MAX;
+        for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
+            const State::LazyEntry& e = s.lazy_lru[i];
+            if (e.unit == protect_unit && e.model_idx == protect_idx)
+                continue;
+            if (!force_recent && (s.find_tick - e.loaded_tick) < 64u)
+                continue;
+            sl_ninja_model* m = e.unit->models[e.model_idx];
+            if (lazy_model_pinned(s, m))
+                continue;
+            const uint32_t age = e.unit->models.size() <= 4 ? e.unit->last_use : e.loaded_tick;
+            if (age < oldest) {
+                oldest = age;
+                victim = i;
+            }
+        }
+        if (victim == s.lazy_lru.size())
+            break;
+        const State::LazyEntry e = s.lazy_lru[victim];
+        s.lazy_lru.erase(s.lazy_lru.begin() + static_cast<ptrdiff_t>(victim));
+        s.lazy_bytes = s.lazy_bytes > e.bytes ? s.lazy_bytes - e.bytes : 0;
+        for (const auto& [blk_base, blk] : s.blocks) {
+            if (blk.unit != e.unit)
+                continue;
+            for (const Compile& c : e.unit->compiles) {
+                if (c.model == e.model_idx && s.table != nullptr)
+                    sl_ninja_bindings_unbind(s.table, blk_base + c.root, 1, unbound_one, &s);
+            }
+        }
+        if (e.unit->models[e.model_idx] != nullptr) {
+            sl_ninja_model_release(e.unit->models[e.model_idx]);
+            e.unit->models[e.model_idx] = nullptr;
+        }
+        ++evicted;
+    }
+}
+
+const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner) {
+    if (s.table == nullptr)
+        return nullptr;
+    const sl_ninja_binding* existing = sl_ninja_bindings_find(s.table, at, walk);
+    if (existing == nullptr && allow_inner && walk != SL_NINJA_COMPILE_MODEL)
+        existing = sl_ninja_bindings_find_inner(s.table, at, walk);
+    if (existing != nullptr)
+        return existing;
+    auto bit = s.blocks.upper_bound(at);
+    if (bit == s.blocks.begin())
+        return nullptr;
+    --bit;
+    if (at >= bit->first + bit->second.size)
+        return nullptr;
+    Unit* unit = bit->second.unit;
+    if (unit == nullptr || !unit->lazy)
+        return nullptr;
+    const uintptr_t blk_base = bit->first;
+    const uint32_t rel = static_cast<uint32_t>(at - blk_base);
+    const Compile* matched = nullptr;
+    for (const Compile& c : unit->compiles) {
+        if (c.walk != walk)
+            continue;
+        if (c.root == rel) {
+            matched = &c;
+            break;
+        }
+    }
+    if (matched == nullptr && allow_inner && walk != SL_NINJA_COMPILE_MODEL) {
+        for (const Compile& c : unit->compiles) {
+            if (c.walk != walk || !c.tree || c.inner_count == 0)
+                continue;
+            const auto ib = unit->flat_inner.begin() + static_cast<ptrdiff_t>(c.first_inner);
+            const auto ie = ib + static_cast<ptrdiff_t>(c.inner_count);
+            if (std::find(ib, ie, rel) != ie) {
+                matched = &c;
+                break;
+            }
+        }
+    }
+    if (matched == nullptr || matched->model >= unit->models.size())
+        return nullptr;
+
+    const uint32_t midx = matched->model;
+    unit->last_use = ++s.find_tick;
+    if (unit->models[midx] == nullptr) {
+        const uint32_t now_ms = static_cast<uint32_t>(sl_time_now_ns() / 1000000ull) | 1u;
+        if (midx < unit->model_fail_ms.size() && unit->model_fail_ms[midx] != 0 &&
+            (now_ms - unit->model_fail_ms[midx]) < 5000u) {
+            return nullptr;
+        }
+        constexpr uint64_t lazy_budget = 256u << 10;
+        const auto [off, mbytes] = unit->model_locs[midx];
+        evict_lazy_models_locked(s, lazy_budget, 8, unit, midx, false);
+        if (dc_free_ram_bytes() < mbytes + (128u << 10)) {
+            evict_lazy_models_locked(s, 0, 2, unit, midx, true);
+        }
+        const std::string path = "game:" + model_entry_path(unit->hash);
+        sl_file file{};
+        if (sl_fs_open(path.c_str(), 0, &file) != SL_OK) {
+            ++s.counts.failures;
+            return nullptr;
+        }
+        sl_ninja_model* model = nullptr;
+        sl_result read = SL_ERROR_OUT_OF_MEMORY;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            uint8_t* raw = mbytes > 0 ? static_cast<uint8_t*>(std::malloc(mbytes)) : nullptr;
+            if (mbytes == 0 || raw != nullptr) {
+                size_t got = 0;
+                const sl_result mr = mbytes > 0 ? sl_fs_read(file, off, raw, mbytes, &got) : SL_OK;
+                read = (mr == SL_OK && got == mbytes) ? sl_ninja_model_read(raw, mbytes, &model)
+                                                      : (mr != SL_OK ? mr : SL_ERROR_IO);
+                std::free(raw);
+            }
+            if (read == SL_OK || read != SL_ERROR_OUT_OF_MEMORY)
+                break;
+            evict_lazy_models_locked(s, 0, 2, unit, midx, true);
+        }
+        sl_fs_close(file);
+        if (read != SL_OK || model == nullptr) {
+            if (midx < unit->model_fail_ms.size())
+                unit->model_fail_ms[midx] = now_ms;
+            ++s.counts.failures;
+            SL_ERROR("preburst.models", "lazy model %u of %s cannot be read: %s", midx, path.c_str(),
+                     sl_result_string(read));
+            return nullptr;
+        }
+        if (midx < unit->model_fail_ms.size())
+            unit->model_fail_ms[midx] = 0;
+        unit->models[midx] = model;
+        if (s.lazy_lru.capacity() == 0)
+            s.lazy_lru.reserve(160);
+        s.lazy_lru.push_back(State::LazyEntry{unit, midx, mbytes, s.find_tick});
+        s.lazy_bytes += mbytes;
+    }
+
+    const size_t n_nodes = matched->node_count;
+    const size_t n_inner = matched->inner_count;
+    sl_ninja_binding_node* nodes =
+        n_nodes > 0 ? static_cast<sl_ninja_binding_node*>(std::malloc(n_nodes * sizeof(sl_ninja_binding_node)))
+                    : nullptr;
+    uint64_t* inner = n_inner > 0 ? static_cast<uint64_t*>(std::malloc(n_inner * sizeof(uint64_t))) : nullptr;
+    if ((n_nodes > 0 && nodes == nullptr) || (n_inner > 0 && inner == nullptr)) {
+        std::free(nodes);
+        std::free(inner);
+        ++s.counts.failures;
+        return nullptr;
+    }
+    for (size_t i = 0; i < n_nodes; ++i) {
+        const auto& fn = unit->flat_nodes[matched->first_node + i];
+        nodes[i] = sl_ninja_binding_node{uint64_t{blk_base} + fn.first, fn.second, 0};
+    }
+    for (size_t i = 0; i < n_inner; ++i)
+        inner[i] = uint64_t{blk_base} + unit->flat_inner[matched->first_inner + i];
+    sl_ninja_binding_desc desc{};
+    desc.walk = matched->walk;
+    desc.root = uint64_t{blk_base} + matched->root;
+    desc.model = unit->models[midx];
+    desc.nodes = nodes;
+    desc.node_count = static_cast<uint32_t>(n_nodes);
+    desc.user = unit;
+    desc.inner = inner;
+    desc.inner_count = static_cast<uint32_t>(n_inner);
+    const sl_ninja_binding* bound = nullptr;
+    const sl_result br = sl_ninja_bindings_bind(s.table, &desc, &bound);
+    std::free(nodes);
+    std::free(inner);
+    if (br != SL_OK) {
+        ++s.counts.failures;
+        return nullptr;
+    }
+    ++unit->refs;
+    ++s.counts.class_bindings[unit->cls];
+    return bound;
+}
+#endif
 
 } // namespace
 
@@ -900,6 +1199,7 @@ extern "C" void preburst_models_load(int32_t relocator, const void* data, uint32
     ++counts.files;
     const uintptr_t at = reinterpret_cast<uintptr_t>(data);
     forget(s, at, size);
+    trim_idle(s);
 
     Unit* unit = nullptr;
     bool missed = false;
@@ -935,7 +1235,11 @@ extern "C" void preburst_models_load(int32_t relocator, const void* data, uint32
         if (unit->compiles.empty())
             ++counts.empty;
         bind(s, *unit, at, counts);
-        if (unit->refs == 0 && !unit->idle) {
+        if (unit->refs == 0 && !unit->idle
+#if defined(__DREAMCAST__)
+            && unit->block_refs == 0
+#endif
+        ) {
             unit->idle = true;
             unit->idle_at = s.idle.insert(s.idle.end(), unit);
             s.idle_bytes += unit->entry_bytes;
@@ -953,6 +1257,7 @@ extern "C" void preburst_models_free(const void* block, uint32_t size) {
     const HostScope scope;
     const std::lock_guard<std::mutex> hold(s->lock);
     forget(*s, reinterpret_cast<uintptr_t>(block), size);
+    trim_idle(*s);
 }
 
 extern "C" void preburst_models_drawn(const void* model, int32_t ginja) {
@@ -1056,10 +1361,19 @@ std::vector<uintptr_t> models_of_plist(const State& s, uintptr_t plist) {
     auto it = s.blocks.upper_bound(plist);
     if (it != s.blocks.begin() && (--it)->first + it->second.size > plist) {
         if (it->second.unit != nullptr)
-            for (const Compile& c : it->second.unit->compiles)
+            for (const Compile& c : it->second.unit->compiles) {
+#if defined(__DREAMCAST__)
+                for (uint32_t k = 0; k < c.node_count; ++k) {
+                    const uint32_t offset = it->second.unit->flat_nodes[c.first_node + k].first;
+                    if (offset < it->second.size)
+                        take(it->first + offset, it->second.size - offset);
+                }
+#else
                 for (const auto& [offset, index] : c.nodes)
                     if (offset < it->second.size)
                         take(it->first + offset, it->second.size - offset);
+#endif
+            }
         return models;
     }
     for (const uintptr_t model : s.compiled)
@@ -1137,10 +1451,19 @@ std::map<uintptr_t, List>::iterator list_at(State& s, uintptr_t at) {
             return s.lists.end();
         b.listed = true;
         for (const Compile& c : b.unit->compiles)
-            if (!c.ginja)
+            if (!c.ginja) {
+#if defined(__DREAMCAST__)
+                for (uint32_t k = 0; k < c.node_count; ++k) {
+                    const uint32_t offset = b.unit->flat_nodes[c.first_node + k].first;
+                    if (offset < b.size)
+                        add(start + offset, start, start + b.size);
+                }
+#else
                 for (const auto& [offset, index] : c.nodes)
                     if (offset < b.size)
                         add(start + offset, start, start + b.size);
+#endif
+            }
         return find();
     }
     // A model of no block is read only where its list may hold at, its list starting below at by less than a list
@@ -1651,6 +1974,12 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
     const uintptr_t at = reinterpret_cast<uintptr_t>(root);
     const sl_ninja_binding* bases[2] = {sl_ninja_bindings_find(s.table, at, 0),
                                         sl_ninja_bindings_find(s.table, at, SL_NINJA_COMPILE_MOTION)};
+#if defined(__DREAMCAST__)
+    if (bases[0] == nullptr)
+        bases[0] = ensure_lazy_bound_locked(s, at, 0, false);
+    if (bases[1] == nullptr)
+        bases[1] = ensure_lazy_bound_locked(s, at, SL_NINJA_COMPILE_MOTION, false);
+#endif
     if (bases[0] == nullptr && bases[1] == nullptr) {
         ++s.counts.shape_unbound;
         return;
@@ -1754,7 +2083,18 @@ extern "C" const sl_ninja_binding* preburst_models_find(const void* root, uint32
     const sl_ninja_binding* binding = sl_ninja_bindings_find(s->table, at, walk);
     if (binding == nullptr && walk != SL_NINJA_COMPILE_MODEL)
         binding = sl_ninja_bindings_find_inner(s->table, at, walk);
+#if defined(__DREAMCAST__)
+    if (binding != nullptr) {
+        if (Unit* u = static_cast<Unit*>(binding->user); u != nullptr)
+            u->last_use = ++s->find_tick;
+        return binding;
+    }
+    const HostScope scope;
+    const std::lock_guard<std::mutex> hold(s->lock);
+    return ensure_lazy_bound_locked(*s, static_cast<uintptr_t>(at), walk, true);
+#else
     return binding;
+#endif
 }
 
 extern "C" uint64_t preburst_models_owner(const sl_ninja_binding* binding) {

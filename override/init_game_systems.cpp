@@ -59,10 +59,19 @@ void init_game_systems(void) {
     init_texture_tables(texture_state_buffer, 740, texture_surface_buffer, 740);
     init_light_globals(0, 0);
     set_model_render_flags(0x100000);
+#if defined(__DREAMCAST__)
+    // ChunkModelDraw's vertex cache uses 64 B/vertex; 2,048 vertices (128 KiB) comfortably covers PSO's chunk models
+    // while reclaiming 384 KiB of Dreamcast's constrained sys_heap_handle.
+    resource_decompress_buffer = (u8 *)xmalloc(0x20000);
+    motion_blend_buffer = (void *)xmalloc(0x6000);
+    anim_model_matrix_array = (Mtx34 *)xmalloc(0x14A0);
+    init_chunk_draw((ChunkCachedVertex *)resource_decompress_buffer, 0x800);
+#else
     resource_decompress_buffer = (u8 *)xmalloc(0x80000);
     motion_blend_buffer = (void *)xmalloc(0x6000);
     anim_model_matrix_array = (Mtx34 *)xmalloc(0x14A0);
     init_chunk_draw((ChunkCachedVertex *)resource_decompress_buffer, 0x2000);
+#endif
     set_frame_update_callback(poll_input_devices_frame);
     player_matrix_stack_buffer = xmalloc(1536);
     init_matrix_stack(player_matrix_stack_buffer, 32);
@@ -78,7 +87,10 @@ void init_game_systems(void) {
     set_debug_text_scale(12);
     init_gx_lighting_defaults();
     install_depth_alpha_state();
+#if !defined(__DREAMCAST__)
+    // sonarlib's card kit ignores Dolphin SDK's 80 KiB CARDMountAsync work area; skip allocating it on Dreamcast.
     alloc_buffer();
+#endif
     reset_main_phase_state();
     hardware_keyboard_state.reset_input();
     init_buffers();

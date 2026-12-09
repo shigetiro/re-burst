@@ -3,11 +3,19 @@
 // for null.
 #include <cstdlib>
 
+#if defined(__DREAMCAST__)
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
+#endif
+
 #include "preburst_seam.h"
 
 void operator delete[](void *allocation) throw() {
     if (allocation != NULL) {
-        if (preburst_heap_owns(allocation)) {
+        if (preburst_heap_owns(allocation)
+#if defined(__DREAMCAST__)
+            || sl_dolphin_sdk_owns_alloc(allocation)
+#endif
+        ) {
             xfree(allocation);
         } else {
             std::free(allocation);

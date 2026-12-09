@@ -418,6 +418,12 @@ void preburst_draw_texels_dynamic(const void* texels, uint32_t size);
 // (preburst_draw_texels_changed), so that no draw decodes it. A CI texture, whose palette is the one bound at its draw,
 // is made at its draw.
 void preburst_texture_loaded(const void* texels, uint32_t width, uint32_t height, int32_t format, int32_t mipmap);
+// Direct VRAM-resident static texture upload (on memory-constrained consoles, non-CI GVM textures upload straight into
+// GPU VRAM without keeping a permanent raw pixel duplicate in Main RAM).
+void preburst_texture_direct_upload(int32_t enable);
+int32_t preburst_texture_is_direct_upload(void);
+void preburst_texture_loaded_direct(const void* token, const void* src_texels, uint32_t width, uint32_t height,
+                                    int32_t format, int32_t mipmap);
 
 // --- The screen's draws (seam/screen.c) ---------------------------------------------------------------------------
 
@@ -1614,6 +1620,17 @@ int32_t preburst_movie_is_auto_end(void);
 void preburst_movie_probe_file(const char* filename);
 int32_t preburst_movie_is_ending(void);
 void preburst_movie_draw_frame(void);
+
+#if defined(__DREAMCAST__)
+// Streaming single-chunk GVM / PRS-GVM archive loaders: read one GVRT texture at a time into a compact reusable buffer
+// instead of materializing a 1-2 MiB whole-archive buffer in 16 MB Dreamcast Main RAM.
+int32_t preburst_load_gvm_stream(int32_t (*read_fn)(void* ctx, void* dst, uint32_t len), void* ctx, void* texlist);
+int32_t preburst_load_prs_gvm_stream(const uint8_t* prs_src, void* texlist);
+// Decodes a static CI4/CI8 texture against its already-loaded palette straight into a resident VRAM texture keyed by
+// `token`; returns 1 on success so the caller can release the large Main-RAM CI pixel buffer.
+int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_texels, uint32_t width, uint32_t height,
+                                          int32_t format, int32_t mipmap, int32_t tlut_name);
+#endif
 
 #ifdef __cplusplus
 }

@@ -23,7 +23,19 @@ void SoundControlState::update_sound_bank_load() {
     }
     if (pos == -1) {
         route_pos = 0;
+#if defined(__DREAMCAST__)
+        while (route[route_pos] >= 0 && start_sound_bank_load(route[route_pos]) != 0) {
+            route_pos++;
+        }
+        if (route[route_pos] < 0) {
+            group_state = next_group_state;
+            route = NULL;
+            route_pos = -1;
+            load_state = 1;
+        }
+#else
         start_sound_bank_load(route[route_pos]);
+#endif
         return;
     }
     errors = 0;
@@ -76,10 +88,19 @@ void SoundControlState::update_sound_bank_load() {
         ents[id].file_data[3] = 0;
     }
     route_pos++;
+#if defined(__DREAMCAST__)
+    while (route[route_pos] >= 0) {
+        if (start_sound_bank_load(route[route_pos]) == 0) {
+            return;
+        }
+        route_pos++;
+    }
+#else
     if (route[route_pos] >= 0) {
         start_sound_bank_load(route[route_pos]);
         return;
     }
+#endif
     group_state = next_group_state;
     route = NULL;
     route_pos = -1;

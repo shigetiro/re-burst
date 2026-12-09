@@ -4,10 +4,18 @@
 // in the console's memory, so it goes to the host's free, which does nothing with it, as C++ asks of every delete.
 #include <cstdlib>
 
+#if defined(__DREAMCAST__)
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
+#endif
+
 #include "preburst_seam.h"
 
 void operator delete(void *p) throw() {
-    if (preburst_heap_owns(p)) {
+    if (preburst_heap_owns(p)
+#if defined(__DREAMCAST__)
+        || sl_dolphin_sdk_owns_alloc(p)
+#endif
+    ) {
         xfree(p);
     } else {
         std::free(p);

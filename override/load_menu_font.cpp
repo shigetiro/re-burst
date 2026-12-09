@@ -12,7 +12,21 @@ void load_menu_font(void) {
     u32 u;
     u32 v;
     load_font_texture();
+#if defined(__DREAMCAST__)
+    menu_font_glyph_data = (u8 *)xmalloc(DC_MENU_FONT_CACHE_BYTES);
+    if (!dc_menu_font_open) {
+        dc_menu_font_open = DVDOpen((char *)"S18all04.fon", &dc_menu_font_fi) ? 1 : 0;
+    }
+    if (menu_font_glyph_data != NULL) {
+        if (dc_menu_font_open) {
+            DVDReadPrio(&dc_menu_font_fi, menu_font_glyph_data, DC_MENU_FONT_CACHE_BYTES, 0, 2);
+        } else {
+            memset(menu_font_glyph_data, 0, DC_MENU_FONT_CACHE_BYTES);
+        }
+    }
+#else
     menu_font_glyph_data = load_disc_file("S18all04.fon");
+#endif
     release_menu_font();
     for (i = 0; i < 2; i++) {
         set_render_rect(&menu_font_render_rects[i], NULL, 0x208, 256, 256);

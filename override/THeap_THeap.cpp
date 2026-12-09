@@ -16,6 +16,13 @@ static_assert(sizeof(THeap::heap_node) == PREBURST_POOL_NODE * PREBURST_POOL_SCA
               "a pool's node header is the console's scaled");
 
 THeap::THeap(size_t size, int alignment) {
+#if defined(__DREAMCAST__)
+    heap_nodes = NULL;
+    pad_04 = size;
+    align = alignment;
+    pad_0C = 0;
+    pad_10 = 0;
+#else
     pad_0C = 0;
     pad_10 = 0;
     align = alignment;
@@ -35,4 +42,5 @@ THeap::THeap(size_t size, int alignment) {
         next_tmp_node->next = NULL;
         next_tmp_node->remaining_size = size - PREBURST_POOL_NODE;
     }
+#endif
 }

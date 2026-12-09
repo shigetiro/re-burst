@@ -3,6 +3,16 @@
 // zxy's test across the three blocks, which pick the order; fneg writes ps0 alone, so f10's ps1 keeps the sine.
 #include <sonar/legacy/math.h>
 
+#if defined(__DREAMCAST__)
+extern void preburst_dc_fsca(s32 angle, f32 *s_out, f32 *c_out);
+static inline void dc_fsca_ps(s32 angle, sl_ps *sin_out, sl_ps *cos_out) {
+    f32 s, c;
+    preburst_dc_fsca(angle, &s, &c);
+    *sin_out = sl_ps_fill(s);
+    *cos_out = sl_ps_fill(c);
+}
+#endif
+
 void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     const s32 *r3 = ang;
     u32 r4 = zxy;
@@ -12,9 +22,13 @@ void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     BOOL cr0, cr1; // the compares' eq bits, the only ones the branches test
     sl_ps f0, f1, f2, f3, f4, f5, f8, f9, f10, f11, f12;
 
+#if defined(__DREAMCAST__)
+    (void)r6;
+#else
                                                  // lis r6, sin_cos_table@ha
     r6 = &sin_cos_table;                         // addi r6, r6, sin_cos_table@l
     r6 = *(SinCosPair **)r6;                     // lwz r6, 0x0(r6)
+#endif
                                                  // lis r5, current_matrix@ha
     r5 = (saddr *)&current_matrix; // addi r5, r5, current_matrix@l
     r5 = (void *)*(uaddr *)r5;                   // lwz r5, 0x0(r5)
@@ -28,12 +42,17 @@ void rotate_matrix_by_node_angles(const s32 *ang, u32 zxy) {
     if (!cr0) goto L_803D9A74;                   // bne .L_803D9A74
 L_803D9A30:
     r7 = (u32)r3[2];                             // lwz r7, 0x8(r3)
+#if defined(__DREAMCAST__)
+    if ((r7 & 0xFFFFu) == 0u) goto L_803D9A70;
+    dc_fsca_ps((s32)r7, &f10, &f11);
+#else
     r7 = sl_int_rlwinm((u32)r7, 3, 13, 28);      // clrlslwi r7, r7, 16, 3
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9A70;                    // beq cr1, .L_803D9A70
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
     f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
     f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+#endif
     f9 = sl_ps_merge00(f10, f11);                // ps_merge00 f9, f10, f11
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f8 = sl_ps_merge00(f11, f10);                // ps_merge00 f8, f11, f10
@@ -47,12 +66,17 @@ L_803D9A70:
     if (!cr0) goto L_803D9B10;                   // bne .L_803D9B10
 L_803D9A74:
     r7 = (u32)r3[1];                             // lwz r7, 0x4(r3)
+#if defined(__DREAMCAST__)
+    if ((r7 & 0xFFFFu) == 0u) goto L_803D9AC0;
+    dc_fsca_ps((s32)r7, &f10, &f11);
+#else
     r7 = sl_int_rlwinm((u32)r7, 3, 13, 28);      // clrlslwi r7, r7, 16, 3
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9AC0;                    // beq cr1, .L_803D9AC0
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
     f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
     f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+#endif
     f8 = sl_ps_merge00(f10, f11);                // ps_merge00 f8, f10, f11
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f9 = sl_ps_merge00(f11, f10);                // ps_merge00 f9, f11, f10
@@ -67,12 +91,18 @@ L_803D9A74:
     f4 = sl_ps_merge11(f5, f4);                  // ps_merge11 f4, f5, f4
 L_803D9AC0:
     r7 = (u32)r3[0];                             // lwz r7, 0x0(r3)
+#if defined(__DREAMCAST__)
+    if ((r7 & 0xFFFFu) == 0u) goto L_803D9B0C;
+    dc_fsca_ps((s32)r7, &f10, &f11);
+    (void)cr1;
+#else
     r7 = sl_int_rlwinm((u32)r7, 3, 13, 28);      // clrlslwi r7, r7, 16, 3
     cr1 = (s32)r7 == 0;                          // cmpwi cr1, r7, 0x0
     if (cr1) goto L_803D9B0C;                    // beq cr1, .L_803D9B0C
     r7 = (uaddr)r6 + r7;                         // add r7, r6, r7
     f10 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x0))); // lfs f10, 0x0(r7)
     f11 = sl_ps_fill(sl_fp_lfs(SL_PS_EA(r7, 0x4))); // lfs f11, 0x4(r7)
+#endif
     f9 = sl_ps_merge00(f11, f10);                // ps_merge00 f9, f11, f10
     f10.ps0 = -f10.ps0;                          // fneg f10, f10
     f8 = sl_ps_merge00(f10, f11);                // ps_merge00 f8, f10, f11

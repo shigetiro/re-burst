@@ -1430,7 +1430,6 @@ static int start_overlay(void) {
 static int start_cards(void) {
     sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
     sl_result result;
-#if !defined(__DREAMCAST__)
     if (!headless && replay_path == NULL) {
         result = sl_save_store_open(NULL, &card_store);
         if (result == SL_OK)
@@ -1438,7 +1437,6 @@ static int start_cards(void) {
         fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
                 sl_result_string(result));
     }
-#endif
     desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
     result = sl_save_store_open(&desc, &card_store);
     return result == SL_OK ? 0 : failed("sl_save_store_open", result);
@@ -1552,19 +1550,35 @@ static int present(sl_window shown) {
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
 #if defined(__DREAMCAST__)
         {
-            // Dreamcast runs on a single 200 MHz SH-4 core with a 30 Hz game loop; present only when the game thread
-            // submits a new frame so the main thread does not re-render identical frames and starve game/DVD work.
-            static uint64_t last_presented_frame = 0;
+            // PowerVR2 scans out the last presented framebuffer at 60 Hz automatically. On the single-core 200 MHz
+            // SH-4, never waste CPU re-rendering an identical alpha==1.0 frame or starving a heavy 3D scene with
+            // mid-frame re-presents: present at full 60 FPS with 3-slot interpolation whenever present cost is light
+            // (<= 4.5 ms), and yield immediately to the game thread when the frame is already up to date.
+            static uint64_t dc_last_presented_frame = 0;
+            static float dc_last_presented_alpha = -1.0f;
+            static uint64_t dc_last_present_ns = 0;
             const uint64_t cur_frame = preburst_frame_count();
-            if (cur_frame == 0 || cur_frame == last_presented_frame) {
-                thd_sleep(8);
+            if (cur_frame == 0) {
+                thd_sleep(10);
                 continue;
             }
-            if (sl_render_present(1.0f) == SL_ERROR_NOT_FOUND && last_presented_frame == 0) {
-                thd_sleep(8);
+            if (cur_frame == dc_last_presented_frame &&
+                ((dc_last_presented_alpha >= 0.999f && alpha >= 0.999f) || dc_last_present_ns > 4500000ull)) {
+                thd_sleep(4);
                 continue;
             }
-            last_presented_frame = cur_frame;
+            const uint64_t t0 = sl_time_now_ns();
+            if (sl_render_present(alpha) == SL_ERROR_NOT_FOUND) {
+                thd_sleep(10);
+                continue;
+            }
+            dc_last_present_ns = sl_time_now_ns() - t0;
+            dc_last_presented_frame = cur_frame;
+            dc_last_presented_alpha = alpha;
+            (void)sl_window_present(shown, alpha);
+            if (fps_given)
+                fps_line(++presents);
+            continue;
         }
 #else
         (void)sl_render_present(alpha);
@@ -1826,23 +1840,24 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Dreamcast (8 MB VRAM, 32 MB RAM mod): keep frame/draw tables tight for the 2-slot fixed-function sink.
-        desc.max_frame_mesh_bytes = 96u << 10;
-        desc.max_meshes = 256;
-        desc.max_models = 256;
+        // Dreamcast (16 MB standard RAM / 8 MB VRAM): keep frame/draw tables tight for the 3-slot fixed-function sink,
+        // leaving maximum Main RAM for PSO's unified sys_heap_handle while comfortably serving Pioneer 2 & Episode 1.
+        desc.max_frame_mesh_bytes = 56u << 10;
+        desc.max_meshes = 384;
+        desc.max_models = 384;
         desc.max_materials = 256;
-        desc.max_textures = 256;
-        desc.max_frame_meshes = 64;
-        desc.max_views = 8;
-        desc.max_draws = 512;
-        desc.max_xforms = 512;
-        desc.max_xform_refs = 1024;
-        desc.max_texture_refs = 512;
-        desc.max_lights = 64;
-        desc.max_light_refs = 512;
-        desc.max_snaps = 64;
-        desc.max_copies = 16;
-        desc.max_morph_weights = 128;
+        desc.max_textures = 1024;
+        desc.max_frame_meshes = 48;
+        desc.max_views = 16;
+        desc.max_draws = 320;
+        desc.max_xforms = 384;
+        desc.max_xform_refs = 640;
+        desc.max_texture_refs = 320;
+        desc.max_lights = 32;
+        desc.max_light_refs = 256;
+        desc.max_snaps = 48;
+        desc.max_copies = 8;
+        desc.max_morph_weights = 64;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -2046,8 +2061,12 @@ int main(int argc, char** argv) {
             const struct mallinfo mi = mallinfo();
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
             const size_t free_total = free_top + (size_t)mi.fordblks;
-            // Keep headroom for KOS threads, DVDInit, CARDInit, GLdc TA/textures, PendingTex, LZ4 buffers, and stack.
-            const size_t reserve = free_total > (12u * 1024u * 1024u) ? (5632u * 1024u) : (1536u * 1024u);
+            // On stock 16 MB Dreamcast, ALL 7.75 MiB of ARAM (4.0 MiB direct MusyX + 3.75 MiB paged DMA ARAM) is
+            // backed by PowerVR2 VRAM (pre-partitioned in Gl1Driver::init) + AICA SPU RAM -> 0 bytes of Main RAM!
+            // Keep a 2.25 MiB unified Main RAM C-heap reserve for GLdc/FixedSink/preburst.models/VMU saves + sys_alloc
+            // C-heap fallback, leaving ~5.4 MiB for sys_heap_handle (effectively ~9 MiB with VRAM-resident
+            // textures/meshes).
+            const size_t reserve = free_total > (12u * 1024u * 1024u) ? (5632u * 1024u) : (2304u * 1024u);
             size_t budget = free_total > reserve ? (free_total - reserve) : (2u * 1024u * 1024u);
             size_t aram_budget;
             size_t main_budget;
@@ -2057,19 +2076,24 @@ int main(int argc, char** argv) {
                 if (main_budget > (24u * 1024u * 1024u))
                     main_budget = 24u * 1024u * 1024u;
             } else if (budget > (12u * 1024u * 1024u)) {
-                aram_budget = 5248u * 1024u;
-                main_budget = budget - aram_budget;
+                aram_budget = 7680u * 1024u;
+                main_budget = budget;
             } else {
-                // Stock 16 MB Dreamcast: prioritize main game heap while reserving enough ARAM for boot SFX.
-                aram_budget = 1024u * 1024u;
-                if (budget <= aram_budget + (2u * 1024u * 1024u))
-                    aram_budget = 512u * 1024u;
-                main_budget = budget > aram_budget ? (budget - aram_budget) : (2u * 1024u * 1024u);
+                // Stock 16 MB Dreamcast:
+                //   - 7.69 MiB ARAM (4032 KiB direct MusyX in PVR2 VRAM + 3840 KiB paged in AICA SPU = 0 Main RAM),
+                //     leaving 832 KiB PVR2 VRAM for FixedSink 3D meshes and ~902 KiB for GLdc 16-bit textures.
+                //   - 64 KiB arena (12 KiB low memory + 52 KiB heap descriptors; SH-4 hardware FSCA replaces the
+                //     512 KiB Ginja sin/cos lookup table) activates Dolphin SDK's unified console heap in
+                //     OSAllocFromHeap so 100% of remaining Main RAM (~8.2 MiB) is shared seamlessly across PSO, GLdc,
+                //     FixedSink, models, and VMU saves with zero stranded memory between partitions.
+                aram_budget = (4032u + 3840u) * 1024u;
+                main_budget = 64u * 1024u;
             }
             main_budget &= ~0xFFFu;
             aram_budget &= ~0xFFFu;
             fprintf(stderr,
-                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> main=%u KiB aram=%u KiB\n",
+                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> main=%u KiB "
+                    "aram=%u KiB\n",
                     (unsigned long)mem_top, (unsigned long)cur_brk, (unsigned)(free_top >> 10),
                     (unsigned)((size_t)mi.fordblks >> 10), (unsigned)(main_budget >> 10),
                     (unsigned)(aram_budget >> 10));
@@ -2147,6 +2171,10 @@ int main(int argc, char** argv) {
         sl_os_thread game;
         desc.entry = game_main;
         desc.name = "main";
+#if defined(__DREAMCAST__)
+        // Deep PSO call chains (main_loop -> CARDCreate -> DreamcastVmuStorage -> KOS VMU DMA) need >32 KiB stack.
+        desc.stack_size = 64u * 1024u;
+#endif
         game = sl_os_thread_create(&desc);
         if (game.id == 0)
             return failed("sl_os_thread_create", SL_ERROR_OUT_OF_MEMORY);

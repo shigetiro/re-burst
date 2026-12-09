@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 39da47c11a9f62d6a02c0b0a42472c401f52d501
+    GIT_TAG 52a81decaca1f86fa62cdb1ceb151dd351c0d7b1
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -214,6 +214,26 @@ if(PREBURST_DREAMCAST)
     # reclaiming ~1.7 MB of Dreamcast's 16 MB main RAM alongside -Os and --gc-sections.
     target_compile_options(preburst_game PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
     target_link_options(preburst_port PRIVATE -Wl,--gc-sections)
+    # KOS's default shlelf.xc has KEEP(*(.eh_frame)), retaining ~232 KiB of dead unwind tables from libstdc++/libgcc
+    # even when built with -fno-exceptions. Insert a small GNU ld fragment ahead of .eh_frame_hdr that retains only
+    # crtbegin/crtend's sentinel words and discards the rest.
+    set(_dc_noeh_ldscript "${CMAKE_CURRENT_BINARY_DIR}/dreamcast-noeh.ld")
+    file(WRITE "${_dc_noeh_ldscript}"
+        "SECTIONS {\n"
+        "  .eh_frame_keep : {\n"
+        "    KEEP (*crtbegin*.o(.eh_frame))\n"
+        "    KEEP (*crtend*.o(.eh_frame))\n"
+        "  }\n"
+        "  /DISCARD/ : {\n"
+        "    *(.eh_frame)\n"
+        "    *(.eh_frame.*)\n"
+        "    *(.eh_frame_hdr)\n"
+        "    *(.gcc_except_table)\n"
+        "    *(.gcc_except_table.*)\n"
+        "  }\n"
+        "}\n"
+        "INSERT BEFORE .eh_frame_hdr;\n")
+    target_link_options(preburst_port PRIVATE "-Wl,-T,${_dc_noeh_ldscript}")
     set(PREBURST_DREAMCAST_PACKAGE "${CMAKE_CURRENT_SOURCE_DIR}/build-dreamcast-import/preburst.pkg" CACHE FILEPATH
         "Path to the 32-bit Dreamcast preburst.pkg bundled at /cd/preburst.pkg in preburst-dc.cdi")
     find_program(PREBURST_MKDCDISC mkdcdisc)

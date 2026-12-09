@@ -31,7 +31,35 @@
 // is the port's enhancement.
 #include "preburst_seam.h"
 
+#if defined(__DREAMCAST__) && !defined(PREBURST_DC_THEAP_HDR_DEFINED)
+#define PREBURST_DC_THEAP_HDR_DEFINED
+struct preburst_dc_theap_hdr {
+    preburst_dc_theap_hdr *prev;
+    preburst_dc_theap_hdr *next;
+    u32 tracked;
+    u32 hdr_bytes;
+};
+static_assert(sizeof(preburst_dc_theap_hdr) == 16, "Dreamcast THeap block header is 16 bytes");
+#endif
+
 PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
+#if defined(__DREAMCAST__)
+    if (ptr == NULL) {
+        return;
+    }
+    preburst_distance_block(ptr, 0);
+    preburst_dc_theap_hdr *hdr = ((preburst_dc_theap_hdr *)ptr) - 1;
+    if (hdr->prev != NULL) {
+        hdr->prev->next = hdr->next;
+    } else {
+        heap_nodes = (heap_node *)hdr->next;
+    }
+    if (hdr->next != NULL) {
+        hdr->next->prev = hdr->prev;
+    }
+    pad_0C = pad_0C >= hdr->tracked ? (pad_0C - hdr->tracked) : 0;
+    xfree((u8 *)ptr - hdr->hdr_bytes);
+#else
     #define heap_ptr &ptr_u8[-sizeof(heap_node)]
     #define ptr_heap ((heap_node *)heap_ptr)
     const u8 *ptr_u8 = (u8 *)ptr;
@@ -82,4 +110,5 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
     }
     #undef ptr_heap
     #undef heap_ptr
+#endif
 }
