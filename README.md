@@ -175,26 +175,29 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
         cmake --build --preset dreamcast-kos --target preburst-dreamcast-cdi -j\$(nproc)"
      ```
      Pass `-DPREBURST_DREAMCAST_PACKAGE=/path/to/preburst.pkg` to bundle a package from a different location.
-  3. Run in Flycast with **32 MB RAM** enabled (`Dreamcast.RamMod32MB = yes` in Flycast Settings -> Advanced / `emu.cfg`).
+  3. Run in Flycast on **stock 16 MB Dreamcast specs** (`Dreamcast.RamMod32MB = no`, the default).
 
 ### Dreamcast Hardware Readiness
 
-The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **5.83 MiB** static
-footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, unified `Gl1Driver` / GLdc + `FixedSink`, and
-`SONAR_WITH_UI=OFF`) and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB** with
-`--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target a **32 MB RAM-modded Dreamcast** (or Flycast with
-`Dreamcast.RamMod32MB = yes`):
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **5.81 MiB** static
+footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, 2-slot direct-present `Renderer`, unified `Gl1Driver` / GLdc
++ `FixedSink`, and `SONAR_WITH_UI=OFF`) and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB**
+with `--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target **stock, unmodded Dreamcast hardware (16 MB Main RAM,
+8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM)**:
 
-- **Video**: Unified `Gl1Driver` (GLdc) + `FixedSink` at 640×480 with **4,956 KiB free PowerVR2 texture VRAM** (zero
-  VRAM theft), full 256×256 menu font pages, and native-resolution 16-bit twiddled textures (`RGB565` / `ARGB1555` /
-  `ARGB4444`) up to 512×256.
-- **RAM & ARAM**: 10 MiB cached Main-RAM ARAM (`3.875 MiB` reserved for Dolphin `ARAlloc` pools + `~6.11 MiB` for
-  MusyX sound banks) plus ~15.5 MiB unified console heap.
-- **Audio & Saves**: Native 32,029 Hz stereo AICA audio (64 voices, silent-bus aux dormancy), Maple controller input,
-  LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native PSO windows.
+- **Main RAM (16 MB stock)**: 2-slot direct-present `Renderer` + compact console capacities leave **~7.8 MiB free
+  Main RAM** (`free_top = 8,020 KiB`) at game boot in a unified heap shared seamlessly across PSO, GLdc, FixedSink,
+  models, and VMU saves.
+- **ARAM (16 MiB virtual, 0 KiB upfront Main RAM)**: Clean 3-tier ARAM using **1.4 MiB of dedicated AICA Sound RAM**
+  for hot MusyX SFX banks, zero-copy VFS file windows (`PlyMotionData.rlc`, `Ask_n.dic`, overflow `sound.bin` banks)
+  backed by a 64 KiB LRU read cache, and 16 KiB demand-paged Main RAM for writable pools (`TSetManager`).
+- **PowerVR2 VRAM (8 MB)**: 100% dedicated to GLdc (**4,956 KiB free texture VRAM**, zero VRAM theft), with linear
+  `GL_ARGB4444_KOS` 256×256 menu font pages updated in-place and native-resolution 16-bit twiddled textures up to
+  512×256.
+- **Audio, Input & Saves**: Native 32,029 Hz stereo AICA audio (64 voices, silent-bus aux dormancy), Maple controller
+  input, LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native PSO windows.
 - **Media**: Fitting on a physical 700/800 MB CD-R would additionally require lossy downsampling of the 515 MiB of
-  44.1/48 kHz `.adx`/`.afs` music archives. *(Higher-RAM legacy/handheld consoles such as PS Vita, Wii, or New 3DS do
-  not hit the Dreamcast RAM wall.)*
+  44.1/48 kHz `.adx`/`.afs` music archives.
 
 
 ## Taking the decompilation's new work

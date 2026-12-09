@@ -1630,6 +1630,12 @@ int32_t preburst_load_prs_gvm_stream(const uint8_t* prs_src, void* texlist);
 // `token`; returns 1 on success so the caller can release the large Main-RAM CI pixel buffer.
 int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_texels, uint32_t width, uint32_t height,
                                           int32_t format, int32_t mipmap, int32_t tlut_name);
+// Maps a read-only VFS package file slice directly onto a Dolphin ARAM range (zero Main RAM).
+int32_t preburst_aram_map_file(uint32_t ar_addr, uint32_t size, const char* vfs_path, uint64_t file_offset);
+// Pushes a MusyX sound bank whose `.samp` blob is streamed straight from `game:files/sound.bin` AFS entry `afs_index`
+// into Dreamcast AICA SPU RAM or VFS-backed ARAM without allocating a Main-RAM staging buffer.
+uint32_t preburst_musyx_push_afs_samp(void* project, uint32_t project_size, uint16_t gid, int32_t afs_index, void* sdir,
+                                      uint32_t sdir_size, void* pool, uint32_t pool_size);
 #endif
 
 #ifdef __cplusplus

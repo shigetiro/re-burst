@@ -95,7 +95,7 @@ typedef struct dynamic_target {
 } dynamic_target;
 
 #if defined(__DREAMCAST__)
-enum { made_slots = 256, copy_slots = 8, dynamic_slots = 8, resident_slots = 1024 };
+enum { made_slots = 256, copy_slots = 4, dynamic_slots = 4, resident_slots = 1024 };
 typedef struct resident_target {
     const void* token;
     sl_texture texture;

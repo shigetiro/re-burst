@@ -269,6 +269,19 @@
       "unit": "psov3/pso/audio/SoundControlState"
     },
     {
+      "address": ".text:0x8023FFB8",
+      "begin": 37914,
+      "blob": "13c179548ff5f9262e333da5ecb8316efae0add6",
+      "end": 39850,
+      "file": "override/SoundControlState_start_sound_bank_load.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "start_sound_bank_load__17SoundControlStateFi",
+      "text_sha256": "0a2de3241aeaefb7bde4b47749a4ab134caaab8c82506a41b5bc287e48460f04",
+      "unit": "psov3/pso/audio/SoundControlState"
+    },
+    {
       "address": ".text:0x8023FCC0",
       "begin": 35451,
       "blob": "13c179548ff5f9262e333da5ecb8316efae0add6",
@@ -3725,6 +3738,19 @@
       "symbol": "load_area_object_set__Fllll",
       "text_sha256": "f7f2c68904061dd4b809f5c98797b290534ad18365e8799f7da7c565a5ac5f1d",
       "unit": "psov3/pso/map/MapSetData"
+    },
+    {
+      "address": ".text:0x8025EAD4",
+      "begin": 43498,
+      "blob": "29833546f58965cf31e6e827c799adcbe9954958",
+      "end": 43916,
+      "file": "override/load_ask_dictionary.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowKeyBoardBase.cpp",
+      "symbol": "load_ask_dictionary__Fv",
+      "text_sha256": "e78e3e7915e0ad5db6c558c25d07b660894e71bf5cc8558f23c258498f48ffd0",
+      "unit": "psov3/pso/ui/window/TWindowKeyBoardBase"
     },
     {
       "address": ".text:0x803E2190",

@@ -7,6 +7,8 @@
 // and freed when their group is popped.
 #include "preburst_seam.h"
 
+#include <sonar/fs.h>
+#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/kit/musyx/musyx.h>
 #include <sonar/log.h>
 
@@ -71,3 +73,48 @@ uint32_t preburst_musyx_pop(void) {
     entry->group = NULL;
     return popped;
 }
+
+#if defined(__DREAMCAST__)
+static uint32_t read_le32(const uint8_t b[4]) {
+    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+}
+
+int32_t preburst_aram_map_file(uint32_t ar_addr, uint32_t size, const char* vfs_path, uint64_t file_offset) {
+    return sl_dolphin_sdk_aram_map_file(ar_addr, size, vfs_path, file_offset) == SL_OK ? 1 : 0;
+}
+
+uint32_t preburst_musyx_push_afs_samp(void* project, uint32_t project_size, uint16_t gid, int32_t afs_index, void* sdir,
+                                      uint32_t sdir_size, void* pool, uint32_t pool_size) {
+    static const char* const sound_afs = "game:files/sound.bin";
+    if (afs_index < 0)
+        return 0;
+    sl_file f = {0};
+    if (sl_fs_open(sound_afs, 0, &f) != SL_OK) {
+        SL_ERROR("preburst.musyx", "could not open %s for AFS entry %d", sound_afs, (int)afs_index);
+        return 0;
+    }
+    uint8_t hdr[8];
+    size_t got = 0;
+    uint32_t off = 0, sz = 0;
+    if (sl_fs_read(f, 0, hdr, 8, &got) == SL_OK && got == 8 && hdr[0] == 'A' && hdr[1] == 'F' && hdr[2] == 'S') {
+        const uint32_t count = read_le32(hdr + 4);
+        if ((uint32_t)afs_index < count) {
+            uint8_t ent[8];
+            if (sl_fs_read(f, 8u + (uint64_t)(uint32_t)afs_index * 8u, ent, 8, &got) == SL_OK && got == 8) {
+                off = read_le32(ent);
+                sz = read_le32(ent + 4);
+            }
+        }
+    }
+    (void)sl_fs_close(f);
+    if (sz == 0) {
+        SL_ERROR("preburst.musyx", "AFS entry %d not found in %s", (int)afs_index, sound_afs);
+        return 0;
+    }
+    sl_musyx_bind_samp_file(sound_afs, off, sz);
+    const uint32_t taken = preburst_musyx_push(project, project_size, gid, (void*)SL_MUSYX_SAMP_VFS_SENTINEL, sdir,
+                                               sdir_size, pool, pool_size);
+    sl_musyx_bind_samp_file(NULL, 0, 0);
+    return taken;
+}
+#endif

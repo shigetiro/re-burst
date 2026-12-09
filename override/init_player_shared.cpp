@@ -1,14 +1,12 @@
 // sonar-override: psov3 .text:0x801BE09C portability
-// Player shared init: identical to TObjPlayer.cpp on desktop, and streams PlyMotionData.rlc into ARAM in 32 KiB chunks
-// on Dreamcast instead of allocating a temporary 1.42 MiB Main-RAM buffer to stage the archive.
+// Player shared init: identical to TObjPlayer.cpp on desktop; on Dreamcast maps PlyMotionData.rlc directly from the
+// VFS package onto player_motion_aram_addr (0 bytes of Main RAM) and reads only the compact motion directory header.
 #if defined(__DREAMCAST__)
-#include "pso/system/AramPool.h"
+#include "preburst_seam.h"
 #include "pso/system/RlcArchive.h"
 #include "pso/system/TGStream.h"
 #include "pso/ui/window/TWindowSnapShot.h"
-#include <malloc.h>
-#include <stdlib.h>
-#include <string.h>
+#include <stdio.h>
 #endif
 
 void init_player_shared() {
@@ -22,29 +20,15 @@ void init_player_shared() {
     {
         const char *path = get_player_motion_filename();
         const s32 total_size = TGStream::get_resource_file_size(path);
-        const u32 chunk_bytes = 32768u;
-        u8 *chunk = (u8 *)memalign(32, chunk_bytes);
-        if (total_size > 0 && chunk != NULL && player_motion_aram_addr != 0) {
-            TGStream stream(path, 0);
-            s32 off = 0;
-            while (off < total_size) {
-                const s32 want = (total_size - off) < (s32)chunk_bytes ? (total_size - off) : (s32)chunk_bytes;
-                const s32 got = stream.read_data(chunk, want);
-                if (got <= 0)
-                    break;
-                if (player_motion_directory != NULL && off < player_motion_directory_size) {
-                    const s32 dir_rem = player_motion_directory_size - off;
-                    const s32 copy_n = got < dir_rem ? got : dir_rem;
-                    memcpy((u8 *)player_motion_directory + off, chunk, (size_t)copy_n);
-                }
-                const s32 aligned = (got + 31) & ~31;
-                if (aligned > got)
-                    memset(chunk + got, 0, (size_t)(aligned - got));
-                aram_transfer_sync(1, chunk, player_motion_aram_addr + off, aligned);
-                off += got;
+        if (total_size > 0 && player_motion_aram_addr != 0) {
+            char vfs_path[128];
+            snprintf(vfs_path, sizeof vfs_path, "game:files/%s", path);
+            (void)preburst_aram_map_file((uint32_t)player_motion_aram_addr, (uint32_t)total_size, vfs_path, 0);
+            if (player_motion_directory != NULL && player_motion_directory_size > 0) {
+                TGStream stream(path, 0);
+                (void)stream.read_data(player_motion_directory, player_motion_directory_size);
             }
         }
-        free(chunk);
     }
 #else
     load_player_motion_data();

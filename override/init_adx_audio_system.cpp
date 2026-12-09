@@ -1,10 +1,6 @@
 // sonar-override: psov3 .text:0x8022780C portability
-// ADX and MusyX boot: identical to MusicControl.cpp on desktop, and sized to the available ARAM budget on Dreamcast
-// so MusyX and subsequent ARAlloc pools (floor sets, player motions, warnings) stay inside the allocated ARAM.
+// ADX and MusyX boot: identical to MusicControl.cpp on desktop; uses a compact secondary ADX ring on Dreamcast.
 #include <dolphin/os.h>
-#if defined(__DREAMCAST__)
-#include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
-#endif
 #include "preburst_seam.h"
 
 void init_adx_audio_system(void) {
@@ -36,22 +32,6 @@ void init_adx_audio_system(void) {
     VISetPostRetraceCallback(post_retrace_callback);
     VISetPreRetraceCallback(pre_retrace_callback);
     adxt_set_error_callback(adxt_error_callback_stub, 0);
-#if defined(__DREAMCAST__)
-    {
-        const u32 total = ARGetSize();
-        const u32 base = ARGetBaseAddress();
-        const u32 usable = total > base ? (total - base) : 0u;
-        if (usable < 0xF00000u) {
-            // Reserve 3.875 MiB (0x3E0000) for subsequent Dolphin ARAlloc pools (TSetManager, PlyMotionData.rlc,
-            // warning, keyboard: ~3.59 MiB total) and give MusyX the remainder (~6.11 MiB on the 10 MiB ARAM budget,
-            // covering all 4 base banks + any stage/boss bank).
-            if (usable > 0x580000u)
-                musyx_aram = (usable - 0x3E0000u) & ~0x1Fu;
-            else
-                musyx_aram = (usable / 2u) & ~0x1Fu;
-        }
-    }
-#endif
     ARAlloc(musyx_aram);
     sndSetHooks(&hooks);
     sndInit(48, 48, 48, 4, 1, musyx_aram);

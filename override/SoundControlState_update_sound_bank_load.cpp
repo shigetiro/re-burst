@@ -59,12 +59,25 @@ void SoundControlState::update_sound_bank_load() {
     clear_player_slot_tables(-1);
     id = route[route_pos];
     for (i = 0; i < 4; i++) {
+#if defined(__DREAMCAST__)
+        if (i == 3 && ents[id].file_data[3] == 0)
+            continue;
+#endif
         file = ents[id].file_index[i];
         crc = calculate_crc16_ccitt((const u8 *)ents[id].file_data[i], sound_bank_file_sizes[file]);
         if (crc != sound_bank_file_crc16[file]) {
             return;
         }
     }
+#if defined(__DREAMCAST__)
+    if (ents[id].file_data[3] == 0) {
+        preburst_musyx_push_afs_samp(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]],
+                                     sound_bank_group_ids[id], ents[id].file_index[3],
+                                     musyx_sdir_buffers[ents[id].file_index[2] / 4],
+                                     sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
+                                     ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
+    } else
+#endif
     preburst_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]], sound_bank_group_ids[id],
                         ents[id].file_data[3], musyx_sdir_buffers[ents[id].file_index[2] / 4],
                         sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],

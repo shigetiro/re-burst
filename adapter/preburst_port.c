@@ -374,6 +374,30 @@ static pthread_t game_thread;        // the game thread "main", for --watchdog's
 static atomic_int game_thread_known; // once game_main has set it
 #endif
 
+#if defined(__DREAMCAST__)
+static void dc_musyx_aram_read(void* user, uint32_t ar_addr, void* dst, uint32_t size) {
+    (void)user;
+    sl_dolphin_sdk_aram_read(ar_addr, dst, size);
+}
+static void dc_musyx_aram_write(void* user, uint32_t ar_addr, const void* src, uint32_t size) {
+    (void)user;
+    sl_dolphin_sdk_aram_write(ar_addr, src, size);
+}
+static void dc_musyx_aram_zero(void* user, uint32_t ar_addr, uint32_t size) {
+    (void)user;
+    sl_dolphin_sdk_aram_zero(ar_addr, size);
+}
+static sl_result dc_musyx_aram_map_file(void* user, uint32_t ar_addr, uint32_t size, const char* vfs_path,
+                                        uint64_t file_offset) {
+    (void)user;
+    return sl_dolphin_sdk_aram_map_file(ar_addr, size, vfs_path, file_offset);
+}
+static void dc_musyx_aram_unmap(void* user, uint32_t ar_addr, uint32_t size) {
+    (void)user;
+    sl_dolphin_sdk_aram_unmap_range(ar_addr, size);
+}
+#endif
+
 static int usage_error(void) {
     fputs("usage: preburst_port --package <file> [--headless (--ticks <n> | --replay <recording> [--ticks <n>])\n"
           "                                  [--input-script <script>]\n"
@@ -1835,24 +1859,24 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Dreamcast (32 MB RAM mod / 8 MB PowerVR2 VRAM via GLdc): full sharp rendering with generous frame/draw
-        // capacities for menus, Pioneer 2, and Episode I & II stages.
-        desc.max_frame_mesh_bytes = 512u << 10;
-        desc.max_meshes = 2048;
-        desc.max_models = 2048;
-        desc.max_materials = 512;
-        desc.max_textures = 1024;
-        desc.max_frame_meshes = 128;
-        desc.max_views = 24;
-        desc.max_draws = 2048;
-        desc.max_xforms = 2048;
-        desc.max_xform_refs = 2048;
-        desc.max_texture_refs = 1024;
-        desc.max_lights = 32;
-        desc.max_light_refs = 512;
-        desc.max_snaps = 64;
-        desc.max_copies = 8;
-        desc.max_morph_weights = 128;
+        // Stock 16 MB Dreamcast (8 MB PowerVR2 VRAM via GLdc, 2 MB AICA SPU RAM): 2-slot direct-present Renderer
+        // with compact frame capacities so ~9+ MiB of stock Main RAM remains free for PSO's live heap.
+        desc.max_frame_mesh_bytes = 192u << 10;
+        desc.max_meshes = 1024;
+        desc.max_models = 1024;
+        desc.max_materials = 256;
+        desc.max_textures = 512;
+        desc.max_frame_meshes = 96;
+        desc.max_views = 16;
+        desc.max_draws = 1024;
+        desc.max_xforms = 1024;
+        desc.max_xform_refs = 1024;
+        desc.max_texture_refs = 768;
+        desc.max_lights = 16;
+        desc.max_light_refs = 256;
+        desc.max_snaps = 16;
+        desc.max_copies = 4;
+        desc.max_morph_weights = 64;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -2055,26 +2079,16 @@ int main(int argc, char** argv) {
             const uintptr_t mem_top = (uintptr_t)_arch_mem_top;
             const struct mallinfo mi = mallinfo();
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
-            const size_t free_total = free_top + (size_t)mi.fordblks;
-            // Defined Dreamcast prototype spec: 32 MB RAM mod (Flycast Dreamcast.RamMod32MB = yes) + full 8 MB
-            // PowerVR2 VRAM dedicated to GLdc textures (zero VRAM stolen for ARAM or meshes).
-            //   - 10 MiB cached Main-RAM ARAM (7.5 MiB MusyX sample banks + 2.5 MiB Dolphin ARAlloc pools).
-            //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining Main RAM
-            //     (~15.5 MiB on 32 MB mod) is shared seamlessly across PSO, GLdc, FixedSink, models, and VMU saves.
-            size_t aram_budget;
+            // Stock 16 MB Dreamcast spec (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA SPU RAM):
+            //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining stock
+            //     Main RAM is shared seamlessly across PSO, GLdc, FixedSink, models, and VMU saves.
+            //   - Full 16 MiB virtual ARAM backed by 1.5 MiB AICA SPU RAM + VFS file windows + lazy 16 KiB pages
+            //     (0 KiB upfront Main RAM, 0 KiB VRAM).
             const size_t main_budget = 64u * 1024u;
-            if (mem_top >= 0x8DC00000u && free_total > (16u * 1024u * 1024u)) {
-                aram_budget = 10u * 1024u * 1024u;
-            } else {
-                fprintf(stderr,
-                        "preburst_port: WARNING: 16 MB stock Dreamcast RAM detected (top=0x%lx); full PSO Ep I&II+ "
-                        "requires 32 MB RAM mod (Flycast: Dreamcast.RamMod32MB = yes)\n",
-                        (unsigned long)mem_top);
-                aram_budget = 4608u * 1024u;
-            }
+            const size_t aram_budget = 16u * 1024u * 1024u;
             fprintf(stderr,
                     "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> unified heap "
-                    "(arena=%u KiB) aram=%u KiB\n",
+                    "(arena=%u KiB) tiered_aram=%u KiB\n",
                     (unsigned long)mem_top, (unsigned long)cur_brk, (unsigned)(free_top >> 10),
                     (unsigned)((size_t)mi.fordblks >> 10), (unsigned)(main_budget >> 10),
                     (unsigned)(aram_budget >> 10));
@@ -2095,6 +2109,16 @@ int main(int argc, char** argv) {
         result = sl_dolphin_sdk_get_aram(&musyx.aram, &musyx.aram_size);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_get_aram", result);
+#if defined(__DREAMCAST__)
+        if (musyx.aram == NULL) {
+            musyx.aram_read = dc_musyx_aram_read;
+            musyx.aram_write = dc_musyx_aram_write;
+            musyx.aram_zero = dc_musyx_aram_zero;
+            musyx.aram_map_file = dc_musyx_aram_map_file;
+            musyx.aram_unmap = dc_musyx_aram_unmap;
+            musyx.aram_spu_size = sl_dolphin_sdk_aram_spu_size();
+        }
+#endif
         result = sl_musyx_init(&musyx);
         if (result != SL_OK)
             return failed("sl_musyx_init", result);
