@@ -45,9 +45,9 @@ constexpr uint16_t default_port = 9103; // the port of the game's own servers, U
 constexpr size_t name_max = 64;         // an entry's name, and its folder's
 constexpr size_t host_max = 255;        // a host as the file holds it; the game takes 31 (preburst_online_server)
 #if defined(__DREAMCAST__)
-constexpr size_t file_max = 8 * 1024;   // servers.toml, and a license file
+constexpr size_t file_max = 8 * 1024; // servers.toml, and a license file
 #else
-constexpr size_t file_max = 64 * 1024;  // servers.toml, and a license file
+constexpr size_t file_max = 64 * 1024; // servers.toml, and a license file
 #endif
 
 enum class Source { made, save, fixed };

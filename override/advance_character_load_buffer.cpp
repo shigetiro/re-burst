@@ -19,7 +19,9 @@ u8 *advance_character_load_buffer(s32 slot, s32 size) {
         p = chr_select_load_buffer_base_table[slot];
         p += size;
 #if defined(__DREAMCAST__)
-        const s32 base_slots = (OSReferentSize(chr_select_load_buffer_base) >= 2u * CHARACTER_LOAD_SLOT_SIZE) ? 2 : 1;
+        s32 base_slots = (s32)(OSReferentSize(chr_select_load_buffer_base) / CHARACTER_LOAD_SLOT_SIZE);
+        if (base_slots < 1) base_slots = 1;
+        if (base_slots > 4) base_slots = 4;
         const s32 mapped = slot % base_slots;
         if (p >= chr_select_load_buffer_base + (mapped + 1) * CHARACTER_LOAD_SLOT_SIZE) {
             return NULL;

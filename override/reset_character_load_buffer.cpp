@@ -14,7 +14,9 @@ u8 *reset_character_load_buffer(s32 slot) {
     check_load_buffer_slot_stub(slot);
     if (slot < ARRAY_COUNT(chr_select_load_buffer_base_table)) {
 #if defined(__DREAMCAST__)
-        const s32 base_slots = (OSReferentSize(chr_select_load_buffer_base) >= 2u * CHARACTER_LOAD_SLOT_SIZE) ? 2 : 1;
+        s32 base_slots = (s32)(OSReferentSize(chr_select_load_buffer_base) / CHARACTER_LOAD_SLOT_SIZE);
+        if (base_slots < 1) base_slots = 1;
+        if (base_slots > 4) base_slots = 4;
         const s32 mapped = slot % base_slots;
         address = chr_select_load_buffer_base + mapped * CHARACTER_LOAD_SLOT_SIZE;
 #else

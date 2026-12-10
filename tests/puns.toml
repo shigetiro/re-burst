@@ -9384,6 +9384,18 @@ types = "u8 from u32"
 reason = "A glyph's pixel buffer viewed as its bytes, which the glyph's texture is uploaded from as it was written."
 
 
+# --- seam/chat_bar.cpp ---
+
+[[safe]]
+function = "preburst_chat_tick(int32_t)"
+pattern = "union"
+types = "ChatShortcutBody.text char[80] against message, symbol_chat_preset"
+ordinal = [1, 2]
+reason = """
+A tagged union (ChatShortcut): kind.value is set to 1 (chat text) before formatting into body.text and passing
+to chat_accept_submission; the message and symbol_chat_preset members are never read for kind 1."""
+
+
 # --- seam/distance.cpp ---
 
 [[safe]]

@@ -22,17 +22,6 @@ s32 reload_texture_slot_pixels(s32 slot, const void *src) {
                                            (hdr->flags & 0x80000000) != 0);
             return 1;
         }
-        if (!is_ci && hdr->pixels != 0 && hdr->size > 0x2000u && OSReferentSize(hdr->pixels) >= hdr->size) {
-            void *token = OSAllocFromHeap(sys_heap_handle, 32u);
-            if (token != 0) {
-                preburst_texture_loaded_direct(token, src, hdr->width, hdr->height, (s32)hdr->format,
-                                               (hdr->flags & 0x80000000) != 0);
-                void *old_pixels = hdr->pixels;
-                hdr->pixels = (u32 *)token;
-                OSFreeToHeap(sys_heap_handle, old_pixels);
-                return 1;
-            }
-        }
     }
 #endif
     if (copy_texture_pixel_range(&surface->header, src, 0, surface->header.size) != 0) {

@@ -190,7 +190,7 @@ struct ShapeMorph {
 // The morphs a blended tree's binding holds for the most sets of samples a walk, the least recently used first to go:
 // the character maker's sliders move between neighbouring regions' samples.
 #if defined(__DREAMCAST__)
-constexpr size_t shape_morphs_kept = 1;
+constexpr size_t shape_morphs_kept = 2;
 #else
 constexpr size_t shape_morphs_kept = 8;
 #endif
@@ -2013,13 +2013,11 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
     const sl_ninja_binding* bases[2] = {sl_ninja_bindings_find(s.table, at, 0),
                                         sl_ninja_bindings_find(s.table, at, SL_NINJA_COMPILE_MOTION)};
 #if defined(__DREAMCAST__)
-    // Animated character trees draw under the motion walk; only materialize the motion walk on Dreamcast (falling back
-    // to static only when no motion walk exists) to avoid duplicating ~350-500 KiB of unused static-walk morphs/samples.
+    // Materialize the motion walk first, and also keep/materialize the static walk when RAM allows (e.g. Character
+    // Creator head/face meshes drawn under static walk 0) so static-walk shape morphs never vanish.
     if (bases[1] == nullptr)
         bases[1] = ensure_lazy_bound_locked(s, at, SL_NINJA_COMPILE_MOTION, false);
-    if (bases[1] != nullptr)
-        bases[0] = nullptr;
-    else if (bases[0] == nullptr)
+    if (bases[0] == nullptr && (bases[1] == nullptr || dc_free_ram_bytes() >= (1024u << 10)))
         bases[0] = ensure_lazy_bound_locked(s, at, 0, false);
 #endif
     if (bases[0] == nullptr && bases[1] == nullptr) {

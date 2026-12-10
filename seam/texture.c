@@ -95,7 +95,7 @@ typedef struct dynamic_target {
 } dynamic_target;
 
 #if defined(__DREAMCAST__)
-enum { made_slots = 256, copy_slots = 4, dynamic_slots = 8, resident_slots = 1024 };
+enum { made_slots = 256, copy_slots = 4, dynamic_slots = 16, resident_slots = 1024 };
 typedef struct resident_target {
     const void* token;
     sl_texture texture;
@@ -206,13 +206,40 @@ static const copy_target* target_at(const void* texels) {
     return NULL;
 }
 
-static dynamic_target* dynamic_at(const void* texels) {
+static dynamic_target* dynamic_at_for_bind(const void* texels, uint32_t format, int32_t tlut) {
     if (texels == NULL)
         return NULL;
-    for (uint32_t i = 0; i < dynamic_slots; i++)
-        if (dynamics[i].texels == texels)
-            return &dynamics[i];
-    return NULL;
+    const int ci = is_ci(format);
+    dynamic_target* first_match = NULL;
+    dynamic_target* reusable = NULL;
+    dynamic_target* free_slot = NULL;
+    for (uint32_t i = 0; i < dynamic_slots; i++) {
+        dynamic_target* d = &dynamics[i];
+        if (d->texels == texels) {
+            if (!ci)
+                return d;
+            if (d->tlut == tlut)
+                return d;
+            if (first_match == NULL)
+                first_match = d;
+            if (reusable == NULL && (d->tlut < 0 || !d->drawn))
+                reusable = d;
+        } else if (d->texels == NULL && free_slot == NULL) {
+            free_slot = d;
+        }
+    }
+    if (first_match == NULL)
+        return NULL;
+    if (reusable != NULL)
+        return reusable;
+    // Same dynamic CI4/CI8 font page drawn with a second palette in the same frame (e.g. white HUD text + black
+    // speech-bubble text): give it its own SL_TEXTURE_DYNAMIC slot instead of spilling every glyph write into the
+    // static texture cache.
+    if (free_slot != NULL) {
+        *free_slot = (dynamic_target){.texels = texels, .size = first_match->size, .tlut = tlut, .dirty = 1};
+        return free_slot;
+    }
+    return first_match;
 }
 
 #if defined(__DREAMCAST__)
@@ -332,6 +359,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
             }
             if (dynamic_decoded != NULL && dynamic_decoded_cap >= out16_bytes) {
                 int ok = 1;
+                const int pack_rgb5a1 = (format == SL_GX_TF_CMPR);
                 uint16_t* dst16 = (uint16_t*)dynamic_decoded;
                 for (uint32_t y = 0; y < height; y += band_h) {
                     sl_gx_texture band = level;
@@ -344,10 +372,18 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
                     }
                     const size_t px_count = (size_t)width * band_h;
                     uint16_t* row_dst = dst16 + (size_t)y * width;
-                    for (size_t k = 0; k < px_count; ++k) {
-                        const uint8_t* px = band_buf + k * 4u;
-                        row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) |
-                                                (px[3] >> 4));
+                    if (pack_rgb5a1) {
+                        for (size_t k = 0; k < px_count; ++k) {
+                            const uint8_t* px = band_buf + k * 4u;
+                            row_dst[k] = (uint16_t)(((px[0] >> 3) << 11) | ((px[1] >> 3) << 6) | ((px[2] >> 3) << 1) |
+                                                    (px[3] >= 128u ? 1u : 0u));
+                        }
+                    } else {
+                        for (size_t k = 0; k < px_count; ++k) {
+                            const uint8_t* px = band_buf + k * 4u;
+                            row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) |
+                                                    (px[3] >> 4));
+                        }
                     }
                 }
                 free(band_buf);
@@ -357,7 +393,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
                     desc.width = width;
                     desc.height = height;
                     desc.mip_count = 1;
-                    desc.format = SL_TEXTURE_RGBA4444;
+                    desc.format = pack_rgb5a1 ? SL_TEXTURE_RGB5A1 : SL_TEXTURE_RGBA4444;
                     desc.data = dynamic_decoded;
                     desc.debug_name = "preburst gvm";
                     const sl_texture tex = sl_texture_create(&desc);
@@ -470,8 +506,8 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
                 uint16_t* row_dst = out16 + (size_t)y * width;
                 for (size_t k = 0; k < px_count; ++k) {
                     const uint8_t* px = band_buf + k * 4u;
-                    row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) |
-                                            (px[3] >> 4));
+                    row_dst[k] =
+                        (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) | (px[3] >> 4));
                 }
             }
             free(band_buf);
@@ -574,8 +610,9 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
 static void flush_dynamics(void) {
     for (uint32_t i = 0; i < dynamic_slots; i++) {
         dynamic_target* d = &dynamics[i];
+        const uint8_t was_drawn = d->drawn;
         d->drawn = 0;
-        if (d->texels == NULL || d->texture.id == 0 || !d->dirty)
+        if (!was_drawn || d->texels == NULL || d->texture.id == 0 || !d->dirty)
             continue;
         const palette* p = NULL;
         if (is_ci(d->format)) {
@@ -783,7 +820,7 @@ static void make(map* m) {
 #if defined(__DREAMCAST__)
     const resident_target* res = target == NULL ? resident_find(b->texels) : NULL;
 #endif
-    dynamic_target* dyn = target == NULL && b->levels == 1 ? dynamic_at(b->texels) : NULL;
+    dynamic_target* dyn = target == NULL && b->levels == 1 ? dynamic_at_for_bind(b->texels, b->format, b->tlut) : NULL;
     if (target != NULL) { // what core's copy wrote, one level
         m->texture = target->texture;
 #if defined(__DREAMCAST__)
@@ -960,17 +997,21 @@ void preburst_draw_texels_changed(const void* texels, uint32_t size) {
 void preburst_draw_texels_dynamic(const void* texels, uint32_t size) {
     if (texels == NULL || size == 0)
         return;
-    dynamic_target* slot = NULL;
+    int found = 0;
+    int any_uncreated = 0;
     dynamic_target* free_slot = NULL;
     for (uint32_t i = 0; i < dynamic_slots; i++) {
         if (dynamics[i].texels == texels) {
-            slot = &dynamics[i];
-            break;
-        }
-        if (dynamics[i].texels == NULL && free_slot == NULL)
+            dynamics[i].size = size;
+            dynamics[i].dirty = 1;
+            if (dynamics[i].texture.id == 0)
+                any_uncreated = 1;
+            found = 1;
+        } else if (dynamics[i].texels == NULL && free_slot == NULL) {
             free_slot = &dynamics[i];
+        }
     }
-    if (slot == NULL) {
+    if (!found) {
         if (free_slot == NULL) {
             preburst_draw_texels_changed(texels, size);
             return;
@@ -981,9 +1022,7 @@ void preburst_draw_texels_dynamic(const void* texels, uint32_t size) {
         *free_slot = (dynamic_target){.texels = texels, .size = size, .tlut = -1, .dirty = 1};
         return;
     }
-    slot->size = size;
-    slot->dirty = 1;
-    if (slot->texture.id == 0) {
+    if (any_uncreated) {
         const uintptr_t begin = (uintptr_t)texels, end = begin + size;
         for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++) {
             const uintptr_t at = (uintptr_t)maps[i].bind.texels;
@@ -1016,7 +1055,7 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
     }
 #endif
     if (!mipmap) {
-        dynamic_target* dyn = dynamic_at(texels);
+        dynamic_target* dyn = dynamic_at_for_bind(texels, format, tlut);
         if (dyn != NULL) {
             const sl_texture tex = dynamic_bind(dyn, width, height, format, tlut);
             if (tex.id != 0)

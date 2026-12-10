@@ -1829,23 +1829,24 @@ int main(int argc, char** argv) {
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
         // Stock 16 MB Dreamcast (8 MB PowerVR2 VRAM via GLdc, 2 MB AICA SPU RAM): 2-slot direct-present Renderer
-        // with compact frame capacities leaving generous Main RAM for PSO's unified heap, GLdc, and Pioneer 2.
-        desc.max_frame_mesh_bytes = 96u << 10;
-        desc.max_meshes = 512;
-        desc.max_models = 512;
-        desc.max_materials = 256;
+        // with headroom for Pioneer 2 / Principal's Office (multi-bone skinned NPCs + stage + HUD) without dropping
+        // draws or bone xform refs.
+        desc.max_frame_mesh_bytes = 192u << 10;
+        desc.max_meshes = 1024;
+        desc.max_models = 1024;
+        desc.max_materials = 512;
         desc.max_textures = 512;
-        desc.max_frame_meshes = 64;
+        desc.max_frame_meshes = 128;
         desc.max_views = 16;
-        desc.max_draws = 512;
-        desc.max_xforms = 512;
-        desc.max_xform_refs = 1024;
-        desc.max_texture_refs = 512;
+        desc.max_draws = 1024;
+        desc.max_xforms = 1024;
+        desc.max_xform_refs = 4096;
+        desc.max_texture_refs = 1024;
         desc.max_lights = 16;
         desc.max_light_refs = 256;
         desc.max_snaps = 16;
         desc.max_copies = 4;
-        desc.max_morph_weights = 256;
+        desc.max_morph_weights = 512;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
