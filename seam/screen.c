@@ -653,6 +653,7 @@ typedef struct scene_object {
     float about[2];
 } scene_object;
 static scene_object scene_objects[scene_kept];
+static uint32_t scene_objects_used;
 
 void preburst_draw_scene_point(const float point[2], int32_t in_front) {
     const uint64_t object = preburst_object_open();
@@ -677,6 +678,8 @@ static scene_object* scene_object_of(uint64_t object, uint64_t frame, int make) 
     }
     if (!make || free_one == NULL)
         return NULL;
+    if (free_one->object == 0)
+        scene_objects_used++;
     *free_one = (scene_object){.object = object, .frame = frame};
     return free_one;
 }
@@ -688,6 +691,8 @@ static scene_object* scene_object_of(uint64_t object, uint64_t frame, int make) 
 // itself without one; an object that projected none this frame keeps the last frame's. 0 for any other draw.
 static int scene_place_of(uint32_t count, float about[2]) {
     if (state.kind != SL_NINJA_SCREEN_AUTOMATIC || state.anchor != 0 || tied || by_first_draw)
+        return 0;
+    if (!scene_pointed && scene_objects_used == 0)
         return 0;
     const uint64_t object = preburst_object_open();
     if (object == 0)
@@ -715,6 +720,8 @@ static int scene_place_of(uint32_t count, float about[2]) {
                                                                : o->about[i];
         } else if (!o->boxed) {
             o->object = 0;
+            if (scene_objects_used > 0)
+                scene_objects_used--;
             return 0;
         }
         o->set = 1;

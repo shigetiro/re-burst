@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 9c939f02c0629cf8bbaec03c97a145fde251412a
+    GIT_TAG 371e79b55b0d1bf607817369ae1e05daa48f4a91
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -213,6 +213,9 @@ if(PREBURST_DREAMCAST)
     # Strip C++ exception unwind tables from the 1,577 decomp units (keeps RTTI for dynamic_cast in seams),
     # reclaiming ~1.7 MB of Dreamcast's 16 MB main RAM alongside -Os and --gc-sections.
     target_compile_options(preburst_game PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    # Keep hot seam render/texture dispatchers at -O2 even though the game units use -Os for RAM fit.
+    set_source_files_properties(seam/screen.c seam/texture.c seam/chunk.cpp seam/strip.cpp seam/view.c PROPERTIES
+        COMPILE_OPTIONS "-O2")
     target_link_options(preburst_port PRIVATE -Wl,--gc-sections)
     # KOS's default shlelf.xc has KEEP(*(.eh_frame)), retaining ~232 KiB of dead unwind tables from libstdc++/libgcc
     # even when built with -fno-exceptions. Insert a small GNU ld fragment ahead of .eh_frame_hdr that retains only

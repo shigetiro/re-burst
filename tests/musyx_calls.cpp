@@ -149,6 +149,75 @@ int main() {
     CHECK(sl_audio_step(4) == SL_OK);
     sndStreamFree(adpcm_stream);
 
+    // Menu SFX + long-delay Aux A round-trip regression check: register an Aux A delay callback (80 frames = 400 ms,
+    // longer than any unsafe dormancy timeout), play a short PCM16 blip into Aux A, and verify the delayed echo
+    // emerges on time and settles back cleanly with no stale bursts on subsequent frames.
+    struct LongAux {
+        enum : u32 { kDelayFrames = 80 };
+        std::vector<s32> ring = std::vector<s32>(kDelayFrames * kFrame, 0);
+        u32 pos = 0;
+        u32 calls = 0;
+        static void fn(u8 reason, SND_AUX_INFO* info, void* user) {
+            auto* self = static_cast<LongAux*>(user);
+            if (reason != 0)
+                return;
+            ++self->calls;
+            s32* l = info->data.bufferUpdate.left;
+            s32* r = info->data.bufferUpdate.right;
+            s32* s = info->data.bufferUpdate.surround;
+            for (u32 i = 0; i < kFrame; ++i) {
+                const s32 out = self->ring[self->pos];
+                self->ring[self->pos] = l[i];
+                self->pos = (self->pos + 1u) % static_cast<u32>(self->ring.size());
+                l[i] = out;
+                r[i] = out;
+                s[i] = 0;
+            }
+        }
+    };
+    sndStreamFree(stream);
+    CHECK(sl_audio_step(10) == SL_OK);
+    LongAux aux{};
+    sndSetAuxProcessingCallbacks(0, LongAux::fn, &aux, 0xFF, 0xFFFFFFFFu, nullptr, nullptr, 0xFF, 0xFFFFFFFFu);
+    static s16 blip[kFrame * 4];
+    for (u32 i = 0; i < kFrame * 4; ++i)
+        blip[i] = 10000;
+    const u32 blip_stream =
+        sndStreamAllocEx(255, blip, kFrame * 4, 32000, 127, 64, 0, 127, 0, 0, 0x30000, on_update, 0, nullptr);
+    CHECK(blip_stream != 0xFFFFFFFFu);
+    sndStreamARAMUpdate(blip_stream, 0, kFrame * 4, 0, 0);
+    CHECK(sndStreamActivate(blip_stream) == 1);
+    const size_t aux_base = left.size();
+    CHECK(sl_audio_step(6) == SL_OK);
+    sndStreamFree(blip_stream);
+    CHECK(sl_audio_step(130) == SL_OK);
+    CHECK(aux.calls >= 120u);
+    const float dc = left[aux_base + 30 * kFrame];
+    float mid_ac = 0.0f;
+    for (size_t i = aux_base + 30 * kFrame; i < aux_base + 72 * kFrame; ++i) {
+        const float d = magnitude(left[i] - dc);
+        if (d > mid_ac)
+            mid_ac = d;
+    }
+    float echo_ac = 0.0f;
+    for (size_t i = aux_base + 78 * kFrame; i < aux_base + 106 * kFrame; ++i) {
+        const float d = magnitude(left[i] - dc);
+        if (d > echo_ac)
+            echo_ac = d;
+    }
+    const float end_dc = left[aux_base + 116 * kFrame];
+    float end_ac = 0.0f;
+    for (size_t i = aux_base + 116 * kFrame; i < left.size(); ++i) {
+        const float d = magnitude(left[i] - end_dc);
+        if (d > end_ac)
+            end_ac = d;
+    }
+    CHECK(mid_ac == 0.0f);
+    CHECK(echo_ac > 0.05f);
+    CHECK(magnitude(end_dc - dc) < 160.0f / 32768.0f);
+    CHECK(end_ac == 0.0f);
+    sndSetAuxProcessingCallbacks(0, nullptr, nullptr, 0xFF, 0xFFFFFFFFu, nullptr, nullptr, 0xFF, 0xFFFFFFFFu);
+
     sl_musyx_stats stats{};
     CHECK(sl_musyx_get_stats(&stats) == SL_OK);
     CHECK(stats.frames >= 20);

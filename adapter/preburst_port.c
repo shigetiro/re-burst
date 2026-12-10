@@ -254,8 +254,6 @@
 #undef sqrtf
 #include <kos.h>
 #pragma pop_macro("sqrtf")
-#include <malloc.h>
-#include <unistd.h>
 KOS_INIT_FLAGS(INIT_DEFAULT);
 #endif
 
@@ -291,10 +289,15 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 #define PREBURST_ARAM_MEMORY 0u
 #endif
 // The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
-// console's 32,029 Hz, 5 ms. The game asks for 48 MusyX voices plus 3 ADX stream voices; 64 fits with headroom.
+// console's 32,029 Hz, 5 ms. The game asks for 48 MusyX voices plus 3 ADX stream voices; desktop keeps 256 (matching
+// MusyX's full sort table) and Dreamcast budgets 64.
 #define PREBURST_AUDIO_RATE 32029u
 #define PREBURST_AUDIO_FRAME 160u
+#if defined(__DREAMCAST__)
 #define PREBURST_AUDIO_VOICES 64u
+#else
+#define PREBURST_AUDIO_VOICES 256u
+#endif
 // EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
 // stands in for, or the type a game takes for no adapter.
 #define PREBURST_EXI_BROADBAND 0x04020200u
@@ -1567,30 +1570,7 @@ static int present(sl_window shown) {
         now = sl_window_frame_begin(shown);
         alpha = sl_window_alpha(shown, now);
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
-#if defined(__DREAMCAST__)
-        {
-            // PowerVR2 scans out the last presented framebuffer at 60 Hz automatically, and Dreamcast uses the 2-slot
-            // direct-present renderer (no frame interpolation). Present once per new game frame so the single-core
-            // 200 MHz SH-4 never wastes CPU re-rendering identical frames.
-            static uint64_t dc_last_presented_frame = 0;
-            const uint64_t cur_frame = preburst_frame_count();
-            if (cur_frame == 0 || cur_frame == dc_last_presented_frame) {
-                thd_sleep(4);
-                continue;
-            }
-            if (sl_render_present(1.0f) == SL_ERROR_NOT_FOUND) {
-                thd_sleep(8);
-                continue;
-            }
-            dc_last_presented_frame = cur_frame;
-            (void)sl_window_present(shown, 1.0f);
-            if (fps_given)
-                fps_line(++presents);
-            continue;
-        }
-#else
         (void)sl_render_present(alpha);
-#endif
 #if defined(SONAR_WITH_UI)
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
@@ -1853,19 +1833,19 @@ int main(int argc, char** argv) {
         desc.max_frame_mesh_bytes = 192u << 10;
         desc.max_meshes = 1024;
         desc.max_models = 1024;
-        desc.max_materials = 256;
+        desc.max_materials = 512;
         desc.max_textures = 512;
-        desc.max_frame_meshes = 96;
+        desc.max_frame_meshes = 128;
         desc.max_views = 16;
         desc.max_draws = 1024;
         desc.max_xforms = 1024;
-        desc.max_xform_refs = 1024;
-        desc.max_texture_refs = 768;
+        desc.max_xform_refs = 4096;
+        desc.max_texture_refs = 1024;
         desc.max_lights = 16;
         desc.max_light_refs = 256;
         desc.max_snaps = 16;
         desc.max_copies = 4;
-        desc.max_morph_weights = 64;
+        desc.max_morph_weights = 1024;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing

@@ -111,10 +111,10 @@ uint32_t preburst_musyx_push_afs_samp(void* project, uint32_t project_size, uint
         SL_ERROR("preburst.musyx", "AFS entry %d not found in %s", (int)afs_index, sound_afs);
         return 0;
     }
-    sl_musyx_bind_samp_file(sound_afs, off, sz);
-    const uint32_t taken = preburst_musyx_push(project, project_size, gid, (void*)SL_MUSYX_SAMP_VFS_SENTINEL, sdir,
-                                               sdir_size, pool, pool_size);
-    sl_musyx_bind_samp_file(NULL, 0, 0);
+    const void* const samp_token = sl_musyx_bind_samp_file(sound_afs, off, sz);
+    const uint32_t taken =
+        preburst_musyx_push(project, project_size, gid, (void*)samp_token, sdir, sdir_size, pool, pool_size);
+    (void)sl_musyx_bind_samp_file(NULL, 0, 0);
     return taken;
 }
 #endif

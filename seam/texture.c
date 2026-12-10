@@ -423,16 +423,9 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
         if (d->texture.id != 0)
             sl_texture_release(d->texture);
         sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
-#if defined(__DREAMCAST__)
-        // Keep dynamic menu font pages at full native resolution (e.g. 256x256) in PowerVR2's native 16-bit RGBA4444.
-        desc.width = width;
-        desc.height = height;
-        desc.format = (target == SL_GX_TARGET_RGBA8) ? SL_TEXTURE_RGBA4444 : (sl_texture_format)target;
-#else
         desc.width = width;
         desc.height = height;
         desc.format = (sl_texture_format)target;
-#endif
         desc.mip_count = 1;
         desc.flags = SL_TEXTURE_DYNAMIC;
         desc.debug_name = "preburst dynamic";
@@ -489,18 +482,6 @@ static void flush_dynamics(void) {
             dynamic_decoded_cap = bytes;
         }
         if (sl_gx_texture_decode(&level, (sl_gx_target)d->target, dynamic_decoded, bytes) == bytes) {
-#if defined(__DREAMCAST__)
-            if (d->target == SL_GX_TARGET_RGBA8) {
-                // Pack dynamic RGBA8 textures in-place to 16-bit RGBA4444 at full resolution so fonts stay crisp.
-                uint16_t* dst16 = (uint16_t*)dynamic_decoded;
-                const size_t px_count = (size_t)d->width * d->height;
-                for (size_t pi = 0; pi < px_count; ++pi) {
-                    const uint8_t* p = dynamic_decoded + pi * 4u;
-                    dst16[pi] =
-                        (uint16_t)(((p[0] & 0xF0u) << 8) | ((p[1] & 0xF0u) << 4) | (p[2] & 0xF0u) | (p[3] >> 4));
-                }
-            }
-#endif
             (void)sl_texture_update(d->texture, dynamic_decoded);
             d->dirty = 0;
             d->generation = palette_generation;
@@ -593,8 +574,8 @@ static uint32_t chain(const bind* b, const palette* p, sl_gx_texture* levels, ui
 }
 
 static int same_bind(const bind* a, const bind* b) {
-    return a->texels == b->texels && a->size == b->size && a->width == b->width && a->height == b->height &&
-           a->tlut == b->tlut && a->min_lod == b->min_lod && a->max_lod == b->max_lod && a->lod_bias == b->lod_bias &&
+    return a->texels == b->texels && a->width == b->width && a->height == b->height && a->tlut == b->tlut &&
+           a->min_lod == b->min_lod && a->max_lod == b->max_lod && a->lod_bias == b->lod_bias &&
            a->format == b->format && a->wrap_s == b->wrap_s && a->wrap_t == b->wrap_t && a->levels == b->levels &&
            a->min_filter == b->min_filter && a->mag_filter == b->mag_filter;
 }
@@ -675,15 +656,15 @@ void preburst_draw_texture(int32_t index, const void* texels, uint32_t width, ui
         b.max_lod = (float)(b.levels - 1);
         b.min_filter = SL_GX_LIN_MIP_LIN;
     }
+    map* m = &maps[index];
+    if (same_bind(&m->bind, &b))
+        return;
     sl_gx_texture levels[SL_GX_MAX_LEVELS];
     const uint32_t count = texels != NULL ? chain(&b, NULL, levels, b.levels) : 0;
     for (uint32_t i = 0; i < count; i++)
         b.size += levels[i].size;
-    map* m = &maps[index];
-    if (!same_bind(&m->bind, &b)) {
-        m->bind = b;
-        m->stale = 1;
-    }
+    m->bind = b;
+    m->stale = 1;
 }
 
 void preburst_draw_texture_lod(int32_t index, int32_t min_filter, int32_t mag_filter, float min_lod, float max_lod,
