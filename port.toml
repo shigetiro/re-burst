@@ -49,10 +49,9 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ctype",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/ansi_fp",
              "!psov3/PowerPC_EABI_Support/MSL/MSL_C/MSL_Common/Src/rand", "psov3/TRK_MINNOW_DOLPHIN/*",
-# MusyX's hardware layer, the six units that drive the DSP, which sonarlib's kits/musyx stands in for under MusyX's
-# names (sonarlib's docs/kits-and-formats.md, "MusyX"); the rest of MusyX is the game's, compiled as it is.
-             "psov3/runtime/hardware", "psov3/runtime/hw_dspctrl", "psov3/runtime/hw_aramdma",
-             "psov3/runtime/hw_dolphin", "psov3/runtime/hw_volconv", "psov3/runtime/dsp_import",
+# MusyX's entire runtime (synthesizer, sequencer, streams, 3D sound, effects, and DSP layer), which sonarlib's
+# kits/newsyx replaces cleanly under MusyX's names (sonarlib's docs/kits-and-formats.md, "NewSyX").
+             "psov3/runtime/*",
 # ACCESS's AVE-TCP stack, its 46 units, and the modem's driver, which sonarlib's kits/avetcp stands in for under
 # AVE-TCP's names on the host's sockets (sonarlib's docs/kits-and-formats.md, "AVE-TCP"); the game's sockets and its
 # set-up, which call it, are the game's. The modem driver's get_launch_dol_context is seam/launch_dol_context.cpp's.
@@ -195,9 +194,6 @@ data = [
 # The objects read as a type the host lays out otherwise that a review found safe, which `rewrite --faults` passes,
 # each '<file> <function> <what>'.
 punned = [
-    # ScanIDList passes InsertData the sample directory with type 1, and InsertData's case 1 reads nothing of the data:
-    # the pool's fields are never read from it.
-    "middleware/musyx/src/runtime/s_data.c InsertSamples SynthSDirData as SynthPoolData",
     # The pointer is a dead store, which no code reads: main_task is called through its own type.
     "src/pso/system/MainFrame.cpp exit_char_create_scene TMainTask as s32",
     "src/pso/system/MainFrame.cpp run_main_frame TMainTask as s32",
@@ -209,12 +205,7 @@ punned = [
 # found the console makes another way, which `rewrite --faults` passes (sonarlib's docs/porting.md, The convert pass),
 # each '<file> <function> <the console's count>'.
 [rewrite.convert]
-reviewed = [
-    # CodeWarrior's inliner evaluates clip3FFF_S3D's argument at each use of v, its compare and its return, so the
-    # console converts doppler * 8192.0f twice (803BA0F4 and 803BA10C), both from f31: the same value the one call here
-    # converts.
-    "middleware/musyx/src/runtime/snd3d.c SetFXParameters 2",
-]
+reviewed = []
 fctiwz_reviewed = [
     # The loop of two at line 125 is unrolled: its (int)(z) is converted twice (803A0DE0 and 803A0E08), beside n's at
     # line 84 (803A0C6C).

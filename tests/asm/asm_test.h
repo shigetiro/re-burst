@@ -53,7 +53,6 @@ inline void near(const char* what, float got, float want, uint32_t ulps) {
 }
 
 // Each group's checks, one file each.
-void test_musyx();
 void test_matrix_stack();
 void test_matrix_node();
 void test_chunk();

@@ -14,22 +14,6 @@ header names x0, y0 and so on); the layouts are the same 44 bytes, s32, two of f
 means the same in either unit."""
 
 [[reviewed]]
-warning = "odr"
-name = "seqStartPlay"
-files = ["decomp/middleware/musyx/include/musyx/runtime/musyx_internal.h", "decomp/middleware/musyx/src/runtime/seq.c"]
-reason = """
-The definition takes the studio as u8 (seq.c), the header as s32 (musyx_internal.h); the callers pass studios
-0 to 7, the same value as either type."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "sndFXCtrl"
-files = ["decomp/middleware/musyx/src/runtime/snd_synthapi.c", "decomp/src/pso/audio/SoundRequestVoice.cpp"]
-reason = """
-The caller declares three ints (SoundRequestVoice.cpp) for the definition's u32, u8 and u8 (snd_synthapi.c);
-the controllers passed are 7, 10, 91 and 0x83 and the values 0 to 127, in range of the definition's types."""
-
-[[reviewed]]
 warning = "lto-type-mismatch"
 name = "is_trap_stock_empty"
 files = ["decomp/src/pso/player/TObjPlayer.cpp", "decomp/src/pso/player/TPlyDispConfigSmth.cpp"]

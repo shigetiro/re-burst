@@ -228,7 +228,7 @@
 #include <sonar/kit/avetcp/avetcp.h>
 #include <sonar/kit/card/card.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
-#include <sonar/kit/musyx/musyx.h>
+#include <sonar/kit/newsyx/newsyx.h>
 #include <sonar/net.h>
 #include <sonar/os.h>
 #include <sonar/render.h>
@@ -288,15 +288,14 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 #define PREBURST_MAIN_MEMORY (64u * 1024u * 1024u)
 #define PREBURST_ARAM_MEMORY 0u
 #endif
-// The audio interface's frames, as MusyX's hardware layer ran them (sonar/kit/musyx/musyx.h): 160 samples at the
-// console's 32,029 Hz, 5 ms. The game asks for 48 MusyX voices plus 3 ADX stream voices; desktop keeps 256 (matching
-// MusyX's full sort table) and Dreamcast budgets 64.
+// The audio interface's frames, as NewSyX runs them (sonar/kit/newsyx/newsyx.h): 160 samples at the console's
+// 32,029 Hz (5 ms). Desktop budgets 64 core voices; Dreamcast budgets 32.
 #define PREBURST_AUDIO_RATE 32029u
 #define PREBURST_AUDIO_FRAME 160u
 #if defined(__DREAMCAST__)
-#define PREBURST_AUDIO_VOICES 64u
+#define PREBURST_AUDIO_VOICES 32u
 #else
-#define PREBURST_AUDIO_VOICES 256u
+#define PREBURST_AUDIO_VOICES 64u
 #endif
 // EXI channel 0, device 2's type, which the game reads for the broadband adapter: the adapter's, which kits/avetcp
 // stands in for, or the type a game takes for no adapter.
@@ -375,30 +374,6 @@ static atomic_int run_code;
 #ifdef PREBURST_WATCHDOG_SIGNAL
 static pthread_t game_thread;        // the game thread "main", for --watchdog's signal
 static atomic_int game_thread_known; // once game_main has set it
-#endif
-
-#if defined(__DREAMCAST__)
-static void dc_musyx_aram_read(void* user, uint32_t ar_addr, void* dst, uint32_t size) {
-    (void)user;
-    sl_dolphin_sdk_aram_read(ar_addr, dst, size);
-}
-static void dc_musyx_aram_write(void* user, uint32_t ar_addr, const void* src, uint32_t size) {
-    (void)user;
-    sl_dolphin_sdk_aram_write(ar_addr, src, size);
-}
-static void dc_musyx_aram_zero(void* user, uint32_t ar_addr, uint32_t size) {
-    (void)user;
-    sl_dolphin_sdk_aram_zero(ar_addr, size);
-}
-static sl_result dc_musyx_aram_map_file(void* user, uint32_t ar_addr, uint32_t size, const char* vfs_path,
-                                        uint64_t file_offset) {
-    (void)user;
-    return sl_dolphin_sdk_aram_map_file(ar_addr, size, vfs_path, file_offset);
-}
-static void dc_musyx_aram_unmap(void* user, uint32_t ar_addr, uint32_t size) {
-    (void)user;
-    sl_dolphin_sdk_aram_unmap_range(ar_addr, size);
-}
 #endif
 
 static int usage_error(void) {
@@ -1241,11 +1216,11 @@ static void* game_main(void* arg) {
     end_run(1);
 }
 
-// The audio interface's frame: MusyX's hardware layer, in the frame callback's context (sl_musyx_frame).
+// The audio interface's frame: NewSyX, in the frame callback's context (sl_newsyx_frame).
 static void audio_frame(void* user, uint64_t frame) {
     (void)user;
     (void)frame;
-    sl_musyx_frame();
+    sl_newsyx_frame();
 }
 
 // Audio, started here on the main thread rather than by MusyX's hwInit on the game's: frames on os alarms at the
@@ -2039,10 +2014,10 @@ int main(int argc, char** argv) {
     }
     {
         // The SDK's set-up for its init functions, which the game calls: main memory, the disc and the cards' store.
-        // Then MusyX's hardware layer on the SDK's ARAM, so the game's ARQ transfers and MusyX's samples are in one
-        // memory.
+        // Then NewSyX for MusyX 2.0 audio (native core voices/effects on desktop; aux-RAM + VFS streaming, 32 voices,
+        // and no aux effects on Dreamcast).
         sl_dolphin_sdk_desc sdk = {SL_SIZE(sl_dolphin_sdk_desc)};
-        sl_musyx_desc musyx = {SL_SIZE(sl_musyx_desc)};
+        sl_newsyx_desc newsyx = {SL_SIZE(sl_newsyx_desc)};
 #if defined(__DREAMCAST__)
         {
             const uintptr_t cur_brk = (uintptr_t)sbrk(0);
@@ -2076,22 +2051,14 @@ int main(int argc, char** argv) {
             return failed("sl_dolphin_sdk_init", result);
         if (!headless && !deterministic && !virtual_window)
             preburst_keyboard_init();
-        result = sl_dolphin_sdk_get_aram(&musyx.aram, &musyx.aram_size);
-        if (result != SL_OK)
-            return failed("sl_dolphin_sdk_get_aram", result);
 #if defined(__DREAMCAST__)
-        if (musyx.aram == NULL) {
-            musyx.aram_read = dc_musyx_aram_read;
-            musyx.aram_write = dc_musyx_aram_write;
-            musyx.aram_zero = dc_musyx_aram_zero;
-            musyx.aram_map_file = dc_musyx_aram_map_file;
-            musyx.aram_unmap = dc_musyx_aram_unmap;
-            musyx.aram_spu_size = sl_dolphin_sdk_aram_spu_size();
-        }
+        newsyx.flags = SL_NEWSYX_NO_AUX | SL_NEWSYX_USE_AUX_RAM;
+        newsyx.max_voices = 32;
+        newsyx.max_studios = 1;
 #endif
-        result = sl_musyx_init(&musyx);
+        result = sl_newsyx_init(&newsyx);
         if (result != SL_OK)
-            return failed("sl_musyx_init", result);
+            return failed("sl_newsyx_init", result);
     }
     {
         // The broadband adapter, which kits/avetcp stands in for on the host's network, in a window and in a

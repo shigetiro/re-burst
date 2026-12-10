@@ -100,32 +100,6 @@
       "unit": "psov3/pso/camera/CameraDistanceFade"
     },
     {
-      "address": ".text:0x803B94FC",
-      "begin": 1258,
-      "blob": "f5dd639dbc91c7e7a67b4ee5cb5e03f8f1b0590a",
-      "end": 5761,
-      "file": "override/CheckRoomStatus.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/snd3d.c",
-      "symbol": "CheckRoomStatus",
-      "text_sha256": "95bf836135a22f58268b65c6cb4e05a28c946f729016694473ef1f839d69f49c",
-      "unit": "psov3/runtime/snd3d"
-    },
-    {
-      "address": ".text:0x803BED6C",
-      "begin": 2755,
-      "blob": "22ece17865d151e8a1c00e44be93a3658620c51e",
-      "end": 2876,
-      "file": "override/DoCrossTalk.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/StdReverb/reverb.c",
-      "symbol": "DoCrossTalk",
-      "text_sha256": "0ad9db4126bd7b6ac76e7ddd6f2e6a15b8d732116890b30cf77f85c2ba7f76ec",
-      "unit": "psov3/runtime/StdReverb/reverb"
-    },
-    {
       "address": ".text:0x80234FC4",
       "begin": 3688,
       "blob": "07ef973ac37f86a4dab9fe804d253d5a79b57e69",
@@ -176,19 +150,6 @@
       "symbol": "copy_efb_to_texture__17GinjaRenderTargetFv",
       "text_sha256": "f6d9c20b7d9c0375856ee6608ff9b2115390091abada4005d1cf55217b6a771c",
       "unit": "psov3/pso/render/reflection"
-    },
-    {
-      "address": ".text:0x803BEEFC",
-      "begin": 2878,
-      "blob": "22ece17865d151e8a1c00e44be93a3658620c51e",
-      "end": 3000,
-      "file": "override/HandleReverb.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/StdReverb/reverb.c",
-      "symbol": "HandleReverb",
-      "text_sha256": "7a6ceac81170201560834d645fb50ef2f936f93ba6fcf3b95475598a386614b9",
-      "unit": "psov3/runtime/StdReverb/reverb"
     },
     {
       "address": ".text:0x8042E8C4",
@@ -280,19 +241,6 @@
       "symbol": "save_globals__14QuestVmContextFv",
       "text_sha256": "7057cb2d68bfd8c5476f0e99b4edf96b193068a7b60b8434d59b12e0c2c898d3",
       "unit": "psov3/pso/quest/QuestOpcodeHandlers"
-    },
-    {
-      "address": ".text:0x8024034C",
-      "begin": 40898,
-      "blob": "13c179548ff5f9262e333da5ecb8316efae0add6",
-      "end": 43037,
-      "file": "override/SoundControlState_init_sound_aux_effects.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "src/pso/audio/SoundControlState.cpp",
-      "symbol": "init_sound_aux_effects__17SoundControlStateFv",
-      "text_sha256": "ac9e8c2a95442200da4f565f985b7ced06786490895db9dd8cb17356931c9c76",
-      "unit": "psov3/pso/audio/SoundControlState"
     },
     {
       "address": ".text:0x802405B0",
@@ -2973,32 +2921,6 @@
       "unit": "psov3/ChunkModelDraw"
     },
     {
-      "address": ".text:0x803BF500",
-      "begin": 9709,
-      "blob": "4c4340d90bb07c6f8fcd099d079622446cf36843",
-      "end": 9812,
-      "file": "override/do_src1.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/Chorus/chorus_fx.c",
-      "symbol": "do_src1",
-      "text_sha256": "c08789bac9ec681d9fef608760471c317ea8a1ee4684bf381023ee80262122ff",
-      "unit": "psov3/runtime/Chorus/chorus_fx"
-    },
-    {
-      "address": ".text:0x803BF698",
-      "begin": 9814,
-      "blob": "4c4340d90bb07c6f8fcd099d079622446cf36843",
-      "end": 9926,
-      "file": "override/do_src2.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/Chorus/chorus_fx.c",
-      "symbol": "do_src2",
-      "text_sha256": "b01c7ac2605e7eb169205866c16560bb40f35a392e78f4d0f09ca75956c348b2",
-      "unit": "psov3/runtime/Chorus/chorus_fx"
-    },
-    {
       "address": ".text:0x803E549C",
       "begin": 9956,
       "blob": "1b82c68718a304f48b5838f25601bbcca9f76bf9",
@@ -5560,19 +5482,6 @@
       "unit": "psov3/SinCosTable"
     },
     {
-      "address": ".text:0x803AB2C8",
-      "begin": 10528,
-      "blob": "ff69ff1a1ecee177725c6036149ff9f3a69c3817",
-      "end": 11529,
-      "file": "override/sndStreamARAMUpdate.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/stream.c",
-      "symbol": "sndStreamARAMUpdate",
-      "text_sha256": "6f0f2a41bed1879cd2e5b61a9b6893686248a5cdc36aeb7c5737a682102687d6",
-      "unit": "psov3/runtime/stream"
-    },
-    {
       "address": ".text:0x8032B0A8",
       "begin": 6469,
       "blob": "6e4eb254265768a9df319f6d21e5b608e0b374af",
@@ -5584,19 +5493,6 @@
       "symbol": "store_serial_access_key__FPCcPCcPCc",
       "text_sha256": "f643a1fe17ac57310a7f916fab53be1ed42bcf7aac320b83543956448375dc6d",
       "unit": "psov3/pso/ui/frontend/TAdEnterBaseGC"
-    },
-    {
-      "address": ".text:0x803AA868",
-      "begin": 1662,
-      "blob": "ff69ff1a1ecee177725c6036149ff9f3a69c3817",
-      "end": 9649,
-      "file": "override/streamHandle.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/stream.c",
-      "symbol": "streamHandle",
-      "text_sha256": "9845b85b996253c6647de4d54115ea836d995de8c8667a9b6f7555fe06c23efa",
-      "unit": "psov3/runtime/stream"
     },
     {
       "address": ".text:0x803E37A8",
@@ -5649,19 +5545,6 @@
       "symbol": "swap_u32_bytes",
       "text_sha256": "e11f00c78208da7531f6559b8e9100c75f362c8f1ffe1df64660edecf9ba94a8",
       "unit": "psov3/GinjaTextureHeader"
-    },
-    {
-      "address": ".text:0x803B3210",
-      "begin": 14123,
-      "blob": "d7e0d737ac397dffe3595d1260ac4a49ed34f984",
-      "end": 14262,
-      "file": "override/synthInitAllocationAids.cpp",
-      "kind": "portability",
-      "module": "psov3",
-      "source": "middleware/musyx/src/runtime/synthvoice.c",
-      "symbol": "synthInitAllocationAids",
-      "text_sha256": "220e7239cf6bf75a36d87c0f27c655f9e05edffc1ef2058c0ac11ee5d9cb6d90",
-      "unit": "psov3/runtime/synthvoice"
     },
     {
       "address": ".text:0x803DE8BC",

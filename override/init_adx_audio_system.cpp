@@ -34,12 +34,7 @@ void init_adx_audio_system(void) {
     adxt_set_error_callback(adxt_error_callback_stub, 0);
     ARAlloc(musyx_aram);
     sndSetHooks(&hooks);
-#if defined(__DREAMCAST__)
-    // PSO only activates studio 0; 32 voices + 1 studio saves ~70 KiB of permanent Main RAM and 33% audio tick work.
-    sndInit(32, 32, 32, 1, 1, musyx_aram);
-#else
     sndInit(48, 48, 48, 4, 1, musyx_aram);
-#endif
     adxt_set_error_callback(adxt_error_callback_stub, 0);
     for (i = 0; i < 2; i++) {
         adxt_players[i] = adx_create_stream_player(2, bgm_stream_buffers[i], bgm_buf_sizes[i]);
