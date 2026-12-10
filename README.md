@@ -149,7 +149,7 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
   cmake --preset legacy-gl1 -DSONARLIB_DIR=../sonarlib
   cmake --build --preset legacy-gl1
   ```
-- **Optional Dreamcast (KallistiOS) CMake target & CDI (requires 32 MB RAM mod / Flycast `Dreamcast.RamMod32MB = yes`):**
+- **Optional Dreamcast (KallistiOS) CMake target & CDI (stock 16 MB Dreamcast hardware):**
   1. Build the native 32-bit host importer & `sl-package` (`dreamcast-import` preset; matches SH-4's 32-bit little-endian ABI) and pack the PSO assets into a seekable LZ4-block format v2 package (`--exclude-ext .sfd` drops 331 MiB of unplayed Sofdec FMVs, shrinking `preburst.pkg` from 1.27 GiB to **942 MiB** and `preburst-dc.cdi` from 1.53 GB to **~1.1 GB**):
      ```sh
      cmake --preset dreamcast-import -DSONARLIB_DIR=../sonarlib
@@ -188,14 +188,20 @@ with `--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target **stock, unmodded 
 - **Main RAM (16 MB stock)**: 2-slot direct-present `Renderer` + compact console capacities leave **~7.8 MiB free
   Main RAM** (`free_top = 8,020 KiB`) at game boot in a unified heap shared seamlessly across PSO, GLdc, FixedSink,
   models, and VMU saves.
-- **ARAM (16 MiB virtual, 0 KiB upfront Main RAM)**: Clean 3-tier ARAM using **1.4 MiB of dedicated AICA Sound RAM**
-  for hot MusyX SFX banks, zero-copy VFS file windows (`PlyMotionData.rlc`, `Ask_n.dic`, overflow `sound.bin` banks)
-  backed by a 64 KiB LRU read cache, and 16 KiB demand-paged Main RAM for writable pools (`TSetManager`).
+- **Sound RAM (2 MiB physical AICA Sound RAM vs GameCube's 16 MiB ARAM)**: Unlike GameCube's 16 MiB ARAM (which
+  original MusyX assumed), Dreamcast only has **2 MiB of AICA Sound RAM** (with ~1.4–1.5 MiB free after KOS's AICA
+  driver and stream buffer headroom). `kits/newsyx` (`SL_NEWSYX_USE_AUX_RAM | SL_NEWSYX_NO_AUX`, 32 voices, 1 studio)
+  caches hot SFX banks directly in that 2 MiB AICA Sound RAM via `sl_mem_aux_alloc` and streams any overflow directly
+  from `game:files/sound.bin` through a 32 KiB shared LRU VFS cache with **0 KiB Main RAM staging**. Separate
+  non-audio GameCube `AR*` assets (`PlyMotionData.rlc`, `Ask_n.dic`, `TSetManager`) are mapped by `kits/dolphin_sdk`
+  using zero-copy VFS file windows and lazy 16 KiB demand pages instead of allocating a 16 MiB ARAM buffer.
 - **PowerVR2 VRAM (8 MB)**: 100% dedicated to GLdc (**4,956 KiB free texture VRAM**, zero VRAM theft), with linear
   `GL_ARGB4444_KOS` 256×256 menu font pages updated in-place and native-resolution 16-bit twiddled textures up to
   512×256.
-- **Audio, Input & Saves**: Native 32,029 Hz stereo AICA audio (64 voices, silent-bus aux dormancy), Maple controller
-  input, LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native PSO windows.
+- **Audio, Input & Saves**: `sonar::kit_newsyx` (full clean-room MusyX 2.0 replacement, 32 voices, 1 studio,
+  `SL_NEWSYX_NO_AUX`) driving native 32,029 Hz stereo AICA audio with zero original MusyX runtime units linked, Maple
+  controller input, LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native
+  PSO windows.
 - **Media**: Fitting on a physical 700/800 MB CD-R would additionally require lossy downsampling of the 515 MiB of
   44.1/48 kHz `.adx`/`.afs` music archives.
 

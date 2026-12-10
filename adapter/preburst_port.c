@@ -2024,11 +2024,12 @@ int main(int argc, char** argv) {
             const uintptr_t mem_top = (uintptr_t)_arch_mem_top;
             const struct mallinfo mi = mallinfo();
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
-            // Stock 16 MB Dreamcast spec (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA SPU RAM):
+            // Stock 16 MB Dreamcast spec (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM):
             //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining stock
             //     Main RAM is shared seamlessly across PSO, GLdc, FixedSink, models, and VMU saves.
-            //   - Full 16 MiB virtual ARAM backed by 1.5 MiB AICA SPU RAM + VFS file windows + lazy 16 KiB pages
-            //     (0 KiB upfront Main RAM, 0 KiB VRAM).
+            //   - Dreamcast only has 2 MiB of physical AICA Sound RAM (unlike GameCube's 16 MiB ARAM): kits/newsyx
+            //     claims ~1.4-1.5 MiB of AICA Sound RAM for hot SFX + streams overflow from VFS, while Dolphin SDK
+            //     maps GameCube's 16 MiB virtual AR* address space via VFS windows + lazy 16 KiB pages (0 KiB upfront).
             const size_t main_budget = 64u * 1024u;
             const size_t aram_budget = 16u * 1024u * 1024u;
             fprintf(stderr,
