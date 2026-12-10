@@ -1276,6 +1276,9 @@ int32_t preburst_memcard_set_license(const preburst_license* in);
 // --- Online & System Settings Overlay Bridge (seam/online_ui.cpp) -------------------------------------------------
 // Registers the interactive "Online" RmlUi page (mouse + real keyboard + controller). Main thread after sl_ui_init.
 void preburst_online_ui_register(void);
+// Registers sonarlib's memory card manager and PSO's single-character importer on the Saves page (seam/card_ui.cpp).
+void preburst_card_ui_register(uint32_t save_store_id);
+void preburst_card_ui_unregister(void);
 // 1 when the interactive RmlUi overlay is available (windowed play), 0 headless. Any thread.
 int32_t preburst_ui_available(void);
 // 1 while an overlay open request is pending or the RmlUi overlay is currently visible. Any thread.

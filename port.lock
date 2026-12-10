@@ -1114,6 +1114,19 @@
       "unit": "psov3/pso/render/CameraCapture"
     },
     {
+      "address": ".text:0x8001CC28",
+      "begin": 1903,
+      "blob": "86acfdc1fd9045a929f089d618fafa687afdbd74",
+      "end": 2427,
+      "file": "override/TLoadingCur_calc_clamp_offset.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TLoadingCur.cpp",
+      "symbol": "calc_clamp_offset__11TLoadingCurFPCfP10NJS_POINT2",
+      "text_sha256": "29ce506a0b57fee4c76d6c03831c44ae21fa6dd4d1eda13835bd2d5515cf256e",
+      "unit": "psov3/pso/ui/hud/TLoadingCur"
+    },
+    {
       "address": ".text:0x801A5350",
       "begin": 1424,
       "blob": "dae504ea4922c4735cd81dced2a3fc2a645202f1",

@@ -229,6 +229,7 @@
 #include <sonar/kit/card/card.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/kit/newsyx/newsyx.h>
+#include <sonar/mods.h>
 #include <sonar/net.h>
 #include <sonar/os.h>
 #include <sonar/render.h>
@@ -1384,15 +1385,15 @@ static int start_overlay(void) {
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Controls";
     items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text = "The keyboard is controller 1. Each gamepad takes the next free controller.";
+    items[count++].text = "Keyboard and Controller 1 share Player 1; extra controllers auto-join local co-op.";
     items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text = "W A S D: control stick. I J K L: C-stick.";
+    items[count++].text =
+        "Defaults: WASD stick, IJKL C-stick, Arrows D-pad, Space A, Q B, E X, F Y, R Z, Tab L, LShift R, Enter Start.";
     items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text = "Space: A. Left Shift: B. E: X. Q: Y. R: Z. Return: Start.";
+    items[count++].text =
+        "Open the Players tab to switch controllers, change controller type, remap buttons/keys, or load presets.";
     items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text = "Arrow keys: D-pad. 1 and 3: L and R.";
-    items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text = "F1: shows or hides this overlay.";
+    items[count++].text = "F1: shows or hides this overlay. Drag the top bar to move it over live gameplay.";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "F11 or Alt+Enter: switches between a window and fullscreen.";
     items[count].type = SL_UI_ITEM_SECTION;
@@ -1414,6 +1415,10 @@ static int start_overlay(void) {
     result = sl_ui_add_page(&page, NULL);
     if (result != SL_OK)
         return failed("sl_ui_add_page", result);
+    if (card_store.id != 0) {
+        (void)sl_ui_set_save_store(card_store);
+        preburst_card_ui_register(card_store.id);
+    }
     preburst_online_ui_register();
     return 0;
 #endif
@@ -1904,6 +1909,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "preburst_port: %s: %s\n", package, sl_result_string(result));
             return 1;
         }
+        if (!headless && !deterministic)
+            (void)sl_mods_scan();
     }
     // The port's setting, port.skip_logos (seam/logos.cpp), with the settings file's value or a --set over it, before a
     // device script, whose set steps may name it, and before a replay puts the recorded settings in effect.

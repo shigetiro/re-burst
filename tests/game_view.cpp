@@ -15,6 +15,7 @@
 #include "pso/system/THeap.h"
 #include "pso/system/task/TMainTask.h"
 #include "ginja/ScreenQuadDraw.h"
+#include "pso/ui/hud/TLoadingCur.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/WindowLayout.h"
 #include "pso/ui/window/WindowLayoutRecord.h"
@@ -831,4 +832,53 @@ int preburst_check_view_project_sdk() {
     preburst_draw_projection(projections[3], 1);
     CHECK(preburst_draw_project(identity, behind, out) == 1);
     return finish("view_project_sdk");
+}
+
+// The loading star's screen clamp (override/TLoadingCur_calc_clamp_offset.cpp): scales horizontally with the display's
+// widening (preburst_draw_backdrop_columns) and uses full vertical bounds [12, 468] instead of the console's 4:3
+// overscan inset [30, 610] x [50, 430].
+int preburst_check_view_loading_star_bounds() {
+    auto near_f = [](float a, float b) {
+        const float d = a - b;
+        return d > -0.05f && d < 0.05f;
+    };
+    auto check_case = [&](float widening, float expected_min_x, float expected_max_x) {
+        CHECK(start());
+        preburst_screen_set_widening(widening);
+        alignas(TLoadingCur) unsigned char storage[sizeof(TLoadingCur)] = {};
+        auto* cursor = reinterpret_cast<TLoadingCur*>(storage);
+        NJS_POINT2 push = {0.0f, 0.0f};
+
+        // Points just inside the widened left/right/top/bottom edges are not clamped.
+        const float inside_tl[2] = {expected_min_x + 2.0f, 14.0f};
+        CHECK(cursor->calc_clamp_offset(inside_tl, &push) == 0);
+        CHECK(near_f(push.x, 0.0f) && near_f(push.y, 0.0f));
+
+        const float inside_br[2] = {expected_max_x - 2.0f, 466.0f};
+        CHECK(cursor->calc_clamp_offset(inside_br, &push) == 0);
+        CHECK(near_f(push.x, 0.0f) && near_f(push.y, 0.0f));
+
+        // Points past the left/bottom and right/top edges produce the exact pushback.
+        const float past_lb[2] = {expected_min_x - 7.5f, 475.5f};
+        CHECK(cursor->calc_clamp_offset(past_lb, &push) == 1);
+        CHECK(near_f(push.x, 7.5f) && near_f(push.y, -7.5f));
+
+        const float past_rt[2] = {expected_max_x + 9.0f, 2.0f};
+        CHECK(cursor->calc_clamp_offset(past_rt, &push) == 1);
+        CHECK(near_f(push.x, -9.0f) && near_f(push.y, 10.0f));
+
+        preburst_screen_set_widening(0.0f);
+        sl_shutdown();
+    };
+
+    // 4:3 (null sink widening = 1.0) -> columns [0, 640], inset 12 -> [12, 628]
+    check_case(0.0f, 12.0f, 628.0f);
+    // 16:9 -> widening 4/3, columns [-106.667, 746.667], inset 12 -> [-94.667, 734.667]
+    check_case(4.0f / 3.0f, 320.0f - 320.0f * (4.0f / 3.0f) + 12.0f, 320.0f + 320.0f * (4.0f / 3.0f) - 12.0f);
+    // 21:9 -> widening 7/4, columns [-240, 880], inset 12 -> [-228, 868]
+    check_case(7.0f / 4.0f, -228.0f, 868.0f);
+
+    if (failures == 0)
+        std::printf("preburst_view_loading_star_bounds: passed\n");
+    return failures != 0;
 }

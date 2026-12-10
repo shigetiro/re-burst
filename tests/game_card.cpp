@@ -6,23 +6,35 @@
 // card's serial in either order as not (override/check_slot_a_card_save.cpp, check_slot_b_card_save.cpp). The
 // cards live in a save store in memory with no user mount, so no card or save of the player's is read or written.
 #include "types.h"
+#include "pso/system/SubtractiveRng.h"
+#include "pso/system/save/CardSaveFile.h"
 #include "pso/system/save/CharacterFile.h"
+#include "pso/ui/frontend/TAdPlayerLoadGC_MemCard.h"
 #include "pso/ui/frontend/TAdSinglePlyChrSelectGC.h"
 #include "pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.h"
 #include <dolphin/os.h>
 #include <dolphin/card.h>
 
+#include "preburst_seam_internal.h"
+
 #include <sonar/endian.h>
+#include <sonar/fmt/card/card.h>
 #include <sonar/fs.h>
 #include <sonar/kit/card/card.h>
+#include <sonar/kit/card/store.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 #include <sonar/os.h>
 #include <sonar/save.h>
 #include <sonar/sonar.h>
+#if defined(SONAR_WITH_UI)
+#include <sonar/ui.h>
+#endif
 
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <vector>
 
 namespace {
 
@@ -185,4 +197,222 @@ int preburst_check_card_serial() {
     if (failures != 0)
         std::printf("preburst_card_serial: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
+}
+
+#if defined(SONAR_WITH_UI)
+namespace {
+
+std::vector<uint8_t> make_gci(const char* file_name, const void* payload, size_t payload_size) {
+    const size_t total_data = sizeof(CardSaveHeader) + payload_size;
+    const uint16_t blocks = static_cast<uint16_t>((total_data + SL_CARD_BLOCK_SIZE - 1) / SL_CARD_BLOCK_SIZE);
+    std::vector<uint8_t> gci(SL_CARD_GCI_HEADER_SIZE + size_t{blocks} * SL_CARD_BLOCK_SIZE, 0);
+
+    sl_card_dir_entry entry{};
+    std::memcpy(entry.game_code, "GPOE", 4);
+    std::memcpy(entry.maker_code, "8P", 2);
+    entry.reserved0 = 0xFF;
+    entry.reserved1 = 0xFFFF;
+    std::strncpy(reinterpret_cast<char*>(entry.file_name), file_name, SL_CARD_NAME_MAX_LEN);
+    entry.block_count = blocks;
+    entry.icon_address = SL_CARD_ADDRESS_NONE;
+    entry.comment_address = SL_CARD_ADDRESS_NONE;
+    sl_card_dir_entry_encode(&entry, gci.data());
+
+    auto* hdr = reinterpret_cast<CardSaveHeader*>(gci.data() + SL_CARD_GCI_HEADER_SIZE);
+    std::strncpy(hdr->title, file_name, sizeof hdr->title - 1);
+    hdr->size = static_cast<s32>(payload_size);
+    hdr->crc = 0;
+    hdr->crc = calc_crc32_bitwise(reinterpret_cast<u8*>(hdr), sizeof(CardSaveHeader));
+    std::memcpy(gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader), payload, payload_size);
+    return gci;
+}
+
+void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed, const CharacterFile& plain_chars) {
+    sl_card_format_desc fmt{};
+    fmt.size_mbits = 16;
+    sl_memcard_store_new_serial(card_name, 1000, fmt.serial);
+    CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
+
+    SystemSaveData sys{};
+    sys.serial_seed = serial_seed;
+    sys.checksum = 0;
+    sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
+    const std::vector<uint8_t> sys_gci = make_gci("PSO_SYSTEM", &sys, sizeof(SystemSaveData));
+    CHECK(sl_memcard_store_add_gci(store, card_name, sys_gci.data(), sys_gci.size(), SL_MEMCARD_STORE_REPLACE,
+                                   nullptr) == SL_MEMCARD_READY);
+
+    auto* enc = new CharacterFile;
+    std::memcpy(enc, &plain_chars, sizeof(CharacterFile));
+    chr_select_serial_seeds[0] = serial_seed;
+    chr_select_serial_seeds[1] = serial_seed;
+    chr_select_rng_state.set_seed(serial_seed ^ 0x12345678);
+    TAdSinglePlyChrSelectGC::encrypt_save_data(enc);
+    const std::vector<uint8_t> char_gci = make_gci("PSO_CHARACTER", enc, sizeof(CharacterFile));
+    delete enc;
+    CHECK(sl_memcard_store_add_gci(store, card_name, char_gci.data(), char_gci.size(), SL_MEMCARD_STORE_REPLACE,
+                                   nullptr) == SL_MEMCARD_READY);
+}
+
+void fill_slot(CharacterFile& file, uint32_t slot, const char* name, int level_zero_based, s8 cls, s8 section_id,
+               s32 created) {
+    CharacterFileSlot& s = file.slots[slot];
+    std::memset(&s, 0, sizeof s);
+    std::strncpy(s.chardata.m_disp_part2.name, name, sizeof s.chardata.m_disp_part2.name - 1);
+    s.chardata.m_stats.level = level_zero_based;
+    s.chardata.m_disp_part2.char_class = cls;
+    s.chardata.m_disp_part2.section_id = section_id;
+    s.record.creation_seconds = created;
+    s.record.magic = 0xA205B064u;
+}
+
+} // namespace
+#endif
+
+int preburst_check_card_character_import() {
+#if !defined(SONAR_WITH_UI)
+    std::printf("preburst_card_character_import: skipped (no UI)\n");
+    return 0;
+#else
+    sl_init_desc init{};
+    init.log_level = SL_LOG_ERROR;
+    init.flags = SL_INIT_NO_LOG_FILE;
+    CHECK(sl_init(&init) == SL_OK);
+    sl_os_desc os{};
+    sl_os_calendar start{};
+    os.deterministic = 1;
+    os.time_fn = [](void* user) { return static_cast<std::atomic<uint64_t>*>(user)->load(); };
+    os.time_user = &clock_ns;
+    start.year = 2001;
+    start.month = 1;
+    start.day = 1;
+    os.start_calendar = &start;
+    CHECK(sl_os_start(&os) == SL_OK);
+    sl_os_thread_desc main_thread{};
+    main_thread.name = "main";
+    sl_os_thread self{};
+    CHECK(sl_os_thread_attach(&main_thread, &self) == SL_OK);
+    sl_fs_desc fs{};
+    fs.io_threads = 1;
+    fs.flags = SL_FS_INIT_NO_USER_MOUNT;
+    CHECK(sl_fs_init(&fs) == SL_OK);
+    sl_save_store_desc store_desc{};
+    store_desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
+    sl_save_store store{};
+    CHECK(sl_save_store_open(&store_desc, &store) == SL_OK);
+    sl_memcard_desc card{};
+    card.store = store;
+    std::memcpy(card.game_code, "GPOE", 4);
+    std::memcpy(card.maker_code, "8P", 2);
+    CHECK(sl_memcard_init(&card) == SL_OK);
+    sl_ui_desc ui_desc{};
+    CHECK(sl_ui_init(&ui_desc) == SL_OK);
+    preburst_card_ui_register(store.id);
+
+    auto* src_file = new CharacterFile;
+    auto* dst_file = new CharacterFile;
+    std::memset(src_file, 0, sizeof(CharacterFile));
+    std::memset(dst_file, 0, sizeof(CharacterFile));
+    fill_slot(*src_file, 1, "\tEAsh", 41, 0, 2, 12345);    // HUmar | Lv 42 | Skyly
+    fill_slot(*dst_file, 0, "\tEKireek", 98, 2, 6, 54321); // HUcast | Lv 99 | Redria
+    dst_file->save_count = 7;
+
+    write_pso_card(store, "card-src", 0x11223344, *src_file);
+    write_pso_card(store, "card-dst", 0x55667788, *dst_file);
+
+    // 1. Listing characters from card-src returns Ash in slot 1.
+    sl_ui_character_entry entries[4] = {};
+    uint32_t n = preburst_card_ui_list_characters("card-src", entries, 4);
+    CHECK(n == 1);
+    if (n == 1) {
+        CHECK(entries[0].slot == 1);
+        CHECK(std::strcmp(entries[0].name, "Ash") == 0);
+        CHECK(std::strcmp(entries[0].summary, "HUmar | Lv 42 | Skyly") == 0);
+    }
+
+    // 2. Import Ash from card-src slot 1 into card-dst slot 2 while card-dst is inserted in Slot A.
+    sl_memcard_card_desc ins{};
+    ins.name = "card-dst";
+    CHECK(sl_memcard_insert(0, &ins) == SL_OK);
+    CHECK(preburst_card_ui_import_character("card-src", 1, "card-dst", 2) == SL_OK);
+    char mounted[64] = {};
+    CHECK(sl_memcard_get_card(0, mounted, sizeof mounted) == SL_MEMCARD_READY && std::strcmp(mounted, "card-dst") == 0);
+
+    // 3. Listing card-dst now shows Kireek (slot 0) and Ash (slot 2).
+    n = preburst_card_ui_list_characters("card-dst", entries, 4);
+    CHECK(n == 2);
+    if (n == 2) {
+        CHECK(entries[0].slot == 0 && std::strcmp(entries[0].name, "Kireek") == 0);
+        CHECK(entries[1].slot == 2 && std::strcmp(entries[1].name, "Ash") == 0);
+        CHECK(std::strcmp(entries[1].summary, "HUmar | Lv 42 | Skyly") == 0);
+    }
+
+    // 4. Verify the game's own header check, decryptor, and CRC validator accept the updated card-dst file.
+    std::vector<uint8_t> dst_char_blocks;
+    (void)sl_memcard_store_files(
+        store, "card-dst",
+        [](void* user, uint32_t, const sl_card_dir_entry* entry, const void* gci, size_t size) -> int {
+            if (std::strncmp(reinterpret_cast<const char*>(entry->file_name), "PSO_CHARACTER", 13) == 0 &&
+                size > SL_CARD_GCI_HEADER_SIZE) {
+                const auto* p = static_cast<const uint8_t*>(gci) + SL_CARD_GCI_HEADER_SIZE;
+                static_cast<std::vector<uint8_t>*>(user)->assign(p, p + (size - SL_CARD_GCI_HEADER_SIZE));
+                return 1;
+            }
+            return 0;
+        },
+        &dst_char_blocks);
+    CHECK(dst_char_blocks.size() >= sizeof(CardSaveHeader) + sizeof(CharacterFile));
+    if (dst_char_blocks.size() >= sizeof(CardSaveHeader) + sizeof(CharacterFile)) {
+        CardSaveDescriptor desc{};
+        CHECK(verify_card_save_header(&desc, dst_char_blocks.data()) == 0);
+        auto* check_file = new CharacterFile;
+        std::memcpy(check_file, desc.data, sizeof(CharacterFile));
+        chr_select_serial_seeds[0] = 0x55667788;
+        chr_select_serial_seeds[1] = 0x55667788;
+        TAdSinglePlyChrSelectGC::decrypt_char_data(check_file);
+        CHECK(TAdSinglePlyChrSelectGC::init_and_register(check_file) == 1);
+        CHECK(check_file->save_count == 8);
+        CHECK(check_file->slots[2].record.creation_seconds == 12345);
+        CHECK(std::strcmp(check_file->slots[2].chardata.m_disp_part2.name, "\tEAsh") == 0);
+        delete check_file;
+    }
+
+    // 5. Export card-src as a .raw memory card image and import from that external .raw path into slot 3.
+    size_t raw_size = 0;
+    (void)sl_memcard_store_export_image(store, "card-src", nullptr, 0, &raw_size);
+    CHECK(raw_size > 0);
+    std::vector<uint8_t> raw(raw_size);
+    CHECK(sl_memcard_store_export_image(store, "card-src", raw.data(), raw.size(), &raw_size) == SL_MEMCARD_READY);
+    const std::filesystem::path raw_path = std::filesystem::path(PREBURST_INTEGRITY_DIR) / "card_src_test.raw";
+    std::error_code ec;
+    std::filesystem::create_directories(raw_path.parent_path(), ec);
+    if (std::FILE* fp = std::fopen(raw_path.string().c_str(), "wb")) {
+        CHECK(std::fwrite(raw.data(), 1, raw.size(), fp) == raw.size());
+        std::fclose(fp);
+    } else {
+        CHECK(!"open temp raw");
+    }
+    n = preburst_card_ui_list_characters(raw_path.string().c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    CHECK(preburst_card_ui_import_character(raw_path.string().c_str(), 1, "card-dst", 3) == SL_OK);
+    n = preburst_card_ui_list_characters("card-dst", entries, 4);
+    CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
+    std::filesystem::remove(raw_path, ec);
+
+    delete src_file;
+    delete dst_file;
+    preburst_card_ui_unregister();
+    sl_ui_shutdown();
+    sl_memcard_shutdown();
+    if (store.id != 0)
+        sl_save_store_close(store);
+    sl_fs_shutdown();
+    sl_os_thread_exit(nullptr);
+    sl_os_stop();
+    sl_shutdown();
+    if (failures != 0)
+        std::printf("preburst_card_character_import: %d failed\n", failures);
+    else
+        std::printf("preburst_card_character_import: passed\n");
+    return failures == 0 ? 0 : 1;
+#endif
 }

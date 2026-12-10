@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 83f641784e202ce20f96fe52dceca7789eb820b2
+    GIT_TAG db313b1f8a484b52b4a0167e6d20f52653178e2a
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -176,12 +176,13 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
-            seam/online_scenes.cpp seam/online_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp)
+            seam/online_scenes.cpp seam/online_ui.cpp seam/card_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp
+            seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
 target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk
-                      sonar::fmt_sfd)
+                      sonar::kit_card sonar::fmt_card sonar::fmt_sfd)
 
 # Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
 # config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
@@ -876,6 +877,7 @@ add_test(NAME preburst_formats COMMAND preburst_game_test formats)
 add_test(NAME preburst_order COMMAND preburst_game_test order)
 add_test(NAME preburst_heap COMMAND preburst_game_test heap)
 add_test(NAME preburst_card_serial COMMAND preburst_game_test card_serial)
+add_test(NAME preburst_card_character_import COMMAND preburst_game_test card_character_import)
 add_test(NAME preburst_item_registry COMMAND preburst_game_test item_registry)
 add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
@@ -883,7 +885,7 @@ set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
-                       pass_ids hud_anchors particles_unordered project_sdk)
+                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices

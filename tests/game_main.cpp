@@ -59,6 +59,7 @@ int preburst_check_formats();
 int preburst_check_order();
 int preburst_check_heap();
 int preburst_check_card_serial();
+int preburst_check_card_character_import();
 int preburst_check_adx();
 int preburst_check_adx_disc(const char* dir);
 int preburst_check_prs();
@@ -82,6 +83,7 @@ int preburst_check_view_pass_ids();
 int preburst_check_view_hud_anchors();
 int preburst_check_view_particles_unordered();
 int preburst_check_view_project_sdk();
+int preburst_check_view_loading_star_bounds();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
 int preburst_check_chunk_nested_draw();
@@ -157,6 +159,8 @@ int main(int argc, char** argv) {
         return preburst_check_heap();
     if (std::strcmp(argv[1], "card_serial") == 0)
         return preburst_check_card_serial();
+    if (std::strcmp(argv[1], "card_character_import") == 0)
+        return preburst_check_card_character_import();
     if (std::strcmp(argv[1], "item_registry") == 0)
         return preburst_check_item_registry();
     if (std::strcmp(argv[1], "adx") == 0)
@@ -181,6 +185,7 @@ int main(int argc, char** argv) {
         {"view_hud_anchors", preburst_check_view_hud_anchors},
         {"view_particles_unordered", preburst_check_view_particles_unordered},
         {"view_project_sdk", preburst_check_view_project_sdk},
+        {"view_loading_star_bounds", preburst_check_view_loading_star_bounds},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},
         {"chunk_nested_draw", preburst_check_chunk_nested_draw},

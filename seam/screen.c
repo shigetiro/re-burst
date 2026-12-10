@@ -430,8 +430,12 @@ int32_t preburst_draw_kind(int32_t kind) {
     return was;
 }
 
+static float test_widening = 0.0f;
+
+void preburst_screen_set_widening(float widening) { test_widening = widening; }
+
 void preburst_draw_backdrop_columns(float columns[2]) {
-    const float widening = sl_render_get_widening();
+    const float widening = test_widening > 0.0f ? test_widening : sl_render_get_widening();
     columns[0] = 320.0f - 320.0f * widening;
     columns[1] = 320.0f + 320.0f * widening;
 }

@@ -11,6 +11,9 @@
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/render.h>
+#if defined(SONAR_WITH_UI)
+#include <sonar/ui.h>
+#endif
 
 #include <stdint.h>
 
@@ -52,6 +55,9 @@ sl_panel_layout* preburst_panel_layout(void);
 // Ties the game's 2D drawn until the next preburst_draw_anchor, and the views opened meanwhile, to a window's place
 // from preburst_panel_layout: its block's rectangle, anchor, UI scale and offset (seam/windows.cpp).
 void preburst_draw_anchor_place(const sl_panel_place* place);
+// Sets the widening preburst_draw_backdrop_columns reports in place of sl_render_get_widening (> 0), or restores
+// sl_render_get_widening (<= 0): for the tests, whose null sink widens nothing. The game's thread.
+void preburst_screen_set_widening(float widening);
 // The windows' layers begun (preburst_windows_layer), one a frame: the frame a window drew in (seam/windows.cpp).
 uint64_t preburst_windows_frame(void);
 
@@ -288,6 +294,13 @@ typedef struct preburst_draw_lighting {
 // game's gx_chan_ctrl_light_mask holds, the lights of that mask as the frame's, the channels' colors and the fog.
 // Counts as one draw for the lights' counts. The game's thread.
 void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out);
+
+#if defined(SONAR_WITH_UI)
+// Direct entry points for the PSO single-character provider registered by preburst_card_ui_register (seam/card_ui.cpp).
+uint32_t preburst_card_ui_list_characters(const char* source, sl_ui_character_entry* out, uint32_t capacity);
+sl_result preburst_card_ui_import_character(const char* src_source, uint32_t src_slot, const char* dst_card,
+                                            uint32_t dst_slot);
+#endif
 
 #ifdef __cplusplus
 }

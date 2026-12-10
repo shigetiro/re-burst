@@ -105,12 +105,12 @@ constexpr const char* pso_port_rcss = R"RCSS(
     font-weight: 600;
 }
 .plain #sheet.compact {
-    background-color: #07162be8;
+    background-color: #061224d8;
     box-shadow: none;
     border-color: #5cd8ff66;
 }
 .plain #osk {
-    background-color: #07162bf2;
+    background-color: #061224f0;
 }
 
 /* Highlighted/selected server preset row (persists cleanly while mouse/focus moves to Edit/License/Connect). */
@@ -1046,15 +1046,15 @@ void handle_online_act(void* user, const char* id, const char* value) {
 void apply_pso_theme() {
     (void)sl_ui_set_theme_token("accent", "#4fd6ff");
     (void)sl_ui_set_theme_token("accent-ink", "#041526");
-    (void)sl_ui_set_theme_token("sheet", "#07162bd0");
+    (void)sl_ui_set_theme_token("sheet", "#061224a4");
     (void)sl_ui_set_theme_token("raise", "#5cc8ff10");
     (void)sl_ui_set_theme_token("raise-2", "#5cc8ff20");
     (void)sl_ui_set_theme_token("line", "#5cd4ff38");
     (void)sl_ui_set_theme_token("fg", "#eef7ff");
     (void)sl_ui_set_theme_token("fg-2", "#9ac1de");
     (void)sl_ui_set_theme_token("fg-3", "#628ab0");
-    (void)sl_ui_set_theme_token("well", "#030c1899");
-    (void)sl_ui_set_theme_token("radius", "10dp");
+    (void)sl_ui_set_theme_token("well", "#030b187a");
+    (void)sl_ui_set_theme_token("radius", "12dp");
     const sl_result r = sl_ui_set_stylesheet(pso_port_rcss);
     if (r != SL_OK)
         SL_WARN("preburst.ui", "failed to apply PSO stylesheet: %s", sl_result_string(r));
