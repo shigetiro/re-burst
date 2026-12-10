@@ -316,6 +316,64 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     const size_t bytes = sl_gx_texture_decoded_size(&level, target);
     if (bytes == 0)
         return;
+    if (target == SL_GX_TARGET_RGBA8 && (uint64_t)width * height > 16384u && (width & 7u) == 0 && (height & 7u) == 0) {
+        const uint32_t band_h = 8u;
+        const size_t band_src = sl_gx_texture_size((sl_gx_texture_format)format, width, band_h);
+        const size_t band_rgba = (size_t)width * band_h * 4u;
+        const size_t out16_bytes = (size_t)width * height * 2u;
+        uint8_t* band_buf = band_src > 0 ? (uint8_t*)malloc(band_rgba) : NULL;
+        if (band_buf != NULL) {
+            if (out16_bytes > dynamic_decoded_cap) {
+                uint8_t* grown = realloc(dynamic_decoded, out16_bytes);
+                if (grown != NULL) {
+                    dynamic_decoded = grown;
+                    dynamic_decoded_cap = out16_bytes;
+                }
+            }
+            if (dynamic_decoded != NULL && dynamic_decoded_cap >= out16_bytes) {
+                int ok = 1;
+                uint16_t* dst16 = (uint16_t*)dynamic_decoded;
+                for (uint32_t y = 0; y < height; y += band_h) {
+                    sl_gx_texture band = level;
+                    band.height = band_h;
+                    band.data = ptr + (size_t)(y / band_h) * band_src;
+                    band.size = band_src;
+                    if (sl_gx_texture_decode(&band, SL_GX_TARGET_RGBA8, band_buf, band_rgba) != band_rgba) {
+                        ok = 0;
+                        break;
+                    }
+                    const size_t px_count = (size_t)width * band_h;
+                    uint16_t* row_dst = dst16 + (size_t)y * width;
+                    for (size_t k = 0; k < px_count; ++k) {
+                        const uint8_t* px = band_buf + k * 4u;
+                        row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) |
+                                                (px[3] >> 4));
+                    }
+                }
+                free(band_buf);
+                band_buf = NULL;
+                if (ok) {
+                    sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
+                    desc.width = width;
+                    desc.height = height;
+                    desc.mip_count = 1;
+                    desc.format = SL_TEXTURE_RGBA4444;
+                    desc.data = dynamic_decoded;
+                    desc.debug_name = "preburst gvm";
+                    const sl_texture tex = sl_texture_create(&desc);
+                    if (tex.id != 0)
+                        resident_store(token, tex);
+                }
+            }
+            free(band_buf);
+            if (dynamic_decoded_cap > 65536u) {
+                free(dynamic_decoded);
+                dynamic_decoded = NULL;
+                dynamic_decoded_cap = 0;
+            }
+            return;
+        }
+    }
     if (bytes > dynamic_decoded_cap) {
         uint8_t* grown = realloc(dynamic_decoded, bytes);
         if (grown == NULL)
@@ -382,6 +440,65 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
     const size_t bytes = sl_gx_texture_decoded_size(&level, SL_GX_TARGET_RGBA8);
     if (bytes == 0)
         return 0;
+    if ((uint64_t)width * height > 16384u && (width & 7u) == 0 && (height & 7u) == 0) {
+        const uint32_t band_h = 8u;
+        const size_t band_src = sl_gx_texture_size((sl_gx_texture_format)format, width, band_h);
+        const size_t band_rgba = (size_t)width * band_h * 4u;
+        const size_t out16_bytes = (size_t)width * height * 2u;
+        uint8_t* band_buf = band_src > 0 ? (uint8_t*)malloc(band_rgba) : NULL;
+        if (band_buf != NULL && out16_bytes > dynamic_decoded_cap) {
+            uint8_t* grown = realloc(dynamic_decoded, out16_bytes);
+            if (grown != NULL) {
+                dynamic_decoded = grown;
+                dynamic_decoded_cap = out16_bytes;
+            }
+        }
+        int32_t stored = 0;
+        if (band_buf != NULL && dynamic_decoded != NULL && dynamic_decoded_cap >= out16_bytes) {
+            int ok = 1;
+            uint16_t* out16 = (uint16_t*)dynamic_decoded;
+            for (uint32_t y = 0; y < height; y += band_h) {
+                sl_gx_texture band = level;
+                band.height = band_h;
+                band.data = ptr + (size_t)(y / band_h) * band_src;
+                band.size = band_src;
+                if (sl_gx_texture_decode(&band, SL_GX_TARGET_RGBA8, band_buf, band_rgba) != band_rgba) {
+                    ok = 0;
+                    break;
+                }
+                const size_t px_count = (size_t)width * band_h;
+                uint16_t* row_dst = out16 + (size_t)y * width;
+                for (size_t k = 0; k < px_count; ++k) {
+                    const uint8_t* px = band_buf + k * 4u;
+                    row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) | ((px[2] >> 4) << 4) |
+                                            (px[3] >> 4));
+                }
+            }
+            free(band_buf);
+            band_buf = NULL;
+            if (ok) {
+                sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
+                desc.width = width;
+                desc.height = height;
+                desc.format = SL_TEXTURE_RGBA4444;
+                desc.mip_count = 1;
+                desc.data = out16;
+                desc.debug_name = "preburst ci";
+                const sl_texture tex = sl_texture_create(&desc);
+                if (tex.id != 0) {
+                    resident_store(token, tex);
+                    stored = 1;
+                }
+            }
+        }
+        free(band_buf);
+        if (dynamic_decoded_cap > 65536u) {
+            free(dynamic_decoded);
+            dynamic_decoded = NULL;
+            dynamic_decoded_cap = 0;
+        }
+        return stored;
+    }
     uint8_t* rgba = (uint8_t*)malloc(bytes);
     if (rgba == NULL)
         return 0;
@@ -416,6 +533,14 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
     sl_gx_target target = sl_gx_native_target((sl_gx_texture_format)format);
     if (target > SL_GX_TARGET_RGB565)
         target = SL_GX_TARGET_RGBA8;
+#if defined(__DREAMCAST__)
+    const sl_texture_format create_fmt =
+        (target == SL_GX_TARGET_RGBA8 && width >= 8u && height >= 8u && (width & 7u) == 0 && (height & 7u) == 0)
+            ? SL_TEXTURE_RGBA4444
+            : (sl_texture_format)target;
+#else
+    const sl_texture_format create_fmt = (sl_texture_format)target;
+#endif
     if (d->texture.id != 0 && ci && d->tlut != tlut && d->drawn)
         return (sl_texture){0}; // distinct palettes in one frame fall back to the static cache
     if (d->texture.id == 0 || d->width != width || d->height != height || d->format != (uint8_t)format ||
@@ -425,7 +550,7 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
         sl_texture_desc desc = {SL_SIZE(sl_texture_desc)};
         desc.width = width;
         desc.height = height;
-        desc.format = (sl_texture_format)target;
+        desc.format = create_fmt;
         desc.mip_count = 1;
         desc.flags = SL_TEXTURE_DYNAMIC;
         desc.debug_name = "preburst dynamic";
@@ -474,6 +599,71 @@ static void flush_dynamics(void) {
         const size_t bytes = sl_gx_texture_decoded_size(&level, (sl_gx_target)d->target);
         if (bytes == 0)
             continue;
+#if defined(__DREAMCAST__)
+        const sl_gx_target dtarget = (sl_gx_target)d->target;
+        if ((dtarget == SL_GX_TARGET_RGBA8 || dtarget == SL_GX_TARGET_RG8 || dtarget == SL_GX_TARGET_RGB565 ||
+             dtarget == SL_GX_TARGET_R8) &&
+            d->width >= 8u && d->height >= 8u && (d->width & 7u) == 0 && (d->height & 7u) == 0) {
+            // Decode 8-row GX tile bands directly into compact 8/16-bit pixels and update d->texture in-place
+            // (never replacing or releasing d->texture mid-frame, since the current frame's recorded draws already
+            // reference it).
+            const uint32_t band_h = 8u;
+            const size_t band_src = sl_gx_texture_size((sl_gx_texture_format)d->format, d->width, band_h);
+            const size_t band_bpp = dtarget == SL_GX_TARGET_RGBA8 ? 4u : (dtarget == SL_GX_TARGET_R8 ? 1u : 2u);
+            const size_t out_bpp = dtarget == SL_GX_TARGET_R8 ? 1u : 2u;
+            const size_t band_bytes = (size_t)d->width * band_h * band_bpp;
+            const size_t full_bytes = (size_t)d->width * d->height * out_bpp;
+            if (band_src > 0 && band_bytes > 0) {
+                if (full_bytes > dynamic_decoded_cap) {
+                    free(dynamic_decoded);
+                    dynamic_decoded = (uint8_t*)malloc(full_bytes);
+                    dynamic_decoded_cap = dynamic_decoded != NULL ? full_bytes : 0;
+                }
+                uint8_t* band_buf = dynamic_decoded != NULL ? (uint8_t*)malloc(band_bytes) : NULL;
+                if (band_buf != NULL) {
+                    int ok = 1;
+                    uint8_t* dst8 = dynamic_decoded;
+                    uint16_t* dst16 = (uint16_t*)dynamic_decoded;
+                    const uint8_t* src_base = (const uint8_t*)d->texels;
+                    for (uint32_t y = 0; y < d->height; y += band_h) {
+                        sl_gx_texture band = level;
+                        band.height = band_h;
+                        band.data = src_base + (size_t)(y / band_h) * band_src;
+                        band.size = band_src;
+                        if (sl_gx_texture_decode(&band, dtarget, band_buf, band_bytes) != band_bytes) {
+                            ok = 0;
+                            break;
+                        }
+                        if (dtarget == SL_GX_TARGET_RGBA8) {
+                            const size_t px_count = (size_t)d->width * band_h;
+                            uint16_t* row_dst = dst16 + (size_t)y * d->width;
+                            for (size_t k = 0; k < px_count; ++k) {
+                                const uint8_t* px = band_buf + k * 4u;
+                                row_dst[k] = (uint16_t)(((px[0] >> 4) << 12) | ((px[1] >> 4) << 8) |
+                                                        ((px[2] >> 4) << 4) | (px[3] >> 4));
+                            }
+                        } else if (dtarget == SL_GX_TARGET_R8) {
+                            memcpy(dst8 + (size_t)y * d->width, band_buf, band_bytes);
+                        } else {
+                            memcpy(dst16 + (size_t)y * d->width, band_buf, band_bytes);
+                        }
+                    }
+                    free(band_buf);
+                    if (ok) {
+                        (void)sl_texture_update(d->texture, dynamic_decoded);
+                        d->dirty = 0;
+                        d->generation = palette_generation;
+                    }
+                }
+                if (dynamic_decoded_cap > 65536u) {
+                    free(dynamic_decoded);
+                    dynamic_decoded = NULL;
+                    dynamic_decoded_cap = 0;
+                }
+                continue;
+            }
+        }
+#endif
         if (bytes > dynamic_decoded_cap) {
             uint8_t* grown = realloc(dynamic_decoded, bytes);
             if (grown == NULL)

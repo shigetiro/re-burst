@@ -4,6 +4,7 @@
 #include "preburst_seam.h"
 #if defined(__DREAMCAST__)
 #include <dolphin/os/OSAlloc.h>
+extern OSHeapHandle sys_heap_handle;
 #endif
 
 s32 reload_texture_slot_pixels(s32 slot, const void *src) {
@@ -14,11 +15,23 @@ s32 reload_texture_slot_pixels(s32 slot, const void *src) {
     }
 #if defined(__DREAMCAST__)
     {
-        const int is_ci = (surface->header.format == 8 || surface->header.format == 9 || surface->header.format == 10);
-        if (!is_ci && surface->header.pixels != 0 && OSReferentSize(surface->header.pixels) < surface->header.size) {
-            preburst_texture_loaded_direct(surface->header.pixels, src, surface->header.width, surface->header.height,
-                                           (s32)surface->header.format, (surface->header.flags & 0x80000000) != 0);
+        GinjaTextureHeader *hdr = &surface->header;
+        const int is_ci = (hdr->format == 8 || hdr->format == 9 || hdr->format == 10);
+        if (!is_ci && hdr->pixels != 0 && OSReferentSize(hdr->pixels) < hdr->size) {
+            preburst_texture_loaded_direct(hdr->pixels, src, hdr->width, hdr->height, (s32)hdr->format,
+                                           (hdr->flags & 0x80000000) != 0);
             return 1;
+        }
+        if (!is_ci && hdr->pixels != 0 && hdr->size > 0x2000u && OSReferentSize(hdr->pixels) >= hdr->size) {
+            void *token = OSAllocFromHeap(sys_heap_handle, 32u);
+            if (token != 0) {
+                preburst_texture_loaded_direct(token, src, hdr->width, hdr->height, (s32)hdr->format,
+                                               (hdr->flags & 0x80000000) != 0);
+                void *old_pixels = hdr->pixels;
+                hdr->pixels = (u32 *)token;
+                OSFreeToHeap(sys_heap_handle, old_pixels);
+                return 1;
+            }
         }
     }
 #endif

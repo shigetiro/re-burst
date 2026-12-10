@@ -189,7 +189,11 @@ struct ShapeMorph {
 
 // The morphs a blended tree's binding holds for the most sets of samples a walk, the least recently used first to go:
 // the character maker's sliders move between neighbouring regions' samples.
+#if defined(__DREAMCAST__)
+constexpr size_t shape_morphs_kept = 1;
+#else
 constexpr size_t shape_morphs_kept = 8;
+#endif
 
 // A tree the game blends: the weights of its last blend, and for the static walk [0] and the motion walk [1] the model
 // bound, the morphs made, and the one its draws draw by, NULL when none could be made.
@@ -550,6 +554,8 @@ sl_ninja_shape* make_shape_motion(State& s, const sl_ninja_binding& base, const 
 
 #if defined(__DREAMCAST__)
 const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner);
+uint32_t dc_free_ram_bytes();
+bool lazy_model_pinned(const State& s, const sl_ninja_model* model);
 #endif
 
 // The morph of the tree bound as base under walk w, of the samples at samples, moving the nodes of the blended models
@@ -620,6 +626,37 @@ sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_bindin
             s.counts.shape_spread_vertices += moved.spread_vertices;
             s.counts.shape_weight_changes += moved.weight_changes;
         }
+#if defined(__DREAMCAST__)
+        // Once the morph bakes the 3 sample deltas, release the sample models under low RAM (e.g. Pioneer 2) so
+        // ~300 KiB of un-drawn sample meshes do not exhaust stock Main RAM; keep them cached in Char Select/Create.
+        if (dc_free_ram_bytes() < (1536u << 10)) {
+            for (int k = 0; k < 3; ++k) {
+                const sl_ninja_model* sm = keys[k];
+                if (sm == nullptr || sm == base.model)
+                    continue;
+                for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
+                    const State::LazyEntry e = s.lazy_lru[i];
+                    if (e.unit->models[e.model_idx] != sm)
+                        continue;
+                    if (lazy_model_pinned(s, e.unit->models[e.model_idx]))
+                        break;
+                    s.lazy_lru.erase(s.lazy_lru.begin() + static_cast<ptrdiff_t>(i));
+                    s.lazy_bytes = s.lazy_bytes > e.bytes ? s.lazy_bytes - e.bytes : 0;
+                    for (const auto& [blk_base, blk] : s.blocks) {
+                        if (blk.unit != e.unit)
+                            continue;
+                        for (const Compile& c : e.unit->compiles) {
+                            if (c.model == e.model_idx && s.table != nullptr)
+                                sl_ninja_bindings_unbind(s.table, blk_base + c.root, 1, unbound_one, &s);
+                        }
+                    }
+                    sl_ninja_model_release(e.unit->models[e.model_idx]);
+                    e.unit->models[e.model_idx] = nullptr;
+                    break;
+                }
+            }
+        }
+#endif
     }
     if (morphs.size() >= shape_morphs_kept) {
         auto oldest = std::min_element(morphs.begin(), morphs.end(),
@@ -1091,11 +1128,12 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
             (now_ms - unit->model_fail_ms[midx]) < 5000u) {
             return nullptr;
         }
-        constexpr uint64_t lazy_budget = 256u << 10;
+        const size_t free_ram = dc_free_ram_bytes();
+        const uint64_t lazy_budget = free_ram < (768u << 10) ? (128u << 10) : (256u << 10);
         const auto [off, mbytes] = unit->model_locs[midx];
         evict_lazy_models_locked(s, lazy_budget, 8, unit, midx, false);
-        if (dc_free_ram_bytes() < mbytes + (128u << 10)) {
-            evict_lazy_models_locked(s, 0, 2, unit, midx, true);
+        if (free_ram < mbytes + (192u << 10)) {
+            evict_lazy_models_locked(s, 0, 1, unit, midx, true);
         }
         const std::string path = "game:" + model_entry_path(unit->hash);
         sl_file file{};
@@ -1116,7 +1154,7 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
             }
             if (read == SL_OK || read != SL_ERROR_OUT_OF_MEMORY)
                 break;
-            evict_lazy_models_locked(s, 0, 2, unit, midx, true);
+            evict_lazy_models_locked(s, 0, 0, unit, midx, true);
         }
         sl_fs_close(file);
         if (read != SL_OK || model == nullptr) {
@@ -1975,10 +2013,14 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
     const sl_ninja_binding* bases[2] = {sl_ninja_bindings_find(s.table, at, 0),
                                         sl_ninja_bindings_find(s.table, at, SL_NINJA_COMPILE_MOTION)};
 #if defined(__DREAMCAST__)
-    if (bases[0] == nullptr)
-        bases[0] = ensure_lazy_bound_locked(s, at, 0, false);
+    // Animated character trees draw under the motion walk; only materialize the motion walk on Dreamcast (falling back
+    // to static only when no motion walk exists) to avoid duplicating ~350-500 KiB of unused static-walk morphs/samples.
     if (bases[1] == nullptr)
         bases[1] = ensure_lazy_bound_locked(s, at, SL_NINJA_COMPILE_MOTION, false);
+    if (bases[1] != nullptr)
+        bases[0] = nullptr;
+    else if (bases[0] == nullptr)
+        bases[0] = ensure_lazy_bound_locked(s, at, 0, false);
 #endif
     if (bases[0] == nullptr && bases[1] == nullptr) {
         ++s.counts.shape_unbound;

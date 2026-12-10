@@ -38,11 +38,18 @@ struct NativeSofdecPly {
     uint32_t out_width = 640;
     uint32_t out_height = 480;
     bool is_ending = false;
+#if defined(__DREAMCAST__)
+    std::vector<uint16_t> rgb565;
+#else
     std::vector<uint8_t> rgba;
+#endif
 };
 
 NativeSofdecPly* active_ply = nullptr;
 sl_texture active_tex = {0};
+uint32_t active_tex_w = 0;
+uint32_t active_tex_h = 0;
+sl_texture_format active_tex_fmt = SL_TEXTURE_RGBA8;
 sl_material movie_material = {0};
 sl_mesh movie_quad = {0};
 bool ending_active = false;
@@ -64,6 +71,8 @@ void release_movie_texture() {
         sl_texture_release(active_tex);
         active_tex = {0};
     }
+    active_tex_w = 0;
+    active_tex_h = 0;
 }
 
 void ensure_movie_resources() {
@@ -81,10 +90,10 @@ void ensure_movie_resources() {
             float uv[2];
         };
         static const Vertex verts[4] = {
-            {{-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
-            {{1.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
-            {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f}},
-            {{-1.0f, -1.0f, 0.0f}, {0.0f, 1.0f}},
+            {{-1.0f, 1.0f, 0.5f}, {0.0f, 0.0f}},
+            {{1.0f, 1.0f, 0.5f}, {1.0f, 0.0f}},
+            {{1.0f, -1.0f, 0.5f}, {1.0f, 1.0f}},
+            {{-1.0f, -1.0f, 0.5f}, {0.0f, 1.0f}},
         };
         static const uint16_t indices[6] = {0, 1, 2, 0, 2, 3};
         static const sl_vertex_attribute attrs[2] = {
@@ -106,18 +115,41 @@ void ensure_movie_resources() {
     }
 }
 
-void upload_frame_texture(const uint8_t* rgba, uint32_t width, uint32_t height) {
-    if (!rgba || width == 0 || height == 0)
+void upload_frame_texture(const void* pixels, uint32_t width, uint32_t height, sl_texture_format fmt) {
+    if (!pixels || width == 0 || height == 0)
         return;
+    if (active_tex.id != 0 && active_tex_w == width && active_tex_h == height && active_tex_fmt == fmt) {
+        (void)sl_texture_update(active_tex, pixels);
+        return;
+    }
     release_movie_texture();
     sl_texture_desc td = {SL_SIZE(sl_texture_desc)};
     td.width = width;
     td.height = height;
-    td.format = SL_TEXTURE_RGBA8;
+    td.format = fmt;
     td.mip_count = 1;
-    td.data = rgba;
+    td.flags = SL_TEXTURE_DYNAMIC;
+    td.data = nullptr;
     td.debug_name = "sfd_frame";
     active_tex = sl_texture_create(&td);
+    if (active_tex.id != 0) {
+        active_tex_w = width;
+        active_tex_h = height;
+        active_tex_fmt = fmt;
+        (void)sl_texture_update(active_tex, pixels);
+    }
+}
+
+void release_decoder_state(NativeSofdecPly* p) {
+    if (p->decoder) {
+        sl_sfd_close(p->decoder);
+        p->decoder = nullptr;
+    }
+#if defined(__DREAMCAST__)
+    std::vector<uint16_t>{}.swap(p->rgb565);
+#else
+    std::vector<uint8_t>{}.swap(p->rgba);
+#endif
 }
 
 void sfd_destroy(MwsfdPly* ply) {
@@ -130,26 +162,16 @@ void sfd_destroy(MwsfdPly* ply) {
         ending_active = false;
         release_movie_texture();
     }
-    if (p->decoder) {
-        sl_sfd_close(p->decoder);
-        p->decoder = nullptr;
-    }
+    release_decoder_state(p);
     delete p;
 }
 
 void sfd_start_fname(MwsfdPly* ply, const char* filename) {
     if (!ply || !filename)
         return;
-#if defined(__DREAMCAST__)
-    reinterpret_cast<NativeSofdecPly*>(ply)->status = MWSFD_STAT_PLAYEND;
-    return;
-#else
     const HostScope scope;
     auto* p = reinterpret_cast<NativeSofdecPly*>(ply);
-    if (p->decoder) {
-        sl_sfd_close(p->decoder);
-        p->decoder = nullptr;
-    }
+    release_decoder_state(p);
     const std::string path = vfs_movie_path(filename);
     p->decoder = sl_sfd_open(path.c_str());
     p->frame_id = 0;
@@ -161,22 +183,31 @@ void sfd_start_fname(MwsfdPly* ply, const char* filename) {
         uint32_t w = 0, h = 0;
         float fps = 0.0f;
         sl_sfd_info(p->decoder, &w, &h, &fps);
-        SL_INFO("movie", "playing '%s' (%ux%u @ %.2f fps) from package", path.c_str(), w, h, fps);
+        SL_INFO("movie", "playing '%s' (%ux%u @ %.2f fps) from package", path.c_str(), static_cast<unsigned>(w),
+                static_cast<unsigned>(h), fps);
         if (movie_auto_end) {
             // In headless runs, decode one verification frame directly from preburst.pkg so package streaming is
             // exercised without shifting recorded headless input-script tick alignment.
+#if defined(__DREAMCAST__)
+            const uint32_t vw = 256u, vh = 256u;
+            p->rgb565.resize(static_cast<size_t>(vw) * vh);
+            uint32_t got_w = 0, got_h = 0;
+            int32_t ended = 0;
+            (void)sl_sfd_next_frame_rgb565(p->decoder, p->rgb565.data(), vw, vh, &got_w, &got_h, &ended);
+#else
             const uint32_t vw = p->out_width ? p->out_width : 640u;
             const uint32_t vh = p->out_height ? p->out_height : 480u;
             p->rgba.resize(static_cast<size_t>(vw) * vh * 4u);
             uint32_t got_w = 0, got_h = 0;
             int32_t ended = 0;
             (void)sl_sfd_next_frame(p->decoder, p->rgba.data(), vw, vh, &got_w, &got_h, &ended);
+#endif
+            release_decoder_state(p);
             p->status = MWSFD_STAT_PLAYEND;
         } else {
             p->status = 2;
         }
     }
-#endif
 }
 
 s32 sfd_get_status(MwsfdPly* ply) {
@@ -216,14 +247,8 @@ MwsfdPly* hook_create(MwsfdCrePrm* params) {
     const HostScope scope;
     auto* p = new NativeSofdecPly{};
     p->base.vt = &sfd_vtbl;
-#if defined(__DREAMCAST__)
-    // Software 640x480 MPEG1 SFD decode exceeds Dreamcast's RAM and NPOT texture budget; finish cleanly to Title/Menu.
-    p->decoder = nullptr;
-    p->status = MWSFD_STAT_PLAYEND;
-#else
     p->decoder = sl_sfd_open(nullptr);
     p->status = p->decoder ? 1 : MWSFD_STAT_PLAYEND;
-#endif
     p->is_ending = params && params->file_type == 1;
     p->out_width = params && params->max_width > 0 ? static_cast<uint32_t>(params->max_width) : 640u;
     p->out_height = params && params->max_height > 0 ? static_cast<uint32_t>(params->max_height) : 480u;
@@ -235,10 +260,6 @@ MwsfdPly* hook_create(MwsfdCrePrm* params) {
 void hook_entry_fname(MwsfdPly* ply, const char* filename) {
     if (!ply || !filename)
         return;
-#if defined(__DREAMCAST__)
-    reinterpret_cast<NativeSofdecPly*>(ply)->status = MWSFD_STAT_PLAYEND;
-    return;
-#else
     const HostScope scope;
     auto* p = reinterpret_cast<NativeSofdecPly*>(ply);
     if (!p->decoder)
@@ -251,7 +272,6 @@ void hook_entry_fname(MwsfdPly* ply, const char* filename) {
     if (sl_sfd_queue(p->decoder, path.c_str()) != SL_OK) {
         SL_WARN("movie", "failed to queue '%s' from imported package", path.c_str());
     }
-#endif
 }
 
 void hook_start_seamless(MwsfdPly* ply) {
@@ -262,12 +282,21 @@ void hook_start_seamless(MwsfdPly* ply) {
     if (!p->decoder)
         return;
     if (movie_auto_end) {
+#if defined(__DREAMCAST__)
+        const uint32_t vw = 256u, vh = 256u;
+        p->rgb565.resize(static_cast<size_t>(vw) * vh);
+        uint32_t got_w = 0, got_h = 0;
+        int32_t ended = 0;
+        (void)sl_sfd_next_frame_rgb565(p->decoder, p->rgb565.data(), vw, vh, &got_w, &got_h, &ended);
+#else
         const uint32_t vw = p->out_width ? p->out_width : 640u;
         const uint32_t vh = p->out_height ? p->out_height : 480u;
         p->rgba.resize(static_cast<size_t>(vw) * vh * 4u);
         uint32_t got_w = 0, got_h = 0;
         int32_t ended = 0;
         (void)sl_sfd_next_frame(p->decoder, p->rgba.data(), vw, vh, &got_w, &got_h, &ended);
+#endif
+        release_decoder_state(p);
         p->status = MWSFD_STAT_PLAYEND;
     } else {
         p->status = 2;
@@ -288,6 +317,7 @@ s32 hook_get_cur_frm(MwsfdPly* ply, MovieFrameInfo* out) {
         return 0;
     }
     if (movie_auto_end && p->frame_id >= 1) {
+        release_decoder_state(p);
         p->status = MWSFD_STAT_PLAYEND;
         return 0;
     }
@@ -295,19 +325,36 @@ s32 hook_get_cur_frm(MwsfdPly* ply, MovieFrameInfo* out) {
     // advance one decoded frame every second retrace so playback speed matches the console and ADX soundtrack.
     const bool advance = p->is_ending || ((p->tick_toggle++ & 1u) == 0u) || p->frame_id == 0;
     if (advance) {
-        const uint32_t w = p->out_width ? p->out_width : 640u;
-        const uint32_t h = p->out_height ? p->out_height : 480u;
-        p->rgba.resize(static_cast<size_t>(w) * h * 4u);
         uint32_t got_w = 0, got_h = 0;
         int32_t ended = 0;
-        const sl_result r = sl_sfd_next_frame(p->decoder, p->rgba.data(), w, h, &got_w, &got_h, &ended);
+#if defined(__DREAMCAST__)
+        // Decode directly to 256x256 RGB565 (128 KiB, zero RGBA8 temp buffer, direct PowerVR2 twiddled upload).
+        const uint32_t w = 256u;
+        const uint32_t h = 256u;
+        p->rgb565.resize(static_cast<size_t>(w) * h);
+        const sl_result r = sl_sfd_next_frame_rgb565(p->decoder, p->rgb565.data(), w, h, &got_w, &got_h, &ended);
         if (r != SL_OK || ended) {
+            release_decoder_state(p);
             p->status = MWSFD_STAT_PLAYEND;
             return 0;
         }
         p->frame_id++;
         p->status = 2;
-        upload_frame_texture(p->rgba.data(), got_w ? got_w : w, got_h ? got_h : h);
+        upload_frame_texture(p->rgb565.data(), got_w ? got_w : w, got_h ? got_h : h, SL_TEXTURE_RGB565);
+#else
+        const uint32_t w = p->out_width ? p->out_width : 640u;
+        const uint32_t h = p->out_height ? p->out_height : 480u;
+        p->rgba.resize(static_cast<size_t>(w) * h * 4u);
+        const sl_result r = sl_sfd_next_frame(p->decoder, p->rgba.data(), w, h, &got_w, &got_h, &ended);
+        if (r != SL_OK || ended) {
+            release_decoder_state(p);
+            p->status = MWSFD_STAT_PLAYEND;
+            return 0;
+        }
+        p->frame_id++;
+        p->status = 2;
+        upload_frame_texture(p->rgba.data(), got_w ? got_w : w, got_h ? got_h : h, SL_TEXTURE_RGBA8);
+#endif
     }
     out->buffer = 1u;
     out->frame_id = static_cast<s32>(p->frame_id);
@@ -386,8 +433,8 @@ extern "C" void preburst_movie_probe_file(const char* filename) {
     uint32_t got_w = 0, got_h = 0;
     int32_t ended = 0;
     const sl_result r = sl_sfd_next_frame(dec, rgba.data(), vw, vh, &got_w, &got_h, &ended);
-    SL_INFO("movie", "verified '%s' (%ux%u @ %.2f fps, frame0=%s) from package", path.c_str(), w, h, fps,
-            r == SL_OK && !ended ? "ok" : "eof");
+    SL_INFO("movie", "verified '%s' (%ux%u @ %.2f fps, frame0=%s) from package", path.c_str(), static_cast<unsigned>(w),
+            static_cast<unsigned>(h), fps, r == SL_OK && !ended ? "ok" : "eof");
     sl_sfd_close(dec);
 }
 

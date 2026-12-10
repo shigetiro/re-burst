@@ -152,6 +152,19 @@
       "unit": "psov3/pso/technique/TTecLuker"
     },
     {
+      "address": ".text:0x802A7328",
+      "begin": 152076,
+      "blob": "9702530385d51d326c43f883176463aee57107a8",
+      "end": 152245,
+      "file": "override/GamePlayerActionProvider_get_cell_address.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/GamePlayerActionProvider.cpp",
+      "symbol": "get_cell_address__24GamePlayerActionProviderFll",
+      "text_sha256": "60b2fbf1c6c54b8c382b044d4df6c4cfce5e985a23b8bf3a0214fce2dd3f8496",
+      "unit": "psov3/pso/player/GamePlayerActionProvider"
+    },
+    {
       "address": ".text:0x8029F5F8",
       "begin": 16130,
       "blob": "02d6adcfaa45cb62802df95022fc6876e6ede3af",
@@ -204,6 +217,19 @@
       "unit": "psov3/pso/render/psoLoadTexture"
     },
     {
+      "address": ".text:0x80144324",
+      "begin": 4939,
+      "blob": "3c1017d5a1247810262d69e98138b4b7575fcc42",
+      "end": 5342,
+      "file": "override/MovieState_init.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/movie/TMovie.cpp",
+      "symbol": "init__10MovieStateFPCc",
+      "text_sha256": "48560c6fc685e1f92b47320dc03e47440f4f02b4c92d35dfcb9e5daf1a698db0",
+      "unit": "psov3/pso/system/movie/TMovie"
+    },
+    {
       "address": ".text:0x8036F5B0",
       "begin": 624,
       "blob": "e5a7208e8bf383b6531cd7a65de6e376b1a96e4e",
@@ -254,6 +280,19 @@
       "symbol": "save_globals__14QuestVmContextFv",
       "text_sha256": "7057cb2d68bfd8c5476f0e99b4edf96b193068a7b60b8434d59b12e0c2c898d3",
       "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
+      "address": ".text:0x8024034C",
+      "begin": 40898,
+      "blob": "13c179548ff5f9262e333da5ecb8316efae0add6",
+      "end": 43037,
+      "file": "override/SoundControlState_init_sound_aux_effects.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/audio/SoundControlState.cpp",
+      "symbol": "init_sound_aux_effects__17SoundControlStateFv",
+      "text_sha256": "ac9e8c2a95442200da4f565f985b7ced06786490895db9dd8cb17356931c9c76",
+      "unit": "psov3/pso/audio/SoundControlState"
     },
     {
       "address": ".text:0x802405B0",
@@ -997,6 +1036,19 @@
       "unit": "psov3/pso/item/mag/TItemMagSub"
     },
     {
+      "address": ".text:0x8010F5A0",
+      "begin": 14675,
+      "blob": "01f2411df02b7afa73ca9095f83101912ac72513",
+      "end": 14988,
+      "file": "override/TItemLoad_alloc_all_models.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemLoad.cpp",
+      "symbol": "alloc_all_models__9TItemLoadFv",
+      "text_sha256": "190d8116b2ecac8e5eec167b4be3abcf037b02c3fdc15ca69fa2b294660e1fc5",
+      "unit": "psov3/pso/item/TItemLoad"
+    },
+    {
       "address": ".text:0x8011A684",
       "begin": 1151,
       "blob": "c3a351afa8669d7899d718c457e0898ccabc0594",
@@ -1112,6 +1164,19 @@
       "symbol": "render_shadows__15TLiveCameraViewFv",
       "text_sha256": "354695cbd48c2d7c47bb6345177bcbd7e77975a858efceb508b4619d1b696e9a",
       "unit": "psov3/pso/render/CameraCapture"
+    },
+    {
+      "address": ".text:0x801A5350",
+      "begin": 1424,
+      "blob": "dae504ea4922c4735cd81dced2a3fc2a645202f1",
+      "end": 1933,
+      "file": "override/TLobby_drain_deferred_packets.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/DeferredPackets.cpp",
+      "symbol": "drain_deferred_packets__6TLobbyFv",
+      "text_sha256": "266c00342295342c30a850816ae8617d5732db05f08a8901355e7db2ee33f70b",
+      "unit": "psov3/pso/ui/window/DeferredPackets"
     },
     {
       "address": ".text:0x801F40E8",
@@ -2297,6 +2362,19 @@
       "unit": "psov3/pso/system/scene/UvScrollBuffer"
     },
     {
+      "address": ".text:0x8028D628",
+      "begin": 887,
+      "blob": "d2f0ec30b30b24276cd16b5600343c17de7df997",
+      "end": 1801,
+      "file": "override/advance_character_load_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "advance_character_load_buffer__Fll",
+      "text_sha256": "ff4ab305141da6ebc22edfaf41663a7c52994978f29e00e8cd39af42a4252e32",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
+    },
+    {
       "address": ".text:0x803C4A00",
       "begin": 3597,
       "blob": "f9dd86e1a99beaf8c95fe90792428527cebc01f1",
@@ -2386,6 +2464,45 @@
       "symbol": "alloc_buffer_from_heap",
       "text_sha256": "fab596ae89b1af70f79aaf9946e83f2bc2914867325430b8b13404a00d541460",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x802A7674",
+      "begin": 154206,
+      "blob": "9702530385d51d326c43f883176463aee57107a8",
+      "end": 154298,
+      "file": "override/alloc_game_action_motion_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/player/GamePlayerActionProvider.cpp",
+      "symbol": "alloc_game_action_motion_buffer__Fv",
+      "text_sha256": "9dd31d2a03890459a9b4646cbb2a9369a82b9c3ce5c46ab4b3505efb0644eab2",
+      "unit": "psov3/pso/player/GamePlayerActionProvider"
+    },
+    {
+      "address": ".text:0x8028D8B8",
+      "begin": 3414,
+      "blob": "d2f0ec30b30b24276cd16b5600343c17de7df997",
+      "end": 3622,
+      "file": "override/alloc_quest_download_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "alloc_quest_download_buffer__Fv",
+      "text_sha256": "49edfe4f95513979e66946b33378ac65b8cf414763f6d28b01ea7b07657b2303",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
+    },
+    {
+      "address": ".text:0x801A54A4",
+      "begin": 2547,
+      "blob": "dae504ea4922c4735cd81dced2a3fc2a645202f1",
+      "end": 2810,
+      "file": "override/alloc_work_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/DeferredPackets.cpp",
+      "symbol": "alloc_work_buffer__Fv",
+      "text_sha256": "dbd231632c71c29eff498bed0efc9eb4b6dc18a2227c7d19fa73f584b89b7a4b",
+      "unit": "psov3/pso/ui/window/DeferredPackets"
     },
     {
       "address": ".text:0x803F74CC",
@@ -2570,6 +2687,19 @@
       "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
+      "address": ".text:0x801A5438",
+      "begin": 2243,
+      "blob": "dae504ea4922c4735cd81dced2a3fc2a645202f1",
+      "end": 2435,
+      "file": "override/buffer_reset.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/DeferredPackets.cpp",
+      "symbol": "buffer_reset__Fv",
+      "text_sha256": "13860fb895f4f28cb4aecd74af23fce60505ce8c83dec25ff3a7f2c4aa097af8",
+      "unit": "psov3/pso/ui/window/DeferredPackets"
+    },
+    {
       "address": ".text:0x800847D4",
       "begin": 5538,
       "blob": "88a5833a793f6d13ea0ea756473ebd0c488d01f1",
@@ -2698,6 +2828,19 @@
       "symbol": "copy_efb_to_framebuffer",
       "text_sha256": "0d3149a39adba36a3ad198dd610e3a2bba1219bf9ac531ddf24a682320ac02f9",
       "unit": "psov3/gjSystem"
+    },
+    {
+      "address": ".text:0x801A53D0",
+      "begin": 1934,
+      "blob": "dae504ea4922c4735cd81dced2a3fc2a645202f1",
+      "end": 2241,
+      "file": "override/copy_packet.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/DeferredPackets.cpp",
+      "symbol": "copy_packet__FP6packet",
+      "text_sha256": "f4de734b38aa8dbfa8b0671d9e83ce871b0b90da269a7f4edfe6a7012ab0384a",
+      "unit": "psov3/pso/ui/window/DeferredPackets"
     },
     {
       "address": ".text:0x80082CDC",
@@ -3452,6 +3595,19 @@
       "symbol": "free_to_sys_heap",
       "text_sha256": "073a8a125d2536331b2914d101e95452689e872906d6c68181e830cd5125aaa7",
       "unit": "psov3/memory"
+    },
+    {
+      "address": ".text:0x8032C76C",
+      "begin": 1719,
+      "blob": "5a0516053e3747d83329626c8d04001eae02c3ac",
+      "end": 1924,
+      "file": "override/gba_download_alloc_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/GbaDownloadRuntime.cpp",
+      "symbol": "gba_download_alloc_buffer__Fv",
+      "text_sha256": "bc62f6315f81e0a1273a5ef958c66a3a00f741202b98ef0bc418fca88abb33c5",
+      "unit": "psov3/pso/system/GbaDownloadRuntime"
     },
     {
       "address": ".text:0x803DD430",
@@ -4557,6 +4713,32 @@
       "symbol": "replace_gvm_texture_directory",
       "text_sha256": "6a4cca22c7d42eaa690c0b3af93c92d92b8fb883b698242eb3d287c03f3053b7",
       "unit": "psov3/TextureLoad"
+    },
+    {
+      "address": ".text:0x8011029C",
+      "begin": 5902,
+      "blob": "01f2411df02b7afa73ca9095f83101912ac72513",
+      "end": 6922,
+      "file": "override/request_item_model_load.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/TItemLoad.cpp",
+      "symbol": "request_item_model_load__FPUc",
+      "text_sha256": "01cb9a97d311cc429477817232bdee2d96549c71970e7f504bf4ed75c879f24c",
+      "unit": "psov3/pso/item/TItemLoad"
+    },
+    {
+      "address": ".text:0x8028D738",
+      "begin": 1898,
+      "blob": "d2f0ec30b30b24276cd16b5600343c17de7df997",
+      "end": 2521,
+      "file": "override/reset_character_load_buffer.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/CharacterLoadBuffer.cpp",
+      "symbol": "reset_character_load_buffer__Fl",
+      "text_sha256": "48013a8523f2cb8ffc4545a2cb25637a97df5dd409e217c17e749b0580ac27aa",
+      "unit": "psov3/pso/ui/charcreate/CharacterLoadBuffer"
     },
     {
       "address": ".text:0x80328048",

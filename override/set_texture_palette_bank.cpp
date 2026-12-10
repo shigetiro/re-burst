@@ -13,7 +13,7 @@ void set_texture_palette_bank(GinjaTextureState *texture, s32 bank) {
     if (bank > 0 && bank != 75 && bank != 76 && texture->surface != 0) {
         GinjaTextureHeader *hdr = &texture->surface->header;
         const int is_ci = (hdr->format == 8 || hdr->format == 9 || hdr->format == 10);
-        if (is_ci && hdr->pixels != 0 && hdr->size >= 1024u && OSReferentSize(hdr->pixels) >= hdr->size) {
+        if (is_ci && hdr->pixels != 0 && hdr->size >= 4096u && OSReferentSize(hdr->pixels) >= hdr->size) {
             void *token = OSAllocFromHeap(sys_heap_handle, 32u);
             if (token != 0) {
                 if (preburst_texture_loaded_ci_direct(token, hdr->pixels, hdr->width, hdr->height, (s32)hdr->format,
