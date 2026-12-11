@@ -792,6 +792,8 @@ int preburst_models_changed(void);
 void preburst_models_again(void);
 // Ends the log: the models written again get back their values from before the run, and the others keep theirs.
 void preburst_models_put_back(void);
+// Evicts cached lazy models on memory-constrained consoles under OOM pressure; returns nonzero if memory was reclaimed.
+int preburst_models_reclaim_ram(void* user);
 // The game blended the models at models[0..count) of the tree at root, each such node's vertex list the sum of the
 // same node's lists of the trees at samples[0..2] by weights[0..2] (blend_creation_proportion_shapes and its
 // blend_shape_chunk_vertices, step 17g): the proportions of the character maker's preview and of each character the

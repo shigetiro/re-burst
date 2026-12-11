@@ -69,8 +69,10 @@
 #endif
 #if defined(__DREAMCAST__)
 #include <malloc.h>
+#include <sonar/kit/card/card.h>
 #include <sonar/time.h>
 #include <unistd.h>
+extern uintptr_t _arch_mem_top;
 #endif
 
 namespace {
@@ -145,6 +147,7 @@ struct Unit {
     uint32_t last_use = 0;
     std::vector<std::pair<uint32_t, uint32_t>> model_locs;
     std::vector<uint32_t> model_fail_ms;
+    std::vector<uint8_t> model_has_source;
     std::vector<std::pair<uint32_t, uint32_t>> flat_nodes;
     std::vector<uint32_t> flat_inner;
 #endif
@@ -329,6 +332,7 @@ struct State {
     std::vector<LazyEntry> lazy_lru;
     uint64_t lazy_bytes = 0;
     uint32_t find_tick = 0;
+    uint32_t last_force_evict_ms = 0;
 #endif
 };
 
@@ -553,7 +557,8 @@ sl_ninja_shape* make_shape_motion(State& s, const sl_ninja_binding& base, const 
 }
 
 #if defined(__DREAMCAST__)
-const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner);
+const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner,
+                                                 bool keep_source = false);
 uint32_t dc_free_ram_bytes();
 bool lazy_model_pinned(const State& s, const sl_ninja_model* model);
 #endif
@@ -579,8 +584,7 @@ sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_bindin
         const sl_ninja_binding* sample =
             sl_ninja_bindings_find(s.table, reinterpret_cast<uintptr_t>(samples[k]), base.walk);
 #if defined(__DREAMCAST__)
-        if (sample == nullptr)
-            sample = ensure_lazy_bound_locked(s, reinterpret_cast<uintptr_t>(samples[k]), base.walk, false);
+        sample = ensure_lazy_bound_locked(s, reinterpret_cast<uintptr_t>(samples[k]), base.walk, false, true);
 #endif
         keys[k] = sample != nullptr ? sample->model : nullptr;
         made.keys[k] = sl_ninja_model_key(keys[k]);
@@ -627,33 +631,31 @@ sl_ninja_morph* shape_morph(State& s, Shape& shape, int w, const sl_ninja_bindin
             s.counts.shape_weight_changes += moved.weight_changes;
         }
 #if defined(__DREAMCAST__)
-        // Once the morph bakes the 3 sample deltas, release the sample models under low RAM (e.g. Pioneer 2) so
-        // ~300 KiB of un-drawn sample meshes do not exhaust stock Main RAM; keep them cached in Char Select/Create.
-        if (dc_free_ram_bytes() < (1536u << 10)) {
-            for (int k = 0; k < 3; ++k) {
-                const sl_ninja_model* sm = keys[k];
-                if (sm == nullptr || sm == base.model)
+        // Once the morph bakes the 3 sample deltas, always release the un-drawn sample models so ~300 KiB of sample
+        // meshes do not remain resident across Character Select, Pioneer 2, and Forest on stock 16 MiB Main RAM.
+        for (int k = 0; k < 3; ++k) {
+            const sl_ninja_model* sm = keys[k];
+            if (sm == nullptr || sm == base.model)
+                continue;
+            for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
+                const State::LazyEntry e = s.lazy_lru[i];
+                if (e.unit->models[e.model_idx] != sm)
                     continue;
-                for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
-                    const State::LazyEntry e = s.lazy_lru[i];
-                    if (e.unit->models[e.model_idx] != sm)
-                        continue;
-                    if (lazy_model_pinned(s, e.unit->models[e.model_idx]))
-                        break;
-                    s.lazy_lru.erase(s.lazy_lru.begin() + static_cast<ptrdiff_t>(i));
-                    s.lazy_bytes = s.lazy_bytes > e.bytes ? s.lazy_bytes - e.bytes : 0;
-                    for (const auto& [blk_base, blk] : s.blocks) {
-                        if (blk.unit != e.unit)
-                            continue;
-                        for (const Compile& c : e.unit->compiles) {
-                            if (c.model == e.model_idx && s.table != nullptr)
-                                sl_ninja_bindings_unbind(s.table, blk_base + c.root, 1, unbound_one, &s);
-                        }
-                    }
-                    sl_ninja_model_release(e.unit->models[e.model_idx]);
-                    e.unit->models[e.model_idx] = nullptr;
+                if (lazy_model_pinned(s, e.unit->models[e.model_idx]))
                     break;
+                s.lazy_lru.erase(s.lazy_lru.begin() + static_cast<ptrdiff_t>(i));
+                s.lazy_bytes = s.lazy_bytes > e.bytes ? s.lazy_bytes - e.bytes : 0;
+                for (const auto& [blk_base, blk] : s.blocks) {
+                    if (blk.unit != e.unit)
+                        continue;
+                    for (const Compile& c : e.unit->compiles) {
+                        if (c.model == e.model_idx && s.table != nullptr)
+                            sl_ninja_bindings_unbind(s.table, blk_base + c.root, 1, unbound_one, &s);
+                    }
                 }
+                sl_ninja_model_release(e.unit->models[e.model_idx]);
+                e.unit->models[e.model_idx] = nullptr;
+                break;
             }
         }
 #endif
@@ -779,6 +781,7 @@ Unit* read_unit(State& s, uint64_t hash, uint32_t size, bool& missed) {
     unit->model_locs.reserve(static_cast<size_t>(n_models));
     unit->models.assign(static_cast<size_t>(n_models), nullptr);
     unit->model_fail_ms.assign(static_cast<size_t>(n_models), 0u);
+    unit->model_has_source.assign(static_cast<size_t>(n_models), 0u);
     for (uint64_t i = 0; i < n_models; ++i) {
         const uint8_t* mp = models_ptr + i * pbms_model_size;
         const uint64_t at = sl_load_le32(mp + 8);
@@ -1011,8 +1014,8 @@ void bind(State& s, Unit& unit, uintptr_t data, preburst_models_relocator_counts
 uint32_t dc_free_ram_bytes() {
     const struct mallinfo mi = mallinfo();
     const uintptr_t brk = reinterpret_cast<uintptr_t>(sbrk(0));
-    constexpr uintptr_t top = 0x8cfef000u;
-    const uint32_t unmapped = brk < top ? static_cast<uint32_t>(top - brk) : 0u;
+    const uintptr_t mem_top = _arch_mem_top > (64u << 10) ? (_arch_mem_top - (64u << 10)) : 0x8cfef000u;
+    const uint32_t unmapped = brk < mem_top ? static_cast<uint32_t>(mem_top - brk) : 0u;
     return static_cast<uint32_t>(mi.fordblks) + unmapped;
 }
 
@@ -1034,23 +1037,23 @@ bool lazy_model_pinned(const State& s, const sl_ninja_model* model) {
 
 void evict_lazy_models_locked(State& s, uint64_t target_bytes, size_t min_keep, Unit* protect_unit,
                               uint32_t protect_idx, bool force_recent) {
-    constexpr uint32_t low_ram_threshold = 384u << 10;
+    constexpr uint32_t low_ram_threshold = 512u << 10;
     int evicted = 0;
-    const int max_evict = force_recent ? 64 : 6;
+    const int max_evict = force_recent ? 4 : 12;
     while (evicted < max_evict && s.lazy_lru.size() > min_keep &&
-           (s.lazy_bytes > target_bytes || s.lazy_lru.size() > 110 || dc_free_ram_bytes() < low_ram_threshold)) {
+           (s.lazy_bytes > target_bytes || s.lazy_lru.size() > 256 || dc_free_ram_bytes() < low_ram_threshold)) {
         size_t victim = s.lazy_lru.size();
         uint32_t oldest = UINT32_MAX;
         for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
             const State::LazyEntry& e = s.lazy_lru[i];
             if (e.unit == protect_unit && e.model_idx == protect_idx)
                 continue;
-            if (!force_recent && (s.find_tick - e.loaded_tick) < 64u)
+            const uint32_t age = e.unit->last_use > e.loaded_tick ? e.unit->last_use : e.loaded_tick;
+            if (!force_recent && (s.find_tick - age) < 2048u)
                 continue;
             sl_ninja_model* m = e.unit->models[e.model_idx];
             if (lazy_model_pinned(s, m))
                 continue;
-            const uint32_t age = e.unit->models.size() <= 4 ? e.unit->last_use : e.loaded_tick;
             if (age < oldest) {
                 oldest = age;
                 victim = i;
@@ -1077,23 +1080,24 @@ void evict_lazy_models_locked(State& s, uint64_t target_bytes, size_t min_keep, 
     }
 }
 
-const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner) {
+const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_t walk, bool allow_inner,
+                                                 bool keep_source) {
     if (s.table == nullptr)
         return nullptr;
     const sl_ninja_binding* existing = sl_ninja_bindings_find(s.table, at, walk);
     if (existing == nullptr && allow_inner && walk != SL_NINJA_COMPILE_MODEL)
         existing = sl_ninja_bindings_find_inner(s.table, at, walk);
-    if (existing != nullptr)
+    if (existing != nullptr && !keep_source)
         return existing;
     auto bit = s.blocks.upper_bound(at);
     if (bit == s.blocks.begin())
-        return nullptr;
+        return existing;
     --bit;
     if (at >= bit->first + bit->second.size)
-        return nullptr;
+        return existing;
     Unit* unit = bit->second.unit;
     if (unit == nullptr || !unit->lazy)
-        return nullptr;
+        return existing;
     const uintptr_t blk_base = bit->first;
     const uint32_t rel = static_cast<uint32_t>(at - blk_base);
     const Compile* matched = nullptr;
@@ -1118,10 +1122,38 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
         }
     }
     if (matched == nullptr || matched->model >= unit->models.size())
-        return nullptr;
+        return existing;
 
     const uint32_t midx = matched->model;
     unit->last_use = ++s.find_tick;
+    if (existing != nullptr) {
+        if (!keep_source || (midx < unit->model_has_source.size() && unit->model_has_source[midx] != 0))
+            return existing;
+        // Model was previously loaded without CPU source arrays; unbind and release it so it reloads with source
+        // intact.
+        if (unit->models[midx] != nullptr && !lazy_model_pinned(s, unit->models[midx])) {
+            for (size_t i = 0; i < s.lazy_lru.size(); ++i) {
+                if (s.lazy_lru[i].unit == unit && s.lazy_lru[i].model_idx == midx) {
+                    s.lazy_bytes = s.lazy_bytes > s.lazy_lru[i].bytes ? s.lazy_bytes - s.lazy_lru[i].bytes : 0;
+                    s.lazy_lru.erase(s.lazy_lru.begin() + static_cast<ptrdiff_t>(i));
+                    break;
+                }
+            }
+            for (const auto& [b_base, blk] : s.blocks) {
+                if (blk.unit != unit)
+                    continue;
+                for (const Compile& c : unit->compiles) {
+                    if (c.model == midx && s.table != nullptr)
+                        sl_ninja_bindings_unbind(s.table, b_base + c.root, 1, unbound_one, &s);
+                }
+            }
+            sl_ninja_model_release(unit->models[midx]);
+            unit->models[midx] = nullptr;
+            existing = nullptr;
+        } else {
+            return existing;
+        }
+    }
     if (unit->models[midx] == nullptr) {
         const uint32_t now_ms = static_cast<uint32_t>(sl_time_now_ns() / 1000000ull) | 1u;
         if (midx < unit->model_fail_ms.size() && unit->model_fail_ms[midx] != 0 &&
@@ -1129,10 +1161,18 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
             return nullptr;
         }
         const size_t free_ram = dc_free_ram_bytes();
-        const uint64_t lazy_budget = free_ram < (768u << 10) ? (128u << 10) : (256u << 10);
         const auto [off, mbytes] = unit->model_locs[midx];
-        evict_lazy_models_locked(s, lazy_budget, 8, unit, midx, false);
-        if (free_ram < mbytes + (192u << 10)) {
+        if (free_ram < mbytes + (256u << 10))
+            sl_memcard_trim_cache();
+        // Keep active scene models resident whenever RAM headroom allows; evict genuinely stale models (from previous
+        // screens/rooms) once free RAM drops below 640 KiB, and only touch active models when critically short on RAM
+        // (rate-limited so deferred mesh destruction has time to actually free heap without thrashing).
+        const uint64_t lazy_budget =
+            free_ram > (640u << 10) ? (s.lazy_bytes + (free_ram - (640u << 10))) : (256u << 10);
+        if (free_ram < (640u << 10) || s.lazy_lru.size() > 256)
+            evict_lazy_models_locked(s, lazy_budget, 16, unit, midx, false);
+        if (dc_free_ram_bytes() < mbytes + (96u << 10) && (now_ms - s.last_force_evict_ms) >= 150u) {
+            s.last_force_evict_ms = now_ms;
             evict_lazy_models_locked(s, 0, 1, unit, midx, true);
         }
         const std::string path = "game:" + model_entry_path(unit->hash);
@@ -1143,7 +1183,7 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
         }
         sl_ninja_model* model = nullptr;
         sl_result read = SL_ERROR_OUT_OF_MEMORY;
-        for (int attempt = 0; attempt < 2; ++attempt) {
+        for (int attempt = 0; attempt < 4; ++attempt) {
             uint8_t* raw = mbytes > 0 ? static_cast<uint8_t*>(std::malloc(mbytes)) : nullptr;
             if (mbytes == 0 || raw != nullptr) {
                 size_t got = 0;
@@ -1154,7 +1194,14 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
             }
             if (read == SL_OK || read != SL_ERROR_OUT_OF_MEMORY)
                 break;
-            evict_lazy_models_locked(s, 0, 0, unit, midx, true);
+            sl_memcard_trim_cache();
+            trim_idle(s);
+            const size_t before_ev = s.lazy_lru.size();
+            evict_lazy_models_locked(s, 0, 1, unit, midx, false);
+            if (s.lazy_lru.size() == before_ev)
+                evict_lazy_models_locked(s, 0, 1, unit, midx, true);
+            if (s.lazy_lru.size() == before_ev)
+                break;
         }
         sl_fs_close(file);
         if (read != SL_OK || model == nullptr) {
@@ -1167,6 +1214,15 @@ const sl_ninja_binding* ensure_lazy_bound_locked(State& s, uintptr_t at, uint32_
         }
         if (midx < unit->model_fail_ms.size())
             unit->model_fail_ms[midx] = 0;
+        // Release duplicate chunk CPU source arrays for all normal drawn models (world, sky, water, effects, NPCs,
+        // enemies, props, HUD); proportion blends and shape motions request keep_source=true on demand.
+        if (!keep_source) {
+            sl_ninja_model_release_source(model);
+            if (midx < unit->model_has_source.size())
+                unit->model_has_source[midx] = 0u;
+        } else if (midx < unit->model_has_source.size()) {
+            unit->model_has_source[midx] = 1u;
+        }
         unit->models[midx] = model;
         if (s.lazy_lru.capacity() == 0)
             s.lazy_lru.reserve(160);
@@ -1792,6 +1848,44 @@ const char* strips_unfollowed(uintptr_t list, uintptr_t end, uint32_t texture, b
 
 } // namespace
 
+extern "C" int preburst_models_reclaim_ram(void*) {
+#if defined(__DREAMCAST__)
+    const HostScope scope;
+    sl_memcard_trim_cache();
+    State& s = state();
+    std::unique_lock<std::mutex> hold(s.lock, std::try_to_lock);
+    if (!hold.owns_lock())
+        return 0;
+    const size_t idle_before = s.idle.size();
+    trim_idle(s);
+    const size_t before = s.lazy_lru.size();
+    const uint64_t bytes_before = s.lazy_bytes;
+    // Evict stale models from previous screens/rooms first; because Renderer destroys unreferenced meshes
+    // synchronously on sl_mesh_release(), this reclaims FixedSink vertex/normal/index RAM immediately for retries.
+    evict_lazy_models_locked(s, 0, 0, nullptr, 0, false);
+    evict_lazy_models_locked(s, 0, 0, nullptr, 0, false);
+    if (s.lazy_lru.size() == before) {
+        evict_lazy_models_locked(s, 0, 0, nullptr, 0, true);
+        evict_lazy_models_locked(s, 0, 0, nullptr, 0, true);
+    }
+    const bool reclaimed = (s.idle.size() < idle_before) || (s.lazy_lru.size() < before);
+    if (reclaimed) {
+        const struct mallinfo mi = mallinfo();
+        SL_INFO("preburst.models",
+                "reclaim: idle %u->%u lazy %u->%u (%u->%u KiB) units=%u shapes=%u free=%u KiB (uord=%u ford=%u)",
+                static_cast<unsigned>(idle_before), static_cast<unsigned>(s.idle.size()), static_cast<unsigned>(before),
+                static_cast<unsigned>(s.lazy_lru.size()), static_cast<unsigned>(bytes_before >> 10),
+                static_cast<unsigned>(s.lazy_bytes >> 10), static_cast<unsigned>(s.units.size()),
+                static_cast<unsigned>(s.shapes.size()), static_cast<unsigned>(dc_free_ram_bytes() >> 10),
+                static_cast<unsigned>(static_cast<size_t>(mi.uordblks) >> 10),
+                static_cast<unsigned>(static_cast<size_t>(mi.fordblks) >> 10));
+    }
+    return reclaimed ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
 extern "C" void preburst_models_strips_collected(const void* pair, const void* plist, uint32_t texture, int32_t matched,
                                                  uint32_t taken, int32_t first) {
     if (pair == nullptr || plist == nullptr)
@@ -2013,12 +2107,12 @@ extern "C" void preburst_models_shaped(const void* root, const void* const sampl
     const sl_ninja_binding* bases[2] = {sl_ninja_bindings_find(s.table, at, 0),
                                         sl_ninja_bindings_find(s.table, at, SL_NINJA_COMPILE_MOTION)};
 #if defined(__DREAMCAST__)
-    // Materialize the motion walk first, and also keep/materialize the static walk when RAM allows (e.g. Character
-    // Creator head/face meshes drawn under static walk 0) so static-walk shape morphs never vanish.
-    if (bases[1] == nullptr)
-        bases[1] = ensure_lazy_bound_locked(s, at, SL_NINJA_COMPILE_MOTION, false);
-    if (bases[0] == nullptr && (bases[1] == nullptr || dc_free_ram_bytes() >= (1024u << 10)))
-        bases[0] = ensure_lazy_bound_locked(s, at, 0, false);
+    // Materialize the motion walk with CPU source arrays intact for proportion morphing, and only eagerly materialize
+    // static walk 0 for small rigid trees (<= 4 nodes, e.g. Character Creator head/face meshes) so articulated 63-node
+    // character bodies do not duplicate a ~200 KiB un-drawn static-walk morph alongside their motion-walk morph.
+    bases[1] = ensure_lazy_bound_locked(s, at, SL_NINJA_COMPILE_MOTION, false, true);
+    if (bases[1] == nullptr || sl_ninja_model_nodes(bases[1]->model, nullptr) <= 4u)
+        bases[0] = ensure_lazy_bound_locked(s, at, 0, false, true);
 #endif
     if (bases[0] == nullptr && bases[1] == nullptr) {
         ++s.counts.shape_unbound;
@@ -2088,8 +2182,13 @@ extern "C" uint32_t preburst_models_shape_motion(const sl_ninja_binding* binding
         made.erase(it);
         it = made.end();
     }
-    if (it == made.end())
+    if (it == made.end()) {
+#if defined(__DREAMCAST__)
+        if (const sl_ninja_binding* with_src = ensure_lazy_bound_locked(s, root, SL_NINJA_COMPILE_MOTION, false, true))
+            binding = with_src;
+#endif
         it = made.insert(made.end(), ShapeMotion{root, binding->model, make_shape_motion(s, *binding, shape)});
+    }
     if (it->shape == nullptr)
         return 0;
     *morph = sl_ninja_shape_morph(it->shape);

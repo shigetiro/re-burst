@@ -20,7 +20,7 @@ set(SONARLIB_DIR "" CACHE PATH "A sonarlib checkout to build against instead of 
 set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${SONARLIB_DIR}" CACHE PATH "" FORCE)
 
 option(PREBURST_DREAMCAST
-       "Build pre:burst targeting Sega Dreamcast (KallistiOS + GLdc fixed-function sink, zero shaders, compact RmlUi)"
+       "Build pre:burst targeting Sega Dreamcast (KallistiOS PowerVR2 PvrDriver under FixedSink, zero shaders, compact RmlUi)"
        OFF)
 option(PREBURST_LEGACY_GL1
        "Build pre:burst against sonarlib's legacy fixed-function profile (zero shaders, compact RmlUi fonts)"

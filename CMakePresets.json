@@ -44,7 +44,7 @@
        "SONAR_BUILD_TESTS": "OFF",
        "SONAR_BUILD_TOOLS": "ON"}},
     {"name": "dreamcast-kos", "generator": "Ninja",
-     "displayName": "pre:burst, Sega Dreamcast (KallistiOS + GLdc, experimental)",
+     "displayName": "pre:burst, Sega Dreamcast (KallistiOS PowerVR2 PvrDriver)",
      "binaryDir": "${sourceDir}/build-dreamcast",
      "toolchainFile": "${sourceDir}/cmake/dreamcast-kos.cmake",
      "cacheVariables": {"CMAKE_BUILD_TYPE": "MinSizeRel"}}

@@ -35,6 +35,7 @@ void preburst_frame_begin(void) {
     open_frame = sl_frame_begin();
     if (open_frame == NULL)
         return;
+    sl_render_hold_begin();
     uint8_t rgba[4];
     uint32_t depth;
     preburst_copy_clear(rgba, &depth);
@@ -71,6 +72,7 @@ void preburst_frame_end(void) {
         preburst_object_frame_end(frame);
         open_frame = NULL;
         (void)sl_frame_submit(frame);
+        sl_render_hold_end();
         const uint64_t number = atomic_fetch_add(&submitted, 1) + 1;
         if (goldens) {
             const sl_goldens_key keys[] = {{"phase", (uint32_t)preburst_phase_current()},

@@ -25,7 +25,7 @@ void init_game_systems(void) {
     cfg.render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF);
     cfg.present_interval = 2;
 #if defined(__DREAMCAST__)
-    // Dreamcast renders via sonarlib FixedSink + GLdc (dedicated 8 MB VRAM); GameCube XFB/FIFO buffers are unused.
+    // Dreamcast renders via sonarlib FixedSink + KOS PvrDriver (dedicated 8 MB VRAM); GameCube XFB/FIFO buffers are unused.
     // Reclaim the 1.48 MB XFB/FIFO reservation and unify texture buffers onto sys_heap_handle (override/alloc_buffer_from_heap.cpp)
     // so 99.9% of the Dreamcast main arena is one contiguous heap.
     {

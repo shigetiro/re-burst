@@ -77,12 +77,22 @@ static struct {
 // The frames begun (preburst_view_frame_begin), and the last in which a draw read a capture of an earlier frame, or 0.
 static uint64_t frames, late_read;
 
+static int words_equal_u32(const void* a, const void* b, size_t bytes) {
+    const uint32_t* wa = (const uint32_t*)a;
+    const uint32_t* wb = (const uint32_t*)b;
+    for (size_t i = 0; i < bytes / 4; ++i)
+        if (wa[i] != wb[i])
+            return 0;
+    return 1;
+}
+
 // Whether two views of the scene show the same: their camera, rectangles, anchor and flags.
 static int same_view(const sl_view_desc* a, const sl_view_desc* b) {
-    return memcmp(&a->camera, &b->camera, sizeof a->camera) == 0 &&
-           memcmp(&a->viewport, &b->viewport, sizeof a->viewport) == 0 &&
-           memcmp(&a->scissor, &b->scissor, sizeof a->scissor) == 0 && a->anchor == b->anchor && a->flags == b->flags &&
-           a->ui_scale == b->ui_scale && a->ui_offset_x == b->ui_offset_x && a->ui_offset_y == b->ui_offset_y;
+    return a->anchor == b->anchor && a->flags == b->flags && a->ui_scale == b->ui_scale &&
+           a->ui_offset_x == b->ui_offset_x && a->ui_offset_y == b->ui_offset_y &&
+           words_equal_u32(&a->viewport, &b->viewport, sizeof a->viewport) &&
+           words_equal_u32(&a->scissor, &b->scissor, sizeof a->scissor) &&
+           words_equal_u32(&a->camera, &b->camera, sizeof a->camera);
 }
 
 // Whether a view is a perspective view of the frame's size, moved or not, whose scissor holds its whole viewport: the

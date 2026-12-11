@@ -133,12 +133,13 @@ names it; `./preburst import --leave-out-unconverted` leaves them out of the pac
 ./preburst play
 ```
 
-## Legacy Fixed-Function GL1 & Dreamcast (KallistiOS + GLdc)
+## Legacy Fixed-Function Sink & Dreamcast (KallistiOS PowerVR2)
 
 sonarlib includes a shared legacy fixed-function console sink (`SL_GPU_BACKEND_GL1` / `FixedSink`, zero FBOs, zero
-shaders, native triangle strips, 16-bit texture packing, hardware antialiasing, and FBO-less RmlUi menus with compact
-console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`pspgl`), 3DS (`picaGL`), PS2
-(`ps2gl`), and PS Vita (`vitaGL`).
+shaders, native triangle strips, 16-bit & VQ texture packing, frustum culling, CPU skinning/lighting, hardware
+antialiasing, and FBO-less RmlUi menus with compact console fonts) backed by native KallistiOS PowerVR2 (`PvrDriver`)
+on Dreamcast and `Gl1Driver` on GameCube/Wii (`opengx`), PSP (`pspgl`), 3DS (`picaGL`), PS2 (`ps2gl`), PS Vita
+(`vitaGL`), and desktop GL 1.2.
 
 - **Test the legacy fixed-function console renderer on desktop Linux today:**
   ```sh
@@ -160,7 +161,7 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
        build-dreamcast-import/preburst-raw.pkg build-dreamcast-import/preburst.pkg
      ./build-dreamcast-import/_deps/sonarlib-build/tools/sl-package verify build-dreamcast-import/preburst.pkg
      ```
-  2. Build the Dreamcast SH-4 ELF and self-booting CDI bundling `1ST_READ.BIN` + `/cd/preburst.pkg` using a local KallistiOS install (`GLdc`, `mkdcdisc`, `python3-clang`):
+  2. Build the Dreamcast SH-4 ELF and self-booting CDI bundling `1ST_READ.BIN` + `/cd/preburst.pkg` using a local KallistiOS install (`mkdcdisc`, `python3-clang`; uses KOS's built-in PowerVR2 API directly, no GLdc required):
      ```sh
      source /opt/toolchains/dc/kos/environ.sh
      cmake --preset dreamcast-kos -DSONARLIB_DIR=../sonarlib
@@ -179,25 +180,26 @@ console fonts) targeting Dreamcast (KOS + GLdc), GameCube/Wii (`opengx`), PSP (`
 
 ### Dreamcast Hardware Readiness
 
-The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **5.81 MiB** static
-footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, 2-slot direct-present `Renderer`, unified `Gl1Driver` / GLdc
-+ `FixedSink`, and `SONAR_WITH_UI=OFF`) and self-booting disc image (`build-dreamcast/preburst-dc.cdi`, **~1.1 GB**
-with `--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target **stock, unmodded Dreamcast hardware (16 MB Main RAM,
-8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM)**:
+The full `psov3` (Episode I & II Plus) Dreamcast SH-4 ELF (`build-dreamcast/preburst_port.elf`, **~5.94 MiB** static
+footprint with `-Os`, `--gc-sections`, `-fno-exceptions`, 2-slot direct-present `Renderer`, native KOS PowerVR2
+`PvrDriver` under the shared `FixedSink`, and `SONAR_WITH_UI=OFF`) and self-booting disc image
+(`build-dreamcast/preburst-dc.cdi`, **~1.1 GB** with `--exclude-ext .sfd` for Flycast, GDEMU, or MODE) target
+**stock, unmodded Dreamcast hardware (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM)**:
 
-- **Main RAM (16 MB stock)**: 2-slot direct-present `Renderer` + compact console capacities leave **~7.8 MiB free
-  Main RAM** (`free_top = 8,020 KiB`) at game boot in a unified heap shared seamlessly across PSO, GLdc, FixedSink,
-  models, and VMU saves.
+- **Main RAM (16 MB stock)**: 2-slot direct-present `Renderer` + compact console capacities leave **~7.9 MiB free
+  Main RAM** (`free_top = 8,132 KiB`) at game boot in a unified heap shared seamlessly across PSO, `PvrDriver`,
+  `FixedSink`, models, and VMU saves (~815 KiB free remaining inside Principal's Office with 0 OOMs).
 - **Sound RAM (2 MiB physical AICA Sound RAM vs GameCube's 16 MiB ARAM)**: Unlike GameCube's 16 MiB ARAM (which
   original MusyX assumed), Dreamcast only has **2 MiB of AICA Sound RAM** (with ~1.4–1.5 MiB free after KOS's AICA
   driver and stream buffer headroom). `kits/newsyx` (`SL_NEWSYX_USE_AUX_RAM | SL_NEWSYX_NO_AUX`, 32 voices, 1 studio)
   caches hot SFX banks directly in that 2 MiB AICA Sound RAM via `sl_mem_aux_alloc` and streams any overflow directly
-  from `game:files/sound.bin` through a 32 KiB shared LRU VFS cache with **0 KiB Main RAM staging**. Separate
-  non-audio GameCube `AR*` assets (`PlyMotionData.rlc`, `Ask_n.dic`, `TSetManager`) are mapped by `kits/dolphin_sdk`
-  using zero-copy VFS file windows and lazy 16 KiB demand pages instead of allocating a 16 MiB ARAM buffer.
-- **PowerVR2 VRAM (8 MB)**: 100% dedicated to GLdc (**4,956 KiB free texture VRAM**, zero VRAM theft), with linear
-  `GL_ARGB4444_KOS` 256×256 menu font pages updated in-place and native-resolution 16-bit twiddled textures up to
-  512×256.
+  from `game:files/sound.bin` through a 32 KiB shared LRU VFS cache with **0 KiB Main RAM staging** (~0.3% SH-4 CPU).
+  Separate non-audio GameCube `AR*` assets (`PlyMotionData.rlc`, `Ask_n.dic`, `TSetManager`) are mapped by
+  `kits/dolphin_sdk` using zero-copy VFS file windows and lazy 16 KiB demand pages instead of allocating a 16 MiB ARAM
+  buffer.
+- **PowerVR2 VRAM (8 MB)**: 100% dedicated to `PvrDriver` (**5,485 KiB free texture VRAM**, zero VRAM theft), streaming
+  vertices directly to PowerVR2 Store Queues via SH-4 `XMTRX`/`ftrv` with an L1 vertex cache, direct `pvr_mem_malloc`
+  management, twiddled 16-bit and PowerVR2 VQ textures, and native-resolution textures up to 512×256.
 - **Audio, Input & Saves**: `sonar::kit_newsyx` (full clean-room MusyX 2.0 replacement, 32 voices, 1 studio,
   `SL_NEWSYX_NO_AUX`) driving native 32,029 Hz stereo AICA audio with zero original MusyX runtime units linked, Maple
   controller input, LZ4-compressed VMU saves (`/vmu/a1`), and the RmlUi-layout server/license menu rendered via native

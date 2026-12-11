@@ -698,6 +698,19 @@
       "unit": "psov3/pso/ui/charcreate/TChCrEffWall"
     },
     {
+      "address": ".text:0x80309944",
+      "begin": 688,
+      "blob": "3530878f14c2f4b72dd5a301e6f625283bc9b9dc",
+      "end": 2218,
+      "file": "override/TChCrTagInformationStr_render.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/charcreate/TChCrTagInformationStr.cpp",
+      "symbol": "render__22TChCrTagInformationStrFv",
+      "text_sha256": "3ae1cb5685cc37bc344c8035b84ce511845110003a8be4b85cdc4abeb938c0ec",
+      "unit": "psov3/pso/ui/charcreate/TChCrTagInformationStr"
+    },
+    {
       "address": ".text:0x80077BC0",
       "begin": 337,
       "blob": "6ac5d39996ad90cc101cda4dd1851170d691b896",

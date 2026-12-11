@@ -1728,7 +1728,11 @@ int main(int argc, char** argv) {
         desc.game_id = PREBURST_GAME_ID;
         desc.port_version = PREBURST_VERSION;
         desc.package_version = package_version;
+#if defined(__DREAMCAST__)
+        desc.flags = SL_INIT_NO_LOG_FILE;
+#else
         desc.flags = headless ? SL_INIT_NO_LOG_FILE : 0u;
+#endif
         desc.crash_fn = crash_lines;
         result = sl_init(&desc);
         if (result != SL_OK)
@@ -1808,25 +1812,25 @@ int main(int argc, char** argv) {
         desc.pipeline_cache = pipeline_list;
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
-        // Stock 16 MB Dreamcast (8 MB PowerVR2 VRAM via GLdc, 2 MB AICA SPU RAM): 2-slot direct-present Renderer
-        // with headroom for Pioneer 2 / Principal's Office (multi-bone skinned NPCs + stage + HUD) without dropping
-        // draws or bone xform refs.
-        desc.max_frame_mesh_bytes = 192u << 10;
-        desc.max_meshes = 1024;
-        desc.max_models = 1024;
-        desc.max_materials = 512;
-        desc.max_textures = 512;
-        desc.max_frame_meshes = 128;
+        // Stock 16 MB Dreamcast (8 MB PowerVR2 VRAM via KOS PvrDriver, 2 MB AICA SPU RAM): 2-slot direct-present
+        // Renderer sized for Pioneer 2 / Forest / Principal's Office (~145-350 draws) plus 160 KiB frame mesh room
+        // for Character Maker menus without wasting scarce Main RAM.
+        desc.max_frame_mesh_bytes = 160u << 10;
+        desc.max_meshes = 384;
+        desc.max_models = 384;
+        desc.max_materials = 256;
+        desc.max_textures = 768;
+        desc.max_frame_meshes = 96;
         desc.max_views = 16;
-        desc.max_draws = 1024;
-        desc.max_xforms = 1024;
-        desc.max_xform_refs = 4096;
-        desc.max_texture_refs = 1024;
+        desc.max_draws = 512;
+        desc.max_xforms = 512;
+        desc.max_xform_refs = 2048;
+        desc.max_texture_refs = 512;
         desc.max_lights = 16;
         desc.max_light_refs = 256;
-        desc.max_snaps = 16;
+        desc.max_snaps = 8;
         desc.max_copies = 4;
-        desc.max_morph_weights = 512;
+        desc.max_morph_weights = 256;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -2033,7 +2037,7 @@ int main(int argc, char** argv) {
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
             // Stock 16 MB Dreamcast spec (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM):
             //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining stock
-            //     Main RAM is shared seamlessly across PSO, GLdc, FixedSink, models, and VMU saves.
+            //     Main RAM is shared seamlessly across PSO, PvrDriver, FixedSink, models, and VMU saves.
             //   - Dreamcast only has 2 MiB of physical AICA Sound RAM (unlike GameCube's 16 MiB ARAM): kits/newsyx
             //     claims ~1.4-1.5 MiB of AICA Sound RAM for hot SFX + streams overflow from VFS, while Dolphin SDK
             //     maps GameCube's 16 MiB virtual AR* address space via VFS windows + lazy 16 KiB pages (0 KiB upfront).
@@ -2057,6 +2061,9 @@ int main(int argc, char** argv) {
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_init", result);
+#if defined(__DREAMCAST__)
+        sl_dolphin_sdk_set_oom_reclaim(preburst_models_reclaim_ram, NULL);
+#endif
         if (!headless && !deterministic && !virtual_window)
             preburst_keyboard_init();
 #if defined(__DREAMCAST__)

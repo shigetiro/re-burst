@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Portable Sega Dreamcast (KallistiOS + GLdc) build container for pre:burst.
+# Portable Sega Dreamcast (KallistiOS PowerVR2) build container for pre:burst.
 # Extends the official multi-arch KallistiOS toolchain image with libclang and
 # Python's clang.cindex bindings needed by sonarlib's sl_port.py rewrite passes.
 #

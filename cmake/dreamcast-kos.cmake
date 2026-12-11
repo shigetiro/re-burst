@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Optional Sega Dreamcast (KallistiOS + GLdc) toolchain wrapper for pre:burst.
+# Optional Sega Dreamcast (KallistiOS PowerVR2 PvrDriver) toolchain wrapper for pre:burst.
 #
 # Usage:
 #   source /opt/toolchains/dc/kos/environ.sh
@@ -18,8 +18,8 @@ elseif(DEFINED ENV{KOS_BASE} AND EXISTS "$ENV{KOS_BASE}/utils/cmake/kallistios.c
 else()
     message(FATAL_ERROR
         "pre:burst dreamcast-kos toolchain: KallistiOS not found.\n"
-        "Run inside docker.io/kallistios/dc-kos-toolchain:latest, or install KallistiOS + kos-ports\n"
-        "(GLdc, freetype) and source environ.sh so KOS_BASE / KOS_CMAKE_TOOLCHAIN are set.")
+        "Run inside docker.io/kallistios/dc-kos-toolchain:latest, or install KallistiOS\n"
+        "and source environ.sh so KOS_BASE / KOS_CMAKE_TOOLCHAIN are set.")
 endif()
 
 set(PREBURST_DREAMCAST ON CACHE BOOL "" FORCE)

@@ -321,7 +321,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     if (token == NULL || src_texels == NULL || width == 0 || height == 0 || format < 0 || format > 0xFF ||
         is_ci((uint32_t)format))
         return;
-    // With full PowerVR2 VRAM dedicated to GLdc textures, keep textures up to 512x256 (131,072 texels) at full
+    // With full PowerVR2 VRAM dedicated to PvrDriver textures, keep textures up to 512x256 (131,072 texels) at full
     // native resolution; only step down mipmapped textures larger than 512x256 (e.g. 512x512 -> 256x256).
     const uint8_t* ptr = (const uint8_t*)src_texels;
     while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 131072u) {
@@ -402,7 +402,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
                 }
             }
             free(band_buf);
-            if (dynamic_decoded_cap > 65536u) {
+            if (dynamic_decoded_cap > 131072u) {
                 free(dynamic_decoded);
                 dynamic_decoded = NULL;
                 dynamic_decoded_cap = 0;
@@ -429,7 +429,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     const sl_texture tex = sl_texture_create(&desc);
     if (tex.id != 0)
         resident_store(token, tex);
-    if (dynamic_decoded_cap > 65536u) {
+    if (dynamic_decoded_cap > 131072u) {
         free(dynamic_decoded);
         dynamic_decoded = NULL;
         dynamic_decoded_cap = 0;
@@ -528,7 +528,7 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
             }
         }
         free(band_buf);
-        if (dynamic_decoded_cap > 65536u) {
+        if (dynamic_decoded_cap > 131072u) {
             free(dynamic_decoded);
             dynamic_decoded = NULL;
             dynamic_decoded_cap = 0;
@@ -608,6 +608,9 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
 }
 
 static void flush_dynamics(void) {
+#if defined(__DREAMCAST__)
+    int flushed_large = 0;
+#endif
     for (uint32_t i = 0; i < dynamic_slots; i++) {
         dynamic_target* d = &dynamics[i];
         const uint8_t was_drawn = d->drawn;
@@ -650,10 +653,18 @@ static void flush_dynamics(void) {
             const size_t out_bpp = dtarget == SL_GX_TARGET_R8 ? 1u : 2u;
             const size_t band_bytes = (size_t)d->width * band_h * band_bpp;
             const size_t full_bytes = (size_t)d->width * d->height * out_bpp;
+            if (full_bytes >= 65536u && flushed_large)
+                continue; // leave additional large font pages for next frame to reuse the single 128 KiB staging pool
             if (band_src > 0 && band_bytes > 0) {
                 if (full_bytes > dynamic_decoded_cap) {
                     free(dynamic_decoded);
                     dynamic_decoded = (uint8_t*)malloc(full_bytes);
+                    static uint32_t last_reclaim_frame = 0;
+                    if (dynamic_decoded == NULL && (frame_stamp - last_reclaim_frame) >= 60u) {
+                        last_reclaim_frame = frame_stamp;
+                        if (preburst_models_reclaim_ram(NULL))
+                            dynamic_decoded = (uint8_t*)malloc(full_bytes);
+                    }
                     dynamic_decoded_cap = dynamic_decoded != NULL ? full_bytes : 0;
                 }
                 uint8_t* band_buf = dynamic_decoded != NULL ? (uint8_t*)malloc(band_bytes) : NULL;
@@ -686,13 +697,17 @@ static void flush_dynamics(void) {
                         }
                     }
                     free(band_buf);
-                    if (ok) {
-                        (void)sl_texture_update(d->texture, dynamic_decoded);
+                    if (ok && sl_texture_update(d->texture, dynamic_decoded) == SL_OK) {
                         d->dirty = 0;
                         d->generation = palette_generation;
+                        if (full_bytes >= 65536u)
+                            flushed_large = 1;
                     }
+                } else {
+                    SL_WARN("preburst.texture", "flush_dynamics: OOM allocating %u KiB for %ux%u dynamic texture",
+                            (unsigned)(full_bytes >> 10), (unsigned)d->width, (unsigned)d->height);
                 }
-                if (dynamic_decoded_cap > 65536u) {
+                if (dynamic_decoded_cap > 131072u) {
                     free(dynamic_decoded);
                     dynamic_decoded = NULL;
                     dynamic_decoded_cap = 0;
@@ -714,7 +729,7 @@ static void flush_dynamics(void) {
             d->generation = palette_generation;
         }
 #if defined(__DREAMCAST__)
-        if (dynamic_decoded_cap > 65536u) {
+        if (dynamic_decoded_cap > 131072u) {
             free(dynamic_decoded);
             dynamic_decoded = NULL;
             dynamic_decoded_cap = 0;
@@ -843,10 +858,16 @@ static void make(map* m) {
         count = chain(b, p, levels, b->levels);
         if (count == 0)
             return;
+#if defined(__DREAMCAST__)
+        // Dreamcast does not upload hardware mip chains (supports_mipmaps == 0), so only level 0 is sampled; reuse
+        // kept_hash on level 0 instead of re-hashing every mipmapped texture's texels every frame.
+        m->texture = sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
+#else
         if (count == 1)
             m->texture = sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
         else
             m->texture = sl_gx_texture_cache_get(cache, levels, count);
+#endif
     }
     if (m->texture.id == 0)
         return;
@@ -1089,9 +1110,14 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
     size_t size = 0;
     for (uint32_t i = 0; i < count; i++)
         size += levels[i].size;
+#if defined(__DREAMCAST__)
+    const sl_texture texture =
+        sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size));
+#else
     const sl_texture texture =
         count == 1 ? sl_gx_texture_cache_get_hashed(cache, &levels[0], kept_hash(levels[0].data, levels[0].size))
                    : sl_gx_texture_cache_get(cache, levels, count);
+#endif
     *slot = (made_texture){.texels = texture.id != 0 ? texels : NULL,
                            .size = size,
                            .width = width,

@@ -238,9 +238,13 @@ void record(Open& o) {
     // What the game wrote to the tree's models, as it stands now: the console's draw reads the bytes here.
     preburst_models_values written{};
     const bool valued = preburst_models_tree_values(o.binding, &written) != 0;
+    const void* last_list = nullptr;
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const Segment& seg = o.segments[s];
-        fill_textures(seg.state.textures);
+        if (s == 0 || seg.state.textures != last_list) {
+            fill_textures(seg.state.textures);
+            last_list = seg.state.textures;
+        }
         sl_ninja_chunk_desc desc{};
         desc.matrices = o.matrices.data();
         desc.matrix_count = o.node_count;
@@ -876,8 +880,7 @@ void record_ginja(Open& o) {
         counts.ginja_failures++;
         return;
     }
-    sl_mat34 texture_matrices[10];
-    std::memcpy(texture_matrices, preburst_draw_texture_matrices(nullptr), sizeof texture_matrices);
+    const auto* texture_matrices = reinterpret_cast<const sl_mat34*>(preburst_draw_texture_matrices(nullptr));
     // Texture matrix 4 is each node's own environment matrix in the draws that load it a node, which leave it as
     // their last node's.
     const bool node_environment = o.queued || o.kind == PREBURST_CHUNK_STATIC || o.kind == PREBURST_CHUNK_MODEL;
@@ -890,6 +893,7 @@ void record_ginja(Open& o) {
     // What the game wrote to the tree's models, as it stands now: the console's draw reads the bytes here.
     preburst_models_values written{};
     const bool valued = preburst_models_tree_values(o.binding, &written) != 0;
+    static sl_ninja_ginja_desc desc{};
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const GinjaSegment& seg = o.ginja_segments[s];
         const uint32_t lists =
@@ -902,7 +906,16 @@ void record_ginja(Open& o) {
             preburst_lighting_for_draw(view, &lit);
             lit_taken = true;
         }
-        sl_ninja_ginja_desc desc{};
+        desc.extra_stage_count = 0;
+        desc.extra_texgen_count = 0;
+        desc.stages = nullptr;
+        desc.stage_count = 0;
+        desc.texgens = nullptr;
+        desc.texgen_count = 0;
+        desc.indirects = nullptr;
+        desc.indirect_count = 0;
+        desc.stage_indirects = nullptr;
+        desc.stage_indirect_count = 0;
         desc.start = ginja_start(seg.state.textures);
         const uint32_t texture_count =
             fill_ginja_textures(seg.state.textures, o.binding->model, desc.start.texture, ginja_filled);
@@ -968,8 +981,8 @@ void record_ginja(Open& o) {
         ginja_end(result.end);
         frame_ids.push_back(desc.id);
         if (node_environment && (desc.flags & SL_NINJA_DRAW_ENVIRONMENT) != 0) {
-            texture_matrices[4] = environment_of(o.matrices[seg.last]);
-            preburst_draw_texture_matrix(30 + 3 * 4, texture_matrices[4].m, 0); // GX_TEXMTX4, GX_MTX3x4
+            const sl_mat34 env = environment_of(o.matrices[seg.last]);
+            preburst_draw_texture_matrix(30 + 3 * 4, env.m, 0); // GX_TEXMTX4, GX_MTX3x4
         }
     }
 }
