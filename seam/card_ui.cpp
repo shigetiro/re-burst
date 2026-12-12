@@ -4,64 +4,81 @@
 // GameCube .raw / .gcp memory card images.
 #include "preburst_seam_internal.h"
 
-#if defined(SONAR_WITH_UI)
-
 #include <sonar/endian.h>
 #include <sonar/fmt/card/card.h>
-#include <sonar/fs.h>
 #include <sonar/kit/card/card.h>
-#include <sonar/kit/card/store.h>
-#include <sonar/log.h>
-#include <sonar/ui.h>
 
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 namespace {
 
 constexpr size_t pso_card_header_size = 0x2048;
-constexpr size_t pso_card_header_crc_offset = 0x2044;
 constexpr size_t pso_sys_payload_size = 0x11C;
 constexpr size_t pso_sys_seed_offset = 0x118;
 constexpr size_t pso_char_payload_size = 0x1156C;
-constexpr size_t pso_char_slot_stride = 0x2798;
-constexpr size_t pso_char_slots_offset = 4;
-constexpr uint32_t pso_playable_slots = 4;
-constexpr size_t pso_slot_level_offset = 0x364;
-constexpr size_t pso_slot_name_offset = 0x370;
-constexpr size_t pso_slot_section_id_offset = 0x3A0;
-constexpr size_t pso_slot_class_offset = 0x3A1;
-constexpr size_t pso_slot_creation_seconds_offset = 0x420;
-constexpr size_t pso_char_save_count_offset = 0x11564;
 constexpr size_t pso_char_cipher_seed_offset = 0x11568;
+constexpr size_t pso_guild_payload_size = 0xE28C;
+constexpr size_t pso_guild_cipher_seed_offset = 0xE288;
 
 constexpr const char* pso_sys_file = "PSO_SYSTEM";
 constexpr const char* pso_char_file = "PSO_CHARACTER";
 
-constexpr const char* class_names[12] = {
-    "HUmar",  "HUnewearl", "HUcast",    "RAmar",    "RAcast", "RAcaseal",
-    "FOmarl", "FOnewm",    "FOnewearl", "HUcaseal", "FOmar",  "RAmarl",
+constexpr size_t pso_codec_seed_cap = 8;
+constexpr size_t pso_sys_codec_header_size = 4;
+constexpr size_t pso_payload_codec_header_size = 16;
+
+struct PsoSeedEntry {
+    int32_t serial_seed = 0;
+    bool big_endian = false;
 };
 
-constexpr const char* section_id_names[10] = {
-    "Viridia", "Greenill", "Skyly", "Bluefull", "Purplenum", "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
-};
+std::mutex g_seed_mutex;
+PsoSeedEntry g_seed_ring[pso_codec_seed_cap] = {};
+size_t g_seed_count = 0;
 
-sl_save_store g_store{0};
-
-uint32_t crc32_bitwise(const uint8_t* data, size_t size) {
-    uint32_t crc = 0xFFFFFFFFu;
-    for (size_t i = 0; i < size; ++i) {
-        crc ^= data[i];
-        for (int j = 0; j < 8; ++j) {
-            const uint32_t bit0 = crc & 1u;
-            crc >>= 1;
-            if (bit0 != 0)
-                crc ^= 0xEDB88320u;
+void remember_seed(int32_t serial_seed, bool big_endian) {
+    const std::lock_guard<std::mutex> lock(g_seed_mutex);
+    for (size_t i = 0; i < g_seed_count; ++i) {
+        if (g_seed_ring[i].serial_seed == serial_seed && g_seed_ring[i].big_endian == big_endian) {
+            for (size_t j = i; j > 0; --j)
+                g_seed_ring[j] = g_seed_ring[j - 1];
+            g_seed_ring[0] = PsoSeedEntry{serial_seed, big_endian};
+            return;
         }
     }
+    const size_t limit = g_seed_count < pso_codec_seed_cap ? g_seed_count : pso_codec_seed_cap - 1;
+    for (size_t j = limit; j > 0; --j)
+        g_seed_ring[j] = g_seed_ring[j - 1];
+    g_seed_ring[0] = PsoSeedEntry{serial_seed, big_endian};
+    if (g_seed_count < pso_codec_seed_cap)
+        ++g_seed_count;
+}
+
+size_t snapshot_seeds(PsoSeedEntry (&out)[pso_codec_seed_cap]) {
+    const std::lock_guard<std::mutex> lock(g_seed_mutex);
+    for (size_t i = 0; i < g_seed_count; ++i)
+        out[i] = g_seed_ring[i];
+    return g_seed_count;
+}
+
+uint32_t crc32_bitwise(const uint8_t* data, size_t size) {
+    static uint32_t table[256];
+    static bool ready = false;
+    if (!ready) {
+        for (uint32_t i = 0; i < 256; ++i) {
+            uint32_t c = i;
+            for (int j = 0; j < 8; ++j)
+                c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+            table[i] = c;
+        }
+        ready = true;
+    }
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < size; ++i)
+        crc = table[(crc ^ data[i]) & 0xFFu] ^ (crc >> 8);
     return crc ^ 0xFFFFFFFFu;
 }
 
@@ -151,6 +168,208 @@ void store_u32(uint8_t* p, uint32_t v, bool big_endian) {
         sl_store_le32(p, v);
 }
 
+bool entry_name_equals(const sl_card_dir_entry& e, const char* target) {
+    char name[SL_CARD_NAME_MAX_LEN + 1];
+    std::memcpy(name, e.file_name, SL_CARD_NAME_MAX_LEN);
+    name[SL_CARD_NAME_MAX_LEN] = '\0';
+    return std::strcmp(name, target) == 0;
+}
+
+bool entry_name_starts_with(const sl_card_dir_entry& e, const char* prefix) {
+    char name[SL_CARD_NAME_MAX_LEN + 1];
+    std::memcpy(name, e.file_name, SL_CARD_NAME_MAX_LEN);
+    name[SL_CARD_NAME_MAX_LEN] = '\0';
+    return std::strncmp(name, prefix, std::strlen(prefix)) == 0;
+}
+
+bool parse_system_seed(const uint8_t* blocks, size_t size, int32_t& seed_out, bool& big_endian_out) {
+    if (size < pso_card_header_size + pso_sys_payload_size)
+        return false;
+    uint8_t sys[pso_sys_payload_size];
+    std::memcpy(sys, blocks + pso_card_header_size, sizeof sys);
+    const uint32_t stored_le = sl_load_le32(sys);
+    const uint32_t stored_be = sl_load_be32(sys);
+    std::memset(sys, 0, 4);
+    const uint32_t actual = crc32_bitwise(sys, sizeof sys);
+    if (actual == stored_le) {
+        big_endian_out = false;
+        seed_out = static_cast<int32_t>(sl_load_le32(sys + pso_sys_seed_offset));
+        return true;
+    }
+    if (actual == stored_be) {
+        big_endian_out = true;
+        seed_out = static_cast<int32_t>(sl_load_be32(sys + pso_sys_seed_offset));
+        return true;
+    }
+    return false;
+}
+
+int codec_encode(void*, const sl_card_dir_entry* entry, const uint8_t* raw, size_t raw_size, uint8_t* out,
+                 size_t out_cap, size_t* out_size) {
+    if (!entry || !raw || !out || !out_size)
+        return 0;
+    if (entry_name_equals(*entry, pso_sys_file)) {
+        int32_t seed = 0;
+        bool be = false;
+        if (!parse_system_seed(raw, raw_size, seed, be) || pso_sys_codec_header_size + raw_size > out_cap)
+            return 0;
+        remember_seed(seed, be);
+        std::memcpy(out, "PSOS", pso_sys_codec_header_size);
+        std::memcpy(out + pso_sys_codec_header_size, raw, raw_size);
+        *out_size = pso_sys_codec_header_size + raw_size;
+        return 1;
+    }
+
+    size_t payload_size = 0;
+    size_t cipher_seed_offset = 0;
+    if (entry_name_equals(*entry, pso_char_file)) {
+        payload_size = pso_char_payload_size;
+        cipher_seed_offset = pso_char_cipher_seed_offset;
+    } else if (entry_name_starts_with(*entry, "PSO_GUILD")) {
+        payload_size = pso_guild_payload_size;
+        cipher_seed_offset = pso_guild_cipher_seed_offset;
+    } else {
+        return 0;
+    }
+
+    if (raw_size < pso_card_header_size + payload_size || pso_payload_codec_header_size + raw_size > out_cap)
+        return 0;
+
+    PsoSeedEntry candidates[pso_codec_seed_cap];
+    const size_t cand_count = snapshot_seeds(candidates);
+    uint8_t* dst_payload = out + pso_payload_codec_header_size + pso_card_header_size;
+    PsoRng rng;
+    for (size_t i = 0; i < cand_count; ++i) {
+        const int32_t seed = candidates[i].serial_seed;
+        const bool be = candidates[i].big_endian;
+        rng.set_seed(seed);
+        rng.make_shuffle();
+        rng.unshuffle(raw + pso_card_header_size, dst_payload, payload_size);
+        rng.set_seed(seed);
+        rng.apply_sub_be(dst_payload, payload_size);
+        const int32_t cipher_seed = static_cast<int32_t>(load_u32(dst_payload + cipher_seed_offset, be));
+        rng.set_seed(cipher_seed);
+        rng.xor_be(dst_payload, cipher_seed_offset);
+
+        const uint32_t stored_crc = load_u32(dst_payload, be);
+        std::memset(dst_payload, 0, 4);
+        const uint32_t actual_crc = crc32_bitwise(dst_payload, payload_size);
+        store_u32(dst_payload, stored_crc, be);
+        if (actual_crc != stored_crc)
+            continue;
+
+        std::memcpy(out, "PSOP", 4);
+        sl_store_le32(out + 4, static_cast<uint32_t>(seed));
+        sl_store_le32(out + 8, static_cast<uint32_t>(payload_size));
+        out[12] = be ? 1u : 0u;
+        out[13] = 0;
+        out[14] = 0;
+        out[15] = 0;
+        std::memcpy(out + pso_payload_codec_header_size, raw, pso_card_header_size);
+        const size_t tail_off = pso_card_header_size + payload_size;
+        if (raw_size > tail_off)
+            std::memcpy(out + pso_payload_codec_header_size + tail_off, raw + tail_off, raw_size - tail_off);
+        *out_size = pso_payload_codec_header_size + raw_size;
+        return 1;
+    }
+    return 0;
+}
+
+int codec_decode(void*, const sl_card_dir_entry*, const uint8_t* stored, size_t stored_size, uint8_t* out,
+                 size_t out_size) {
+    if (!stored || !out)
+        return 0;
+    if (stored_size == pso_sys_codec_header_size + out_size &&
+        std::memcmp(stored, "PSOS", pso_sys_codec_header_size) == 0) {
+        std::memcpy(out, stored + pso_sys_codec_header_size, out_size);
+        int32_t seed = 0;
+        bool be = false;
+        if (parse_system_seed(out, out_size, seed, be))
+            remember_seed(seed, be);
+        return 1;
+    }
+
+    if (stored_size == pso_payload_codec_header_size + out_size && std::memcmp(stored, "PSOP", 4) == 0 &&
+        stored[13] == 0 && stored[14] == 0 && stored[15] == 0) {
+        const int32_t serial_seed = static_cast<int32_t>(sl_load_le32(stored + 4));
+        const size_t payload_size = sl_load_le32(stored + 8);
+        const bool big_endian = stored[12] != 0;
+        if (payload_size < 8 || payload_size > out_size || pso_card_header_size + payload_size > out_size)
+            return 0;
+
+        remember_seed(serial_seed, big_endian);
+        std::memcpy(out, stored + pso_payload_codec_header_size, pso_card_header_size);
+        const size_t tail_off = pso_card_header_size + payload_size;
+        if (out_size > tail_off)
+            std::memcpy(out + tail_off, stored + pso_payload_codec_header_size + tail_off, out_size - tail_off);
+
+        std::vector<uint8_t> work(stored + pso_payload_codec_header_size + pso_card_header_size,
+                                  stored + pso_payload_codec_header_size + pso_card_header_size + payload_size);
+        const size_t cipher_seed_offset = payload_size - 4;
+        const int32_t cipher_seed = static_cast<int32_t>(load_u32(work.data() + cipher_seed_offset, big_endian));
+        PsoRng rng;
+        rng.set_seed(cipher_seed);
+        rng.xor_be(work.data(), cipher_seed_offset);
+        rng.set_seed(serial_seed);
+        rng.apply_sub_be(work.data(), payload_size);
+        rng.set_seed(serial_seed);
+        rng.make_shuffle();
+        rng.permute(work.data(), out + pso_card_header_size, payload_size);
+        return 1;
+    }
+    return 0;
+}
+
+} // namespace
+
+extern "C" void preburst_card_codec_register(void) {
+    sl_memcard_storage_codec codec{};
+    codec.user = nullptr;
+    codec.encode = codec_encode;
+    codec.decode = codec_decode;
+    sl_memcard_set_storage_codec(&codec);
+}
+
+extern "C" void preburst_card_codec_unregister(void) {
+    sl_memcard_set_storage_codec(nullptr);
+    const std::lock_guard<std::mutex> lock(g_seed_mutex);
+    g_seed_count = 0;
+    std::memset(g_seed_ring, 0, sizeof g_seed_ring);
+}
+
+#if defined(SONAR_WITH_UI)
+
+#include <sonar/fs.h>
+#include <sonar/kit/card/store.h>
+#include <sonar/log.h>
+#include <sonar/ui.h>
+
+#include <cstdio>
+
+namespace {
+
+constexpr size_t pso_card_header_crc_offset = 0x2044;
+constexpr size_t pso_char_slot_stride = 0x2798;
+constexpr size_t pso_char_slots_offset = 4;
+constexpr uint32_t pso_playable_slots = 4;
+constexpr size_t pso_slot_level_offset = 0x364;
+constexpr size_t pso_slot_name_offset = 0x370;
+constexpr size_t pso_slot_section_id_offset = 0x3A0;
+constexpr size_t pso_slot_class_offset = 0x3A1;
+constexpr size_t pso_slot_creation_seconds_offset = 0x420;
+constexpr size_t pso_char_save_count_offset = 0x11564;
+
+constexpr const char* class_names[12] = {
+    "HUmar",  "HUnewearl", "HUcast",    "RAmar",    "RAcast", "RAcaseal",
+    "FOmarl", "FOnewm",    "FOnewearl", "HUcaseal", "FOmar",  "RAmarl",
+};
+
+constexpr const char* section_id_names[10] = {
+    "Viridia", "Greenill", "Skyly", "Bluefull", "Purplenum", "Pinkal", "Redria", "Oran", "Yellowboze", "Whitill",
+};
+
+sl_save_store g_store{0};
+
 bool read_all_bytes(const char* path, std::vector<uint8_t>& out) {
     out.clear();
     if (!path || !path[0])
@@ -202,13 +421,6 @@ bool read_all_bytes(const char* path, std::vector<uint8_t>& out) {
     return true;
 }
 
-bool entry_name_equals(const sl_card_dir_entry& e, const char* target) {
-    char name[SL_CARD_NAME_MAX_LEN + 1];
-    std::memcpy(name, e.file_name, SL_CARD_NAME_MAX_LEN);
-    name[SL_CARD_NAME_MAX_LEN] = '\0';
-    return std::strcmp(name, target) == 0;
-}
-
 struct LoadedPsoCard {
     std::vector<uint8_t> char_gci; // full GCI (64-byte header + blocks) when loaded from store
     std::vector<uint8_t> char_blocks;
@@ -216,28 +428,6 @@ struct LoadedPsoCard {
     int32_t serial_seed = 0;
     bool big_endian = false;
 };
-
-bool parse_system_seed(const uint8_t* blocks, size_t size, int32_t& seed_out, bool& big_endian_out) {
-    if (size < pso_card_header_size + pso_sys_payload_size)
-        return false;
-    uint8_t sys[pso_sys_payload_size];
-    std::memcpy(sys, blocks + pso_card_header_size, sizeof sys);
-    const uint32_t stored_le = sl_load_le32(sys);
-    const uint32_t stored_be = sl_load_be32(sys);
-    std::memset(sys, 0, 4);
-    const uint32_t actual = crc32_bitwise(sys, sizeof sys);
-    if (actual == stored_le) {
-        big_endian_out = false;
-        seed_out = static_cast<int32_t>(sl_load_le32(sys + pso_sys_seed_offset));
-        return true;
-    }
-    if (actual == stored_be) {
-        big_endian_out = true;
-        seed_out = static_cast<int32_t>(sl_load_be32(sys + pso_sys_seed_offset));
-        return true;
-    }
-    return false;
-}
 
 bool decrypt_character_payload(const uint8_t* blocks, size_t size, int32_t serial_seed, bool big_endian,
                                std::vector<uint8_t>& out) {

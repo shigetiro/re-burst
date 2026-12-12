@@ -41,6 +41,39 @@
 #include <unordered_map>
 #include <vector>
 
+#if defined(__DREAMCAST__)
+// Dreamcast runs at fixed 4:3 with game draw distance (1.0) and fixed-function PvrDriver (no shadows, reflections,
+// widening, or state-hash replay). Skip allocating the 4096-bucket pool/dark maps and 64 KiB undo buffer (~300 KiB
+// RAM + per-pool-alloc hash overhead).
+void preburst_distance_frame(void) {}
+void preburst_distance_block(const void*, uintptr_t) {}
+void preburst_distance_render(void* object, int game, int, void (*fn)(void*)) {
+    if (game)
+        fn(object);
+}
+float preburst_distance_factor(const void*) { return 1.0f; }
+void preburst_distance_differs(void) {}
+int preburst_distance_within(const void*, float, float, int) { return 0; }
+int preburst_distance_on_screen(const void*, float, float, float) { return 0; }
+int preburst_distance_reaches(const void*) { return 0; }
+int preburst_distance_lit(const void*) { return 0; }
+int preburst_distance_nearness(const void*, const float[3], float) { return 0; }
+int preburst_distance_near(const void*, const float[3], float) { return 0; }
+void preburst_distance_unseen(int) {}
+uint32_t preburst_distance_light_draws(void) { return 0; }
+int preburst_distance_dark(const void*) { return 0; }
+void preburst_distance_tried(const void*, int) {}
+void preburst_distance_forget_dark(void) {}
+void preburst_distance_set_widening(float) {}
+void preburst_distance_set_reach(float, float, const float*) {}
+int preburst_distance_muted(void) { return 0; }
+int preburst_distance_marked(void) { return 0; }
+void preburst_distance_drawn(const void*, const void* member, void* out, uintptr_t size) {
+    std::memcpy(out, member, size);
+}
+int preburst_distance_state_add(void) { return 1; }
+#else
+
 namespace {
 
 enum class Mode { idle, draw, game };
@@ -734,3 +767,4 @@ int preburst_distance_state_add(void) {
     const sl_state_desc rand_state = {"preburst_rand", preburst_rand_state(), sizeof(unsigned long), nullptr, nullptr};
     return sl_state_add(&pools) == SL_OK && sl_state_add(&rand_state) == SL_OK && preburst_draw_state_state_add() != 0;
 }
+#endif

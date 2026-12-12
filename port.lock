@@ -87,6 +87,19 @@
       "unit": "psov3/adx/AdxtStart"
     },
     {
+      "address": ".text:0x80020004",
+      "begin": 19280,
+      "blob": "bdfa6517493a3cdeabe4fd7a1534e082380ac2bb",
+      "end": 25512,
+      "file": "override/BmlResource_BmlResource.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/system/BmlResource.cpp",
+      "symbol": "__ct__11BmlResourceFlP21BmlResourceDescriptorPFPv_vPvPv",
+      "text_sha256": "5d14a85dc74f44b2e2dec61383d6a0ebe144b1ebf032f475d99639a2b556d65a",
+      "unit": "psov3/pso/system/BmlResource"
+    },
+    {
       "address": ".text:0x80156BBC",
       "begin": 361,
       "blob": "0a54446850ec5e812f786273c7252626cc7d41aa",

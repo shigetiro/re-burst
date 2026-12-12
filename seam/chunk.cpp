@@ -136,6 +136,8 @@ struct Open {
     // The looping motion that poses the nodes (preburst_draw_motion): its frame and length, 0 for none.
     float motion_frame = 0.0f;
     float motion_frames = 0.0f;
+    // A state-only prefix node's model prepended via .sibling to binding's root (e.g. alt_model_object).
+    const void* prefix_model = nullptr;
     // A Ginja draw's (preburst_ginja_open): ginja set, its runs, and the nodes queued since the queue's last draw.
     bool ginja = false;
     bool queued = false;
@@ -197,6 +199,31 @@ void fill_textures(const void* list) {
         fill_texture(list, i, textures[i]);
 }
 
+// Sparse resolution for chunk models: resolves only textures actually referenced by `model` (plus `carried_tex` when
+// >= 0), matching fill_ginja_textures() and avoiding resolving 100-256 unused area textures per object draw.
+std::vector<uint32_t> chunk_tex_filled;
+
+uint32_t fill_chunk_textures_sparse(const void* list, const sl_ninja_model* model, int32_t carried_tex,
+                                    std::vector<uint32_t>& filled) {
+    const uint32_t count = list != nullptr ? preburst_chunk_list_count(list) : 0;
+    if (textures.size() < count)
+        textures.resize(count);
+    const uint32_t* used = nullptr;
+    const uint32_t used_count = sl_ninja_model_textures(model, &used);
+    for (uint32_t k = 0; k < used_count; ++k) {
+        if (used[k] < count) {
+            fill_texture(list, used[k], textures[used[k]]);
+            filled.push_back(used[k]);
+        }
+    }
+    if (carried_tex >= 0 && static_cast<uint32_t>(carried_tex) < count &&
+        !std::binary_search(used, used + used_count, static_cast<uint32_t>(carried_tex))) {
+        fill_texture(list, static_cast<uint32_t>(carried_tex), textures[carried_tex]);
+        filled.push_back(static_cast<uint32_t>(carried_tex));
+    }
+    return count;
+}
+
 void add(const sl_ninja_chunk_result& r) {
     counts.sections += r.sections;
     counts.hidden_sections += r.hidden_sections;
@@ -239,19 +266,34 @@ void record(Open& o) {
     preburst_models_values written{};
     const bool valued = preburst_models_tree_values(o.binding, &written) != 0;
     const void* last_list = nullptr;
+    uint32_t cur_tex_count = 0;
+    const bool sparse_tex = written.list_write_count == 0;
     for (uint32_t s = 0; s < o.segment_count; ++s) {
         const Segment& seg = o.segments[s];
         if (s == 0 || seg.state.textures != last_list) {
-            fill_textures(seg.state.textures);
+            if (sparse_tex) {
+                for (const uint32_t idx : chunk_tex_filled)
+                    textures[idx] = sl_ninja_draw_texture{};
+                chunk_tex_filled.clear();
+                cur_tex_count = fill_chunk_textures_sparse(seg.state.textures, o.binding->model,
+                                                           carried.texture, chunk_tex_filled);
+            } else {
+                fill_textures(seg.state.textures);
+                cur_tex_count = static_cast<uint32_t>(textures.size());
+            }
             last_list = seg.state.textures;
+        } else if (sparse_tex && carried.texture >= 0 && static_cast<uint32_t>(carried.texture) < cur_tex_count &&
+                   textures[carried.texture].texture.id == 0) {
+            fill_texture(seg.state.textures, static_cast<uint32_t>(carried.texture), textures[carried.texture]);
+            chunk_tex_filled.push_back(static_cast<uint32_t>(carried.texture));
         }
         sl_ninja_chunk_desc desc{};
         desc.matrices = o.matrices.data();
         desc.matrix_count = o.node_count;
         desc.view = view;
         desc.environment = nullptr;
-        desc.textures = textures.empty() ? nullptr : textures.data();
-        desc.texture_count = static_cast<uint32_t>(textures.size());
+        desc.textures = cur_tex_count != 0 ? textures.data() : nullptr;
+        desc.texture_count = cur_tex_count;
         desc.lights = lit.light_count != 0 ? lit.lights : nullptr;
         desc.light_count = lit.light_count;
         desc.light_mask = lit.light_mask;
@@ -299,6 +341,13 @@ void record(Open& o) {
         carried = result.end;
         frame_ids.push_back(desc.id);
     }
+    if (!chunk_tex_filled.empty()) {
+        for (const uint32_t idx : chunk_tex_filled)
+            textures[idx] = sl_ninja_draw_texture{};
+        chunk_tex_filled.clear();
+    } else if (!sparse_tex) {
+        textures.clear();
+    }
 }
 
 // Draws a leaf's model alone, by its own binding, at the leaf's matrix: a draw opened, its one leaf, and closed. The
@@ -313,6 +362,117 @@ const sl_ninja_binding* alone_binding(const void* model) {
     if (binding == nullptr || sl_ninja_binding_find_node(binding, reinterpret_cast<uintptr_t>(model), &first) == 0)
         return nullptr;
     return binding;
+}
+
+// Checks whether a host polygon list holds only state chunks (blend/texture/material) and no strips or cache ops.
+bool is_state_only_polygons(const void* polygons) {
+    if (polygons == nullptr)
+        return true;
+    const auto* p = static_cast<const uint16_t*>(polygons);
+    for (uint32_t steps = 0; steps < 64; ++steps) {
+        const uint16_t header = *p++;
+        const uint32_t type = header & 0xFFu;
+        if (type == 0xFFu)
+            return true;
+        if (type == 0u || type == 1u) // NJD_NULLOFF, NJD_CB_BA
+            continue;
+        if (type >= 8u && type < 16u) { // tiny texture chunk
+            ++p;
+            continue;
+        }
+        if (type >= 16u && type < 64u) { // material chunk
+            const int16_t size = static_cast<int16_t>(*p++);
+            if (size < 0 || size > 64)
+                return false;
+            p += static_cast<uint32_t>(size);
+            continue;
+        }
+        return false;
+    }
+    return false;
+}
+
+// When root is a state-only prefix object prepended via .sibling to a bound tree (such as AltModel's alt_model_object
+// around a loaded enemy tree), resolves the sibling's binding so the full skinned tree draws with shared vertex cache.
+const sl_ninja_binding* find_prefix_binding(const void* root, uint32_t kit_walk, const void** prefix_model) {
+    if (root == nullptr || kit_walk == SL_NINJA_COMPILE_MODEL)
+        return nullptr;
+    const auto* obj = static_cast<const sl_ninja_host_object*>(root);
+    if (obj->child != nullptr || obj->sibling == nullptr)
+        return nullptr;
+    const sl_ninja_binding* sub = preburst_models_find(obj->sibling, kit_walk);
+    if (sub == nullptr)
+        return nullptr;
+    if (obj->model != nullptr) {
+        const auto* m = static_cast<const sl_ninja_host_chunk_model*>(obj->model);
+        if (m->vertices != nullptr || !is_state_only_polygons(m->polygons))
+            return nullptr;
+    }
+    *prefix_model = obj->model;
+    return sub;
+}
+
+uint8_t quantize_color(float v) {
+    if (!(v > 0.0f))
+        return 0;
+    const float scaled = v * 255.0f;
+    return scaled >= 255.0f ? 255 : static_cast<uint8_t>(scaled);
+}
+
+void apply_state_only_polygons(const void* polygons, const preburst_chunk_state* state) {
+    if (polygons == nullptr)
+        return;
+    const auto* p = static_cast<const uint16_t*>(polygons);
+    const uint32_t flags = state != nullptr ? (state->render_flags & chunk_flags) : 0u;
+    const bool shadow = state != nullptr && (state->ginja_flags & SL_NINJA_GINJA_SHADOW) != 0;
+    for (uint32_t steps = 0; steps < 64; ++steps) {
+        const uint16_t header = *p++;
+        const uint32_t type = header & 0xFFu;
+        if (type == 0xFFu)
+            return;
+        if (type == 0u)
+            continue;
+        if (type == 1u) {
+            carried.blend = static_cast<uint16_t>(header & 0x3F00u);
+            continue;
+        }
+        if (type >= 8u && type < 16u) {
+            const uint16_t word = *p++;
+            carried.texture = static_cast<int32_t>(word & 0x1FFFu);
+            carried.wrap_s = header & 0x2000u ? 0 : header & 0x8000u ? 2 : 1;
+            carried.wrap_t = header & 0x1000u ? 0 : header & 0x4000u ? 2 : 1;
+            continue;
+        }
+        if (type >= 16u && type < 64u) {
+            const int16_t size = static_cast<int16_t>(*p++);
+            if (size < 0)
+                return;
+            carried.blend = static_cast<uint16_t>(header & 0x3F00u);
+            if (shadow) {
+                carried.material[0] = 0;
+                carried.material[1] = 0;
+                carried.material[2] = 0;
+                carried.material[3] = 0x7F;
+            } else if (((type - 0x10u) & 1u) != 0 && size >= 2) {
+                const uint16_t gb = p[0];
+                const uint16_t ar = p[1];
+                const uint8_t c[4] = {static_cast<uint8_t>(ar), static_cast<uint8_t>(gb >> 8), static_cast<uint8_t>(gb),
+                                      static_cast<uint8_t>(ar >> 8)};
+                for (int i = 0; i < 4; ++i) {
+                    if (flags & SL_NINJA_DRAW_MATERIAL_COLOR)
+                        carried.material[i] = quantize_color(state->material_color[i]);
+                    else if (flags & SL_NINJA_DRAW_MATERIAL_ADD)
+                        carried.material[i] =
+                            quantize_color(static_cast<float>(c[i]) / 256.0f + state->material_color[i]);
+                    else
+                        carried.material[i] = c[i];
+                }
+            }
+            p += static_cast<uint32_t>(size);
+            continue;
+        }
+        return;
+    }
 }
 
 // Opens a draw of the tree at root by the walk; a shape motion's (PREBURST_CHUNK_SHAPE) moves it by shape at frame.
@@ -336,14 +496,18 @@ void open_draw(const void* root, int32_t walk, const float matrix[3][4], const v
     o.weight_count = 0;
     o.shape_on_kit = false;
     o.motion_frame = o.motion_frames = 0.0f;
+    o.prefix_model = nullptr;
     // A shape motion's tree is posed by the motion walk and drawn by the morph its shape motion makes of that walk's
     // binding; one with no morph takes the game's path, which blends its vertices.
     if (walk == PREBURST_CHUNK_SHAPE) {
         o.binding = preburst_models_find(root, SL_NINJA_COMPILE_MOTION);
+        if (o.binding == nullptr)
+            o.binding = find_prefix_binding(root, SL_NINJA_COMPILE_MOTION, &o.prefix_model);
         o.weight_count = preburst_models_shape_motion(o.binding, shape, frame, &o.morph, o.weights);
         if (o.weight_count == 0) {
             o.binding = nullptr;
             o.morph = nullptr;
+            o.prefix_model = nullptr;
             counts.shape_trees++;
             return;
         }
@@ -360,6 +524,8 @@ void open_draw(const void* root, int32_t walk, const float matrix[3][4], const v
                               : walk == PREBURST_CHUNK_MODEL ? SL_NINJA_COMPILE_MODEL
                                                              : 0u;
     o.binding = preburst_models_find(root, kit_walk);
+    if (o.binding == nullptr)
+        o.binding = find_prefix_binding(root, kit_walk, &o.prefix_model);
     if (o.binding == nullptr) // a tree of the game's code, no load's: compiled at its first draw
         o.binding = preburst_models_compile_host(root, kit_walk);
     if (o.binding == nullptr) {
@@ -450,6 +616,12 @@ extern "C" int preburst_chunk_leaf(const void* model, const float matrix[3][4], 
             counts.pose_saves++;
             ++*cache_index;
         }
+    }
+    if (o.prefix_model != nullptr && model == o.prefix_model) {
+        const auto* m = static_cast<const sl_ninja_host_chunk_model*>(model);
+        apply_state_only_polygons(m->polygons, state);
+        o.prefix_model = nullptr;
+        return 1;
     }
     // A model its tree does not hold, or any model of a tree nothing bound, is drawn alone; the draw that opens over
     // this one may move the stack, so o is not used after it.

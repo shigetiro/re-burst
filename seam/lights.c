@@ -341,12 +341,49 @@ void preburst_lights_get_counts(preburst_lights_counts* out) { *out = counts; }
 // (set_strip_lighting_chan_ctrl, GinjaMaterial.cpp's channel setup).
 extern uint32_t gx_chan_ctrl_light_mask;
 
+static struct {
+    sl_frame* frame;
+    uint64_t number;
+    uint64_t changed;
+    uint64_t colors;
+    uint32_t fog_changes;
+    uint32_t light_mask;
+    uint8_t has_view;
+    sl_mat34 view;
+    preburst_draw_lighting out;
+} draw_lighting_cache;
+
 void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out) {
-    out->light_mask = gx_chan_ctrl_light_mask & 0xFFu;
+    sl_frame* frame = preburst_frame_open();
+    const uint64_t number = preburst_frame_count();
+    const uint32_t mask = gx_chan_ctrl_light_mask & 0xFFu;
+    const uint32_t fog_ch = preburst_fog_state()->changes;
+    const uint8_t has_v = view != NULL ? 1u : 0u;
+    if (draw_lighting_cache.frame == frame && draw_lighting_cache.number == number &&
+        draw_lighting_cache.changed == counts.changed && draw_lighting_cache.colors == counts.colors &&
+        draw_lighting_cache.fog_changes == fog_ch && draw_lighting_cache.light_mask == mask &&
+        draw_lighting_cache.has_view == has_v &&
+        (!has_v || memcmp(&draw_lighting_cache.view, view, sizeof(sl_mat34)) == 0)) {
+        store.drawn++;
+        counts.draws++;
+        *out = draw_lighting_cache.out;
+        return;
+    }
+    out->light_mask = mask;
     out->light_count = preburst_lights_record(out->light_mask, view, out->lights);
     preburst_channel_colors(out->ambient, out->material);
     memset(&out->params, 0, sizeof out->params);
     preburst_fog_for_draw(&out->fog, &out->fog_range, &out->params);
+    draw_lighting_cache.frame = frame;
+    draw_lighting_cache.number = number;
+    draw_lighting_cache.changed = counts.changed;
+    draw_lighting_cache.colors = counts.colors;
+    draw_lighting_cache.fog_changes = fog_ch;
+    draw_lighting_cache.light_mask = mask;
+    draw_lighting_cache.has_view = has_v;
+    if (has_v)
+        draw_lighting_cache.view = *view;
+    draw_lighting_cache.out = *out;
 }
 
 void preburst_fog_for_draw(uint8_t* fog, uint8_t* fog_range, sl_combiner_params* params) {

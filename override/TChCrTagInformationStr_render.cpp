@@ -17,9 +17,9 @@ void TChCrTagInformationStr::render() {
         color = ((u32)(255.0f * sq) << 24) | 0xFFFFFF;
         spread = 1.0f - sq;
 #if defined(__DREAMCAST__)
-        const u32 glow_a = (u32)(48.0f * alpha * sin_table_lookup(32768.0f * a));
-        glow_color = (glow_a << 24) | 0xFFFFFF;
-        radius_step = 2.5f * spread;
+        (void)glow_color;
+        (void)radius_step;
+        (void)spread;
 #else
         glow_color = ((u32)(16.0f * alpha * sin_table_lookup(32768.0f * a)) << 24) | 0xFFFFFF;
         radius_step = 1.5f * spread;
@@ -28,17 +28,7 @@ void TChCrTagInformationStr::render() {
         for (line = 0; line < 7; line++) {
             const char *text = get_localized_text_entry(text_group, first_text_entry + line);
             draw_menu_text(pos.x, pos.y, text, color);
-#if defined(__DREAMCAST__)
-            if (spread > 0.0f && glow_a > 0u) {
-                f32 radius = radius_step;
-                s32 angle;
-                for (angle = 0; angle < ANGLE_DEGREES(360); angle += ANGLE_DEGREES(90)) {
-                    f32 dx = radius * sin_table_lookup(angle);
-                    f32 dy = radius * cos_table_lookup(angle);
-                    draw_menu_text(pos.x + dx, pos.y + dy, text, glow_color);
-                }
-            }
-#else
+#if !defined(__DREAMCAST__)
             if (spread > 0.0f) {
                 s32 ring;
                 for (ring = 1; ring < 5; ring++) {

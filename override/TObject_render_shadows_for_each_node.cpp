@@ -12,6 +12,11 @@ void render_child_shadows(void *child) { static_cast<TObject *>(child)->render_s
 } // namespace
 
 void TObject::render_shadows_for_each_node() {
+#if defined(__DREAMCAST__)
+    // PowerVR2 has no EFB framebuffer readback (has_framebuffer_copy == false), so FixedSink discards
+    // SL_VIEW_SHADOW_MAP views; skip the shadow-pass object traversal and draw submission entirely.
+    return;
+#else
     for (TObject *child = this->m_down; child != NULL; child = child->m_next) {
         if (!(child->m_flags & DISALLOW_RENDER_SHADOWS)) {
             preburst_object_begin(child);
@@ -20,4 +25,5 @@ void TObject::render_shadows_for_each_node() {
             child->render_shadows_for_each_node();
         }
     }
+#endif
 }

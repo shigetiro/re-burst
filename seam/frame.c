@@ -89,6 +89,7 @@ void preburst_frame_end(void) {
     // as it begins (seam/distance.cpp): the game draws its scene before its render tick, so a read there was a frame
     // late.
     preburst_distance_frame();
+    preburst_models_frame();
 }
 
 void preburst_frame_goldens(void) { goldens = 1; }

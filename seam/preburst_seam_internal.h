@@ -150,6 +150,8 @@ uint32_t preburst_view_pass(void);
 // The binding of the tree at root under the kit's walk (0, SL_NINJA_COMPILE_MOTION or SL_NINJA_COMPILE_MODEL), or
 // NULL. A search of the table, without the lock. The game's thread.
 const sl_ninja_binding* preburst_models_find(const void* root, uint32_t walk);
+// Advances the per-frame LRU clock for Dreamcast lazy model eviction. Called once per submitted frame.
+void preburst_models_frame(void);
 // A chunk tree or model the game's code defines in its own data, at root in a loaded image's data in the host's memory,
 // which no load binds (the NJS_OBJECT debug_cylinder_object points at, the executable's), compiled once at its first
 // draw under walk (0, SL_NINJA_COMPILE_MOTION or SL_NINJA_COMPILE_MODEL) from the host structures

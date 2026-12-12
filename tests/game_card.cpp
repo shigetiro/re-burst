@@ -6,6 +6,7 @@
 // card's serial in either order as not (override/check_slot_a_card_save.cpp, check_slot_b_card_save.cpp). The
 // cards live in a save store in memory with no user mount, so no card or save of the player's is read or written.
 #include "types.h"
+#include "pso/player/GuildCardSaveData.h"
 #include "pso/system/SubtractiveRng.h"
 #include "pso/system/save/CardSaveFile.h"
 #include "pso/system/save/CharacterFile.h"
@@ -139,6 +140,185 @@ void serials() {
     delete file;
 }
 
+std::vector<uint8_t> make_gci(const char* file_name, const void* payload, size_t payload_size) {
+    const size_t total_data = sizeof(CardSaveHeader) + payload_size;
+    const uint16_t blocks = static_cast<uint16_t>((total_data + SL_CARD_BLOCK_SIZE - 1) / SL_CARD_BLOCK_SIZE);
+    std::vector<uint8_t> gci(SL_CARD_GCI_HEADER_SIZE + size_t{blocks} * SL_CARD_BLOCK_SIZE, 0);
+
+    sl_card_dir_entry entry{};
+    std::memcpy(entry.game_code, "GPOE", 4);
+    std::memcpy(entry.maker_code, "8P", 2);
+    entry.reserved0 = 0xFF;
+    entry.reserved1 = 0xFFFF;
+    std::strncpy(reinterpret_cast<char*>(entry.file_name), file_name, SL_CARD_NAME_MAX_LEN);
+    entry.block_count = blocks;
+    entry.icon_address = SL_CARD_ADDRESS_NONE;
+    entry.comment_address = SL_CARD_ADDRESS_NONE;
+    sl_card_dir_entry_encode(&entry, gci.data());
+
+    auto* hdr = reinterpret_cast<CardSaveHeader*>(gci.data() + SL_CARD_GCI_HEADER_SIZE);
+    std::strncpy(hdr->title, file_name, sizeof hdr->title - 1);
+    hdr->size = static_cast<s32>(payload_size);
+    hdr->crc = 0;
+    hdr->crc = calc_crc32_bitwise(reinterpret_cast<u8*>(hdr), sizeof(CardSaveHeader));
+    std::memcpy(gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader), payload, payload_size);
+    return gci;
+}
+
+size_t count_zero_bytes(const uint8_t* p, size_t n) {
+    size_t zeros = 0;
+    for (size_t i = 0; i < n; ++i)
+        zeros += (p[i] == 0) ? 1u : 0u;
+    return zeros;
+}
+
+void codec_roundtrip(sl_save_store store) {
+    preburst_card_codec_register();
+
+    const char* card_name = "preburst-card-codec";
+    const s32 serial_seed = 0x24681357;
+    sl_card_format_desc fmt{};
+    fmt.size_mbits = 16;
+    sl_memcard_store_new_serial(card_name, 2000, fmt.serial);
+    CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
+
+    SystemSaveData sys{};
+    sys.serial_seed = serial_seed;
+    sys.checksum = 0;
+    sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
+    const std::vector<uint8_t> sys_gci = make_gci("PSO_SYSTEM", &sys, sizeof(SystemSaveData));
+    CHECK(sl_memcard_store_add_gci(store, card_name, sys_gci.data(), sys_gci.size(), SL_MEMCARD_STORE_REPLACE,
+                                   nullptr) == SL_MEMCARD_READY);
+
+    auto* char_enc = checked_file();
+    char_enc->save_count = 3;
+    std::strncpy(char_enc->slots[0].chardata.m_disp_part2.name, "\tEKireek",
+                 sizeof char_enc->slots[0].chardata.m_disp_part2.name - 1);
+    char_enc->slots[0].record.creation_seconds = 4242;
+    char_enc->set_checksum(0);
+    char_enc->set_checksum(
+        static_cast<s32>(calc_crc32_bitwise(reinterpret_cast<u8*>(char_enc), sizeof(CharacterFile))));
+    chr_select_serial_seeds[0] = serial_seed;
+    chr_select_serial_seeds[1] = serial_seed;
+    chr_select_rng_state.set_seed(0x13572468);
+    TAdSinglePlyChrSelectGC::encrypt_save_data(char_enc);
+    const std::vector<uint8_t> orig_char_gci = make_gci("PSO_CHARACTER", char_enc, sizeof(CharacterFile));
+    delete char_enc;
+    CHECK(sl_memcard_store_add_gci(store, card_name, orig_char_gci.data(), orig_char_gci.size(),
+                                   SL_MEMCARD_STORE_REPLACE, nullptr) == SL_MEMCARD_READY);
+
+    auto* guild_enc = new GuildCardSaveData;
+    std::memset(reinterpret_cast<u8*>(guild_enc), 0, sizeof(GuildCardSaveData));
+    guild_enc->timestamp_seconds = 12345;
+    encrypt_guild_card_payload(guild_enc, nullptr);
+    const std::vector<uint8_t> orig_guild_gci = make_gci("PSO_GUILD_CARD", guild_enc, sizeof(GuildCardSaveData));
+    delete guild_enc;
+    CHECK(sl_memcard_store_add_gci(store, card_name, orig_guild_gci.data(), orig_guild_gci.size(),
+                                   SL_MEMCARD_STORE_REPLACE, nullptr) == SL_MEMCARD_READY);
+
+    // Check raw stored sections: encrypted noise was decoded to sparse plaintext inside "PSOP" v2 sections.
+    for (int fno = 1; fno <= 2; ++fno) {
+        char save_name[64];
+        std::snprintf(save_name, sizeof save_name, "%s-f%03d", card_name, fno);
+        sl_save save{};
+        CHECK(sl_save_load(store, save_name, &save, nullptr) == SL_OK);
+        if (save.id != 0) {
+            sl_save_section sec{};
+            const size_t payload_sz = (fno == 1) ? sizeof(CharacterFile) : sizeof(GuildCardSaveData);
+            const bool found = sl_save_find_section(save, "card.gci", &sec) == SL_OK;
+            CHECK(found);
+            CHECK(sec.version == 2);
+            CHECK(sec.size >= SL_CARD_GCI_HEADER_SIZE + 16 + sizeof(CardSaveHeader) + payload_sz);
+            if (found && sec.data && sec.size >= SL_CARD_GCI_HEADER_SIZE + 16 + sizeof(CardSaveHeader) + payload_sz) {
+                const auto* p = static_cast<const uint8_t*>(sec.data) + SL_CARD_GCI_HEADER_SIZE;
+                CHECK(std::memcmp(p, "PSOP", 4) == 0);
+                const size_t zeros = count_zero_bytes(p + 16 + sizeof(CardSaveHeader), payload_sz);
+                CHECK(zeros > (payload_sz * 9u) / 10u);
+            }
+            sl_save_release(save);
+        }
+    }
+
+    struct Collected {
+        std::vector<uint8_t> char_gci;
+        std::vector<uint8_t> guild_gci;
+    } got;
+    auto collect_cb = [](void* user, uint32_t, const sl_card_dir_entry* entry, const void* gci, size_t size) -> int {
+        auto* c = static_cast<Collected*>(user);
+        const auto* bytes = static_cast<const uint8_t*>(gci);
+        if (std::strncmp(reinterpret_cast<const char*>(entry->file_name), "PSO_CHARACTER", 13) == 0)
+            c->char_gci.assign(bytes, bytes + size);
+        else if (std::strncmp(reinterpret_cast<const char*>(entry->file_name), "PSO_GUILD_CARD", 14) == 0)
+            c->guild_gci.assign(bytes, bytes + size);
+        return 0;
+    };
+    CHECK(sl_memcard_store_files(store, card_name, collect_cb, &got) == SL_MEMCARD_READY);
+    CHECK(got.char_gci == orig_char_gci);
+    CHECK(got.guild_gci == orig_guild_gci);
+
+    if (got.char_gci.size() >= SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + sizeof(CharacterFile)) {
+        auto* dec_char = new CharacterFile;
+        std::memcpy(dec_char, got.char_gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader),
+                    sizeof(CharacterFile));
+        chr_select_serial_seeds[0] = serial_seed;
+        chr_select_serial_seeds[1] = serial_seed;
+        TAdSinglePlyChrSelectGC::decrypt_char_data(dec_char);
+        CHECK(TAdSinglePlyChrSelectGC::init_and_register(dec_char) == 1);
+        CHECK(dec_char->save_count == 3);
+        CHECK(std::strcmp(dec_char->slots[0].chardata.m_disp_part2.name, "\tEKireek") == 0);
+        delete dec_char;
+    }
+    if (got.guild_gci.size() >= SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + sizeof(GuildCardSaveData)) {
+        auto* dec_guild = new GuildCardSaveData;
+        std::memcpy(dec_guild, got.guild_gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader),
+                    sizeof(GuildCardSaveData));
+        chr_select_serial_seeds[0] = serial_seed;
+        chr_select_serial_seeds[1] = serial_seed;
+        decrypt_guild_card_payload(dec_guild);
+        const u32 stored_crc = dec_guild->checksum;
+        dec_guild->checksum = 0;
+        CHECK(calc_crc32_bitwise(reinterpret_cast<u8*>(dec_guild), sizeof(GuildCardSaveData)) == stored_crc);
+        CHECK(dec_guild->timestamp_seconds == 12345);
+        delete dec_guild;
+    }
+
+    // Reboot simulation: clear seed cache via unregister/register, reload existing files, then re-save PSO_CHARACTER
+    // without rewriting PSO_SYSTEM and confirm it still encodes cleanly and round-trips byte-for-byte.
+    preburst_card_codec_unregister();
+    preburst_card_codec_register();
+    Collected reloaded;
+    CHECK(sl_memcard_store_files(store, card_name, collect_cb, &reloaded) == SL_MEMCARD_READY);
+    CHECK(reloaded.char_gci == orig_char_gci);
+
+    auto* char_enc2 = checked_file();
+    char_enc2->save_count = 4;
+    char_enc2->set_checksum(0);
+    char_enc2->set_checksum(
+        static_cast<s32>(calc_crc32_bitwise(reinterpret_cast<u8*>(char_enc2), sizeof(CharacterFile))));
+    chr_select_serial_seeds[0] = serial_seed;
+    chr_select_serial_seeds[1] = serial_seed;
+    TAdSinglePlyChrSelectGC::encrypt_save_data(char_enc2);
+    const std::vector<uint8_t> char_gci2 = make_gci("PSO_CHARACTER", char_enc2, sizeof(CharacterFile));
+    delete char_enc2;
+    CHECK(sl_memcard_store_add_gci(store, card_name, char_gci2.data(), char_gci2.size(), SL_MEMCARD_STORE_REPLACE,
+                                   nullptr) == SL_MEMCARD_READY);
+    {
+        sl_save save{};
+        CHECK(sl_save_load(store, "preburst-card-codec-f001", &save, nullptr) == SL_OK);
+        if (save.id != 0) {
+            sl_save_section sec{};
+            CHECK(sl_save_find_section(save, "card.gci", &sec) == SL_OK);
+            CHECK(sec.version == 2);
+            sl_save_release(save);
+        }
+    }
+    Collected after_resave;
+    CHECK(sl_memcard_store_files(store, card_name, collect_cb, &after_resave) == SL_MEMCARD_READY);
+    CHECK(after_resave.char_gci == char_gci2);
+
+    preburst_card_codec_unregister();
+}
+
 } // namespace
 
 int preburst_check_card_serial() {
@@ -183,8 +363,10 @@ int preburst_check_card_serial() {
         CHECK(mount(0, "preburst-card-serial-a"));
         clock_ns.store(5000000000u);
         CHECK(mount(1, "preburst-card-serial-b"));
-        if (failures == 0)
+        if (failures == 0) {
             serials();
+            codec_roundtrip(store);
+        }
     }
     sl_dolphin_sdk_shutdown();
     sl_memcard_shutdown();
@@ -201,31 +383,6 @@ int preburst_check_card_serial() {
 
 #if defined(SONAR_WITH_UI)
 namespace {
-
-std::vector<uint8_t> make_gci(const char* file_name, const void* payload, size_t payload_size) {
-    const size_t total_data = sizeof(CardSaveHeader) + payload_size;
-    const uint16_t blocks = static_cast<uint16_t>((total_data + SL_CARD_BLOCK_SIZE - 1) / SL_CARD_BLOCK_SIZE);
-    std::vector<uint8_t> gci(SL_CARD_GCI_HEADER_SIZE + size_t{blocks} * SL_CARD_BLOCK_SIZE, 0);
-
-    sl_card_dir_entry entry{};
-    std::memcpy(entry.game_code, "GPOE", 4);
-    std::memcpy(entry.maker_code, "8P", 2);
-    entry.reserved0 = 0xFF;
-    entry.reserved1 = 0xFFFF;
-    std::strncpy(reinterpret_cast<char*>(entry.file_name), file_name, SL_CARD_NAME_MAX_LEN);
-    entry.block_count = blocks;
-    entry.icon_address = SL_CARD_ADDRESS_NONE;
-    entry.comment_address = SL_CARD_ADDRESS_NONE;
-    sl_card_dir_entry_encode(&entry, gci.data());
-
-    auto* hdr = reinterpret_cast<CardSaveHeader*>(gci.data() + SL_CARD_GCI_HEADER_SIZE);
-    std::strncpy(hdr->title, file_name, sizeof hdr->title - 1);
-    hdr->size = static_cast<s32>(payload_size);
-    hdr->crc = 0;
-    hdr->crc = calc_crc32_bitwise(reinterpret_cast<u8*>(hdr), sizeof(CardSaveHeader));
-    std::memcpy(gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader), payload, payload_size);
-    return gci;
-}
 
 void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed, const CharacterFile& plain_chars) {
     sl_card_format_desc fmt{};

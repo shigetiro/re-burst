@@ -15,7 +15,8 @@ s32 alloc_buffer_from_heap(GinjaTextureHeader *header) {
     // GPU-only GXCopyTex keys on sonarlib and are never CPU-written; allocating a 32-byte token saves 664-1264 KiB of
     // Main RAM across menus, town, and stages.
     const int is_render_target =
-        (header->width == 640u && header->height == 480u && (header->format == 4u || header->format == 6u)) ||
+        (header->width == 640u && header->height == 480u &&
+         (header->format == 4u || header->format == 5u || header->format == 6u)) ||
         (header->width == 256u && header->height == 256u && header->format == 2u);
     const u32 alloc_bytes = ((preburst_texture_is_direct_upload() && !is_ci) || is_render_target) ? 32u : header->size;
     void *pixels = OSAllocFromHeap(sys_heap_handle, alloc_bytes);

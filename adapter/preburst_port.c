@@ -338,7 +338,11 @@ static const char* state_hashes;    // --state-hashes
 static FILE* state_hashes_file;     // and its file
 static const char* state_trace;     // --state-trace
 static FILE* state_trace_file;      // and its file
+#if defined(__DREAMCAST__)
+static char state_trace_held[64];
+#else
 static char state_trace_held[8192]; // the latest boundary's line, written once the game's tick moves on
+#endif
 static int32_t state_trace_tick;    // and its tick
 static int state_trace_holding;     // a line is held
 static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
@@ -1434,14 +1438,23 @@ static int start_cards(void) {
     sl_result result;
     if (!headless && replay_path == NULL) {
         result = sl_save_store_open(NULL, &card_store);
-        if (result == SL_OK)
+        if (result == SL_OK) {
+#if defined(__DREAMCAST__)
+            preburst_card_codec_register();
+#endif
             return 0;
+        }
         fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
                 sl_result_string(result));
     }
     desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
     result = sl_save_store_open(&desc, &card_store);
-    return result == SL_OK ? 0 : failed("sl_save_store_open", result);
+    if (result != SL_OK)
+        return failed("sl_save_store_open", result);
+#if defined(__DREAMCAST__)
+    preburst_card_codec_register();
+#endif
+    return 0;
 }
 
 // --replay's start, on the main thread after the mount, sl_input_init and start_cards and before os starts: reads the
@@ -1813,24 +1826,24 @@ int main(int argc, char** argv) {
         desc.render_scale = (uint32_t)render_scale; // 0: 1x
 #if defined(__DREAMCAST__)
         // Stock 16 MB Dreamcast (8 MB PowerVR2 VRAM via KOS PvrDriver, 2 MB AICA SPU RAM): 2-slot direct-present
-        // Renderer sized for Pioneer 2 / Forest / Principal's Office (~145-350 draws) plus 160 KiB frame mesh room
-        // for Character Maker menus without wasting scarce Main RAM.
-        desc.max_frame_mesh_bytes = 160u << 10;
-        desc.max_meshes = 384;
-        desc.max_models = 384;
+        // Renderer right-sized from profiled Pioneer 2 / Forest / Caves / Mines / Dragon / Character Creation peaks
+        // (max ~150-350 draws, ~350 xforms, <64 KiB frame meshes) to maximize Main RAM headroom for stages.
+        desc.max_frame_mesh_bytes = 64u << 10;
+        desc.max_meshes = 640;
+        desc.max_models = 640;
         desc.max_materials = 256;
         desc.max_textures = 768;
         desc.max_frame_meshes = 96;
-        desc.max_views = 16;
-        desc.max_draws = 512;
-        desc.max_xforms = 512;
+        desc.max_views = 18;
+        desc.max_draws = 640;
+        desc.max_xforms = 768;
         desc.max_xform_refs = 2048;
-        desc.max_texture_refs = 512;
+        desc.max_texture_refs = 1024;
         desc.max_lights = 16;
-        desc.max_light_refs = 256;
+        desc.max_light_refs = 640;
         desc.max_snaps = 8;
         desc.max_copies = 4;
-        desc.max_morph_weights = 256;
+        desc.max_morph_weights = 512;
 #else
         desc.max_frame_mesh_bytes = 4u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
@@ -2036,15 +2049,17 @@ int main(int argc, char** argv) {
             const struct mallinfo mi = mallinfo();
             const size_t free_top = mem_top > cur_brk ? (size_t)(mem_top - cur_brk) : 0u;
             // Stock 16 MB Dreamcast spec (16 MB Main RAM, 8 MB PowerVR2 VRAM, 2 MB AICA Sound RAM):
-            //   - 64 KiB descriptor arena activates Dolphin SDK's unified console heap so 100% of remaining stock
-            //     Main RAM is shared seamlessly across PSO, PvrDriver, FixedSink, models, and VMU saves.
+            //   - 3.0 MiB dedicated coalescing large-block arena (OSAllocFromHeap >= 64 KiB) keeps permanent large
+            //     allocations (~1.74 MiB) plus heavy stage loads (711 KiB Forest 1, 964 KiB Mines 1, Caves, Ruins,
+            //     Seabed, bosses) coalescing cleanly across area transitions without small objects or C++ allocations
+            //     fragmenting them, while leaving ~5.4 MiB of C heap for smaller allocations, sonarlib, and spillover.
             //   - Dreamcast only has 2 MiB of physical AICA Sound RAM (unlike GameCube's 16 MiB ARAM): kits/newsyx
             //     claims ~1.4-1.5 MiB of AICA Sound RAM for hot SFX + streams overflow from VFS, while Dolphin SDK
             //     maps GameCube's 16 MiB virtual AR* address space via VFS windows + lazy 16 KiB pages (0 KiB upfront).
-            const size_t main_budget = 64u * 1024u;
+            const size_t main_budget = 2816u * 1024u;
             const size_t aram_budget = 16u * 1024u * 1024u;
             fprintf(stderr,
-                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> unified heap "
+                    "preburst_port: dreamcast ram top=0x%lx brk=0x%lx free_top=%u KiB mallfree=%u KiB -> hybrid heap "
                     "(arena=%u KiB) tiered_aram=%u KiB\n",
                     (unsigned long)mem_top, (unsigned long)cur_brk, (unsigned)(free_top >> 10),
                     (unsigned)((size_t)mi.fordblks >> 10), (unsigned)(main_budget >> 10),

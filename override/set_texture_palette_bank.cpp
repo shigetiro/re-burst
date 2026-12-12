@@ -20,6 +20,7 @@ void set_texture_palette_bank(GinjaTextureState *texture, s32 bank) {
                                                       (hdr->flags & 0x80000000) != 0, bank)) {
                     void *old_pixels = hdr->pixels;
                     hdr->pixels = (u32 *)token;
+                    preburst_draw_texels_changed(old_pixels, hdr->size);
                     OSFreeToHeap(sys_heap_handle, old_pixels);
                 } else {
                     OSFreeToHeap(sys_heap_handle, token);

@@ -98,10 +98,13 @@ typedef struct dynamic_target {
 enum { made_slots = 256, copy_slots = 4, dynamic_slots = 16, resident_slots = 1024 };
 typedef struct resident_target {
     const void* token;
+    uint32_t size;
     sl_texture texture;
     uint8_t state; // 0: empty, 1: live, 2: tombstone
 } resident_target;
 static resident_target residents[resident_slots];
+static uint32_t resident_live;
+static uint32_t resident_tombstones;
 static int32_t direct_upload_depth;
 #else
 enum { made_slots = 1024, copy_slots = 8, dynamic_slots = 8 };
@@ -257,20 +260,77 @@ static resident_target* resident_find(const void* token) {
     return NULL;
 }
 
-static void resident_release(const void* token) {
-    resident_target* r = resident_find(token);
-    if (r == NULL)
+static void resident_compact(void) {
+    if (resident_tombstones == 0)
         return;
-    if (r->texture.id != 0)
-        sl_texture_release(r->texture);
-    r->token = NULL;
-    r->texture = (sl_texture){0};
-    r->state = 2;
+    resident_target* kept_entries = (resident_target*)malloc(sizeof(residents));
+    if (kept_entries == NULL)
+        return;
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < resident_slots; i++) {
+        if (residents[i].state == 1)
+            kept_entries[n++] = residents[i];
+    }
+    memset(residents, 0, sizeof residents);
+    resident_live = n;
+    resident_tombstones = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t start = slot_of((uintptr_t)kept_entries[i].token, resident_slots);
+        for (uint32_t step = 0; step < resident_slots; step++) {
+            resident_target* dst = &residents[(start + step) & (resident_slots - 1)];
+            if (dst->state == 0) {
+                *dst = kept_entries[i];
+                break;
+            }
+        }
+    }
+    free(kept_entries);
 }
 
-static void resident_store(const void* token, sl_texture texture) {
+static void resident_release_range(uintptr_t begin, uintptr_t end) {
+    if (resident_live == 0)
+        return;
+    if (end <= begin) {
+        resident_target* r = resident_find((const void*)begin);
+        if (r != NULL) {
+            if (r->texture.id != 0)
+                sl_texture_release(r->texture);
+            r->token = NULL;
+            r->size = 0;
+            r->texture = (sl_texture){0};
+            r->state = 2;
+            resident_live--;
+            resident_tombstones++;
+        }
+    } else {
+        for (uint32_t i = 0; i < resident_slots; i++) {
+            resident_target* r = &residents[i];
+            if (r->state != 1)
+                continue;
+            const uintptr_t at = (uintptr_t)r->token;
+            const uintptr_t r_end = at + (r->size != 0 ? (uintptr_t)r->size : 1u);
+            if (at < end && r_end > begin) {
+                if (r->texture.id != 0)
+                    sl_texture_release(r->texture);
+                r->token = NULL;
+                r->size = 0;
+                r->texture = (sl_texture){0};
+                r->state = 2;
+                resident_live--;
+                resident_tombstones++;
+            }
+        }
+    }
+    if (resident_tombstones >= 128u || resident_live + resident_tombstones >= (resident_slots * 3u) / 4u)
+        resident_compact();
+}
+
+static void resident_store(const void* token, sl_texture texture, uint32_t size) {
     if (token == NULL)
         return;
+    if (resident_tombstones >= 128u || resident_live + resident_tombstones >= (resident_slots * 3u) / 4u)
+        resident_compact();
+    const uint32_t span = size != 0 ? size : 1u;
     const uint32_t start = slot_of((uintptr_t)token, resident_slots);
     resident_target* first_free = NULL;
     for (uint32_t step = 0; step < resident_slots; step++) {
@@ -279,6 +339,7 @@ static void resident_store(const void* token, sl_texture texture) {
             if (r->texture.id != 0)
                 sl_texture_release(r->texture);
             r->texture = texture;
+            r->size = span;
             return;
         }
         if (r->state != 1 && first_free == NULL)
@@ -287,9 +348,13 @@ static void resident_store(const void* token, sl_texture texture) {
             break;
     }
     if (first_free != NULL) {
+        if (first_free->state == 2 && resident_tombstones > 0)
+            resident_tombstones--;
         first_free->token = token;
+        first_free->size = span;
         first_free->texture = texture;
         first_free->state = 1;
+        resident_live++;
     } else if (texture.id != 0) {
         sl_texture_release(texture);
     }
@@ -321,10 +386,10 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     if (token == NULL || src_texels == NULL || width == 0 || height == 0 || format < 0 || format > 0xFF ||
         is_ci((uint32_t)format))
         return;
-    // With full PowerVR2 VRAM dedicated to PvrDriver textures, keep textures up to 512x256 (131,072 texels) at full
-    // native resolution; only step down mipmapped textures larger than 512x256 (e.g. 512x512 -> 256x256).
+    // Match PvrDriver's 65,536-texel cap (256x256): step down mipmapped textures larger than 65,536 texels
+    // (e.g. 512x256 -> 256x128, 512x512 -> 256x256) before decoding so we never waste RAM/CPU on oversized levels.
     const uint8_t* ptr = (const uint8_t*)src_texels;
-    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 131072u) {
+    while (mipmap && width > 8 && height > 8 && (uint64_t)width * height > 65536u) {
         const size_t skip = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
         if (skip == 0)
             break;
@@ -335,6 +400,7 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
     if (src_size == 0)
         return;
+    const uint32_t token_span = (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
     sl_gx_target target = sl_gx_native_target((sl_gx_texture_format)format);
     if (target > SL_GX_TARGET_RGB565)
         target = SL_GX_TARGET_RGBA8;
@@ -398,11 +464,11 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
                     desc.debug_name = "preburst gvm";
                     const sl_texture tex = sl_texture_create(&desc);
                     if (tex.id != 0)
-                        resident_store(token, tex);
+                        resident_store(token, tex, token_span);
                 }
             }
             free(band_buf);
-            if (dynamic_decoded_cap > 131072u) {
+            if (dynamic_decoded_cap > 32768u) {
                 free(dynamic_decoded);
                 dynamic_decoded = NULL;
                 dynamic_decoded_cap = 0;
@@ -428,8 +494,8 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     desc.debug_name = "preburst gvm";
     const sl_texture tex = sl_texture_create(&desc);
     if (tex.id != 0)
-        resident_store(token, tex);
-    if (dynamic_decoded_cap > 131072u) {
+        resident_store(token, tex, token_span);
+    if (dynamic_decoded_cap > 32768u) {
         free(dynamic_decoded);
         dynamic_decoded = NULL;
         dynamic_decoded_cap = 0;
@@ -465,6 +531,7 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
     const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
     if (src_size == 0)
         return 0;
+    const uint32_t token_span = (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
     const sl_gx_texture level = {.format = (sl_gx_texture_format)format,
                                  .width = width,
                                  .height = height,
@@ -522,13 +589,13 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
                 desc.debug_name = "preburst ci";
                 const sl_texture tex = sl_texture_create(&desc);
                 if (tex.id != 0) {
-                    resident_store(token, tex);
+                    resident_store(token, tex, token_span);
                     stored = 1;
                 }
             }
         }
         free(band_buf);
-        if (dynamic_decoded_cap > 131072u) {
+        if (dynamic_decoded_cap > 32768u) {
             free(dynamic_decoded);
             dynamic_decoded = NULL;
             dynamic_decoded_cap = 0;
@@ -549,7 +616,7 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
         desc.debug_name = "preburst ci";
         const sl_texture tex = sl_texture_create(&desc);
         if (tex.id != 0) {
-            resident_store(token, tex);
+            resident_store(token, tex, token_span);
             stored = 1;
         }
     }
@@ -707,7 +774,7 @@ static void flush_dynamics(void) {
                     SL_WARN("preburst.texture", "flush_dynamics: OOM allocating %u KiB for %ux%u dynamic texture",
                             (unsigned)(full_bytes >> 10), (unsigned)d->width, (unsigned)d->height);
                 }
-                if (dynamic_decoded_cap > 131072u) {
+                if (dynamic_decoded_cap > 16384u) {
                     free(dynamic_decoded);
                     dynamic_decoded = NULL;
                     dynamic_decoded_cap = 0;
@@ -729,7 +796,7 @@ static void flush_dynamics(void) {
             d->generation = palette_generation;
         }
 #if defined(__DREAMCAST__)
-        if (dynamic_decoded_cap > 131072u) {
+        if (dynamic_decoded_cap > 16384u) {
             free(dynamic_decoded);
             dynamic_decoded = NULL;
             dynamic_decoded_cap = 0;
@@ -978,7 +1045,7 @@ void preburst_texture_loaded(const void* texels, uint32_t width, uint32_t height
 void preburst_draw_texels_changed(const void* texels, uint32_t size) {
     const uintptr_t begin = (uintptr_t)texels, end = begin + size;
 #if defined(__DREAMCAST__)
-    resident_release(texels);
+    resident_release_range(begin, end);
 #endif
     sl_gx_texture_cache_texels_changed(cache, texels, size);
     for (uint32_t i = 0; i < kept_slots; i++)
