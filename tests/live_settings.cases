@@ -45,7 +45,7 @@ bloom sonar.video.bloom=strong back sonar.video.bloom=off
 ambient_occlusion sonar.video.ambient_occlusion=true back sonar.video.ambient_occlusion=false
 pixel_lighting sonar.video.pixel_lighting=true back sonar.video.pixel_lighting=false
 made_normals sonar.video.made_normals=true back sonar.video.made_normals=false
-added_lights sonar.video.added_lights=true back sonar.video.added_lights=false
+improved_effects sonar.video.improved_effects=true back sonar.video.improved_effects=false
 shadows_low sonar.video.shadows=low back sonar.video.shadows=off
 shadows_high sonar.video.shadows=high back sonar.video.shadows=off
 shadows_rays sonar.video.shadows=rays back sonar.video.shadows=off

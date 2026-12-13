@@ -24,8 +24,10 @@ compile_commands.json
 __pycache__/
 *.pyc
 /.claude/
+/.gemini/
 
-# The package ./preburst import writes from the player's disc, and its cache
-/preburst.pkg
+# Packages written from the player's disc, import caches, and local texture packs
+/*.pkg
 /import-cache/
 /import-cache-dc/
+/textures/

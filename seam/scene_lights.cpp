@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The lights of the scene the game keeps as data and draws no glow for (preburst_seam_internal.h), for core's added
-// lights (sonar.video.added_lights; sonarlib's sonar/render/frame.h, sl_frame_scene_light). The glows the game draws, a
-// Foie's fire, a shot's, an aura's or a blast's sprites and strips, light the scene from their draws in core. An
-// actor's light object (TActorLight) draws nothing: for its span it turns its actor's light to its color, which the
-// game makes for a technique's charge in the element's color (create_technique_charge_light, the one light a
+// The lights of the scene the game keeps as data and draws no glow for (preburst_seam_internal.h), for core's improved
+// effects lighting (sonar.video.improved_effects; sonarlib's sonar/render/frame.h, sl_frame_scene_light). The glows the
+// game draws, a Foie's fire, a shot's, an aura's or a blast's sprites and strips, light the scene from their draws in
+// core. An actor's light object (TActorLight) draws nothing: for its span it turns its actor's light to its color,
+// which the game makes for a technique's charge in the element's color (create_technique_charge_light, the one light a
 // technique's record gives), a status's, an armor's and a weapon's glow, and a hit's flash. Each live one, a child of
 // the techniques' and effects' layer tl_07 where the game makes them all, becomes a light of the scene that moves, at
 // its actor's center (get_center), in its color, with the reach sonarlib gives a light of its kind (a radius of 0, by
@@ -13,7 +13,7 @@
 // walks mark as that object's (seam/objects.cpp): it is given in that object's owner, a light of the owner alone
 // (SL_SCENE_LIGHT_OWNER_ONLY), and not the floor or the others around. Its place is a transform of its own in that
 // owner, which pairs with the one of the last tick, so that core moves it between the ticks with its actor at any frame
-// rate. With the added lights off nothing of the game's is read. The game's thread.
+// rate. With improved effects off nothing of the game's is read. The game's thread.
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
@@ -30,8 +30,8 @@ namespace {
 // The key of an actor's light's transform in its actor's owner (preburst_object_draw_id), apart from its draws'.
 constexpr uint64_t actor_light_key = 0x616374726C74ull; // "actrlt"
 
-// sonar.video.added_lights, found at the first frame.
-sl_setting added_lights;
+// sonar.video.improved_effects, found at the first frame.
+sl_setting improved_effects;
 
 // How strong an actor's light is after the run_task that made its age `age`: 1 through the first half of its
 // duration, as run_task's first half holds the color, then falling to 0 at its end, as its second half's scalars go.
@@ -47,9 +47,9 @@ float strength(const TActorLight& light) {
 } // namespace
 
 extern "C" void preburst_scene_lights_give(sl_frame* frame, sl_view view) {
-    if (added_lights.id == 0)
-        added_lights = sl_settings_find("sonar.video.added_lights");
-    if (frame == NULL || tl_07 == NULL || !sl_settings_get_bool(added_lights))
+    if (improved_effects.id == 0)
+        improved_effects = sl_settings_find("sonar.video.improved_effects");
+    if (frame == NULL || tl_07 == NULL || !sl_settings_get_bool(improved_effects))
         return;
     for (TObject* object = tl_07->m_down; object != NULL; object = object->m_next) {
         const TActorLight* light = dynamic_cast<const TActorLight*>(object);
