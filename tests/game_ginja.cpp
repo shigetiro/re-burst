@@ -942,6 +942,70 @@ int preburst_check_ginja_ids_stable() {
         draw_ginja_object(b.root());
         end_frame();
         CHECK(frame_ids() == std::vector<uint64_t>(first.begin(), first.begin() + 2));
+
+        // Shared template model drawn under one container object with per-part owners (as TScene draws map sections):
+        // culling or reordering one part must never pair another part's transform on interpolated subframes (alpha 0.5).
+        int container = 0, sec_a = 0, sec_b = 0;
+        const auto draw_at = [&](const void* sec, uint64_t part, bool use_part, float x, float z) {
+            if (use_part)
+                preburst_object_begin_part(sec, part);
+            else
+                preburst_object_begin(sec);
+            push_matrix();
+            const f32 pos[3] = {x, 0.0f, z};
+            post_translate_matrix(pos);
+            draw_ginja_object(a.root());
+            pop_matrix();
+            preburst_object_end();
+        };
+        preburst_object_begin(&container);
+        draw_at(&sec_a, 0, true, 45.0f, -1225.0f);
+        draw_at(&sec_b, 0, true, 565.0f, -825.0f);
+        draw_at(&sec_a, 1, true, 200.0f, -400.0f);
+        draw_at(&sec_a, 0, false, 300.0f, -600.0f);
+        preburst_object_end();
+        end_frame();
+        const std::vector<uint64_t> part_ids = frame_ids();
+        CHECK(part_ids.size() == 4);
+        if (part_ids.size() == 4) {
+            for (size_t i = 0; i < 4; ++i)
+                for (size_t j = i + 1; j < 4; ++j)
+                    CHECK(part_ids[i] != part_ids[j]);
+        }
+
+        // Frame 2: sec_a culled, only sec_b drawn. At alpha = 0.5, sec_b must stay at (565, 0, -825), not blend from sec_a.
+        preburst_object_begin(&container);
+        draw_at(&sec_b, 0, true, 565.0f, -825.0f);
+        preburst_object_end();
+        preburst_frame_end();
+        sl_resolved_frame r{};
+        CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+        CHECK(frame_ids().size() == 1 && part_ids.size() == 4 && frame_ids()[0] == part_ids[1]);
+        CHECK(r.xform_count >= 1);
+        if (r.xform_count >= 1) {
+            CHECK(r.snaps[0] == SL_SNAP_NONE);
+            CHECK(fabs(r.xforms[0].m[0][3] - 565.0f) < 1e-2f);
+            CHECK(fabs(r.xforms[0].m[2][3] - (-825.0f)) < 1e-2f);
+        }
+
+        // Frame 3: sec_b drawn before sec_a (reordered). Neither may blend from the other at alpha = 0.5.
+        preburst_object_begin(&container);
+        draw_at(&sec_b, 0, true, 565.0f, -825.0f);
+        draw_at(&sec_a, 0, true, 45.0f, -1225.0f);
+        preburst_object_end();
+        preburst_frame_end();
+        r = {};
+        CHECK(sl_render_present_resolved(0.5f, &r) == SL_OK);
+        const std::vector<uint64_t> reordered = frame_ids();
+        CHECK(reordered.size() == 2 && part_ids.size() == 4 && reordered[0] == part_ids[1] &&
+              reordered[1] == part_ids[0]);
+        CHECK(r.xform_count >= 4);
+        if (r.xform_count >= 4) {
+            CHECK(fabs(r.xforms[0].m[0][3] - 565.0f) < 1e-2f);
+            CHECK(fabs(r.xforms[0].m[2][3] - (-825.0f)) < 1e-2f);
+            CHECK(fabs(r.xforms[2].m[0][3] - 45.0f) < 1e-2f);
+            CHECK(fabs(r.xforms[2].m[2][3] - (-1225.0f)) < 1e-2f);
+        }
     }
     return finish("ginja_ids_stable", {&a, &b, &c});
 }

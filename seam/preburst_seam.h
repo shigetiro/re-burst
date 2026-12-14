@@ -503,6 +503,10 @@ void preburst_texture_check(int32_t on);
 // Opens the draws of `object`, over any open: the draws until its end are its own, in this frame and the next if a
 // copy ends the frame before it ends.
 void preburst_object_begin(const void* object);
+// Opens the draws of a sub-part `part` of `object` (e.g. an indexed static or animated entry of a map section, or a
+// queued indirect effect keyed by its stable world placement), in a namespace disjoint from plain objects so repeated
+// draws of shared models under one container object never collide when sibling parts are culled or reordered.
+void preburst_object_begin_part(const void* object, uint64_t part);
 // Ends the draws of the object last opened.
 void preburst_object_end(void);
 // `object` ends: an object later made at its place is another.

@@ -919,6 +919,19 @@
       "unit": "psov3/pso/system/THeap"
     },
     {
+      "address": ".text:0x8033EB4C",
+      "begin": 5325,
+      "blob": "b1f1b84bff555071e19fad16ca78e1469b4f9f42",
+      "end": 6145,
+      "file": "override/TIndirectEffectDrawTask_render.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/effect/TIndirectEffectDrawTask.cpp",
+      "symbol": "render__23TIndirectEffectDrawTaskFv",
+      "text_sha256": "0e349be7114699a3ce5f7ae4a3e1e782200502d9568af0a35bb2f709323d7edc",
+      "unit": "psov3/pso/effect/TIndirectEffectDrawTask"
+    },
+    {
       "address": ".text:0x8033EE10",
       "begin": 7555,
       "blob": "b1f1b84bff555071e19fad16ca78e1469b4f9f42",
@@ -2024,6 +2037,32 @@
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
     },
     {
+      "address": ".text:0x801FA1E0",
+      "begin": 27982,
+      "blob": "c872c1d943bc44125fc993fd8348f3de9fdfd191",
+      "end": 29371,
+      "file": "override/TRaderMapCore_draw_enemy_gate_markers.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "draw_enemy_gate_markers__13TRaderMapCoreFv",
+      "text_sha256": "9265e00d72721ad8d961d251d3ce1951e0b2a8d2e6fe96848c1042710d477542",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x801FA350",
+      "begin": 26647,
+      "blob": "c872c1d943bc44125fc993fd8348f3de9fdfd191",
+      "end": 27980,
+      "file": "override/TRaderMapCore_draw_player_markers.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "draw_player_markers__13TRaderMapCoreFv",
+      "text_sha256": "99824deee27082b28acf57063494c31b0e507d4f198a9a3cdee5e68e3dc09353",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
       "address": ".text:0x801FAC78",
       "begin": 17397,
       "blob": "c872c1d943bc44125fc993fd8348f3de9fdfd191",
@@ -2034,6 +2073,19 @@
       "source": "src/pso/ui/hud/TRaderMapCore.cpp",
       "symbol": "render__13TRaderMapCoreFv",
       "text_sha256": "3ccd365836a062adf741348a09d81987a8422e87229cca6da10e70e2f5fd3744",
+      "unit": "psov3/pso/ui/hud/TRaderMapCore"
+    },
+    {
+      "address": ".text:0x801FAAEC",
+      "begin": 19099,
+      "blob": "c872c1d943bc44125fc993fd8348f3de9fdfd191",
+      "end": 20687,
+      "file": "override/TRaderMapCore_render_region_records.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/ui/hud/TRaderMapCore.cpp",
+      "symbol": "render_region_records__13TRaderMapCoreFl",
+      "text_sha256": "2c26562788e59b8751b02ffc4af76b146a3c19fafb180cf73e0af8a9c53ca6fa",
       "unit": "psov3/pso/ui/hud/TRaderMapCore"
     },
     {
@@ -2099,6 +2151,32 @@
       "source": "src/pso/system/scene/TScene.cpp",
       "symbol": "render__6TSceneFv",
       "text_sha256": "a9ae8058dc1a440463301fe0e6347fcff2b69fd37c43ce4b91134c1ed80e4ed0",
+      "unit": "psov3/pso/system/scene/TScene"
+    },
+    {
+      "address": ".text:0x80205078",
+      "begin": 46300,
+      "blob": "7c2edd524d51a3d62cdb427a275230174176a698",
+      "end": 49179,
+      "file": "override/TScene_render_animated_map_section.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/scene/TScene.cpp",
+      "symbol": "render_animated_map_section__6TSceneFP20SceneMaterialSectionl",
+      "text_sha256": "560e40681bb8c1bf4db78f6e605d64d4293707ac807feeb65d43d9c3e9c3e94f",
+      "unit": "psov3/pso/system/scene/TScene"
+    },
+    {
+      "address": ".text:0x8020533C",
+      "begin": 41659,
+      "blob": "7c2edd524d51a3d62cdb427a275230174176a698",
+      "end": 46299,
+      "file": "override/TScene_render_static_map_section.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/system/scene/TScene.cpp",
+      "symbol": "render_static_map_section__6TSceneFP20SceneMaterialSectionl",
+      "text_sha256": "a627849ac9619318006f5009b8825e2f936b566830e4ee5d4a9ff4a3f7371bee",
       "unit": "psov3/pso/system/scene/TScene"
     },
     {

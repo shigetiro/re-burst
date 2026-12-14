@@ -13,6 +13,7 @@
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
+#include <sonar/hash.h>
 #include <sonar/kit/dolphin_os/dolphin_os.h>
 #include <sonar/render.h>
 
@@ -38,14 +39,23 @@ uint32_t begun;
 
 uint64_t open_place(uint32_t index) { return index < kept ? open_places[index] : 0; }
 
-} // namespace
-
-extern "C" void preburst_object_begin(const void* object) {
+void push_owner(uint64_t id) {
     if (open_count < kept)
-        open_places[open_count] = place_of(object);
+        open_places[open_count] = id;
     ++open_count;
     if (sl_frame* frame = preburst_frame_open())
         preburst_object_frame_begin(frame);
+}
+
+} // namespace
+
+extern "C" void preburst_object_begin(const void* object) { push_owner(place_of(object)); }
+
+extern "C" void preburst_object_begin_part(const void* object, uint64_t part) {
+    const uint64_t key[2] = {place_of(object), part};
+    // Bit 62 set and bit 63 clear keeps part owners disjoint from console heap offsets (00) and program data (10).
+    const uint64_t id = (sl_hash_xxh3(key, sizeof key, 0x50415254ull) & ~(3ull << 62)) | (1ull << 62);
+    push_owner(id);
 }
 
 extern "C" void preburst_object_end(void) {

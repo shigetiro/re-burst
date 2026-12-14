@@ -116,6 +116,7 @@ extern "C" void preburst_chat_render(void) {}
 // The objects' seam (seam/objects.cpp), which TObject's walks and destructor tell of each object's draws and end
 // (override/TObject_render_nodes.cpp, override/TObject__TObject.cpp): the network draws nothing, so no id is made.
 extern "C" void preburst_object_begin(const void*) {}
+extern "C" void preburst_object_begin_part(const void*, uint64_t) {}
 extern "C" void preburst_object_end(void) {}
 extern "C" void preburst_object_gone(const void*) {}
 
