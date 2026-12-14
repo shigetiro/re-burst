@@ -62,7 +62,7 @@ s32 CARDSetDiskID(s32 chan, const DVDDiskID* diskID);
 void C_MTXLightFrustum(GC_Mtx m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 scaleS, f32 scaleT, f32 transS, f32 transT);
 s32 EXIGetType(s32 chan, u32 dev, u32* type);
 void OSInit(void);
-void OSReport(char* msg, ...);
+void OSReport(const char* msg, ...);
 void __OSReschedule(void);
 u32 VIGetTvFormat(void);
 }

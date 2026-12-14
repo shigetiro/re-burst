@@ -21,7 +21,7 @@
 #include "types.h"
 #include "pso/effect/TEffIndirectCtrl.h"
 #include "pso/enemy/BattleParameters.h"
-#include "pso/item/TRelDataFile.h"
+#include "pso/item/TLoadInfo.h"
 #include "pso/item/armor/TItemProShield.h"
 #include "pso/item/mag/TItemMagSub.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
@@ -141,7 +141,7 @@ void check_chat_sensor(const std::vector<uint8_t>& file) {
         fail("the host's file does not decode into its header's " + std::to_string(header) + " bytes " + why);
         return;
     }
-    TRelDataFile rel;
+    TLoadInfo rel;
     rel.data = block.get();
     rel.size = static_cast<s32>(decoded);
     const void* const root = apply_rel_relocations(&rel);
@@ -216,7 +216,7 @@ void check_symbol_chat(const std::vector<uint8_t>& file) {
         same(entry.flags, le32(record), "flags", i);
         same(entry.payload.appearance, le32(record + 0x1C), "appearance", i);
         for (size_t k = 0; k < 4; ++k)
-            same(entry.payload.facial_parts[k], le16(record + 0x20 + 2 * k), "a facial part", i);
+            same(entry.payload.object_parts[k], le16(record + 0x20 + 2 * k), "a facial part", i);
         ++totals.fields;
         if (std::memcmp(entry.name, record + 4, sizeof entry.name) != 0 ||
             std::memcmp(entry.payload.parts, record + 0x28, sizeof entry.payload.parts) != 0)

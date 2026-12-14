@@ -5,24 +5,24 @@
 #include "preburst_seam.h"
 
 void draw_polygon_2d(NJS_POINT2COL *poly, s32 count, u32 flags, f32 depth) {
-    ColorLineList tmp;
-    ColorLineVertex v[2];
-    u32 c[2];
+    NJS_POINT2COL tmp;
+    NJS_POINT2 v[2];
+    NJS_COLOR c[2];
     u32 tex;
     NJS_POINT2 *pts;
     s32 i;
     NJS_COLOR *cols;
     preburst_screen_vertex *out;
     if (!(flags & 2)) {
-        tmp.verts = v;
-        tmp.colors = c;
+        tmp.p = v;
+        tmp.col = c;
         tmp.tex = poly->tex;
-        tmp.count = 2;
-        draw_color_lines(reinterpret_cast<ColorLineList *>(poly), count, flags | 0x10, depth);
-        copy_vec2((&v[0]), &poly->p[0]);
-        copy_vec2((&v[1]), &poly->p[poly->num - 1]);
-        copy_u32(&c[0], &poly->col[0].color);
-        copy_u32(&c[1], &poly->col[poly->num - 1].color);
+        tmp.num = 2;
+        draw_color_lines(poly, count, flags | 0x10, depth);
+        copy_vec2(&v[0], &poly->p[0]);
+        copy_vec2(&v[1], &poly->p[poly->num - 1]);
+        copy_u32(&c[0].color, &poly->col[0].color);
+        copy_u32(&c[1].color, &poly->col[poly->num - 1].color);
         draw_color_lines(&tmp, 2, flags, depth);
         return;
     }

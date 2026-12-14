@@ -2,6 +2,14 @@
 // The palette's four colors stored in the console's byte order, as GX reads a palette (init_and_load_tlut's seam takes
 // TMEM's order), where the game's stores of each as a value leave the host's. Everything else is the game's.
 #include <sonar/endian.h>
+#if defined(__DREAMCAST__) && !defined(PREBURST_DC_MENU_FONT_DECLARED)
+#define PREBURST_DC_MENU_FONT_DECLARED 1
+#include <dolphin/dvd.h>
+#include <string.h>
+static DVDFileInfo dc_menu_font_fi;
+static s32 dc_menu_font_open = 0;
+enum { DC_MENU_FONT_CACHE_BYTES = 16384 };
+#endif
 
 void load_menu_font(void) {
     u32 m;
@@ -34,9 +42,9 @@ void load_menu_font(void) {
     load_texture_list(menu_font_texture_list);
     for (m = 0; m < 2; m++) {
         menu_font_glyph_pixel_buffers[m] = menu_font_texture_list[0].textures[m].texture->surface->header.pixels;
-        clear_words(menu_font_glyph_pixel_buffers[m], 0x2000);
+        clear_words(menu_font_glyph_pixel_buffers[m], MENU_FONT_PAGE_SIZE / sizeof(u32));
     }
-    menu_font_palette = new s16[128];
+    menu_font_palette = new s16[MENU_FONT_PALETTE_ENTRIES];
     clear_words((u32 *)menu_font_palette, 64);
     sl_store_be16(&menu_font_palette[0], 0xFFF);
     sl_store_be16(&menu_font_palette[1], 0x3FFF);

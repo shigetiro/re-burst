@@ -10,16 +10,20 @@
 // game's.
 #include <sonar/endian.h>
 
-s32 check_slot_b_card_save(void) {
+card_save_check check_slot_b_card_save(void) {
     u64 serial_number;
     CharacterFile *p = secondary_card_character_save_buffer;
-    if (p == 0) return 0;
-    if (TAdSinglePlyChrSelectGC::init_and_register(p) == 0) return 1;
+    if (p == 0)
+        return CARD_SAVE_CHECK_NO_DATA;
+    if (TAdSinglePlyChrSelectGC::init_and_register(p) == 0)
+        return CARD_SAVE_CHECK_CORRUPT;
     TAdPlayerLoadGC::reset_load_state(1, &serial_number);
     if (sl_load_be64(secondary_card_system_save_payload->serial_number) != serial_number) {
-        if (sl_load_le64(secondary_card_system_save_payload->serial_number) != serial_number) return 1;
+        if (sl_load_le64(secondary_card_system_save_payload->serial_number) != serial_number)
+            return CARD_SAVE_CHECK_CORRUPT;
         sl_store_be64(secondary_card_system_save_payload->serial_number, serial_number);
     }
-    if (secondary_card_character_save_buffer->has_valid_slot()) return 5;
-    return 7;
+    if (has_valid_slot(secondary_card_character_save_buffer))
+        return CARD_SAVE_CHECK_BAD_MAGIC;
+    return CARD_SAVE_CHECK_OK;
 }

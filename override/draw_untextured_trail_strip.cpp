@@ -8,10 +8,9 @@
 
 void draw_untextured_trail_strip(TrailStripVertex *vertices, int count) {
     s32 n;
-    TrailStripVertex *v;
+    TrailStripVertex *v = vertices;
     u32 c;
     preburst_screen_vertex *out;
-    v = vertices;
     n = (s32)count;
     out = preburst_strip_begin(PREBURST_STRIP_TRAIL, vertices, GX_TRIANGLESTRIP, n > 0 ? (u32)n : 0, 0);
     for (; out != NULL && n != 0; n--) {

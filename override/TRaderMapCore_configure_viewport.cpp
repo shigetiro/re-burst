@@ -4,7 +4,7 @@
 // Nothing retires it: it is the draws' seam.
 #include "preburst_seam.h"
 
-void TRaderMapCore::configure_viewport(const RadarViewportParameters* view) {
+void TRaderMapCore::configure_viewport(const RadarViewportParameters *view) {
     f32 offset_x;
     f32 offset_y;
     preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);

@@ -9,23 +9,23 @@
 void TAdBackGC::render() {
     int32_t kind_was;
     if (render_direct == 0) {
-        if (defer_render() == 0) {
-            set_depth_buffer_settings_2();
-            goto draw;
+        if (defer_render() != 0) {
+            return;
         }
-    } else if (TMainTask::get_render_pass() != 1) {
-draw:
-        kind_was = preburst_draw_kind(PREBURST_KIND_BACKDROP_HELD);
-        draw_backdrop();
-        set_color_blending_mode(0, 8);
-        set_color_blending_mode(1, 10);
-        preburst_draw_kind(PREBURST_KIND_BACKDROP_FEATHERED);
-        draw_title_background_layer(&chr_select_ad_pic_2_texture_descriptor, 0, -1, m_depth);
-        preburst_draw_kind(kind_was);
-        set_color_blending_mode(0, 8);
-        set_color_blending_mode(1, 6);
-        if (render_direct == 0) {
-            restore_saved_depth_alpha_state();
-        }
+        set_depth_buffer_settings_2();
+    } else if (TMainTask::get_render_pass() == 1) {
+        return;
+    }
+    kind_was = preburst_draw_kind(PREBURST_KIND_BACKDROP_HELD);
+    draw_backdrop();
+    set_color_blending_mode(0, 8);
+    set_color_blending_mode(1, 10);
+    preburst_draw_kind(PREBURST_KIND_BACKDROP_FEATHERED);
+    draw_title_background_layer(&chr_select_ad_pic_2_texture_descriptor, 0, -1, m_depth);
+    preburst_draw_kind(kind_was);
+    set_color_blending_mode(0, 8);
+    set_color_blending_mode(1, 6);
+    if (render_direct == 0) {
+        restore_saved_depth_alpha_state();
     }
 }

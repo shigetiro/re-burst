@@ -31,20 +31,19 @@ void TObjEneMe3Shinowa::render_demo() {
                 saved_texaddr[i] = textures[i + 3].texture;
             }
             for (i = 0; i < 3; i++) {
-                textures[i + 3].texaddr = textures[i].texaddr;
+                textures[i + 3].texture = textures[i].texture;
             }
         }
         push_matrix();
         post_translate_matrix(&position.x);
         rotate_matrix_y(0, rotation.y);
-        scale_matrix(0, 1.0f, 1.0f,
-                     1.0f);
+        scale_matrix(0, 1.0f, 1.0f, 1.0f);
         for (i = 0; i < 3; i++) {
             if (TObjEneMe3ShinowaMirage::material_color_pointers[i] != NULL) {
                 preburst_models_store32(TObjEneMe3ShinowaMirage::material_color_pointers[i], 0xB000FFB0);
             }
         }
-        if (mode == 0) {
+        if (mode == MODE_RESET) {
             s32 action = (s32)parameters[2];
             NJS_MOTION *motion;
             f32 at_frame;

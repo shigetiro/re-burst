@@ -21,7 +21,7 @@ void TSceneDirectionalLight::render() {
     submit_scene_light_direction();
     set_scene_light_diffuse();
     update_stub();
-    preburst_light_spot(gx_light_objects, 180.0f, 1);
-    preburst_light_distance(gx_light_objects, 100000000.0f, 0.9f, 0);
+    preburst_light_spot(gx_light_objects, 180.0f, GX_SP_FLAT);
+    preburst_light_distance(gx_light_objects, 100000000.0f, 0.9f, GX_DA_OFF);
     load_gx_light_slot(0);
 }

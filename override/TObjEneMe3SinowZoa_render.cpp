@@ -5,7 +5,7 @@
 // else is the game's. Nothing retires it: it is the seam of a write into a model.
 #include "preburst_seam.h"
 void TObjEneMe3SinowZoa::render() {
-    s32 mode;
+    s32 detail;
     s32 draw;
     s32 i;
 
@@ -15,15 +15,15 @@ void TObjEneMe3SinowZoa::render() {
     }
     is_alternate_variant();
     if (this->behavior_flags & 2) {
-        mode = 0;
+        detail = 0;
     } else if (is_online()) {
-        mode = this->classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
+        detail = this->classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
     } else if (this->update_object_view_visibility(400.0f, 15.0f) != 0) {
-        mode = 1;
+        detail = 1;
     } else {
-        mode = 0;
+        detail = 0;
     }
-    if (mode != 0) {
+    if (detail != 0) {
         if (this->render_model_if_visible() != 0) {
             return;
         }
@@ -34,7 +34,7 @@ void TObjEneMe3SinowZoa::render() {
         copy_argb(&saved_model_draw_color, &model_material_color);
         if (!(this->floor_flags & 0x4000)) {
             this->update_player_state_default();
-            TObjEneDD::enable_model_depth_write();
+            enable_model_depth_write();
         }
         toggle_particle_effect();
         set_texture_list(this->texlist);
@@ -64,7 +64,7 @@ void TObjEneMe3SinowZoa::render() {
             translate_matrix(0, 0.0f, this->body_offset_y, 0.0f);
             rotate_matrix_y(0, this->rotation.y);
             me3_sinow_zoa_render_node_index = 0;
-            if (mode == 1) {
+            if (detail == 1) {
                 this->draw();
             } else {
                 this->draw_motion_model();

@@ -5,7 +5,7 @@
 #include "preburst_seam.h"
 
 void *relocate_data_block_pointers(void *data, u32 size) {
-    TRelDataFile c;
+    TLoadInfo c;
     u16 *idx;
     uaddr p;
     RelFileTrailer *h;

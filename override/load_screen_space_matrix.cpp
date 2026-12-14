@@ -14,6 +14,6 @@ void load_screen_space_matrix(void) {
     m[0][0] = -z * s;
     m[0][2] = s * ((0.5f * (f32)active_gx_render_mode->fbWidth) * z);
     m[1][1] = z;
-    m[1][2] = (0.5f * (f32)(-active_gx_render_mode->efbHeight)) * z;
+    m[1][2] = (0.5f * (f32)-active_gx_render_mode->efbHeight) * z;
     preburst_draw_position_matrix(m);
 }

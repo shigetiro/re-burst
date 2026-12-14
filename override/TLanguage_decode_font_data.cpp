@@ -21,6 +21,7 @@ void TLanguage::decode_font_data(const char *filename, GvplPalette *palette, s32
         }
         entry += 1;
     }
-    DCStoreRange(palette->data, 0x40000);
+    // The entries sit in the temporary buffer (TLanguage::load_fonts), which is stored whole.
+    DCStoreRange(palette->data, TMP_BUF_SIZE);
     init_and_load_tlut(inverted_tlut_name, palette->format, palette->entry_count, palette->data);
 }

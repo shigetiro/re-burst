@@ -257,7 +257,7 @@ end
 struct NjsTexName size 0xC type "NJS_TEXNAME"
     ptr  filename           0x00 -> string                         # psoLoadTexture.cpp:91
     u32  attr               0x04        # GinjaTextureEntryCopy.cpp:11
-    u32  texaddr            0x08        # set by the load; TObjEneRe2Flower_Render.cpp:51-53
+    u32  global_index       0x08        # set by the load; TObjEneRe2Flower_Render.cpp:51-53
 end
 
 # An NJTL's root (pso/system/NinjaTypes.h).
@@ -568,7 +568,7 @@ end
 struct SceneTexName size 0xC type "NJS_TEXNAME" align 32
     ptr  filename           0x00 -> string                         # never read by the bind
     u32  attr               0x04        # PrsTextureLoad.cpp:94
-    u32  texaddr            0x08        # PrsTextureLoad.cpp:93
+    u32  global_index       0x08        # PrsTextureLoad.cpp:93
 end
 
 struct SceneTexList size 8 type "NJS_TEXLIST"
@@ -1153,7 +1153,7 @@ end
 # (TScene.cpp:571-585,1049-1055): the root points to TextureWaveEntry records (pso/system/scene/TScene.h), up to one
 # whose texture_index is negative, which precedes the root. Each points to a GVR, kept as its bytes, and to its
 # displacement map, the width times the height bytes of x and then of y (distort_image, psoLoadTexture.cpp:215-255).
-struct TextureWaveEntry size 0xC type "TextureWaveEntry"
+struct TextureWaveEntry size 0xC type "PvrWaveEntry"
     s16  texture_index      0x00        # TScene.cpp:1052,1054
     u8   pad_02[2]          0x02 bytes  # never read
     ptr  image              0x04 -> u8 [extent]                   # TTextureWave.cpp:33

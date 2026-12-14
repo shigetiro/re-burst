@@ -7,10 +7,8 @@
 #include "ginja/RenderSbssGlobals.h"
 
 void draw_ginja_motion(NJS_OBJECT *model, NJS_MOTION *motion, f32 frame) {
-    ModelDrawContext *g;
     bind_motion_context(motion, frame);
-    g = model_draw_context;
-    g->draw = draw_ginja_model_lists;
+    model_draw_context->draw = draw_ginja_model_lists;
     prepare_ginja_model();
     preburst_ginja_open(model, PREBURST_CHUNK_MOTION, *current_matrix);
     preburst_draw_motion(frame, motion->nbFrame);

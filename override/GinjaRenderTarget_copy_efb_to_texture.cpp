@@ -12,7 +12,7 @@
 
 inline void GinjaRenderTarget::copy_efb_to_texture() {
     preburst_draw_depth(GX_FALSE, GX_ALWAYS, GX_TRUE);
-    preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+    preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
     preburst_view_capture(texture_list.textures->texture->surface->header.pixels, 0, 0, 640, 480, GX_TF_RGB565,
                           GX_TRUE);
 }

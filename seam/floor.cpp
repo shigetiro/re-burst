@@ -32,6 +32,7 @@
 #include "pso/map/FloorArea.h"
 #include "pso/map/FloorMapSelection.h"
 #include "pso/map/FloorPopulation.h"
+#include "pso/map/FloorTransition.h"
 #include "pso/map/MapSetData.h"
 #include "pso/map/TSetEvtDestroy.h"
 #include "pso/network/client_id.h"
@@ -39,7 +40,7 @@
 #include "pso/npc/NpcPartnerControl.h"
 #include "pso/object/base/CollisionActorLookup.h"
 #include "pso/object/base/HitEligibility.h"
-#include "pso/object/base/TObjCharaHelpers.h"
+#include "pso/object/base/TObjAction.h"
 #include "pso/object/warp/TObjAreaWarp.h"
 #include "pso/player/LocalClientId.h"
 #include "pso/player/PlayerCommands.h"
@@ -220,7 +221,7 @@ void rooms_step() {
     if (rooms.state != PREBURST_ROOMS_WAITING && rooms.state != PREBURST_ROOMS_RUNNING)
         return;
     TObjPlayer* player = get_player_by_client_id(local_client_id);
-    if (get_current_floor() != start_floor || get_key_state() != 0 || player == NULL) {
+    if (get_current_floor() != start_floor || is_area_change_pending() != 0 || player == NULL) {
         rooms.state = PREBURST_ROOMS_LEFT; // the game took the player off the floor
         return;
     }
@@ -328,7 +329,7 @@ void group_rows(const Group& group, s32* left, s32* living) {
 // An enemy the game's own searches take for one (find_nearest_hittable_enemy, TObjChara.cpp): it takes hits, has an
 // enemy's id, and is neither leaving (0x800) nor kept out of them (0x02000000, which a boss's controller sets for good,
 // Dark Falz's and Olga Flow's, and an enemy while it is hidden, Pan Arms' halves).
-bool is_target(TObjCollidable* actor) {
+bool is_target(TObjColli* actor) {
     const u16 id = actor->get_entity_id();
     return obj_is_hit_receivable(actor) && id >= 0x1000 && id < 0x4000 && (actor->actorFlags & 0x02000800) == 0;
 }
@@ -337,12 +338,12 @@ bool is_target(TObjCollidable* actor) {
 // among the world's enemies, those of the group's live rows and those of no row, which the game makes itself (a boss's
 // forms, an enemy's young). A boss's controller stands away from its fight, Dark Falz's at its casket and Olga Flow's
 // in the first form's arena.
-TObjCollidable* nearest_enemy(const Group& group, const Vec& from, f32* distance) {
+TObjColli* nearest_enemy(const Group& group, const Vec& from, f32* distance) {
     const EnemySetRecord* enemies = get_active_floor_enemy_rows(start_floor);
     const s32 count = enemies != NULL ? get_object_type(start_floor) : 0;
-    TObjCollidable* nearest = NULL;
+    TObjColli* nearest = NULL;
     for (s32 e = registered_player_count; e < registered_player_count + registered_enemy_count; e++) {
-        TObjCollidable* actor = entity_table[e];
+        TObjColli* actor = entity_table[e];
         if (actor == NULL || !is_target(actor))
             continue;
         bool ours = true; // of no row, or of a live row of the group (a row not living keeps its gone object's address)
@@ -376,7 +377,7 @@ void reach_enemy(const Group& group, TObjPlayer* player) {
     reach_checked = updates;
     reach_from = player->position;
     f32 distance = 0.0f;
-    TObjCollidable* enemy = nearest_enemy(group, player->position, &distance);
+    TObjColli* enemy = nearest_enemy(group, player->position, &distance);
     if (!stayed || enemy == NULL || distance <= reach_far * reach_far)
         return;
     const Vec at = enemy->position;
@@ -460,7 +461,7 @@ void exit_step(TObjPlayer* player) {
 
 // Once the player is at the warp: the floor's change is the way off, and the floor it lands on its end.
 void leave_step(TObjPlayer* player) {
-    if (get_key_state() != 0 || player == NULL)
+    if (is_area_change_pending() != 0 || player == NULL)
         return; // the floor's change is on its way
     if (get_current_floor() != start_floor) {
         if (landed_at < 0) {
@@ -493,7 +494,7 @@ void fights_step() {
         leave_step(player);
         return;
     }
-    if (get_current_floor() != start_floor || get_key_state() != 0 || player == NULL) {
+    if (get_current_floor() != start_floor || is_area_change_pending() != 0 || player == NULL) {
         fights.state = PREBURST_ROOMS_LEFT;
         return;
     }
@@ -637,7 +638,7 @@ extern "C" void preburst_floor_poll(void) {
         return;
     }
     if (asked_tick >= 0) {
-        if (arrived_tick < 0 && get_current_floor() == start_floor && get_key_state() == 0)
+        if (arrived_tick < 0 && get_current_floor() == start_floor && is_area_change_pending() == 0)
             arrived_tick = updates;
         else if (arrived_tick >= 0) {
             rooms_step();
@@ -647,7 +648,7 @@ extern "C" void preburst_floor_poll(void) {
     }
     // Pioneer 2 of the episode the menus chose (select_episode: 0 is Episode I, 1 Episode II), loaded, with the local
     // player made and no floor change already asked for.
-    if (selected_episode != start_episode - 1 || get_current_floor() != 0 || get_key_state() != 0)
+    if (selected_episode != start_episode - 1 || get_current_floor() != 0 || is_area_change_pending() != 0)
         return;
     if (start_floor == 0) { // Pioneer 2 itself: the menus' own load, nothing to ask
         asked_tick = updates;
@@ -658,7 +659,7 @@ extern "C" void preburst_floor_poll(void) {
     if (player == NULL)
         return;
     floor_transition_state.set_next_floor(start_floor, get_floor_map_terrain(start_floor));
-    mark_area_change_pending();
+    request_area_change();
     send_inter_level_warp_all(floor_transition_state.get_next_floor());
     send_6x21_inter_level_warp(player, floor_transition_state.get_next_floor());
     asked_tick = updates;

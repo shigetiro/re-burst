@@ -8,7 +8,7 @@
 
 void init_game_systems(void) {
     VideoSystemConfig cfg;
-    uaddr lo;
+    void *lo;
     u8 *hi;
     u32 size;
     u8 *start;
@@ -19,7 +19,7 @@ void init_game_systems(void) {
     VIInit();
     PADInit();
     reset_projection_state();
-    lo = (uaddr)OSGetArenaLo();
+    lo = OSGetArenaLo();
     hi = (u8 *)OSGetArenaHi();
     cfg.render_mode = NULL;
     cfg.render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF);
@@ -37,13 +37,13 @@ void init_game_systems(void) {
         cfg.draw_framebuffer = dc_xfb_b;
         cfg.fifo_buffer = dc_fifo;
         cfg.fifo_size = sizeof(dc_fifo);
-        cfg.heap = (u8 *)OSInitAlloc((void *)((lo + 0x1Fu) & ~0x1Fu), hi, 2);
+        cfg.heap = (u8 *)OSInitAlloc((void *)OSRoundUp32B(lo), hi, 2);
         cfg.heap_size = 0x100u;
         start = cfg.heap + cfg.heap_size;
     }
 #else
     size = calc_framebuffer_size_bytes(NULL);
-    cfg.display_framebuffer = (u8 *)((lo + 0x1F) & ~0x1F);
+    cfg.display_framebuffer = (u8 *)OSRoundUp32B(lo);
     cfg.fifo_size = 0x40000;
     cfg.draw_framebuffer = cfg.display_framebuffer + size;
     cfg.fifo_buffer = cfg.draw_framebuffer + size;
@@ -63,17 +63,17 @@ void init_game_systems(void) {
     // ChunkModelDraw's vertex cache uses 64 B/vertex; 2,048 vertices (128 KiB) comfortably covers PSO's chunk models
     // while reclaiming 384 KiB of Dreamcast's constrained sys_heap_handle.
     resource_decompress_buffer = (u8 *)xmalloc(0x20000);
-    motion_blend_buffer = (void *)xmalloc(0x6000);
-    anim_model_matrix_array = (Mtx34 *)xmalloc(0x14A0);
+    motion_blend_buffer = xmalloc(MOTION_BLEND_BUFFER_SIZE);
+    anim_model_matrix_array = (Mtx34 *)xmalloc(110 * sizeof(Mtx34));
     init_chunk_draw((ChunkCachedVertex *)resource_decompress_buffer, 0x800);
 #else
-    resource_decompress_buffer = (u8 *)xmalloc(0x80000);
-    motion_blend_buffer = (void *)xmalloc(0x6000);
-    anim_model_matrix_array = (Mtx34 *)xmalloc(0x14A0);
+    resource_decompress_buffer = (u8 *)xmalloc(RESOURCE_DECOMPRESS_BUFFER_SIZE);
+    motion_blend_buffer = xmalloc(MOTION_BLEND_BUFFER_SIZE);
+    anim_model_matrix_array = (Mtx34 *)xmalloc(110 * sizeof(Mtx34));
     init_chunk_draw((ChunkCachedVertex *)resource_decompress_buffer, 0x2000);
 #endif
     set_frame_update_callback(poll_input_devices_frame);
-    player_matrix_stack_buffer = xmalloc(1536);
+    player_matrix_stack_buffer = xmalloc(32 * sizeof(Mtx34));
     init_matrix_stack(player_matrix_stack_buffer, 32);
     set_matrix_identity(0);
     init_pad_slots_and_read(0, 0, 0);
@@ -81,7 +81,7 @@ void init_game_systems(void) {
     init_pad_rumble();
     init_pad_state();
     set_shape_vertex_buffer((u32 *)motion_blend_buffer);
-    keyboard_input_buffer = (DebugTextRecord *)xmalloc(256 * sizeof(DebugTextRecord));
+    keyboard_input_buffer = (DebugTextRecord *)xmalloc(128 * sizeof(DebugTextRecord) + 2048);
     init_debug_text_buffer(keyboard_input_buffer, 128, 2048);
     set_debug_text_color(-1);
     set_debug_text_scale(12);

@@ -3,7 +3,7 @@
 // (seam/screen.c).
 #include "preburst_seam.h"
 
-void draw_screen_textured_strip(ScreenTexturedVertex *vertices, s32 count, s32 blended) {
+void draw_screen_textured_strip(NJS_TEXTURE_VTX *vertices, s32 count, s32 blended) {
     f32 inv_w;
     u32 color;
     preburst_screen_vertex *v;
@@ -19,7 +19,7 @@ void draw_screen_textured_strip(ScreenTexturedVertex *vertices, s32 count, s32 b
         inv_w = -1.0f / vertices->w;
         color = vertices->color;
         preburst_screen_put(v, vertices->x * inv_w, vertices->y * inv_w, inv_w,
-                            ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24), vertices->s, vertices->t);
+                            ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24), vertices->u, vertices->v);
         vertices++;
     }
     preburst_screen_end();

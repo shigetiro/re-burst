@@ -3,8 +3,10 @@
 // directly from the imported package, and still probes movie.rel so package leave diagnostics remain unchanged.
 #include "preburst_seam.h"
 
-TMovie::TMovie(TObject *parent, const char *filename, void (*finish_callback)(TMovie *), s32 movie_mode, s32 is_normal_ending, s32) : TObject(parent) {
-    m_name = TMovie::class_name;
+TMovie::TMovie(TObject *parent, const char *filename, void (*finish_callback)(TMovie *), s32 movie_mode,
+               s32 is_normal_ending, s32)
+    : TObject(parent) {
+    m_name = class_name;
     this->finish_callback = finish_callback;
     module = NULL;
     this->movie_mode = movie_mode;
@@ -19,6 +21,6 @@ TMovie::TMovie(TObject *parent, const char *filename, void (*finish_callback)(TM
     if (preburst_movie_is_auto_end()) {
         preburst_movie_probe_file(filename);
     } else {
-        player = new MovieState(filename, this->movie_mode, (u8)!this->movie_mode, is_normal_ending);
+        player = new MovieState(filename, this->movie_mode, (u8) !this->movie_mode, is_normal_ending);
     }
 }

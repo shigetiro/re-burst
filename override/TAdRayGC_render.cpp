@@ -10,15 +10,15 @@ void TAdRayGC::render() {
         set_color_blending_mode(0, 8);
         set_color_blending_mode(1, 10);
         switch (state) {
-        case 0:
-            draw_ray_quads(frames, -1, 0);
+        case STATE_LEFT:
+            draw_ray_quads(frames, -1, SIDE_LEFT);
             break;
-        case 1:
-            draw_ray_quads(frames, -1, 0);
-            draw_ray_quads(frames - 13, -1, 1);
+        case STATE_BOTH:
+            draw_ray_quads(frames, -1, SIDE_LEFT);
+            draw_ray_quads(frames - 13, -1, SIDE_RIGHT);
             break;
-        case 2:
-            draw_ray_quads(frames - 13, -1, 1);
+        case STATE_RIGHT:
+            draw_ray_quads(frames - 13, -1, SIDE_RIGHT);
             break;
         }
         preburst_draw_kind(kind_was);

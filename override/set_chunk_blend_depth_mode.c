@@ -34,11 +34,11 @@ void set_chunk_blend_depth_mode(s32 header, s32 textured) {
         material_opaque = 1U;
         alpha_surface = current_render_context->textures->textures[chunk_texture_record_index].texture->surface;
         id = model_render_flags;
-        if (((u32) (id & 0x10) != 0) && (1.0f != model_material_color.a)) {
-            material_opaque = 0U;
+        if (((u32) (id & 0x10) != 0) && (model_material_color.a != 1.0f)) {
+            material_opaque = 0;
         }
-        if (((u32) (id & 0x20) != 0) && (0.0f != model_material_color.a)) {
-            material_opaque = 0U;
+        if (((u32) (id & 0x20) != 0) && (model_material_color.a != 0.0f)) {
+            material_opaque = 0;
         }
         if (alpha_surface->header.format == 0xEU) {
             if ((u32) (id & 0x400000) != 0) {
@@ -52,12 +52,12 @@ void set_chunk_blend_depth_mode(s32 header, s32 textured) {
         if ((u32) (id & 1) != 0) {
             alpha_reasons |= model_alpha_reason;
         }
-        if ((material_opaque != 0U) && (alpha_reasons != 0) && (src_factor == GX_BL_SRCALPHA) && (dst_factor == GX_BL_INVSRCALPHA)) {
+        if ((material_opaque != 0) && (alpha_reasons != 0) && (src_factor == GX_BL_SRCALPHA) && (dst_factor == GX_BL_INVSRCALPHA)) {
             if (chunk_render_flags != 0) {
                 chunk_render_flags |= 0x200;
             }
             preburst_draw_blend(blend_mode, src_factor, dst_factor, GX_LO_CLEAR);
-            if ((u32) (model_render_flags & 0x200000) != 0) {
+            if ((model_render_flags & 0x200000) != 0) {
                 preburst_draw_early_depth(GX_FALSE);
                 preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_TRUE);
                 set_chunk_alpha_compare_ref(0);
@@ -78,7 +78,7 @@ void set_chunk_blend_depth_mode(s32 header, s32 textured) {
             } else {
                 preburst_draw_blend(blend_mode, src_factor, dst_factor, GX_LO_CLEAR);
                 preburst_draw_early_depth(GX_FALSE);
-                if (material_opaque != 0U) {
+                if (material_opaque != 0) {
                     preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_FALSE);
                 } else {
                     preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_TRUE);
@@ -102,7 +102,7 @@ void set_chunk_blend_depth_mode(s32 header, s32 textured) {
             preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_TRUE);
         }
     }
-    if ((u32) (model_render_flags & 0x400) != 0) {
+    if ((model_render_flags & 0x400) != 0) {
         preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_FALSE);
     }
 }

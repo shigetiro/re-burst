@@ -6,6 +6,6 @@
 #include "avetcp/NetworkReceiveCallback.h"
 #include "avetcp/NetworkTransport.h"
 #include "avetcp/PppApi.h"
-#include "pso/network/TTcpSocketTypes.h"
+#include "pso/network/TTcpSocket.h"
 #include "avetcp/UdpRuntime.h"
 #include <sonar/kit/avetcp/layout_check.h>

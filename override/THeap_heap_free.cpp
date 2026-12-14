@@ -60,9 +60,7 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
     pad_0C = pad_0C >= hdr->tracked ? (pad_0C - hdr->tracked) : 0;
     xfree((u8 *)ptr - hdr->hdr_bytes);
 #else
-    #define heap_ptr &ptr_u8[-sizeof(heap_node)]
-    #define ptr_heap ((heap_node *)heap_ptr)
-    const u8 *ptr_u8 = (u8 *)ptr;
+    const u8 *data = (u8 *)ptr;
     if (ptr == NULL) {
         return;
     } else {
@@ -70,45 +68,45 @@ PREBURST_POOL_HEADERS void THeap::heap_free(void *ptr) {
         heap_node *prev_node = heap_nodes;
         heap_node *node;
 
-        for (; node = prev_node->next, node != NULL && node < ptr_heap; prev_node = node);
+        for (; node = prev_node->next, node != NULL && node < HEAP_NODE_OF(data); prev_node = node)
+            ;
 
 #ifdef PREBURST_POOL_MARKS
         int live_block = 1;
-        if ((node != NULL && (u8 *)&node->next == heap_ptr) ||
-            ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) > heap_ptr ||
-            !preburst_pool_is_poisoned(heap_ptr)) {
+        if ((node != NULL && (u8 *)&node->next == (u8 *)HEAP_NODE_OF(data)) ||
+            ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) > (u8 *)HEAP_NODE_OF(data) ||
+            !preburst_pool_is_poisoned(HEAP_NODE_OF(data))) {
             live_block = 0;
             preburst_pool_bad_free(this, ptr);
         }
 #endif
 
         if (node != NULL &&
-            ((u8 *)&ptr_heap->next + ptr_heap->remaining_size * PREBURST_POOL_SCALE) == (u8 *)&node->next) {
-            ptr_heap->next = node->next;
-            ptr_heap->remaining_size += node->remaining_size;
+            ((u8 *)&HEAP_NODE_OF(data)->next + HEAP_NODE_OF(data)->remaining_size * PREBURST_POOL_SCALE) ==
+                (u8 *)&node->next) {
+            HEAP_NODE_OF(data)->next = node->next;
+            HEAP_NODE_OF(data)->remaining_size += node->remaining_size;
         } else {
-            ptr_heap->next = node;
+            HEAP_NODE_OF(data)->next = node;
         }
 
-        if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) == heap_ptr) {
-            prev_node->next = ptr_heap->next;
-            prev_node->remaining_size += ptr_heap->remaining_size;
+        if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) == (u8 *)HEAP_NODE_OF(data)) {
+            prev_node->next = HEAP_NODE_OF(data)->next;
+            prev_node->remaining_size += HEAP_NODE_OF(data)->remaining_size;
         } else {
-            prev_node->next = ptr_heap;
+            prev_node->next = HEAP_NODE_OF(data);
         }
 
 #ifdef PREBURST_POOL_MARKS
         // The free node the block is part of now: the one before it, when the two joined, else its own.
         if (live_block) {
-            if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) <= ptr_u8) {
+            if (((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) <= data) {
                 prev_node = prev_node->next;
             }
             preburst_pool_poison(ptr,
-                                 ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) - ptr_u8);
+                                 ((u8 *)&prev_node->next + prev_node->remaining_size * PREBURST_POOL_SCALE) - data);
         }
 #endif
     }
-    #undef ptr_heap
-    #undef heap_ptr
 #endif
 }

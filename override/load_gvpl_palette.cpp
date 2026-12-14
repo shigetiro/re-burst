@@ -14,8 +14,8 @@ s32 load_gvpl_palette(GvplChunk *chunk, GvplPalette *palette) {
         word = chunk->size;
         swap_u32_bytes((u32 *)&word);
         move_data(palette->data, chunk->data, word - 8);
-        palette->pad_06 = (s16)sl_load_be16(&chunk->pad_0A);
-        palette->pad_08 = (s16)sl_load_be16(&chunk->pad_0C);
+        palette->bank = (s16)sl_load_be16(&chunk->bank);
+        palette->offset = (s16)sl_load_be16(&chunk->offset);
         palette->entry_count = (s16)sl_load_be16(&chunk->entry_count);
         palette->format = sl_load_be16(&chunk->format);
         break;

@@ -17,7 +17,7 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
     ViewProbe probe;
     f32 z;
     int beyond;
-    if (this->m_flags & 0x400) {
+    if (this->m_flags & RENDERING_SHADOWS) {
         if (is_in_shadow_range(&position, radius)) {
             visibility = 1;
             return 1;

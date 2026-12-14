@@ -12,7 +12,7 @@
 
 void TObjWarpBossMulti::render() {
     f32 distance;
-    if ((s32) dest_floor == 14) {
+    if (dest_floor == 14) {
         distance = xz_distance_squared(&camera_ctrl_instance->pos, &position);
         if (distance > 160000.0f && !preburst_distance_within(this, distance, 160000.0f, 1)) {
             return;
@@ -28,10 +28,10 @@ void TObjWarpBossMulti::render() {
     begin_effect_render();
     set_texture_list(effect_textures);
     switch (state) {
-    case 0:
+    case STATE_WAIT_FLOOR_SWITCH:
         draw_ginja_model_with_motion(confirmation_model, motion, frame);
         break;
-    case 1:
+    case STATE_USABLE:
         draw_ginja_model_with_motion(warp_model, bml_motion, frame);
         break;
     }

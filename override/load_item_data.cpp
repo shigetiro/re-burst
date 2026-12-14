@@ -18,7 +18,8 @@ void load_item_data() {
     if (buffer != NULL) {
         drop_item_mode = get_drop_item_mode();
         if (get_resource_file_size(forest_rel_filename_table[drop_item_mode]) <= PREBURST_SET_DATA_TABLE_BYTES) {
-            module = (MapSetModule *)load_relocatable_file(forest_rel_filename_table[drop_item_mode], forest_rel_work_buffer);
+            module = (MapSetModule *)load_relocatable_file(forest_rel_filename_table[drop_item_mode],
+                                                           forest_rel_work_buffer);
             forest_rel_module = module;
             if (module != NULL) {
                 areas = module->areas;

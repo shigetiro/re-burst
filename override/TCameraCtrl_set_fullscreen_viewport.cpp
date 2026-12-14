@@ -5,11 +5,9 @@
 
 void TCameraCtrl::set_fullscreen_viewport() {
     preburst_view_tile(1, 0);
-    TCameraCtrl::set_target_coords(0, 0);
-    TCameraCtrl::set_target(640, 480);
-    preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
-                           TCameraCtrl::viewport_height, 0.0f, 1.0f);
-    preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width,
-                          TCameraCtrl::viewport_height);
+    set_target_coords(0, 0);
+    set_target(640, 480);
+    preburst_draw_viewport(viewport_x, viewport_y, viewport_width, viewport_height, 0.0f, 1.0f);
+    preburst_draw_scissor(viewport_x, viewport_y, viewport_width, viewport_height);
     preburst_draw_scissor_offset(0, 0);
 }

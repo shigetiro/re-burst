@@ -6,16 +6,16 @@
 // pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 void TItemData::set_wrapped() {
     switch (data1.data_u8[0]) {
-    case 0:
-    case 1:
+    case ITEM_TYPE_WEAPON:
+    case ITEM_TYPE_ARMOR:
         data1.data_u8[4] |= item_wrapped_flag;
         break;
-    case 3:
+    case ITEM_TYPE_TOOL:
         if (lookup_item_def() == 0) {
             data1.data_u8[3] |= item_wrapped_flag;
         }
         break;
-    case 2:
+    case ITEM_TYPE_MAG:
         data2.data_u32 |= (u32)item_wrapped_flag << 8;
         break;
     }

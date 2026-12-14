@@ -6,25 +6,25 @@
 void TWindowSubOption::run_task() {
     s32 t;
     switch (state) {
-    case 0:
-    case 1:
-        if (value_window != 0U) {
+    case STATE_INIT:
+    case STATE_OPEN_MENU:
+        if (value_window != NULL) {
             value_window->close();
-            value_window = 0U;
+            value_window = NULL;
         }
         menu->clear_flag_and_release();
-        state = 2;
-    case 2:
+        state = STATE_MENU;
+    case STATE_MENU:
         if (menu->is_cancelled()) {
             parent->on_submenu_closed();
-            state = 5;
+            state = STATE_CLOSED;
             break;
         }
         if (menu->is_decided()) {
-            state = 3;
+            state = STATE_OPEN_VALUE_WINDOW;
         }
         break;
-    case 3:
+    case STATE_OPEN_VALUE_WINDOW:
         t = menu->get_selected_value();
         if (t == 6) {
             preburst_ui_open_settings();
@@ -32,12 +32,12 @@ void TWindowSubOption::run_task() {
             break;
         }
         value_window = create_option_value_window(t);
-        state = 4;
-    case 4:
-        this->update_photon_selection();
-        update_quest_board_card_flags();
+        state = STATE_VALUE_WINDOW;
+    case STATE_VALUE_WINDOW:
+        this->update_rumble_preview();
+        apply_option_value();
         if (value_window->is_cancelled()) {
-            state = 1;
+            state = STATE_OPEN_MENU;
         }
         break;
     case 6:

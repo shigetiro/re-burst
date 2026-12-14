@@ -3,7 +3,7 @@
 // (seam/screen.c). Nothing retires it: it is the draws' seam.
 #include "preburst_seam.h"
 
-void TRaderMapCore::setup_view(s32 mode) {
+void TRaderMapCore::setup_view(radar_view_mode_id mode) {
     preburst_draw_scissor_offset(0, 0);
     set_screen_center(320.0f, 240.0f);
     camera_ctrl_instance->setup_default_view(0);

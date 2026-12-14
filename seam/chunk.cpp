@@ -275,8 +275,8 @@ void record(Open& o) {
                 for (const uint32_t idx : chunk_tex_filled)
                     textures[idx] = sl_ninja_draw_texture{};
                 chunk_tex_filled.clear();
-                cur_tex_count = fill_chunk_textures_sparse(seg.state.textures, o.binding->model,
-                                                           carried.texture, chunk_tex_filled);
+                cur_tex_count =
+                    fill_chunk_textures_sparse(seg.state.textures, o.binding->model, carried.texture, chunk_tex_filled);
             } else {
                 fill_textures(seg.state.textures);
                 cur_tex_count = static_cast<uint32_t>(textures.size());

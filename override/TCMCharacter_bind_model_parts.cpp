@@ -10,8 +10,8 @@
 // whenever that part is present, as an android's always is. No change to the decompilation retires it: the
 // decompilation matches the console's code, which reads memory it does not own. Found by ./preburst sanitize as a read
 // past creation_head_model_parts.
-s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, CreationModelPart *parts,
-                                 s32 part, s32 model_index) {
+s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, CreationModelPart *parts, s32 part,
+                                   s32 model_index) {
     static CreationModelPart *const console_order[] = {creation_hair_model_parts, creation_cap_model_parts,
                                                        creation_head_model_parts};
     static const s32 console_lengths[] = {10, 10, 5};
@@ -19,7 +19,7 @@ s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, Cr
     if (names == NULL) {
         return model_index;
     }
-    CharacterAppearanceFields *appearance = (CharacterAppearanceFields *)creation_player_character;
+    CharacterAppearanceFields *appearance = creation_player_character;
     s32 count = class_appearance_table[character_display_index(creation_player_character)].counts[part];
     if (count == 0) {
         count = 1;

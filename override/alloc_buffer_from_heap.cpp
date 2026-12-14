@@ -19,14 +19,14 @@ s32 alloc_buffer_from_heap(GinjaTextureHeader *header) {
          (header->format == 4u || header->format == 5u || header->format == 6u)) ||
         (header->width == 256u && header->height == 256u && header->format == 2u);
     const u32 alloc_bytes = ((preburst_texture_is_direct_upload() && !is_ci) || is_render_target) ? 32u : header->size;
-    void *pixels = OSAllocFromHeap(sys_heap_handle, alloc_bytes);
+    u32 *pixels = (u32 *)OSAllocFromHeap(sys_heap_handle, alloc_bytes);
 #else
-    void *pixels = OSAllocFromHeap(locked_cache_heap_handle, header->size);
+    u32 *pixels = (u32 *)OSAllocFromHeap(locked_cache_heap_handle, header->size);
 #endif
-    if (pixels == 0) {
+    if (pixels == NULL) {
         ret = 3;
     } else {
-        header->pixels = (u32 *)pixels;
+        header->pixels = pixels;
     }
     return ret;
 }

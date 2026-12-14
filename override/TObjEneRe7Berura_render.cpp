@@ -21,7 +21,7 @@ void TObjEneRe7Berura::render() {
     if (is_split_screen()) {
         cam = TCameraCtrl::get_camera_mode();
     }
-    if (status_flags & 1) {
+    if (status_flags & BERURA_HIDDEN) {
         visible = 0;
     } else if (is_online()) {
         visible = classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
@@ -31,17 +31,17 @@ void TObjEneRe7Berura::render() {
         visible = 0;
     }
     if (visible != 0) {
-        if (mode != 11) {
+        if (mode != STATE_DEATH) {
             Vec v = berura_shadow_scale;
             draw_ground_shadow(&v, 0);
         }
         update_secondary_light();
         saved_model_render_flags = model_render_flags;
-        TObjEneDD::enable_model_depth_write();
+        enable_model_depth_write();
         model_render_flags &= ~0x810;
         toggle_particle_effect();
         for (i = 0; i < 2; i++) {
-            if (arm_flags[i] & 1) {
+            if (arm_flags[i] & BERURA_ARM_DETACHED) {
                 re7_berura_detached_part_states[i].hide();
             }
         }
@@ -56,7 +56,7 @@ void TObjEneRe7Berura::render() {
         push_matrix();
         post_translate_matrix(&position.x);
         rotate_matrix_y(NULL, rotation.y);
-        if (mode == 5) {
+        if (mode == STATE_PUNCH) {
             re7_berura_demo_state = 0;
             berura_node_saved_render_flags = 0;
             re7_berura_demo_camera_ptr = hand_positions;
@@ -78,13 +78,13 @@ void TObjEneRe7Berura::render() {
                     draw_arms = 0;
                 }
                 if (draw_arms != 0) {
-                    set_chunk_model_node_callback(TObjEneRe7Berura::demo_frame_callback);
+                    set_chunk_model_node_callback(demo_frame_callback);
                     draw();
                     set_chunk_model_node_callback(0);
                 }
                 fade->clear_flag_and_notify();
             } else {
-                set_chunk_model_node_callback(TObjEneRe7Berura::demo_frame_callback);
+                set_chunk_model_node_callback(demo_frame_callback);
                 if (visible == 1) {
                     draw();
                 } else {
@@ -95,7 +95,7 @@ void TObjEneRe7Berura::render() {
         } else {
             re7_berura_demo_state = 0;
             berura_node_saved_render_flags = 0;
-            if (status_flags & 2) {
+            if (status_flags & BERURA_BODY_FADE) {
                 if (body_fade.has_visible_opacity()) {
                     body_fade.set_flags_and_apply_damage_color();
                     draw_body = 1;
@@ -103,7 +103,7 @@ void TObjEneRe7Berura::render() {
                         draw_body = 0;
                     }
                     if (draw_body != 0) {
-                        set_chunk_model_node_callback(TObjEneRe7Berura::advance_state);
+                        set_chunk_model_node_callback(advance_state);
                         draw();
                         set_chunk_model_node_callback(0);
                     }
@@ -111,7 +111,7 @@ void TObjEneRe7Berura::render() {
                 }
             } else if (cam != 0) {
                 fade->set_flags_and_apply_damage_color();
-                set_chunk_model_node_callback(TObjEneRe7Berura::advance_state);
+                set_chunk_model_node_callback(advance_state);
                 draw();
                 set_chunk_model_node_callback(0);
                 fade->clear_flag_and_notify();
@@ -124,7 +124,7 @@ void TObjEneRe7Berura::render() {
         pop_matrix();
         update_primary_light();
         for (arm = 0; arm < 2; arm++) {
-            if (arm_flags[arm] & 1) {
+            if (arm_flags[arm] & BERURA_ARM_DETACHED) {
                 re7_berura_detached_part_states[arm].show();
             }
         }
@@ -132,7 +132,7 @@ void TObjEneRe7Berura::render() {
         model_render_flags = saved_model_render_flags;
         return;
     }
-    if (mode == 5) {
+    if (mode == STATE_PUNCH) {
         for (hand = 0; hand < 2; hand++) {
             VecCopy(&hand_positions[hand], &position);
         }

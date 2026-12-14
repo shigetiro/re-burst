@@ -15,7 +15,7 @@ void draw_ginja_object(NJS_OBJECT *child) {
     if (ginja_draw_end_callback != NULL) {
         ginja_draw_end_callback();
     }
-    if ((u32) (ginja_draw_flags & 2) != 0U) {
+    if ((ginja_draw_flags & 2) != 0) {
         enable_scene_fog();
         apply_scene_fog();
     }

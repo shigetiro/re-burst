@@ -4,7 +4,7 @@
 // the file's name when its TRelDataFile was named for it.
 #include "preburst_seam.h"
 
-void *apply_pointer_relocations(TRelDataFile *file, RelFileTrailer *relocs) {
+void *apply_pointer_relocations(TLoadInfo *file, RelFileTrailer *relocs) {
     u32 i;
     u32 n = relocs->reloc_count;
     u16 *offsets = (u16 *)(relocs + 1);

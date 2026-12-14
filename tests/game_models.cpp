@@ -17,7 +17,7 @@
 // one; then every byte of the block but the tree's NJS_OBJECTs, which the game's walk reads, is poisoned, and the tree
 // draws the same frame: its hash, draws, kit calls, nodes and sections.
 #include "types.h"
-#include "pso/item/TRelDataFile.h"
+#include "pso/item/TLoadInfo.h"
 #include "ginja/ChunkMaterialState.h"
 #include "ginja/ChunkModelDraw.h"
 #include "ginja/GinjaMaterialState.h"
@@ -96,7 +96,7 @@ void* load(const std::vector<uint8_t>& bytes, void*& root) {
     if (block == nullptr)
         return nullptr;
     std::memcpy(block, bytes.data(), bytes.size());
-    TRelDataFile file;
+    TLoadInfo file;
     file.data = static_cast<u8*>(block);
     file.size = static_cast<s32>(bytes.size());
     root = apply_rel_relocations(&file);

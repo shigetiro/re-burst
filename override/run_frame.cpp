@@ -40,7 +40,7 @@ void run_frame() {
     }
     restore_saved_depth_alpha_state();
     if (static_cast<s8>(poll_reset_request()) != 0) {
-        flag_pending_area_transfer();
+        request_load_reset();
     }
     draw_loading_compass();
     render_tick();

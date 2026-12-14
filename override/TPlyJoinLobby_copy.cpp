@@ -25,7 +25,8 @@ TPlyJoinLobby::TPlyJoinLobby(const TPlyJoinLobby &other) {
     unused[2] = other.unused[2];
     unused[3] = other.unused[3];
     do {
-        copy_join_lobby_entry((u8 *)d, (u8 *)s);
+        // The entry copy takes a mutable source (TPlyDispConfig::copy_full does).
+        copy_join_lobby_entry(d, (TPlyJoinLobbyEntry *)s);
         d++;
         s++;
     } while (d < entries + 12);

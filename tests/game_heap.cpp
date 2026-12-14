@@ -16,7 +16,7 @@
 #include "pso/system/THeap.h"
 #include "pso/system/memory.h"
 #include "pso/render/render_util.h"
-#include "pso/ui/frontend/TTitleBackground.h"
+#include "pso/ui/frontend/TTitleBack.h"
 #include <dolphin/os.h>
 #include <dolphin/os/OSAlloc.h>
 #include <dolphin/os/OSArena.h>
@@ -181,7 +181,7 @@ void title_frame_as_the_console() {
         return;
     THeap* const objects = obj_heap;
     obj_heap = pool;
-    TTitleBackground* const title = new TTitleBackground(nullptr);
+    TTitleBack* const title = new TTitleBack(nullptr);
     CHECK(title != nullptr);
     if (title != nullptr) {
         CHECK(title->frame < 0);

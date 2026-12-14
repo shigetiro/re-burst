@@ -64,7 +64,7 @@ void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination
         goto bad;
     }
     if (destination == NULL) {
-        buf = (void *)alloc(size);
+        buf = alloc(size);
     } else {
         buf = destination;
     }
@@ -74,7 +74,7 @@ void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination
     if (size_out != 0) {
         *size_out = size;
     }
-    move_data((buf), (p), size);
+    move_data(buf, p, size);
     DCFlushRange(buf, size);
     if (*type == 0x4E4A434D)
         preburst_models_load(PREBURST_RELOCATOR_CHUNK, buf, size, NULL);
@@ -95,7 +95,7 @@ next:
         p += 8;
         *offset += 4;
         while (size != 0) {
-            move_data(((&b0)), (p), 1);
+            move_data(&b0, p, 1);
             p++;
             *offset += 1;
             size--;
@@ -106,18 +106,18 @@ next:
                 off = b0 & 0x3F;
                 break;
             case 0x80:
-                move_data(((&b1)), (p), 1);
+                move_data(&b1, p, 1);
                 p++;
                 size--;
                 *offset += 1;
                 off = ((b0 << 8) & 0x3F00) | b1;
                 break;
             case 0xC0:
-                move_data(((&b1)), (p), 1);
+                move_data(&b1, p, 1);
                 size--;
-                move_data(((&b2)), (p + 1), 1);
+                move_data(&b2, p + 1, 1);
                 size--;
-                move_data(((&b3)), (p + 2), 1);
+                move_data(&b3, p + 2, 1);
                 p += 3;
                 size--;
                 *offset += 3;

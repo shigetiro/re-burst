@@ -15,9 +15,9 @@ struct Blended {
     uint32_t count;
 };
 
-void shaped(CreationModelNodeState *destination, CreationModelNodeState *const *sources, const Blended &blended) {
-    const void *samples[3] = {sources[0]->node, sources[1]->node, sources[2]->node};
-    preburst_models_shaped(destination->node, samples, creation_shape_blend.weights, blended.models, blended.count);
+void shaped(NodeFlagEntry *destination, NodeFlagEntry *const *sources, const Blended &blended) {
+    const void *samples[3] = {sources[0]->object, sources[1]->object, sources[2]->object};
+    preburst_models_shaped(destination->object, samples, creation_shape_blend.weights, blended.models, blended.count);
 }
 
 } // namespace
@@ -35,12 +35,12 @@ void blend_creation_proportion_shapes(f32 *point) {
     creation_shape_blend.sources[1] = creation_head_shape_samples[samples[1]].nodes;
     creation_shape_blend.sources[2] = creation_head_shape_samples[samples[2]].nodes;
     Blended head = {};
-    CreationModelNodeState *const head_root = creation_shape_blend.destination;
-    CreationModelNodeState *const head_samples[3] = {creation_shape_blend.sources[0], creation_shape_blend.sources[1],
-                                                     creation_shape_blend.sources[2]};
+    NodeFlagEntry *const head_root = creation_shape_blend.destination;
+    NodeFlagEntry *const head_samples[3] = {creation_shape_blend.sources[0], creation_shape_blend.sources[1],
+                                            creation_shape_blend.sources[2]};
     for (n = 5; n > 0; n--) {
-        if (creation_shape_blend.destination->node != NULL) {
-            CreationShapeModel *dst = creation_shape_blend.destination->node->model;
+        if (creation_shape_blend.destination->object != NULL) {
+            NJS_CNK_MODEL *dst = creation_shape_blend.destination->object->chunk_model;
             if (dst != NULL) {
                 f32 *a;
                 f32 *b;
@@ -48,22 +48,29 @@ void blend_creation_proportion_shapes(f32 *point) {
                 s32 k;
                 for (k = 0; k < 3; k++) {
                 }
-                a = creation_shape_blend.sources[0]->node->model->center;
-                b = creation_shape_blend.sources[1]->node->model->center;
-                c = creation_shape_blend.sources[2]->node->model->center;
-                dst->center[0] = __fmadds(creation_shape_blend.weights[2], c[0], __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
-                dst->center[1] = __fmadds(creation_shape_blend.weights[2], c[1], __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
-                dst->center[2] = __fmadds(creation_shape_blend.weights[2], c[2], __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
+                a = creation_shape_blend.sources[0]->object->chunk_model->center;
+                b = creation_shape_blend.sources[1]->object->chunk_model->center;
+                c = creation_shape_blend.sources[2]->object->chunk_model->center;
+                dst->center[0] =
+                    __fmadds(creation_shape_blend.weights[2], c[0],
+                             __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
+                dst->center[1] =
+                    __fmadds(creation_shape_blend.weights[2], c[1],
+                             __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
+                dst->center[2] =
+                    __fmadds(creation_shape_blend.weights[2], c[2],
+                             __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
             }
-            if ((creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags | creation_shape_blend.sources[2]->flags) & 1) {
-                creation_shape_blend.destination->node->eval_flags &= ~1;
-                clear_creation_shape_eval_masks(creation_shape_blend.destination->node->pos,
-                    creation_shape_blend.sources[0]->node->pos,
-                    creation_shape_blend.sources[1]->node->pos,
-                    creation_shape_blend.sources[2]->node->pos);
+            if ((creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags |
+                 creation_shape_blend.sources[2]->flags) &
+                1) {
+                creation_shape_blend.destination->object->evalflags &= ~1;
+                clear_creation_shape_eval_masks(
+                    creation_shape_blend.destination->object->pos, creation_shape_blend.sources[0]->object->pos,
+                    creation_shape_blend.sources[1]->object->pos, creation_shape_blend.sources[2]->object->pos);
             }
             if (creation_shape_blend.sources[0]->flags & 0x10) {
-                head.models[head.count++] = creation_shape_blend.destination->node->model;
+                head.models[head.count++] = creation_shape_blend.destination->object->chunk_model;
                 blend_shape_chunk_vertices();
             }
         }
@@ -78,36 +85,41 @@ void blend_creation_proportion_shapes(f32 *point) {
     creation_shape_blend.sources[1] = creation_body_shape_samples[samples[1]].nodes;
     creation_shape_blend.sources[2] = creation_body_shape_samples[samples[2]].nodes;
     Blended body = {};
-    CreationModelNodeState *const body_root = creation_shape_blend.destination;
-    CreationModelNodeState *const body_samples[3] = {creation_shape_blend.sources[0], creation_shape_blend.sources[1],
-                                                     creation_shape_blend.sources[2]};
+    NodeFlagEntry *const body_root = creation_shape_blend.destination;
+    NodeFlagEntry *const body_samples[3] = {creation_shape_blend.sources[0], creation_shape_blend.sources[1],
+                                            creation_shape_blend.sources[2]};
     for (m = 64; m > 0; m--) {
-        CreationShapeModel *dst = creation_shape_blend.destination->node->model;
+        NJS_CNK_MODEL *dst = creation_shape_blend.destination->object->chunk_model;
         if (dst != NULL) {
-            f32 *a = creation_shape_blend.sources[0]->node->model->center;
-            f32 *b = creation_shape_blend.sources[1]->node->model->center;
-            f32 *c = creation_shape_blend.sources[2]->node->model->center;
-            dst->center[0] = __fmadds(creation_shape_blend.weights[2], c[0], __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
-            dst->center[1] = __fmadds(creation_shape_blend.weights[2], c[1], __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
-            dst->center[2] = __fmadds(creation_shape_blend.weights[2], c[2], __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
+            f32 *a = creation_shape_blend.sources[0]->object->chunk_model->center;
+            f32 *b = creation_shape_blend.sources[1]->object->chunk_model->center;
+            f32 *c = creation_shape_blend.sources[2]->object->chunk_model->center;
+            dst->center[0] =
+                __fmadds(creation_shape_blend.weights[2], c[0],
+                         __fmadds(creation_shape_blend.weights[0], a[0], creation_shape_blend.weights[1] * b[0]));
+            dst->center[1] =
+                __fmadds(creation_shape_blend.weights[2], c[1],
+                         __fmadds(creation_shape_blend.weights[0], a[1], creation_shape_blend.weights[1] * b[1]));
+            dst->center[2] =
+                __fmadds(creation_shape_blend.weights[2], c[2],
+                         __fmadds(creation_shape_blend.weights[0], a[2], creation_shape_blend.weights[1] * b[2]));
         }
-        flags = creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags | creation_shape_blend.sources[2]->flags;
+        flags = creation_shape_blend.sources[0]->flags | creation_shape_blend.sources[1]->flags |
+                creation_shape_blend.sources[2]->flags;
         if (flags & 1) {
-            creation_shape_blend.destination->node->eval_flags &= ~1;
-            clear_creation_shape_eval_masks(creation_shape_blend.destination->node->pos,
-                creation_shape_blend.sources[0]->node->pos,
-                creation_shape_blend.sources[1]->node->pos,
-                creation_shape_blend.sources[2]->node->pos);
+            creation_shape_blend.destination->object->evalflags &= ~1;
+            clear_creation_shape_eval_masks(
+                creation_shape_blend.destination->object->pos, creation_shape_blend.sources[0]->object->pos,
+                creation_shape_blend.sources[1]->object->pos, creation_shape_blend.sources[2]->object->pos);
         }
         if (flags & 4) {
-            creation_shape_blend.destination->node->eval_flags &= ~4;
-            clear_creation_shape_eval_masks(creation_shape_blend.destination->node->scl,
-                creation_shape_blend.sources[0]->node->scl,
-                creation_shape_blend.sources[1]->node->scl,
-                creation_shape_blend.sources[2]->node->scl);
+            creation_shape_blend.destination->object->evalflags &= ~4;
+            clear_creation_shape_eval_masks(
+                creation_shape_blend.destination->object->scl, creation_shape_blend.sources[0]->object->scl,
+                creation_shape_blend.sources[1]->object->scl, creation_shape_blend.sources[2]->object->scl);
         }
         if (flags & 0x10) {
-            body.models[body.count++] = creation_shape_blend.destination->node->model;
+            body.models[body.count++] = creation_shape_blend.destination->object->chunk_model;
             blend_shape_chunk_vertices();
         }
         creation_shape_blend.destination++;

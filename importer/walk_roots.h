@@ -5,7 +5,7 @@
 #ifndef PREBURST_IMPORT_WALK_ROOTS_H
 #define PREBURST_IMPORT_WALK_ROOTS_H
 
-#include "pso/camera/TCameraScripted.h"
+#include "pso/camera/TCamPath.h"
 #include "pso/item/TItemData.h"
 #include "pso/item/armor/TItemProArmor.h"
 #include "pso/item/item_pmt.h"
@@ -357,12 +357,12 @@ static_assert(offsetof(CameraBankDirectory, motions) == offsetof(CameraMotionDir
                   sizeof(CameraBankDirectory::motions) == sizeof(CameraMotionDirectory::motions),
               "the game reads a bank's root as CameraMotionDirectory");
 
-// A texture wave table's root, the pointer to its records, TextureWaveEntry (pso/system/scene/TScene.h), that
+// A texture wave table's root, the pointer to its records, PvrWaveEntry (pso/system/scene/TScene.h), that
 // create_texture_wave_tasks reads (TScene.cpp:1050).
 struct TextureWaveTable {
-    TextureWaveEntry* entries;
+    PvrWaveEntry* entries;
 };
-static_assert(sizeof(TextureWaveTable) == sizeof(TextureWaveEntry*), "the game reads the root as TextureWaveEntry**");
+static_assert(sizeof(TextureWaveTable) == sizeof(PvrWaveEntry*), "the game reads the root as PvrWaveEntry**");
 
 // JudgeItem.rel's root as the walk lays it out: ItemAppraisalRules (pso/ui/city/JudgeItem.h), which load_judge_item
 // takes the file's root for (JudgeItem.cpp:183), and a third score list after it, which no code reads.

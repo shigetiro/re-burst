@@ -21,8 +21,8 @@ void TAdSinglePlyChrSelectGC::save_character_file(int use_primary) {
     TAdPlayerLoadGC::build_save_file_image(character_save_file_buffer, &f);
     release_card_banner_and_icon(&f);
     if (use_primary != 0) {
-        TAdSinglePlyChrSelectGC::decrypt_char_data(card_character_save_buffer);
+        decrypt_char_data(card_character_save_buffer);
     } else {
-        TAdSinglePlyChrSelectGC::decrypt_char_data(secondary_card_character_save_buffer);
+        decrypt_char_data(secondary_card_character_save_buffer);
     }
 }

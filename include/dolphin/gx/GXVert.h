@@ -10,7 +10,7 @@
 #ifndef _DOLPHIN_GXVERT
 #define _DOLPHIN_GXVERT
 
-#include <dolphin/types.h>
+#include <types.h>
 
 #ifdef __cplusplus
 extern "C" {

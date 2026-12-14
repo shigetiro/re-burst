@@ -277,7 +277,7 @@ int32_t preburst_load_prs_gvm_stream(const uint8_t *prs_src, void *texlist_ptr) 
 
 s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
     s32 id;
-    s32 tlut_name;
+    s32 tlut_name = -1;
     s32 slot;
     GvrTextureChunk *chunk;
     GvrTextureDesc desc;
@@ -287,7 +287,6 @@ s32 load_gvm_texture_archive(void *buf, NJS_TEXLIST *list) {
     void *data;
     GvmTextureHeader *header;
     s32 n;
-    tlut_name = -1;
     reset_texture_error();
     if (buf == NULL) {
         texture_error.code = 1;

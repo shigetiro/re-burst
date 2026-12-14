@@ -129,12 +129,6 @@ category = "GX"
 kind = "types"
 note = "the original's static set_tex_coord_gen, its signature's GXTexCoordID, GXTexGenType and GXTexGenSrc kept and its body empty: its caller is a seam that sets the coordinates on the kits"
 
-[file.override_restore_saved_depth_alpha_state_cpp]
-path = "override/restore_saved_depth_alpha_state.cpp"
-category = "GX"
-kind = "types"
-note = "casts the game's saved tests to GXCompare, the console's values the draws' seam takes"
-
 [file.override_set_chunk_blend_depth_mode_c]
 path = "override/set_chunk_blend_depth_mode.c"
 category = "GX"
@@ -339,8 +333,8 @@ category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
 
-[file.tree_src_pso_camera_TCameraController_cpp]
-path = "build/sl_port/tree/src/pso/camera/TCameraController.cpp"
+[file.tree_src_pso_camera_TCamera_cpp]
+path = "build/sl_port/tree/src/pso/camera/TCamera.cpp"
 category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
@@ -369,14 +363,14 @@ category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
 
-[file.tree_src_pso_effect_particle_TParticle_cpp]
-path = "build/sl_port/tree/src/pso/effect/particle/TParticle.cpp"
+[file.tree_src_pso_effect_particle_TEffIndFramePoly_cpp]
+path = "build/sl_port/tree/src/pso/effect/particle/TEffIndFramePoly.cpp"
 category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
 
-[file.tree_src_pso_effect_particle_TTelepipeMarker_cpp]
-path = "build/sl_port/tree/src/pso/effect/particle/TTelepipeMarker.cpp"
+[file.tree_src_pso_effect_particle_TParticleBehaiv_cpp]
+path = "build/sl_port/tree/src/pso/effect/particle/TParticleBehaiv.cpp"
 category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"

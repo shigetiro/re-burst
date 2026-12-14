@@ -2,17 +2,16 @@
 // Character class description text fade-in: exact original 4 glow rings on desktop, and a single 4-copy glow ring on
 // Dreamcast so the 7-line description never overflows Dreamcast's 192 KiB frame mesh budget or drops to 3-5 fps.
 void TChCrTagInformationStr::render() {
-    if (0.0f != alpha) {
+    if (alpha != 0.0f) {
         TCameraCtrl::restore_full_screen_view();
         set_depth_buffer_settings_1();
-        vec2f pos = {315.0f, 280.0f};
+        vec2f pos = { 315.0f, 280.0f }; // the first line; each line goes 20 below the last
         f32 radius_step;
         f32 spread;
         f32 sq;
-        f32 a;
+        f32 a = alpha;
         u32 color;
         u32 glow_color;
-        a = alpha;
         sq = a * a;
         color = ((u32)(255.0f * sq) << 24) | 0xFFFFFF;
         spread = 1.0f - sq;

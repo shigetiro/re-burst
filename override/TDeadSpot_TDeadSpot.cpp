@@ -3,7 +3,8 @@
 // this + 12 * i, which puts its first corner on corners[i]; on the host the members before corners hold
 // pointers of eight bytes, so the view would read other members. They are read as corners[i]. Retired when
 // the decomp reads the member (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
-TDeadSpot::TDeadSpot(TObject *parent, const Vec *point, NJS_TEXLIST *texture, s32 selector, s32 delay, f32 maxScale) : TObject(parent) {
+TDeadSpot::TDeadSpot(TObject *parent, const Vec *point, NJS_TEXLIST *texture, s32 selector, s32 delay, f32 maxScale)
+    : TObject(parent) {
     Vec basis[2];
     Vec probe;
     Vec tmp;

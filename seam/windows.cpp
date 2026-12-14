@@ -41,7 +41,6 @@
 #include "pso/ui/window/TWindowBase.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
-#include "pso/ui/window/WindowControlState.h"
 
 #include <sonar/render.h>
 

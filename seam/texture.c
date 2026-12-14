@@ -400,7 +400,8 @@ void preburst_texture_loaded_direct(const void* token, const void* src_texels, u
     const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
     if (src_size == 0)
         return;
-    const uint32_t token_span = (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
+    const uint32_t token_span =
+        (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
     sl_gx_target target = sl_gx_native_target((sl_gx_texture_format)format);
     if (target > SL_GX_TARGET_RGB565)
         target = SL_GX_TARGET_RGBA8;
@@ -531,7 +532,8 @@ int32_t preburst_texture_loaded_ci_direct(const void* token, const void* src_tex
     const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
     if (src_size == 0)
         return 0;
-    const uint32_t token_span = (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
+    const uint32_t token_span =
+        (token == src_texels) ? (uint32_t)((size_t)(ptr - (const uint8_t*)src_texels) + src_size) : 1u;
     const sl_gx_texture level = {.format = (sl_gx_texture_format)format,
                                  .width = width,
                                  .height = height,

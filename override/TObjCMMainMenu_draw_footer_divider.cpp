@@ -5,17 +5,17 @@
 #include "preburst_seam.h"
 
 void TObjCMMainMenu::draw_footer_divider() {
-    ColorLineList prim;
-    u32 cols[4];
-    f32 s = TObjCMMainMenu::get_scale();
+    NJS_POINT2COL prim;
+    NJS_COLOR cols[4];
+    f32 s = get_scale();
     f32 top = 416.0f * s;
     f32 bot = top + 3.0f * s;
     u32 *src;
-    ColorLineVertex *q;
+    NJS_POINT2 *q;
     s32 i;
     s32 j;
     prim.tex = NULL;
-    prim.count = 4;
+    prim.num = 4;
     preburst_draw_kind(PREBURST_KIND_EDGES);
     for (i = 0; i < 2; i++) {
         q = footer_divider_vertices[i];
@@ -26,11 +26,11 @@ void TObjCMMainMenu::draw_footer_divider() {
         q[2].y = bot;
         for (j = 0; j < 4; j++) {
             u32 c = src[j];
-            cols[j] = (c & 0x00FFFFFF) | ((u32)((f32)(c >> 24) * reveal) << 24);
+            cols[j].color = (c & 0x00FFFFFF) | ((u32)((f32)(c >> 24) * reveal) << 24);
         }
-        prim.colors = cols;
-        prim.verts = q;
-        prim.draw_strip_swap_color(4, 6, -1.8125f);
+        prim.col = cols;
+        prim.p = q;
+        draw_strip_swap_color(&prim, 4, 6, -1.8125f);
     }
     preburst_draw_kind(0);
 }

@@ -6,8 +6,7 @@
 // original's order. The plate's color is the layout's four bytes as the console's word, built by value, its top byte
 // first: the game copied the bytes into an NJS_COLOR, whose members the port names in the host's order
 // (include/pso/system/NinjaTypes.h), so the host's copy reversed them and the plates drew blue, not the layout's orange.
-TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *parent, const ChrSelPlateLayout *layout)
-    : TObject(parent) {
+TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *parent, ChrSelPlateLayout *layout) : TObject(parent) {
     s32 i;
     m_name = TAdPlyChrSelPlateGC::name;
     settings = layout->settings;
@@ -18,7 +17,7 @@ TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *parent, const ChrSelPlateLayou
         plate_progress[i] = 0.0f;
         plate_color[i].color = 0;
     }
-    copy_vec2(&plate_size, const_cast<ChrSelPlateLayout *>(layout));
+    copy_vec2(&plate_size, layout);
     active_color.color = ((u32)layout->color[0] << 24) | ((u32)layout->color[1] << 16) |
                          ((u32)layout->color[2] << 8) | layout->color[3];
 }

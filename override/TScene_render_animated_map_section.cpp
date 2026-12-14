@@ -12,9 +12,8 @@ void TScene::render_animated_map_section(SceneMaterialSection *scene_material_se
     SceneMaterialAnimated *e;
     s32 i;
     NJS_OBJECT *node;
-
     for (i = 0, e = scene_material_section->animated; i < scene_material_section->animatedCount; i++, e++) {
-        if (flagged_only != 0 && !(e->flags & 0x10000)) {
+        if ((flagged_only != 0) && (!(e->flags & 0x10000))) {
             continue;
         }
         if (e->node == 0) {
@@ -23,10 +22,10 @@ void TScene::render_animated_map_section(SceneMaterialSection *scene_material_se
         if (e->motion == 0) {
             continue;
         }
-        if (reflection_pass_active == 1 && !(e->flags & 0x100)) {
+        if ((reflection_pass_active == 1) && (!(e->flags & 0x100))) {
             continue;
         }
-        if (reflection_pass_active == 0 && (e->flags & 0x100)) {
+        if ((reflection_pass_active == 0) && (e->flags & 0x100)) {
             continue;
         }
         preburst_object_begin_part(scene_material_section, (static_cast<uint64_t>(static_cast<uint32_t>(i)) << 1) | 1u);
@@ -81,7 +80,7 @@ void TScene::render_animated_map_section(SceneMaterialSection *scene_material_se
             draw_ginja_model_with_motion(node, e->motion, e->frame);
         }
         if (e->flags & 0x10) {
-            TScene::apply_single_screen_state();
+            apply_single_screen_state();
         }
         if (e->flags & 2) {
             model_render_flags &= ~1;

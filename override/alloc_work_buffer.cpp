@@ -6,7 +6,7 @@ void alloc_work_buffer(void) {
     lbl_805D5D00 = 0;
     deferred_packet_buffer_state = 0;
 #if defined(__DREAMCAST__)
-    const u32 bytes = (TLobby::get_game_mode() > 1) ? 8192u : 256u;
+    const u32 bytes = (TLobby::get_registered_player_count() > 1) ? 8192u : 256u;
     deferred_packet_buffer = new u8[bytes];
     if (deferred_packet_buffer != NULL) {
         memset(deferred_packet_buffer, 0, bytes);

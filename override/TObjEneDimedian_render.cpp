@@ -40,9 +40,9 @@ void TObjEneDimedian::render() {
         draw_chunk_object(model);
     } else {
         switch (mode) {
-        case 0:
-        case 1:
-        case 8: {
+        case MODE_APPEAR:
+        case MODE_IDLE:
+        case MODE_DEAD: {
             s16 *strip = model->child->sibling->chunk_model->polygon_list;
             saved = (s16)preburst_models_load16(&strip[3]);
             preburst_models_store16(&strip[3], (u8)preburst_models_load16(&strip[3]));
@@ -89,9 +89,9 @@ void TObjEneDimedian::render() {
         }
         end_effect_render();
         switch (mode) {
-        case 0:
-        case 1:
-        case 8:
+        case MODE_APPEAR:
+        case MODE_IDLE:
+        case MODE_DEAD:
             preburst_models_store16(&model->child->sibling->chunk_model->polygon_list[3], saved);
             break;
         }
@@ -99,10 +99,10 @@ void TObjEneDimedian::render() {
     pop_matrix();
     restore_scene_lighting();
     switch (mode) {
-    case 0:
-    case 1:
-    case 8:
-    case 9:
+    case MODE_APPEAR:
+    case MODE_IDLE:
+    case MODE_DEAD:
+    case MODE_RETIRE_CORPSE:
         break;
     default:
         pos.x = 1.5f;

@@ -8,20 +8,20 @@ void init_adx_audio_system(void) {
     u32 musyx_aram = 0xC00000;
 
     const s32 bgm_buf_sizes[2] = {
-        0x2D1E4,
+        BGM_STREAM_WORK_SIZE,
 #if defined(__DREAMCAST__)
         // Secondary ADX BGM player only streams (never receives .acx bulk loads like slot 0): 32.4 KiB stereo PCM +
         // 40 KiB (~1.0s) ADX compressed input ring saves 108 KiB of permanent Main RAM without audio underruns.
         0x121E4,
 #else
-        0x2D1E4,
+        BGM_STREAM_WORK_SIZE,
 #endif
     };
     bgm_stream_buffers[0] = xmalloc(bgm_buf_sizes[0]);
     bgm_stream_buffers[1] = xmalloc(bgm_buf_sizes[1]);
-    se_stream_buffer = xmalloc(0xA924);
-    adx_rna_work_buffer = static_cast<u8 *>(xmalloc(0xA000));
-    gcrna_bridge_init_buffers(adx_rna_work_buffer, 0xA000, 5);
+    se_stream_buffer = xmalloc(SE_STREAM_WORK_SIZE);
+    adx_rna_work_buffer = static_cast<u8 *>(xmalloc(ADX_RNA_WORK_SIZE));
+    gcrna_bridge_init_buffers(adx_rna_work_buffer, ADX_RNA_WORK_SIZE, 5);
     adxt_init();
     setup_adx_file_systems(NULL);
     init_runtime_threads(NULL);
@@ -45,15 +45,15 @@ void init_adx_audio_system(void) {
         }
     }
     for (i = 0; i < 1; i++) {
-        adxt_players[2 + i] = adx_create_stream_player(1, (&se_stream_buffer)[i], 0xA924);
+        adxt_players[2 + i] = adx_create_stream_player(1, (&se_stream_buffer)[i], SE_STREAM_WORK_SIZE);
         if (adxt_players[2 + i] == NULL) {
             file_debug_printf("can't create ADXT-SE #%d", i);
         }
     }
     bgm_stream_buffer_total_size = bgm_buf_sizes[0] + bgm_buf_sizes[1];
-    se_stream_buffer_size = 0xA924;
+    se_stream_buffer_size = SE_STREAM_WORK_SIZE;
     music_active = 0;
-    music_state = 0;
+    music_state = MUSIC_STATE_STOPPED;
     lbl_805D62EC = NULL;
     music_fade_frames_remaining = 0;
     music_slot_entries[1][0] = 0;

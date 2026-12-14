@@ -7,17 +7,23 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
     TWindowMenu *titled_window_menu;
     const s32 show_gui = preburst_ui_available();
 
-    titled_window_menu = create_titled_window_menu(get_window_layout_position(21), show_gui ? 7 : 6,
-                                                   TWindowSubStatusDisp::get_message_10(42), client_id);
+    titled_window_menu = create_titled_window_menu(
+        get_window_layout_position(21), show_gui ? 7 : 6,
+        TWindowSubStatusDisp::get_message_10(TEXT_MENU_OPTIONS_TITLE), client_id);
     if (!is_split_screen()) {
-        titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(102)), 6, 0);
+        titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_MAP_DIRECTION), 6,
+                                           GAME_OPTION_MAP_DIRECTION);
     }
-    titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(103)), 6, 1);
-    titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(104)), 6, 2);
-    titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(105)), 6, 3);
-    titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(106)), 6, 4);
+    titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_BUTTON_CONFIG), 6,
+                                       GAME_OPTION_BUTTON_CONFIG);
+    titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_CURSOR_POSITION), 6,
+                                       GAME_OPTION_CURSOR_POSITION);
+    titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_MESSAGE_SPEED), 6,
+                                       GAME_OPTION_MESSAGE_SPEED);
+    titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_RUMBLE), 6, GAME_OPTION_RUMBLE);
     if (!is_split_screen()) {
-        titled_window_menu->add_text_entry((TWindowSubStatusDisp::get_message_10(110)), 6, 5);
+        titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_AUTO_DISCONNECT), 6,
+                                           GAME_OPTION_AUTO_DISCONNECT);
     }
     if (show_gui) {
         titled_window_menu->add_text_entry("System Settings", 6, 6);
@@ -25,6 +31,6 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
     titled_window_menu->set_flag70_bit10();
     titled_window_menu->update_layout_height(195.0f);
     titled_window_menu->align_menu_entry_positions();
-    titled_window_menu->set_depth(get_main_menu_layer_depth((u8 *)parent, 0));
+    titled_window_menu->set_depth(get_main_menu_layer_depth(parent, 0));
     return titled_window_menu;
 }

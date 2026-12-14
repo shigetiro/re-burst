@@ -4,7 +4,7 @@
 // reads (seam/screen.c). Nothing retires it: it is the indirect lookup's seam.
 #include "preburst_seam.h"
 
-void TEffIndirectSampler::disable_indirect_tev() {
+void TEffIndirectFrameSet::disable_indirect_tev() {
     preburst_draw_tev_direct(GX_TEVSTAGE1);
     preburst_draw_indirect_stages(0);
     set_ginja_post_texgen_count(0);

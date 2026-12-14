@@ -1240,9 +1240,10 @@ void evict_lazy_models_locked(State& s, uint64_t target_bytes, size_t min_keep, 
                 continue;
             // Track exact per-model last-hit frame so actively rendered room chunks never evict mid-frame
             // (evicting a current-frame model leaks uncollected pending_ mesh slots and thrashes GD-ROM).
-            const uint8_t last_f = (e.model_idx < e.unit->model_last_tick.size() && e.unit->model_last_tick[e.model_idx] != 0)
-                                       ? e.unit->model_last_tick[e.model_idx]
-                                       : e.loaded_tick;
+            const uint8_t last_f =
+                (e.model_idx < e.unit->model_last_tick.size() && e.unit->model_last_tick[e.model_idx] != 0)
+                    ? e.unit->model_last_tick[e.model_idx]
+                    : e.loaded_tick;
             const uint8_t diff = static_cast<uint8_t>(cur_f - last_f);
             if (diff == 0u)
                 continue;

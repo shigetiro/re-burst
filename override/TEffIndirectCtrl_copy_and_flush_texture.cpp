@@ -5,7 +5,7 @@
 #include "preburst_seam.h"
 
 void TEffIndirectCtrl::copy_and_flush_texture(u8 *source) {
-    memcpy(pixels, source, 0x1000);
-    DCFlushRange(pixels, 0x1000);
-    preburst_draw_texels_dynamic(pixels, 0x1000);
+    memcpy(pixels, source, sizeof(source_buffers[0]->pixels));
+    DCFlushRange(pixels, sizeof(source_buffers[0]->pixels));
+    preburst_draw_texels_dynamic(pixels, sizeof(source_buffers[0]->pixels));
 }

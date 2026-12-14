@@ -7,13 +7,12 @@
 // into a model.
 #include "preburst_seam.h"
 void TObjDFDemo1::draw_zanzo_parts() {
-    f32 alpha;
+    f32 alpha = 1.0f;
     s32 i;
     s16 *col;
     f32 f;
     DFDemo1NodeColor *e;
     s32 j;
-    alpha = 1.0f;
     if (timer <= 124) {
         return;
     }
@@ -49,7 +48,7 @@ void TObjDFDemo1::draw_zanzo_parts() {
     set_motion_packed_rotation();
     post_translate_matrix(&pos.x);
     rotate_matrix_y(NULL, angle);
-    for (j = 0; j < 2; j++) {
+    for (j = 0; j < ARRAY_COUNT(zanzo_parts); j++) {
         set_texture_list(zanzo_parts[j].texlist);
         draw_model_motion(zanzo_parts[j].model, zanzo_parts[j].motion, frame);
     }

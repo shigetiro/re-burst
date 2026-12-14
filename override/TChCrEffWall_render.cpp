@@ -24,7 +24,7 @@ static s32 wall_period_of(f32 column) {
 }
 
 void TChCrEffWall::render() {
-    ColorLineList args;
+    NJS_POINT2COL args;
     s32 i;
     set_depth_buffer_settings_1();
     const int32_t kind_was = preburst_draw_kind(PREBURST_KIND_BACKDROP);
@@ -60,14 +60,14 @@ void TChCrEffWall::render() {
     }
     TCameraCtrl::restore_full_screen_view();
     preburst_draw_kind(PREBURST_KIND_BACKDROP_HELD);
-    args.colors = chcr_eff_wall_gradient_table;
+    args.col = chcr_eff_wall_gradient_table;
     args.tex = 0;
-    args.count = 4;
-    args.verts = chcr_eff_wall_left_strip;
-    args.draw_strip_swap_color(4, 6, -9934.0f);
-    args.colors = chcr_eff_wall_right_gradient_table;
-    args.verts = chcr_eff_wall_right_strip;
-    args.draw_strip_swap_color(4, 6, -9934.0f);
+    args.num = 4;
+    args.p = chcr_eff_wall_left_strip;
+    draw_strip_swap_color(&args, 4, 6, -9934.0f);
+    args.col = chcr_eff_wall_right_gradient_table;
+    args.p = chcr_eff_wall_right_strip;
+    draw_strip_swap_color(&args, 4, 6, -9934.0f);
     preburst_draw_kind(kind_was);
     TCameraCtrl::restore_saved_view();
     restore_saved_depth_alpha_state();

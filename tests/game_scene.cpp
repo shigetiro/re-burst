@@ -33,7 +33,7 @@
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TScene.h"
 #include "pso/system/scene/TSceneMaterial.h"
-#include "pso/camera/TCameraScripted.h"
+#include "pso/camera/TCamPath.h"
 #include "pso/ui/hud/RadarMapData.h"
 #include "walk_roots.h"
 
@@ -473,7 +473,7 @@ void compare_scene(Tree& tree) {
                     std::strcmp(name.filename, reinterpret_cast<const char*>(tree.at(text))) != 0)
                     fail("the texture name at " + hex(text) + " differs");
                 tree.word(name.attr, c + 4, "a texture's attr");
-                tree.word(static_cast<uint32_t>(name.texaddr), c + 8, "a texture's texaddr");
+                tree.word(static_cast<uint32_t>(name.global_index), c + 8, "a texture's texaddr");
                 ++totals.textures;
             }
         }
@@ -918,13 +918,13 @@ void compare_radar(Tree& tree) {
 // init_image_buffer reads them, and its displacement map, the width times the height bytes of x and of y, read by
 // distort_image (psoLoadTexture.cpp:215-255) through displacement_map.
 void compare_texture_wave(Tree& tree) {
-    const auto* root = static_cast<TextureWaveEntry* const*>(tree.host_root());
+    const auto* root = static_cast<PvrWaveEntry* const*>(tree.host_root());
     uint32_t entries = 0;
     if (!tree.link(tree.root(), *root, 0xC, "the root's records", entries))
         return;
     for (uint32_t i = 0;; ++i) {
         const uint32_t at = entries + 0xC * i;
-        const TextureWaveEntry& entry = (*root)[i];
+        const PvrWaveEntry& entry = (*root)[i];
         tree.half(static_cast<uint16_t>(entry.texture_index), at, "a record's texture_index");
         if (entry.texture_index < 0)
             break;

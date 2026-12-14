@@ -5,15 +5,15 @@
 // member order by endianness, pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 s32 TItemData::is_wrapped() {
     switch (data1.data_u8[0]) {
-    case 0:
-    case 1:
+    case ITEM_TYPE_WEAPON:
+    case ITEM_TYPE_ARMOR:
         return ((data1.data_u8[4] & 0x40) - 0x40) == 0;
-    case 3:
+    case ITEM_TYPE_TOOL:
         if (lookup_item_def() != 0) {
             return 0;
         }
         return ((data1.data_u8[3] & 0x40) - 0x40) == 0;
-    case 2:
+    case ITEM_TYPE_MAG:
         return ((((data2.data_u32 >> 8) & 0xFF) & 0x40) - 0x40) == 0;
     default:
         return 0;

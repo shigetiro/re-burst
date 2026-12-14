@@ -12,10 +12,10 @@ void TQuestVmDownLoadServer::unshuffle_and_decrypt(u8 *data, s32 size) {
     u32 *words;
     src = alloc(size);
     dst = alloc(size);
-    move_data((src), data, size);
+    move_data(src, data, size);
     quest_download_cipher_state.set_seed(download_rng_seed_pair[1]);
     quest_download_cipher_state.make_shuffle();
-    quest_download_cipher_state.unshuffle((const u8 *)src, (u8 *)dst, (u32)size);
+    quest_download_cipher_state.unshuffle(src, dst, (u32)size);
     move_data(data, dst, size);
     safe_free(dst);
     safe_free(src);
@@ -23,5 +23,5 @@ void TQuestVmDownLoadServer::unshuffle_and_decrypt(u8 *data, s32 size) {
     quest_download_cipher_state.set_seed(download_rng_seed_pair[0]);
     quest_download_cipher_state.apply_rng_cipher(words, size & ~3);
     quest_download_cipher_state.set_seed(sl_load_be32(data));
-    quest_download_cipher_state.xor_buffer(words + 1, (s32)((size - 4) & ~3));
+    quest_download_cipher_state.xor_buffer(words + 1, (size - 4) & ~3);
 }

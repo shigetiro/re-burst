@@ -37,12 +37,12 @@ void TEF_LensFlare::render() {
         dir.x = position.x - camera_ctrl_instance->pos.x;
         dir.y = position.y - camera_ctrl_instance->pos.y;
         dir.z = position.z - camera_ctrl_instance->pos.z;
-        if (0.0f != vec_squared_length(&dir)) {
+        if (vec_squared_length(&dir) != 0.0f) {
             normalize_vector(&dir);
         }
         push_matrix_from(&identity_matrix);
         Vec view;
-        Vec forward = {0.0f, 0.0f, -1.0f};
+        Vec forward = { 0.0f, 0.0f, -1.0f };
         rotate_matrix_y(0, camera_ctrl_instance->yaw);
         rotate_matrix_x(0, camera_ctrl_instance->pitch);
         rotate_vector_by_matrix(0, &forward, &view);

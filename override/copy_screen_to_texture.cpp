@@ -15,7 +15,7 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
     f32 size[2];
     NJS_POINT2 corner;
     ControllerInputContext *pad;
-    preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+    preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
     switch (mode) {
     case 0:
         if (center != NULL) {
@@ -33,11 +33,11 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
         pos[1] = 144.0f;
         size[0] = 256.0f;
         size[1] = 192.0f;
-        if (test_previous_buttons_packed(pad, 0x100)) {
+        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
             set_tev_swap_mode(0);
         }
         draw_textured_screen_quad(0xFFFFFFFF, pos, size, 1);
-        if (test_previous_buttons_packed(pad, 0x100)) {
+        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
             init_tev_swap();
         }
         draw_capture_caption_bar();
@@ -45,7 +45,7 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
                               192, GX_TF_RGB565, GX_TRUE);
         break;
     case 1:
-        preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+        preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
         preburst_view_capture(shared_capture_texture_list.textures->texture->surface->header.pixels, 0, 0, 640, 480,
                               GX_TF_RGB565, GX_TRUE);
         pad = &controller_physical_port_bank.controllers[3];
@@ -53,11 +53,11 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
         pos[1] = 144.0f;
         size[0] = 256.0f;
         size[1] = 192.0f;
-        if (test_previous_buttons_packed(pad, 0x100)) {
+        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
             set_tev_swap_mode(0);
         }
         draw_textured_screen_quad(0xFFFFFFFF, pos, size, 0);
-        if (test_previous_buttons_packed(pad, 0x100)) {
+        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
             init_tev_swap();
         }
         draw_capture_caption_bar();

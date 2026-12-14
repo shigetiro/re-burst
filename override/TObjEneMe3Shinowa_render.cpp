@@ -27,7 +27,7 @@ void TObjEneMe3Shinowa::render() {
         set_texture_list(texlist);
         update_secondary_light();
         saved_model_render_flags = model_render_flags;
-        TObjEneDD::enable_model_depth_write();
+        enable_model_depth_write();
         toggle_particle_effect();
         for (i = 0; i < 3; i++) {
             if (TObjEneMe3ShinowaMirage::material_color_pointers[i] != NULL) {

@@ -5,7 +5,7 @@
 #include "preburst_seam.h"
 
 void end_ginja_model_draw(void) {
-    if ((u32) (ginja_draw_flags & 2) != 0) {
+    if ((ginja_draw_flags & 2) != 0) {
         enable_scene_fog();
         apply_scene_fog();
     }

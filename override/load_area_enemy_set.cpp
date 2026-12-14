@@ -31,13 +31,13 @@ s32 load_area_enemy_set(s32 floor, s32 area, s32 terrain, s32 entities) {
     filename = t3[entities].enemy_set_name;
     if (area == AREA_PIONEER2_EP1 || area == AREA_PIONEER2_EP2) {
         switch (get_game_play_mode()) {
-        case 0:
+        case GAME_PLAY_MODE_NORMAL:
             replace_file_extension(buf, (char *)filename, "e.dat");
             break;
-        case 1:
+        case GAME_PLAY_MODE_CHALLENGE:
             replace_file_extension(buf, (char *)filename, "e_c1.dat");
             break;
-        case 2:
+        case GAME_PLAY_MODE_BATTLE:
             replace_file_extension(buf, (char *)filename, "e_d.dat");
             break;
         }
@@ -52,7 +52,7 @@ s32 load_area_enemy_set(s32 floor, s32 area, s32 terrain, s32 entities) {
         return 0;
     }
     count = (u32)size / (fields + 4);
-    rows = count > 0 ? (EnemySetRecord *)alloc(count * sizeof(EnemySetRecord)) : (EnemySetRecord *)map_set_file_buffer;
+    rows = count > 0 ? (EnemySetRecord *)alloc(count * sizeof(EnemySetRecord)) : enemy_set_rows();
     if (rows == NULL) {
         return 0;
     }
@@ -62,8 +62,8 @@ s32 load_area_enemy_set(s32 floor, s32 area, s32 terrain, s32 entities) {
         bswap_enemy_set_row(p);
         p->flags = 0;
     }
-    reserve_enemy_set_actor_ids((u8 *)rows, count, area);
-    TLobby::init_floor_enemy_count(floor, (u8 *)rows, count * sizeof(EnemySetRecord));
+    reserve_enemy_set_actor_ids(rows, count, area);
+    TLobby::init_floor_enemy_count(floor, rows, count * sizeof(EnemySetRecord));
     if (count > 0) {
         safe_free(rows);
     }

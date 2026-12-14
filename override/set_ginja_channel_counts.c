@@ -12,7 +12,7 @@ void set_ginja_channel_counts(u32 flags, u32 mask) {
     s32 i;
     if ((u32)(mask & 0x1903) != 0) {
         s32 n = flags & 3;
-        if ((u32)(model_render_flags & 0x80000) != 0) {
+        if ((model_render_flags & 0x80000) != 0) {
             s32 pre = ginja_material_cache.channel_offset;
             s32 post = ginja_material_cache.post_channel_count;
             ginja_material_cache.material_channel_count = n;
@@ -35,7 +35,7 @@ void set_ginja_channel_counts(u32 flags, u32 mask) {
     }
     if ((u32)(mask & 0xF0) != 0) {
         u8 n = (u32)(flags & 0xF0) >> 4;
-        if ((u32)(model_render_flags & 0x80000) != 0) {
+        if ((model_render_flags & 0x80000) != 0) {
             s32 pre = ginja_material_cache.texgen_offset;
             s32 post = ginja_material_cache.post_texgen_count;
             ginja_material_cache.material_texgen_count = n;
@@ -54,7 +54,7 @@ void set_ginja_channel_counts(u32 flags, u32 mask) {
     }
     if ((u32)(mask & 0xF0000) != 0) {
         u8 n = (u32)(flags & 0xF0000) >> 16;
-        if ((u32)(model_render_flags & 0x80000) != 0) {
+        if ((model_render_flags & 0x80000) != 0) {
             s32 pre = ginja_material_cache.tev_stage_offset;
             s32 post = ginja_material_cache.post_tev_stage_count;
             ginja_material_cache.material_tev_stage_count = n;

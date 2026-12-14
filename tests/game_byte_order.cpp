@@ -19,7 +19,7 @@
 #include <initializer_list>
 
 // psoLoadTexture.cpp's, which no header of the decompilation declares.
-extern u8* language_read_cursor;
+extern u8* gvm_read_cursor;
 
 namespace {
 
@@ -55,12 +55,12 @@ void gvm_header() {
     u8 file[12] = {'G', 'V', 'M', 'H', 0x12, 0x34, 0x56, 0x78, 0x80, 0x01, 0x00, 0x05};
     GvmFileHeader header;
     std::memset(&header, 0, sizeof(header));
-    CHECK(TLanguage::read_file_header(file, &header) == 5);
+    CHECK(read_file_header(file, &header) == 5);
     CHECK(std::memcmp(header.magic, "GVMH", 4) == 0);
     CHECK(header.size == 0x12345678);
     CHECK(header.flags == 0x8001);
     CHECK(header.count == 5);
-    CHECK(language_read_cursor == file + 12);
+    CHECK(gvm_read_cursor == file + 12);
 }
 
 // Each word big-endian, XORed with the next sample; the same again gives the plain bytes back.

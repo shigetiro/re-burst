@@ -27,7 +27,7 @@ if(NOT tree STREQUAL "build/sl_port/tree")
     file(WRITE "${policy}" "${text}")
 endif()
 
-set(expected "seam GX transitional 0 calls 0 list 0 reference 10 types 79 unsupported 0 sdk 0 glue 0 unlisted 0")
+set(expected "seam GX transitional 0 calls 0 list 0 reference 10 types 78 unsupported 0 sdk 0 glue 0 unlisted 0")
 string(APPEND expected " called 0 stale 0")
 execute_process(COMMAND "${SL_SEAM_AUDIT}" --policy "${policy}" --commands "${COMMANDS}" --root "${ROOT}"
                 RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)

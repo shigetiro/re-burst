@@ -6,13 +6,12 @@
 alignas(32) static thread_local u8 prs_window[sizeof(prs_output_window)];
 
 s32 PrsDecoder::prs_decompress(u8 *out, u8 *in, s32 user_data) {
-    s32 n;
+    s32 n = 0;
     s32 off;
     u32 size;
     u8 *p;
     u32 hi;
     u8 a;
-    n = 0;
     src = src_begin = in;
     dst = out;
     dst_begin = out;
@@ -20,7 +19,8 @@ s32 PrsDecoder::prs_decompress(u8 *out, u8 *in, s32 user_data) {
     this->user_data = user_data;
     window = prs_window;
     for (;;) {
-        if (error != 0) break;
+        if (error != 0)
+            break;
         while (prs_read_control_bit()) {
             p = prs_next_output_byte();
             *p = prs_read_src_byte();
@@ -29,7 +29,8 @@ s32 PrsDecoder::prs_decompress(u8 *out, u8 *in, s32 user_data) {
         if (prs_read_control_bit()) {
             size = prs_read_src_byte();
             hi = prs_read_src_byte();
-            if ((hi | size) == 0) break;
+            if ((hi | size) == 0)
+                break;
             off = (s32)(hi << 5) + (s32)(size >> 3) - 0x2000;
             size &= 7;
             if (size != 0) {

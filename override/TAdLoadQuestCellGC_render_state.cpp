@@ -6,17 +6,17 @@
 
 void TAdLoadQuestCellGC::render_state() {
     switch (this->m_state) {
-    case 0:
+    case SLOT_SCANLINES:
         preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
         draw_quest_load_scanlines();
         preburst_draw_anchor(0);
         return;
-    case 1:
+    case SLOT_LETTERBOX_BARS:
         preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
         draw_quest_load_letterbox_bars();
         preburst_draw_anchor(0);
         return;
-    case 2:
+    case SLOT_PANEL_OVERLAYS:
         draw_quest_load_panel_overlays();
         return;
     }

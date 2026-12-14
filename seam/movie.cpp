@@ -407,7 +407,7 @@ extern "C" void preburst_movie_install_hooks(void) {
     mwPlyReleaseSeamless_hook = hook_release_seamless;
     mwPlyFxSetOutBufSize_hook = hook_set_out_buf_size;
     mwPlyFxCnvFrmARGB8888_hook = hook_cnv_argb8888;
-    lbl_805D6BF4 = hook_flip_planes;
+    get_frame_planes_hook = hook_flip_planes;
 }
 
 extern "C" void preburst_movie_set_auto_end(int32_t enable) { movie_auto_end = enable != 0; }

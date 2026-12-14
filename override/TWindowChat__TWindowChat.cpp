@@ -4,8 +4,7 @@
 
 TWindowChat::~TWindowChat() {
     preburst_chat_leave_game();
-    TObjPlayer *player;
-    player = get_player_by_client_id(local_client_id);
+    TObjPlayer *player = get_player_by_client_id(local_client_id);
     if (player != NULL) {
         if (!(this->flags & 2)) {
             if (this->is_mode_bit6()) {

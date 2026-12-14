@@ -20,7 +20,7 @@ s32 load_streamed_prs_texture(const char *name, NJS_TEXLIST *texlist) {
     safe_free(h);
     return 1;
 #else
-    buf = alloc(0x100000);
+    buf = alloc(STREAMED_PRS_TEXTURE_BUFFER_SIZE);
     prs_decompress_buffer(h, buf);
     load_gvm_texture_archive(buf, texlist);
     safe_free(buf);

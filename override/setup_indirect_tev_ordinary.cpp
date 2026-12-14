@@ -10,7 +10,7 @@
 #include "preburst_seam.h"
 
 void setup_indirect_tev_ordinary(TEffIndirectCtrl *ctrl, s32 sampler, s32 scale, s32 second) {
-    GXIndTexScale scales[5] = {GX_ITS_1, GX_ITS_2, GX_ITS_4, GX_ITS_8, GX_ITS_16};
+    GXIndTexScale scales[5] = { GX_ITS_1, GX_ITS_2, GX_ITS_4, GX_ITS_8, GX_ITS_16 };
     f32 m0[2][3];
     f32 m1[2][3];
     preburst_draw_indirect_stages(1);

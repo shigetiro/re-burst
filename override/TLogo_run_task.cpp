@@ -12,24 +12,24 @@
 // setting off, preburst_logo_skip is 0 and each screen shows as on the console. No pso-decomp change retires it: it is
 // the port's change of behavior, kept while the setting is.
 #include "preburst_seam.h"
-#include "pso/system/TScreenFadeIn.h"
-#include "pso/system/TScreenFadeOut.h"
+#include "pso/system/TFadeIn.h"
+#include "pso/system/TFadeOut.h"
 
 // The fade-in of the screen TLogo made last (keep_fade_in), or NULL once it is put away.
-static TScreenFadeIn *logo_fade_in;
+static TFadeIn *logo_fade_in;
 
-// Keeps the fade-in a logo screen's constructor has just started: its last act, new TScreenFadeIn(tl_00, ...), puts
+// Keeps the fade-in a logo screen's constructor has just started: its last act, new TFadeIn(tl_00, ...), puts
 // it last among tl_fade's children, as TObject's constructor appends a child.
 static void keep_fade_in() {
     TObject *first = tl_fade->m_down;
-    logo_fade_in = first != NULL ? static_cast<TScreenFadeIn *>(first->m_prev) : NULL;
+    logo_fade_in = first != NULL ? static_cast<TFadeIn *>(first->m_prev) : NULL;
 }
 
 // Ends the showing screen's fade-in now, for a screen still fading in: the fade-in, not yet ended (a fade-in's end
 // puts it away), is put away without its callback, and the screen's fade-out, with the callback its run_task gives it,
 // starts from the fade-in's level. 0, and nothing changed, when the kept fade-in is not tl_fade's any more.
 static int end_fade_in(void (*fade_out_done)(TObject *)) {
-    TScreenFadeIn *fade_in = logo_fade_in;
+    TFadeIn *fade_in = logo_fade_in;
     TObject *child = tl_fade->m_down;
     while (child != NULL && child != fade_in)
         child = child->m_next;
@@ -39,53 +39,53 @@ static int end_fade_in(void (*fade_out_done)(TObject *)) {
     fade_in->callback = NULL;
     fade_in->disallow_rendering();
     fade_in->queue_destruction();
-    TScreenFadeOut *fade_out = new TScreenFadeOut(tl_00, fade_out_done);
+    TFadeOut *fade_out = new TFadeOut(tl_00, fade_out_done);
     fade_out->alpha = fade_in->alpha;
     return 1;
 }
 
 void TLogo::run_task() {
     switch (state) {
-    case 0:
-        if (TLogo::check_progressive_ready() != 0) {
+    case LOGO_SEQUENCE_CHECK_VIDEO_MODE:
+        if (check_progressive_ready() != 0) {
             if (is_logo_clear_flag_set()) {
                 vi_config = new TAdVIConfigGC(this);
-                state = 1U;
+                state = LOGO_SEQUENCE_VI_CONFIG;
                 return;
             }
             sega_logo = new TAdSEGAlogo(this);
             keep_fade_in();
-            state = 4U;
+            state = LOGO_SEQUENCE_SEGA_LOGO;
             return;
         }
         sega_logo = new TAdSEGAlogo(this);
         keep_fade_in();
-        state = 4U;
+        state = LOGO_SEQUENCE_SEGA_LOGO;
         return;
-    case 1:
+    case LOGO_SEQUENCE_VI_CONFIG:
         if ((vi_config != NULL) && vi_config->is_answered()) {
             sega_logo = new TAdSEGAlogo(this);
             keep_fade_in();
-            state = 4U;
+            state = LOGO_SEQUENCE_SEGA_LOGO;
             return;
         }
         break;
-    case 2:
-        if (has_network_adapter(1) == 0) {
+    case LOGO_SEQUENCE_CHECK_MODEM_UNUSED:
+        if (has_network_adapter(NETWORK_ADAPTER_MODE_MODEM) == 0) {
             modem_check = new TAdTrialModemChkGC(this);
-            state = 3U;
+            state = LOGO_SEQUENCE_TRIAL_MODEM_CHECK;
             return;
         }
         sega_logo = new TAdSEGAlogo(this);
-        state = 4U;
+        state = LOGO_SEQUENCE_SEGA_LOGO;
         return;
-    case 4:
+    case LOGO_SEQUENCE_SEGA_LOGO:
         if (is_sega_logo_done(sega_logo)) {
             sega_logo->queue_destruction();
             sega_logo = NULL;
             sonic_logo = new TAdSoniclogo(this);
             keep_fade_in();
-            state = 5U;
+            state = LOGO_SEQUENCE_SONIC_LOGO;
             return;
         }
         if (preburst_logo_skip(TAdSEGAlogo::state)) {
@@ -95,13 +95,13 @@ void TLogo::run_task() {
                 sega_logo->m_wait_frames = 60;
         }
         break;
-    case 5:
+    case LOGO_SEQUENCE_SONIC_LOGO:
         if (is_logo_exit_requested(sonic_logo)) {
             sonic_logo->queue_destruction();
             sonic_logo = NULL;
             adx_logo = new TAdADXlogo(this);
             keep_fade_in();
-            state = 6U;
+            state = LOGO_SEQUENCE_ADX_LOGO;
             return;
         }
         if (preburst_logo_skip(TAdSoniclogo::state)) {
@@ -111,11 +111,11 @@ void TLogo::run_task() {
                 sonic_logo->m_wait_frames = 0x3c;
         }
         break;
-    case 6:
+    case LOGO_SEQUENCE_ADX_LOGO:
         if (is_adx_logo_done(adx_logo)) {
             adx_logo->queue_destruction();
             adx_logo = NULL;
-            state = 7U;
+            state = LOGO_SEQUENCE_EXIT;
             return;
         }
         if (preburst_logo_skip((s32)TAdADXlogo::state)) {
@@ -125,7 +125,7 @@ void TLogo::run_task() {
                 adx_logo->m_frames = 60;
         }
         break;
-    case 7:
+    case LOGO_SEQUENCE_EXIT:
         request_main_phase(MAIN_PHASE_TRIAL_AGREEMENT);
         break;
     }

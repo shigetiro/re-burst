@@ -29,15 +29,16 @@ s32 TLobby::handle_msg_type1(s32 floor) {
             bswap_32((u32 *)&record_floor);
             bswap_32((u32 *)&byte_size);
             if ((type == 1) && (record_floor == floor)) {
-                n = (u32) byte_size / (fields + 4);
-                rows = n > 0 ? (FloorObjectSetRow *)alloc(n * sizeof(FloorObjectSetRow)) : (FloorObjectSetRow *)(record + 1);
+                n = (u32)byte_size / (fields + 4);
+                rows = n > 0 ? (FloorObjectSetRow *)alloc(n * sizeof(FloorObjectSetRow))
+                             : (FloorObjectSetRow *)(record + 1);
                 if (rows == NULL) {
                     return 0;
                 }
                 preburst_set_rows_step(rows, record + 1, n, fields, sizeof(FloorObjectSetRow));
                 convert_quest_object_rows(rows, n * sizeof(FloorObjectSetRow));
                 assign_object_ids(rows, n, get_floor_area(record_floor));
-                TLobby::load_object_set_entries(record_floor, (u8 *)rows, n * sizeof(FloorObjectSetRow));
+                load_object_set_entries(record_floor, rows, n * sizeof(FloorObjectSetRow));
                 if (n > 0) {
                     safe_free(rows);
                 }

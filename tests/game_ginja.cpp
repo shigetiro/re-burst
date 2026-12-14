@@ -9,7 +9,6 @@
 // ginja_texture_matrix4, ginja_post_stages, ginja_lists_mask, ginja_ids_stable, ginja_lights_fog, ginja_radar_view
 // ginja_written_values and ginja_swap (preburst_ginja_*).
 #include "types.h"
-#include "pso/camera/RadarMapViewState.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "ginja/AngleLookup.h"
 #include "ginja/ChunkMaterialState.h"
@@ -19,13 +18,12 @@
 #include "pso/render/GinjaMaterialTextureSlot.h"
 #include "ginja/GinjaModel.h"
 #include "pso/render/GinjaUvScroll.h"
-#include "pso/render/ScrolledStripCount.h"
 #include "pso/system/scene/UvScrollBuffer.h"
 #include "ginja/GinjaView.h"
 #include "ginja/RenderSbssGlobals.h"
 #include "pso/render/render_util.h"
 #include "pso/render/psoLoadTexture.h"
-#include "pso/render/TTextureWave.h"
+#include "pso/render/TPvrWave.h"
 #include "pso/system/scene/OfflineGameScene.h"
 #include "ginja/SceneFog.h"
 #include "ginja/gjLight.h"
@@ -944,7 +942,8 @@ int preburst_check_ginja_ids_stable() {
         CHECK(frame_ids() == std::vector<uint64_t>(first.begin(), first.begin() + 2));
 
         // Shared template model drawn under one container object with per-part owners (as TScene draws map sections):
-        // culling or reordering one part must never pair another part's transform on interpolated subframes (alpha 0.5).
+        // culling or reordering one part must never pair another part's transform on interpolated subframes (alpha
+        // 0.5).
         int container = 0, sec_a = 0, sec_b = 0;
         const auto draw_at = [&](const void* sec, uint64_t part, bool use_part, float x, float z) {
             if (use_part)
@@ -973,7 +972,8 @@ int preburst_check_ginja_ids_stable() {
                     CHECK(part_ids[i] != part_ids[j]);
         }
 
-        // Frame 2: sec_a culled, only sec_b drawn. At alpha = 0.5, sec_b must stay at (565, 0, -825), not blend from sec_a.
+        // Frame 2: sec_a culled, only sec_b drawn. At alpha = 0.5, sec_b must stay at (565, 0, -825), not blend from
+        // sec_a.
         preburst_object_begin(&container);
         draw_at(&sec_b, 0, true, 565.0f, -825.0f);
         preburst_object_end();
@@ -1190,9 +1190,9 @@ int preburst_check_ginja_radar_view() {
         };
         for (int mode = 0; mode < 3; mode++) {
             draw_ginja_object(t.root());
-            core->begin_map_view(mode);
+            core->begin_map_view(static_cast<radar_view_mode_id>(mode));
             core->draw_player_markers();
-            core->setup_view(mode);
+            core->setup_view(static_cast<radar_view_mode_id>(mode));
             draw_ginja_object(t.root());
             preburst_frame_end();
             sl_resolved_frame r{};
@@ -1785,8 +1785,8 @@ int preburst_check_texture_wave_dirty() {
             h.size = static_cast<u32>(texel_bytes);
             h.pixels = t == &wave_texture ? slot.data() : console_slot.data();
         }
-        alignas(TTextureWave) unsigned char storage[sizeof(TTextureWave)];
-        TTextureWave* wave = new (storage) TTextureWave(&wave_texture.list); // never freed: its texels are the test's
+        alignas(TPvrWave) unsigned char storage[sizeof(TPvrWave)];
+        TPvrWave* wave = new (storage) TPvrWave(&wave_texture.list); // never freed: its texels are the test's
         wave->image_data = image;
         wave->output = output;
         wave->displacement_map = map.data();

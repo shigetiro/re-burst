@@ -7,17 +7,17 @@
 #include <sonar/endian.h>
 
 void TAdSinglePlyChrSelectGC::reset_save_header() {
-  DateStamp now;
-  u64 serial_number;
-  memset(system_save_payload, 0, sizeof(*system_save_payload));
-  system_save_payload->music_stream_gain = -50;
-  system_save_payload->cue_stream_gain = 0;
-  system_save_payload->language = TLanguage::get_default_language();
-  system_save_payload->clock_offset_frames = default_clock_offset_frames();
-  system_save_payload->udp_option = 0;
-  system_save_payload->surround_sound = 0;
-  TAdPlayerLoadGC::reset_load_state(0, &serial_number);
-  sl_store_be64(system_save_payload->serial_number, serial_number);
-  getDateStamp(&now);
-  DateToSeconds(&now, (int *)&system_save_payload->serial_seed);
+    DateStamp now;
+    u64 serial_number;
+    memset(system_save_payload, 0, sizeof(*system_save_payload));
+    system_save_payload->music_stream_gain = -50;
+    system_save_payload->cue_stream_gain = 0;
+    system_save_payload->language = TLanguage::get_default_language();
+    system_save_payload->clock_offset_frames = default_clock_offset_frames();
+    system_save_payload->udp_option = 0;
+    system_save_payload->surround_sound = 0;
+    TAdPlayerLoadGC::reset_load_state(0, &serial_number);
+    sl_store_be64(system_save_payload->serial_number, serial_number);
+    getDateStamp(&now);
+    DateToSeconds(&now, (int *)&system_save_payload->serial_seed);
 }

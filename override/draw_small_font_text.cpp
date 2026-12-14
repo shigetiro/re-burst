@@ -16,9 +16,9 @@ void draw_small_font_text(u32 color, const char *s, f32 x, f32 y, f32 scale) {
         pos.x0 = x;
         pos.y0 = y;
         id = get_small_font_glyph_id(c);
-        ((void (*)(s32, TexturedQuad *))build_small_font_glyph_quad)(id, &pos);
+        build_small_font_glyph_quad(id, &pos);
         draw_textured_quad_at_depth(&pos.x0, scale);
-        x += ((u8 (*)(s32))get_small_font_glyph_width)(id);
+        x += get_small_font_glyph_width(id);
     }
     preburst_draw_text(0);
     end_screen_draw();

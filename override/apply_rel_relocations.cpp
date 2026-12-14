@@ -5,7 +5,7 @@
 // gaps the host's file lists, the bytes of a scene its root does not reach, are then poisoned (seam/pool_marks.c).
 #include "preburst_seam.h"
 
-void *apply_rel_relocations(TRelDataFile *file) {
+void *apply_rel_relocations(TLoadInfo *file) {
     u16 *offsets;
     u8 *cur;
     RelFileTrailer *trailer;

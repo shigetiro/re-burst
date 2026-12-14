@@ -8,10 +8,9 @@
 void draw_chunk_textured_strips(s16 *list, ChunkCachedVertex *verts, u32 info, s32 large) {
     s32 skip;
     s32 n;
-    s32 draw;
+    s32 draw = 1;
     u32 count;
     (void)verts, (void)large;
-    draw = 1;
     skip = (info >> 14) & 3;
     count = info & 0x3FFF;
     if (chunk_render_flags != 0) {

@@ -5,7 +5,7 @@
 #include "preburst_seam.h"
 
 void setup_chunk_tev_stages(void) {
-    if ((u32) (model_render_flags & 0x80000) != 0) {
+    if ((model_render_flags & 0x80000) != 0) {
         preburst_draw_tev_counts(chunk_tev_stage_extra + 1, chunk_texgen_extra + 1);
     } else {
         preburst_draw_tev_counts(1, 1);

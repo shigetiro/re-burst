@@ -16,7 +16,7 @@
 #include "ginja/GinjaModel.h"
 #include "ginja/TextureLoad.h"
 #include "pso/item/TItemLoad.h"
-#include "pso/item/TRelDataFile.h"
+#include "pso/item/TLoadInfo.h"
 #include "ginja/AllocatorCallbacks.h"
 #include "pso/system/DataBlockRelocation.h"
 #include "pso/system/MallocLoadFilePrc.h"
@@ -465,7 +465,7 @@ class Compare {
             const uint8_t* name = console_ + textures + 12 * i;
             const NJS_TEXNAME& h = host.textures[i];
             ++totals.textures;
-            if (h.attr != be32(name + 4) || h.texaddr != be32(name + 8))
+            if (h.attr != be32(name + 4) || h.global_index != be32(name + 8))
                 fail("texture " + std::to_string(i) + ": its attr or texaddr differs");
             const Target name_at = target_at(textures + 12 * i);
             const uint32_t text = name_at.offset;
@@ -1410,7 +1410,7 @@ void compare_object_file(const std::vector<uint8_t>& file) {
     }
     std::vector<uint64_t> buffer(host_file.size() / 8 + 1);
     std::memcpy(buffer.data(), host_file.data(), host_file.size());
-    TRelDataFile loaded;
+    TLoadInfo loaded;
     loaded.data = reinterpret_cast<u8*>(buffer.data());
     loaded.size = static_cast<s32>(host_file.size());
     void* root = apply_rel_relocations(&loaded);

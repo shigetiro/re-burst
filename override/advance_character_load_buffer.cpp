@@ -16,8 +16,7 @@ u8 *advance_character_load_buffer(s32 slot, s32 size) {
     }
     size = (size + 0x1F) & ~0x1F;
     if (slot < ARRAY_COUNT(chr_select_load_buffer_base_table)) {
-        p = chr_select_load_buffer_base_table[slot];
-        p += size;
+        p = chr_select_load_buffer_base_table[slot] + size;
 #if defined(__DREAMCAST__)
         s32 base_slots = (s32)(OSReferentSize(chr_select_load_buffer_base) / CHARACTER_LOAD_SLOT_SIZE);
         if (base_slots < 1) base_slots = 1;
@@ -36,8 +35,7 @@ u8 *advance_character_load_buffer(s32 slot, s32 size) {
     }
     {
         s32 j = slot - 4;
-        p = chr_select_load_buffer_table[j];
-        p += size;
+        p = chr_select_load_buffer_table[j] + size;
         if (p >= chr_select_load_buffer + (j + 1) * CHARACTER_LOAD_SLOT_SIZE) {
             return NULL;
         }

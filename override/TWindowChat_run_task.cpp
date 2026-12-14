@@ -9,9 +9,9 @@ void TWindowChat::run_task() {
         this->handle_chat_input();
         this->handle_input();
         if (composer->has_text()) {
-            flags = (u16) (flags | 4);
+            flags |= 4;
             return;
         }
-        flags = (u16) (flags & 0xFFFFFFFB);
+        flags &= ~0x4;
     }
 }

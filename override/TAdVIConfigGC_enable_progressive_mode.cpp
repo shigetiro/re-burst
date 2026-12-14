@@ -4,7 +4,7 @@
 #include "preburst_seam.h"
 
 void TAdVIConfigGC::enable_progressive_mode() {
-    OSSetProgressiveMode(1);
+    OSSetProgressiveMode(OS_PROGRESSIVE_MODE_ON);
     active_gx_render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_PROG);
     VIConfigure(active_gx_render_mode);
     VIFlush();

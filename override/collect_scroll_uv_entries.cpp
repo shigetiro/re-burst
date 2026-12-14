@@ -17,10 +17,10 @@ void collect_scroll_uv_entries(UvScrollBuffer *buffer, GinjaModel *model, s32 id
     u32 arrays;
     s32 first;
     lists = 0;
-    if (model->primary != 0 && has_texture_scroll_entry(model->primary, (u16) id) == 1) {
+    if (model->primary != 0 && has_texture_scroll_entry(model->primary, (u16)id) == 1) {
         lists |= 1;
     }
-    if (model->secondary != 0 && has_texture_scroll_entry(model->secondary, (u16) id) == 1) {
+    if (model->secondary != 0 && has_texture_scroll_entry(model->secondary, (u16)id) == 1) {
         lists |= 2;
     }
     if (lists != 0) {

@@ -5,9 +5,8 @@
 // game's. Nothing retires it: it is the seam of a write into a model.
 #include "preburst_seam.h"
 void TBoss3VoloptP02::run_task() {
-    f32 wave;
+    f32 wave = sin_table_lookup(pulse_angle);
     s32 previous;
-    wave = sin_table_lookup(pulse_angle);
     preburst_models_store8(&node_44_color[6], (s8)fabs_float(wave * pulse_color[0]));
     preburst_models_store8(&node_44_color[5], (s8)fabs_float(wave * pulse_color[1]));
     preburst_models_store8(&node_44_color[4], (s8)fabs_float(wave * pulse_color[2]));
@@ -18,30 +17,30 @@ void TBoss3VoloptP02::run_task() {
         } else if (was_hit()) {
             if (TBoss3Volopt::is_v2_mode()) {
                 distribute_part_damage();
-                actorFlags &= ~0x200;
+                actorFlags &= ~ACTOR_FLAG_HIT;
                 position.y = 0.0f;
             } else {
                 run_hit_reaction();
             }
         }
-        if (test_actor_flags(0x4000)) {
-            if (this->add_status_effect_timer(4, -1) <= 0) {
-                status_effects[4].clear();
-                clear_actor_flags(0x4000);
+        if (test_actor_flags(ACTOR_FLAG_ACTION_HOLD)) {
+            if (this->add_status_effect_timer(STATUS_SLOT_ACTION_HOLD, -1) <= 0) {
+                status_effects[STATUS_SLOT_ACTION_HOLD].clear();
+                clear_actor_flags(ACTOR_FLAG_ACTION_HOLD);
             }
         } else {
             if (mode != next_action) {
                 previous = state;
-                if (previous != -1) {
+                if (previous != STATE_LEAVE) {
                     saved_state = previous;
-                    state = -1;
-                    run_state();
+                    state = STATE_LEAVE;
+                    dispatch_state();
                 }
                 previous_action = mode;
                 mode = next_action;
-                state = 0;
+                state = STATE_ENTER;
             }
-            run_state();
+            dispatch_state();
             update_prev_position();
             copy_position();
             submit_cursor_candidate(this, -1);

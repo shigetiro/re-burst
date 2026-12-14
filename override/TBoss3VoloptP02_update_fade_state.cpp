@@ -8,11 +8,11 @@ void TBoss3VoloptP02::update_fade_state() {
     f32 frame;
     s8 alpha;
     switch (state) {
-    case 0:
-        actorFlags |= 0x40000;
+    case STATE_ENTER:
+        actorFlags |= ACTOR_FLAG_UNTARGETABLE;
         this->requested_action = 8;
-        state = 2;
-    case 2:
+        state = FADE_STEP_APPEAR;
+    case FADE_STEP_APPEAR:
         advance_animation();
         frame = this->frame;
         alpha = 0;
@@ -29,10 +29,10 @@ void TBoss3VoloptP02::update_fade_state() {
             run_idle_action();
             break;
         }
-    case 1:
+    case STATE_RUN:
         break;
-    case -1:
-        actorFlags &= ~0x40000;
+    case STATE_LEAVE:
+        actorFlags &= ~ACTOR_FLAG_UNTARGETABLE;
         break;
     }
 }

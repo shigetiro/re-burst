@@ -13,12 +13,12 @@ void set_ginja_material_color(u32 v, u32 changed) {
     ginja_material_cache.material_color.g = (v & 0xFF0000) >> 16;
     ginja_material_cache.material_color.b = (v & 0xFF00) >> 8;
     ginja_material_cache.material_color.a = v & 0xFF;
-    if ((u32) (ginja_draw_flags & 2) != 0U) {
+    if ((ginja_draw_flags & 2) != 0) {
         preburst_channel_material(GX_COLOR0A0, fallback.r, fallback.g, fallback.b, fallback.a);
-    } else if ((u32) (model_render_flags & 0x10) != 0U) {
+    } else if ((model_render_flags & 0x10) != 0) {
         convert_color_f32_to_u8(&model_material_color, &converted);
         preburst_channel_material(GX_COLOR0A0, converted.r, converted.g, converted.b, converted.a);
-    } else if ((u32) (model_render_flags & 0x20) != 0U) {
+    } else if ((model_render_flags & 0x20) != 0) {
         convert_color_u8_to_f32(mat, &add);
         add.a += model_material_color.a;
         add.r += model_material_color.r;

@@ -9,14 +9,10 @@
 
 s32 poll_keyboard_port(s32 chan, u8 *out) {
     u32 resp[2];
-    u8 unused[4];
     u32 bit;
-    s32 enabled;
-    KeyboardChannelState *state;
-    s32 err;
+    s32 enabled = OSDisableInterrupts();
+    KeyboardChannelState *state = &keyboard_pad_state_table[chan];
     s32 ret;
-    enabled = OSDisableInterrupts();
-    state = &keyboard_pad_state_table[chan];
     bit = 0x80000000U >> chan;
     if (state->type != 1 && state->type != 2) {
         state->err = -1;
@@ -33,18 +29,7 @@ s32 poll_keyboard_port(s32 chan, u8 *out) {
     } else if (!SIGetResponse(chan, resp) || (resp[0] & 0x80000000)) {
         state->err = -3;
     } else {
-        if (resp[0] & 0x20000000) {
-            err = -128;
-        } else if (resp[0] & 0x10000000) {
-            err = -3;
-        } else {
-            if (!verify_keyboard_checksum(resp)) {
-                err = -3;
-            } else {
-                err = 0;
-            }
-        }
-        state->err = err;
+        state->err = keyboard_response_error(resp);
         switch (state->err) {
         case -128:
             SIDisablePolling(bit);

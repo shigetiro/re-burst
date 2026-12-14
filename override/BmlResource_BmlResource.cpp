@@ -7,7 +7,8 @@
 #include "preburst_seam.h"
 #endif
 
-BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCallback on_loaded, void *on_loaded_arg, void *load_buffer) {
+BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCallback on_loaded, void *on_loaded_arg,
+                         void *load_buffer) {
     char name[32];
     BmlArchiveHeader *hdr;
     s32 blk;
@@ -43,7 +44,7 @@ BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCal
     flags = this->flags;
     if (flags & 1) {
         pump_frames();
-        lbl_805D4AD0 = 1;
+        bml_archive_load_started = 1;
         {
             TGStream st(descriptor->archive_filename, 0);
             if (st.get_file_size() <= 0) {
@@ -52,12 +53,12 @@ BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCal
                 return;
             }
             sectors = (((model_count + motion_count + 1) << 6) + 0x7FF) / 0x800;
-            if (sectors > 0x4000) {
+            if (sectors > BML_HEADER_BUFFER_SIZE) {
                 debug_printf_nop("TOO LARGE BMLHEAD SIZE(%08x)", sectors);
             }
             hdr = (BmlArchiveHeader *)bml_load_buffer;
             first = hdr->recs;
-            st.read_data(hdr, (s32)(sectors << 11));
+            st.read_data(hdr, sectors << 11);
             switch (hdr->compressed) {
             case 0x50:
                 bml_load_state = 1;
@@ -74,8 +75,8 @@ BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCal
             rec = first;
             for (i = 0; i < model_count; i++, rec++) {
                 size = rec->size;
-                if (size > 0x40000) {
-                    file_debug_printf("TBinModel: tmpbuf overflow(%x)", size - 0x40000);
+                if (size > TMP_BUF_SIZE) {
+                    file_debug_printf("TBinModel: tmpbuf overflow(%x)", size - TMP_BUF_SIZE);
                 }
                 switch (bml_load_state) {
                 case 1:
@@ -167,8 +168,8 @@ BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCal
             }
             for (j = 0; j < motion_count; j++, rec++) {
                 s32 sz = rec->size;
-                if (sz > 0x40000) {
-                    file_debug_printf("TBinModel: tmpbuf overflow(%x)", sz - 0x40000);
+                if (sz > TMP_BUF_SIZE) {
+                    file_debug_printf("TBinModel: tmpbuf overflow(%x)", sz - TMP_BUF_SIZE);
                 }
                 switch (bml_load_state) {
                 case 1: {
@@ -229,7 +230,7 @@ BmlResource::BmlResource(s32 kind, BmlResourceDescriptor *descriptor, BmlLoadCal
         loaded_textures = 0;
         loaded_motions = 0;
         loaded_models = 0;
-        load_state = 0;
+        load_state = LOAD_STATE_OPEN;
         pad_14 = 0;
         add_named_entry(this, descriptor->archive_filename);
     }

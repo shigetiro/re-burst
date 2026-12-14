@@ -34,7 +34,7 @@
 #include "pso/item/TItemData.h"
 #include "pso/item/TItemDisconnectCtrl.h"
 #include "pso/item/TItemObject.h"
-#include "pso/item/TRelDataFile.h"
+#include "pso/item/TLoadInfo.h"
 #include "pso/item/armor/TItemProArmor.h"
 #include "pso/item/armor/TItemProUnit.h"
 #include "pso/item/drop/TItemDrop.h"
@@ -773,7 +773,7 @@ struct Loaded {
 };
 
 bool relocate(Loaded& loaded) {
-    TRelDataFile file;
+    TLoadInfo file;
     file.data = reinterpret_cast<u8*>(loaded.block.data());
     file.size = static_cast<s32>(loaded.plain.size());
     loaded.root = apply_rel_relocations(&file);

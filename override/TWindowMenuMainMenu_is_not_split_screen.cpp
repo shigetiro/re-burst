@@ -6,4 +6,6 @@
 // its own frame, as in a split screen's tile. Nothing retires it: it is the menus' seam.
 #include "preburst_seam.h"
 
-s32 TWindowMenuMainMenu::is_not_split_screen() { return !is_split_screen() && preburst_windows_menu_joins_hud(); }
+s32 TWindowMenuMainMenu::is_not_split_screen() {
+    return !is_split_screen() && preburst_windows_menu_joins_hud();
+}

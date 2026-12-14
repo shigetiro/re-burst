@@ -108,7 +108,7 @@ void TScene::render_static_map_section(SceneMaterialSection *scene_material_sect
             draw_ginja_object(node);
         }
         if (e->flags & 0x10) {
-            TScene::apply_single_screen_state();
+            apply_single_screen_state();
         }
         if (e->flags & 2) {
             model_render_flags &= ~1;

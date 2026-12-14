@@ -13,10 +13,10 @@ typedef uintptr_t uaddr;
 typedef intptr_t saddr;
 
 typedef int BOOL;
-#define TRUE 1
+#define TRUE  1
 #define FALSE 0
 
-#ifndef __cplusplus
+#if !defined(__cplusplus) || __cplusplus < 201103L
 #ifndef nullptr
 #define nullptr NULL
 #endif

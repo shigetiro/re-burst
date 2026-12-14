@@ -9,8 +9,8 @@
 // pso-decomp change retires it: it is the port's change of behavior, its online play on any server.
 #include "preburst_seam.h"
 
-s32 TProtocol::set_server_info(const char *serial_v1, const char *access_key_v1, const char *serial,
-                               const char *access_key, const char *host, u16 port) {
+server_connect_result TProtocol::set_server_info(const char *serial_v1, const char *access_key_v1, const char *serial,
+                                                 const char *access_key, const char *host, u16 port) {
     s32 error;
     char server_host[32];
     u16 server_port;
@@ -18,27 +18,27 @@ s32 TProtocol::set_server_info(const char *serial_v1, const char *access_key_v1,
     (void)host;
     (void)port;
     if (preburst_online_server(server_host, sizeof(server_host), &server_port) == 0) {
-        return 2;
+        return SERVER_CONNECT_RESOLVE_FAILED;
     }
     error = resolve_domain(server_host);
     set_port(server_port);
     if (error != 0) {
         preburst_online_connected(2);
-        return 2;
+        return SERVER_CONNECT_RESOLVE_FAILED;
     }
     memset(m_serial_number_v1, 0, sizeof(m_serial_number_v1));
     memset(m_access_key_v1, 0, sizeof(m_access_key_v1));
     memset(m_serial_number2, 0, sizeof(m_serial_number2));
     memset(m_access_key2, 0, sizeof(m_access_key2));
-    strncpy(m_serial_number_v1, serial_v1, 8);
-    strncpy(m_access_key_v1, access_key_v1, 12);
-    strncpy(m_serial_number2, serial, 8);
-    strncpy(m_access_key2, access_key, 12);
+    strncpy(m_serial_number_v1, serial_v1, SERIAL_NUMBER_LENGTH);
+    strncpy(m_access_key_v1, access_key_v1, ACCESS_KEY_LENGTH);
+    strncpy(m_serial_number2, serial, SERIAL_NUMBER_LENGTH);
+    strncpy(m_access_key2, access_key, ACCESS_KEY_LENGTH);
     if (open() < 0) {
         preburst_online_connected(1);
-        return 1;
+        return SERVER_CONNECT_OPEN_FAILED;
     }
     recv();
     preburst_online_connected(0);
-    return 0;
+    return SERVER_CONNECT_OK;
 }

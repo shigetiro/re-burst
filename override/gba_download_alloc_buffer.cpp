@@ -6,7 +6,7 @@ void gba_download_alloc_buffer() {
     gba_download_data_buffer = NULL;
     gba_download_data_size = 0;
 #if !defined(__DREAMCAST__)
-    gba_download_data_buffer = static_cast<u8 *>(xmalloc(0x40000));
+    gba_download_data_buffer = static_cast<u8 *>(xmalloc(GBA_JOYBOOT_PROGRAM_SIZE_MAX));
     gba_download_data_size = 0;
 #endif
 }

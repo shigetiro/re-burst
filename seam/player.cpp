@@ -14,13 +14,13 @@
 #include <dolphin/pad.h>
 
 #include "pso/object/base/CollisionActorLookup.h"
-#include "pso/object/base/TObjChara.h"
+#include "pso/object/base/TObjAction.h"
 #include "pso/player/LocalClientId.h"
 #include "pso/player/PlayerStats.h"
 #include "pso/player/TObjPlayer.h"
 #include "pso/player/TPlyInventory.h"
 #include "pso/player/TPlyItem.h"
-#include "pso/quest/TOQuestTalkBase.h"
+#include "pso/quest/TOInfo.h"
 #include "pso/quest/QuestStoryFlags.h"
 #include "pso/system/MainPhaseState.h"
 #include "pso/system/scene/TScene.h"
@@ -164,7 +164,7 @@ extern "C" int32_t preburst_state_trace_line(char* out, uint32_t size, int heade
     // kind, the four characters of its class name from the 11th (a name shorter than 13 has none that the console's
     // bytes past its end would match).
     for (uint32_t i = 0; i < 16; i++) {
-        const TObjCollidable* entity = static_cast<int32_t>(i) < entity_table_count ? entity_table[i] : nullptr;
+        const TObjColli* entity = static_cast<int32_t>(i) < entity_table_count ? entity_table[i] : nullptr;
         const bool chara = entity != nullptr && entity->entity_id < 0x4000;
         const char* name = chara ? entity->m_name : nullptr;
         const bool named = name != nullptr && strlen(name) >= 13;
@@ -175,7 +175,7 @@ extern "C" int32_t preburst_state_trace_line(char* out, uint32_t size, int heade
                    static_cast<uint32_t>(static_cast<uint8_t>(name[12])) << 8 | static_cast<uint8_t>(name[13]);
         line.put("e", i, "_id", entity != nullptr, entity != nullptr ? entity->entity_id : 0);
         line.put("e", i, "_kind", named, kind);
-        line.put("e", i, "_hp", chara, chara ? static_cast<uint16_t>(static_cast<const TObjChara*>(entity)->hp) : 0);
+        line.put("e", i, "_hp", chara, chara ? static_cast<uint16_t>(static_cast<const TObjAction*>(entity)->hp) : 0);
     }
 
     // The quest flags of the first difficulty, a word of four a column, as the console's memory holds them.
@@ -190,7 +190,7 @@ extern "C" int32_t preburst_state_trace_line(char* out, uint32_t size, int heade
 }
 
 extern "C" int32_t preburst_distance_talk_active(void* talk) {
-    auto* object = static_cast<TOQuestTalkBase*>(talk);
+    auto* object = static_cast<TOInfo*>(talk);
     if (object->active == 1 || object->activation != 1 || object->object_state != 0)
         return object->active;
     // The game's update_active_state, at the drawing's reach: a player within 70 across the ground times the factor.

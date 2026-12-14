@@ -1125,7 +1125,7 @@ target_link_libraries(preburst_import_lib PUBLIC sonar::import sonar::fmt_prs so
 # the game's units are given by sonar::legacy, comes first.
 sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LANGUAGE CXX
                  INCLUDES sonar/legacy/compiler.h pso/effect/particle/ParticleParam.h pso/boss/derolle/TObjBoss2Tunnel.h
-                          pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/DrawLineResource.h
+                          pso/system/BmlResource.h pso/player/PlayerLevelTable.h pso/ui/frontend/TAdDrawLineCtrl.h
                           pso/ui/frontend/TAdDrawLineTask.h pso/system/NinjaTypes.h ginja/GinjaMaterialState.h
                           ginja/GinjaModel.h pso/system/scene/TSceneMaterial.h pso/system/scene/TScene.h
                           pso/map/CsnGeometry.h pso/map/MapSetArchive.h pso/item/item_pmt.h pso/item/TItemData.h

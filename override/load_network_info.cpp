@@ -16,8 +16,8 @@ s32 load_network_info(void) {
     u32 status;
     network_info_flags = 0;
     get_network_adapter_type((s32 *)&status);
-    if (status == 5) {
-        status = 4;
+    if (status == NETWORK_ADAPTER_BROADBAND) {
+        status = NETWORK_ADAPTER_BROADBAND_CONFIG;
     }
     if (network_config_open != 0) {
         close_network_config();
@@ -28,7 +28,7 @@ s32 load_network_info(void) {
     init_card_lib(get_player_data_load_buffer());
     init_network_config_defaults();
     get_or_set_network_config_mode(2);
-    network_info_flags |= 1;
+    network_info_flags |= NETWORK_INFO_FLAG_LOADED;
     check_card_lib_ready();
     load_player_data();
     return has_broadband_adapter() != 0 ? 1 : 0;

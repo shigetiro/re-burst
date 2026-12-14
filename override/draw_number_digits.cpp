@@ -14,10 +14,10 @@ void draw_number_digits(u32 color, s16 value, u16 digits, f32 x, f32 y, f32 scal
     preburst_draw_text(1);
     for (i = 0; i < digits; i++) {
         id = get_small_font_glyph_id((u8)(value % 10) + '0');
-        x -= ((u8 (*)(s32))get_small_font_glyph_width)(id);
+        x -= get_small_font_glyph_width(id);
         pos.x0 = x;
         pos.y0 = y;
-        ((void (*)(s32, TexturedQuad *))build_small_font_glyph_quad)(id, &pos);
+        build_small_font_glyph_quad(id, &pos);
         draw_textured_quad_at_depth(&pos.x0, scale);
         value /= 10;
     }

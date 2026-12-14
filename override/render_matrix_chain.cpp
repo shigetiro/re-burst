@@ -13,7 +13,7 @@ void render_matrix_chain(NJS_OBJECT *model) {
         if (model_node_callback != NULL) {
             model_node_callback(node);
         }
-        if ((node->model != NULL) && !(node->evalflags & 8)) {
+        if ((node->model != NULL) && !(node->evalflags & NJD_EVAL_HIDE)) {
             model_draw_context->draw(node->model);
         }
         if (node->child != NULL) {

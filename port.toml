@@ -108,7 +108,7 @@ byte_counts = [
     "sys_heap_realloc(p, n)",
     "copy_texture_data_and_flush(p, p, n)",
     "load_sin_board_image(p, n)",
-    "TLanguage::read_into_buffer(p, n)",
+    "read_into_buffer(p, n)",
     "add_floor_event_set(-, p, n)",
     "TQuestVmDownLoadServer::encrypt_download_data(p, n)",
     "TQuestVmDownLoadServer::unshuffle_and_decrypt(p, n)",
@@ -145,17 +145,7 @@ bytes = [
 pools = ["THeap::heap_alloc(n)"]
 # The casts of a variable's address to a larger type that stay in the variable's bytes, which `rewrite --faults`
 # passes (sonarlib's docs/porting.md, the layout pass). Each is a method called on a local, cast to the method's class.
-in_bounds = [
-    # bswap_6xAD_subordinate_action swaps the header's client ID and sends the header's size, 0x11 words: the 0x44
-    # bytes.
-    "src/pso/effect/item/TItemEffOrgaFlowShot.cpp send_6xAD_olga_flow_subordinate_boss_actions b",
-    # bswap_vec3 swaps three words: the TLobbyHdr2's 0xc bytes.
-    "src/pso/map/MapSetData.cpp select_event_shuffle_table hdr",
-    # send_to_client sends and dispatches the header's size, one word: the G_ClientIDHeader's 4 bytes.
-    "src/pso/network/TLobby.cpp TLobby::send_6x71_to_player packet",
-    # send sends the header's size, 6 words: the G_SetBattleModeData_6x7D's 0x18 bytes.
-    "src/pso/player/TPlayerBattleCtrl.cpp send_6x7D_set_battle_mode_data msg",
-]
+in_bounds = []
 # The reads through a pointer member of an object of another type than the member's, which the pass spells as that
 # type's member at the bytes the console read (sonarlib's docs/porting.md, the layout pass), each
 # '<file> <function> <what> as <type>'.
@@ -196,7 +186,7 @@ data = [
 punned = [
     # The pointer is a dead store, which no code reads: main_task is called through its own type.
     "src/pso/system/MainFrame.cpp exit_char_create_scene TMainTask as s32",
-    "src/pso/system/MainFrame.cpp run_main_frame TMainTask as s32",
+    "src/pso/system/MainFrame.cpp run_char_create_frame TMainTask as s32",
 ]
 
 # The convert rewrite pass (PREBURST_CONVERT): each float the game converts to an unsigned 32-bit integer goes through

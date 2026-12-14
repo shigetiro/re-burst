@@ -9,11 +9,12 @@ void load_creation_shape_rel(TCMCharacter *character) {
     s32 rc;
     const char *name = chara_select_creation_shape_rel_files[character_display_index(creation_player_character)];
     s32 size = get_disc_file_size(name);
-    character->shape_rel = alloc(size > 0x44000 ? size : 0x44000);
+    character->shape_rel =
+        alloc(size > TCMCharacter::SHAPE_REL_BUFFER_SIZE ? size : TCMCharacter::SHAPE_REL_BUFFER_SIZE);
     rc = request_file_read(name, character->shape_rel, &character->shape_rel_ready, NULL);
     character->shape_rel_size = rc;
     if (rc >= 0) {
-        if (character->shape_rel_size > 0x44000) {
+        if (character->shape_rel_size > TCMCharacter::SHAPE_REL_BUFFER_SIZE) {
             return;
         }
     }

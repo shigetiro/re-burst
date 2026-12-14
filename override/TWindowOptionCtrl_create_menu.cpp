@@ -7,20 +7,25 @@
 TWindowMenu *TWindowOptionCtrl::create_menu() {
     TWindowMenu *menu;
 
-    menu = create_window_menu_default(TWindowOptionCtrl::get_option_entry(206), 9);
-    menu->add_text_entry(get_localized_text_entry(15, 0), 6, 3);
-    menu->add_text_entry(get_localized_text_entry(15, 1), 6, 7);
-    menu->add_text_entry(get_localized_text_entry(15, 2), 6, 5);
-    menu->add_text_entry(get_localized_text_entry(15, 3), 6, 9);
-    menu->add_text_entry(get_localized_text_entry(15, 4), 6, 11);
+    menu = create_window_menu_default(get_option_entry(206), 9);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_LANGUAGE), 6, STATE_OPEN_LANGUAGE);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_SOUND), 6, STATE_OPEN_SOUND);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_BGM_TEST), 6, STATE_OPEN_BGM_TEST);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_SOUND_BALANCE), 6,
+                         STATE_OPEN_SOUND_BALANCE);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_SNAPSHOT), 6,
+                         STATE_CHECK_SNAPSHOT_FILE);
     if (preburst_ui_available() != 0) {
         menu->add_text_entry("Online & License", 6, 28);
         menu->add_text_entry("System Settings", 6, 29);
     } else {
-        menu->add_text_entry(get_localized_text_entry(15, 5), 6, 16);
-        menu->add_text_entry(get_localized_text_entry(15, 6), 6, 25);
+        menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_NETWORK_OPTION), 6,
+                             STATE_OPEN_NETWORK_OPTION);
+        menu->add_text_entry(
+            get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_SERIAL_NUMBER_ACCESS_KEY_PASSWORD), 6,
+            STATE_OPEN_SERIAL_INFO);
     }
-    menu->add_text_entry(get_localized_text_entry(15, 7), 6, 27);
+    menu->add_text_entry(get_localized_text_entry(TEXT_GROUP_OPTIONS, TEXT_OPTIONS_END), 6, STATE_END);
     menu->update_layout_height(470.0f);
     menu->align_menu_entry_positions();
     return menu;

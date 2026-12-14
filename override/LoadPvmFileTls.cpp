@@ -59,7 +59,7 @@ NJS_TEXLIST *LoadPvmFileTls(const char *name) {
                 return NULL;
             }
         }
-        count = TLanguage::read_file_header(gvmh_buf, &hdr);
+        count = read_file_header(gvmh_buf, &hdr);
         if (count == 0) {
             free(gvmh_buf);
             return NULL;
@@ -76,19 +76,19 @@ NJS_TEXLIST *LoadPvmFileTls(const char *name) {
         str = (char *)(ent + count);
         for (; i < count; i++, ent++, str += 32) {
             ent->filename = str;
-            language_read_cursor += 2;
+            gvm_read_cursor += 2;
             if (hdr.flags & 1) {
-                TLanguage::read_into_buffer(str, 28);
+                read_into_buffer(str, 28);
                 str[28] = 0;
             }
             if (hdr.flags & 2) {
-                language_read_cursor += 2;
+                gvm_read_cursor += 2;
             }
             if (hdr.flags & 4) {
-                language_read_cursor += 2;
+                gvm_read_cursor += 2;
             }
             if (hdr.flags & 8) {
-                language_read_cursor += 4;
+                gvm_read_cursor += 4;
             }
         }
         free(gvmh_buf);
@@ -107,7 +107,7 @@ NJS_TEXLIST *LoadPvmFileTls(const char *name) {
         buf = tmp_buf_use_req("LoadPvmFileTls");
     }
     TGStream::gsSctLoadFile(name, buf);
-    count = TLanguage::read_file_header(buf, &hdr);
+    count = read_file_header(buf, &hdr);
     if (count == 0) {
         if (big != NULL) {
             safe_free(big);
@@ -124,19 +124,19 @@ NJS_TEXLIST *LoadPvmFileTls(const char *name) {
     str = (char *)(ent + count);
     for (; i < count; i++, ent++, str += 32) {
         ent->filename = str;
-        language_read_cursor += 2;
+        gvm_read_cursor += 2;
         if (hdr.flags & 1) {
-            TLanguage::read_into_buffer(str, 28);
+            read_into_buffer(str, 28);
             str[28] = 0;
         }
         if (hdr.flags & 2) {
-            language_read_cursor += 2;
+            gvm_read_cursor += 2;
         }
         if (hdr.flags & 4) {
-            language_read_cursor += 2;
+            gvm_read_cursor += 2;
         }
         if (hdr.flags & 8) {
-            language_read_cursor += 4;
+            gvm_read_cursor += 4;
         }
     }
     load_gvm_texture_archive(buf, res);

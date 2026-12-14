@@ -6,12 +6,10 @@
 #include "preburst_seam.h"
 
 void draw_strip_pos_normal(s16 *list, ChunkCachedVertex *verts, u32 info) {
-    s32 skip;
+    s32 skip = (info >> 14) & 3;
     s32 n;
-    u32 count;
+    u32 count = info & 0x3FFF;
     (void)verts;
-    skip = (info >> 14) & 3;
-    count = info & 0x3FFF;
     do {
         n = *list++;
         if (n < 0) {

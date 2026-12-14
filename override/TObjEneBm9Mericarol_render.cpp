@@ -28,7 +28,7 @@ void TObjEneBm9Mericarol::render() {
     fade = &camera_fades[cam];
     fade->update();
     vis = fade->updateFromCamera(&body_center);
-    if (this->mode == 12) {
+    if (this->mode == STATE_DESTROY) {
         return;
     }
     if (is_online()) {
@@ -45,13 +45,13 @@ void TObjEneBm9Mericarol::render() {
     if (detail == 0) {
         return;
     }
-    if (this->mode != 11) {
+    if (this->mode != STATE_DIE) {
         Vec v = mericarol_shadow_scale;
         draw_ground_shadow(&v, 0);
     }
     update_secondary_light();
-    switch (get_phase()) {
-    case 1:
+    switch (get_species()) {
+    case SPECIES_MERIKLE:
         s0 = texlist->textures[0].texture;
         s1 = texlist->textures[1].texture;
         s2 = texlist->textures[2].texture;
@@ -59,7 +59,7 @@ void TObjEneBm9Mericarol::render() {
         texlist->textures[1].texture = texlist->textures[4].texture;
         texlist->textures[2].texture = texlist->textures[5].texture;
         break;
-    case 2:
+    case SPECIES_MERICUS:
         s0 = texlist->textures[0].texture;
         s1 = texlist->textures[1].texture;
         s2 = texlist->textures[2].texture;
@@ -74,7 +74,7 @@ void TObjEneBm9Mericarol::render() {
     post_translate_matrix(&position.x);
     rotate_matrix_y(0, rotation.y);
     set_alpha_ref_override(0);
-    TObjEneDD::enable_model_depth_write();
+    enable_model_depth_write();
     translate_matrix(0, 0.0f, draw_offset_y, 0.0f);
     mericarol_node_counter = 0;
     toggle_particle_effect();
@@ -82,7 +82,7 @@ void TObjEneBm9Mericarol::render() {
         plist = model->child->sibling->sibling->sibling->chunk_model->polygon_list;
         saved = (s16)preburst_models_load16(&plist[5]);
         preburst_models_store16(&plist[5], (u8)preburst_models_load16(&plist[5]));
-        set_chunk_model_node_callback(TObjEneBm9Mericarol::update_particle_effect);
+        set_chunk_model_node_callback(update_particle_effect);
     }
     if (flags & 8) {
         if (appear_fade.has_visible_opacity()) {
@@ -116,7 +116,7 @@ void TObjEneBm9Mericarol::render() {
     pop_matrix();
     model_render_flags = saved_model_render_flags;
     update_primary_light();
-    if (get_phase() != 0) {
+    if (get_species() != SPECIES_MERICAROL) {
         texlist->textures[0].texture = s0;
         texlist->textures[1].texture = s1;
         texlist->textures[2].texture = s2;

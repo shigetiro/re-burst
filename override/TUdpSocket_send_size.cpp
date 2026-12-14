@@ -3,7 +3,7 @@
 // swap's consumer is the stack, not the CPU, so it stays a swap where bswap_16 is the identity (bswap_16.cpp).
 #include <sonar/endian.h>
 
-short TUdpSocket::send(u8 *data, size_t size) {
+short TUdpSocket::send(void *data, size_t size) {
     NetworkAddress src;
     NetworkAddress dst;
     UdpSendOptions options;

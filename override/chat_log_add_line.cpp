@@ -4,13 +4,10 @@
 #include "preburst_seam.h"
 
 void chat_log_add_line(const char *text) {
-    size_t num;
-    s32 slot;
-    char *buffer;
     preburst_chat_on_log_line(text);
-    num = strlen(text);
-    slot = find_free_chat_log_slot();
-    buffer = (char *)scroll_win_chat_log_heap->heap_alloc(num + 1);
+    size_t num = strlen(text);
+    s32 slot = find_free_chat_log_slot();
+    char *buffer = (char *)scroll_win_chat_log_heap->heap_alloc(num + 1);
     if (buffer == NULL) {
         do {
             chat_log_remove_line(0);

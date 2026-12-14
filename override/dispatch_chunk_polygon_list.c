@@ -44,7 +44,7 @@ void dispatch_chunk_polygon_list(s16 *list, ChunkCachedVertex *vertex_buffer) {
         } else {
             strip_size = *(u16 *)list++;
             strip_info = (s16)*list++;
-            if ((u32)(model_render_flags & 0x800) != 0) {
+            if ((model_render_flags & 0x800) != 0) {
                 struct MaskWord {
                     s16 value;
                 } masked;

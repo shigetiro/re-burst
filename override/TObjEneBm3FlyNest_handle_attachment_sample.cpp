@@ -15,5 +15,5 @@ void TObjEneBm3FlyNest::handle_attachment_sample(NJS_OBJECT *object) {
         bm3_fly_nest_sample_cursor = pos + 1;
         forward_transform_to_view(&bm3_fly_nest_attachment_sample_origin, pos);
     }
-    TObjEneBm3FlyNest::capture_attachment(object);
+    capture_attachment(object);
 }

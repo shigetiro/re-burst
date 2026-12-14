@@ -12,7 +12,7 @@ void end_shadow_map_pass() {
         pop_matrix();
         pop_matrix();
         set_cull_none();
-        preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+        preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
         preburst_view_shadow_end(shadow_map_texture_list.textures->texture->surface->header.pixels, 256, 256,
                                  GX_TF_IA4);
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);

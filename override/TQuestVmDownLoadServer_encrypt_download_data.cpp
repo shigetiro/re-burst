@@ -16,7 +16,7 @@ void TQuestVmDownLoadServer::encrypt_download_data(u32 *data, s32 size) {
     *body = 0;
     sl_store_be32(body, (u32)calc_download_crc32(data, size));
     quest_download_cipher_state.set_seed(seed);
-    quest_download_cipher_state.xor_buffer(body, (s32)((size - 4) & ~3));
+    quest_download_cipher_state.xor_buffer(body, (size - 4) & ~3);
     quest_download_cipher_state.set_seed(download_rng_seed_pair[0]);
     quest_download_cipher_state.apply_rng_cipher(data, size & ~3);
     src = alloc(size);
@@ -24,7 +24,7 @@ void TQuestVmDownLoadServer::encrypt_download_data(u32 *data, s32 size) {
     move_data(src, data, size);
     quest_download_cipher_state.set_seed(download_rng_seed_pair[1]);
     quest_download_cipher_state.make_shuffle();
-    quest_download_cipher_state.permute_save_blocks((const u8*)src, (u8*)dst, (u32)size);
+    quest_download_cipher_state.permute_save_blocks(src, dst, (u32)size);
     move_data(data, dst, size);
     safe_free(dst);
     safe_free(src);

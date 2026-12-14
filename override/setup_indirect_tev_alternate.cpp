@@ -11,8 +11,8 @@
 void setup_indirect_tev_alternate(TEffIndirectCtrl *ctrl, s32 unused, s32 sampler, s32 scale) {
     if ((u8)scale < 5) {
         u8 index = scale;
-        GXTexCoordID coords[5] = {GX_TEXCOORD0, GX_TEXCOORD1, GX_TEXCOORD2, GX_TEXCOORD3, GX_TEXCOORD4};
-        GXIndTexScale scales[5] = {GX_ITS_1, GX_ITS_2, GX_ITS_4, GX_ITS_8, GX_ITS_16};
+        GXTexCoordID coords[5] = { GX_TEXCOORD0, GX_TEXCOORD1, GX_TEXCOORD2, GX_TEXCOORD3, GX_TEXCOORD4 };
+        GXIndTexScale scales[5] = { GX_ITS_1, GX_ITS_2, GX_ITS_4, GX_ITS_8, GX_ITS_16 };
         f32 mtx[2][3];
         preburst_draw_indirect_stages(1);
         preburst_draw_indirect(GX_INDTEXSTAGE0, coords[2], GX_TEXMAP5, scales[index], scales[index]);

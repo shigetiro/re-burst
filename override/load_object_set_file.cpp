@@ -37,7 +37,7 @@ s32 load_object_set_file(s32 idx, const char *filename) {
     }
     area = get_floor_area(idx);
     assign_object_ids(rows, n, area);
-    TLobby::load_object_set_entries(idx, (u8 *)rows, n * sizeof(FloorObjectSetRow));
+    TLobby::load_object_set_entries(idx, rows, n * sizeof(FloorObjectSetRow));
     if (n > 0) {
         safe_free(rows);
     }

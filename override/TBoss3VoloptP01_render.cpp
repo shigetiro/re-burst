@@ -7,7 +7,7 @@
 void TBoss3VoloptP01::render() {
     u32 flags;
 
-    if (!(actorFlags & 0x02000000) && update_object_view_visibility(400.0f, 40.0f) != 0) {
+    if (!(actorFlags & ACTOR_FLAG_HIDDEN) && update_object_view_visibility(400.0f, 40.0f) != 0) {
         set_texture_list(texlist);
         select_actor_lighting(this);
         toggle_particle_effect();
@@ -20,11 +20,12 @@ void TBoss3VoloptP01::render() {
             translate_matrix(0, position.x, position.y + y_offset, position.z);
             rotate_matrix_y(0, rotation.y);
             flags = behavior_flags;
-            if (flags & 0x40000) {
+            if (flags & BEHAVIOR_FLAG_BROKEN) {
                 draw_chunk_model(model->child->model);
             } else {
-                if (flags & 0x80000) {
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[7], 255.0f * fabs_float(sin_table_lookup(pulse_angle)));
+                if (flags & BEHAVIOR_FLAG_PRIMARY_ATTACKING) {
+                    preburst_models_store8(&volopt_p01_breakup_color_ptr[7],
+                                           255.0f * fabs_float(sin_table_lookup(pulse_angle)));
                     preburst_models_store8(&volopt_p01_breakup_color_ptr[4], 0);
                     preburst_models_store8(&volopt_p01_breakup_color_ptr[5], 0);
                 } else {

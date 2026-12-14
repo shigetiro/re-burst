@@ -711,7 +711,7 @@ int preburst_check_view_hud_anchors() {
     preburst_draw_anchor(0);
     preburst_draw_viewport(80.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
     preburst_draw_scissor(80, 0, 640, 480);
-    const int32_t phase = main_phase_state.cur;
+    const main_phase_id phase = main_phase_state.cur;
     main_phase_state.cur = MAIN_PHASE_OFFLINE_GAME;
     TWindowCtrlMain::set_left(160.0f, 0);
     draw_3d();

@@ -11,7 +11,7 @@
 #include "preburst_seam.h"
 #include "ginja/RenderSbssGlobals.h"
 
-void TParticleBallistic::draw_sprite_quad(s32 kind) {
+void TParticleEmit::draw_sprite_quad(s32 kind) {
     Vec view;
     Vec world;
     RotatedQuadSpriteRect quad;
@@ -58,15 +58,15 @@ void TParticleBallistic::draw_sprite_quad(s32 kind) {
     world.x = sprite.pos.x + sprite.offset.x;
     world.y = sprite.pos.y + sprite.offset.y;
     world.z = sprite.pos.z + sprite.offset.z;
-    if (sprite.type != 1) {
+    if (sprite.type != QUAD_SPRITE_SCREEN_SPACE) {
         matrix_mult_vec(0, &world, &view);
         view.y = -view.y;
     } else {
         VecCopy(&view, &world);
     }
-    if (view.z <= -1.0f || sprite.type == 1) {
+    if (view.z <= -1.0f || sprite.type == QUAD_SPRITE_SCREEN_SPACE) {
         set_constant_material_color(sprite.color);
-        if (sprite.type != 1) {
+        if (sprite.type != QUAD_SPRITE_SCREEN_SPACE) {
             z = 1.0f / -view.z;
             a = sx * z;
             b = sy * z;
@@ -90,13 +90,13 @@ void TParticleBallistic::draw_sprite_quad(s32 kind) {
         quad.depth = z;
         quad.x = x - __fmadds(sx, c, sy * s);
         quad.y = y - __fmadds(-sx, s, sy * c);
-        sy = sy + sy;
-        sx = sx + sx;
+        sy += sy;
+        sx += sx;
         quad.edge_a_x = sx * c;
         quad.edge_a_y = -sx * s;
         quad.edge_b_x = sy * s;
         quad.edge_b_y = sy * c;
-        preburst_draw_scene_view(sprite.type != 1 ? *current_matrix : NULL);
+        preburst_draw_scene_view(sprite.type != QUAD_SPRITE_SCREEN_SPACE ? *current_matrix : NULL);
         draw_rotated_quad(&quad.x);
         preburst_draw_scene_view(NULL);
     }

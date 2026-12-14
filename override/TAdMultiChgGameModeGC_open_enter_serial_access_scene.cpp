@@ -10,7 +10,7 @@
 #include "online_scenes.h"
 
 void TAdMultiChgGameModeGC::open_enter_serial_access_scene() {
-    TAdMultiChgGameModeGC::sync_mode_state();
-    multi_chg_game_mode_state = preburst_server_list_state;
-    game_mode_scene_change_state = 1;
+    save_previous_scene();
+    current_game_mode_scene = static_cast<game_mode_scene_id>(preburst_server_list_state);
+    game_mode_scene_change_state = GAME_MODE_SCENE_CHANGE_DESTROY_CURRENT;
 }

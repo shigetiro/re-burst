@@ -7,23 +7,12 @@ void MovieState::init(const char *filename) {
 #if !defined(__DREAMCAST__)
     reset_movie_state();
 #endif
-    handle = NULL;
-    memset(&init_params, 0, sizeof(init_params));
-    memset(pad_18, 0, sizeof(pad_18));
-    memset(&create_params, 0, sizeof(create_params));
-    pad_48 = 0;
-    memset(pad_4C, 0, sizeof(pad_4C));
-    status = 0;
-    memset(&frame, 0, sizeof(frame));
-    buffer = NULL;
-    work = NULL;
-    memset(this->filename, 0, sizeof(this->filename));
-    pad_C4 = 0;
-    pad_C8 = 0;
+    // Everything from the handle up to the movie mode, which the constructor has already set.
+    memset(&handle, 0, offsetof(MovieState, movie_mode) - offsetof(MovieState, handle));
 #if defined(__DREAMCAST__)
     buffer = xmalloc(64);
 #else
-    buffer = xmalloc(0x420000);
+    buffer = xmalloc(MOVIE_WORK_BUFFER_SIZE);
 #endif
     handle = NULL;
     pad_C8 = 1;

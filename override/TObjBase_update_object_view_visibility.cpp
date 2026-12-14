@@ -14,7 +14,7 @@
 
 s32 TObjBase::update_object_view_visibility(f32 far_depth, f32 radius) {
     ViewProbe probe;
-    if (this->m_flags & 0x400) {
+    if (this->m_flags & RENDERING_SHADOWS) {
         if (is_in_shadow_range(&position, radius)) {
             visibility = 1;
             return 1;

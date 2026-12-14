@@ -14,8 +14,8 @@ void TLiveCameraView::render_shadows() {
         TCameraCtrl::restore_full_screen_view();
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         preburst_draw_scissor(0, 0, 640, 480);
-        Vec up = {0.0f, 1.0f, 0.0f};
-        set_perspective_projection_from_fov((camera_ctrl_instance->fov), 1.1333334f, 1.0f, 21000.0f);
+        Vec up = { 0.0f, 1.0f, 0.0f };
+        set_perspective_projection_from_fov(camera_ctrl_instance->fov, 1.1333334f, 1.0f, 21000.0f);
         set_camera_look_at(&eye, &target, &up);
         if (camera_ctrl_instance != NULL) {
             Vec dir;
@@ -31,7 +31,7 @@ void TLiveCameraView::render_shadows() {
         main_task.render_scene_passes();
         end_live_view_render();
         if (camera_render_target_singleton != NULL) {
-            preburst_copy_clear_set(0, 0, 0, 0, 0xFFFFFF);
+            preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
             preburst_draw_depth(GX_TRUE, GX_ALWAYS, GX_TRUE);
             void *pixels = camera_render_target_singleton->texture_list.textures->texture->surface->header.pixels;
             preburst_view_capture(pixels, 0, 0, 640, 480, GX_TF_RGB565, GX_TRUE);

@@ -8,8 +8,7 @@
 
 void scroll_chunk_plist_uvs(s16 *p, s16 du, s16 dv, u16 texture_id) {
     s16 dy;
-    s16 dx;
-    dx = du % 256;
+    s16 dx = du % 256;
     dy = dv % 256;
     preburst_models_plist_scrolled(p, dx, dy, texture_id);
 }

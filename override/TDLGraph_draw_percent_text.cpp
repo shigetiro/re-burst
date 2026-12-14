@@ -6,7 +6,7 @@ void TDLGraph::draw_percent_text(f32 x, f32 y) {
     char buf[8];
     s32 percent;
 
-    if (m_flags & 2) {
+    if (m_flags & DL_GRAPH_SHOW_PERCENT) {
         buf[0] = 0;
         percent = 100.0f * m_progress;
         if (percent < 0) {

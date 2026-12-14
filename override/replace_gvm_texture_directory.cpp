@@ -22,8 +22,7 @@ void replace_gvm_texture_directory(NJS_TEXLIST* list, s32 stride, const GvmTextu
     s32 count;
     u8* record;
     NJS_TEXNAME* texture;
-    s32 index;
-    index = 0;
+    s32 index = 0;
     off = 0;
     flags = sl_load_be16(&header->flags);
     names = flags & 1;

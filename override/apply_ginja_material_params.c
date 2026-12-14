@@ -16,15 +16,15 @@ void apply_ginja_material_params(const GinjaDrawRecord *record) {
             ginja_parameter_handlers[parameter->kind](parameter->value, changed);
         }
     }
-    if ((u32)(ginja_draw_flags & 2) != 0) {
+    if ((ginja_draw_flags & 2) != 0) {
         preburst_draw_blend(GX_BM_NONE, GX_BL_ZERO, GX_BL_ZERO, GX_LO_CLEAR);
-    } else if ((u32)(model_render_flags & 0x800000) != 0) {
+    } else if ((model_render_flags & 0x800000) != 0) {
         preburst_draw_early_depth(GX_FALSE);
         preburst_draw_depth(GX_TRUE, GX_ALWAYS, GX_FALSE);
     } else if (ginja_material_cache.textured == 0) {
         u32 blend = ginja_material_cache.blend;
         GXBlendMode mode;
-        if ((u32)(model_render_flags & 0x8000) != 0) {
+        if ((model_render_flags & 0x8000) != 0) {
             blend = ginja_blend_override;
         }
         mode = (GXBlendMode)((blend & 0xC000) >> 14);
@@ -42,12 +42,12 @@ void apply_ginja_material_params(const GinjaDrawRecord *record) {
         GXBlendFactor source = (GXBlendFactor)((blend & 0x3800) >> 11);
         GXBlendFactor destination = (GXBlendFactor)((blend & 0x700) >> 8);
         GXLogicOp operation = (GXLogicOp)(blend & 0xFF);
-        if ((u32)(model_render_flags & 0x400) != 0) {
+        if ((model_render_flags & 0x400) != 0) {
             preburst_draw_blend(mode, source, destination, operation);
             preburst_draw_early_depth(GX_FALSE);
             preburst_draw_depth(GX_TRUE, GX_LEQUAL, GX_FALSE);
-        } else if ((u32)(model_render_flags & 1) != 0) {
-            if ((u32)(model_render_flags & 0x8000) != 0) {
+        } else if ((model_render_flags & 1) != 0) {
+            if ((model_render_flags & 0x8000) != 0) {
                 u16 texture = ginja_material_cache.texture & 0x1FFF;
                 u8 opaque = 1;
                 const u32 *format;
@@ -57,12 +57,12 @@ void apply_ginja_material_params(const GinjaDrawRecord *record) {
                     ginja_draw_list_state |= 4;
                     return;
                 }
-                if ((u32)(model_render_flags & 0x10) != 0 &&
-                    1.0f != model_material_color.a) {
+                if ((model_render_flags & 0x10) != 0 &&
+                    model_material_color.a != 1.0f) {
                     opaque = 0;
                 }
-                if ((u32)(model_render_flags & 0x20) != 0 &&
-                    0.0f != model_material_color.a) {
+                if ((model_render_flags & 0x20) != 0 &&
+                    model_material_color.a != 0.0f) {
                     opaque = 0;
                 }
                 format = &current_render_context->textures->textures[texture].texture->surface->header.format;
@@ -105,7 +105,7 @@ void apply_ginja_material_params(const GinjaDrawRecord *record) {
                     ginja_draw_list_state |= 4;
                     return;
                 }
-                if ((u32)(model_render_flags & 0x1000000) != 0 &&
+                if ((model_render_flags & 0x1000000) != 0 &&
                     (u32)(ginja_draw_flags & 2) == 0) {
                     preburst_draw_blend(mode, source, destination, operation);
                     preburst_draw_early_depth(GX_FALSE);

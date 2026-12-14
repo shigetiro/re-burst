@@ -6,9 +6,9 @@
 // which the console has not.
 #include "preburst_seam.h"
 
-void TRaderMapCore::render_region_records(s32 mode) {
+void TRaderMapCore::render_region_records(radar_view_mode_id mode) {
     TRaderMapCore *core = this;
-    RadarBackdropRecord *r;
+    RadarRegion *r;
     s32 i;
     (void)mode;
     saved_model_render_flags = model_render_flags;
@@ -17,26 +17,26 @@ void TRaderMapCore::render_region_records(s32 mode) {
     saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
     model_render_flags |= core->radar_render_flags;
     set_chunk_material_override_pair(~NJD_FST_MASK, NJD_FST_UA | NJD_FST_IL);
-    if (RADAR_BACKDROP_MAP->tex != NULL) {
-        set_texture_list(RADAR_BACKDROP_MAP->tex);
+    if (floor_map_resource->textures != NULL) {
+        set_texture_list(floor_map_resource->textures);
     }
     i = 0;
     {
         RadarBackdropColor c = radar_map_backdrop_color;
-        r = RADAR_BACKDROP_MAP->recs;
-        for (; i < RADAR_BACKDROP_MAP->count; i++, r++) {
+        r = floor_map_resource->regions;
+        for (; i < floor_map_resource->count; i++, r++) {
             if (!(r->flags & 1)) {
-                preburst_object_begin_part(RADAR_BACKDROP_MAP, static_cast<uint64_t>(static_cast<uint32_t>(i)));
-                r->alpha += 0.08f;
-                if (r->alpha > core->alpha_limit) {
-                    r->alpha = core->alpha_limit;
+                preburst_object_begin_part(floor_map_resource, static_cast<uint64_t>(static_cast<uint32_t>(i)));
+                r->fade += 0.08f;
+                if (r->fade > core->alpha_limit) {
+                    r->fade = core->alpha_limit;
                 }
-                c.r = r->alpha;
+                c.r = r->fade;
                 set_constant_material((const NJS_ARGB *)(((f32 *)&c)));
                 push_matrix();
                 translate_matrix(0, r->x, r->y, r->z);
-                rotate_matrix_zyx(0, r->rx, r->ry, r->rz);
-                draw_ginja_model(r->model->mesh);
+                rotate_matrix_zyx(0, r->angles[0], r->angles[1], r->angles[2]);
+                draw_ginja_model(r->model->ginja_model);
                 pop_matrix();
                 set_constant_material(&chunk_material_color_half_alpha_f32);
                 preburst_object_end();

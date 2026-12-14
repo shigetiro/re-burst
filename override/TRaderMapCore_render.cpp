@@ -8,47 +8,47 @@
 #include "preburst_seam.h"
 
 void TRaderMapCore::render() {
-    if (TRaderMapCore::floor_map_resource != NULL) {
-        if (is_render_admitted(TRaderMapCore::view_mode) == 0) {
+    if (floor_map_resource != NULL) {
+        if (is_render_admitted(view_mode) == 0) {
             lbl_805D5F2C = 0;
             radar_marker_count = 0;
             return;
         }
-        if (TRaderMapCore::view_mode >= 0 && TRaderMapCore::view_mode < 3) {
-            preburst_draw_anchor_window(&radar_backdrop_origin[TRaderMapCore::view_mode].x,
-                                        &radar_backdrop_size[TRaderMapCore::view_mode].x);
+        if (view_mode >= 0 && view_mode < 3) {
+            preburst_draw_anchor_window(&radar_backdrop_origin[view_mode].x,
+                                        &radar_backdrop_size[view_mode].x);
         }
-        switch (TRaderMapCore::view_mode) {
-        case 0:
-            draw_backdrop(this, TRaderMapCore::view_mode);
-            begin_map_view(TRaderMapCore::view_mode);
-            render_region_records(TRaderMapCore::view_mode);
+        switch (view_mode) {
+        case RADAR_VIEW_FOLLOW:
+            draw_backdrop(this, view_mode);
+            begin_map_view(view_mode);
+            render_region_records(view_mode);
             draw_enemy_gate_markers();
             draw_player_markers();
-            setup_view(TRaderMapCore::view_mode);
-            draw_compass(TRaderMapCore::view_mode);
+            setup_view(view_mode);
+            draw_compass(view_mode);
             break;
-        case 1:
+        case RADAR_VIEW_FREE_MAP:
             TCameraCtrl::restore_full_screen_view();
-            draw_backdrop(this, TRaderMapCore::view_mode);
+            draw_backdrop(this, view_mode);
             TCameraCtrl::restore_saved_view();
-            begin_map_view(TRaderMapCore::view_mode);
-            render_region_records(TRaderMapCore::view_mode);
+            begin_map_view(view_mode);
+            render_region_records(view_mode);
             draw_enemy_gate_markers();
             draw_player_markers();
-            setup_view(TRaderMapCore::view_mode);
+            setup_view(view_mode);
             TCameraCtrl::restore_full_screen_view();
             this->map_angle = 0;
-            draw_compass(TRaderMapCore::view_mode);
+            draw_compass(view_mode);
             TCameraCtrl::restore_saved_view();
             break;
-        case 2:
-            draw_backdrop(this, TRaderMapCore::view_mode);
-            begin_map_view(TRaderMapCore::view_mode);
-            render_region_records(TRaderMapCore::view_mode);
+        case RADAR_VIEW_SPLIT_SCREEN:
+            draw_backdrop(this, view_mode);
+            begin_map_view(view_mode);
+            render_region_records(view_mode);
             draw_enemy_gate_markers();
             draw_player_markers();
-            setup_view(TRaderMapCore::view_mode);
+            setup_view(view_mode);
             break;
         }
         preburst_draw_anchor(0);

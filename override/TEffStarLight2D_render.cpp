@@ -15,8 +15,7 @@ void TEffStarLight2D::render() {
     for (child = (TEffStarLightChild *)m_down; child != NULL; child = (TEffStarLightChild *)child->m_next) {
         if (child != NULL && child->m_next != NULL) {
             next = (TEffStarLightChild *)child->m_next;
-            if (child->all_parents_unqueued_for_destruction() &&
-                next->all_parents_unqueued_for_destruction()) {
+            if (child->all_parents_unqueued_for_destruction() && next->all_parents_unqueued_for_destruction()) {
                 draw_segment(&child->edges[0], &child->edges[1], &next->edges[1], &next->edges[0], index);
                 index++;
             }

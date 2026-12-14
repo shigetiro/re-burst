@@ -6,6 +6,7 @@
 // of the game is net_rest_of_game.cpp. The test's own sonarlib calls only set up what a port's entry would, and play
 // the server.
 #include "types.h"
+#include "avetcp/NetApi.h"
 #include "pso/network/NetworkConnect.h"
 #include "pso/network/PSOV3Encryption.h"
 #include "pso/network/PSOV3EncryptionTCP.h"
@@ -28,7 +29,6 @@
 
 // NetworkConnect.cpp's state, which no header of the decompilation declares.
 extern NetworkConfig network_config;
-extern u32 lobby_if_config[7];
 extern s32 connect_pending_flags;
 
 namespace {
@@ -101,10 +101,10 @@ s16 wait_for_packet(TSocket* socket) {
 
 // The game's set-up, as its lobby connects (TLobby): a broadband adapter set up by DHCP.
 void connect() {
-    net_session_mode = 1;
+    net_session_mode = NET_SESSION_BROADBAND;
     network_config.valid = 1;
     CHECK(init_network_and_connect() == 0);
-    CHECK(lobby_if_config[0] == 4);
+    CHECK(lobby_if_config.family == 4);
     s32 local = 0;
     get_local_ip_address(&local);
     sl_net_addr host{};

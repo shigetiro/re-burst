@@ -11,7 +11,8 @@ void copy_packet(packet *pkt) {
 #else
     const s32 cap = DEFERRED_PACKET_BUFFER_SIZE;
 #endif
-    len = (u16) to_be_uint16_t(pkt->pkt.header.size);
+
+    len = (u16)to_be_uint16_t(pkt->pkt.header.size);
     if (deferred_packet_buffer_used + len <= cap) {
         memcpy(deferred_packet_buffer + deferred_packet_buffer_used, pkt, len);
         deferred_packet_buffer_used += len;

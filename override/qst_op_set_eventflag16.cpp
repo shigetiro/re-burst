@@ -11,7 +11,7 @@ void qst_op_set_eventflag16() {
     u32 i = (u32)qst_args[0].i;
     s16 v = qst_args[1].i;
     SystemSaveData *w = TAdSinglePlyChrSelectGC::get_global_state();
-    if (w != NULL && i < 0xFF) {
+    if (w != NULL && i < ARRAY_COUNT(w->event_flags) - (int)sizeof(v) + 1) {
         sl_store_be16(&w->event_flags[i], (u16)v);
     }
 }

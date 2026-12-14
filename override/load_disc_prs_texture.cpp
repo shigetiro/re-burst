@@ -28,7 +28,7 @@ s32 load_disc_prs_texture(const char *name, NJS_TEXLIST *texlist) {
 #else
         b = xmalloc(sectors << 11);
         if (read_disc_file(texture_prs_disc_filename_buffer, b) != -1) {
-            c = xmalloc(0x200000);
+            c = xmalloc(DISC_PRS_TEXTURE_BUFFER_SIZE);
             prs_decompress_buffer(b, c);
             load_gvm_texture_archive(c, texlist);
             xfree(c);

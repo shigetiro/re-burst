@@ -11,7 +11,7 @@
 // console's; each string index must name one of the file's strings, each base value one of the index's words, and each
 // table value below the base's count. Skipped (77) without the disc.
 #include "types.h"
-#include "pso/item/TRelDataFile.h"
+#include "pso/item/TLoadInfo.h"
 #include "pso/quest/TQuestListVM.h"
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/ui/window/TWindowDD.h"
@@ -206,7 +206,7 @@ void check_language(const Language& language, const std::vector<uint8_t>& file) 
         fail("the host's file does not decode into its header's " + std::to_string(header) + " bytes " + why);
         return;
     }
-    TRelDataFile rel;
+    TLoadInfo rel;
     rel.data = block.get();
     rel.size = static_cast<s32>(decoded);
     void* const root = apply_rel_relocations(&rel);

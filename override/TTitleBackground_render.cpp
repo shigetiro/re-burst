@@ -7,7 +7,7 @@
 // (PREBURST_KIND_BACKDROP), since the emblem must show once and the rings turn about it.
 #include "preburst_seam.h"
 
-void TTitleBackground::render() {
+void TTitleBack::render() {
     if (TMainTask::get_render_pass() != 0) {
         begin_effect_render();
         TCameraCtrl::restore_full_screen_view();

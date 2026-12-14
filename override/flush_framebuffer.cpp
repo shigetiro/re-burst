@@ -6,5 +6,5 @@
 void flush_framebuffer(MovieState *movie, MwsfdPly *ply, MovieFrameInfo *frame) {
     mwPlyFxSetOutBufSize_hook(ply, 640, 480);
     mwPlyFxCnvFrmARGB8888_hook(ply, frame, get_capture_texture_pixels());
-    DCFlushRangeNoSync(get_capture_texture_pixels(), preburst_texture_buffer_size(640, 480, 6, 0, 0));
+    DCFlushRangeNoSync(get_capture_texture_pixels(), preburst_texture_buffer_size(640, 480, GX_TF_RGBA8, GX_FALSE, 0));
 }

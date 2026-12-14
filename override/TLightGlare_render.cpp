@@ -6,7 +6,7 @@
 // is the glare's seam.
 #include "preburst_seam.h"
 
-void TLightGlare::render() {
+void TEffSunShine::render() {
     NJS_COLOR color;
     QuadSpriteRect quad;
     f32 limit;
@@ -16,7 +16,7 @@ void TLightGlare::render() {
     f32 h;
 
     limit = 225.0f;
-    if (light_glare_enabled == 0) {
+    if (sun_shine_enabled == 0) {
         return;
     }
     if (occluded != 0) {

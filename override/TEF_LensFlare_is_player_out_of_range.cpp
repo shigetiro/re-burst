@@ -17,5 +17,8 @@ int TEF_LensFlare::is_player_out_of_range(f32 range_sq) {
         return 0;
     }
     f32 distance = horizontal_distance_squared(&player->position, &position);
-    return (u32) __cntlzw(distance < range_sq || preburst_distance_within(this, distance, range_sq, 1)) >> 5;
+    if (distance < range_sq || preburst_distance_within(this, distance, range_sq, 1)) {
+        return 0;
+    }
+    return 1;
 }

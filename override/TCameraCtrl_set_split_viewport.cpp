@@ -8,11 +8,11 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
     preburst_view_tile(views, view);
     switch (views) {
     case 1:
-        TCameraCtrl::set_fullscreen_viewport();
+        set_fullscreen_viewport();
         break;
     case 2:
-        TCameraCtrl::set_target_coords(0, 0);
-        TCameraCtrl::set_target(640, 240);
+        set_target_coords(0, 0);
+        set_target(640, 240);
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
         if (view == 0) {
             preburst_draw_scissor(0, 106, 640, 240);
@@ -24,23 +24,23 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
         break;
     case 3:
         if (view != 2) {
-            TCameraCtrl::set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
-            TCameraCtrl::set_target(320, 240);
+            set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
+            set_target(320, 240);
         } else {
-            TCameraCtrl::set_target_coords(160, 240);
-            TCameraCtrl::set_target(320, 240);
+            set_target_coords(160, 240);
+            set_target(320, 240);
         }
-        preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
-        preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height);
+        preburst_draw_viewport(viewport_x, viewport_y, viewport_width, viewport_height, 0.0f, 1.0f);
+        preburst_draw_scissor(viewport_x, viewport_y, viewport_width, viewport_height);
         break;
     case 4:
-        TCameraCtrl::set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
-        TCameraCtrl::set_target(320, 240);
-        preburst_draw_viewport(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height, 0.0f, 1.0f);
-        preburst_draw_scissor(TCameraCtrl::viewport_x, TCameraCtrl::viewport_y, TCameraCtrl::viewport_width, TCameraCtrl::viewport_height);
+        set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
+        set_target(320, 240);
+        preburst_draw_viewport(viewport_x, viewport_y, viewport_width, viewport_height, 0.0f, 1.0f);
+        preburst_draw_scissor(viewport_x, viewport_y, viewport_width, viewport_height);
         break;
     default:
-        TCameraCtrl::set_fullscreen_viewport();
+        set_fullscreen_viewport();
         break;
     }
 }

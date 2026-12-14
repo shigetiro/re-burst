@@ -7,12 +7,11 @@
 // Nothing retires it: it is the refraction's seam.
 #include "preburst_seam.h"
 
-void TParticle::draw_particle_refraction_quad() {
+void TParticleBehaiv::draw_particle_refraction_quad() {
     Vec p;
     ParticleStripVertex v[4];
-    s32 cell;
+    s32 cell = sprite.uv_index;
     const f32 *uv;
-    cell = sprite.uv_index;
     if (is_split_screen()) {
         return;
     }
@@ -21,10 +20,30 @@ void TParticle::draw_particle_refraction_quad() {
     p.x = sprite.pos.x + sprite.offset.x;
     p.y = sprite.pos.y + sprite.offset.y;
     p.z = sprite.pos.z + sprite.offset.z;
-    v[0].x = 10.0f * sprite.scale_x; v[0].y = 10.0f * sprite.scale_y; v[0].z = 0.0f; v[0].u = uv[0]; v[0].v = uv[1]; v[0].color = sprite.color;
-    v[1].x = 10.0f * sprite.scale_x; v[1].y = -10.0f * sprite.scale_y; v[1].z = 0.0f; v[1].u = uv[2]; v[1].v = uv[1]; v[1].color = sprite.color;
-    v[2].x = -10.0f * sprite.scale_x; v[2].y = 10.0f * sprite.scale_y; v[2].z = 0.0f; v[2].u = uv[0]; v[2].v = uv[3]; v[2].color = sprite.color;
-    v[3].x = -10.0f * sprite.scale_x; v[3].y = -10.0f * sprite.scale_y; v[3].z = 0.0f; v[3].u = uv[2]; v[3].v = uv[3]; v[3].color = sprite.color;
+    v[0].x = 10.0f * sprite.scale_x;
+    v[0].y = 10.0f * sprite.scale_y;
+    v[0].z = 0.0f;
+    v[0].u = uv[0];
+    v[0].v = uv[1];
+    v[0].color = sprite.color;
+    v[1].x = 10.0f * sprite.scale_x;
+    v[1].y = -10.0f * sprite.scale_y;
+    v[1].z = 0.0f;
+    v[1].u = uv[2];
+    v[1].v = uv[1];
+    v[1].color = sprite.color;
+    v[2].x = -10.0f * sprite.scale_x;
+    v[2].y = 10.0f * sprite.scale_y;
+    v[2].z = 0.0f;
+    v[2].u = uv[0];
+    v[2].v = uv[3];
+    v[2].color = sprite.color;
+    v[3].x = -10.0f * sprite.scale_x;
+    v[3].y = -10.0f * sprite.scale_y;
+    v[3].z = 0.0f;
+    v[3].u = uv[2];
+    v[3].v = uv[3];
+    v[3].color = sprite.color;
     push_matrix();
     post_translate_matrix(&p.x);
     rotate_matrix_y(0, camera_ctrl_instance->yaw);

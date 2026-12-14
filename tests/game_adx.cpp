@@ -545,7 +545,7 @@ void decode_header() {
           d->loop_end_byte == 0x30 + 32 * 18);
     CHECK(c->delay_samples[0] == 0 && c->delay_samples[1] == 0 && c->delay_samples[2] == 0 && c->delay_samples[3] == 0);
     CHECK(within_one(c->coef_k0, 7034) && within_one(c->coef_k1, -3020));
-    d->clear_record();
+    adxb_destroy(d);
 }
 
 // The coefficients for a cutoff of 500 Hz at 32000 Hz.
@@ -773,7 +773,7 @@ Result stream(std::vector<u8>& bytes, size_t size, int channels, int cap) {
     r.readable = mem->readable_bytes;
     r.k0 = st->decoder->channel->coef_k0;
     r.k1 = st->decoder->channel->coef_k1;
-    st->reset_entry();
+    audio_stream_destroy(st);
     sj_memory_buffer_destroy(mem);
     destroy_rings(rings);
     return r;
@@ -881,7 +881,7 @@ struct Player {
     }
     void close() {
         stop_audio_stream(&p);
-        p.input_state->reset_entry();
+        audio_stream_destroy(p.input_state);
         destroy_rings(rings);
     }
     s16 k0() const { return p.input_state->decoder->channel->coef_k0; }

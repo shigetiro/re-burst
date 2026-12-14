@@ -327,35 +327,35 @@ static const char* pipeline_list;  // --pipeline-list: the measured run's pipeli
 static uint64_t render_scale;      // --render-scale: the measured run's render scale; 0, 1x
 static sl_gpu_backend gpu_backend; // --backend: auto, sdlgpu, gl or gl1
 static int gpu_backend_given;
-static uint64_t measured;           // the frames handed to the measured run
-static uint64_t measured_first;     // the tick of the first
-static uint64_t measured_last;      // and of the latest
-static int fps_given;               // --fps
-static int check_texels;            // --check-texels
-static int check_models;            // --check-models
-static int models_report;           // --models-report
-static const char* state_hashes;    // --state-hashes
-static FILE* state_hashes_file;     // and its file
-static const char* state_trace;     // --state-trace
-static FILE* state_trace_file;      // and its file
+static uint64_t measured;        // the frames handed to the measured run
+static uint64_t measured_first;  // the tick of the first
+static uint64_t measured_last;   // and of the latest
+static int fps_given;            // --fps
+static int check_texels;         // --check-texels
+static int check_models;         // --check-models
+static int models_report;        // --models-report
+static const char* state_hashes; // --state-hashes
+static FILE* state_hashes_file;  // and its file
+static const char* state_trace;  // --state-trace
+static FILE* state_trace_file;   // and its file
 #if defined(__DREAMCAST__)
 static char state_trace_held[64];
 #else
 static char state_trace_held[8192]; // the latest boundary's line, written once the game's tick moves on
 #endif
-static int32_t state_trace_tick;    // and its tick
-static int state_trace_holding;     // a line is held
-static int start_episode;           // --start-floor's episode, 1 or 2, or 0 for none
-static int start_floor;             // and its floor, 0 to 17
-static int rooms_pass;              // --rooms
-static int fights_pass;             // --fights
-static uint32_t watchdog_seconds;   // --watchdog's, or 0
-static int fights_level;            // --fights-level, else 0
-static int fights_limit;            // --fights-limit, else 0
-static int fights_exit;             // --fights-exit
-static int virtual_window;          // --virtual
-static int size_given;              // --size
-static uint32_t window_width;       // and the window's size in pixels
+static int32_t state_trace_tick;  // and its tick
+static int state_trace_holding;   // a line is held
+static int start_episode;         // --start-floor's episode, 1 or 2, or 0 for none
+static int start_floor;           // and its floor, 0 to 17
+static int rooms_pass;            // --rooms
+static int fights_pass;           // --fights
+static uint32_t watchdog_seconds; // --watchdog's, or 0
+static int fights_level;          // --fights-level, else 0
+static int fights_limit;          // --fights-limit, else 0
+static int fights_exit;           // --fights-exit
+static int virtual_window;        // --virtual
+static int size_given;            // --size
+static uint32_t window_width;     // and the window's size in pixels
 static uint32_t window_height;
 static const char* user_dir;     // --user-dir
 static const char** assignments; // each --set's key=value, in order

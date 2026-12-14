@@ -30,8 +30,8 @@
 #include "pso/ui/window/TWindowMenu.h"
 #include "pso/ui/window/TWindowMessage.h"
 
-extern s32 multi_chg_game_mode_state;
-extern s32 game_mode_scene_change_state;
+extern game_mode_scene_id current_game_mode_scene;
+extern game_mode_scene_change_state_id game_mode_scene_change_state;
 
 namespace {
 
@@ -154,9 +154,9 @@ bool valid_password(const char* in) {
 const char* mode_label(uint8_t mode) { return mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Server File"; }
 
 void open_mode_scene(s32 state) {
-    TAdMultiChgGameModeGC::sync_mode_state();
-    multi_chg_game_mode_state = state;
-    game_mode_scene_change_state = 1;
+    TAdMultiChgGameModeGC::save_previous_scene();
+    current_game_mode_scene = static_cast<game_mode_scene_id>(state);
+    game_mode_scene_change_state = GAME_MODE_SCENE_CHANGE_DESTROY_CURRENT;
 }
 
 // Populates PSO's serial/access/password globals and transitions into MAIN_PHASE_ONLINE.

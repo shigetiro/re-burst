@@ -13,7 +13,7 @@ void qst_op_get_eventflag32(u8 a0, u8 a1) {
     SystemSaveData *w = TAdSinglePlyChrSelectGC::get_global_state();
     if (w != NULL) {
         s32 i = qst_registers[a0].i;
-        if (i >= 0 && i < 253) {  // room for the 4-byte access in event_flags[256]
+        if (i >= 0 && i < ARRAY_COUNT(w->event_flags) - (int)sizeof(v) + 1) {
             v = (s32)sl_load_be32(&w->event_flags[i]);
             qst_registers[a1].i = v;
         }

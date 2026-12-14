@@ -6,7 +6,7 @@
 // Nothing retires it: it is the telepipe's seam.
 #include "preburst_seam.h"
 
-void TTelepipeMarker::render() {
+void TEffIndFramePoly::render() {
     ParticleStripVertex v[4];
     if (indirect != NULL && visible != 0) {
         v[0].x = 10.0f * width;

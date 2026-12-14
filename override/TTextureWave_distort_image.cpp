@@ -6,7 +6,7 @@
 // Retired by the decompilation reading and writing the texels as big-endian halfwords, if the function still matches.
 #include <sonar/endian.h>
 
-void TTextureWave::distort_image() {
+void TPvrWave::distort_image() {
     s32 y;
     u8 *dx;
     u8 *dy;

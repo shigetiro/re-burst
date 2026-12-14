@@ -7,7 +7,7 @@
 
 void end_chunk_draw(void) {
     preburst_chunk_close();
-    if ((u32) (ginja_draw_flags & 2) != 0) {
+    if ((ginja_draw_flags & 2) != 0) {
         enable_scene_fog();
         apply_scene_fog();
     }

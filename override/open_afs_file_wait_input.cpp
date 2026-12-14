@@ -10,8 +10,7 @@
 #include <sonar/os.h>
 
 s32 open_afs_file_wait_input(s32 id, const char *name, void *buf, s32 size) {
-    s32 handle;
-    handle = ADXF_LoadPartitionNw(id, name, 0, buf);
+    s32 handle = ADXF_LoadPartitionNw(id, name, 0, buf);
     if (handle >= 0) {
         for (;;) {
             if (ADXF_GetPtStat(id) == 3) {

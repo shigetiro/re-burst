@@ -4,9 +4,9 @@
 
 void restore_saved_depth_alpha_state(void) {
     depth_buffer_settings.copy(&saved_depth_alpha_scene_state);
-    preburst_draw_alpha_compare((GXCompare)depth_buffer_settings.alpha_compare, 0, GX_AOP_AND, GX_ALWAYS, 0);
+    preburst_draw_alpha_compare(depth_buffer_settings.alpha_compare, 0, GX_AOP_AND, GX_ALWAYS, 0);
     preburst_draw_early_depth(depth_buffer_settings.z_before_tex);
-    preburst_draw_depth(depth_buffer_settings.z_compare, (GXCompare)depth_buffer_settings.z_func,
+    preburst_draw_depth(depth_buffer_settings.z_compare, depth_buffer_settings.z_func,
                         depth_buffer_settings.z_update);
     set_material_alpha_compare_reference(depth_buffer_settings.alpha_ref);
 }

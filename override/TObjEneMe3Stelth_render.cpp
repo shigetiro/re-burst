@@ -5,7 +5,7 @@
 // else is the game's. Nothing retires it: it is the seam of a write into a model.
 #include "preburst_seam.h"
 void TObjEneMe3Stelth::render() {
-    s32 mode;
+    s32 detail;
     s32 draw;
     if (check_demo_mode()) {
         draw_with_debug_info();
@@ -13,22 +13,22 @@ void TObjEneMe3Stelth::render() {
     }
     is_alternate_variant();
     if (behavior_flags & 2) {
-        mode = 0;
+        detail = 0;
     } else if (is_online()) {
-        mode = classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
+        detail = classify_actor_view_detail(view_detail_near_depth, view_detail_far_depth, 15.0f);
     } else if (update_object_view_visibility(400.0f, 15.0f) != 0) {
-        mode = 1;
+        detail = 1;
     } else {
-        mode = 0;
+        detail = 0;
     }
-    if (stealthed != 0 && !is_split_screen() && TDeferredRenderQueue::enqueue_in_instance(this) != 0) {
+    if (stealthed != 0 && !is_split_screen() && TEffParticleModelListCtrl::enqueue_in_instance(this) != 0) {
         return;
     }
-    if (mode != 0) {
+    if (detail != 0) {
         update_player_state_default();
         update_secondary_light();
         saved_model_render_flags = model_render_flags;
-        TObjEneDD::enable_model_depth_write();
+        enable_model_depth_write();
         toggle_particle_effect();
         saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
         saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
@@ -70,7 +70,7 @@ void TObjEneMe3Stelth::render() {
                 translate_matrix(0, 0.0f, body_offset_y, 0.0f);
                 rotate_matrix_y(0, rotation.y);
                 me3_stelth_render_node_index = 0;
-                if (mode == 1) {
+                if (detail == 1) {
                     TObjMotion::draw();
                 } else {
                     draw_motion_model();
@@ -117,11 +117,11 @@ void TObjEneMe3Stelth::render() {
             me3_stelth_render_node_index = 0;
             projection_scroll += 0x222;
             stelth_projection_texture_handle = projection_scroll;
-            set_model_node_callback(TObjEneMe3Stelth::add_instance);
+            set_model_node_callback(add_instance);
             if (stealthed != 0) {
                 set_ginja_draw_list_mask(3);
             }
-            if (mode == 1) {
+            if (detail == 1) {
                 draw_ginja_motion_model();
             } else {
                 draw_model();

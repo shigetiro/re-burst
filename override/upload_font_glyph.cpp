@@ -4,7 +4,8 @@
 // Shift-JIS glyphs on demand from S18all04.fon (while keeping the first 16 KiB ASCII/Latin glyphs resident in RAM),
 // reclaiming ~750 KiB of permanent Main RAM at boot with full glyph fidelity.
 #include "preburst_seam.h"
-#if defined(__DREAMCAST__)
+#if defined(__DREAMCAST__) && !defined(PREBURST_DC_MENU_FONT_DECLARED)
+#define PREBURST_DC_MENU_FONT_DECLARED 1
 #include <dolphin/dvd.h>
 #include <string.h>
 static DVDFileInfo dc_menu_font_fi;
@@ -65,7 +66,7 @@ void upload_font_glyph(u16 c, MenuGlyphEntry *g) {
             src++;
         }
     }
-    preburst_draw_texels_dynamic(tex, 0x8000);
-    DCStoreRange(tex, 0x8000);
+    preburst_draw_texels_dynamic(tex, MENU_FONT_PAGE_SIZE);
+    DCStoreRange(tex, MENU_FONT_PAGE_SIZE);
     menu_font_upload_flags |= 1;
 }

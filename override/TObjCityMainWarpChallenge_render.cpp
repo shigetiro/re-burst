@@ -20,13 +20,13 @@ void TObjCityMainWarpChallenge::render() {
     } else if (update_object_view_visibility(400.0f, 40.0f) == 0) {
         return;
     }
-    set_texture_list(city_common_texture_list);
+    set_texture_list(texture_list);
     push_matrix();
     post_translate_matrix(&this->position.x);
     rotate_matrix_y(0, this->rotation.y);
-    draw_ginja_object(city_common_model_archive->models[12].model);
+    draw_ginja_object(model_archive->models[12].model);
     begin_effect_render();
-    draw_ginja_model_with_motion(city_common_model_archive->models[0].model, city_common_model_archive->motions[5].motion, (f32)frame);
+    draw_ginja_model_with_motion(model_archive->models[0].model, model_archive->motions[5].motion, frame);
     end_effect_render();
     pop_matrix();
 }

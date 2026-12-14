@@ -7,7 +7,7 @@
 // enhancement.
 #include "preburst_seam.h"
 
-void TOQuestTalkBase::render() {
+void TOInfo::render() {
     visible = update_object_view_visibility(view_range, model_radius);
     if (visible == 1) {
         push_matrix();

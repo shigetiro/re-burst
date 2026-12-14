@@ -6,26 +6,6 @@
 
 [[reviewed]]
 warning = "odr"
-name = "struct DrawLineRecord"
-files = ["decomp/include/pso/ui/frontend/TAdDrawLineTask.h", "decomp/src/pso/item/RelocatedFileRoot.cpp"]
-reason = """
-RelocatedFileRoot.cpp defines its own DrawLineRecord with other field names (two four-word ends where the
-header names x0, y0 and so on); the layouts are the same 44 bytes, s32, two of four s32, f32, f32, so a record
-means the same in either unit."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "is_trap_stock_empty"
-files = ["decomp/src/pso/player/TObjPlayer.cpp", "decomp/src/pso/player/TPlyDispConfigSmth.cpp"]
-reason = """
-The unit reads an s32 (TPlyDispConfigSmth.cpp) where the definition returns bool (TObjPlayer.cpp): on the host
-the word's upper bits are undefined. The caller goes through the definition's type."""
-fixed_by = [
-    "override/TObjPlayer_can_use_palette_action.cpp",
-]
-
-[[reviewed]]
-warning = "odr"
 name = "draw_menu_font_string_white"
 files = ["decomp/src/pso/ui/font/TNECFontEORFunction.cpp", "decomp/src/pso/ui/frontend/TAdGuideButtonGC.cpp"]
 reason = """
@@ -54,71 +34,11 @@ register it reads, as on the console."""
 [[reviewed]]
 warning = "odr"
 name = "resolve_hittable_target"
-files = ["decomp/src/pso/object/base/TObjCollidable.cpp", "decomp/src/pso/weapon/TItemWeapon.cpp"]
+files = ["decomp/src/pso/object/base/TObjColli.cpp", "decomp/src/pso/weapon/TItemWeapon.cpp"]
 reason = """
-TItemWeapon.cpp declares two s32 for the definition's u16 and s16 (TObjCollidable.cpp); its caller passes a
+TItemWeapon.cpp declares two s32 for the definition's u16 and s16 (TObjColli.cpp); its caller passes a
 u16 id and an s16 collider index, widened as the definition's types read them, and its other callers cast to
 the definition's type."""
-
-[[reviewed]]
-warning = "odr"
-name = "build_small_font_glyph_quad"
-files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
-reason = """
-WindowTextDraw.cpp declares and passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a
-character cut to u8, so 0 to 255 either way."""
-
-[[reviewed]]
-warning = "odr"
-name = "calc_plain_glyph_quad"
-files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
-reason = """
-WindowTextDraw.cpp declares and passes an s32 for the definition's u8 (SmallFontText.cpp): the glyph is a
-character cut to u8, so 0 to 255 either way."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "get_small_font_glyph_width"
-files = ["decomp/src/pso/ui/window/SmallFontText.cpp", "decomp/src/pso/ui/window/WindowTextDraw.cpp"]
-reason = """
-WindowTextDraw.cpp reads a u8 where the definition returns s32 (SmallFontText.cpp): the low byte of the width,
-as the console's caller read it, and the widths are under 256."""
-
-[[reviewed]]
-warning = "odr"
-name = "re2_flower_movement_params"
-files = ["decomp/src/pso/enemy/flower/TObjEneRe2Flower.cpp", "decomp/src/pso/enemy/flower/TObjEneRe2Flower_Render.cpp"]
-reason = """
-The render unit declares the pointer const (TObjEneRe2Flower_Render.cpp) where the definition is not
-(TObjEneRe2Flower.cpp): the same pointer to the movement parameters, set by the constructor and only read by
-the draw functions."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "scratch_vec3"
-files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
-reason = """
-The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
-the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
-No value changes; -fno-strict-aliasing covers GCC's note."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "scratch_vec4"
-files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
-reason = """
-The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
-the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
-No value changes; -fno-strict-aliasing covers GCC's note."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "scratch_vec2"
-files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
-reason = """
-The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
-the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
-No value changes; -fno-strict-aliasing covers GCC's note."""
 
 [[reviewed]]
 warning = "lto-type-mismatch"
@@ -131,47 +51,18 @@ No value changes; -fno-strict-aliasing covers GCC's note."""
 
 [[reviewed]]
 warning = "odr"
-name = "copy_draw_line_record"
-files = [
-    "decomp/include/pso/ui/frontend/TAdDrawLineTask.h",
-    "decomp/src/pso/item/RelocatedFileRoot.cpp",
-    "decomp/src/pso/ui/frontend/TAdDrawLineCtrl.cpp",
-]
-reason = """
-The record is RelocatedFileRoot.cpp's DrawLineRecord, the same 44 bytes as TAdDrawLineTask.h's (that entry),
-copied whole. No value changes."""
-
-[[reviewed]]
-warning = "odr"
 name = "enemy_move_toward"
-files = ["decomp/src/pso/enemy/saver/TObjEneSaver.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+files = ["decomp/src/pso/enemy/saver/TObjEneSaver.cpp", "decomp/src/pso/object/base/TObjAction.cpp"]
 reason = """
 The Saver passes its parameters' pointer before the speed (TObjEneSaver.cpp), which the definition has no
-parameter for (TObjChara.cpp); the pointer goes in an integer register the callee never reads and the speed in
+parameter for (TObjAction.cpp); the pointer goes in an integer register the callee never reads and the speed in
 the float register it reads, as on the console."""
 
 [[reviewed]]
 warning = "odr"
 name = "enemy_pursue_point"
-files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjChara.cpp"]
+files = ["decomp/src/pso/enemy/moja/TObjEneMoja.cpp", "decomp/src/pso/object/base/TObjAction.cpp"]
 reason = """
 The Moja declares the point as a Vec * and a parameters' pointer (TObjEneMoja.cpp) where the definition takes
-the Vec by value (TObjChara.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The
+the Vec by value (TObjAction.cpp): CodeWarrior passed it as a copy's address, the host in vector registers. The
 caller goes through the definition's type."""
-
-[[reviewed]]
-warning = "lto-type-mismatch"
-name = "scratch_vec"
-files = ["decomp/include/pso/math/ScratchVectors.h", "decomp/src/pso/render/render_util.cpp"]
-reason = """
-The scratch storage is defined as words, 32-byte aligned and larger than a Vec, and the header declares it as
-the Vec (or the rotation) that is kept in it: the same bytes, read and written only through the header's type.
-No value changes; -fno-strict-aliasing covers GCC's note."""
-
-[[reviewed]]
-warning = "odr"
-name = "tl_07"
-files = ["decomp/src/pso/system/task/TObject.cpp", "decomp/src/pso/weapon/shoot/TItemShoot.cpp"]
-reason = """
-TItemShoot.cpp declares the task list's pointer const (the decompilation's comment says the match needs it),
-TObject.cpp defines it without; it is set once at the game's start, before the shot code reads it."""

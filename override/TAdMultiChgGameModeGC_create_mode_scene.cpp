@@ -9,108 +9,108 @@
 
 void TAdMultiChgGameModeGC::create_mode_scene() {
     TObject *p;
-    switch (multi_chg_game_mode_state) {
-    case 0:
-    case 8:
-    case 9:
-    case 18:
-    case 19:
-    case 21:
-    case 22:
-    case 23:
-    case 27:
+    switch (current_game_mode_scene) {
+    case GAME_MODE_SCENE_TITLE:
+    case GAME_MODE_SCENE_TIME_SET:
+    case GAME_MODE_SCENE_MULTI_SAVE:
+    case GAME_MODE_SCENE_VI_CONFIG:
+    case GAME_MODE_SCENE_LOGO:
+    case GAME_MODE_SCENE_EX_NET_CONFIRM:
+    case GAME_MODE_SCENE_TRIAL_MODEM_CHK:
+    case GAME_MODE_SCENE_TRIAL_AGREEMENT:
+    case GAME_MODE_SCENE_SYSTEM_FILE_CHECK:
         break;
     default:
-        TAdMultiChgGameModeGC::apply_bgm_col_ctrl("advr.adx");
+        apply_bgm_col_ctrl("advr.adx");
         break;
     }
-    switch (multi_chg_game_mode_state) {
-    case 0:
-        game_mode_scene_instance = new TTitleScene(tl_01);
+    switch (current_game_mode_scene) {
+    case GAME_MODE_SCENE_TITLE:
+        game_mode_scene_instance = new TTitle(tl_01);
         break;
-    case 4:
+    case GAME_MODE_SCENE_STORY_SELECT:
         game_mode_scene_instance = new TAdStorySelectGC(tl_01);
         break;
-    case 5:
+    case GAME_MODE_SCENE_SELECT_GAME_MODE:
         game_mode_scene_instance = new TAdSelectGameModeGC(tl_01);
         break;
-    case 6:
+    case GAME_MODE_SCENE_SINGLE_PLY_CHR_SELECT:
         game_mode_scene_instance = new TAdSinglePlyChrSelectGC(tl_01);
         break;
-    case 7:
-        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, 0);
+    case GAME_MODE_SCENE_MULTI_PLY_CHR_SELECT:
+        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, TAdMultiPlyChrSelectGC::MODE_SELECT);
         break;
-    case 8:
+    case GAME_MODE_SCENE_TIME_SET:
         game_mode_scene_instance = (TObject *)new TAdTimeSetGC(tl_01);
         break;
-    case 9:
+    case GAME_MODE_SCENE_MULTI_SAVE:
         game_mode_scene_instance = (TObject *)new TAdMultiSaveGC(tl_01);
         break;
-    case 10:
+    case GAME_MODE_SCENE_MULTI_CONFIRM:
         game_mode_scene_instance = new TAdMultiConfirmGC(tl_01);
         break;
-    case 11:
+    case GAME_MODE_SCENE_MULTI_CHG_GAME_MODE:
         game_mode_scene_instance = new TAdMultiChgGameModeGC(tl_01);
         break;
-    case 12:
-        game_mode_scene_instance = new TAdMultiSelGameModeGC(tl_01, 0);
+    case GAME_MODE_SCENE_MULTI_SEL_GAME_MODE:
+        game_mode_scene_instance = new TAdMultiSelGameModeGC(tl_01, TAdMultiSelGameModeGC::MODE_FROM_CONFIRM);
         break;
-    case 13:
-        game_mode_scene_instance = new TAdMultiSelGameModeGC(tl_01, 1);
+    case GAME_MODE_SCENE_MULTI_SEL_GAME_MODE_CHANGE:
+        game_mode_scene_instance = new TAdMultiSelGameModeGC(tl_01, TAdMultiSelGameModeGC::MODE_FROM_CHANGE_MENU);
         break;
-    case 14:
-        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, 1);
+    case GAME_MODE_SCENE_MULTI_PLY_CHR_SAVE:
+        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, TAdMultiPlyChrSelectGC::MODE_SAVE);
         break;
-    case 15:
+    case GAME_MODE_SCENE_ENTER_SERIAL_ACCESS:
         game_mode_scene_instance = new TAdEnterSerialAccessGC(tl_02);
         break;
-    case 16:
+    case GAME_MODE_SCENE_ENTER_PASSWORD:
         game_mode_scene_instance = new TAdEnterPasswordGC(tl_02);
         break;
-    case 17:
+    case GAME_MODE_SCENE_LIC_AGREEMENT:
         game_mode_scene_instance = new TAdLicAgreementGC(tl_01);
         break;
-    case 18:
+    case GAME_MODE_SCENE_VI_CONFIG:
         game_mode_scene_instance = new TAdVIConfigGC(tl_01);
         break;
-    case 19:
+    case GAME_MODE_SCENE_LOGO:
         p = new TLogo(tl_01);
         game_mode_scene_instance = p;
         break;
-    case 20:
+    case GAME_MODE_SCENE_SN_AK_PASS_CONFIRM:
         game_mode_scene_instance = new TAdSnAkPassConfirmGC(tl_01);
         break;
-    case 21:
+    case GAME_MODE_SCENE_EX_NET_CONFIRM:
         game_mode_scene_instance = new TAdExNetConfirmGC(tl_01);
         break;
-    case 22:
+    case GAME_MODE_SCENE_TRIAL_MODEM_CHK:
         game_mode_scene_instance = new TAdTrialModemChkGC(tl_01);
         break;
-    case 23:
+    case GAME_MODE_SCENE_TRIAL_AGREEMENT:
         game_mode_scene_instance = new TAdTrialAgreementGC(tl_01);
         break;
-    case 24:
-        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, 2);
+    case GAME_MODE_SCENE_MULTI_PLY_CHR_CHANGE:
+        game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, TAdMultiPlyChrSelectGC::MODE_CHANGE);
         break;
-    case 25:
+    case GAME_MODE_SCENE_ENTER_PPP_PASS:
         game_mode_scene_instance = new TAdEnterPPPPassGC(tl_01);
         break;
-    case 26:
+    case GAME_MODE_SCENE_PSO_PASS_SAVE:
         game_mode_scene_instance = new TAdPsoPassSaveGC(tl_01);
         break;
-    case 27:
+    case GAME_MODE_SCENE_SYSTEM_FILE_CHECK:
         game_mode_scene_instance = new TAdSystemFileCheckGC(tl_01);
         break;
-    case 28:
+    case GAME_MODE_SCENE_EP3_EXIST:
         game_mode_scene_instance = new TAdEp3Exist(tl_01);
         break;
-    case 1:
+    case GAME_MODE_SCENE_LEVEL_SELECT:
         game_mode_scene_instance = new TLevelSelect();
         break;
-    case 3:
+    case GAME_MODE_SCENE_DIALING_SELECT:
         game_mode_scene_instance = new TAdDialingSelectGC();
         break;
-    case 29:
+    case GAME_MODE_SCENE_NONE:
         break;
     case preburst_server_list_state:
         game_mode_scene_instance = preburst_server_list_scene(tl_01);
