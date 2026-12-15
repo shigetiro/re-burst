@@ -176,8 +176,8 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
-            seam/online_scenes.cpp seam/online_ui.cpp seam/coop_seat.cpp seam/card_ui.cpp seam/keyboard.cpp
-            seam/chat_bar.cpp seam/movie.cpp)
+            seam/online_scenes.cpp seam/online_split.cpp seam/online_ui.cpp seam/coop_seat.cpp seam/card_ui.cpp
+            seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
@@ -1137,6 +1137,13 @@ if(NOT preburst_newserv STREQUAL "")
                      --newserv "${preburst_newserv}" --system "${preburst_newserv_system}"
                      --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online")
     set_tests_properties(preburst_online PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_online: skipped, " TIMEOUT 3300)
+    add_test(NAME preburst_online_split
+             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/online_split_test.py"
+                     --port $<TARGET_FILE:preburst_port> --package "${PREBURST_PACKAGE}"
+                     --newserv "${preburst_newserv}" --system "${preburst_newserv_system}"
+                     --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online_split")
+    set_tests_properties(preburst_online_split PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_online_split: skipped, " TIMEOUT 3300)
 endif()
 # MusyX calls directly on sonarlib's kits/gc/newsyx: PSO's start, PCM16/ADPCM streams, and long-delay Aux A round-trip.
 add_executable(preburst_musyx tests/musyx_calls.cpp)

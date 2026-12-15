@@ -399,6 +399,32 @@
       "unit": "psov3/pso/ui/frontend/TAdDrawLineCtrl"
     },
     {
+      "address": ".text:0x8032C618",
+      "begin": 500,
+      "blob": "a31fbe6fe973b74d1fbba6b000caf46059c802fd",
+      "end": 1040,
+      "file": "override/TAdExNetConfirmGC_TAdExNetConfirmGC.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdExNetConfirmGC.cpp",
+      "symbol": "__ct__17TAdExNetConfirmGCFP7TObject",
+      "text_sha256": "1c023567339591cae7e6729b8938f1f506077b7fa79194e680af2b1bd961069c",
+      "unit": "psov3/pso/ui/frontend/TAdExNetConfirmGC"
+    },
+    {
+      "address": ".text:0x80329BE4",
+      "begin": 979,
+      "blob": "7b356565d234a925da868a1c39bfe35b5da30230",
+      "end": 1081,
+      "file": "override/TAdLicAgreementGC_on_cancel.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdLicAgreementGC.cpp",
+      "symbol": "on_cancel__17TAdLicAgreementGCFv",
+      "text_sha256": "9fbe7ebb4127e8a09ae303d5cffba4f66db30a3aded2055c7a50bfa099201213",
+      "unit": "psov3/pso/ui/frontend/TAdLicAgreementGC"
+    },
+    {
       "address": ".text:0x8034999C",
       "begin": 2215,
       "blob": "c90d858f785c68cff237b4be2dad7da4848a9a03",
@@ -449,6 +475,19 @@
       "symbol": "open_enter_serial_access_scene__21TAdMultiChgGameModeGCFv",
       "text_sha256": "6ac5614cc32a63c20a3c00898889dff02cccaf3472a3343e9cb6eac68a533d75",
       "unit": "psov3/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes"
+    },
+    {
+      "address": ".text:0x802FF87C",
+      "begin": 2314,
+      "blob": "a9d094c69e05036bc77dfdbb527b7ee313f24f5f",
+      "end": 3658,
+      "file": "override/TAdMultiConfirmGC_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiConfirmGC.cpp",
+      "symbol": "run_task__17TAdMultiConfirmGCFv",
+      "text_sha256": "a0335c6aea12d4510976b598dd913fe8d7143e5489eb0a541fc762943197d522",
+      "unit": "psov3/pso/ui/frontend/TAdMultiConfirmGC"
     },
     {
       "address": ".text:0x802DF114",
@@ -503,6 +542,19 @@
       "unit": "psov3/pso/ui/frontend/TAdMultiPlyChrSelectGC"
     },
     {
+      "address": ".text:0x802FF14C",
+      "begin": 7171,
+      "blob": "18ce78a3ea20305ce1eb406fe268a48ad9f36587",
+      "end": 7320,
+      "file": "override/TAdMultiSaveGC_queue_destruction.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiSaveGC.cpp",
+      "symbol": "queue_destruction__14TAdMultiSaveGCFP7TObject",
+      "text_sha256": "70551269b3b0b98e0e679add5cd6d4a75ea0208e5e2bb8e8bb22caac37bb312f",
+      "unit": "psov3/pso/ui/frontend/TAdMultiSaveGC"
+    },
+    {
       "address": ".text:0x802C5040",
       "begin": 560,
       "blob": "626ac349da5f4c17ac279fa62d1d71180d64bc4b",
@@ -555,6 +607,58 @@
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
     },
     {
+      "address": ".text:0x802D3D5C",
+      "begin": 21306,
+      "blob": "c12a8ab4b0736d3e58349c6c2d128307a859a9d8",
+      "end": 22023,
+      "file": "override/TAdSinglePlyChrSelectGC_close_and_change_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC.cpp",
+      "symbol": "close_and_change_scene__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "7072205d6c09da816727eab2799bf0c9f411b8e01f7ab7fc506fafd8b94954dc",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC"
+    },
+    {
+      "address": ".text:0x801FE538",
+      "begin": 48829,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 49732,
+      "file": "override/TAdSinglePlyChrSelectGC_copy_chr_slots_from_request.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "copy_chr_slots_from_request__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "896f7fb034d5ab54d481df1a1260609c026a7ea1bc56c56bab7bde711e7abb99",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x802029E8",
+      "begin": 119730,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 120007,
+      "file": "override/TAdSinglePlyChrSelectGC_get_char_index.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "get_char_index__23TAdSinglePlyChrSelectGCFUi",
+      "text_sha256": "21066178d28958217dea7e1b3096872340a39b61936eeaa623d109e5cad703c3",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801FF5E4",
+      "begin": 68515,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 76470,
+      "file": "override/TAdSinglePlyChrSelectGC_load_character_from_card.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "load_character_from_card__23TAdSinglePlyChrSelectGCFi",
+      "text_sha256": "6d83f5f6984d0e2215b541b0dd0ffc5890a5808f73f017fa693999f5b6180e1b",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
       "address": ".text:0x802012AC",
       "begin": 97551,
       "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
@@ -579,6 +683,45 @@
       "symbol": "save_character_file__23TAdSinglePlyChrSelectGCFi",
       "text_sha256": "e633742e0cbd344cb76ee174006afc14f431d120ad807da69c24c3a0168f149b",
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x80200C00",
+      "begin": 89583,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 95071,
+      "file": "override/TAdSinglePlyChrSelectGC_save_online_character.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "save_online_character__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "e36acc5c51f7841197103245e96d069b19613fd5bc62c8434f6eb691f53cc1c2",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801FF4F0",
+      "begin": 67370,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 68154,
+      "file": "override/TAdSinglePlyChrSelectGC_setup_player_battle_ctrls.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "setup_player_battle_ctrls__23TAdSinglePlyChrSelectGCFv",
+      "text_sha256": "166cb46c145d49148a47d361513034e13751d510a372972de7a7d2f84c7a6938",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x802C3400",
+      "begin": 1259,
+      "blob": "4178c4d6b6e11fd5d6b5e15dc5b30338e0352421",
+      "end": 2817,
+      "file": "override/TAdStorySelectGC_TAdStorySelectGC.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdStorySelectGC.cpp",
+      "symbol": "__ct__16TAdStorySelectGCFP7TObject",
+      "text_sha256": "72a9b11bac173aacb5be976eca2214a3edea0ae2e391aae643fc7c3efff358c9",
+      "unit": "psov3/pso/ui/frontend/TAdStorySelectGC"
     },
     {
       "address": ".text:0x80307FAC",
@@ -760,6 +903,19 @@
       "source": "src/pso/camera/TCameraCtrl.cpp",
       "symbol": "set_split_viewport__11TCameraCtrlFll",
       "text_sha256": "6290f0b5faf179e74d75512aea821fea5a58f5da856d26fb595e9508ca7862f6",
+      "unit": "psov3/pso/camera/TCameraCtrl"
+    },
+    {
+      "address": ".text:0x80068810",
+      "begin": 43858,
+      "blob": "19bfcb93bdeae5e42b89e97cebdfb14db38fd96c",
+      "end": 44522,
+      "file": "override/TCameraCtrl_sync_split_view_slots.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/camera/TCameraCtrl.cpp",
+      "symbol": "sync_split_view_slots__11TCameraCtrlFll",
+      "text_sha256": "1d810d1226023bcf3bc56f56c5a12b20e0e8a0bc860481531b63f27d2eb32e63",
       "unit": "psov3/pso/camera/TCameraCtrl"
     },
     {
@@ -1218,6 +1374,45 @@
       "unit": "psov3/pso/ui/hud/TLoadingCur"
     },
     {
+      "address": ".text:0x80139C44",
+      "begin": 97972,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 104080,
+      "file": "override/TLobby_TLobby.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "__ct__6TLobbyFP7TObject",
+      "text_sha256": "b9de15868013a1f029e2fd7819a56098b0bf31829c4e8c2bfccc583468282e54",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80137B50",
+      "begin": 64355,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 65081,
+      "file": "override/TLobby__TLobby.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "__dt__6TLobbyFv",
+      "text_sha256": "2fbcd14e18d17485f0cdc05c2c418cc5b807a4329626fe8949801fa1ef90afd4",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80134D74",
+      "begin": 12185,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 12349,
+      "file": "override/TLobby_disconnect_protocol.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "disconnect_protocol__6TLobbyFv",
+      "text_sha256": "6f3f581a5f3ad513590444549e200e130da790f4e1ee187152f683a242fee211",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
       "address": ".text:0x801A5350",
       "begin": 2184,
       "blob": "d731e0e526721c7e3eb1607af64b81bbd03a1f05",
@@ -1229,6 +1424,58 @@
       "symbol": "drain_deferred_packets__6TLobbyFv",
       "text_sha256": "72942b2d682b5b6cf7718e34b8908c512c995cc2169edf5e14396c48f1a4298e",
       "unit": "psov3/pso/ui/window/DeferredPackets"
+    },
+    {
+      "address": ".text:0x80134CC8",
+      "begin": 11544,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 11771,
+      "file": "override/TLobby_get_option_state.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "get_option_state__6TLobbyFv",
+      "text_sha256": "bf05697a6dd95cbaf55b0b4f94f9d2089dd2ed57a534e7fcdaa26e28037ca2f9",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80138F24",
+      "begin": 41336,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 42445,
+      "file": "override/TLobby_handle_create_game_window.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_create_game_window__6TLobbyFv",
+      "text_sha256": "c12428df1cd826f02da237453a628a14296fa42d17aa7522e9ae84d5735baa84",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80136C94",
+      "begin": 80362,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 82125,
+      "file": "override/TLobby_handle_game_join.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_game_join__6TLobbyFR12TPlyJoinGame",
+      "text_sha256": "3d6643d49f0b4ae9e65401fcbf67845dd2f06837130fec763ab3503da57faf2a",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801368B0",
+      "begin": 83974,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 85695,
+      "file": "override/TLobby_handle_lobby_enter.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_lobby_enter__6TLobbyFP18TPlyJoinLobbyEntryiiiiiii",
+      "text_sha256": "72bf0875284e262d1f93e1088a5e2974872dafb2998f43b0339b6f6431747651",
+      "unit": "psov3/pso/network/TLobby"
     },
     {
       "address": ".text:0x801F40E8",
@@ -1257,12 +1504,51 @@
       "unit": "psov3/pso/quest/QuestFloorDesignation"
     },
     {
+      "address": ".text:0x80138D3C",
+      "begin": 43983,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 44837,
+      "file": "override/TLobby_handle_password_keyboard.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_password_keyboard__6TLobbyFv",
+      "text_sha256": "591eb0e33b8bf7021a5adf814f598e75623e11133a50f2538b1dbcbde525e032",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801395D8",
+      "begin": 34297,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 34941,
+      "file": "override/TLobby_handle_team_select.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_team_select__6TLobbyFv",
+      "text_sha256": "cf6362fa07038cc8cae3d2deff585e787341480bf9be56b13a85049b6e9919cb",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80136A8C",
+      "begin": 82127,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 83972,
+      "file": "override/TLobby_make_players.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "make_players__6TLobbyFv",
+      "text_sha256": "e175e229115df8e9f49e45136e10d9b2c3181a320c67bdfba8192b4f75c76d6a",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
       "address": ".text:0x8013634C",
       "begin": 87795,
       "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
       "end": 91322,
       "file": "override/TLobby_on_game_player_add.cpp",
-      "kind": "portability",
+      "kind": "change",
       "module": "psov3",
       "source": "src/pso/network/TLobby.cpp",
       "symbol": "on_game_player_add__6TLobbyFP18TPlyJoinLobbyEntryii",
@@ -1280,6 +1566,162 @@
       "source": "src/pso/network/TLobby.cpp",
       "symbol": "on_lobby_player_add__6TLobbyFP18TPlyJoinLobbyEntryi",
       "text_sha256": "c7df5f20ec48a585cf2c8ad9768277f04359796668c89c078abb6c4a1ac75f86",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80137928",
+      "begin": 67147,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 67924,
+      "file": "override/TLobby_process_deferred_player_setup.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "process_deferred_player_setup__6TLobbyFv",
+      "text_sha256": "864cbbf686801af5c350f33b1335e124dad7094600bd8227c0cc752698b643a0",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801361E8",
+      "begin": 91557,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 92690,
+      "file": "override/TLobby_remove_player.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "remove_player__6TLobbyFUiii",
+      "text_sha256": "c0883b92ece9dc3ca0a1fe667939392169f239af4fcf3f92b2c36e2be9c7e0fc",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801379C0",
+      "begin": 66800,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 67145,
+      "file": "override/TLobby_reset_state_flags.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "reset_state_flags__6TLobbyFv",
+      "text_sha256": "3fc81dc369f0def291c4cb8a449dbdc0a8df20633a71cb27c6dc4efc32ff5370",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801399B8",
+      "begin": 96525,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 97970,
+      "file": "override/TLobby_run_join_lobby_connect.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "run_join_lobby_connect__6TLobbyFP7TObject",
+      "text_sha256": "003615983bd4e34f94d5569a1c27453f8e2276cec6103249175b6b35e761f013",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80139690",
+      "begin": 32092,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 34295,
+      "file": "override/TLobby_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "run_task__6TLobbyFv",
+      "text_sha256": "1be1063ca4c133ab977b562ded5f38db51e2db5ab52e634b86680b720a2ec7c3",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80135598",
+      "begin": 20486,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 21114,
+      "file": "override/TLobby_send_6x70_player_data.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "send_6x70_player_data__6TLobbyFi",
+      "text_sha256": "fc1e425f385227206215c3788d60ab93982501d6163e9c66e66c3e8da8385c72",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80134E30",
+      "begin": 12912,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 14861,
+      "file": "override/TLobby_send_game_character.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "send_game_character__6TLobbyFv",
+      "text_sha256": "890b812bc8aeb0415e649a068778f700295de2a6b96423e4612f7e0127e23170",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x8013998C",
+      "begin": 95554,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 95669,
+      "file": "override/TLobby_send_logout.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "send_logout__6TLobbyFv",
+      "text_sha256": "660a10be48779b498b99980af026cfcb9d28282077b62ae8c9325041882010ae",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80137E60",
+      "begin": 61810,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 62003,
+      "file": "override/TLobby_send_room_change.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "send_room_change__6TLobbyFi",
+      "text_sha256": "d36985967060fa26047d4ab6eb5e87e73149ae2669e1e89bddd88badf4552751",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x80139104",
+      "begin": 39695,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 40342,
+      "file": "override/TLobby_update_block_jump_list.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "update_block_jump_list__6TLobbyFv",
+      "text_sha256": "5b484ed50f7d72ec474114ec974207017e29f84e7ed0129b638589575f0fc32e",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801392F8",
+      "begin": 37187,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 38348,
+      "file": "override/TLobby_update_game_list_menu.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "update_game_list_menu__6TLobbyFv",
+      "text_sha256": "d5713b914b9db83f689eed03463a46cf085d23c404c69bf56f8bf3662edad748",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801391BC",
+      "begin": 39044,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 39693,
+      "file": "override/TLobby_update_ship_select_window.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "update_ship_select_window__6TLobbyFv",
+      "text_sha256": "31f1f95f7fb107f041160ffa2c909eee445d5536afcb3c22556a4d1c92baa8b6",
       "unit": "psov3/pso/network/TLobby"
     },
     {
@@ -1374,6 +1816,45 @@
       "unit": "psov3/pso/quest/TOInfo"
     },
     {
+      "address": ".text:0x8019C05C",
+      "begin": 28054,
+      "blob": "87799921dda346d118080970ca6a21dfc32c3a43",
+      "end": 28799,
+      "file": "override/TObjAreaWarpQuest_confirm_area_transfer.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjAreaWarpEndingJung.cpp",
+      "symbol": "confirm_area_transfer__17TObjAreaWarpQuestFP10TObjPlayer",
+      "text_sha256": "f42c15c4117a7be2cdd46b1f6d0f24e7a96d958b2a9e81add31e2008bd2723e7",
+      "unit": "psov3/pso/object/warp/TObjAreaWarpEndingJung"
+    },
+    {
+      "address": ".text:0x8019CAB0",
+      "begin": 18908,
+      "blob": "87799921dda346d118080970ca6a21dfc32c3a43",
+      "end": 20802,
+      "file": "override/TObjAreaWarp_handle_area_selection.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjAreaWarpEndingJung.cpp",
+      "symbol": "handle_area_selection__12TObjAreaWarpFv",
+      "text_sha256": "cee4649c85ecbb70042d0b17055513690d15ef387bd98cad29928ef1c0796f74",
+      "unit": "psov3/pso/object/warp/TObjAreaWarpEndingJung"
+    },
+    {
+      "address": ".text:0x8019CCF0",
+      "begin": 18559,
+      "blob": "87799921dda346d118080970ca6a21dfc32c3a43",
+      "end": 18906,
+      "file": "override/TObjAreaWarp_is_warp_enabled.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjAreaWarpEndingJung.cpp",
+      "symbol": "is_warp_enabled__12TObjAreaWarpFv",
+      "text_sha256": "90ef98d19e64f261c15a74896885c790107e095cefcc940ae5c4a952415c6c13",
+      "unit": "psov3/pso/object/warp/TObjAreaWarpEndingJung"
+    },
+    {
       "address": ".text:0x801A212C",
       "begin": 3883,
       "blob": "e248df946bf3bcc2606f53d992527200255eb528",
@@ -1437,6 +1918,19 @@
       "symbol": "render__25TObjCityMainWarpChallengeFv",
       "text_sha256": "78150de5bad176755adc0bafdf281071e4b01b35436c15dde2859114ef9c99b8",
       "unit": "psov3/pso/object/warp/TObjCityMainWarpChallenge"
+    },
+    {
+      "address": ".text:0x801864B4",
+      "begin": 11026,
+      "blob": "42d1ba926cf91cc391bbd8b94b1568c917fb7650",
+      "end": 11843,
+      "file": "override/TObjCityMainWarp_TObjCityMainWarp.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjLaboMapWarp.cpp",
+      "symbol": "__ct__16TObjCityMainWarpFP7TObjectP13ObjectSetData",
+      "text_sha256": "40af98d82530fc1f336d0719d1a275e4a5a2b05270fd17a0d1698645b85bd275",
+      "unit": "psov3/pso/object/warp/TObjLaboMapWarp"
     },
     {
       "address": ".text:0x8018BEE4",
@@ -1751,6 +2245,32 @@
       "unit": "psov3/pso/object/base/TOBase"
     },
     {
+      "address": ".text:0x8019D250",
+      "begin": 12695,
+      "blob": "87799921dda346d118080970ca6a21dfc32c3a43",
+      "end": 15111,
+      "file": "override/TObjMapWarp_process_player_warps.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjAreaWarpEndingJung.cpp",
+      "symbol": "process_player_warps__11TObjMapWarpFv",
+      "text_sha256": "9ec29be1fcbeb090901e8a1959dc38991ef9cb0e1446049cdaae2b25465a340d",
+      "unit": "psov3/pso/object/warp/TObjAreaWarpEndingJung"
+    },
+    {
+      "address": ".text:0x80148F30",
+      "begin": 5088,
+      "blob": "5e314a20d0bbe864084560ac96bc24b1a7acec1b",
+      "end": 6565,
+      "file": "override/TObjNpcBase_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/npc/TObjNpcBase.cpp",
+      "symbol": "run_task__11TObjNpcBaseFv",
+      "text_sha256": "a05e3b9c5e64ceccb028a4b5b408a039af594430133deacbf1065ea9d7c6b4f8",
+      "unit": "psov3/pso/npc/TObjNpcBase"
+    },
+    {
       "address": ".text:0x803E1CA4",
       "begin": 2596,
       "blob": "aa0ca031d57dbd727676b01c3c18aa5567aa728b",
@@ -1788,6 +2308,45 @@
       "symbol": "draw_chunk_vertices_cached",
       "text_sha256": "aba3e57ed27ade3c048ebd63db2790ee244762f6b983867ee63ee5e06f312b65",
       "unit": "psov3/ChunkModelDraw"
+    },
+    {
+      "address": ".text:0x801BB330",
+      "begin": 41721,
+      "blob": "c1d460634ab4f5184bc8a9a815de01a6e75d4d52",
+      "end": 43418,
+      "file": "override/TObjPlayer_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "run_task__10TObjPlayerFv",
+      "text_sha256": "121b076b81a5402d697c6aa2a030ea8321d4d895d28ab4ba0162ce22ff09a9d7",
+      "unit": "psov3/pso/player/TObjPlayer"
+    },
+    {
+      "address": ".text:0x801B1C8C",
+      "begin": 169888,
+      "blob": "c1d460634ab4f5184bc8a9a815de01a6e75d4d52",
+      "end": 170181,
+      "file": "override/TObjPlayer_send_local_player_invisible.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "send_local_player_invisible__10TObjPlayerFv",
+      "text_sha256": "3e3a2970605be6c3a3c3e62edf141af6ef2b05cd0e3efe02dc93389502e5fa10",
+      "unit": "psov3/pso/player/TObjPlayer"
+    },
+    {
+      "address": ".text:0x801B1BA4",
+      "begin": 170763,
+      "blob": "c1d460634ab4f5184bc8a9a815de01a6e75d4d52",
+      "end": 171052,
+      "file": "override/TObjPlayer_send_local_player_visible.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "send_local_player_visible__10TObjPlayerFv",
+      "text_sha256": "fb6c38448afa99be513fddde42cdf860b11bf6a9abbb7a25bb332c381e3d71d3",
+      "unit": "psov3/pso/player/TObjPlayer"
     },
     {
       "address": ".text:0x8019DEF8",
@@ -1868,6 +2427,19 @@
       "unit": "psov3/pso/system/task/TObject"
     },
     {
+      "address": ".text:0x802A1324",
+      "begin": 2242,
+      "blob": "e6bda0ac83eb09dda86804671b88b1e1f65b65dc",
+      "end": 2887,
+      "file": "override/TOpeningMovie_TOpeningMovie.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/OpeningMovie.cpp",
+      "symbol": "__ct__13TOpeningMovieFv",
+      "text_sha256": "28c70d4875c9be061954b47082003b00b92859d4f892cd78aeb0036146733351",
+      "unit": "psov3/pso/ui/frontend/OpeningMovie"
+    },
+    {
       "address": ".text:0x80085EE4",
       "begin": 6444,
       "blob": "1ef6190e74902b298762c69c99e69a3da4be2001",
@@ -1933,6 +2505,45 @@
       "unit": "psov3/pso/network/TProtocol"
     },
     {
+      "address": ".text:0x801DEB1C",
+      "begin": 60222,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 60248,
+      "file": "override/TProtocol__TProtocol.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "__dt__9TProtocolFv",
+      "text_sha256": "8e692d646561eb16460943ad89f78ea4db2bfdd57ba8014ecc8449cda35e9070",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DAA70",
+      "begin": 9823,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 11531,
+      "file": "override/TProtocol_handle_cmd_02.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "handle_cmd_02__9TProtocolFR6packet",
+      "text_sha256": "772b21c9f20d59f3d2d0d994c002935423d2e87398d6a31414d4fe50409f26c2",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DDF18",
+      "begin": 50394,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 58271,
+      "file": "override/TProtocol_handle_command.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "handle_command__9TProtocolFP6packet",
+      "text_sha256": "fc8389f40c498ab8f40b5373a50d8c55652c3615b10ae1dae70fb6fd4e12bb5f",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
       "address": ".text:0x801E08CC",
       "begin": 637,
       "blob": "9ca5aaa9886befed551811450d66284fecd07761",
@@ -1943,6 +2554,214 @@
       "source": "include/pso/network/TProtocolLateHelpers.h",
       "symbol": "__dl__9TProtocolFPv",
       "text_sha256": "6ac6d4342385334c15e787933b2fbacc35fa24da7e60335e16bcae7f0eb31dd1",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DE910",
+      "begin": 58273,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 59716,
+      "file": "override/TProtocol_parse_packet.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "parse_packet__9TProtocolFv",
+      "text_sha256": "6f9e93ac3e91ebddcc0c2b2114573f91c094af9df007049c81da5e5e87a9fc1b",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DDCC8",
+      "begin": 48782,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 49015,
+      "file": "override/TProtocol_recv_chat.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_chat__9TProtocolFR6packet",
+      "text_sha256": "3fa123ded7758fba3350ae88f32f08cba335936569f842ae4e37c183c7deca28",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD570",
+      "begin": 42898,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 43149,
+      "file": "override/TProtocol_recv_message.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_message__9TProtocolFR6packet",
+      "text_sha256": "45854b293474eaa85f157a29c1310b85c023593c68d4a66a8da74d5b5e2917ee",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD4D8",
+      "begin": 42554,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 42895,
+      "file": "override/TProtocol_recv_port.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_port__9TProtocolFR6packet",
+      "text_sha256": "f346a4682a06c391d5a8edb453b58a131726c9e5f8d9d8ef4b289873322efcb1",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD3A0",
+      "begin": 41757,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 41952,
+      "file": "override/TProtocol_recv_pso_data.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_pso_data__9TProtocolFR6packet",
+      "text_sha256": "3ad4a471da8b6f12275b7b7a5e3433fe3e8edd3abc0276d3194a52da7cac8e0b",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD360",
+      "begin": 41549,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 41754,
+      "file": "override/TProtocol_recv_pso_data_long.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_pso_data_long__9TProtocolFR6packet",
+      "text_sha256": "85d7d5ff191df5cbbc9cf8708704efb6ff3968dbde4acb1e0419818614316dc9",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD9E0",
+      "begin": 46242,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 46916,
+      "file": "override/TProtocol_recv_start_game.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_start_game__9TProtocolFR6packet",
+      "text_sha256": "f0c0d1407587011163d7f07ad84a5e9cbc759c88503cee9cacf28b4592880c53",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD970",
+      "begin": 45899,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 46239,
+      "file": "override/TProtocol_recv_start_game3.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "recv_start_game3__9TProtocolFR6packet",
+      "text_sha256": "f3c9f4c20bd9e1fe00e272311f8cca2427e7440fd6a60850c41eb0520b5735e1",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DA2A4",
+      "begin": 4591,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 4809,
+      "file": "override/TProtocol_send_cancel_trade.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_cancel_trade__9TProtocolFv",
+      "text_sha256": "b33dcdda1527f2f36a57e27253d05c3e61d8cf323cd7ad078f2f855bab3b594c",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DCA14",
+      "begin": 36536,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 36990,
+      "file": "override/TProtocol_send_chat.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_chat__9TProtocolFR16TPlyGuildCardTagPc",
+      "text_sha256": "939aa96981577098392687631d934f12cb895960f6de446f91af2b83f49b6ceb",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DCB40",
+      "begin": 37198,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 37394,
+      "file": "override/TProtocol_send_login3.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_login3__9TProtocolFv",
+      "text_sha256": "d191dea21bbf6bb962bcf4042784d430a9aeb7e85356c55793055a7dc957eaa0",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801D9EEC",
+      "begin": 1794,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 2014,
+      "file": "override/TProtocol_send_quest_barrier.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_quest_barrier__9TProtocolFv",
+      "text_sha256": "97c2abb917f1fee0535fba59a7a3d17d9d7b3d0ce06d84393324edd63f762b5b",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DB878",
+      "begin": 21043,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 21312,
+      "file": "override/TProtocol_send_simple_mail.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_simple_mail__9TProtocolFR12TChatMessage",
+      "text_sha256": "a5d4ecd57ea88020e1b252f3d6d79dc45ffda672571f3f28a2194725b680ade6",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DA4A0",
+      "begin": 5937,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 6278,
+      "file": "override/TProtocol_send_trade_list.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_trade_list__9TProtocolFP10TTradeList",
+      "text_sha256": "f18a206bae045442ca21bee2fbcd68a3e20bc3c8ca7bd54574da03fce501c5d1",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DA3E8",
+      "begin": 5446,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 5662,
+      "file": "override/TProtocol_send_trade_ready.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "send_trade_ready__9TProtocolFv",
+      "text_sha256": "84707adecdcf01ec9bc9aebccd4a215560f988dec8af5a27236735cb203b6136",
+      "unit": "psov3/pso/network/TProtocol"
+    },
+    {
+      "address": ".text:0x801DD430",
+      "begin": 42115,
+      "blob": "d9840cb092abbbc73ca9a433eb84e104ae8d01cb",
+      "end": 42552,
+      "file": "override/TProtocol_seq_jump.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TProtocol.cpp",
+      "symbol": "seq_jump__9TProtocolFR9TRecvPortR21TPlyMeetUserExtension",
+      "text_sha256": "97f169f7c49271fa1dd5ce572e029d27b46a7f3d411e9daaf39231fc8b6b868a",
       "unit": "psov3/pso/network/TProtocol"
     },
     {
@@ -2219,6 +3038,19 @@
       "unit": "psov3/pso/system/scene/TScene"
     },
     {
+      "address": ".text:0x8021DDB8",
+      "begin": 5893,
+      "blob": "4cbbe0b6f7e9bb568abfa35e4a65a0969d8b9445",
+      "end": 8284,
+      "file": "override/TShopGenerator_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/item/shop/TShopGenerator.cpp",
+      "symbol": "run_task__14TShopGeneratorFv",
+      "text_sha256": "86597603ab886c28b4f28c63543e034eb41030825c11a1c6a6b03e8e691ecbc9",
+      "unit": "psov3/pso/item/shop/TShopGenerator"
+    },
+    {
       "address": ".text:0x80078D24",
       "begin": 8270,
       "blob": "f7b43e634b75ced5d53f12830a5d5c8011cd96b6",
@@ -2362,6 +3194,19 @@
       "unit": "psov3/pso/ui/chat/TWindowChat"
     },
     {
+      "address": ".text:0x8024E188",
+      "begin": 4940,
+      "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
+      "end": 5029,
+      "file": "override/TWindowCtrlPlayer_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
+      "symbol": "run_task__17TWindowCtrlPlayerFv",
+      "text_sha256": "1e4d9107fdd74f4dd69fc7326899615b90ecfbe171c10e34d0acabb1a7fc20b6",
+      "unit": "psov3/pso/ui/window/TWindowCtrlMain"
+    },
+    {
       "address": ".text:0x8024CA5C",
       "begin": 22908,
       "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
@@ -2373,6 +3218,58 @@
       "symbol": "render__17TWindowCtrlScreenFv",
       "text_sha256": "491590e203216c427d15376695c3b5ec2ead222f84065391fe31b003bb19d9af",
       "unit": "psov3/pso/ui/window/TWindowCtrlMain"
+    },
+    {
+      "address": ".text:0x8024C308",
+      "begin": 5967,
+      "blob": "be848276f1c4d8c7f3defe2c5634ddfc87c005b2",
+      "end": 7521,
+      "file": "override/TWindowCtrl_TWindowCtrl.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrl.cpp",
+      "symbol": "__ct__11TWindowCtrlFP7TObject",
+      "text_sha256": "5a4fda674e66a08346e703c0be2628e383f5f65548049041234e7f7340489475",
+      "unit": "psov3/pso/ui/window/TWindowCtrl"
+    },
+    {
+      "address": ".text:0x8024C024",
+      "begin": 8943,
+      "blob": "be848276f1c4d8c7f3defe2c5634ddfc87c005b2",
+      "end": 9627,
+      "file": "override/TWindowCtrl_update_open_sequence.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrl.cpp",
+      "symbol": "update_open_sequence__11TWindowCtrlFv",
+      "text_sha256": "b6b9f59019a102a266ad8efbce8fe00ad589cff2052d2146e6e178c467925008",
+      "unit": "psov3/pso/ui/window/TWindowCtrl"
+    },
+    {
+      "address": ".text:0x802889A8",
+      "begin": 552,
+      "blob": "85cb792aa644f7d1cbe464c72d5ac2e207452b09",
+      "end": 990,
+      "file": "override/TWindowMainMenu4P_open_main_menu.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowMainMenu4P.cpp",
+      "symbol": "open_main_menu__17TWindowMainMenu4PFv",
+      "text_sha256": "bd16161a5c36e178291d6f6ede5bedde6b0b1ebe27e97f290987bd163f57912d",
+      "unit": "psov3/pso/ui/window/TWindowMainMenu4P"
+    },
+    {
+      "address": ".text:0x80263E40",
+      "begin": 10939,
+      "blob": "90a7879f2fc46215f775417fed1e3da53ce05f9d",
+      "end": 12737,
+      "file": "override/TWindowMainMenu_filter_menu_entry.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowMainMenu.cpp",
+      "symbol": "filter_menu_entry__15TWindowMainMenuFPsPl",
+      "text_sha256": "a326ed055aa8d8f49a110317772bc6eb87a34a9f2fd9f88de506c67748f16dcc",
+      "unit": "psov3/pso/ui/window/TWindowMainMenu"
     },
     {
       "address": ".text:0x802ADCD8",
@@ -2412,6 +3309,19 @@
       "symbol": "run_task__17TWindowOptionCtrlFv",
       "text_sha256": "89e5794a25a218ef39ca60087cfaa254c72bb5a405a9329f17d174112aaab4eb",
       "unit": "psov3/pso/ui/window/TWindowOptionCtrl"
+    },
+    {
+      "address": ".text:0x8026D250",
+      "begin": 2092,
+      "blob": "b83f4afadd067fdb09bd470fdb20090d9101a60b",
+      "end": 3740,
+      "file": "override/TWindowReturnCity_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowReturnCity.cpp",
+      "symbol": "run_task__17TWindowReturnCityFv",
+      "text_sha256": "10b99072170db012ef2fbb6430e1e6894b8f57cd34e50602aff2ec57fa29e6c4",
+      "unit": "psov3/pso/ui/window/TWindowReturnCity"
     },
     {
       "address": ".text:0x8027B62C",
@@ -2464,6 +3374,32 @@
       "symbol": "apply_uv_offset__14UvScrollBufferFss",
       "text_sha256": "35858abb227e44d35e533bf9fc3a2d68c34392019444baf3a8ff3cd1fa01b970",
       "unit": "psov3/pso/system/scene/UvScrollBuffer"
+    },
+    {
+      "address": ".text:0x80307B70",
+      "begin": 5887,
+      "blob": "a8e9209627f52398e454216dff7a03decb869cd1",
+      "end": 6324,
+      "file": "override/WarpPartyCheck_find_active_player.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdVIConfigGC.cpp",
+      "symbol": "find_active_player__14WarpPartyCheckFv",
+      "text_sha256": "94b9ebcee455700e362b065d1beb2d6d2dfb576a3db55e484c595daaf4d35855",
+      "unit": "psov3/pso/ui/frontend/TAdVIConfigGC"
+    },
+    {
+      "address": ".text:0x80307D00",
+      "begin": 3724,
+      "blob": "a8e9209627f52398e454216dff7a03decb869cd1",
+      "end": 4523,
+      "file": "override/WarpPartyCheck_open_player_names_window.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdVIConfigGC.cpp",
+      "symbol": "open_player_names_window__14WarpPartyCheckFv",
+      "text_sha256": "f4cd996de61d906c7e628ce84f7e642233f8627c72c7c47c94d52032b204d7c3",
+      "unit": "psov3/pso/ui/frontend/TAdVIConfigGC"
     },
     {
       "address": ".text:0x8028D628",
@@ -2713,6 +3649,19 @@
       "unit": "psov3/pso/ui/charcreate/TCMCharacter"
     },
     {
+      "address": ".text:0x801E45D0",
+      "begin": 16288,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 16882,
+      "file": "override/broadcast_subcommand.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "broadcast_subcommand__FPv",
+      "text_sha256": "db5728c5c6e076af9a1a0efc661035e307fb764222b21e29b858d51df6566f5d",
+      "unit": "psov3/pso/network/TGameProtocol"
+    },
+    {
       "address": ".text:0x803DDCE8",
       "begin": 6298,
       "blob": "1bddaf2b3d8915278ff555388fede9c0fd752b22",
@@ -2854,6 +3803,19 @@
       "symbol": "check_slot_b_card_save__Fv",
       "text_sha256": "f65bb75a935e2c11fb99ebeca09768a0a318a7330cf1ba4f1f777c58ff064980",
       "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x801A4610",
+      "begin": 16123,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 17018,
+      "file": "override/cleanup_online_lobby_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "cleanup_online_lobby_scene__Fv",
+      "text_sha256": "e02dfbe35d3b5acbfe8b1f173b8ca029405a92c3cea881af08dca49a64a6c8ea",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
     },
     {
       "address": ".text:0x803E2640",
@@ -3675,6 +4637,32 @@
       "unit": "psov3/memory"
     },
     {
+      "address": ".text:0x801E4534",
+      "begin": 17264,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 17513,
+      "file": "override/game_subcommand_send.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "send__15game_subcommandFv",
+      "text_sha256": "02a0f7a2fab3b590726b5711ec6979b0cecd9f6a7a86357d012ed7627dab6ab2",
+      "unit": "psov3/pso/network/TGameProtocol"
+    },
+    {
+      "address": ".text:0x801E44D8",
+      "begin": 17515,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 17994,
+      "file": "override/game_subcommand_send_to_client.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "send_to_client__15game_subcommandFUl",
+      "text_sha256": "bc2e34e8cf9730666c9dc017f75fe4c2e28c70edd9490bdc675be60e62312fa9",
+      "unit": "psov3/pso/network/TGameProtocol"
+    },
+    {
       "address": ".text:0x8032C76C",
       "begin": 7434,
       "blob": "d603211c733c1fc3958b40c0dacb235ff45044c0",
@@ -3686,6 +4674,32 @@
       "symbol": "gba_download_alloc_buffer__Fv",
       "text_sha256": "137e6baa14a1530eaf7ee87ea5cffed8015e7004558888296234b65e71226d41",
       "unit": "psov3/pso/system/GbaDownloadRuntime"
+    },
+    {
+      "address": ".text:0x80202990",
+      "begin": 119417,
+      "blob": "421e1e1586dcdada85d1cee18ecca4096d709425",
+      "end": 119728,
+      "file": "override/get_character_save_record.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence.cpp",
+      "symbol": "get_character_save_record__FUl",
+      "text_sha256": "b189ba75f16140576a65fc1691ecbcfd7a51eb8b46d4045d2f3222857d6728df",
+      "unit": "psov3/pso/ui/frontend/TAdSinglePlyChrSelectGC_CardSequence"
+    },
+    {
+      "address": ".text:0x80222DAC",
+      "begin": 1379,
+      "blob": "33ed43a9e7a86b85bdf193a07a372e2944315a8e",
+      "end": 1504,
+      "file": "override/get_client_split_screen_slot.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/CounterTextLookup.cpp",
+      "symbol": "get_client_split_screen_slot__FUs",
+      "text_sha256": "5a87eb490bc3f5df658fbad80edc9501e0f306a1e77af1b9bd07895d537559ad",
+      "unit": "psov3/pso/ui/CounterTextLookup"
     },
     {
       "address": ".text:0x803DD430",
@@ -3712,6 +4726,32 @@
       "symbol": "get_texture_buffer_size",
       "text_sha256": "e2fc0066bcd735522ea22218a52d9393a68327a4f033165b98ca433051eb0321",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x8024CDD0",
+      "begin": 20505,
+      "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
+      "end": 20734,
+      "file": "override/get_viewport_window_root.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
+      "symbol": "get_viewport_window_root__Fl",
+      "text_sha256": "1728ede63999301208e8ad8574ff1fb42ece633ca456dc4dba644c03f6a2744c",
+      "unit": "psov3/pso/ui/window/TWindowCtrlMain"
+    },
+    {
+      "address": ".text:0x8024CC8C",
+      "begin": 21554,
+      "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
+      "end": 21768,
+      "file": "override/get_window_control_state.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
+      "symbol": "get_window_control_state__Fl",
+      "text_sha256": "0be5ebadb1344d935082f73d17f2c72f969862d9003e6cb33585666cbcfccbd7",
+      "unit": "psov3/pso/ui/window/TWindowCtrlMain"
     },
     {
       "address": ".text:0x8026CBB8",
@@ -3792,6 +4832,58 @@
       "unit": "psov3/pso/render/ScreenSpriteDraw"
     },
     {
+      "address": ".text:0x801BA8D4",
+      "begin": 51146,
+      "blob": "c1d460634ab4f5184bc8a9a815de01a6e75d4d52",
+      "end": 52535,
+      "file": "override/handle_6x1F_set_player_floor.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "handle_6x1F_set_player_floor__FP15game_subcommand",
+      "text_sha256": "218ed143556e4dd7e33c80c64288f4a2877bd2d41308c733e7c09da92e365784",
+      "unit": "psov3/pso/player/TObjPlayer"
+    },
+    {
+      "address": ".text:0x801354AC",
+      "begin": 19525,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 20484,
+      "file": "override/handle_6x70_sync_player_disp_and_inventory.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_6x70_sync_player_disp_and_inventory__FP15game_subcommand",
+      "text_sha256": "fbb95e9aba7704437c02625e767354d7ad2d4e41df719d2ebfb040ed5fbb1e90",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x801352C0",
+      "begin": 17573,
+      "blob": "4bcc56e10b36f21c6e248c9ff77674f6f3104395",
+      "end": 19241,
+      "file": "override/handle_6x71_unblock_game_join.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TLobby.cpp",
+      "symbol": "handle_6x71_unblock_game_join__FP15game_subcommand",
+      "text_sha256": "d8bbda3fe818eeb98c2737ef518a663c113ceb7a015ce7b82c08399c34799d2f",
+      "unit": "psov3/pso/network/TLobby"
+    },
+    {
+      "address": ".text:0x8019C988",
+      "begin": 21199,
+      "blob": "87799921dda346d118080970ca6a21dfc32c3a43",
+      "end": 21888,
+      "file": "override/handle_6x94_inter_level_warp.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/object/warp/TObjAreaWarpEndingJung.cpp",
+      "symbol": "handle_6x94_inter_level_warp__FP15game_subcommand",
+      "text_sha256": "6769243162e98bcd2d8d19d5eb766a74c20565aba4af8b742c4a9267493ed62d",
+      "unit": "psov3/pso/object/warp/TObjAreaWarpEndingJung"
+    },
+    {
       "address": ".text:0x8022780C",
       "begin": 8846,
       "blob": "c78c02da6026b4284b35bbb05f7bc5049eac2765",
@@ -3816,6 +4908,19 @@
       "symbol": "init_and_load_tlut",
       "text_sha256": "770f09ab9872209dd6febf76f9cdf653c52c4d8c075a72202a1a887d913d9391",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x80279444",
+      "begin": 3203,
+      "blob": "ca8d04321fbd7fbada2bd25ebd9bf28709cad285",
+      "end": 3536,
+      "file": "override/init_char_select.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubGameEnd.cpp",
+      "symbol": "init_char_select__FP7TObject",
+      "text_sha256": "43bbcd79e5ce9a04e98c1268caaebe427ceff414dc4a0f047ab70fcf2bbaebec",
+      "unit": "psov3/pso/ui/window/TWindowSubGameEnd"
     },
     {
       "address": ".text:0x803DF464",
@@ -3870,6 +4975,19 @@
       "unit": "psov3/pso/ui/keyboard/SystemBootInit"
     },
     {
+      "address": ".text:0x8020A2AC",
+      "begin": 18706,
+      "blob": "8961ce78a326eaccc019f57139caadbfb876b8be",
+      "end": 19275,
+      "file": "override/init_item_drop_rng.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/map/TSetManager.cpp",
+      "symbol": "init_item_drop_rng__Fv",
+      "text_sha256": "4ff0860d901b842dfef4292dad54a8c1061f7b1b97795d567aea1ad637fe510b",
+      "unit": "psov3/pso/map/TSetManager"
+    },
+    {
       "address": ".text:0x803DECFC",
       "begin": 3585,
       "blob": "66a8bb7b0e8b8154cbf80625fb478e1658cad263",
@@ -3894,6 +5012,19 @@
       "symbol": "init_matrix_stack",
       "text_sha256": "914adcf8ca1ce2cb74c496d376787f240c3d37e7baef8664e40fa2902bd7a047",
       "unit": "psov3/ChunkMaterialState"
+    },
+    {
+      "address": ".text:0x80146908",
+      "begin": 20856,
+      "blob": "1f25580dd89df5a002d72912827556da73db829a",
+      "end": 21573,
+      "file": "override/init_network_and_connect.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/NetworkConnect.cpp",
+      "symbol": "init_network_and_connect__Fv",
+      "text_sha256": "b69bd5b7d0af86e1ca0df7ed910f65bf78ad4a200e81faeefac463cd6438603b",
+      "unit": "psov3/pso/network/NetworkConnect"
     },
     {
       "address": ".text:0x801BE09C",
@@ -3933,6 +5064,19 @@
       "symbol": "init_tev_swap__Fv",
       "text_sha256": "20250ef88bd40e46d728142d2750ca4ca188a2bfab462813f6a402dc4d70f078",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x8024A0DC",
+      "begin": 33427,
+      "blob": "be848276f1c4d8c7f3defe2c5634ddfc87c005b2",
+      "end": 33794,
+      "file": "override/is_player_input_active.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrl.cpp",
+      "symbol": "is_player_input_active__Fl",
+      "text_sha256": "e992cdc2ea6359efa366b880258577f62926843bd927f1614bbcc650f610f950",
+      "unit": "psov3/pso/ui/window/TWindowCtrl"
     },
     {
       "address": ".text:0x80100A40",
@@ -4271,6 +5415,19 @@
       "symbol": "load_streamed_prs_texture__FPCcP11NJS_TEXLIST",
       "text_sha256": "7ec62b5f99bc5a64341421d16a6b998bb4ff7097ae40f3851c6b896e050d814e",
       "unit": "psov3/pso/player/PrsTextureLoad"
+    },
+    {
+      "address": ".text:0x801E43E4",
+      "begin": 18509,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 18976,
+      "file": "override/long_game_command_union_send_to_client.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "send_to_client__23long_game_command_unionFUl",
+      "text_sha256": "155eada132c57141b0d733628e9452a940f43e451fd84ceabe7faffc3f677152",
+      "unit": "psov3/pso/network/TGameProtocol"
     },
     {
       "address": ".text:0x8000FD54",
@@ -4663,6 +5820,19 @@
       "unit": "psov3/pso/render/reflection"
     },
     {
+      "address": ".text:0x801A3E98",
+      "begin": 23815,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 25416,
+      "file": "override/reload_lobby_floor_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "reload_lobby_floor_scene__Fv",
+      "text_sha256": "83d9b5c4da7271cf11a4e904d80e514beff5fe24ca756363883f22eea1868ec3",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
+    },
+    {
       "address": ".text:0x803DAB9C",
       "begin": 3977,
       "blob": "2c413d3b037c119cc85654b99756702386b5a690",
@@ -4858,6 +6028,19 @@
       "unit": "psov3/MatrixStack"
     },
     {
+      "address": ".text:0x80069DA8",
+      "begin": 25192,
+      "blob": "19bfcb93bdeae5e42b89e97cebdfb14db38fd96c",
+      "end": 26192,
+      "file": "override/restore_player_cameras.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/camera/TCameraCtrl.cpp",
+      "symbol": "restore_player_cameras__Fv",
+      "text_sha256": "4fc95a4aaca251b0f8ec8394d512e3b876f17f3c720557921fd7d2fe4b840c34",
+      "unit": "psov3/pso/camera/TCameraCtrl"
+    },
+    {
       "address": ".text:0x8029E9F8",
       "begin": 4602,
       "blob": "9a0b0d6a068434557a9815c20bf66c71cb8409c6",
@@ -4895,6 +6078,19 @@
       "symbol": "restore_scene_lighting__Fv",
       "text_sha256": "805e47889458cf8933ac2cb0e02d9866d0168bd155a22f5f4ffa31f4f06807e9",
       "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
+      "address": ".text:0x8026D18C",
+      "begin": 3972,
+      "blob": "b83f4afadd067fdb09bd470fdb20090d9101a60b",
+      "end": 4530,
+      "file": "override/return_to_city_after_defeat.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowReturnCity.cpp",
+      "symbol": "return_to_city_after_defeat__FP7TObject",
+      "text_sha256": "00ae63c7f415c612f4485ea88765293a55460ae3a3eed8b8ee3d0fe6ec755afd",
+      "unit": "psov3/pso/ui/window/TWindowReturnCity"
     },
     {
       "address": ".text:0x803E1CC4",
@@ -4947,6 +6143,45 @@
       "symbol": "run_frame__Fv",
       "text_sha256": "8e9f31056748956e42c84d60aca32a2d7ff402881e022d54e93a7ab4dd457c21",
       "unit": "psov3/pso/system/MallocLoadFilePrc"
+    },
+    {
+      "address": ".text:0x801A49B0",
+      "begin": 9476,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 12512,
+      "file": "override/run_online_lobby_scene.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "run_online_lobby_scene__Fv",
+      "text_sha256": "2bffbce4a7c36340aeded537f55b8f1a78766914d6a798c070a2244a3e751acd",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
+    },
+    {
+      "address": ".text:0x801A4820",
+      "begin": 12736,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 14481,
+      "file": "override/run_online_non_quest_frame.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "run_online_non_quest_frame__Fv",
+      "text_sha256": "59bd5ce4450e176c91fcf77496bcebf3901b5d94e88d9e1006ff321a0ab46b4f",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
+    },
+    {
+      "address": ".text:0x801A46D8",
+      "begin": 14483,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 16121,
+      "file": "override/run_online_quest_frame.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "run_online_quest_frame__Fv",
+      "text_sha256": "a9ab7090b70522616bf7d8f270dd7c68d3f22d6e39c6704051b52b3993e3ffed",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
     },
     {
       "address": ".text:0x803E5478",
@@ -5012,6 +6247,45 @@
       "symbol": "select_actor_lighting__FP8TObjBase",
       "text_sha256": "3c5a8bdc2938e9a7b3e3e119d9d3aa33cbbcb61ac890f7b85846713578640005",
       "unit": "psov3/pso/object/ambient/TObjLight_SceneLights"
+    },
+    {
+      "address": ".text:0x801BAB1C",
+      "begin": 49939,
+      "blob": "c1d460634ab4f5184bc8a9a815de01a6e75d4d52",
+      "end": 50219,
+      "file": "override/send_6x21_inter_level_warp.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/player/TObjPlayer.cpp",
+      "symbol": "send_6x21_inter_level_warp__FP10TObjPlayerl",
+      "text_sha256": "958333af4f7cb7020535aee624d41046bcd2ff4ddfc4ca33a37a01baba9b3d2e",
+      "unit": "psov3/pso/player/TObjPlayer"
+    },
+    {
+      "address": ".text:0x801E4570",
+      "begin": 16884,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 17262,
+      "file": "override/send_subcommand.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "send_subcommand__FP15game_subcommand",
+      "text_sha256": "fb9048a39681459f7b3636b4fdd98d163c19f76cb63999eafeb740f78c39c320",
+      "unit": "psov3/pso/network/TGameProtocol"
+    },
+    {
+      "address": ".text:0x801E4464",
+      "begin": 17996,
+      "blob": "c395e1e569281975664be175be81d8de04aa1449",
+      "end": 18507,
+      "file": "override/send_subcommand_to_leader.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/network/TGameProtocol.cpp",
+      "symbol": "send_subcommand_to_leader__FP15game_subcommand",
+      "text_sha256": "0afe38c1ee24c9721fe0e4a11b5947eb9a5204376ea51df7aa292a5ae4d69e88",
+      "unit": "psov3/pso/network/TGameProtocol"
     },
     {
       "address": ".text:0x803D65FC",
@@ -5794,6 +7068,19 @@
       "unit": "psov3/GinjaDrawUtil"
     },
     {
+      "address": ".text:0x801A5F1C",
+      "begin": 12647,
+      "blob": "136c4e3fbf84e689d87d27e97336d64163c9d713",
+      "end": 19952,
+      "file": "override/update_controller_input.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/ControllerInput.cpp",
+      "symbol": "update_controller_input__Fv",
+      "text_sha256": "ae2effe23f99f32f6091a673f3d9e839b5876c0fc32572d75fedb0518bd65941",
+      "unit": "psov3/pso/system/ControllerInput"
+    },
+    {
       "address": ".text:0x80208340",
       "begin": 29121,
       "blob": "6d54a9585a52fc2665b106fc351b71ea7c5b9e31",
@@ -5805,6 +7092,45 @@
       "symbol": "update_drop_item__Fv",
       "text_sha256": "2062174ee6ff4d68a83d841c1c9c8d5db9edc9ba3042200006148591bfd6d225",
       "unit": "psov3/pso/map/FloorWaveEvents"
+    },
+    {
+      "address": ".text:0x801A5EC4",
+      "begin": 19954,
+      "blob": "136c4e3fbf84e689d87d27e97336d64163c9d713",
+      "end": 20239,
+      "file": "override/update_keyboard_input_frame.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/ControllerInput.cpp",
+      "symbol": "update_keyboard_input_frame__Fv",
+      "text_sha256": "4084ab0a3048bdb6478682499b1c177f04ba39489d3799e6c90726ef61d5bc28",
+      "unit": "psov3/pso/system/ControllerInput"
+    },
+    {
+      "address": ".text:0x801A4C1C",
+      "begin": 9242,
+      "blob": "d061924d33fcdb28f1767a2b2947739b78b2ec92",
+      "end": 9474,
+      "file": "override/update_periodic_tick.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/system/scene/OnlineLobbyScene.cpp",
+      "symbol": "update_periodic_tick__Fv",
+      "text_sha256": "43de31cad702992945912bbeb893c806afff96795ddf3b3000194b1ca96241a0",
+      "unit": "psov3/pso/system/scene/OnlineLobbyScene"
+    },
+    {
+      "address": ".text:0x80307BE8",
+      "begin": 4691,
+      "blob": "a8e9209627f52398e454216dff7a03decb869cd1",
+      "end": 5788,
+      "file": "override/update_players_in_range.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdVIConfigGC.cpp",
+      "symbol": "update_players_in_range__FP14WarpPartyCheck",
+      "text_sha256": "f57f2660faebdcdc533d19eea88f20e263c204707f6f6c483764fe3aaf74af60",
+      "unit": "psov3/pso/ui/frontend/TAdVIConfigGC"
     },
     {
       "address": ".text:0x80145190",

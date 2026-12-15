@@ -7,6 +7,7 @@
 // name, which kits/avetcp answers by the host's lookup, or a dotted address read as it is), the license copied into the
 // protocol, the socket's open and its first receive. The result goes to the seam for the log and the run's report. No
 // pso-decomp change retires it: it is the port's change of behavior, its online play on any server.
+#include "online_split.h"
 #include "preburst_seam.h"
 
 server_connect_result TProtocol::set_server_info(const char *serial_v1, const char *access_key_v1, const char *serial,
@@ -14,16 +15,26 @@ server_connect_result TProtocol::set_server_info(const char *serial_v1, const ch
     s32 error;
     char server_host[32];
     u16 server_port;
+    const int is_companion = online_split_is_companion_protocol(this);
 
-    (void)host;
-    (void)port;
-    if (preburst_online_server(server_host, sizeof(server_host), &server_port) == 0) {
-        return SERVER_CONNECT_RESOLVE_FAILED;
+    if (!is_companion) {
+        if (preburst_online_server(server_host, sizeof(server_host), &server_port) == 0) {
+            return SERVER_CONNECT_RESOLVE_FAILED;
+        }
+    } else {
+        if (host == NULL || host[0] == '\0' || port == 0) {
+            return SERVER_CONNECT_RESOLVE_FAILED;
+        }
+        strncpy(server_host, host, sizeof(server_host) - 1);
+        server_host[sizeof(server_host) - 1] = '\0';
+        server_port = port;
     }
     error = resolve_domain(server_host);
     set_port(server_port);
     if (error != 0) {
-        preburst_online_connected(2);
+        if (!is_companion) {
+            preburst_online_connected(2);
+        }
         return SERVER_CONNECT_RESOLVE_FAILED;
     }
     memset(m_serial_number_v1, 0, sizeof(m_serial_number_v1));
@@ -35,10 +46,15 @@ server_connect_result TProtocol::set_server_info(const char *serial_v1, const ch
     strncpy(m_serial_number2, serial, SERIAL_NUMBER_LENGTH);
     strncpy(m_access_key2, access_key, ACCESS_KEY_LENGTH);
     if (open() < 0) {
-        preburst_online_connected(1);
+        close();
+        if (!is_companion) {
+            preburst_online_connected(1);
+        }
         return SERVER_CONNECT_OPEN_FAILED;
     }
     recv();
-    preburst_online_connected(0);
+    if (!is_companion) {
+        preburst_online_connected(0);
+    }
     return SERVER_CONNECT_OK;
 }

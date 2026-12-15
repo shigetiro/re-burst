@@ -848,6 +848,7 @@ static int report(void) {
     }
     if (network) {
         preburst_online_counts online;
+        preburst_online_split_state split;
         int32_t lobby = -1;
         int32_t block = -1;
         preburst_online_get_counts(&online);
@@ -856,6 +857,20 @@ static int report(void) {
                " given %" PRIu32 " result %" PRId32 " lobby %" PRId32 " %" PRId32 " block %" PRId32 "\n",
                online.connects, online.refused, online.connected, online.licenses_made, online.licenses_given,
                online.last_result, entered_lobby, lobby, block);
+        preburst_online_split_get_state(&split);
+        if (split.active != 0 || split.games_entered != 0 || split.capacity_refusals != 0) {
+            printf("preburst_online_split: active %" PRId32 " in_game %" PRId32 " seats %" PRId32 " views %" PRId32
+                   " comp_conn %" PRId32 " comp_lobby %" PRId32 " comp_game %" PRId32 " games %" PRId32
+                   " refusals %" PRId32 " echoes %" PRIu32 " dups %" PRIu32 " cids %" PRId32 ",%" PRId32 ",%" PRId32
+                   ",%" PRId32 " floors %" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32 " out6x %" PRIu32 ",%" PRIu32
+                   ",%" PRIu32 ",%" PRIu32 "\n",
+                   split.active, split.in_game, split.seat_count, split.view_count, split.companions_connected,
+                   split.companions_in_lobby, split.companions_in_game, split.games_entered, split.capacity_refusals,
+                   split.inbound_6x_dropped_echoes, split.inbound_6x_dropped_dups, split.seat_clients[0],
+                   split.seat_clients[1], split.seat_clients[2], split.seat_clients[3], split.seat_floors[0],
+                   split.seat_floors[1], split.seat_floors[2], split.seat_floors[3], split.outbound_6x_by_seat[0],
+                   split.outbound_6x_by_seat[1], split.outbound_6x_by_seat[2], split.outbound_6x_by_seat[3]);
+        }
     }
     fflush(stdout);
     if (models_report) {
@@ -1319,9 +1334,11 @@ static void save_settings(void) {
 static sl_result start_fs(void) {
     sl_fs_desc desc = {SL_SIZE(sl_fs_desc)};
     if (headless) {
+        preburst_movie_set_auto_end(1);
+    }
+    if (headless && !(network && user_dir != NULL)) {
         desc.app_name = "preburst_port";
         desc.flags = SL_FS_INIT_NO_USER_MOUNT;
-        preburst_movie_set_auto_end(1);
     } else {
         desc.org_name = "sonarlib";
         desc.app_name = "preburst";
@@ -1487,7 +1504,7 @@ static int start_overlay(void) {
 static int start_cards(void) {
     sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
     sl_result result;
-    if (!headless && replay_path == NULL) {
+    if ((!headless || (network && user_dir != NULL)) && replay_path == NULL) {
         result = sl_save_store_open(NULL, &card_store);
         if (result == SL_OK) {
 #if defined(__DREAMCAST__)
@@ -1751,7 +1768,8 @@ int main(int argc, char** argv) {
 #endif
     if (package == NULL)
         return usage_error();
-    if (headless && ((!ticks_given && replay_path == NULL) || virtual_window || size_given || user_dir != NULL))
+    if (headless &&
+        ((!ticks_given && replay_path == NULL) || virtual_window || size_given || (user_dir != NULL && !network)))
         return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
     if (display_given && goldens == NULL && !measure)
         return usage_error(); // the display is the goldens' or a measured run's

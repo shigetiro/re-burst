@@ -497,6 +497,86 @@ void server_list(const fs::path& root) {
         CHECK(chosen_name() == "10.0.0.2:9000");
     }
 
+    // Multi-seat Hunter's Licenses ([seat.2]..[seat.4]) inside the single user:servers/<entry>/license.toml.
+    {
+        preburst_online_entry split_srv{};
+        std::strcpy(split_srv.name, "SplitTest");
+        std::strcpy(split_srv.host, "127.0.0.1");
+        split_srv.port = 9103;
+        split_srv.license_mode = PREBURST_LICENSE_MADE;
+        CHECK(preburst_online_save_entry(nullptr, &split_srv) == 1);
+        choose("SplitTest");
+
+        // User sets P2 manually before P1 is generated: P1 auto-generation on connect must preserve P2 verbatim.
+        preburst_license manual_p2{};
+        std::strcpy(manual_p2.serial, "2222BBBB");
+        std::strcpy(manual_p2.access_key, "222233334444");
+        std::strcpy(manual_p2.password, "TwoPass2");
+        CHECK(preburst_online_set_seat_license("SplitTest", 1, &manual_p2) == 1);
+
+        preburst_license p1{};
+        preburst_license p2{};
+        preburst_license p3{};
+        CHECK(preburst_online_seat_license(0, &p1) == 1);
+        CHECK(preburst_online_seat_license(1, &p2) == 1);
+        CHECK(preburst_online_seat_license(2, &p3) == 1);
+        CHECK(is_made(p1));
+        CHECK(same(p2, manual_p2)); // user-set license never overwritten on "made" server
+        CHECK(is_made(p3));
+        CHECK(std::strcmp(p1.serial, p2.serial) != 0);
+        CHECK(std::strcmp(p1.serial, p3.serial) != 0);
+        CHECK(std::strcmp(p2.serial, p3.serial) != 0);
+
+        const fs::path split_file = root / "servers" / "SplitTest" / "license.toml";
+        const std::string split_text = read_text(split_file);
+        CHECK(split_text.find("[seat.2]") != std::string::npos);
+        CHECK(split_text.find("[seat.3]") != std::string::npos);
+        CHECK(split_text.find("[seat.4]") == std::string::npos);
+        // Single license file only (no per-seat extra files).
+        int file_count = 0;
+        for (const auto& entry : fs::directory_iterator(root / "servers" / "SplitTest"))
+            if (entry.is_regular_file())
+                ++file_count;
+        CHECK(file_count == 1);
+        CHECK(!logged(manual_p2.serial) && !logged(manual_p2.access_key) && !logged(manual_p2.password));
+        CHECK(!logged(p3.serial) && !logged(p3.access_key) && !logged(p3.password));
+
+        // Duplicate serial across active seats is refused by validation.
+        char err[192] = "";
+        CHECK(preburst_online_validate_party_licenses("SplitTest", 3, nullptr, err, sizeof err) == 1);
+        CHECK(preburst_online_set_seat_license("SplitTest", 2, &manual_p2) == 1);
+        CHECK(preburst_online_validate_party_licenses("SplitTest", 3, nullptr, err, sizeof err) == 0);
+        CHECK(std::strstr(err, "share the same") != nullptr);
+
+        // "fixed" server requires every active seat to be configured; missing seat is rejected.
+        preburst_online_entry fixed_srv{};
+        std::strcpy(fixed_srv.name, "FixedSplit");
+        std::strcpy(fixed_srv.host, "127.0.0.1");
+        fixed_srv.port = 9104;
+        fixed_srv.license_mode = PREBURST_LICENSE_FIXED;
+        CHECK(preburst_online_save_entry(nullptr, &fixed_srv) == 1);
+        CHECK(preburst_online_set_seat_license("FixedSplit", 0, &p1) == 1);
+        CHECK(preburst_online_validate_party_licenses("FixedSplit", 2, nullptr, err, sizeof err) == 0);
+        CHECK(std::strstr(err, "Player 2") != nullptr);
+        CHECK(preburst_online_set_seat_license("FixedSplit", 1, &manual_p2) == 1);
+        CHECK(preburst_online_validate_party_licenses("FixedSplit", 2, nullptr, err, sizeof err) == 1);
+
+        // "save" server validates per-card licenses and rejects identical card serials across active seats.
+        preburst_online_entry save_srv{};
+        std::strcpy(save_srv.name, "SaveSplit");
+        std::strcpy(save_srv.host, "127.0.0.1");
+        save_srv.port = 9105;
+        save_srv.license_mode = PREBURST_LICENSE_SAVE;
+        CHECK(preburst_online_save_entry(nullptr, &save_srv) == 1);
+        preburst_license cards[2]{};
+        cards[0] = p1;
+        CHECK(preburst_online_validate_party_licenses("SaveSplit", 2, cards, err, sizeof err) == 0);
+        cards[1] = p1; // duplicate serial from same memory card
+        CHECK(preburst_online_validate_party_licenses("SaveSplit", 2, cards, err, sizeof err) == 0);
+        cards[1] = manual_p2; // distinct card license (e.g. Slot B)
+        CHECK(preburst_online_validate_party_licenses("SaveSplit", 2, cards, err, sizeof err) == 1);
+    }
+
     choose("");
     sl_fs_shutdown();
 }

@@ -339,6 +339,7 @@ struct OnlineUiState {
     uint8_t form_license_mode = PREBURST_LICENSE_MADE;
 
     // Hunter's License form fields: Serial is ALWAYS displayed & edited as 10-digit decimal.
+    uint32_t lic_seat = 0; // 0..3 -> P1..P4
     char lic_serial_dec[16] = "";
     char lic_access[16] = "";
     char lic_password[16] = "";
@@ -382,7 +383,30 @@ void set_status(const char* msg, bool err = false) {
     g_ui.status_is_error = err;
 }
 
-const char* mode_pill(uint8_t mode) { return mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Server File"; }
+const char* mode_pill(uint8_t mode) {
+    if (mode == PREBURST_LICENSE_SAVE)
+        return "Memory Card";
+    if (mode == PREBURST_LICENSE_FIXED)
+        return "Manual (Fixed)";
+    return "Server File";
+}
+
+uint8_t next_license_mode(uint8_t mode) {
+    if (mode == PREBURST_LICENSE_MADE)
+        return PREBURST_LICENSE_FIXED;
+    if (mode == PREBURST_LICENSE_FIXED)
+        return PREBURST_LICENSE_SAVE;
+    return PREBURST_LICENSE_MADE;
+}
+
+uint8_t selected_server_license_mode() {
+    preburst_online_entry entries[max_entries];
+    const uint32_t count = preburst_online_list(entries, max_entries, nullptr);
+    for (uint32_t i = 0; i < count; ++i)
+        if (std::strcmp(entries[i].name, g_ui.selected_server) == 0)
+            return entries[i].license_mode;
+    return PREBURST_LICENSE_MADE;
+}
 
 bool parse_port_u16(const char* text, uint16_t* out) {
     if (text == nullptr || text[0] == '\0') {
@@ -449,13 +473,21 @@ bool valid_password(const char* in) {
     return true;
 }
 
-void load_license_into_form(const char* server_name) {
+void load_license_into_form(const char* server_name, uint32_t seat = 0) {
+    if (seat >= 4)
+        seat = 0;
     preburst_license lic{};
     bool found = false;
-    if (server_name != nullptr && server_name[0] != '\0' && preburst_online_get_license(server_name, &lic) != 0)
+    const uint8_t mode = selected_server_license_mode();
+    if (mode == PREBURST_LICENSE_SAVE) {
+        if (preburst_memcard_get_seat_license(seat, &lic) != 0)
+            found = true;
+    } else if (server_name != nullptr && server_name[0] != '\0' &&
+               preburst_online_get_seat_license(server_name, seat, &lic) != 0) {
         found = true;
-    else if (preburst_memcard_get_license(&lic) != 0)
+    } else if (seat == 0 && preburst_memcard_get_seat_license(0, &lic) != 0) {
         found = true;
+    }
 
     if (found) {
         char dec[11] = "";
@@ -477,7 +509,10 @@ void populate_edit_form(const preburst_online_entry& e, bool editing) {
     copy_str(g_ui.form_name, sizeof g_ui.form_name, e.name);
     copy_str(g_ui.form_host, sizeof g_ui.form_host, e.host);
     std::snprintf(g_ui.form_port, sizeof g_ui.form_port, "%u", (unsigned)(e.port ? e.port : 9103));
-    g_ui.form_license_mode = e.license_mode == PREBURST_LICENSE_SAVE ? PREBURST_LICENSE_SAVE : PREBURST_LICENSE_MADE;
+    if (e.license_mode == PREBURST_LICENSE_SAVE || e.license_mode == PREBURST_LICENSE_FIXED)
+        g_ui.form_license_mode = e.license_mode;
+    else
+        g_ui.form_license_mode = PREBURST_LICENSE_MADE;
 }
 
 void sync_selection() {
@@ -486,19 +521,24 @@ void sync_selection() {
     const uint32_t count = preburst_online_list(entries, max_entries, &chosen);
     if (chosen >= 0 && (uint32_t)chosen < count) {
         copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entries[chosen].name);
-        load_license_into_form(entries[chosen].name);
+        load_license_into_form(entries[chosen].name, g_ui.lic_seat);
     } else if (count > 0) {
         copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entries[0].name);
-        load_license_into_form(entries[0].name);
+        load_license_into_form(entries[0].name, g_ui.lic_seat);
     } else {
         g_ui.selected_server[0] = '\0';
-        load_license_into_form(nullptr);
+        load_license_into_form(nullptr, g_ui.lic_seat);
     }
 }
 
 void format_serial_summary(char* out, size_t cap, uint8_t license_mode) {
     if (g_ui.lic_serial_dec[0] == '\0') {
-        copy_str(out, cap, license_mode == PREBURST_LICENSE_SAVE ? "Memory Card" : "Auto on connect");
+        if (license_mode == PREBURST_LICENSE_SAVE)
+            copy_str(out, cap, "Memory Card");
+        else if (license_mode == PREBURST_LICENSE_FIXED)
+            copy_str(out, cap, "Not set");
+        else
+            copy_str(out, cap, "Auto on connect");
         return;
     }
     if (g_ui.hide_credentials) {
@@ -547,15 +587,24 @@ void write_list_view(sl_ui_writer* w) {
 
     // Top primary Connect CTA when entering via ONLINE GAME (one press connects to the highlighted preset; clicking any
     // preset below highlights/selects it without connecting so it can be inspected, edited, or launched intentionally).
+    const uint32_t party = preburst_online_party_size();
     if (g_ui.connect_mode && sel_idx >= 0) {
         const preburst_online_entry& cur = entries[sel_idx];
         char connect_lbl[192];
-        if (std::strcmp(cur.name, cur.host) == 0 || std::strchr(cur.name, ':') != nullptr)
+        if (party > 1) {
+            if (std::strcmp(cur.name, cur.host) == 0 || std::strchr(cur.name, ':') != nullptr)
+                std::snprintf(connect_lbl, sizeof connect_lbl, "Connect %u Players to %s:%u", (unsigned)party, cur.host,
+                              (unsigned)cur.port);
+            else
+                std::snprintf(connect_lbl, sizeof connect_lbl, "Connect %u Players to %s  (%s:%u)", (unsigned)party,
+                              cur.name, cur.host, (unsigned)cur.port);
+        } else if (std::strcmp(cur.name, cur.host) == 0 || std::strchr(cur.name, ':') != nullptr) {
             std::snprintf(connect_lbl, sizeof connect_lbl, "Connect to %s:%u", cur.host, (unsigned)cur.port);
-        else
+        } else {
             std::snprintf(connect_lbl, sizeof connect_lbl, "Connect to %s  (%s:%u)", cur.name, cur.host,
                           (unsigned)cur.port);
-        sl_ui_write_section(w, "Ready to Connect");
+        }
+        sl_ui_write_section(w, party > 1 ? "Ready to Connect (Online Split-Screen)" : "Ready to Connect");
         sl_ui_write_open(w, "div", nullptr, "pso-cta");
         sl_ui_write_button(w, "btn-connect", connect_lbl, "Connect");
         sl_ui_write_close(w);
@@ -596,7 +645,9 @@ void write_list_view(sl_ui_writer* w) {
     for (uint32_t i = 0; i < count; ++i) {
         const bool selected = static_cast<int32_t>(i) == sel_idx;
         char label[184];
-        const char* src = entries[i].license_mode == PREBURST_LICENSE_SAVE ? "Card" : "File";
+        const char* src = entries[i].license_mode == PREBURST_LICENSE_SAVE
+                              ? "Card"
+                              : (entries[i].license_mode == PREBURST_LICENSE_FIXED ? "Fixed" : "File");
         const char* dot = selected ? "\xE2\x97\x8F  " : "\xE2\x97\x8B  ";
         if (std::strcmp(entries[i].name, entries[i].host) == 0 || std::strchr(entries[i].name, ':') != nullptr)
             std::snprintf(label, sizeof label, "%s%s:%u  [%s]", dot, entries[i].host, (unsigned)entries[i].port, src);
@@ -658,16 +709,40 @@ void write_edit_view(sl_ui_writer* w) {
 }
 
 void write_license_view(sl_ui_writer* w) {
-    char title[120];
+    char title[128];
     if (g_ui.selected_server[0] != '\0')
-        std::snprintf(title, sizeof title, "Hunter's License — %s", g_ui.selected_server);
+        std::snprintf(title, sizeof title, "Hunter's License — %s (P%u)", g_ui.selected_server,
+                      (unsigned)(g_ui.lic_seat + 1));
     else
-        copy_str(title, sizeof title, "Hunter's License");
+        std::snprintf(title, sizeof title, "Hunter's License (P%u)", (unsigned)(g_ui.lic_seat + 1));
+
+    const uint8_t mode = selected_server_license_mode();
+    char seat_pill[16];
+    std::snprintf(seat_pill, sizeof seat_pill, "P%u / 4", (unsigned)(g_ui.lic_seat + 1));
+
+    char seat_summary[160] = "";
+    size_t spos = 0;
+    for (uint32_t s = 0; s < 4; ++s) {
+        preburst_license check{};
+        const bool has = mode == PREBURST_LICENSE_SAVE
+                             ? (preburst_memcard_get_seat_license(s, &check) != 0)
+                             : (g_ui.selected_server[0] != '\0' &&
+                                preburst_online_get_seat_license(g_ui.selected_server, s, &check) != 0);
+        const char* state = has ? "set" : (mode == PREBURST_LICENSE_MADE ? "auto" : "missing");
+        const int n =
+            std::snprintf(seat_summary + spos, sizeof seat_summary - spos, "%s%sP%u: %s%s", s == 0 ? "" : "   ",
+                          s == g_ui.lic_seat ? "[" : "", (unsigned)(s + 1), state, s == g_ui.lic_seat ? "]" : "");
+        if (n > 0 && spos + (size_t)n < sizeof seat_summary)
+            spos += (size_t)n;
+    }
 
     sl_ui_write_section(w, title);
     sl_ui_write_leaf(w, "div", nullptr, "pso-note");
     sl_ui_write_text(
         w, "10-digit decimal Serial Number & 12-character Access Key (Schthack / Sylverant / GameCube format).");
+    sl_ui_write_leaf(w, "div", nullptr, "pso-summary");
+    sl_ui_write_text(w, seat_summary);
+    sl_ui_write_button(w, "btn-lic-seat", "Player Seat (P1 / P2 / P3 / P4)", seat_pill);
     sl_ui_write_toggle(w, "tog-hide", "Mask Credentials", g_ui.hide_credentials ? 1 : 0);
 
     if (!g_ui.hide_credentials) {
@@ -677,7 +752,7 @@ void write_license_view(sl_ui_writer* w) {
     } else {
         char masked[128];
         char ser[32];
-        format_serial_summary(ser, sizeof ser, PREBURST_LICENSE_MADE);
+        format_serial_summary(ser, sizeof ser, mode);
         std::snprintf(masked, sizeof masked, "Serial: %s   |   Access Key: %s   |   Password: %s", ser,
                       g_ui.lic_access[0] ? "************" : "(not set)",
                       g_ui.lic_password[0] ? "********" : "(not set)");
@@ -827,6 +902,17 @@ void handle_online_act(void* user, const char* id, const char* value) {
             set_status("Select or add a server first.", true);
             return;
         }
+        const uint32_t party = preburst_online_party_size();
+        if (party > 1) {
+            preburst_license cards[4]{};
+            for (uint32_t s = 0; s < party && s < 4; ++s)
+                (void)preburst_memcard_get_seat_license(s, &cards[s]);
+            char err[192] = "";
+            if (preburst_online_validate_party_licenses(g_ui.selected_server, party, cards, err, sizeof err) == 0) {
+                set_status(err[0] != '\0' ? err : "Missing or duplicate Hunter's License for local players.", true);
+                return;
+            }
+        }
         (void)preburst_online_choose(g_ui.selected_server);
         g_connect_outcome.store(1, std::memory_order_release);
         g_ui.connect_mode = false;
@@ -864,8 +950,15 @@ void handle_online_act(void* user, const char* id, const char* value) {
     }
 
     if (std::strcmp(id, "go-license") == 0) {
-        load_license_into_form(g_ui.selected_server);
+        load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
         g_ui.view = VIEW_LICENSE;
+        set_status("");
+        return;
+    }
+
+    if (std::strcmp(id, "btn-lic-seat") == 0) {
+        g_ui.lic_seat = (g_ui.lic_seat + 1) % 4;
+        load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
         set_status("");
         return;
     }
@@ -879,14 +972,13 @@ void handle_online_act(void* user, const char* id, const char* value) {
             return;
         (void)preburst_online_choose(entries[idx].name);
         copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entries[idx].name);
-        load_license_into_form(entries[idx].name);
+        load_license_into_form(entries[idx].name, g_ui.lic_seat);
         set_status("");
         return;
     }
 
     if (std::strcmp(id, "btn-lic-mode") == 0) {
-        g_ui.form_license_mode =
-            g_ui.form_license_mode == PREBURST_LICENSE_SAVE ? PREBURST_LICENSE_MADE : PREBURST_LICENSE_SAVE;
+        g_ui.form_license_mode = next_license_mode(g_ui.form_license_mode);
         return;
     }
 
@@ -924,7 +1016,7 @@ void handle_online_act(void* user, const char* id, const char* value) {
         const int32_t res = preburst_online_save_entry(g_ui.editing_existing ? g_ui.editing_old_name : nullptr, &entry);
         if (res == 1) {
             copy_str(g_ui.selected_server, sizeof g_ui.selected_server, entry.name);
-            load_license_into_form(entry.name);
+            load_license_into_form(entry.name, g_ui.lic_seat);
             g_ui.view = VIEW_LIST;
             g_ui.confirm_delete = false;
             char msg[160];
@@ -996,14 +1088,18 @@ void handle_online_act(void* user, const char* id, const char* value) {
 
     if (std::strcmp(id, "btn-lic-gen") == 0) {
         preburst_license fresh{};
-        (void)preburst_online_generate_license(nullptr, &fresh);
+        (void)preburst_online_generate_seat_license(nullptr, g_ui.lic_seat, &fresh);
         char dec[11] = "";
         preburst_online_serial_to_decimal(fresh.serial, dec);
         copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec);
         copy_str(g_ui.lic_access, sizeof g_ui.lic_access, fresh.access_key);
         copy_str(g_ui.lic_password, sizeof g_ui.lic_password, fresh.password);
         g_ui.hide_credentials = false;
-        set_status("Generated a new 10-digit Serial, Access Key, and Password. Press Save License to keep it.");
+        char msg[144];
+        std::snprintf(msg, sizeof msg,
+                      "Generated a new P%u Serial, Access Key, and Password. Press Save License to keep it.",
+                      (unsigned)(g_ui.lic_seat + 1));
+        set_status(msg);
         return;
     }
 
@@ -1027,19 +1123,29 @@ void handle_online_act(void* user, const char* id, const char* value) {
         copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec);
         copy_str(g_ui.lic_access, sizeof g_ui.lic_access, lic.access_key);
 
+        const uint8_t mode = selected_server_license_mode();
         bool saved_server = false;
         if (g_ui.selected_server[0] != '\0')
-            saved_server = preburst_online_set_license(g_ui.selected_server, &lic) > 0;
-        const bool saved_card = preburst_memcard_set_license(&lic) != 0;
+            saved_server = preburst_online_set_seat_license(g_ui.selected_server, g_ui.lic_seat, &lic) > 0;
+        bool saved_card = false;
+        if (g_ui.lic_seat == 0 || mode == PREBURST_LICENSE_SAVE)
+            saved_card = preburst_memcard_set_seat_license(g_ui.lic_seat, &lic) != 0;
 
+        char msg[160];
         if (saved_server && saved_card)
-            set_status("Saved Hunter's License to server and GC Memory Card.");
+            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License to server and GC Memory Card.",
+                          (unsigned)(g_ui.lic_seat + 1));
         else if (saved_server)
-            set_status("Saved Hunter's License for this server.");
+            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License for this server.",
+                          (unsigned)(g_ui.lic_seat + 1));
         else if (saved_card)
-            set_status("Saved Hunter's License to GC Memory Card.");
-        else
+            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License to GC Memory Card.",
+                          (unsigned)(g_ui.lic_seat + 1));
+        else {
             set_status("Add and select a server first to save this license.", true);
+            return;
+        }
+        set_status(msg);
         return;
     }
 }
@@ -1142,6 +1248,7 @@ extern "C" void preburst_ui_poll_main(float delta_seconds) {
             (void)sl_ui_show();
         }
     } else if (req == OPEN_ONLINE_CONNECT || req == OPEN_ONLINE_MANAGE) {
+        g_ui.lic_seat = 0;
         sync_selection();
         g_ui.view = VIEW_LIST;
         g_ui.confirm_delete = false;

@@ -1278,9 +1278,47 @@ int32_t preburst_online_set_license(const char* server_name, const preburst_lice
 // Generates a fresh Hunter's License (and writes it to `server_name` if non-empty): 1 ok. Any thread.
 int32_t preburst_online_generate_license(const char* server_name, preburst_license* out);
 
+// Per-seat Hunter's License API for online split-screen (seat 0 = P1 top-level in license.toml, seats 1..3 =
+// [seat.2]..[seat.4] inside the same user:servers/<entry>/license.toml).
+int32_t preburst_online_seat_license(uint32_t seat, preburst_license* license);
+int32_t preburst_online_get_seat_license(const char* server_name, uint32_t seat, preburst_license* out);
+int32_t preburst_online_set_seat_license(const char* server_name, uint32_t seat, const preburst_license* in);
+int32_t preburst_online_generate_seat_license(const char* server_name, uint32_t seat, preburst_license* out);
+// Validates before connecting that all `seat_count` (1..4) active seats have valid licenses (under "fixed" or "save",
+// using card_licenses[seat] for "save") and that no two active seats share a normalized serial number.
+// Returns 1 if valid, or 0 with a human-readable explanation in `error_out`.
+int32_t preburst_online_validate_party_licenses(const char* server_name, uint32_t seat_count,
+                                                const preburst_license* card_licenses, char* error_out,
+                                                uint32_t error_cap);
+
 // Reads or updates the Hunter's License in the currently loaded GC Memory Card CharacterFile (seam/online_scenes.cpp).
 int32_t preburst_memcard_get_license(preburst_license* out);
 int32_t preburst_memcard_set_license(const preburst_license* in);
+int32_t preburst_memcard_get_seat_license(uint32_t seat, preburst_license* out);
+int32_t preburst_memcard_set_seat_license(uint32_t seat, const preburst_license* in);
+// Number of local players queued for the current online session (1 for 1P, 2..4 for online split-screen).
+uint32_t preburst_online_party_size(void);
+
+// Telemetry snapshot for online split-screen runs (emitted by adapter/preburst_port.c under --network when active).
+typedef struct preburst_online_split_state {
+    int32_t active;
+    int32_t in_game;
+    int32_t seat_count;
+    int32_t view_count;
+    int32_t companions_connected;
+    int32_t companions_in_lobby;
+    int32_t companions_in_game;
+    int32_t games_entered;
+    int32_t capacity_refusals;
+    int32_t seat_clients[4];
+    int32_t seat_pads[4];
+    int32_t seat_floors[4];
+    float seat_pos[4][3];
+    uint32_t outbound_6x_by_seat[4];
+    uint32_t inbound_6x_dropped_echoes;
+    uint32_t inbound_6x_dropped_dups;
+} preburst_online_split_state;
+void preburst_online_split_get_state(preburst_online_split_state* out);
 
 // --- Online & System Settings Overlay Bridge (seam/online_ui.cpp) -------------------------------------------------
 // Registers the interactive "Online" RmlUi page (mouse + real keyboard + controller). Main thread after sl_ui_init.

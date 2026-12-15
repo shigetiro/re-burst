@@ -2646,10 +2646,28 @@ words over them, are the console's."""
 [[safe]]
 function = "TProtocol::recv_pso_data(packet &)"
 pattern = "cast"
+types = "extended_game_command_header from u8[1024] through online_split_dispatch_inbound_6x"
+reason = """
+Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
+online_split_dispatch_inbound_6x -> recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on
+receipt"""
+
+[[safe]]
+function = "TProtocol::recv_pso_data(packet &)"
+pattern = "cast"
 types = "extended_game_command_header from u8[1024] through recv_pso_data_buf"
 reason = """
 Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
 recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on receipt"""
+
+[[safe]]
+function = "TProtocol::recv_pso_data(packet &)"
+pattern = "cast"
+types = "game_command_header from u8[1024] through online_split_dispatch_inbound_6x"
+reason = """
+Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
+online_split_dispatch_inbound_6x -> recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on
+receipt"""
 
 [[safe]]
 function = "TProtocol::recv_pso_data(packet &)"
@@ -2662,6 +2680,15 @@ recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on rec
 [[safe]]
 function = "TProtocol::recv_pso_data_long(packet &)"
 pattern = "cast"
+types = "extended_game_command_header from u8[32768] through online_split_dispatch_inbound_6x"
+reason = """
+Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
+online_split_dispatch_inbound_6x -> recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on
+receipt"""
+
+[[safe]]
+function = "TProtocol::recv_pso_data_long(packet &)"
+pattern = "cast"
 types = "extended_game_command_header from u8[32768] through recv_pso_data_buf"
 reason = """
 Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
@@ -2670,10 +2697,35 @@ recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on rec
 [[safe]]
 function = "TProtocol::recv_pso_data_long(packet &)"
 pattern = "cast"
+types = "game_command_header from u8[32768] through online_split_dispatch_inbound_6x"
+reason = """
+Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
+online_split_dispatch_inbound_6x -> recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on
+receipt"""
+
+[[safe]]
+function = "TProtocol::recv_pso_data_long(packet &)"
+pattern = "cast"
 types = "game_command_header from u8[32768] through recv_pso_data_buf"
 reason = """
 Packet receive buffer interpreted as its wire game_command_header/extended_game_command_header through
 recv_pso_data_buf, whose fields are byte-swapped by the protocol handlers on receipt"""
+
+[[safe]]
+function = "game_subcommand::send()"
+pattern = "index"
+types = "u8 from game_command_header through online_split_note_local_broadcast"
+reason = """
+An outbound 6x subcommand already in wire little-endian byte order (the exact bytes immediately sent by
+TProtocol::send_pso_data) hashed byte-by-byte to match its server-relayed wire echo on Seat 0."""
+
+[[safe]]
+function = "send_subcommand(game_subcommand *)"
+pattern = "index"
+types = "u8 from game_command_header through online_split_note_local_broadcast"
+reason = """
+An outbound 6x subcommand already in wire little-endian byte order (the exact bytes immediately sent by
+TProtocol::send_pso_data) hashed byte-by-byte to match its server-relayed wire echo on Seat 0."""
 
 [[safe]]
 function = "TProtocol::recv_pso_regist_check(packet &)"

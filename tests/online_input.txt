@@ -17,6 +17,8 @@
 1608 0 release start
 1760 0 press south
 1768 0 release south
+2200 0 press south
+2208 0 release south
 2500 0 press south
 2508 0 release south
 # Up to YES and A, and tests/city_input.txt's presses to HUcaseal named AAA: the character maker opens on its classes.

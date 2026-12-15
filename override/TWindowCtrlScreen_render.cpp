@@ -8,21 +8,30 @@
 // windows, the strips and the scene meet on any display at any UI scale. The title's windows, in the main window root
 // TWindowCtrlMain renders, stay centered, as do a viewport's outside the play session (the character maker's). Nothing
 // retires it: it is the windows' seam.
+#include "online_split.h"
 #include "preburst_seam.h"
 
 void TWindowCtrlScreen::render() {
-    u16 viewport_index;
+    u16 client_index;
+    s32 viewport_slot;
     if (is_window_display_enabled()) {
-        viewport_index = (s32)TCameraCtrl::get_nth_view_player_id(TCameraCtrl::get_camera_no());
+        client_index = (u16)(s32)TCameraCtrl::get_nth_view_player_id(TCameraCtrl::get_camera_no());
+        viewport_slot = (s32)client_index;
+        if (online_split_is_in_game()) {
+            viewport_slot = online_split_client_to_seat(client_index);
+            if (viewport_slot < 0 || viewport_slot >= 4) {
+                viewport_slot = TCameraCtrl::get_camera_no();
+            }
+        }
         set_default_alpha_blend();
         begin_effect_render();
         TWindowCtrlMain::instance->render_nodes();
         preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
-        draw_viewport_fill(viewport_index);
+        draw_viewport_fill(client_index);
         preburst_draw_anchor(0);
         TCameraCtrl::restore_full_screen_view();
-        preburst_windows_backdrop(viewport_index);
-        preburst_windows_render_viewport(viewport_index, get_viewport_window_root(viewport_index));
+        preburst_windows_backdrop(client_index);
+        preburst_windows_render_viewport(viewport_slot, get_viewport_window_root(client_index));
         TCameraCtrl::restore_saved_view();
         end_effect_render();
     }

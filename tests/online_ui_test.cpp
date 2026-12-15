@@ -49,8 +49,9 @@ void capture_log(void*, const sl_log_record* record) {
     g_warn_logs += '\n';
 }
 
-preburst_license g_memcard_lic{};
-bool g_memcard_has_lic = false;
+preburst_license g_memcard_lic[4]{};
+bool g_memcard_has_lic[4]{};
+uint32_t g_party_size = 1;
 
 void frame(int count = 1) {
     for (int i = 0; i < count; ++i) {
@@ -137,20 +138,30 @@ void seed_servers() {
 } // namespace
 
 // Stubs for game-side hooks called by seam/online_ui.cpp.
-extern "C" int32_t preburst_memcard_get_license(preburst_license* out) {
-    if (!g_memcard_has_lic || out == nullptr)
+extern "C" int32_t preburst_memcard_get_seat_license(uint32_t seat, preburst_license* out) {
+    if (seat >= 4 || !g_memcard_has_lic[seat] || out == nullptr)
         return 0;
-    *out = g_memcard_lic;
+    *out = g_memcard_lic[seat];
     return 1;
 }
 
-extern "C" int32_t preburst_memcard_set_license(const preburst_license* in) {
-    if (in == nullptr)
+extern "C" int32_t preburst_memcard_set_seat_license(uint32_t seat, const preburst_license* in) {
+    if (seat >= 4 || in == nullptr)
         return 0;
-    g_memcard_lic = *in;
-    g_memcard_has_lic = true;
+    g_memcard_lic[seat] = *in;
+    g_memcard_has_lic[seat] = true;
     return 1;
 }
+
+extern "C" int32_t preburst_memcard_get_license(preburst_license* out) {
+    return preburst_memcard_get_seat_license(0, out);
+}
+
+extern "C" int32_t preburst_memcard_set_license(const preburst_license* in) {
+    return preburst_memcard_set_seat_license(0, in);
+}
+
+extern "C" uint32_t preburst_online_party_size(void) { return g_party_size; }
 
 extern "C" void preburst_chat_present(float) {}
 
@@ -237,20 +248,21 @@ int main() {
     CHECK(std::strcmp(list[1].host, "gc.sylverant.net") == 0);
     CHECK(list[1].port == 9200);
 
-    // 4. Open Hunter's License for Sylverant: Generate -> Copy -> Paste -> Save -> Esc returns to Server List.
+    // 4. Open Hunter's License for Sylverant: Generate -> Copy -> Paste -> Save -> switch to P2 -> Generate -> Save
+    //    -> Esc returns to Server List without clobbering P1.
     for (int i = 0; i < 8; ++i)
         key(SL_INPUT_KEY_UP);
     for (int i = 0; i < 4; ++i)
         key(SL_INPUT_KEY_DOWN); // go-license
     key(SL_INPUT_KEY_RETURN);
     // In VIEW_LICENSE (unmasked):
-    // 0 tog-hide, 1 fld-serial, 2 fld-access, 3 fld-pass, 4 btn-lic-save, 5 btn-lic-copy, 6 btn-lic-paste,
-    // 7 btn-lic-gen, 8 back.
-    for (int i = 0; i < 10; ++i)
+    // 0 btn-lic-seat, 1 tog-hide, 2 fld-serial, 3 fld-access, 4 fld-pass, 5 btn-lic-save, 6 btn-lic-copy,
+    // 7 btn-lic-paste, 8 btn-lic-gen, 9 back.
+    for (int i = 0; i < 12; ++i)
         key(SL_INPUT_KEY_UP);
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 8; ++i)
         key(SL_INPUT_KEY_DOWN);
-    key(SL_INPUT_KEY_RETURN); // Generate Random License
+    key(SL_INPUT_KEY_RETURN); // Generate Random License (P1)
     key(SL_INPUT_KEY_UP);     // Paste
     key(SL_INPUT_KEY_UP);     // Copy
     key(SL_INPUT_KEY_RETURN); // Copy License to Clipboard
@@ -259,15 +271,45 @@ int main() {
     CHECK(std::strstr(clip, "Serial: ") != nullptr);
     CHECK(std::strstr(clip, "Access Key: ") != nullptr);
     CHECK(std::strstr(clip, "Password: ") != nullptr);
-    key(SL_INPUT_KEY_UP);     // Save License
-    key(SL_INPUT_KEY_RETURN); // Save License
+    key(SL_INPUT_KEY_UP);     // Save License (P1)
+    key(SL_INPUT_KEY_RETURN); // Save License (P1)
     preburst_license saved_lic{};
     CHECK(preburst_online_get_license("Sylverant", &saved_lic) == 1);
-    CHECK(g_memcard_has_lic && std::strcmp(g_memcard_lic.serial, saved_lic.serial) == 0);
+    CHECK(g_memcard_has_lic[0] && std::strcmp(g_memcard_lic[0].serial, saved_lic.serial) == 0);
+
+    // Switch to P2 via btn-lic-seat, generate and save P2's license, and verify P1 + Slot A memcard stayed intact.
+    for (int i = 0; i < 12; ++i)
+        key(SL_INPUT_KEY_UP); // stop 0: btn-lic-seat
+    key(SL_INPUT_KEY_RETURN); // P1 -> P2
+    for (int i = 0; i < 8; ++i)
+        key(SL_INPUT_KEY_DOWN);
+    key(SL_INPUT_KEY_RETURN); // Generate Random License (P2)
+    for (int i = 0; i < 3; ++i)
+        key(SL_INPUT_KEY_UP);
+    key(SL_INPUT_KEY_RETURN); // Save License (P2)
+    preburst_license p1_after{};
+    preburst_license p2_saved{};
+    CHECK(preburst_online_get_seat_license("Sylverant", 0, &p1_after) == 1);
+    CHECK(preburst_online_get_seat_license("Sylverant", 1, &p2_saved) == 1);
+    CHECK(std::strcmp(p1_after.serial, saved_lic.serial) == 0);
+    CHECK(std::strcmp(p2_saved.serial, saved_lic.serial) != 0);
+    CHECK(std::strcmp(g_memcard_lic[0].serial, saved_lic.serial) == 0);
+
     // Esc returns to VIEW_LIST without closing the modal.
     key(SL_INPUT_KEY_ESCAPE);
     CHECK(sl_ui_is_visible() == 1);
     CHECK(preburst_ui_online_connect_result() == 0);
+
+    // 4b. Pre-connect duplicate serial check when 2P split-screen party is queued: refuse connect if P2 == P1.
+    g_party_size = 2;
+    CHECK(preburst_online_set_seat_license("Sylverant", 1, &saved_lic) == 1);
+    for (int i = 0; i < 8; ++i)
+        key(SL_INPUT_KEY_UP); // stop 0: btn-connect
+    key(SL_INPUT_KEY_RETURN);
+    CHECK(preburst_ui_online_connect_result() == 0);
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(preburst_online_set_seat_license("Sylverant", 1, &p2_saved) == 1);
+    g_party_size = 1;
 
     // 5. Explicit Connect CTA connects to Sylverant and hides the modal.
     for (int i = 0; i < 8; ++i)

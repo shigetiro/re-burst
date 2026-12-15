@@ -34,6 +34,7 @@
 // as the maker's name keyboard, belong to the screen the phase draws around them, which is centered: they draw as the
 // game draws them (render_nodes), centered with it.
 
+#include "online_split.h"
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 #include "pso/camera/TCameraCtrl.h"
@@ -247,7 +248,13 @@ extern "C" void preburst_windows_backdrop(int32_t viewport_index) {
     WindowControlState* state = get_window_control_state(viewport_index);
     const float left = state->left, bottom = state->bottom;
     if (is_game_scene_phase(&main_phase_state)) {
-        const float scale = menus_scale(viewport_index);
+        int32_t slot = viewport_index;
+        if (online_split_is_in_game()) {
+            slot = online_split_client_to_seat(viewport_index);
+            if (slot < 0 || slot >= max_viewports)
+                slot = 0;
+        }
+        const float scale = menus_scale(slot);
         state->left = left * scale / sl_render_get_widening();
         state->bottom = static_cast<float>(frame_height) - (static_cast<float>(frame_height) - bottom) * scale;
     }
