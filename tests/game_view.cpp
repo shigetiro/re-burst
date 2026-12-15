@@ -367,6 +367,30 @@ int preburst_check_view_split_tiles() {
     preburst_view_counts counts{};
     preburst_view_get_counts(&counts);
     CHECK(counts.tiles == 2 * (2 + 3 + 4));
+
+    // Split-tile 2D views carry their logical tile rect (2P, 3P, 4P), cleared back to zero on fullscreen.
+    for (const auto& layout : layouts) {
+        for (int32_t v = 0; v < layout.views; v++) {
+            TCameraCtrl::set_split_viewport(layout.views, v);
+            const Tile& t = layout.tiles[v];
+            CHECK(same_rect(preburst_screen_state()->tile, t.sx, t.sy, t.sw, t.sh));
+            draw_2d();
+        }
+        TCameraCtrl::set_fullscreen_viewport();
+        CHECK(same_rect(preburst_screen_state()->tile, 0, 0, 0, 0));
+        whole_screen();
+        draw_2d();
+        const std::vector<sl_view_desc> views = end_frame();
+        CHECK(views.size() == (size_t)layout.views + 2);
+        if (views.size() == (size_t)layout.views + 2) {
+            for (int32_t v = 0; v < layout.views; v++) {
+                const Tile& t = layout.tiles[v];
+                CHECK(is_2d(views[1 + v]));
+                CHECK(same_rect(views[1 + v].tile, t.sx, t.sy, t.sw, t.sh));
+            }
+            CHECK(is_2d(views.back()) && same_rect(views.back().tile, 0, 0, 0, 0));
+        }
+    }
     return finish("view_split_tiles");
 }
 

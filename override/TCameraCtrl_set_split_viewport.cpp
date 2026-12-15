@@ -32,12 +32,14 @@ void TCameraCtrl::set_split_viewport(s32 views, s32 view) {
         }
         preburst_draw_viewport(viewport_x, viewport_y, viewport_width, viewport_height, 0.0f, 1.0f);
         preburst_draw_scissor(viewport_x, viewport_y, viewport_width, viewport_height);
+        preburst_draw_scissor_offset(0, 0);
         break;
     case 4:
         set_target_coords(320.0f * (f32)(view % 2), 240.0f * (f32)(view / 2));
         set_target(320, 240);
         preburst_draw_viewport(viewport_x, viewport_y, viewport_width, viewport_height, 0.0f, 1.0f);
         preburst_draw_scissor(viewport_x, viewport_y, viewport_width, viewport_height);
+        preburst_draw_scissor_offset(0, 0);
         break;
     default:
         set_fullscreen_viewport();

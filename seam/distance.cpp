@@ -46,6 +46,7 @@
 // widening, or state-hash replay). Skip allocating the 4096-bucket pool/dark maps and 64 KiB undo buffer (~300 KiB
 // RAM + per-pool-alloc hash overhead).
 void preburst_distance_frame(void) {}
+void preburst_distance_tile(void) {}
 void preburst_distance_block(const void*, uintptr_t) {}
 void preburst_distance_render(void* object, int game, int, void (*fn)(void*)) {
     if (game)
@@ -410,6 +411,13 @@ void preburst_distance_frame(void) {
         tried.clear();
     }
     ++frames;
+}
+
+void preburst_distance_tile(void) {
+    copies.clear();
+    copy_bytes.clear();
+    unseen.clear();
+    mark(0);
 }
 
 void preburst_distance_block(const void* block, uintptr_t size) {

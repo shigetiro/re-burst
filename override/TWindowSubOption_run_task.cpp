@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x8027CCCC enhancement
-// Handles the "System Settings" option (value 6) in the in-game Options menu by opening sonarlib's settings overlay
-// and resuming the menu cleanly once closed.
+// Handles "System Settings" (value 6) and "Players & Pads" (value 7) in the in-game Options menu by opening
+// sonarlib's overlay and resuming the menu cleanly once closed.
 #include "preburst_seam.h"
 
 void TWindowSubOption::run_task() {
@@ -28,6 +28,11 @@ void TWindowSubOption::run_task() {
         t = menu->get_selected_value();
         if (t == 6) {
             preburst_ui_open_settings();
+            state = 6;
+            break;
+        }
+        if (t == 7) {
+            preburst_ui_open_players();
             state = 6;
             break;
         }

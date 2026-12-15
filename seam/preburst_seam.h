@@ -345,6 +345,9 @@ void preburst_draw_scene_point(const float point[2], int32_t in_front);
 // display's edges. At UI scale 100 both draw at one scale, joined as on the console. In any other phase, as the
 // character maker's, centered as the game draws them. TWindowCtrlScreen's render calls it.
 void preburst_windows_render(void* root);
+// Draws the windows of a specific viewport's window root (0..3), placing them inside that viewport's split-screen
+// tile when split screen is active and tracking each viewport's shown windows and layout independently.
+void preburst_windows_render_viewport(int32_t viewport_index, void* root);
 // Draws the in-game menu's backdrop of a viewport (draw_menu_backdrop_gradients), the strips around the scene the menu
 // moves to its side, stretched across the display, with its inner edges where the menu's windows beside them stand at
 // the menu's scale (seam/windows.cpp): the left edge at the game's left times that scale over 100 from the display's
@@ -1295,6 +1298,8 @@ int32_t preburst_ui_available(void);
 int32_t preburst_ui_is_open(void);
 // Requests the main thread to open the full sonarlib settings overlay (Options -> System Settings). Any thread.
 void preburst_ui_open_settings(void);
+// Requests the main thread to open the compact Players & Controllers sheet (Options -> Players). Any thread.
+void preburst_ui_open_players(void);
 // Requests the main thread to open the compact Online & Hunter's License manager (Title Options). Any thread.
 void preburst_ui_open_online_manage(void);
 // Requests the main thread to open the compact Online server connect modal (Online Game). Any thread.

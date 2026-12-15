@@ -90,6 +90,7 @@ static int words_equal_u32(const void* a, const void* b, size_t bytes) {
 static int same_view(const sl_view_desc* a, const sl_view_desc* b) {
     return a->anchor == b->anchor && a->flags == b->flags && a->ui_scale == b->ui_scale &&
            a->ui_offset_x == b->ui_offset_x && a->ui_offset_y == b->ui_offset_y &&
+           words_equal_u32(&a->tile, &b->tile, sizeof a->tile) &&
            words_equal_u32(&a->viewport, &b->viewport, sizeof a->viewport) &&
            words_equal_u32(&a->scissor, &b->scissor, sizeof a->scissor) &&
            words_equal_u32(&a->camera, &b->camera, sizeof a->camera);
@@ -125,6 +126,7 @@ static void anchor_view(sl_view_desc* d) {
         d->ui_scale = s->ui_scale;
         d->ui_offset_x = s->ui_offset_x;
         d->ui_offset_y = s->ui_offset_y;
+        d->tile = s->tile;
         return;
     }
     float shift[2];
@@ -394,7 +396,18 @@ const sl_mat34* preburst_view_current_camera(void) { return &camera; }
 
 void preburst_view_tile(int32_t views, int32_t view) {
     preburst_view_sync();
-    tile = views > 1 && view >= 0 ? (uint32_t)view + 1 : 0;
+    const uint32_t next_tile = views > 1 && view >= 0 ? (uint32_t)view + 1 : 0;
+    if (next_tile != tile)
+        preburst_distance_tile();
+    tile = next_tile;
+    if (views == 2 && view >= 0 && view < 2)
+        preburst_screen_set_tile(0, view == 0 ? 0 : 240, 640, 240, tile);
+    else if (views == 3 && view >= 0 && view < 3)
+        preburst_screen_set_tile(view == 2 ? 160 : 320 * (view % 2), 240 * (view / 2), 320, 240, tile);
+    else if (views == 4 && view >= 0 && view < 4)
+        preburst_screen_set_tile(320 * (view % 2), 240 * (view / 2), 320, 240, tile);
+    else
+        preburst_screen_set_tile(0, 0, 0, 0, 0);
 }
 
 void preburst_view_get_counts(preburst_view_counts* out) { *out = counts; }

@@ -781,6 +781,21 @@ static int report(void) {
         printf("preburst_player: %.2f %.2f %.2f\n", (double)position[0], (double)position[1], (double)position[2]);
     else
         puts("preburst_player: -");
+    {
+        uint32_t active_players = 0;
+        for (uint32_t slot = 0; slot < 4; slot++)
+            if (preburst_player_position(slot, position))
+                active_players++;
+        if (active_players > 1) {
+            printf("preburst_players: %" PRIu32, active_players);
+            for (uint32_t slot = 0; slot < 4; slot++) {
+                if (preburst_player_position(slot, position))
+                    printf(" %" PRIu32 ":%.2f,%.2f,%.2f", slot, (double)position[0], (double)position[1],
+                           (double)position[2]);
+            }
+            putchar('\n');
+        }
+    }
     preburst_floor_state floor;
     preburst_floor_get(&floor);
     printf("preburst_floor: %" PRId32 ":%" PRId32 " area %" PRId32, floor.episode, floor.floor, floor.area);
@@ -942,6 +957,42 @@ static int report_card(void) {
     }
     puts(listed ? "" : " -");
     fflush(stdout);
+    {
+        char slot_b_name[64];
+        if (sl_memcard_get_card(1, slot_b_name, sizeof slot_b_name) == SL_MEMCARD_READY && slot_b_name[0] != '\0') {
+            const sl_memcard_result bres = sl_memcard_mount(1, NULL, NULL, NULL, NULL);
+            if (bres == SL_MEMCARD_READY) {
+                int listed_b = 0;
+                fputs("preburst_card_b:", stdout);
+                for (uint32_t file_no = 0; file_no < SL_CARD_MAX_FILES; file_no++) {
+                    sl_memcard_file file;
+                    sl_card_dir_entry entry;
+                    uint8_t* bytes;
+                    uint64_t hash = 0xCBF29CE484222325u;
+                    size_t length = 0;
+                    if (sl_memcard_open_slot(1, file_no, &file) != SL_MEMCARD_READY)
+                        continue;
+                    bytes = malloc(file.length != 0 ? file.length : 1u);
+                    sl_memcard_result rr =
+                        bytes == NULL ? SL_MEMCARD_FATAL_ERROR : sl_memcard_get_entry(1, file_no, &entry);
+                    if (rr == SL_MEMCARD_READY)
+                        rr = sl_memcard_read(&file, bytes, file.length, 0, NULL, NULL);
+                    if (rr == SL_MEMCARD_READY) {
+                        for (uint32_t i = 0; i < file.length; i++)
+                            hash = (hash ^ bytes[i]) * 0x100000001B3u;
+                        while (length < SL_CARD_NAME_MAX_LEN && entry.file_name[length] != 0)
+                            length++;
+                        printf(" %.*s %" PRIu32 " %" PRIu32 " %016" PRIx64, (int)length, (const char*)entry.file_name,
+                               file.length, entry.time, hash);
+                        listed_b = 1;
+                    }
+                    free(bytes);
+                }
+                puts(listed_b ? "" : " -");
+                fflush(stdout);
+            }
+        }
+    }
     return 0;
 }
 
@@ -1845,7 +1896,7 @@ int main(int argc, char** argv) {
         desc.max_copies = 4;
         desc.max_morph_weights = 512;
 #else
-        desc.max_frame_mesh_bytes = 4u << 20;
+        desc.max_frame_mesh_bytes = 8u << 20;
         // The capacities past core's defaults, each from the fullest of the runs of the 30 floors that load (standing
         // 4,500 ticks, and 12,000 on a random walk), with room for the floors that do not load yet and for four
         // players. 4,939 meshes and 4,799 models were alive at the end of the walk of 1:7: core's 4,096 left the models
@@ -1853,16 +1904,17 @@ int main(int argc, char** argv) {
         // players could not be blended. A frame of 2:12 holds 284 frame meshes, each streak of its rain one: core's
         // 256 refused the rest. A frame of the walk of 2:5 holds 23 views: core's 16 refused the HUD's last.
         // Draws and transforms from the floors at sonar.video.draw_distance = far_plane (each of the 33 floors standing
-        // 4,500 ticks, 3 late frames each): Ruins 2 (1:9) draws 6,555 a frame, Seabed Lower (2:11) 5,475, Seabed Upper
-        // (2:10) 4,289, and Ruins 3 (1:10) 4,429 with more than 4,096 transforms. Core's 4,096 refused the rest, the
-        // HUD last. 16,384 leaves room for views of a floor other than its start and for four players. They cost 66 MB
-        // of peak resident size on 2:11 (445 MB -> 511 MB at the default draw distance).
+        // 4,500 ticks, 3 late frames each): Ruins 2 (1:9) draws 6,555 a frame in 1P and 15,713 idle in 4P split-screen,
+        // leaving almost no headroom at 16,384 when all four players fight, cast techniques, or open menus. 32,768
+        // draws/xforms, 128 views, 2,048 frame meshes, 512 lights, and 512 snaps give clean 4P worst-case headroom.
         desc.max_meshes = 8192;
         desc.max_models = 8192;
-        desc.max_frame_meshes = 1024;
-        desc.max_views = 64;
-        desc.max_draws = 16384;
-        desc.max_xforms = 16384;
+        desc.max_frame_meshes = 2048;
+        desc.max_views = 128;
+        desc.max_draws = 32768;
+        desc.max_xforms = 32768;
+        desc.max_lights = 512;
+        desc.max_snaps = 512;
 #endif
         // 10 units a meter: core then gives a map's lamps 110 units of light and a glow that moves, a Foie or a
         // photon blast, 50, the radii pso-rewritten's lights use (SceneLights.hpp, defaultEmitterRadius and
@@ -1940,6 +1992,11 @@ int main(int argc, char** argv) {
     result = (sl_result)preburst_online_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
+    // The card in each slot, registered before a device script or replay loads so set steps and replays can name
+    // kit.card.slot_a and kit.card.slot_b: card-a in slot A and none in B unless settings or a script name others.
+    result = sl_memcard_settings_bind("card-a", NULL);
+    if (result != SL_OK)
+        return failed("sl_memcard_settings_bind", result);
     {
         // Input's four GameCube ports, the GameCube profile with its default bindings: the keyboard on port 0, each
         // gamepad on the first free one, as the window's pump reports them. Headless, no device connects but a device
@@ -1986,11 +2043,6 @@ int main(int argc, char** argv) {
         if (result != SL_OK)
             return failed("sl_os_start", result);
     }
-    // The card in each slot, which CARDInit puts in from the cards' store (start_cards): card-a in slot A and none in
-    // B unless the settings or --set name others.
-    result = sl_memcard_settings_bind("card-a", NULL);
-    if (result != SL_OK)
-        return failed("sl_memcard_settings_bind", result);
     if (display_given || network) {
         const int code = check_assignments(); // every setting --set can name headless is registered now
         if (code != 0)

@@ -36,11 +36,14 @@
 
 #include "preburst_seam.h"
 #include "preburst_seam_internal.h"
+#include "pso/camera/TCameraCtrl.h"
+#include "pso/object/base/TObjAction.h"
 #include "pso/system/MainPhaseCheck.h"
 #include "pso/system/task/TObject.h"
 #include "pso/ui/window/TWindowBase.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
+#include "pso/ui/window/WindowDrawContext.h"
 
 #include <sonar/render.h>
 
@@ -72,79 +75,138 @@ Display display_now() {
 
 bool balloon(const TWindowBase* w) { return w->m_name == TWindowFukidasi::class_name; }
 
-// The windows that drew in a frame of the windows' layer (preburst_windows_frame), this one's and the one before, by
-// their object and name, so a window freed and another made at its address is not taken for it.
+// Windows that draw a WindowHeading tab above target_position[1] (heading_title_offset[1] == -13.0f).
+bool has_heading(const TWindowBase* w) {
+    if ((w->window_flags & 0x40) != 0)
+        return true;
+    if (w->m_name == nullptr)
+        return false;
+    return std::strcmp(w->m_name, "TWindowSubCustomEquip") == 0 ||
+           std::strcmp(w->m_name, "TWindowSubCustomSelect") == 0 ||
+           std::strcmp(w->m_name, "TWindowMenuIconLine") == 0 || std::strcmp(w->m_name, "TWindowMenuInfomation") == 0 ||
+           std::strcmp(w->m_name, "TWindowInputNumber") == 0 || std::strcmp(w->m_name, "TWindowShortCut") == 0 ||
+           std::strcmp(w->m_name, "TWindowSubAreaMapDisp") == 0 ||
+           std::strcmp(w->m_name, "TWindowSubQuestBoardSelect") == 0;
+}
+
+// The windows that drew in a frame of the windows' layer (preburst_windows_frame), this one's and the one before,
+// tracked independently per split-screen viewport (0..3), by their object and name, so a window freed and another made
+// at its address is not taken for it.
+constexpr int max_viewports = 4;
 struct Drew {
     const TWindowBase* window;
     const char* name;
 };
-Drew drew_before[most], drew_now[most];
-int drew_before_count, drew_now_count;
-uint64_t drew_frame;
+struct ViewportDrew {
+    Drew before[most];
+    Drew now[most];
+    int before_count;
+    int now_count;
+    uint64_t frame;
+};
+ViewportDrew vp_drew[max_viewports];
 
-void turn_frame() {
+void turn_frame(int slot) {
+    ViewportDrew& d = vp_drew[slot];
     const uint64_t frame = preburst_windows_frame();
-    if (frame == drew_frame)
+    if (frame == d.frame)
         return;
-    const bool next = frame == drew_frame + 1;
-    drew_before_count = next ? drew_now_count : 0;
+    const bool next = frame == d.frame + 1;
+    d.before_count = next ? d.now_count : 0;
     if (next)
-        std::memcpy(drew_before, drew_now, sizeof *drew_now * static_cast<size_t>(drew_now_count));
-    drew_now_count = 0;
-    drew_frame = frame;
+        std::memcpy(d.before, d.now, sizeof *d.now * static_cast<size_t>(d.now_count));
+    d.now_count = 0;
+    d.frame = frame;
 }
 
-bool drew_before_frame(const TWindowBase* w) {
-    for (int i = 0; i < drew_before_count; ++i)
-        if (drew_before[i].window == w && drew_before[i].name == w->m_name)
+bool drew_before_frame(int slot, const TWindowBase* w) {
+    const ViewportDrew& d = vp_drew[slot];
+    for (int i = 0; i < d.before_count; ++i)
+        if (d.before[i].window == w && d.before[i].name == w->m_name)
             return true;
     return false;
 }
 
-void note_drew(const TWindowBase* w) {
-    if (drew_now_count < most)
-        drew_now[drew_now_count++] = {w, w->m_name};
+void note_drew(int slot, const TWindowBase* w) {
+    ViewportDrew& d = vp_drew[slot];
+    if (d.now_count < most)
+        d.now[d.now_count++] = {w, w->m_name};
 }
 
-// What a window is, for the layout: where it rests and its marks.
-sl_panel panel_of(const TWindowBase* w) {
+// What a window is, for the layout: where it rests (in tile-local logical coordinates when split-screen is active)
+// and its marks.
+sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam) {
     uint32_t flags = 0;
     if ((w->window_flags & 0x20) == 0)
         flags |= SL_PANEL_MENU;
-    if ((w->window_flags & 1) != 0 && drew_before_frame(w))
+    if ((w->window_flags & 1) != 0 && drew_before_frame(slot, w))
         flags |= SL_PANEL_SHOWN;
     if (balloon(w))
         flags |= SL_PANEL_ALONE;
-    return {w->target_position[0], w->target_position[1], w->target_size[0], w->target_size[1], flags};
+    float x = w->target_position[0];
+    float y = w->target_position[1];
+    float width = w->target_size[0];
+    float height = w->target_size[1];
+    if (split) {
+        if ((w->window_flags & 0x1000) == 0) {
+            const NJS_POINT2* const off = WindowDrawContext::get_viewport_offset(cam);
+            x += off->x;
+            y += off->y;
+        } else if (views == 2) {
+            y -= cam == 0 ? 106.0f : 116.0f;
+        } else {
+            x *= 0.5f;
+            y *= 0.5f;
+            width *= 0.5f;
+            height *= 0.5f;
+        }
+        // Account for the 13 px WindowHeading title tab drawn above target_position[1] (plus 1 px frame border) so
+        // sl_panel_layout_run never clips a scaled menu's title tab against the top edge of a 240 px split tile.
+        if ((flags & SL_PANEL_MENU) != 0 && height > 0.0f && has_heading(w)) {
+            constexpr float heading_overhang = 14.0f;
+            y -= heading_overhang;
+            height += heading_overhang;
+        }
+    }
+    return {x, y, width, height, flags};
 }
 
-// The menus' scale of the last layout with a menu open, which the backdrop and the moved scene follow.
-float menus_scale() { return static_cast<float>(sl_panel_layout_menu_scale(preburst_panel_layout())) / 100.0f; }
+// The menus' scale of the last layout with a menu open for a viewport, which the backdrop and the moved scene follow.
+float menus_scale(int32_t viewport_index) {
+    return static_cast<float>(sl_panel_layout_menu_scale(preburst_panel_layout_for(viewport_index))) / 100.0f;
+}
 
 } // namespace
 
-extern "C" void preburst_windows_render(void* root_object) {
+extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* root_object) {
+    const int slot = viewport_index >= 0 && viewport_index < max_viewports ? viewport_index : 0;
+    preburst_screen_set_viewport(slot);
     TObject* root = static_cast<TObject*>(root_object);
     if (!is_game_scene_phase(&main_phase_state)) {
         root->render_nodes();
         return;
     }
-    turn_frame();
+    turn_frame(slot);
+    const bool split = is_split_screen() != 0;
+    const int views = split ? TCameraCtrl::get_camera_view_count() : 1;
+    const int cam = split ? TCameraCtrl::get_camera_no() : 0;
     static sl_panel panels[most];
     static sl_panel_place places[most];
     uint32_t count = 0;
     for (TObject* child = root->m_down; child != nullptr && count < most; child = child->m_next)
         if (!(child->m_flags & DISALLOW_RENDER))
-            panels[count++] = panel_of(static_cast<TWindowBase*>(child));
+            panels[count++] = panel_of(static_cast<TWindowBase*>(child), slot, split, views, cam);
     const Display on = display_now();
+    const uint32_t tile_w = (split && views > 2) ? frame_width / 2 : frame_width;
+    const uint32_t tile_h = (split && views >= 2) ? frame_height / 2 : frame_height;
     sl_panel_layout_desc desc{};
-    desc.frame_width = frame_width;
-    desc.frame_height = frame_height;
-    desc.columns = on.columns;
+    desc.frame_width = tile_w;
+    desc.frame_height = tile_h;
+    desc.columns = (tile_w * on.columns + frame_width / 2) / frame_width;
     desc.ui_scale = on.ui;
     desc.panels = panels;
     desc.panel_count = count;
-    const bool laid = sl_panel_layout_run(preburst_panel_layout(), &desc, places) == SL_OK;
+    const bool laid = sl_panel_layout_run(preburst_panel_layout_for(slot), &desc, places) == SL_OK;
     preburst_draw_windows(1);
     uint32_t index = 0;
     for (TObject* child = root->m_down; child != nullptr; child = child->m_next) {
@@ -165,11 +227,13 @@ extern "C" void preburst_windows_render(void* root_object) {
         preburst_object_end();
         child->render_nodes();
         if (preburst_screen_drawn() != drawn)
-            note_drew(w);
+            note_drew(slot, w);
         preburst_draw_anchor(0);
     }
     preburst_draw_windows(0);
 }
+
+extern "C" void preburst_windows_render(void* root_object) { preburst_windows_render_viewport(0, root_object); }
 
 extern "C" int32_t preburst_windows_menu_joins_hud(void) {
     return !is_game_scene_phase(&main_phase_state) || sl_panel_layout_one_scale(display_now().ui);
@@ -183,7 +247,7 @@ extern "C" void preburst_windows_backdrop(int32_t viewport_index) {
     WindowControlState* state = get_window_control_state(viewport_index);
     const float left = state->left, bottom = state->bottom;
     if (is_game_scene_phase(&main_phase_state)) {
-        const float scale = menus_scale();
+        const float scale = menus_scale(viewport_index);
         state->left = left * scale / sl_render_get_widening();
         state->bottom = static_cast<float>(frame_height) - (static_cast<float>(frame_height) - bottom) * scale;
     }
@@ -209,7 +273,7 @@ extern "C" int32_t preburst_windows_scene_moved(float shift[2]) {
     const WindowControlState* state = get_window_control_state(0);
     if (!(state->left >= 0.1f))
         return 0;
-    const float scale = menus_scale();
+    const float scale = menus_scale(0);
     shift[0] = state->left * (scale - sl_render_get_widening()) / static_cast<float>(frame_width);
     shift[1] = (static_cast<float>(frame_height) - state->bottom) * (scale - 1.0f) / static_cast<float>(frame_height);
     return 1;

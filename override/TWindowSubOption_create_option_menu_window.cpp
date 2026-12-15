@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x8027CB84 enhancement
-// Adds a "System Settings" entry to the in-game Pause -> Options menu in windowed play so controller players can open,
-// navigate, and close sonarlib's settings overlay without pressing F1.
+// Adds "Players & Pads" and "System Settings" entries to the in-game Pause -> Options menu in windowed play so
+// controller players can open Players/Controllers setup or full settings without pressing F1.
 #include "preburst_seam.h"
 
 TWindowMenu *TWindowSubOption::create_option_menu_window() {
@@ -8,7 +8,7 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
     const s32 show_gui = preburst_ui_available();
 
     titled_window_menu = create_titled_window_menu(
-        get_window_layout_position(21), show_gui ? 7 : 6,
+        get_window_layout_position(21), show_gui ? 8 : 6,
         TWindowSubStatusDisp::get_message_10(TEXT_MENU_OPTIONS_TITLE), client_id);
     if (!is_split_screen()) {
         titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_MAP_DIRECTION), 6,
@@ -26,6 +26,7 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
                                            GAME_OPTION_AUTO_DISCONNECT);
     }
     if (show_gui) {
+        titled_window_menu->add_text_entry("Players & Pads", 6, 7);
         titled_window_menu->add_text_entry("System Settings", 6, 6);
     }
     titled_window_menu->set_flag70_bit10();

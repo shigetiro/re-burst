@@ -317,6 +317,30 @@ int main() {
     CHECK(std::strcmp(list[2].name, "Qw") == 0);
     CHECK(std::strcmp(list[2].host, "127.0.0.1") == 0);
     CHECK(list[2].port == 9400);
+    pad(SL_INPUT_GAMEPAD_EAST);
+    CHECK(sl_ui_is_visible() == 0);
+
+    // 8. Open compact Players & Controllers sheet (Title Options / Pause Options -> Players & Controllers),
+    //    render with two controllers, and close cleanly with controller East (B).
+    CHECK(sl_input_init(nullptr) == SL_OK);
+    sl_input_device_desc pad1 = {SL_SIZE(sl_input_device_desc)};
+    pad1.kind = SL_INPUT_DEVICE_GAMEPAD;
+    pad1.caps = SL_INPUT_DEVICE_CAN_RUMBLE;
+    pad1.backend_id = 1;
+    pad1.persistent_id = 0x101u;
+    pad1.name = "DualSense Wireless Controller";
+    pad1.product = "030000004c050000e60c000000016800";
+    sl_input_device_desc pad2 = pad1;
+    pad2.backend_id = 2;
+    pad2.persistent_id = 0x202u;
+    CHECK(sl_input_device_add(&pad1, 0).id != 0);
+    CHECK(sl_input_device_add(&pad2, 0).id != 0);
+    preburst_ui_open_players();
+    frame(2);
+    CHECK(sl_ui_is_visible() == 1);
+    pad(SL_INPUT_GAMEPAD_EAST);
+    CHECK(sl_ui_is_visible() == 0);
+    sl_input_shutdown();
 
     // Confirm zero RmlUi/stylesheet warnings during the entire interaction flow.
     {

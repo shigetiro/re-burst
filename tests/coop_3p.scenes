@@ -1,0 +1,5 @@
+# 3P Multi Mode goldens (tests/goldens_test.cmake): Forest 1 gameplay, split-screen radar (Y), and
+# simultaneous 3P menus (all values in hex; phase e is 14, the offline game).
+gameplay phase=e frame=2454
+radar phase=e frame=24b8
+menus phase=e frame=2634

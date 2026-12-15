@@ -231,6 +231,11 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         ((mods & SL_WINDOW_MOD_ALT) && (hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER)))
         return 0;
 
+    // When the keyboard is unseated, let Enter/Return pass through to sonarlib so the keyboard player can claim a seat.
+    if (down && (hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER) && record->device.id != 0 &&
+        sl_input_device_get_port(record->device) == SL_INPUT_PORT_NONE)
+        return 0;
+
     // 1. In-game pso-rewritten chat bar: handles Enter/'/' to open, typing while open, Esc to close, PgUp/PgDn scroll.
     if (g_kb_control_depth.load(std::memory_order_acquire) == 0 &&
         g_game_chat_active.load(std::memory_order_acquire) == 0) {
@@ -243,9 +248,11 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         return 0;
 
     // 2. Active GC text-entry control (TKeyBoardControl: character name, team name, password, mail, guild card, etc.)
-    //    or active Y-button TWindowChat soft keyboard: route full real keyboard to SI and suppress keyboard-to-pad.
-    const bool modal_kb = g_kb_control_depth.load(std::memory_order_acquire) > 0 ||
-                          g_game_chat_active.load(std::memory_order_acquire) > 0;
+    //    or active Y-button TWindowChat soft keyboard: route full real keyboard to SI and suppress keyboard-to-pad,
+    //    only while SI channel 3 is free for the virtual GC ASCII keyboard (not occupied by Player 4 in 4P co-op).
+    const bool si_kb_ready = sl_input_port_device_count(static_cast<uint32_t>(keyboard_si_channel)) == 0;
+    const bool modal_kb = si_kb_ready && (g_kb_control_depth.load(std::memory_order_acquire) > 0 ||
+                                          g_game_chat_active.load(std::memory_order_acquire) > 0);
     if (modal_kb) {
         std::lock_guard<std::mutex> lock(g_state.mutex);
         g_state.set_held(gc, down);

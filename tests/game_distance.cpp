@@ -636,6 +636,28 @@ int preburst_check_distance_near_view() {
     preburst_distance_block(block, 0);
     CHECK(preburst_distance_dark(block) == 0);
     probe->~Probe();
+
+    // Split-screen tile boundary (preburst_distance_tile): an object drawn unseen for light/shadow reach in tile 0
+    // clears its per-tile copy and unseen mark before tile 1 renders, so tile 1 sees it cleanly as visible.
+    {
+        const float way[3] = {0.0f, 0.0f, -60.0f};
+        preburst_distance_set_reach(0.0f, 0.0f, way);
+        preburst_distance_set_widening(1.0f);
+        preburst_distance_frame();
+        Probe* p = ::new (static_cast<void*>(block)) Probe(Test::visibility, 0.0f, 20.0f, 0.0f);
+        preburst_distance_block(block, sizeof block);
+        drawn = unseen = 0;
+        preburst_distance_render(p, 1, 1, render_probe);
+        CHECK(drawn == 1 && unseen == 1);
+        preburst_distance_tile();
+        p->position.z = -100.0f;
+        drawn = unseen = 0;
+        preburst_distance_render(p, 1, 1, render_probe);
+        CHECK(drawn == 1 && unseen == 0);
+        preburst_distance_block(block, 0);
+        p->~Probe();
+    }
+
     preburst_distance_set_reach(-1.0f, 0.0f, nullptr);
     sl_shutdown();
     if (failures == 0)

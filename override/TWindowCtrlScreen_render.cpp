@@ -17,10 +17,12 @@ void TWindowCtrlScreen::render() {
         set_default_alpha_blend();
         begin_effect_render();
         TWindowCtrlMain::instance->render_nodes();
+        preburst_draw_anchor(PREBURST_ANCHOR_STRETCH);
         draw_viewport_fill(viewport_index);
+        preburst_draw_anchor(0);
         TCameraCtrl::restore_full_screen_view();
         preburst_windows_backdrop(viewport_index);
-        preburst_windows_render(get_viewport_window_root(viewport_index));
+        preburst_windows_render_viewport(viewport_index, get_viewport_window_root(viewport_index));
         TCameraCtrl::restore_saved_view();
         end_effect_render();
     }

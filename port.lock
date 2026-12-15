@@ -3376,6 +3376,19 @@
       "unit": "psov3/pso/ui/window/SmallFontText"
     },
     {
+      "address": ".text:0x8036DB54",
+      "begin": 1473,
+      "blob": "151cabca894f3647406fb7f2717ce2c19d0c5670",
+      "end": 2153,
+      "file": "override/draw_split_screen_hud.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TBGMulti.cpp",
+      "symbol": "draw_split_screen_hud__Fv",
+      "text_sha256": "0ee13784a76b9b598a0eb29fddc06d5fd687e9ffe71933ac9d61f517cf622a3e",
+      "unit": "psov3/pso/ui/window/TBGMulti"
+    },
+    {
       "address": ".text:0x803E36C4",
       "begin": 11255,
       "blob": "3dc9ae1be84d627d0ae380ddc18d33afb7f51615",
@@ -3634,6 +3647,19 @@
       "symbol": "get_texture_buffer_size",
       "text_sha256": "e2fc0066bcd735522ea22218a52d9393a68327a4f033165b98ca433051eb0321",
       "unit": "psov3/GinjaTextureHeader"
+    },
+    {
+      "address": ".text:0x8026CBB8",
+      "begin": 2445,
+      "blob": "08752ee6cf1824638bca86eb7b8db086d301a6c1",
+      "end": 2858,
+      "file": "override/get_window_layout_position.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowLayoutOrder.cpp",
+      "symbol": "get_window_layout_position__Fl",
+      "text_sha256": "498186d058e0594731768daf84cde84b6e7b3a7065263ced7abf40f91ce3d6f1",
+      "unit": "psov3/pso/ui/window/WindowLayoutOrder"
     },
     {
       "address": ".text:0x803DBDE8",

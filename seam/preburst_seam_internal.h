@@ -50,8 +50,15 @@ uint64_t preburst_screen_tev_draws(void);
 // The 2D draws the screen's kit took since the start, for whether a window drew (seam/windows.cpp). The game's thread.
 uint64_t preburst_screen_drawn(void);
 // The game's windows laid out on the display (sonarlib's sl_panel_layout), made at the first call; NULL when it cannot
-// be made. Its blocks are those of the windows' layer since it began (preburst_windows_layer). The game's thread.
+// be made. Its blocks are those of the windows' layer since it began (preburst_windows_layer). Each split-screen
+// viewport (0..3) keeps an independent layout; preburst_panel_layout() returns viewport 0's. The game's thread.
 sl_panel_layout* preburst_panel_layout(void);
+sl_panel_layout* preburst_panel_layout_for(int32_t viewport_index);
+// Sets the active split-screen tile sub-rectangle in logical 640x480 frame pixels (width/height 0 for whole frame)
+// and its tile ordinal (0 for whole frame, 1..4 for split tiles) on the screen's draws state. The game's thread.
+void preburst_screen_set_tile(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t tile_id);
+// Sets the active viewport index (0..3) whose panel layout is queried for layer draws outside windows.
+void preburst_screen_set_viewport(int32_t viewport_index);
 // Ties the game's 2D drawn until the next preburst_draw_anchor, and the views opened meanwhile, to a window's place
 // from preburst_panel_layout: its block's rectangle, anchor, UI scale and offset (seam/windows.cpp).
 void preburst_draw_anchor_place(const sl_panel_place* place);
@@ -245,6 +252,9 @@ uint32_t preburst_chunk_frame_ids(const uint64_t** out);
 // ends without stopping it. The next chunk draw makes another. The game's thread.
 void preburst_chunk_release(void);
 
+// Resets per-tile draw-distance overrides (copies, unseen list, and unseen mark) when switching split-screen viewports
+// so an object culled in one player's tile never hides or alters the same object in another player's tile.
+void preburst_distance_tile(void);
 // The display's widening the draw distance's hooks answer by (seam/distance.cpp, preburst_distance_on_screen), in place
 // of the sl_render_get_widening that preburst_distance_frame read, until the next preburst_distance_frame: for the
 // tests, whose null sink widens nothing. The game's thread.

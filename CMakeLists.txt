@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG 6f7f65b256acd7eff4ba13daa6a03165bbbb31d0
+    GIT_TAG ef07d00cb9a3770f6cfa49742f883f5e96672b31
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -431,6 +431,24 @@ add_test(NAME preburst_forest
                  "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_fight_input.txt" -DTICKS=16533 -DAFTER=16074
                  -DMIDDLE=14608 -DBEFORE=10323 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/forest_test.cmake")
 set_tests_properties(preburst_forest PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_forest: skipped, " TIMEOUT 1800)
+# Local co-op end-to-end (2P Keyboard+Gamepad, 3P, 4P): seats press join-in -> character creation -> Multi Mode ->
+# Pioneer 2 (floor 0) -> Forest 1 (floor 1) gameplay, split-screen radar, simultaneous player menus (including P2
+# Button Config) -> Save & Quit (TAdMultiSaveGC, phase 7), verified deterministic with --check-models and updated
+# PSO_CHARACTER save (tests/coop_test.cmake).
+foreach(coop IN ITEMS "2;7000;7150;8510" "3;9150;9300;10660" "4;11300;11450;12810")
+    list(GET coop 0 players)
+    list(GET coop 1 p2_ticks)
+    list(GET coop 2 gp_ticks)
+    list(GET coop 3 end_ticks)
+    add_test(NAME preburst_coop_${players}p
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_${players}p
+                     "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                     "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_${players}p_input.txt"
+                     -DPLAYERS=${players} -DPIONEER2_TICKS=${p2_ticks} -DGAMEPLAY_TICKS=${gp_ticks}
+                     -DTICKS=${end_ticks} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_test.cmake")
+    set_tests_properties(preburst_coop_${players}p PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p: skipped, " TIMEOUT 1800)
+endforeach()
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")
@@ -662,6 +680,43 @@ if(TARGET sl-capture)
     set_tests_properties(preburst_class_hidden PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_class_hidden: skipped, "
                                                           TIMEOUT 1800 FIXTURES_REQUIRED preburst_pioneer2_4x3)
 endif()
+# Local co-op GPU goldens for 2P, 3P, and 4P at 4:3 (640x480, two deterministic runs) and 16:9 (854x480), plus 4P
+# 16:9 with ui_scale=125: Forest 1 split-screen gameplay, split-screen radar (Y), and simultaneous player menus.
+foreach(coop_g IN ITEMS "2;7650" "3;9800" "4;11950")
+    list(GET coop_g 0 players)
+    list(GET coop_g 1 g_ticks)
+    add_test(NAME preburst_coop_${players}p_4x3
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_${players}p_4x3
+                     "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                     "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_${players}p_input.txt" -DTICKS=${g_ticks}
+                     "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_${players}p.scenes"
+                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/coop_${players}p_4x3"
+                     "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DSTART_FLOOR=1:1
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+    set_tests_properties(preburst_coop_${players}p_4x3 PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p_4x3: skipped, " TIMEOUT 1800)
+    add_test(NAME preburst_coop_${players}p_16x9
+             COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_${players}p_16x9
+                     "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                     "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_${players}p_input.txt" -DTICKS=${g_ticks}
+                     "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_${players}p.scenes"
+                     "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/coop_${players}p_16x9"
+                     "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=854x480 -DSTART_FLOOR=1:1
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+    set_tests_properties(preburst_coop_${players}p_16x9 PROPERTIES
+                         SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p_16x9: skipped, " TIMEOUT 1800)
+endforeach()
+add_test(NAME preburst_coop_4p_16x9_ui125
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_4p_16x9_ui125
+                 "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_4p_input.txt" -DTICKS=11950
+                 "-DSCENES=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_4p.scenes"
+                 "-DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/coop_4p_16x9_ui125"
+                 "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=854x480 -DSTART_FLOOR=1:1
+                 "-DSETTINGS=sonar.video.ui_scale=125"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
+set_tests_properties(preburst_coop_4p_16x9_ui125 PROPERTIES
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_4p_16x9_ui125: skipped, " TIMEOUT 1800)
 # Every video setting changed live gives the frames a run started with it gives, and set back live, a run started
 # without it's (tests/live_settings_test.cmake, its cases tests/live_settings.cases): Pioneer 2 after tests/
 # city_input.txt's walk, at 854x480, a run that sets and sets back each case in turn and a run that sets none, then

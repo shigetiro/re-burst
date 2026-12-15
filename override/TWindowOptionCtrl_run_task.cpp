@@ -1,6 +1,6 @@
 // sonar-override: psov3 .text:0x8026BCC0 enhancement
-// Handles states 28 ("Online & License") and 29 ("System Settings") on the Title Options menu by opening sonarlib's
-// overlay and waiting cleanly in state 30 until closed.
+// Handles states 31 ("Players & Controllers"), 28 ("Online & License"), and 29 ("System Settings") on the Title
+// Options menu by opening sonarlib's overlay and waiting cleanly in state 30 until closed.
 #include "preburst_seam.h"
 
 void TWindowOptionCtrl::run_task() {
@@ -260,6 +260,11 @@ void TWindowOptionCtrl::run_task() {
     case 29:
         main_menu->open();
         preburst_ui_open_settings();
+        state = 30;
+        break;
+    case 31:
+        main_menu->open();
+        preburst_ui_open_players();
         state = 30;
         break;
     case 30:

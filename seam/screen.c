@@ -401,9 +401,11 @@ static uint32_t first_draw_scale;
 // The windows' layer while it is drawn (preburst_windows_layer), counted, and the windows drawing in it
 // (preburst_draw_windows); and the object of the layer whose draws outside the windows were last placed, with the
 // place of the block its first draw landed in (layer_place_of).
-static sl_panel_layout* panels;
+static sl_panel_layout* panels[4];
+static int32_t active_viewport;
+static uint32_t active_tile_id;
 static int layer_open, windows_open, layer_placed, layer_found;
-static uint64_t layer_object, layer_frames;
+static uint64_t layer_object, layer_frames, last_layer_render_frame;
 static sl_panel_place layer_place;
 
 // The anchor is a view's too: the 3D drawn before it changes was drawn under the last one, as the setters of the view's
@@ -492,18 +494,38 @@ int preburst_draw_tie(float rect[4], uint32_t* anchor) {
     return 1;
 }
 
-sl_panel_layout* preburst_panel_layout(void) {
-    if (panels == NULL)
-        panels = sl_panel_layout_create();
-    return panels;
+sl_panel_layout* preburst_panel_layout_for(int32_t viewport_index) {
+    const int32_t slot = viewport_index >= 0 && viewport_index < 4 ? viewport_index : 0;
+    if (panels[slot] == NULL)
+        panels[slot] = sl_panel_layout_create();
+    return panels[slot];
+}
+
+sl_panel_layout* preburst_panel_layout(void) { return preburst_panel_layout_for(0); }
+
+void preburst_screen_set_tile(int32_t x, int32_t y, uint32_t width, uint32_t height, uint32_t tile_id) {
+    state.tile = (sl_rect){x, y, width, height};
+    active_tile_id = tile_id;
+}
+
+void preburst_screen_set_viewport(int32_t viewport_index) {
+    active_viewport = viewport_index >= 0 && viewport_index < 4 ? viewport_index : 0;
+    layer_placed = 0;
 }
 
 void preburst_windows_layer(int32_t on) {
     layer_open = on != 0;
     layer_placed = 0;
     if (on) {
-        layer_frames++;
-        sl_panel_layout_begin(preburst_panel_layout());
+        const uint64_t rf = preburst_frame_count();
+        if (rf == 0 || rf != last_layer_render_frame) {
+            last_layer_render_frame = rf;
+            layer_frames++;
+            for (int i = 0; i < 4; i++)
+                if (panels[i] != NULL)
+                    sl_panel_layout_begin(panels[i]);
+            sl_panel_layout_begin(preburst_panel_layout_for(0));
+        }
     }
 }
 
@@ -620,7 +642,8 @@ static int frame_rect(const sl_ninja_screen_vertex* v, uint32_t count, float pos
 // block's (sl_panel_layout_place_rect), as a press's flash the game places from a palette's place on the console's
 // frame lands on the palette. 0 for one that lands in none, or before any block.
 static int layer_place_of(uint32_t count, sl_panel_place* place) {
-    if (!layer_open || windows_open || panels == NULL || state.anchor != 0 || tied || by_first_draw ||
+    sl_panel_layout* const active_panels = panels[active_viewport];
+    if (!layer_open || windows_open || active_panels == NULL || state.anchor != 0 || tied || by_first_draw ||
         state.kind != SL_NINJA_SCREEN_AUTOMATIC)
         return 0;
     const uint64_t object = preburst_object_open();
@@ -628,8 +651,15 @@ static int layer_place_of(uint32_t count, sl_panel_place* place) {
         float position[2], size[2];
         layer_placed = 1;
         layer_object = object;
-        layer_found = frame_rect(vertices, count, position, size) &&
-                      sl_panel_layout_place_rect(panels, position[0], position[1], size[0], size[1], &layer_place);
+        layer_found = frame_rect(vertices, count, position, size);
+        if (layer_found) {
+            if (state.tile.width > 0 && state.tile.height > 0) {
+                position[0] -= (float)state.tile.x;
+                position[1] -= (float)state.tile.y;
+            }
+            layer_found =
+                sl_panel_layout_place_rect(active_panels, position[0], position[1], size[0], size[1], &layer_place);
+        }
     }
     if (layer_found)
         *place = layer_place;
@@ -638,19 +668,22 @@ static int layer_place_of(uint32_t count, sl_panel_place* place) {
 
 // --- The game's UI at a point of the scene --------------------------------------------------------------------------
 
-// The point the open object last projected in its render (preburst_draw_scene_point), and the object and frame it was
-// projected in; 0 for none, or one behind the eye.
+// The point the open object last projected in its render (preburst_draw_scene_point), and the object, tile and frame
+// it was projected in; 0 for none, or one behind the eye.
 static float scene_point[2];
 static uint64_t scene_point_object, scene_point_frame;
+static uint32_t scene_point_tile;
 static int scene_pointed;
 
 // The objects whose draws are in the scene, each with the rectangle on the frame its draws took in the frame before and
-// in this one (x0, y0, x1, y1), and the point they are scaled about this frame. An entry is free when its object drew
-// in neither frame; with none free, an object's draws are the game's 2D as before.
+// in this one (x0, y0, x1, y1), and the point they are scaled about this frame. Keyed by (object, tile) so the same
+// object rendered across multiple split-screen tiles keeps each tile's projected point independent. An entry is free
+// when its object drew in neither frame; with none free, an object's draws are the game's 2D as before.
 enum { scene_kept = 64 };
 typedef struct scene_object {
     uint64_t object; // its place (preburst_object_open)
     uint64_t frame;  // the frame of its last draw
+    uint32_t tile;   // active_tile_id
     float before[4], now[4];
     int boxed, boxing; // whether before and now hold a rectangle
     int set;           // whether about is this frame's
@@ -667,15 +700,16 @@ void preburst_draw_scene_point(const float point[2], int32_t in_front) {
     scene_point[0] = point[0];
     scene_point[1] = point[1];
     scene_point_object = object;
+    scene_point_tile = active_tile_id;
     scene_point_frame = preburst_frame_count();
 }
 
-// The entry of object, or with make a free one for it; NULL for none.
-static scene_object* scene_object_of(uint64_t object, uint64_t frame, int make) {
+// The entry of (object, tile), or with make a free one for it; NULL for none.
+static scene_object* scene_object_of(uint64_t object, uint32_t tile_id, uint64_t frame, int make) {
     scene_object* free_one = NULL;
     for (uint32_t i = 0; i < scene_kept; i++) {
         scene_object* o = &scene_objects[i];
-        if (o->object == object && o->frame + 1 >= frame)
+        if (o->object == object && o->tile == tile_id && o->frame + 1 >= frame)
             return o;
         if (free_one == NULL && (o->object == 0 || o->frame + 1 < frame))
             free_one = o;
@@ -684,7 +718,7 @@ static scene_object* scene_object_of(uint64_t object, uint64_t frame, int make) 
         return NULL;
     if (free_one->object == 0)
         scene_objects_used++;
-    *free_one = (scene_object){.object = object, .frame = frame};
+    *free_one = (scene_object){.object = object, .frame = frame, .tile = tile_id};
     return free_one;
 }
 
@@ -702,8 +736,9 @@ static int scene_place_of(uint32_t count, float about[2]) {
     if (object == 0)
         return 0;
     const uint64_t frame = preburst_frame_count();
-    const int pointed = scene_pointed && scene_point_object == object && scene_point_frame == frame;
-    scene_object* o = scene_object_of(object, frame, pointed);
+    const int pointed = scene_pointed && scene_point_object == object && scene_point_tile == active_tile_id &&
+                        scene_point_frame == frame;
+    scene_object* o = scene_object_of(object, active_tile_id, frame, pointed);
     if (o == NULL)
         return 0;
     if (o->frame != frame) {
@@ -732,6 +767,10 @@ static int scene_place_of(uint32_t count, float about[2]) {
     }
     float position[2], size[2];
     if (frame_rect(vertices, count, position, size)) {
+        // Keep the stored box in state.viewport coordinates (matching preburst_draw_project / scene_point) even when
+        // a split-screen tile uses a non-zero GX scissor box offset (2P top/bottom).
+        position[0] += (float)(state.scissor_offset_x & ~1);
+        position[1] += (float)(state.scissor_offset_y & ~1);
         const float box[4] = {position[0], position[1], position[0] + size[0], position[1] + size[1]};
         for (int i = 0; i < 2; i++) {
             o->now[i] = o->boxing && o->now[i] < box[i] ? o->now[i] : box[i];
@@ -754,9 +793,12 @@ void preburst_screen_end(void) {
         by_first_draw = 0;
         if (frame_rect(vertices, count, position, size)) {
             const float rect[4] = {position[0], position[1], size[0], size[1]};
-            tie_to(rect,
-                   (uint32_t)sl_anchor_of_rect(position[0], position[1], size[0], size[1], frame_width, frame_height),
-                   first_draw_scale, 0, 0);
+            const int tiled = state.tile.width > 0 && state.tile.height > 0;
+            const float ax = tiled ? position[0] - (float)state.tile.x : position[0];
+            const float ay = tiled ? position[1] - (float)state.tile.y : position[1];
+            const uint32_t fw = tiled ? state.tile.width : frame_width;
+            const uint32_t fh = tiled ? state.tile.height : frame_height;
+            tie_to(rect, (uint32_t)sl_anchor_of_rect(ax, ay, size[0], size[1], fw, fh), first_draw_scale, 0, 0);
         }
     }
     float about[2];
@@ -847,6 +889,9 @@ void preburst_screen_flush(void) {
 }
 
 void preburst_screen_frame_end(void) {
+    state.tile = (sl_rect){0, 0, 0, 0};
+    active_tile_id = 0;
+    active_viewport = 0;
     sl_ninja_screen_end_frame(screen);
     preburst_texture_frame_end();
 }

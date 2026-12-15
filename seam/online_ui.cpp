@@ -25,6 +25,7 @@ enum OpenKind : int32_t {
     OPEN_FULL_SETTINGS = 1,
     OPEN_ONLINE_CONNECT = 2,
     OPEN_ONLINE_MANAGE = 3,
+    OPEN_PLAYERS = 4,
 };
 
 // Focused sub-views so the Online modal stays minimal, scannable, and effortless on mouse, keyboard, and controller.
@@ -1090,6 +1091,12 @@ extern "C" void preburst_ui_open_settings(void) {
     g_open_request.store(OPEN_FULL_SETTINGS, std::memory_order_release);
 }
 
+extern "C" void preburst_ui_open_players(void) {
+    if (!preburst_ui_available())
+        return;
+    g_open_request.store(OPEN_PLAYERS, std::memory_order_release);
+}
+
 extern "C" void preburst_ui_open_online_manage(void) {
     if (!preburst_ui_available())
         return;
@@ -1116,6 +1123,24 @@ extern "C" void preburst_ui_poll_main(float delta_seconds) {
         g_ui.view = VIEW_LIST;
         set_status("");
         (void)sl_ui_show();
+    } else if (req == OPEN_PLAYERS) {
+        g_ui.connect_mode = false;
+        g_ui.view = VIEW_LIST;
+        set_status("");
+        const sl_ui_page players = sl_ui_find_page("Players");
+        if (players.id != 0) {
+            sl_ui_open_desc open = {SL_SIZE(sl_ui_open_desc)};
+            open.page = players;
+            open.flags = SL_UI_OPEN_COMPACT;
+            open.pages = &players;
+            open.page_count = 1;
+            if (sl_ui_open(&open) != SL_OK) {
+                (void)sl_ui_select_page(players);
+                (void)sl_ui_show();
+            }
+        } else {
+            (void)sl_ui_show();
+        }
     } else if (req == OPEN_ONLINE_CONNECT || req == OPEN_ONLINE_MANAGE) {
         sync_selection();
         g_ui.view = VIEW_LIST;
@@ -1150,6 +1175,7 @@ extern "C" void preburst_online_ui_register(void) {}
 extern "C" int32_t preburst_ui_available(void) { return 0; }
 extern "C" int32_t preburst_ui_is_open(void) { return 0; }
 extern "C" void preburst_ui_open_settings(void) {}
+extern "C" void preburst_ui_open_players(void) {}
 extern "C" void preburst_ui_open_online_manage(void) {}
 extern "C" void preburst_ui_open_online_connect(void) {}
 extern "C" int32_t preburst_ui_online_connect_result(void) { return -1; }
