@@ -55,8 +55,8 @@ Animal Crossing's port does:
 2. the renderer (the GPU in a window, the null sink headless), the package mounted as `game:`, input, the memory
    cards' save store and the clock, which is deterministic headless, recorded or in a replay;
 3. audio, with MusyX's frame of 160 samples at 32,029 Hz, and the window, its settings and the overlay;
-4. the Dolphin SDK kit on the console's main memory and the disc on `game:`, the MusyX kit on the SDK's ARAM, and in a
-   window the network kit, `kits/avetcp`;
+4. the Dolphin SDK kit on the console's main memory and the disc on `game:`, the NewSyX kit (`kits/gc/newsyx`) on the SDK's ARAM, and in a
+   window the network kit, `kits/gc/avetcp`;
 5. the game thread, which runs the game's `main` at fixed ticks (`seam/boot.cpp`). The main thread presents the
    frames the game submits until the window closes.
 
@@ -155,7 +155,7 @@ meter.
 ### The textures
 
 `seam/texture.c`. The overrides of the game's texture and palette binds hand their texels, format and palette to the
-seam, which makes core's texture through sonarlib's `formats/gx` and keeps it by its texels' hash. The functions that
+seam, which makes core's texture through sonarlib's `formats/gc/gx` and keeps it by its texels' hash. The functions that
 write or free texels the game has drawn with tell it, so a texture is made again only when its texels change. A
 texture loaded into a slot is made then, under the load, so no draw decodes it. `--check-texels` hashes every bind
 again and counts the stale ones.
@@ -254,7 +254,7 @@ order changed.
 `include/dolphin/gx/GXVert.h`, `seam-policy.toml`. The port links nothing of GX: each GX call the game makes is in an
 override that hands its values to a seam on the kits, and the SDK arithmetic those values come from (render modes,
 buffer sizes, fog, light attenuation, projection) is sonarlib's, tested against the SDK's own. The seams keep the game's
-values in the console's terms, `formats/gx`'s, and nothing stands in for GX under its names. The shadow of GX's vertex
+values in the console's terms, `formats/gc/gx`'s, and nothing stands in for GX under its names. The shadow of GX's vertex
 header leaves out the write-gather FIFO and declares the vertex writes without defining them, so a unit that writes a
 vertex fails to build or link. `preburst_no_gx` fails when an object or library the program links defines or uses a GX
 name, and `preburst_seam_audit` when a file that names GX is missing from the seam policy or calls it.
@@ -311,15 +311,14 @@ line up on both sides.
 
 ### Sound and movies
 
-`seam/musyx.c`. The game's push of a sound group hands `kits/musyx` its project, pool and sample directory, converted
-to the host's order; its pop frees them. CRI's ADX middleware compiles as the game's own code. `TMovie` makes no player
-until step 19 reads the game's SFD movies, so the movie phase ends before its first frame, the game's own path for a
-player that failed.
+`seam/musyx.c`. Sound groups run through `kits/gc/newsyx` directly on the console's big-endian project, pool and sample
+directory buffers. CRI's ADX middleware compiles as the game's own code, and `seam/movie.cpp` plays the disc's Sofdec
+movies through `formats/sfd`.
 
 ### Online play
 
 `seam/online.cpp`, `seam/online_lobby.cpp`, `seam/online_scenes.cpp` and five `change` overrides. The title's ONLINE
-GAME connects to a server the player chooses in place of Sega's, through the game's own scenes. `kits/avetcp` is the
+GAME connects to a server the player chooses in place of Sega's, through the game's own scenes. `kits/gc/avetcp` is the
 broadband adapter, so there is no modem, PPP or `switcher.dol`. The rest, ships, blocks, lobbies, games and downloads,
 is the server's.
 
@@ -406,15 +405,15 @@ changes. A conflict is left in `.sl_port/update/` to resolve.
 
 ### What the overrides are
 
-There are 396 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
+There are 443 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
 
 | Kind | Overrides | What they are |
 |---|---|---|
-| `seam` | 233 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, and the start of the disc's other programs |
-| `portability` | 133 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
-| `enhancement` | 19 | The draw distance's hooks |
-| `interpolation` | 4 | The object walks and `TObject`'s destructor, which own the draws' ids |
-| `change` | 7 | `TMovie`'s constructor until step 19, the skippable logos, and online play's five: the network's settings, the server, the server list's two and the license's save (Online play) |
+| `seam` | 246 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, movies, and the start of the disc's other programs |
+| `portability` | 155 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
+| `enhancement` | 25 | The draw distance's hooks and scene lighting/effect hooks |
+| `interpolation` | 10 | The object walks, sub-part owners, and `TObject`'s destructor, which own the draws' ids |
+| `change` | 7 | The skippable logos, movie seam entry, and online play's five: the network's settings, the server, the server list's two and the license's save (Online play) |
 
 The seams stay: they are the port. The portability overrides each name the decompilation's change that retires them,
 and are reported to pso-decomp, never fixed here. By cause they are:
@@ -506,7 +505,7 @@ preference:
    stand-ins, and `preburst_headers` proves no unit reaches one. CodeWarrior's extensions, intrinsics and runtime
    helpers come from `sonar::legacy`. The game's math is MSL's own, built as `preburst_msl` under names of its own, so
    the host's math library computes none of it; so is `rand()`, so the game draws MSL's sequence. The network is
-   `kits/avetcp` on the host's sockets: the AVE-TCP stack's units are left out, and the game's own network code calls
+   `kits/gc/avetcp` on the host's sockets: the AVE-TCP stack's units are left out, and the game's own network code calls
    the kit by AVE-TCP's names. No adapter is emulated and no packet is built.
 2. **The rewrite passes.** pso-decomp's `uaddr` and `saddr` are 32-bit on the console and pointer-wide here. On a
    64-bit host the `host64` pass types every integer that holds an address as one of them and spells each cast through

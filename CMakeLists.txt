@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG db313b1f8a484b52b4a0167e6d20f52653178e2a
+    GIT_TAG 6f7f65b256acd7eff4ba13daa6a03165bbbb31d0
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -64,7 +64,7 @@ file(REAL_PATH "${sonarlib_SOURCE_DIR}" PREBURST_SONARLIB_DIR)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${PREBURST_SONARLIB_DIR}")
 
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
-# The host64 rewrite pass (sonarlib's tools/port/slport/host64.py): as the build runs, it widens the decompilation's
+# The host64 rewrite pass (sonarlib's slport host64 pass): as the build runs, it widens the decompilation's
 # integers that hold addresses, and their casts, to the host's pointers. On by default on a 64-bit host; a 32-bit
 # target leaves it off (./preburst build --no-host64 or -DPREBURST_HOST64=OFF).
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
@@ -74,12 +74,12 @@ else()
 endif()
 option(PREBURST_HOST64 "Widen the decompilation's 32-bit address slots to the host's pointers as the build runs"
        ${preburst_host64_default})
-# The layout rewrite pass (sonarlib's tools/port/slport/layout.py): it names the field where the decompilation reads a
+# The layout rewrite pass (sonarlib's slport layout pass): it names the field where the decompilation reads a
 # structure at a raw offset of the console's layout, and the record where it allocates a size in the console's bytes,
 # so the host's compiler lays both out. Any host lays out classes apart from the console, so it is on by default
 # everywhere (./preburst build --no-layout or -DPREBURST_LAYOUT=OFF leaves it off).
 option(PREBURST_LAYOUT "Name the fields and records the decompilation reads at the console's raw offsets and sizes" ON)
-# The convert rewrite pass (sonarlib's tools/port/slport/convert.py): it converts each float the decompilation turns
+# The convert rewrite pass (sonarlib's slport convert pass): it converts each float the decompilation turns
 # into an unsigned 32-bit integer through CodeWarrior's runtime conversion, __cvt_fp2unsigned, and each it turns into a
 # signed or narrow integer through sl_fp_fctiwz_i32, the integer of the console's fctiwz, as the console's code did,
 # where the host's own conversion of a value out of the type's range is undefined. Each function's counts are proven
@@ -131,13 +131,13 @@ target_include_directories(preburst_model_store PUBLIC "${CMAKE_CURRENT_SOURCE_D
 target_compile_features(preburst_model_store PUBLIC cxx_std_20)
 target_link_libraries(preburst_model_store PUBLIC sonar::kit_ninja sonar::core)
 # The seams the game's overrides call (seam/preburst_seam.h): the game's frame on the render module, its video and
-# system set-up (the SDK's render modes, overscan and texture sizes by the dolphin_sdk kit and formats/gx, the copy
+# system set-up (the SDK's render modes, overscan and texture sizes by the dolphin_sdk kit and formats/gc/gx, the copy
 # clear and GXInit's reset of what the seams hold), its scene's views in it, its screen's draws on the Ninja kit and the
-# textures they read through formats/gx's texture cache, the game's lights and channels' colors as the SDK computes
+# textures they read through formats/gc/gx's texture cache, the game's lights and channels' colors as the SDK computes
 # them, and the lights and the fog its draws on the kits take, as core's (seam/lights.c), the heap each block of the
 # game's operator new and delete belongs to, and the forms of them C++ adds, each through the game's; the boot, which
 # runs the game's main, records the phases it enters and boots again for another program, MusyX's sound groups,
-# converted through kits/musyx before MusyX's push, the floors' set rows, stepped from the console's stride to the
+# converted through kits/gc/newsyx before MusyX's push, the floors' set rows, stepped from the console's stride to the
 # host's, the integrity record the game's integrity check reads instead of the converted files, and the compiled models
 # bound to the addresses the game's relocators load them at, read from the store's entries, and the game's chunk-model
 # draws on the Ninja kit, of the models bound, and its 3D strips, its particles, trails, lines and fans. They call the
@@ -158,7 +158,7 @@ sonar_decomp_add_units(preburst_game PREFIX PREBURST ROOT "${PREBURST_DECOMP_ROO
 # seam/ for preburst_seam.h, which the overrides of the seams' calls include.
 preburst_port_includes(preburst_game "${CMAKE_CURRENT_SOURCE_DIR}/seam")
 # The Dolphin SDK's functions under their own names, from sonarlib's glue, MusyX's full runtime under MusyX's, from
-# sonarlib's kits/newsyx, and AVE-TCP's API under its own, from kits/avetcp (sonarlib's docs/kits-and-formats.md,
+# sonarlib's kits/gc/newsyx, and AVE-TCP's API under its own, from kits/gc/avetcp (sonarlib's Kits and formats guide,
 # "NewSyX" and "AVE-TCP").
 target_link_libraries(preburst_game PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_newsyx sonar::kit_avetcp)
 # The game's main, which returns nothing and which C++ on the host would take for the program's, under a name of its
@@ -706,7 +706,7 @@ add_test(NAME preburst_headers COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PO
          "${CMAKE_CURRENT_SOURCE_DIR}" headers
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
 # With the host64 pass, no unit, as it compiles from the build's tree, still converts an address through a 32-bit
-# integer (sonarlib's docs/porting.md, The host64 pass). Without it, the test is there but disabled.
+# integer (sonarlib's Porting guide, The host64 pass). Without it, the test is there but disabled.
 add_test(NAME preburst_host64 COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port "${CMAKE_CURRENT_SOURCE_DIR}"
          rewrite
          --out "${CMAKE_CURRENT_BINARY_DIR}/sl_port" --pass host64 --check
@@ -715,7 +715,7 @@ if(NOT PREBURST_HOST64)
     set_tests_properties(preburst_host64 PROPERTIES DISABLED TRUE)
 endif()
 # With the layout pass, no cast of a variable's address to a larger type reads past the variable, but those port.toml's
-# [rewrite.layout] in_bounds names (sonarlib's docs/porting.md, The layout pass). With the convert pass, each function's
+# [rewrite.layout] in_bounds names (sonarlib's Porting guide, The layout pass). With the convert pass, each function's
 # conversions found are the console's calls, but those [rewrite.convert] reviewed names (The convert pass). It reads the
 # build's rewrite cache, so after a build it parses nothing. Without either pass, the test is there but disabled.
 set(preburst_rewrite_passes "")
@@ -731,12 +731,12 @@ if(NOT PREBURST_LAYOUT AND NOT PREBURST_CONVERT)
 endif()
 # The game's declarations agree from unit to unit, but those tests/declarations.toml lists, each with its reason: GCC's
 # LTO joins the game's, MSL's and the seams' bytecode and warns of each name declared with two types and each class
-# defined two ways (sonarlib's docs/porting.md, Declarations that disagree). By Clang, the test is skipped.
+# defined two ways (sonarlib's Porting guide, Declarations that disagree). By Clang, the test is skipped.
 sonar_port_declarations(NAME preburst_declarations TARGETS preburst_game preburst_msl preburst_seam preburst_boot
                         preburst_players
                         REVIEWED "${CMAKE_CURRENT_SOURCE_DIR}/tests/declarations.toml")
 # No byte-order pun in the game's units, the overrides and the port's seam, adapter and importer units but those
-# tests/puns.toml lists, each with its reason, and no entry no finding matches (sonarlib's docs/porting.md, Byte-order
+# tests/puns.toml lists, each with its reason, and no entry no finding matches (sonarlib's Porting guide, Byte-order
 # puns): a defect is fixed by a portability override, never listed. It parses one unit at a time into the build's
 # cache, so a build's first run takes minutes and the next parses only the units that changed.
 sonar_port_puns(NAME preburst_puns SAFE "${CMAKE_CURRENT_SOURCE_DIR}/tests/puns.toml" JOBS 1)
@@ -775,7 +775,7 @@ add_test(NAME preburst_seam_audit
 # the console's bytes, on cards the test makes in memory (tests/game_card.cpp); CRI's ADX middleware reads ADX streams
 # and ACX tables, big-endian, as the console did (tests/game_adx.cpp); and the game's PRS decoder, through the window
 # the port gives each thread, reads what formats/prs reads and writes (tests/game_prs.cpp). Each checks streams written
-# by the test, and with the player's disc in decomp/orig/GPOE8P, the disc's own files, read through formats/disc
+# by the test, and with the player's disc in decomp/orig/GPOE8P, the disc's own files, read through formats/gc/disc
 # (tests/disc_image.cpp): three for ADX (preburst_adx_disc) and all 53 PRS files (preburst_prs_disc), each skipped
 # without it. With the disc too, the game's two Ninja relocators, with the port's overrides, read each BML the importer
 # converts as the console's bytes read (tests/game_ninja.cpp, preburst_ninja_bml_disc), and relocate_data_block_pointers
@@ -973,14 +973,14 @@ add_test(NAME preburst_sdk_calls COMMAND preburst_sdk_calls)
 add_test(NAME preburst_sdk_census COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
          "${CMAKE_CURRENT_SOURCE_DIR}" sdk --nm "${PREBURST_NM}"
          "$<TARGET_FILE:sonar_kit_dolphin_sdk>")
-# MusyX ABI structs on sonarlib's kits/newsyx (sonarlib's docs/kits-and-formats.md, "NewSyX"). The decompilation's
+# MusyX ABI structs on sonarlib's kits/gc/newsyx (sonarlib's Kits and formats guide, "NewSyX"). The decompilation's
 # public MusyX headers checked against the kit's layout_check.h, so a layout that differs fails it.
 add_library(preburst_musyx_layout OBJECT EXCLUDE_FROM_ALL tests/musyx_layout.cpp)
 preburst_port_includes(preburst_musyx_layout)
 target_link_libraries(preburst_musyx_layout PRIVATE sonar::legacy sonar::kit_newsyx)
 add_test(NAME preburst_musyx_layout COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target
          preburst_musyx_layout)
-# The network on sonarlib's kits/avetcp (sonarlib's docs/kits-and-formats.md, "AVE-TCP"). The decompilation's network
+# The network on sonarlib's kits/gc/avetcp (sonarlib's Kits and formats guide, "AVE-TCP"). The decompilation's network
 # headers in one unit, compiled as the game's sockets are, as C++, with the kit's layout_check.h, so a layout that
 # differs fails it.
 add_library(preburst_avetcp_layout OBJECT EXCLUDE_FROM_ALL tests/avetcp_layout.cpp)
@@ -1060,7 +1060,7 @@ if(NOT preburst_newserv STREQUAL "")
                      --work "${CMAKE_CURRENT_BINARY_DIR}/tmp/preburst_online")
     set_tests_properties(preburst_online PROPERTIES SKIP_REGULAR_EXPRESSION "preburst_online: skipped, " TIMEOUT 3300)
 endif()
-# MusyX calls directly on sonarlib's kits/newsyx: PSO's start, PCM16/ADPCM streams, and long-delay Aux A round-trip.
+# MusyX calls directly on sonarlib's kits/gc/newsyx: PSO's start, PCM16/ADPCM streams, and long-delay Aux A round-trip.
 add_executable(preburst_musyx tests/musyx_calls.cpp)
 preburst_port_includes(preburst_musyx)
 target_link_libraries(preburst_musyx PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_newsyx)
