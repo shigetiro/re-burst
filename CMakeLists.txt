@@ -56,7 +56,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG ef07d00cb9a3770f6cfa49742f883f5e96672b31
+    GIT_TAG d9f15e523e3b340fa5cc3067d08df9dc219b8d1c
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -176,8 +176,8 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 # (seam/online_scenes.cpp). They read the game's data, so they link only with the game.
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
-            seam/online_scenes.cpp seam/online_ui.cpp seam/card_ui.cpp seam/keyboard.cpp seam/chat_bar.cpp
-            seam/movie.cpp)
+            seam/online_scenes.cpp seam/online_ui.cpp seam/coop_seat.cpp seam/card_ui.cpp seam/keyboard.cpp
+            seam/chat_bar.cpp seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
@@ -449,6 +449,29 @@ foreach(coop IN ITEMS "2;7000;7150;8510" "3;9150;9300;10660" "4;11300;11450;1281
     set_tests_properties(preburst_coop_${players}p PROPERTIES
                          SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p: skipped, " TIMEOUT 1800)
 endforeach()
+# Desktop default seating (`seats shared`) Multi Mode: Keyboard + Gamepad auto-split, immediate back-out restore +
+# reverse activity retention, and full 2P Pioneer 2 -> Forest 1 -> menus -> Save & Quit (tests/coop_shared_2p_test.cmake).
+add_test(NAME preburst_coop_shared_2p
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_shared_2p
+                 "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_shared_2p_input.txt"
+                 "-DRESTORE_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_shared_restore_input.txt"
+                 -DPIONEER2_TICKS=7000 -DGAMEPLAY_TICKS=7150 -DTICKS=8510
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_shared_2p_test.cmake")
+set_tests_properties(preburst_coop_shared_2p PROPERTIES
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_shared_2p: skipped, " TIMEOUT 1800)
+# Single-device (`seats shared`, 1 Keyboard only) Multi Mode: P1 never freezes (scrolls, creates character, cancels
+# with Escape, backs out with Backspace -> Single Mode Pioneer 2) and live Gamepad hot-plug unlocks P2 into 2P Pioneer 2
+# (tests/coop_single_device_test.cmake).
+add_test(NAME preburst_coop_single_device
+         COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_single_device
+                 "-DPREBURST_PORT=$<TARGET_FILE:preburst_port>" "-DPACKAGE=${PREBURST_PACKAGE}"
+                 "-DSINGLE_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_single_device_input.txt"
+                 "-DHOTPLUG_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_single_hotplug_input.txt"
+                 -DSINGLE_TICKS=5000 -DHOTPLUG_TICKS=7000
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_single_device_test.cmake")
+set_tests_properties(preburst_coop_single_device PROPERTIES
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_single_device: skipped, " TIMEOUT 1800)
 find_file(PREBURST_LAVAPIPE_ICD NAMES lvp_icd.x86_64.json lvp_icd.json PATHS /usr/share/vulkan/icd.d NO_DEFAULT_PATH)
 if(NOT PREBURST_LAVAPIPE_ICD)
     set(PREBURST_LAVAPIPE_ICD "")

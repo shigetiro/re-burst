@@ -1309,6 +1309,14 @@ int32_t preburst_ui_online_connect_result(void);
 // Services pending open requests, publishes overlay visibility, and updates the native high-res chat HUD.
 void preburst_ui_poll_main(float delta_seconds);
 
+// --- Local co-op Multi Mode seating & overlay coordination (seam/coop_seat.cpp) -----------------------------------
+void preburst_coop_set_windowed(int32_t windowed);
+void preburst_coop_poll_main(void);
+void preburst_coop_char_select_enter(void);
+void preburst_coop_char_select_poll(int32_t ready_count);
+void preburst_coop_char_select_leave(int32_t restore_shared);
+int32_t preburst_coop_ui_suppressed(void);
+
 // --- Real Keyboard -> GameCube ASCII Keyboard SI Seam (seam/keyboard.cpp) -----------------------------------------
 // Attaches the virtual GC ASCII keyboard on SI channel 3 and installs the window input hook. Main thread, windowed.
 void preburst_keyboard_init(void);

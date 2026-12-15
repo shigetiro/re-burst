@@ -1615,6 +1615,7 @@ static int present(sl_window shown) {
         alpha = sl_window_alpha(shown, now);
         // SL_ERROR_NOT_FOUND until the game submits its first frame.
         (void)sl_render_present(alpha);
+        preburst_coop_poll_main();
 #if defined(SONAR_WITH_UI)
         overlay.delta_seconds = last != 0 && now > last ? (float)((double)(now - last) * 1e-9) : 0.0f;
         overlay.window = shown; // the window's size and pixel density
@@ -2204,6 +2205,7 @@ int main(int argc, char** argv) {
         game = sl_os_thread_create(&desc);
         if (game.id == 0)
             return failed("sl_os_thread_create", SL_ERROR_OUT_OF_MEMORY);
+        preburst_coop_set_windowed(!headless ? 1 : 0);
         result = sl_os_thread_start(game);
         if (result != SL_OK)
             return failed("sl_os_thread_start", result);

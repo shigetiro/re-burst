@@ -6,6 +6,7 @@
 // indexed by the state, so the two need nothing else. No pso-decomp change retires it: it is the port's change of
 // behavior, its online play on any server.
 #include "online_scenes.h"
+#include "preburst_seam.h"
 
 void TAdMultiChgGameModeGC::create_mode_scene() {
     TObject *p;
@@ -38,6 +39,7 @@ void TAdMultiChgGameModeGC::create_mode_scene() {
         game_mode_scene_instance = new TAdSinglePlyChrSelectGC(tl_01);
         break;
     case GAME_MODE_SCENE_MULTI_PLY_CHR_SELECT:
+        preburst_coop_char_select_enter();
         game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, TAdMultiPlyChrSelectGC::MODE_SELECT);
         break;
     case GAME_MODE_SCENE_TIME_SET:
@@ -90,6 +92,7 @@ void TAdMultiChgGameModeGC::create_mode_scene() {
         game_mode_scene_instance = new TAdTrialAgreementGC(tl_01);
         break;
     case GAME_MODE_SCENE_MULTI_PLY_CHR_CHANGE:
+        preburst_coop_char_select_enter();
         game_mode_scene_instance = TAdMultiPlyChrSelectGC::get_or_create(tl_01, TAdMultiPlyChrSelectGC::MODE_CHANGE);
         break;
     case GAME_MODE_SCENE_ENTER_PPP_PASS:

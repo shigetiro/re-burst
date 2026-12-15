@@ -1,0 +1,29 @@
+# Shared-port Multi Mode back-out restore + reverse activity retention under `seats shared`:
+# 1. Keyboard navigates to Multi Mode -> auto-splits Keyboard (P1) and Controller (P2).
+# 2. Keyboard immediately presses Escape (= B) -> backs out to Game Mode Select and restores shared Port 0.
+# 3. Controller navigates back into Multi Mode -> auto-splits keeping Controller (P1) and Keyboard (P2).
+seats shared
+0 0 add keyboard
+0 1 add gamepad
+1200 0 press up
+1210 0 release up
+1240 0 press space
+1250 0 release space
+1320 0 press space
+1330 0 release space
+1600 0 press return
+1608 0 release return
+1700 0 press down
+1708 0 release down
+1760 0 press space
+1768 0 release space
+2260 0 press down
+2268 0 release down
+2320 0 press space
+2328 0 release space
+2600 0 press escape
+2608 0 release escape
+2900 1 press dpad-down
+2908 1 release dpad-down
+2980 1 press south
+2988 1 release south

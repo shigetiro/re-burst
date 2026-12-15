@@ -373,6 +373,19 @@
       "unit": "psov3/pso/ui/frontend/TAdBackTxtGC"
     },
     {
+      "address": ".text:0x802C6AC8",
+      "begin": 4991,
+      "blob": "0542956200c08e187ef8cc922f64dc1de42bafb0",
+      "end": 7492,
+      "file": "override/TAdChrSelPlyPlateGC_run_task.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdChrSelPlyPlateGC.cpp",
+      "symbol": "run_task__19TAdChrSelPlyPlateGCFv",
+      "text_sha256": "70d45faee2314e63c23beda89bd63ce0944275766bd4672b3477fb7ffa5fdb33",
+      "unit": "psov3/pso/ui/frontend/TAdChrSelPlyPlateGC"
+    },
+    {
       "address": ".text:0x80019BD8",
       "begin": 6478,
       "blob": "97d588b798ec31362397761d0271cc60269378ce",
@@ -436,6 +449,58 @@
       "symbol": "open_enter_serial_access_scene__21TAdMultiChgGameModeGCFv",
       "text_sha256": "6ac5614cc32a63c20a3c00898889dff02cccaf3472a3343e9cb6eac68a533d75",
       "unit": "psov3/pso/ui/frontend/TAdMultiChgGameModeGC_Scenes"
+    },
+    {
+      "address": ".text:0x802DF114",
+      "begin": 11834,
+      "blob": "79872221953e09fc781463144f19ddaf6d6193a9",
+      "end": 19066,
+      "file": "override/TAdMultiPlyChrSelectGC_run_task.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiPlyChrSelectGC.cpp",
+      "symbol": "run_task__22TAdMultiPlyChrSelectGCFv",
+      "text_sha256": "4fd0ce46a332ace5d728d135871e64913193d9581abc9f22266019eefb242718",
+      "unit": "psov3/pso/ui/frontend/TAdMultiPlyChrSelectGC"
+    },
+    {
+      "address": ".text:0x802DCD14",
+      "begin": 58940,
+      "blob": "79872221953e09fc781463144f19ddaf6d6193a9",
+      "end": 59482,
+      "file": "override/TAdMultiPlyChrSelectGC_update_back.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiPlyChrSelectGC.cpp",
+      "symbol": "update_back__22TAdMultiPlyChrSelectGCFv",
+      "text_sha256": "850928fb5226a6027e46ba9892819c964d9d38c6aecb3434cec1e3b91af48ab5",
+      "unit": "psov3/pso/ui/frontend/TAdMultiPlyChrSelectGC"
+    },
+    {
+      "address": ".text:0x802DCCA4",
+      "begin": 59484,
+      "blob": "79872221953e09fc781463144f19ddaf6d6193a9",
+      "end": 59983,
+      "file": "override/TAdMultiPlyChrSelectGC_update_exit.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiPlyChrSelectGC.cpp",
+      "symbol": "update_exit__22TAdMultiPlyChrSelectGCFv",
+      "text_sha256": "0d2af5b269eeb58fc5813624f281dc604e3d5de79a224ff9ceac245fc536c6c1",
+      "unit": "psov3/pso/ui/frontend/TAdMultiPlyChrSelectGC"
+    },
+    {
+      "address": ".text:0x802DE7D0",
+      "begin": 24152,
+      "blob": "79872221953e09fc781463144f19ddaf6d6193a9",
+      "end": 29711,
+      "file": "override/TAdMultiPlyChrSelectGC_update_select_slot.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdMultiPlyChrSelectGC.cpp",
+      "symbol": "update_select_slot__22TAdMultiPlyChrSelectGCFv",
+      "text_sha256": "a3365a31fb0e2446d90715bcb90666d6e67a09bd2fd9d9f1e61ef5302d1b2730",
+      "unit": "psov3/pso/ui/frontend/TAdMultiPlyChrSelectGC"
     },
     {
       "address": ".text:0x802C5040",
