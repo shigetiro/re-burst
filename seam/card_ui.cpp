@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Connects sonarlib's memory card manager UI (sl_memcard_ui_register) and PSO's single-character browser/importer
-// (sl_ui_set_character_provider) to the overlay's Saves page, supporting both cards in the save store and external
-// GameCube .raw / .gcp memory card images.
+// section (sl_ui_add_page_section on "Saves"), supporting both cards in the save store and external GameCube
+// .raw / .gcp memory card images.
 #include "preburst_seam_internal.h"
 
 #include <sonar/endian.h>
@@ -345,6 +345,7 @@ extern "C" void preburst_card_codec_unregister(void) {
 #include <sonar/ui.h>
 
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
 
@@ -369,6 +370,10 @@ constexpr const char* section_id_names[10] = {
 };
 
 sl_save_store g_store{0};
+sl_ui_section g_char_section{0};
+char g_char_source[SL_FS_PATH_SIZE] = {};
+preburst_character_entry g_characters[pso_playable_slots]{};
+uint32_t g_character_count = 0;
 
 bool read_all_bytes(const char* path, std::vector<uint8_t>& out) {
     out.clear();
@@ -582,7 +587,7 @@ void format_char_name(const uint8_t* raw, char* out, size_t cap) {
         std::snprintf(out, cap, "Hunter");
 }
 
-uint32_t cb_list_characters(void*, const char* source, sl_ui_character_entry* out, uint32_t capacity) {
+uint32_t list_characters(const char* source, preburst_character_entry* out, uint32_t capacity) {
     LoadedPsoCard card;
     if (!load_source(source, card))
         return 0;
@@ -592,7 +597,7 @@ uint32_t cb_list_characters(void*, const char* source, sl_ui_character_entry* ou
         if (load_u32(base + pso_slot_creation_seconds_offset, card.big_endian) == 0)
             continue;
         if (out && total < capacity) {
-            sl_ui_character_entry entry{};
+            preburst_character_entry entry{};
             entry.slot = slot;
             format_char_name(base + pso_slot_name_offset, entry.name, sizeof entry.name);
             const uint32_t level = load_u32(base + pso_slot_level_offset, card.big_endian) + 1;
@@ -608,8 +613,7 @@ uint32_t cb_list_characters(void*, const char* source, sl_ui_character_entry* ou
     return total;
 }
 
-sl_result cb_import_character(void*, const char* src_source, uint32_t src_slot, const char* dst_card,
-                              uint32_t dst_slot) {
+sl_result import_character(const char* src_source, uint32_t src_slot, const char* dst_card, uint32_t dst_slot) {
     if (!g_store.id || !src_source || !src_source[0] || !dst_card || !dst_card[0] || src_slot >= pso_playable_slots ||
         dst_slot >= pso_playable_slots)
         return SL_ERROR_INVALID_ARGUMENT;
@@ -662,16 +666,122 @@ sl_result cb_import_character(void*, const char* src_source, uint32_t src_slot, 
     return mr == SL_MEMCARD_READY ? SL_OK : SL_ERROR_IO;
 }
 
+void default_char_source() {
+    if (g_char_source[0])
+        return;
+    char card[64] = {};
+    if (sl_memcard_get_card(0, card, sizeof card) == SL_MEMCARD_READY && card[0]) {
+        std::snprintf(g_char_source, sizeof g_char_source, "%s", card);
+        return;
+    }
+    if (!g_store.id)
+        return;
+    (void)sl_memcard_store_cards(
+        g_store,
+        [](void* user, const char* name) -> int {
+            auto* dst = static_cast<char*>(user);
+            std::snprintf(dst, SL_FS_PATH_SIZE, "%s", name);
+            return 1;
+        },
+        g_char_source);
+}
+
+void refresh_characters() {
+    g_character_count = 0;
+    if (!g_char_source[0])
+        return;
+    g_character_count = list_characters(g_char_source, g_characters, pso_playable_slots);
+}
+
+void write_character_section(void*, sl_ui_writer* w, int opened) {
+    if (opened) {
+        default_char_source();
+        refresh_characters();
+    }
+    sl_ui_write_open(w, "div", "ch-section", "section");
+    sl_ui_write_leaf(w, "h2", nullptr, nullptr);
+    sl_ui_write_text(w, "Import single character");
+    sl_ui_write_open(w, "div", "ch-src-box", "rows");
+    sl_ui_write_field(w, "ch-source", "Card or file", g_char_source);
+    sl_ui_write_close(w);
+    sl_ui_write_open(w, "div", "ch-src-btns", "btns");
+    sl_ui_write_stop(w, "div", "ch-scan-btn", "btn primary", "");
+    sl_ui_write_text(w, "Load Characters");
+    sl_ui_write_close(w);
+    if (g_character_count > 0) {
+        sl_ui_write_open(w, "div", "ch-list-box", "box");
+        sl_ui_write_open(w, "table", "ch-table", "t");
+        sl_ui_write_leaf(w, "tr", "ch-head", nullptr);
+        sl_ui_write_markup(w, "<th>Slot</th><th>Character</th><th>Details</th><th>Import to Slot A</th>");
+        char id[32], val[16], label[16], cell[48];
+        for (uint32_t i = 0; i < g_character_count; ++i) {
+            const preburst_character_entry& ch = g_characters[i];
+            std::snprintf(id, sizeof id, "ch-r%u", i);
+            sl_ui_write_leaf(w, "tr", id, nullptr);
+            std::snprintf(cell, sizeof cell, "<td class=\"n\">%u</td><td><b>", ch.slot + 1);
+            sl_ui_write_markup(w, cell);
+            sl_ui_write_text(w, ch.name);
+            sl_ui_write_markup(w, "</b></td><td class=\"dim\">");
+            sl_ui_write_text(w, ch.summary);
+            sl_ui_write_markup(w, "</td><td><span class=\"btns\">");
+            for (uint32_t dst = 0; dst < pso_playable_slots; ++dst) {
+                std::snprintf(id, sizeof id, "ch-imp-%u-%u", ch.slot, dst);
+                std::snprintf(val, sizeof val, "%u:%u", ch.slot, dst);
+                std::snprintf(label, sizeof label, "Slot %u", dst + 1);
+                sl_ui_write_inline_button(w, id, label, val, nullptr);
+            }
+            sl_ui_write_markup(w, "</span></td>");
+        }
+        sl_ui_write_close(w);
+        sl_ui_write_close(w);
+    }
+    sl_ui_write_close(w);
+}
+
+void on_character_field(void*, const char* id, const char* text) {
+    if (std::strcmp(id, "ch-source") == 0)
+        std::snprintf(g_char_source, sizeof g_char_source, "%s", text ? text : "");
+}
+
+void on_character_act(void*, const char* id, const char* value) {
+    if (std::strcmp(id, "ch-scan-btn") == 0) {
+        default_char_source();
+        refresh_characters();
+        if (g_character_count == 0)
+            (void)sl_ui_notify("No characters found in that source", 1);
+        return;
+    }
+    if (std::strncmp(id, "ch-imp-", 7) == 0 && value) {
+        const char* colon = std::strchr(value, ':');
+        if (!colon)
+            return;
+        const uint32_t src_slot = static_cast<uint32_t>(std::strtoul(value, nullptr, 10));
+        const uint32_t dst_slot = static_cast<uint32_t>(std::strtoul(colon + 1, nullptr, 10));
+        char dst_card[64] = "card-a";
+        char mounted[64] = {};
+        if (sl_memcard_get_card(0, mounted, sizeof mounted) == SL_MEMCARD_READY && mounted[0])
+            std::snprintf(dst_card, sizeof dst_card, "%s", mounted);
+        const sl_result r = import_character(g_char_source, src_slot, dst_card, dst_slot);
+        char msg[160];
+        if (r == SL_OK)
+            std::snprintf(msg, sizeof msg, "Imported character into %s slot %u", dst_card, dst_slot + 1);
+        else
+            std::snprintf(msg, sizeof msg, "Import failed: %s", sl_result_string(r));
+        (void)sl_ui_notify(msg, r != SL_OK);
+        refresh_characters();
+    }
+}
+
 } // namespace
 
-extern "C" uint32_t preburst_card_ui_list_characters(const char* source, sl_ui_character_entry* out,
+extern "C" uint32_t preburst_card_ui_list_characters(const char* source, preburst_character_entry* out,
                                                      uint32_t capacity) {
-    return cb_list_characters(nullptr, source, out, capacity);
+    return list_characters(source, out, capacity);
 }
 
 extern "C" sl_result preburst_card_ui_import_character(const char* src_source, uint32_t src_slot, const char* dst_card,
                                                        uint32_t dst_slot) {
-    return cb_import_character(nullptr, src_source, src_slot, dst_card, dst_slot);
+    return import_character(src_source, src_slot, dst_card, dst_slot);
 }
 
 extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
@@ -680,17 +790,33 @@ extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
     const sl_save_store store{save_store_id};
     g_store = store;
     (void)sl_memcard_ui_register(store);
-    sl_ui_character_provider provider{};
-    provider.list_characters = cb_list_characters;
-    provider.import_character = cb_import_character;
-    (void)sl_ui_set_character_provider(&provider);
+    if (g_char_section.id) {
+        (void)sl_ui_remove_page_section(g_char_section);
+        g_char_section = sl_ui_section{0};
+    }
+    g_char_source[0] = '\0';
+    g_character_count = 0;
+    const sl_ui_page saves = sl_ui_find_page("Saves");
+    if (saves.id) {
+        sl_ui_section_desc desc{};
+        desc.flags = SL_UI_SECTION_BEFORE;
+        desc.order = 100;
+        desc.write = write_character_section;
+        desc.act = on_character_act;
+        desc.field = on_character_field;
+        (void)sl_ui_add_page_section(saves, &desc, &g_char_section);
+    }
 }
 
 extern "C" void preburst_card_ui_unregister(void) {
     if (sl_ui_is_initialized()) {
-        (void)sl_ui_set_character_provider(nullptr);
+        if (g_char_section.id)
+            (void)sl_ui_remove_page_section(g_char_section);
         sl_memcard_ui_unregister();
     }
+    g_char_section = sl_ui_section{0};
+    g_char_source[0] = '\0';
+    g_character_count = 0;
     g_store = sl_save_store{0};
 }
 

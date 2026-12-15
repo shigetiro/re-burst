@@ -1868,6 +1868,8 @@ int main(int argc, char** argv) {
         // photon blast, 50, the radii pso-rewritten's lights use (SceneLights.hpp, defaultEmitterRadius and
         // defaultParticleLightRadius).
         desc.world_meter = 10.0f;
+        // Promote compact unskinned floating companions (Mags) hovering within 1.5 m of a casting character.
+        desc.companion_shadow_reach = 1.5f;
         result = sl_render_init(&desc);
         if (result != SL_OK)
             return failed("sl_render_init", result);

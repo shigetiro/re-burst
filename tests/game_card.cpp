@@ -477,7 +477,7 @@ int preburst_check_card_character_import() {
     write_pso_card(store, "card-dst", 0x55667788, *dst_file);
 
     // 1. Listing characters from card-src returns Ash in slot 1.
-    sl_ui_character_entry entries[4] = {};
+    preburst_character_entry entries[4] = {};
     uint32_t n = preburst_card_ui_list_characters("card-src", entries, 4);
     CHECK(n == 1);
     if (n == 1) {
@@ -554,6 +554,16 @@ int preburst_check_card_character_import() {
     n = preburst_card_ui_list_characters("card-dst", entries, 4);
     CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
     std::filesystem::remove(raw_path, ec);
+
+    // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached.
+    CHECK(sl_ui_select_page(sl_ui_find_page("Saves")) == SL_OK);
+    CHECK(sl_ui_show() == SL_OK);
+    sl_ui_frame_desc fdesc{};
+    fdesc.width = 1280;
+    fdesc.height = 720;
+    fdesc.delta_seconds = 1.0f / 60.0f;
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
 
     delete src_file;
     delete dst_file;

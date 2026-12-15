@@ -298,8 +298,16 @@ typedef struct preburst_draw_lighting {
 void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out);
 
 #if defined(SONAR_WITH_UI)
-// Direct entry points for the PSO single-character provider registered by preburst_card_ui_register (seam/card_ui.cpp).
-uint32_t preburst_card_ui_list_characters(const char* source, sl_ui_character_entry* out, uint32_t capacity);
+// Summary of one PSO character slot listed by preburst_card_ui_list_characters (seam/card_ui.cpp).
+typedef struct preburst_character_entry {
+    uint32_t slot;
+    char name[64];
+    char summary[128];
+} preburst_character_entry;
+
+// Direct entry points for the PSO single-character transfer section registered by preburst_card_ui_register
+// (seam/card_ui.cpp).
+uint32_t preburst_card_ui_list_characters(const char* source, preburst_character_entry* out, uint32_t capacity);
 sl_result preburst_card_ui_import_character(const char* src_source, uint32_t src_slot, const char* dst_card,
                                             uint32_t dst_slot);
 #endif
