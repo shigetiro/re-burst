@@ -52,6 +52,8 @@ void preburst_distance_render(void* object, int game, int, void (*fn)(void*)) {
     if (game)
         fn(object);
 }
+void preburst_distance_render_each(void* object, void (*fn)(void*)) { fn(object); }
+void preburst_distance_touch(const void*) {}
 float preburst_distance_factor(const void*) { return 1.0f; }
 void preburst_distance_differs(void) {}
 int preburst_distance_within(const void*, float, float, int) { return 0; }
@@ -86,11 +88,13 @@ struct HostScope {
     HostScope& operator=(const HostScope&) = delete;
 };
 
-// A block a drawing run put on the undo log, and where its bytes before the run are in `saved`.
+// A block a drawing run put on the undo log, and where its bytes before the run are in `saved`. `keep` is true for
+// the run's own rendered objects (copied into `copies` across passes) and false for secondary touched blocks.
 struct Logged {
     unsigned char* block;
     size_t size;
     size_t at;
+    bool keep;
 };
 
 // An object preburst_distance_near kept for the reach alone, and the mark its draws take (sl_frame_unseen 1, or
@@ -110,6 +114,7 @@ struct Containers {
     std::unordered_map<const void*, size_t> copies; // a block's drawing bytes this frame, at their offset in copy_bytes
     std::vector<unsigned char> copy_bytes;
     std::vector<unsigned char> drawn;                // the run's blocks' bytes as it left them, while its trial runs
+    std::vector<unsigned char> suspended;            // outer dispatcher's saved bytes across render_each
     std::vector<std::pair<uintptr_t, size_t>> order; // hash_pools's blocks in address order
     std::vector<uint64_t> words;                     // and a block's words
     std::vector<Unseen> unseen;                      // the objects preburst_distance_near kept by the reach alone
@@ -465,7 +470,7 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
             if (saved.capacity() - saved.size() < size)
                 saved.reserve(2 * (saved.size() + size));
         }
-        logged.push_back({block, size, saved.size()});
+        logged.push_back({block, size, saved.size(), true});
         saved.insert(saved.end(), block, block + size);
     }
     // An object kept for the reach alone earlier in the frame draws unseen in its later passes too. A run gives back
@@ -498,10 +503,12 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
             const HostScope scope;
             drawn.clear();
             for (const Logged& entry : logged)
-                drawn.insert(drawn.end(), entry.block, entry.block + entry.size);
+                if (entry.keep)
+                    drawn.insert(drawn.end(), entry.block, entry.block + entry.size);
         } else {
             for (const Logged& entry : logged)
-                keep_copy(entry.block, entry.block, entry.size);
+                if (entry.keep)
+                    keep_copy(entry.block, entry.block, entry.size);
         }
         put_back_run();
         if (trial) {
@@ -516,6 +523,8 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
                 put_back_run();
             size_t at = 0;
             for (size_t i = 0; i < first; ++i) {
+                if (!logged[i].keep)
+                    continue;
                 keep_copy(logged[i].block, drawn.data() + at, logged[i].size);
                 at += logged[i].size;
             }
@@ -537,6 +546,84 @@ void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*
     logged.clear();
     saved.clear();
     mark(outer);
+}
+
+void preburst_distance_touch(const void* address) {
+    if (mode != Mode::draw || address == nullptr || logged_holding(address) != nullptr)
+        return;
+    const void* base = nullptr;
+    size_t size = 0;
+    if (const auto exact = blocks.find(address); exact != blocks.end()) {
+        base = exact->first;
+        size = exact->second;
+    } else {
+        const auto* byte = static_cast<const unsigned char*>(address);
+        for (const auto& [block, len] : blocks) {
+            const auto* start = static_cast<const unsigned char*>(block);
+            if (byte >= start && byte < start + len) {
+                base = block;
+                size = len;
+                break;
+            }
+        }
+    }
+    if (base == nullptr)
+        return;
+    auto* bytes = const_cast<unsigned char*>(static_cast<const unsigned char*>(base));
+    if (logged.size() == logged.capacity() || saved.capacity() - saved.size() < size) {
+        const HostScope scope;
+        if (logged.size() == logged.capacity())
+            logged.reserve(2 * logged.capacity());
+        if (saved.capacity() - saved.size() < size)
+            saved.reserve(2 * (saved.size() + size));
+    }
+    logged.push_back({bytes, size, saved.size(), false});
+    saved.insert(saved.end(), bytes, bytes + size);
+}
+
+void preburst_distance_render_each(void* object, void (*fn)(void*)) {
+    if (mode == Mode::idle) {
+        preburst_distance_render(object, 1, 1, fn);
+        return;
+    }
+    if (mode == Mode::draw && !diverged && !broken && logged.size() == 1 && object != nullptr &&
+        blocks.find(object) != blocks.end()) {
+        const Logged outer_entry = logged[0];
+        const unsigned long outer_rand = saved_rand;
+        const int outer_marked = marked;
+        unsigned char stack_buf[128];
+        unsigned char* outer_bytes = stack_buf;
+        if (outer_entry.size > sizeof stack_buf) {
+            const HostScope scope;
+            auto& suspended = made().suspended;
+            suspended.assign(saved.begin() + static_cast<ptrdiff_t>(outer_entry.at),
+                             saved.begin() + static_cast<ptrdiff_t>(outer_entry.at + outer_entry.size));
+            outer_bytes = suspended.data();
+        } else {
+            std::memcpy(stack_buf, saved.data() + outer_entry.at, outer_entry.size);
+        }
+        preburst_models_put_back();
+        mode = Mode::idle;
+        logged.clear();
+        saved.clear();
+        mark(0);
+
+        preburst_distance_render(object, 1, 1, fn);
+
+        mode = Mode::draw;
+        diverged = false;
+        broken = false;
+        saved_rand = outer_rand;
+        preburst_draw_state_keep();
+        preburst_models_keep();
+        logged.clear();
+        saved.clear();
+        logged.push_back({outer_entry.block, outer_entry.size, 0, outer_entry.keep});
+        saved.insert(saved.end(), outer_bytes, outer_bytes + outer_entry.size);
+        mark(outer_marked);
+        return;
+    }
+    fn(object);
 }
 
 float preburst_distance_factor(const void* member) {

@@ -1279,11 +1279,33 @@ int32_t preburst_online_set_license(const char* server_name, const preburst_lice
 int32_t preburst_online_generate_license(const char* server_name, preburst_license* out);
 
 // Per-seat Hunter's License API for online split-screen (seat 0 = P1 top-level in license.toml, seats 1..3 =
-// [seat.2]..[seat.4] inside the same user:servers/<entry>/license.toml).
+// [seat.2]..[seat.4], or named [[profile]] + [seats] assignments inside the same user:servers/<entry>/license.toml).
 int32_t preburst_online_seat_license(uint32_t seat, preburst_license* license);
 int32_t preburst_online_get_seat_license(const char* server_name, uint32_t seat, preburst_license* out);
 int32_t preburst_online_set_seat_license(const char* server_name, uint32_t seat, const preburst_license* in);
 int32_t preburst_online_generate_seat_license(const char* server_name, uint32_t seat, preburst_license* out);
+
+// Named per-player Hunter's License profiles stored inside user:servers/<entry>/license.toml so couch co-op players
+// can keep pre-registered credentials separated by name and freely swap which player uses P1..P4.
+#define PREBURST_MAX_LICENSE_PROFILES 16
+typedef struct preburst_license_profile {
+    char name[33];
+    preburst_license license;
+} preburst_license_profile;
+// Lists saved profiles for `server_name` into out[0..capacity), and writes each seat's assigned profile index
+// (0..count-1, or -1 if unassigned) into seat_profiles[0..3] (may be NULL). Returns profile count. Any thread.
+uint32_t preburst_online_list_profiles(const char* server_name, preburst_license_profile* out, uint32_t capacity,
+                                       int32_t seat_profiles[4]);
+// Saves a new profile (old_name NULL/empty) or updates/renames an existing profile in server_name's license.toml:
+// 1 saved, 0 server/IO/capacity error, -1 invalid fields, -2 duplicate profile name. Any thread.
+int32_t preburst_online_save_profile(const char* server_name, const char* old_name,
+                                     const preburst_license_profile* profile);
+// Deletes the named profile from server_name's license.toml (unassigning any seat pointing to it): 1 deleted, 0 error.
+int32_t preburst_online_delete_profile(const char* server_name, const char* profile_name);
+// Assigns `profile_name` (or NULL/empty to unassign) to `seat` (0..3). If another seat already holds `profile_name`,
+// swaps the two seats automatically so neither player's credentials are lost or duplicated. Returns 1 ok, 0 error.
+int32_t preburst_online_assign_seat_profile(const char* server_name, uint32_t seat, const char* profile_name);
+
 // Validates before connecting that all `seat_count` (1..4) active seats have valid licenses (under "fixed" or "save",
 // using card_licenses[seat] for "save") and that no two active seats share a normalized serial number.
 // Returns 1 if valid, or 0 with a human-readable explanation in `error_out`.
@@ -1296,6 +1318,8 @@ int32_t preburst_memcard_get_license(preburst_license* out);
 int32_t preburst_memcard_set_license(const preburst_license* in);
 int32_t preburst_memcard_get_seat_license(uint32_t seat, preburst_license* out);
 int32_t preburst_memcard_set_seat_license(uint32_t seat, const preburst_license* in);
+// Memory Card slot index (0 = Slot A, 1 = Slot B) that `seat` (0..3) reads its character/license from.
+int32_t preburst_memcard_seat_slot(uint32_t seat);
 // Number of local players queued for the current online session (1 for 1P, 2..4 for online split-screen).
 uint32_t preburst_online_party_size(void);
 
@@ -1569,6 +1593,13 @@ void preburst_distance_block(const void* block, uintptr_t size);
 // changed are tried (preburst_models_keep), and fn is called again where `game` is nonzero, its draws muted, so the
 // game keeps what its own draw writes. Calls inside a call are drawn the way it is.
 void preburst_distance_render(void* object, int game, int draw, void (*fn)(void*));
+// Renders one independent sub-object (`object`) inside an outer dispatcher's render (such as
+// TEquippedItemDrawTask::render or TEquippedWeaponDrawTask::render iterating over equipped TItems), suspending the
+// outer dispatcher's unmodified draw run so each item owns its own undo log, unseen mark, and muted game replay.
+void preburst_distance_render_each(void* object, void (*fn)(void*));
+// Adds the pool block holding `address` (such as a weapon's TItemEffectWeapon trail or shared trail vertex buffer) to
+// the active drawing run's undo log so a muted game replay restores it cleanly without persisting it to drawing copies.
+void preburst_distance_touch(const void* address);
 // The setting's factor on a distance of the object whose bytes hold `member`, while it is drawn for the drawing, else
 // 1. A hook that uses it to change what the drawing gets calls preburst_distance_differs, unless it puts back all it
 // changed before the object's draw ends, as the map's cull does (override/TScene_render.cpp).

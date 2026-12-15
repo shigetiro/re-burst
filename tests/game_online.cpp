@@ -5,8 +5,12 @@
 // (override/store_serial_access_key.cpp). The license is made in memory (no user mount), so no file of the player's is
 // read or written.
 #include "types.h"
+#include "online_split.h"
+#include "pso/network/TLobby.h"
+#include "pso/network/TPlyJoinLobbyEntry.h"
 #include "pso/network/TProtocol.h"
 #include "pso/system/save/CharacterFile.h"
+#include "pso/ui/frontend/CharacterSelectionRequest.h"
 #include "pso/ui/frontend/TAdEnterSerialAccessGC.h"
 #include "pso/ui/frontend/TAdPsoPassSaveGC.h"
 #include "pso/ui/frontend/TAdSinglePlyChrSelectGC.h"
@@ -18,6 +22,7 @@
 #include <sonar/sonar.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
@@ -93,6 +98,123 @@ void license_kept_out() {
     delete file;
 }
 
+void split_capacity_guards() {
+    char serial[16] = "";
+    char access_key[16] = "";
+    char password[16] = "";
+    void* storage = ::operator new(sizeof(TProtocol));
+    TProtocol* protocol = ::new (storage) TProtocol(nullptr, 0, 0, serial, access_key, password);
+    protocol->m_guildcard_tag.m_guildcard_number = 1001;
+    protocol->m_lobby_list_count = 15;
+    for (int i = 0; i < 15; ++i) {
+        protocol->m_lobby_entries[i].tag.m_guildcard_number = static_cast<u32>(i);
+        protocol->m_lobby_entries[i].smth = 0;
+    }
+
+    TProtocol* prev_proto = TLobby::protocol_instance;
+    const s32 prev_lobby = TLobby::lobby_number;
+    const s32 prev_block = TLobby::block_number;
+    TLobby::protocol_instance = protocol;
+    TLobby::lobby_number = 0;
+    TLobby::block_number = 1;
+
+    auto set_party = [](int n) {
+        for (int i = 0; i < 4; ++i) {
+            chr_select_request_buffer.card_slots[i] = i < n ? i : -1;
+            chr_select_request_buffer.player_ids[i] = i < n ? i : -1;
+        }
+        chr_select_request_buffer.count = static_cast<u32>(n);
+        online_split_prepare_party_from_select();
+    };
+
+    char err[192] = "";
+    preburst_online_split_state st{};
+
+    // 1. Game room capacity checks (2P, 3P, 4P) and Solo Mode refusal (episode & 0x10).
+    set_party(2);
+    CHECK(online_split_is_active() == 1 && online_split_seat_count() == 2);
+    GameListEntry room{};
+    std::strcpy(room.name, "TEST");
+    room.episode = 1;
+    room.num_players = 2;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 1);
+    room.num_players = 3;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 0);
+    CHECK(std::strstr(err, "3/4") != nullptr);
+    room.num_players = 1;
+    room.episode = 0x10 | 1; // Solo Mode (max 1 player)
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 0);
+    CHECK(std::strstr(err, "Solo Mode") != nullptr);
+
+    set_party(3);
+    room.episode = 1;
+    room.num_players = 1;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 1);
+    room.num_players = 2;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 0);
+
+    set_party(4);
+    room.num_players = 0;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 1);
+    room.num_players = 1;
+    CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 0);
+
+    // 2. Visual Lobby 12-player capacity guard (Layer 1: 0x83 m_lobby_entries[].smth pre-flight).
+    set_party(2);
+    protocol->m_lobby_entries[0].smth = 12; // current lobby: never self-refuse
+    protocol->m_lobby_entries[1].smth = 10; // 10/12 -> 2 open slots: OK for 2P
+    protocol->m_lobby_entries[2].smth = 11; // 11/12 -> 1 open slot: refuse 2P
+    protocol->m_lobby_entries[3].smth = 12; // 12/12 -> 0 open slots: refuse 2P
+    CHECK(online_split_check_lobby_capacity(0, err, sizeof err) == 1);
+    CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
+    CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
+    CHECK(std::strstr(err, "11/12") != nullptr);
+    CHECK(online_split_check_lobby_capacity(3, err, sizeof err) == 0);
+
+    set_party(3);
+    protocol->m_lobby_entries[1].smth = 9;  // 9/12 -> 3 open slots: OK for 3P
+    protocol->m_lobby_entries[2].smth = 10; // 10/12 -> 2 open slots: refuse 3P
+    CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
+    CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
+
+    set_party(4);
+    protocol->m_lobby_entries[1].smth = 8; // 8/12 -> 4 open slots: OK for 4P
+    protocol->m_lobby_entries[2].smth = 9; // 9/12 -> 3 open slots: refuse 4P
+    CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
+    CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
+
+    // 3. Layer 2: Stale 0x83 cache followed by authoritative 0x67 showing 11 remote players + P1 = 12/12 ->
+    //    must increment capacity_refusals, refresh m_lobby_entries[4].smth = 12, and refuse subsequent pre-flight!
+    set_party(2);
+    protocol->m_lobby_entries[4].smth = 0; // stale 0x83
+    CHECK(online_split_check_lobby_capacity(4, err, sizeof err) == 1);
+    online_split_on_p1_room_change(4);
+    preburst_online_split_get_state(&st);
+    const int refusals_before = st.capacity_refusals;
+    TPlyJoinLobbyEntry* ents = static_cast<TPlyJoinLobbyEntry*>(std::calloc(12, sizeof(TPlyJoinLobbyEntry)));
+    CHECK(ents != nullptr);
+    for (int i = 0; i < 11; ++i) {
+        ents[i].tag.m_guildcard_number = static_cast<u32>(2000 + i);
+        ents[i].client_id = static_cast<u32>(i);
+    }
+    ents[11].tag = protocol->m_guildcard_tag;
+    ents[11].client_id = 11;
+    online_split_on_p1_lobby_enter(ents, 12, 4, 1);
+    std::free(ents);
+    preburst_online_split_get_state(&st);
+    CHECK(st.capacity_refusals == refusals_before + 1);
+    CHECK(protocol->m_lobby_entries[4].smth == 12);
+    CHECK(online_split_check_lobby_capacity(4, err, sizeof err) == 0);
+
+    // Clean up coordinator and protocol globals.
+    online_split_reset_party();
+    TLobby::protocol_instance = prev_proto;
+    TLobby::lobby_number = prev_lobby;
+    TLobby::block_number = prev_block;
+    protocol->~TProtocol();
+    ::operator delete(storage);
+}
+
 } // namespace
 
 int preburst_check_online_overrides() {
@@ -115,6 +237,7 @@ int preburst_check_online_overrides() {
     if (failures == 0) {
         no_server_no_lookup();
         license_kept_out();
+        split_capacity_guards();
     }
     sl_fs_shutdown();
     sl_os_thread_exit(nullptr);

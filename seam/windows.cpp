@@ -41,9 +41,13 @@
 #include "pso/object/base/TObjAction.h"
 #include "pso/system/MainPhaseCheck.h"
 #include "pso/system/task/TObject.h"
+#include "pso/ui/window/TWindowActionPalette.h"
+#include "pso/ui/window/TWindowAddition.h"
 #include "pso/ui/window/TWindowBase.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
+#include "pso/ui/window/TWindowLockOn.h"
+#include "pso/ui/window/TWindowSubStatusDisp.h"
 #include "pso/ui/window/WindowDrawContext.h"
 
 #include <sonar/render.h>
@@ -97,6 +101,8 @@ constexpr int max_viewports = 4;
 struct Drew {
     const TWindowBase* window;
     const char* name;
+    float scale_x;
+    float scale_y;
 };
 struct ViewportDrew {
     Drew before[most];
@@ -120,27 +126,80 @@ void turn_frame(int slot) {
     d.frame = frame;
 }
 
-bool drew_before_frame(int slot, const TWindowBase* w) {
+const Drew* find_drew_before(int slot, const TWindowBase* w) {
     const ViewportDrew& d = vp_drew[slot];
     for (int i = 0; i < d.before_count; ++i)
         if (d.before[i].window == w && d.before[i].name == w->m_name)
-            return true;
-    return false;
+            return &d.before[i];
+    return nullptr;
 }
 
-void note_drew(int slot, const TWindowBase* w) {
+void note_drew(int slot, const TWindowBase* w, float sx, float sy) {
     ViewportDrew& d = vp_drew[slot];
     if (d.now_count < most)
-        d.now[d.now_count++] = {w, w->m_name};
+        d.now[d.now_count++] = {w, w->m_name, sx, sy};
 }
 
-// What a window is, for the layout: where it rests (in tile-local logical coordinates when split-screen is active)
-// and its marks.
-sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam) {
+bool is_addition_window(const char* name) {
+    if (name == nullptr)
+        return false;
+    return std::strcmp(name, "TWindowAddition") == 0 || std::strcmp(name, "TWindowMenu") == 0 ||
+           std::strcmp(name, "TWindowMenuIconLine") == 0 || std::strcmp(name, "TWindowMenuInfomation") == 0 ||
+           std::strcmp(name, "TWindowMessage") == 0 || std::strcmp(name, "TWindowMessageInfomation") == 0 ||
+           std::strcmp(name, "TWindowMessageLog") == 0 || std::strcmp(name, "TWindowMessagePage") == 0 ||
+           std::strcmp(name, "TWindowMessageQuest") == 0 || std::strcmp(name, "TWindowMessageScroll") == 0 ||
+           std::strcmp(name, "TWindowShop") == 0 || std::strcmp(name, "TWindowSubCustomSelect") == 0 ||
+           std::strcmp(name, "TWindowSubComCardList") == 0 || std::strcmp(name, "TWindowSubEquipKind") == 0 ||
+           std::strcmp(name, "TWindowSubEquipList") == 0 || std::strcmp(name, "TWindowSubItemList") == 0 ||
+           std::strcmp(name, "TWindowSubShortCutList") == 0 || std::strcmp(name, "TWindowCheckBox") == 0 ||
+           std::strcmp(name, "TWindowChoiceSetting") == 0;
+}
+
+void window_draw_scale(const TWindowBase* w, const Drew* prev, float& sx, float& sy) {
+    if (prev != nullptr && prev->scale_x > 0.05f && prev->scale_y > 0.05f) {
+        sx = prev->scale_x;
+        sy = prev->scale_y;
+        return;
+    }
+    sx = 1.0f;
+    sy = 1.0f;
+    if (w->m_name == nullptr)
+        return;
+    if (w->m_name == TWindowActionPalette::class_name || std::strcmp(w->m_name, "TWindowActionPalette") == 0) {
+        const auto* p = static_cast<const TWindowActionPalette*>(w);
+        if (p->scale.x > 0.05f && p->scale.y > 0.05f) {
+            sx = p->scale.x;
+            sy = p->scale.y;
+        }
+    } else if (w->m_name == TWindowLockOn::class_name || std::strcmp(w->m_name, "TWindowLockOn") == 0) {
+        const auto* p = static_cast<const TWindowLockOn*>(w);
+        if (p->scale > 0.05f) {
+            sx = p->scale;
+            sy = p->scale;
+        }
+    } else if (w->m_name == TWindowSubStatusDisp::class_name || std::strcmp(w->m_name, "TWindowSubStatusDisp") == 0) {
+        const auto* p = static_cast<const TWindowSubStatusDisp*>(w);
+        if (p->scale_x > 0.05f && p->scale_y > 0.05f) {
+            sx = p->scale_x;
+            sy = p->scale_y;
+        }
+    } else if (is_addition_window(w->m_name)) {
+        const auto* p = static_cast<const TWindowAddition*>(w);
+        if (p->content_scale[0] > 0.05f && p->content_scale[1] > 0.05f) {
+            sx = p->content_scale[0];
+            sy = p->content_scale[1];
+        }
+    }
+}
+
+// What a window is, for the layout: where it rests (in tile-local logical coordinates when split-screen is active,
+// accounting for its draw scale in WindowDrawContext::init_layout) and its marks.
+sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam, float& out_sx, float& out_sy) {
+    const Drew* prev = find_drew_before(slot, w);
     uint32_t flags = 0;
     if ((w->window_flags & 0x20) == 0)
         flags |= SL_PANEL_MENU;
-    if ((w->window_flags & 1) != 0 && drew_before_frame(slot, w))
+    if ((w->window_flags & 1) != 0 && prev != nullptr)
         flags |= SL_PANEL_SHOWN;
     if (balloon(w))
         flags |= SL_PANEL_ALONE;
@@ -148,6 +207,15 @@ sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam
     float y = w->target_position[1];
     float width = w->target_size[0];
     float height = w->target_size[1];
+    window_draw_scale(w, prev, out_sx, out_sy);
+    if (width > 0.0f && height > 0.0f && (out_sx != 1.0f || out_sy != 1.0f)) {
+        if ((w->window_flags & 0x4000) != 0) {
+            x += 0.5f * width * (1.0f - out_sx);
+            y += 0.5f * height * (1.0f - out_sy);
+        }
+        width *= out_sx;
+        height *= out_sy;
+    }
     if (split) {
         if ((w->window_flags & 0x1000) == 0) {
             const NJS_POINT2* const off = WindowDrawContext::get_viewport_offset(cam);
@@ -164,7 +232,7 @@ sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam
         // Account for the 13 px WindowHeading title tab drawn above target_position[1] (plus 1 px frame border) so
         // sl_panel_layout_run never clips a scaled menu's title tab against the top edge of a 240 px split tile.
         if ((flags & SL_PANEL_MENU) != 0 && height > 0.0f && has_heading(w)) {
-            constexpr float heading_overhang = 14.0f;
+            const float heading_overhang = (((w->window_flags & 0x1000) != 0 && views > 2) ? 7.0f : 14.0f) * out_sy;
             y -= heading_overhang;
             height += heading_overhang;
         }
@@ -193,10 +261,15 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     const int cam = split ? TCameraCtrl::get_camera_no() : 0;
     static sl_panel panels[most];
     static sl_panel_place places[most];
+    static float panel_sx[most];
+    static float panel_sy[most];
     uint32_t count = 0;
     for (TObject* child = root->m_down; child != nullptr && count < most; child = child->m_next)
-        if (!(child->m_flags & DISALLOW_RENDER))
-            panels[count++] = panel_of(static_cast<TWindowBase*>(child), slot, split, views, cam);
+        if (!(child->m_flags & DISALLOW_RENDER)) {
+            panels[count] =
+                panel_of(static_cast<TWindowBase*>(child), slot, split, views, cam, panel_sx[count], panel_sy[count]);
+            count++;
+        }
     const Display on = display_now();
     const uint32_t tile_w = (split && views > 2) ? frame_width / 2 : frame_width;
     const uint32_t tile_h = (split && views >= 2) ? frame_height / 2 : frame_height;
@@ -215,6 +288,8 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
             continue;
         const TWindowBase* w = static_cast<TWindowBase*>(child);
         const sl_panel_place* at = laid && index < count ? &places[index] : nullptr;
+        float sx = index < count ? panel_sx[index] : 1.0f;
+        float sy = index < count ? panel_sy[index] : 1.0f;
         if (at == nullptr || (panels[index].flags & SL_PANEL_ALONE) != 0)
             preburst_draw_anchor(0);
         else if (at->width > 0.0f && at->height > 0.0f)
@@ -223,12 +298,26 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
             preburst_draw_anchor_by_first_draw(at->ui_scale);
         index++;
         const uint64_t drawn = preburst_screen_drawn();
+        if (shared_window_draw_context != nullptr)
+            shared_window_draw_context->scale[0] = -1.0f;
         preburst_object_begin(child);
         child->render();
         preburst_object_end();
+        if (preburst_screen_drawn() != drawn && shared_window_draw_context != nullptr &&
+            shared_window_draw_context->scale[0] > 0.0f && shared_window_draw_context->scale[1] > 0.0f &&
+            w->closing_tick == 0 && (w->open_tick >= 8 || (w->window_flags & 0x2000) != 0)) {
+            const float unscale_x = (split && (w->window_flags & 0x1000) == 0) ? TCameraCtrl::get_view_scale() : 1.0f;
+            const float unscale_y = (split && (w->window_flags & 0x1000) == 0) ? TCameraCtrl::get_fov() : 1.0f;
+            const float measured_x = shared_window_draw_context->scale[0] * unscale_x;
+            const float measured_y = shared_window_draw_context->scale[1] * unscale_y;
+            if (measured_x > 0.05f && measured_x <= 4.0f && measured_y > 0.05f && measured_y <= 4.0f) {
+                sx = measured_x;
+                sy = measured_y;
+            }
+        }
         child->render_nodes();
         if (preburst_screen_drawn() != drawn)
-            note_drew(slot, w);
+            note_drew(slot, w, sx, sy);
         preburst_draw_anchor(0);
     }
     preburst_draw_windows(0);
@@ -275,7 +364,7 @@ extern "C" void preburst_windows_backdrop(int32_t viewport_index) {
 // divides it by the widening, left times (scale - widening) / 640. Rows are not widened: (480 - bottom) times
 // (scale - 1) / 2 rows up, (480 - bottom) times (scale - 1) / 480.
 extern "C" int32_t preburst_windows_scene_moved(float shift[2]) {
-    if (!is_game_scene_phase(&main_phase_state))
+    if (!is_game_scene_phase(&main_phase_state) || is_split_screen())
         return 0;
     const WindowControlState* state = get_window_control_state(0);
     if (!(state->left >= 0.1f))

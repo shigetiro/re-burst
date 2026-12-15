@@ -227,11 +227,11 @@ constexpr const char* pso_port_rcss = R"RCSS(
 /* Scales dynamically with window width while staying readable at 4:3 through 4K / ultrawide. */
 #pso-chat {
     position: absolute;
-    left: 18dp;
-    bottom: 18dp;
-    width: 40%;
-    min-width: 460dp;
-    max-width: 820dp;
+    left: 16dp;
+    bottom: 14dp;
+    width: 42%;
+    min-width: 240dp;
+    max-width: 780dp;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -340,6 +340,10 @@ struct OnlineUiState {
 
     // Hunter's License form fields: Serial is ALWAYS displayed & edited as 10-digit decimal.
     uint32_t lic_seat = 0; // 0..3 -> P1..P4
+    bool lic_new_profile = false;
+    bool confirm_prof_delete = false;
+    char lic_prof_name[33] = "";
+    char lic_prof_old[33] = "";
     char lic_serial_dec[16] = "";
     char lic_access[16] = "";
     char lic_password[16] = "";
@@ -473,18 +477,42 @@ bool valid_password(const char* in) {
     return true;
 }
 
+void load_profile_into_form(const preburst_license_profile& p) {
+    g_ui.lic_new_profile = false;
+    g_ui.confirm_prof_delete = false;
+    copy_str(g_ui.lic_prof_name, sizeof g_ui.lic_prof_name, p.name);
+    copy_str(g_ui.lic_prof_old, sizeof g_ui.lic_prof_old, p.name);
+    char dec[11] = "";
+    preburst_online_serial_to_decimal(p.license.serial, dec);
+    copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec[0] ? dec : p.license.serial);
+    copy_str(g_ui.lic_access, sizeof g_ui.lic_access, p.license.access_key);
+    copy_str(g_ui.lic_password, sizeof g_ui.lic_password, p.license.password);
+}
+
 void load_license_into_form(const char* server_name, uint32_t seat = 0) {
     if (seat >= 4)
         seat = 0;
+    g_ui.lic_new_profile = false;
+    g_ui.confirm_prof_delete = false;
+    g_ui.lic_prof_name[0] = '\0';
+    g_ui.lic_prof_old[0] = '\0';
     preburst_license lic{};
     bool found = false;
     const uint8_t mode = selected_server_license_mode();
     if (mode == PREBURST_LICENSE_SAVE) {
         if (preburst_memcard_get_seat_license(seat, &lic) != 0)
             found = true;
-    } else if (server_name != nullptr && server_name[0] != '\0' &&
-               preburst_online_get_seat_license(server_name, seat, &lic) != 0) {
-        found = true;
+    } else if (server_name != nullptr && server_name[0] != '\0') {
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+        int32_t seat_profs[4] = {-1, -1, -1, -1};
+        const uint32_t pcount =
+            preburst_online_list_profiles(server_name, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+        if (seat_profs[seat] >= 0 && static_cast<uint32_t>(seat_profs[seat]) < pcount) {
+            load_profile_into_form(profs[seat_profs[seat]]);
+            std::memset(profs, 0, sizeof profs);
+            return;
+        }
+        std::memset(profs, 0, sizeof profs);
     } else if (seat == 0 && preburst_memcard_get_seat_license(0, &lic) != 0) {
         found = true;
     }
@@ -500,6 +528,7 @@ void load_license_into_form(const char* server_name, uint32_t seat = 0) {
         g_ui.lic_access[0] = '\0';
         g_ui.lic_password[0] = '\0';
     }
+    std::memset(&lic, 0, sizeof lic);
 }
 
 void populate_edit_form(const preburst_online_entry& e, bool editing) {
@@ -531,6 +560,25 @@ void sync_selection() {
     }
 }
 
+void format_serial_text(char* out, size_t cap, const char* serial_hex_or_dec) {
+    if (serial_hex_or_dec == nullptr || serial_hex_or_dec[0] == '\0') {
+        copy_str(out, cap, "");
+        return;
+    }
+    char dec[11] = "";
+    preburst_online_serial_to_decimal(serial_hex_or_dec, dec);
+    const char* show = dec[0] ? dec : serial_hex_or_dec;
+    if (g_ui.hide_credentials) {
+        const size_t len = std::strlen(show);
+        if (len >= 4)
+            std::snprintf(out, cap, "******%s", show + len - 4);
+        else
+            copy_str(out, cap, "**********");
+        return;
+    }
+    copy_str(out, cap, show);
+}
+
 void format_serial_summary(char* out, size_t cap, uint8_t license_mode) {
     if (g_ui.lic_serial_dec[0] == '\0') {
         if (license_mode == PREBURST_LICENSE_SAVE)
@@ -541,15 +589,7 @@ void format_serial_summary(char* out, size_t cap, uint8_t license_mode) {
             copy_str(out, cap, "Auto on connect");
         return;
     }
-    if (g_ui.hide_credentials) {
-        const size_t len = std::strlen(g_ui.lic_serial_dec);
-        if (len >= 4)
-            std::snprintf(out, cap, "******%s", g_ui.lic_serial_dec + len - 4);
-        else
-            copy_str(out, cap, "**********");
-        return;
-    }
-    copy_str(out, cap, g_ui.lic_serial_dec);
+    format_serial_text(out, cap, g_ui.lic_serial_dec);
 }
 
 void write_banner(sl_ui_writer* w) {
@@ -582,12 +622,72 @@ void write_list_view(sl_ui_writer* w) {
     }
 
     const uint8_t sel_mode = sel_idx >= 0 ? entries[sel_idx].license_mode : PREBURST_LICENSE_MADE;
-    char serial_summary[32];
-    format_serial_summary(serial_summary, sizeof serial_summary, sel_mode);
+    const uint32_t party = preburst_online_party_size();
+    const bool server_profiles = (sel_idx >= 0 && sel_mode != PREBURST_LICENSE_SAVE);
+    preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+    int32_t seat_profs[4] = {-1, -1, -1, -1};
+    const uint32_t pcount = server_profiles ? preburst_online_list_profiles(entries[sel_idx].name, profs,
+                                                                            PREBURST_MAX_LICENSE_PROFILES, seat_profs)
+                                            : 0;
+
+    char license_summary[144] = "";
+    char lic_pill[48] = "";
+    if (sel_mode == PREBURST_LICENSE_SAVE) {
+        if (party > 1) {
+            size_t pos = 0;
+            for (uint32_t s = 0; s < party && s < 4; ++s) {
+                preburst_license card{};
+                const bool has = preburst_memcard_get_seat_license(s, &card) != 0;
+                const char slot_ch = preburst_memcard_seat_slot(s) == 1 ? 'B' : 'A';
+                const int n = std::snprintf(license_summary + pos, sizeof license_summary - pos, "%sP%u: Slot %c%s",
+                                            s == 0 ? "" : " · ", (unsigned)(s + 1), slot_ch, has ? "" : " (unset)");
+                if (n > 0 && pos + static_cast<size_t>(n) < sizeof license_summary)
+                    pos += static_cast<size_t>(n);
+            }
+            copy_str(lic_pill, sizeof lic_pill, "Memory Card");
+        } else {
+            preburst_license card{};
+            const char slot_ch = preburst_memcard_seat_slot(0) == 1 ? 'B' : 'A';
+            if (preburst_memcard_get_seat_license(0, &card) != 0) {
+                char ser[32];
+                format_serial_text(ser, sizeof ser, card.serial);
+                std::snprintf(license_summary, sizeof license_summary, "Slot %c (%s)", slot_ch, ser);
+                copy_str(lic_pill, sizeof lic_pill, ser);
+            } else {
+                std::snprintf(license_summary, sizeof license_summary, "Memory Card (Slot %c)", slot_ch);
+                copy_str(lic_pill, sizeof lic_pill, "Memory Card");
+            }
+        }
+    } else if (server_profiles && party > 1) {
+        size_t pos = 0;
+        for (uint32_t s = 0; s < party && s < 4; ++s) {
+            const char* who = (seat_profs[s] >= 0 && static_cast<uint32_t>(seat_profs[s]) < pcount)
+                                  ? profs[seat_profs[s]].name
+                                  : (sel_mode == PREBURST_LICENSE_MADE ? "auto" : "missing");
+            const int n = std::snprintf(license_summary + pos, sizeof license_summary - pos, "%sP%u: %s",
+                                        s == 0 ? "" : " · ", (unsigned)(s + 1), who);
+            if (n > 0 && pos + static_cast<size_t>(n) < sizeof license_summary)
+                pos += static_cast<size_t>(n);
+        }
+        std::snprintf(lic_pill, sizeof lic_pill, "%u saved", (unsigned)pcount);
+    } else if (server_profiles && seat_profs[0] >= 0 && static_cast<uint32_t>(seat_profs[0]) < pcount) {
+        const preburst_license_profile& p0 = profs[seat_profs[0]];
+        char ser[32];
+        format_serial_text(ser, sizeof ser, p0.license.serial);
+        if (std::strcmp(p0.name, "Player 1") != 0 || pcount > 1) {
+            std::snprintf(license_summary, sizeof license_summary, "%s (%s)", p0.name, ser);
+            copy_str(lic_pill, sizeof lic_pill, p0.name);
+        } else {
+            copy_str(license_summary, sizeof license_summary, ser);
+            copy_str(lic_pill, sizeof lic_pill, ser);
+        }
+    } else {
+        format_serial_summary(license_summary, sizeof license_summary, sel_mode);
+        copy_str(lic_pill, sizeof lic_pill, license_summary);
+    }
 
     // Top primary Connect CTA when entering via ONLINE GAME (one press connects to the highlighted preset; clicking any
     // preset below highlights/selects it without connecting so it can be inspected, edited, or launched intentionally).
-    const uint32_t party = preburst_online_party_size();
     if (g_ui.connect_mode && sel_idx >= 0) {
         const preburst_online_entry& cur = entries[sel_idx];
         char connect_lbl[192];
@@ -608,6 +708,25 @@ void write_list_view(sl_ui_writer* w) {
         sl_ui_write_open(w, "div", nullptr, "pso-cta");
         sl_ui_write_button(w, "btn-connect", connect_lbl, "Connect");
         sl_ui_write_close(w);
+        if (server_profiles && (party > 1 || pcount > 1)) {
+            for (uint32_t s = 0; s < party && s < 4; ++s) {
+                char qid[24];
+                char qlbl[96];
+                char qpill[48];
+                std::snprintf(qid, sizeof qid, "seat-quick-%u", (unsigned)s);
+                if (seat_profs[s] >= 0 && static_cast<uint32_t>(seat_profs[s]) < pcount) {
+                    const preburst_license_profile& ps = profs[seat_profs[s]];
+                    char ser[32];
+                    format_serial_text(ser, sizeof ser, ps.license.serial);
+                    std::snprintf(qlbl, sizeof qlbl, "Player %u Account  (%s)", (unsigned)(s + 1), ser);
+                    copy_str(qpill, sizeof qpill, ps.name);
+                } else {
+                    std::snprintf(qlbl, sizeof qlbl, "Player %u Account", (unsigned)(s + 1));
+                    copy_str(qpill, sizeof qpill, sel_mode == PREBURST_LICENSE_MADE ? "Auto" : "Set up");
+                }
+                sl_ui_write_button(w, qid, qlbl, qpill);
+            }
+        }
         sl_ui_write_section_close(w);
     }
 
@@ -632,7 +751,7 @@ void write_list_view(sl_ui_writer* w) {
     sl_ui_write_leaf(w, "span", nullptr, nullptr);
     sl_ui_write_text(w, "License: ");
     sl_ui_write_markup(w, "<b>");
-    sl_ui_write_text(w, serial_summary);
+    sl_ui_write_text(w, license_summary);
     sl_ui_write_markup(w, "</b>");
     sl_ui_write_close(w);
 
@@ -673,7 +792,7 @@ void write_list_view(sl_ui_writer* w) {
 
         char lic_lbl[128];
         std::snprintf(lic_lbl, sizeof lic_lbl, "Hunter's License — %s", entries[sel_idx].name);
-        sl_ui_write_button(w, "go-license", lic_lbl, serial_summary);
+        sl_ui_write_button(w, "go-license", lic_lbl, lic_pill);
     }
     if (count == 0)
         sl_ui_write_open(w, "div", nullptr, "pso-cta");
@@ -681,8 +800,9 @@ void write_list_view(sl_ui_writer* w) {
     if (count == 0)
         sl_ui_write_close(w);
     if (sel_idx < 0)
-        sl_ui_write_button(w, "go-license", "Hunter's License", serial_summary);
+        sl_ui_write_button(w, "go-license", "Hunter's License", lic_pill);
     sl_ui_write_section_close(w);
+    std::memset(profs, 0, sizeof profs);
 }
 
 void write_edit_view(sl_ui_writer* w) {
@@ -709,40 +829,122 @@ void write_edit_view(sl_ui_writer* w) {
 }
 
 void write_license_view(sl_ui_writer* w) {
-    char title[128];
-    if (g_ui.selected_server[0] != '\0')
+    const uint8_t mode = selected_server_license_mode();
+    const bool server_profiles = (g_ui.selected_server[0] != '\0' && mode != PREBURST_LICENSE_SAVE);
+    preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+    int32_t seat_profs[4] = {-1, -1, -1, -1};
+    const uint32_t pcount = server_profiles ? preburst_online_list_profiles(g_ui.selected_server, profs,
+                                                                            PREBURST_MAX_LICENSE_PROFILES, seat_profs)
+                                            : 0;
+
+    char title[144];
+    if (mode == PREBURST_LICENSE_SAVE) {
+        const char slot_ch = preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A';
+        if (g_ui.selected_server[0] != '\0')
+            std::snprintf(title, sizeof title, "Hunter's License — %s (P%u · Slot %c)", g_ui.selected_server,
+                          (unsigned)(g_ui.lic_seat + 1), slot_ch);
+        else
+            std::snprintf(title, sizeof title, "Hunter's License (P%u · Slot %c)", (unsigned)(g_ui.lic_seat + 1),
+                          slot_ch);
+    } else if (g_ui.selected_server[0] != '\0') {
         std::snprintf(title, sizeof title, "Hunter's License — %s (P%u)", g_ui.selected_server,
                       (unsigned)(g_ui.lic_seat + 1));
-    else
+    } else {
         std::snprintf(title, sizeof title, "Hunter's License (P%u)", (unsigned)(g_ui.lic_seat + 1));
+    }
 
-    const uint8_t mode = selected_server_license_mode();
     char seat_pill[16];
     std::snprintf(seat_pill, sizeof seat_pill, "P%u / 4", (unsigned)(g_ui.lic_seat + 1));
 
-    char seat_summary[160] = "";
+    char seat_summary[224] = "";
     size_t spos = 0;
     for (uint32_t s = 0; s < 4; ++s) {
-        preburst_license check{};
-        const bool has = mode == PREBURST_LICENSE_SAVE
-                             ? (preburst_memcard_get_seat_license(s, &check) != 0)
-                             : (g_ui.selected_server[0] != '\0' &&
-                                preburst_online_get_seat_license(g_ui.selected_server, s, &check) != 0);
-        const char* state = has ? "set" : (mode == PREBURST_LICENSE_MADE ? "auto" : "missing");
+        char state[48] = "";
+        if (mode == PREBURST_LICENSE_SAVE) {
+            preburst_license check{};
+            const bool has = preburst_memcard_get_seat_license(s, &check) != 0;
+            const char slot_ch = preburst_memcard_seat_slot(s) == 1 ? 'B' : 'A';
+            std::snprintf(state, sizeof state, "Slot %c (%s)", slot_ch, has ? "set" : "missing");
+        } else if (server_profiles && seat_profs[s] >= 0 && static_cast<uint32_t>(seat_profs[s]) < pcount) {
+            copy_str(state, sizeof state, profs[seat_profs[s]].name);
+        } else {
+            copy_str(state, sizeof state, mode == PREBURST_LICENSE_MADE ? "auto" : "missing");
+        }
         const int n =
             std::snprintf(seat_summary + spos, sizeof seat_summary - spos, "%s%sP%u: %s%s", s == 0 ? "" : "   ",
                           s == g_ui.lic_seat ? "[" : "", (unsigned)(s + 1), state, s == g_ui.lic_seat ? "]" : "");
-        if (n > 0 && spos + (size_t)n < sizeof seat_summary)
-            spos += (size_t)n;
+        if (n > 0 && spos + static_cast<size_t>(n) < sizeof seat_summary)
+            spos += static_cast<size_t>(n);
     }
 
     sl_ui_write_section(w, title);
     sl_ui_write_leaf(w, "div", nullptr, "pso-note");
-    sl_ui_write_text(
-        w, "10-digit decimal Serial Number & 12-character Access Key (Schthack / Sylverant / GameCube format).");
+    if (mode == PREBURST_LICENSE_SAVE) {
+        sl_ui_write_text(w,
+                         "Reads and saves each seat's Hunter's License on its GameCube Memory Card (Slot A / Slot B).");
+    } else {
+        sl_ui_write_text(w,
+                         "Keep each player's pre-registered credentials separated by account name, then assign or swap "
+                         "P1–P4 seats without overwriting anyone's license.");
+    }
     sl_ui_write_leaf(w, "div", nullptr, "pso-summary");
     sl_ui_write_text(w, seat_summary);
-    sl_ui_write_button(w, "btn-lic-seat", "Player Seat (P1 / P2 / P3 / P4)", seat_pill);
+    if (mode == PREBURST_LICENSE_SAVE) {
+        char seat_lbl[64];
+        std::snprintf(seat_lbl, sizeof seat_lbl, "Player Seat (Memory Card Slot %c)",
+                      preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A');
+        sl_ui_write_button(w, "btn-lic-seat", seat_lbl, seat_pill);
+    } else {
+        sl_ui_write_button(w, "btn-lic-seat", "Player Seat (P1 / P2 / P3 / P4)", seat_pill);
+        if (server_profiles && pcount > 0) {
+            char assign_lbl[64];
+            std::snprintf(assign_lbl, sizeof assign_lbl, "Assigned Account (P%u)", (unsigned)(g_ui.lic_seat + 1));
+            const char* assigned_pill =
+                (seat_profs[g_ui.lic_seat] >= 0 && static_cast<uint32_t>(seat_profs[g_ui.lic_seat]) < pcount)
+                    ? profs[seat_profs[g_ui.lic_seat]].name
+                    : "Unassigned";
+            sl_ui_write_button(w, "btn-lic-assign", assign_lbl, assigned_pill);
+        }
+    }
+    sl_ui_write_section_close(w);
+
+    if (server_profiles) {
+        sl_ui_write_section(w, "Saved Accounts");
+        for (uint32_t i = 0; i < pcount; ++i) {
+            char seat_tag[24] = "Unassigned";
+            for (uint32_t s = 0; s < 4; ++s) {
+                if (seat_profs[s] == static_cast<int32_t>(i)) {
+                    std::snprintf(seat_tag, sizeof seat_tag, "P%u", (unsigned)(s + 1));
+                    break;
+                }
+            }
+            char ser[32];
+            format_serial_text(ser, sizeof ser, profs[i].license.serial);
+            const bool editing_this = !g_ui.lic_new_profile && std::strcmp(profs[i].name, g_ui.lic_prof_old) == 0;
+            const char* dot = editing_this ? "\xE2\x97\x8F  " : "\xE2\x97\x8B  ";
+            char plbl[144];
+            std::snprintf(plbl, sizeof plbl, "%s%s  (%s · %s)", dot, profs[i].name, ser, seat_tag);
+            char pid[24];
+            std::snprintf(pid, sizeof pid, "prof-%u", (unsigned)i);
+            if (editing_this)
+                sl_ui_write_open(w, "div", nullptr, "pso-sel");
+            sl_ui_write_button(w, pid, plbl, editing_this ? "Editing" : "Edit");
+            if (editing_this)
+                sl_ui_write_close(w);
+        }
+        if (pcount < PREBURST_MAX_LICENSE_PROFILES) {
+            if (g_ui.lic_new_profile)
+                sl_ui_write_open(w, "div", nullptr, "pso-sel");
+            sl_ui_write_button(w, "btn-prof-new", "Add New Account", g_ui.lic_new_profile ? "New" : "+ Add");
+            if (g_ui.lic_new_profile)
+                sl_ui_write_close(w);
+        }
+        sl_ui_write_section_close(w);
+    }
+
+    sl_ui_write_section(w, g_ui.lic_new_profile ? "New Account Credentials" : "Credentials");
+    if (server_profiles)
+        sl_ui_write_field(w, "fld-prof-name", "Account Label", g_ui.lic_prof_name);
     sl_ui_write_toggle(w, "tog-hide", "Mask Credentials", g_ui.hide_credentials ? 1 : 0);
 
     if (!g_ui.hide_credentials) {
@@ -763,13 +965,33 @@ void write_license_view(sl_ui_writer* w) {
 
     sl_ui_write_section(w, "Clipboard & Actions");
     sl_ui_write_open(w, "div", nullptr, "pso-cta");
-    sl_ui_write_button(w, "btn-lic-save", "Save License", "Save");
+    if (mode == PREBURST_LICENSE_SAVE) {
+        char save_lbl[64];
+        std::snprintf(save_lbl, sizeof save_lbl, "Save to Memory Card (Slot %c)",
+                      preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A');
+        sl_ui_write_button(w, "btn-lic-save", save_lbl, "Save");
+    } else {
+        sl_ui_write_button(w, "btn-lic-save", g_ui.lic_new_profile ? "Save New Account" : "Save License", "Save");
+    }
     sl_ui_write_close(w);
     sl_ui_write_button(w, "btn-lic-copy", "Copy License to Clipboard", "Copy");
     sl_ui_write_button(w, "btn-lic-paste", "Paste License from Clipboard", "Paste");
     sl_ui_write_button(w, "btn-lic-gen", "Generate Random License", "Generate");
+    if (server_profiles) {
+        char imp_pill[16];
+        std::snprintf(imp_pill, sizeof imp_pill, "Slot %c", preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A');
+        sl_ui_write_button(w, "btn-lic-import-card", "Import from Memory Card", imp_pill);
+        if (!g_ui.lic_new_profile && g_ui.lic_prof_old[0] != '\0') {
+            sl_ui_write_open(w, "div", nullptr, g_ui.confirm_prof_delete ? "pso-danger armed" : "pso-danger");
+            sl_ui_write_button(w, "btn-prof-del",
+                               g_ui.confirm_prof_delete ? "Confirm Delete Account" : "Delete Account",
+                               g_ui.confirm_prof_delete ? "Confirm" : "Delete");
+            sl_ui_write_close(w);
+        }
+    }
     sl_ui_write_button(w, "back", "Back to Servers", "Back");
     sl_ui_write_section_close(w);
+    std::memset(profs, 0, sizeof profs);
 }
 
 void write_online_page(void* user, sl_ui_writer* w) {
@@ -797,6 +1019,8 @@ void handle_online_field(void* user, const char* id, const char* text) {
         (void)apply_host_or_address(text, true);
     } else if (std::strcmp(id, "fld-port") == 0) {
         trim_copy(g_ui.form_port, sizeof g_ui.form_port, text);
+    } else if (std::strcmp(id, "fld-prof-name") == 0) {
+        trim_copy(g_ui.lic_prof_name, sizeof g_ui.lic_prof_name, text);
     } else if (std::strcmp(id, "fld-serial") == 0) {
         trim_copy(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, text);
     } else if (std::strcmp(id, "fld-access") == 0) {
@@ -893,6 +1117,8 @@ void handle_online_act(void* user, const char* id, const char* value) {
     if (std::strcmp(id, "back") == 0) {
         g_ui.view = VIEW_LIST;
         g_ui.confirm_delete = false;
+        g_ui.confirm_prof_delete = false;
+        g_ui.lic_new_profile = false;
         set_status("");
         return;
     }
@@ -903,7 +1129,8 @@ void handle_online_act(void* user, const char* id, const char* value) {
             return;
         }
         const uint32_t party = preburst_online_party_size();
-        if (party > 1) {
+        const uint8_t mode = selected_server_license_mode();
+        if (party > 1 || mode != PREBURST_LICENSE_SAVE) {
             preburst_license cards[4]{};
             for (uint32_t s = 0; s < party && s < 4; ++s)
                 (void)preburst_memcard_get_seat_license(s, &cards[s]);
@@ -917,6 +1144,45 @@ void handle_online_act(void* user, const char* id, const char* value) {
         g_connect_outcome.store(1, std::memory_order_release);
         g_ui.connect_mode = false;
         (void)sl_ui_hide();
+        return;
+    }
+
+    if (std::strncmp(id, "seat-quick-", 11) == 0) {
+        const uint32_t seat = static_cast<uint32_t>(std::strtoul(id + 11, nullptr, 10));
+        if (seat >= 4 || g_ui.selected_server[0] == '\0')
+            return;
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+        int32_t seat_profs[4] = {-1, -1, -1, -1};
+        const uint32_t pcount =
+            preburst_online_list_profiles(g_ui.selected_server, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+        if (pcount == 0 || (pcount == 1 && seat_profs[seat] >= 0)) {
+            g_ui.lic_seat = seat;
+            load_license_into_form(g_ui.selected_server, seat);
+            g_ui.view = VIEW_LICENSE;
+            set_status("Configure or add an account for this player seat.");
+            std::memset(profs, 0, sizeof profs);
+            return;
+        }
+        const int32_t cur = seat_profs[seat];
+        const int32_t next = (cur < 0) ? 0 : (cur + 1 < static_cast<int32_t>(pcount) ? cur + 1 : 0);
+        int32_t swapped_seat = -1;
+        for (uint32_t s = 0; s < 4; ++s) {
+            if (s != seat && seat_profs[s] == next) {
+                swapped_seat = static_cast<int32_t>(s);
+                break;
+            }
+        }
+        if (preburst_online_assign_seat_profile(g_ui.selected_server, seat, profs[next].name) != 0) {
+            char msg[160];
+            if (swapped_seat >= 0 && cur >= 0 && static_cast<uint32_t>(cur) < pcount) {
+                std::snprintf(msg, sizeof msg, "Swapped P%u (%s) with P%u (%s).", (unsigned)(seat + 1),
+                              profs[next].name, (unsigned)(swapped_seat + 1), profs[cur].name);
+            } else {
+                std::snprintf(msg, sizeof msg, "Assigned %s to P%u.", profs[next].name, (unsigned)(seat + 1));
+            }
+            set_status(msg);
+        }
+        std::memset(profs, 0, sizeof profs);
         return;
     }
 
@@ -960,6 +1226,111 @@ void handle_online_act(void* user, const char* id, const char* value) {
         g_ui.lic_seat = (g_ui.lic_seat + 1) % 4;
         load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
         set_status("");
+        return;
+    }
+
+    if (std::strcmp(id, "btn-lic-assign") == 0) {
+        if (g_ui.selected_server[0] == '\0')
+            return;
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+        int32_t seat_profs[4] = {-1, -1, -1, -1};
+        const uint32_t pcount =
+            preburst_online_list_profiles(g_ui.selected_server, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+        if (pcount > 0) {
+            const int32_t cur = seat_profs[g_ui.lic_seat];
+            const int32_t next = (cur < 0) ? 0 : (cur + 1 < static_cast<int32_t>(pcount) ? cur + 1 : 0);
+            int32_t swapped_seat = -1;
+            for (uint32_t s = 0; s < 4; ++s) {
+                if (s != g_ui.lic_seat && seat_profs[s] == next) {
+                    swapped_seat = static_cast<int32_t>(s);
+                    break;
+                }
+            }
+            if (preburst_online_assign_seat_profile(g_ui.selected_server, g_ui.lic_seat, profs[next].name) != 0) {
+                load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
+                char msg[160];
+                if (swapped_seat >= 0 && cur >= 0 && static_cast<uint32_t>(cur) < pcount) {
+                    std::snprintf(msg, sizeof msg, "Swapped P%u (%s) with P%u (%s).", (unsigned)(g_ui.lic_seat + 1),
+                                  profs[next].name, (unsigned)(swapped_seat + 1), profs[cur].name);
+                } else {
+                    std::snprintf(msg, sizeof msg, "Assigned %s to P%u.", profs[next].name,
+                                  (unsigned)(g_ui.lic_seat + 1));
+                }
+                set_status(msg);
+            }
+        }
+        std::memset(profs, 0, sizeof profs);
+        return;
+    }
+
+    if (std::strncmp(id, "prof-", 5) == 0) {
+        const uint32_t idx = static_cast<uint32_t>(std::strtoul(id + 5, nullptr, 10));
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+        const uint32_t pcount =
+            preburst_online_list_profiles(g_ui.selected_server, profs, PREBURST_MAX_LICENSE_PROFILES, nullptr);
+        if (idx < pcount) {
+            load_profile_into_form(profs[idx]);
+            char msg[128];
+            std::snprintf(msg, sizeof msg, "Editing saved account \"%s\".", profs[idx].name);
+            set_status(msg);
+        }
+        std::memset(profs, 0, sizeof profs);
+        return;
+    }
+
+    if (std::strcmp(id, "btn-prof-new") == 0) {
+        g_ui.lic_new_profile = true;
+        g_ui.confirm_prof_delete = false;
+        g_ui.lic_prof_old[0] = '\0';
+        g_ui.lic_prof_name[0] = '\0';
+        g_ui.lic_serial_dec[0] = '\0';
+        g_ui.lic_access[0] = '\0';
+        g_ui.lic_password[0] = '\0';
+        g_ui.hide_credentials = false;
+        set_status("Enter an Account Label and credentials, then press Save New Account.");
+        return;
+    }
+
+    if (std::strcmp(id, "btn-prof-del") == 0) {
+        if (g_ui.selected_server[0] == '\0' || g_ui.lic_prof_old[0] == '\0')
+            return;
+        if (!g_ui.confirm_prof_delete) {
+            g_ui.confirm_prof_delete = true;
+            set_status("Press Confirm Delete Account to remove this saved account.", true);
+            return;
+        }
+        char doomed[33];
+        copy_str(doomed, sizeof doomed, g_ui.lic_prof_old);
+        if (preburst_online_delete_profile(g_ui.selected_server, doomed) != 0) {
+            load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
+            char msg[128];
+            std::snprintf(msg, sizeof msg, "Deleted saved account \"%s\".", doomed);
+            set_status(msg);
+        } else {
+            set_status("Could not delete that saved account.", true);
+        }
+        return;
+    }
+
+    if (std::strcmp(id, "btn-lic-import-card") == 0) {
+        preburst_license card{};
+        const char slot_ch = preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A';
+        if (preburst_memcard_get_seat_license(g_ui.lic_seat, &card) == 0) {
+            char msg[128];
+            std::snprintf(msg, sizeof msg, "Memory Card Slot %c has no saved Hunter's License yet.", slot_ch);
+            set_status(msg, true);
+            return;
+        }
+        char dec[11] = "";
+        preburst_online_serial_to_decimal(card.serial, dec);
+        copy_str(g_ui.lic_serial_dec, sizeof g_ui.lic_serial_dec, dec[0] ? dec : card.serial);
+        copy_str(g_ui.lic_access, sizeof g_ui.lic_access, card.access_key);
+        copy_str(g_ui.lic_password, sizeof g_ui.lic_password, card.password);
+        std::memset(&card, 0, sizeof card);
+        g_ui.hide_credentials = false;
+        char msg[144];
+        std::snprintf(msg, sizeof msg, "Imported credentials from Memory Card Slot %c. Press Save to keep.", slot_ch);
+        set_status(msg);
         return;
     }
 
@@ -1124,28 +1495,83 @@ void handle_online_act(void* user, const char* id, const char* value) {
         copy_str(g_ui.lic_access, sizeof g_ui.lic_access, lic.access_key);
 
         const uint8_t mode = selected_server_license_mode();
-        bool saved_server = false;
-        if (g_ui.selected_server[0] != '\0')
-            saved_server = preburst_online_set_seat_license(g_ui.selected_server, g_ui.lic_seat, &lic) > 0;
-        bool saved_card = false;
-        if (g_ui.lic_seat == 0 || mode == PREBURST_LICENSE_SAVE)
-            saved_card = preburst_memcard_set_seat_license(g_ui.lic_seat, &lic) != 0;
-
-        char msg[160];
-        if (saved_server && saved_card)
-            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License to server and GC Memory Card.",
-                          (unsigned)(g_ui.lic_seat + 1));
-        else if (saved_server)
-            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License for this server.",
-                          (unsigned)(g_ui.lic_seat + 1));
-        else if (saved_card)
-            std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License to GC Memory Card.",
-                          (unsigned)(g_ui.lic_seat + 1));
-        else {
-            set_status("Add and select a server first to save this license.", true);
+        char msg[180];
+        if (mode == PREBURST_LICENSE_SAVE || g_ui.selected_server[0] == '\0') {
+            const char slot_ch = preburst_memcard_seat_slot(g_ui.lic_seat) == 1 ? 'B' : 'A';
+            if (preburst_memcard_set_seat_license(g_ui.lic_seat, &lic) != 0) {
+                std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License to GC Memory Card (Slot %c).",
+                              (unsigned)(g_ui.lic_seat + 1), slot_ch);
+                set_status(msg);
+            } else {
+                set_status("Could not write Hunter's License to GC Memory Card.", true);
+            }
+            std::memset(&lic, 0, sizeof lic);
             return;
         }
-        set_status(msg);
+
+        // Preserve simple unnamed legacy format when saving directly to a seat with no custom account label;
+        // use named profiles whenever the user provides a label, creates a new account, or edits an existing profile.
+        if (!g_ui.lic_new_profile && g_ui.lic_prof_old[0] == '\0' && g_ui.lic_prof_name[0] == '\0') {
+            if (preburst_online_set_seat_license(g_ui.selected_server, g_ui.lic_seat, &lic) > 0) {
+                load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
+                std::snprintf(msg, sizeof msg, "Saved P%u Hunter's License for %s.", (unsigned)(g_ui.lic_seat + 1),
+                              g_ui.selected_server);
+                set_status(msg);
+            } else {
+                set_status("Could not save Hunter's License for this server.", true);
+            }
+            std::memset(&lic, 0, sizeof lic);
+            return;
+        }
+
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES]{};
+        int32_t seat_profs[4] = {-1, -1, -1, -1};
+        const uint32_t pcount =
+            preburst_online_list_profiles(g_ui.selected_server, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+        preburst_license_profile prof{};
+        if (g_ui.lic_prof_name[0] != '\0') {
+            copy_str(prof.name, sizeof prof.name, g_ui.lic_prof_name);
+        } else {
+            for (uint32_t n = 1; n <= PREBURST_MAX_LICENSE_PROFILES + 4; ++n) {
+                char cand[33];
+                std::snprintf(cand, sizeof cand, "Account %u", (unsigned)n);
+                bool taken = false;
+                for (uint32_t i = 0; i < pcount; ++i)
+                    if (std::strcmp(profs[i].name, cand) == 0)
+                        taken = true;
+                if (!taken) {
+                    copy_str(prof.name, sizeof prof.name, cand);
+                    break;
+                }
+            }
+        }
+        prof.license = lic;
+        const char* old_name = g_ui.lic_new_profile ? nullptr : (g_ui.lic_prof_old[0] ? g_ui.lic_prof_old : nullptr);
+        const int32_t res = preburst_online_save_profile(g_ui.selected_server, old_name, &prof);
+        if (res == 1) {
+            bool assigned = false;
+            if (seat_profs[g_ui.lic_seat] < 0) {
+                assigned = preburst_online_assign_seat_profile(g_ui.selected_server, g_ui.lic_seat, prof.name) != 0;
+            }
+            copy_str(g_ui.lic_prof_name, sizeof g_ui.lic_prof_name, prof.name);
+            copy_str(g_ui.lic_prof_old, sizeof g_ui.lic_prof_old, prof.name);
+            g_ui.lic_new_profile = false;
+            g_ui.confirm_prof_delete = false;
+            if (assigned) {
+                std::snprintf(msg, sizeof msg, "Saved account \"%s\" and assigned to P%u.", prof.name,
+                              (unsigned)(g_ui.lic_seat + 1));
+            } else {
+                std::snprintf(msg, sizeof msg, "Saved account \"%s\" for %s.", prof.name, g_ui.selected_server);
+            }
+            set_status(msg);
+        } else if (res == -2) {
+            set_status("Another saved account already uses that label.", true);
+        } else {
+            set_status("Account Label must be 1 to 32 printable characters (no quotes).", true);
+        }
+        std::memset(profs, 0, sizeof profs);
+        std::memset(&prof, 0, sizeof prof);
+        std::memset(&lic, 0, sizeof lic);
         return;
     }
 }

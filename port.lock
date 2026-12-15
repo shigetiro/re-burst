@@ -1075,6 +1075,32 @@
       "unit": "psov3/pso/effect/TEffStarLight2D"
     },
     {
+      "address": ".text:0x80363B1C",
+      "begin": 6040,
+      "blob": "1f9429d7730e4f4c97663c417cfb83586d42c2af",
+      "end": 6955,
+      "file": "override/TEquippedItemDrawTask_render.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/player/EquippedItemDraw.cpp",
+      "symbol": "render__21TEquippedItemDrawTaskFv",
+      "text_sha256": "df13d0014bd8e9975f46168f34687510927f9b3512097ff105a6362ab1f801d0",
+      "unit": "psov3/pso/player/EquippedItemDraw"
+    },
+    {
+      "address": ".text:0x80363D4C",
+      "begin": 3919,
+      "blob": "1f9429d7730e4f4c97663c417cfb83586d42c2af",
+      "end": 5414,
+      "file": "override/TEquippedWeaponDrawTask_render.cpp",
+      "kind": "interpolation",
+      "module": "psov3",
+      "source": "src/pso/player/EquippedItemDraw.cpp",
+      "symbol": "render__23TEquippedWeaponDrawTaskFv",
+      "text_sha256": "9b6be3a731268579c5b634525575b60829dfdfbbdc66ad86f26fb7075767d6bb",
+      "unit": "psov3/pso/player/EquippedItemDraw"
+    },
+    {
       "address": ".text:0x800FAE1C",
       "begin": 12072,
       "blob": "24dfda90b5124db2a4703fda7f058cab95397652",
@@ -3400,6 +3426,19 @@
       "symbol": "open_player_names_window__14WarpPartyCheckFv",
       "text_sha256": "f4cd996de61d906c7e628ce84f7e642233f8627c72c7c47c94d52032b204d7c3",
       "unit": "psov3/pso/ui/frontend/TAdVIConfigGC"
+    },
+    {
+      "address": ".text:0x8024ECDC",
+      "begin": 2515,
+      "blob": "d7cd3e8b60d71593a7c5d0ef4beda0774b2584ef",
+      "end": 3229,
+      "file": "override/WindowDrawContext_get_viewport_offset.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowDrawContext.cpp",
+      "symbol": "get_viewport_offset__17WindowDrawContextFl",
+      "text_sha256": "35a5f3b6a8737a7d3f91cac60d3600dd4604c670a651f704e8fa727b3e24404e",
+      "unit": "psov3/pso/ui/window/WindowDrawContext"
     },
     {
       "address": ".text:0x8028D628",

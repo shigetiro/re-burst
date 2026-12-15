@@ -9,6 +9,7 @@ void TProtocol::seq_jump(TRecvPort &port_info, TPlyMeetUserExtension &extension)
         new_ip_addr = port_info.ip_addr;
         new_port = port_info.port;
         meet_user_settings = extension;
+        online_split_on_p1_seq_jump(&port_info, &extension);
     }
 
     close();

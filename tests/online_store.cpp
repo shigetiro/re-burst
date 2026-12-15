@@ -577,6 +577,118 @@ void server_list(const fs::path& root) {
         CHECK(preburst_online_validate_party_licenses("SaveSplit", 2, cards, err, sizeof err) == 1);
     }
 
+    // Named per-player license profiles ([[profile]] + [seats]) in a single license.toml for pre-registered servers.
+    {
+        preburst_online_entry prereg{};
+        std::strcpy(prereg.name, "SchthackPreReg");
+        std::strcpy(prereg.host, "pso.schthack.com");
+        prereg.port = 9103;
+        prereg.license_mode = PREBURST_LICENSE_FIXED;
+        CHECK(preburst_online_save_entry(nullptr, &prereg) == 1);
+        choose("SchthackPreReg");
+
+        // 1P validation rejects an unconfigured fixed server cleanly before connecting.
+        char err[224] = "";
+        CHECK(preburst_online_validate_party_licenses("SchthackPreReg", 1, nullptr, err, sizeof err) == 0);
+        CHECK(std::strstr(err, "Player 1") != nullptr);
+
+        preburst_license_profile alice{};
+        std::strcpy(alice.name, "Alice");
+        std::strcpy(alice.license.serial, "0BADF00D");
+        std::strcpy(alice.license.access_key, "ALICE1234567");
+        std::strcpy(alice.license.password, "AlicePW1");
+
+        preburst_license_profile bob{};
+        std::strcpy(bob.name, "Bob");
+        std::strcpy(bob.license.serial, "22334455");
+        std::strcpy(bob.license.access_key, "BOB987654321");
+        std::strcpy(bob.license.password, "BobPass2");
+
+        preburst_license_profile charlie{};
+        std::strcpy(charlie.name, "Charlie");
+        std::strcpy(charlie.license.serial, "33333333");
+        std::strcpy(charlie.license.access_key, "CHARLIE11111");
+        std::strcpy(charlie.license.password, "Charl3");
+
+        CHECK(preburst_online_save_profile("SchthackPreReg", nullptr, &alice) == 1);
+        CHECK(preburst_online_save_profile("SchthackPreReg", nullptr, &bob) == 1);
+        CHECK(preburst_online_save_profile("SchthackPreReg", nullptr, &charlie) == 1);
+
+        // Assign Alice->P1, Bob->P2, Charlie->P3.
+        CHECK(preburst_online_assign_seat_profile("SchthackPreReg", 0, "Alice") == 1);
+        CHECK(preburst_online_assign_seat_profile("SchthackPreReg", 1, "Bob") == 1);
+        CHECK(preburst_online_assign_seat_profile("SchthackPreReg", 2, "Charlie") == 1);
+
+        preburst_license_profile listed[PREBURST_MAX_LICENSE_PROFILES]{};
+        int32_t seat_map[4] = {-1, -1, -1, -1};
+        CHECK(preburst_online_list_profiles("SchthackPreReg", listed, PREBURST_MAX_LICENSE_PROFILES, seat_map) == 3);
+        CHECK(seat_map[0] == 0 && seat_map[1] == 1 && seat_map[2] == 2 && seat_map[3] == -1);
+
+        // Single license.toml file with [seats] and [[profile]], owner-only permissions, zero credentials logged.
+        const fs::path prereg_file = root / "servers" / "SchthackPreReg" / "license.toml";
+        const std::string prereg_text = read_text(prereg_file);
+        CHECK(prereg_text.find("[seats]") != std::string::npos);
+        CHECK(prereg_text.find("[[profile]]") != std::string::npos);
+        CHECK(prereg_text.find("p1 = \"Alice\"") != std::string::npos);
+        CHECK(prereg_text.find("p2 = \"Bob\"") != std::string::npos);
+        CHECK(prereg_text.find("p3 = \"Charlie\"") != std::string::npos);
+        int prereg_files = 0;
+        for (const auto& e : fs::directory_iterator(root / "servers" / "SchthackPreReg"))
+            if (e.is_regular_file())
+                ++prereg_files;
+        CHECK(prereg_files == 1);
+#if !defined(_WIN32)
+        CHECK(mode_of(prereg_file) == 0600);
+#endif
+        CHECK(!logged("0BADF00D") && !logged("ALICE1234567") && !logged("AlicePW1"));
+        CHECK(!logged("22334455") && !logged("BOB987654321") && !logged("BobPass2"));
+
+        // Automatic seat swap: assigning Bob to P1 swaps Alice into P2 without overwriting either account.
+        CHECK(preburst_online_assign_seat_profile("SchthackPreReg", 0, "Bob") == 1);
+        CHECK(preburst_online_list_profiles("SchthackPreReg", listed, PREBURST_MAX_LICENSE_PROFILES, seat_map) == 3);
+        CHECK(seat_map[0] == 1 && seat_map[1] == 0 && seat_map[2] == 2);
+        preburst_license p1_got{};
+        preburst_license p2_got{};
+        CHECK(preburst_online_seat_license(0, &p1_got) == 1);
+        CHECK(preburst_online_seat_license(1, &p2_got) == 1);
+        CHECK(std::strcmp(p1_got.serial, "22334455") == 0);
+        CHECK(std::strcmp(p2_got.serial, "0BADF00D") == 0);
+        CHECK(preburst_online_validate_party_licenses("SchthackPreReg", 3, nullptr, err, sizeof err) == 1);
+
+        // Rename Alice -> AliceMain preserves P2 assignment; duplicate rename rejected (-2).
+        preburst_license_profile renamed_alice = alice;
+        std::strcpy(renamed_alice.name, "AliceMain");
+        CHECK(preburst_online_save_profile("SchthackPreReg", "Alice", &renamed_alice) == 1);
+        std::strcpy(renamed_alice.name, "Bob");
+        CHECK(preburst_online_save_profile("SchthackPreReg", "AliceMain", &renamed_alice) == -2);
+        CHECK(preburst_online_list_profiles("SchthackPreReg", listed, PREBURST_MAX_LICENSE_PROFILES, seat_map) == 3);
+        CHECK(std::strcmp(listed[seat_map[1]].name, "AliceMain") == 0);
+
+        // Duplicate serial across two named accounts reports both account names in validation error.
+        preburst_license_profile clone_bob = charlie;
+        std::strcpy(clone_bob.name, "CloneBob");
+        std::strcpy(clone_bob.license.serial, "22334455");
+        CHECK(preburst_online_save_profile("SchthackPreReg", nullptr, &clone_bob) == 1);
+        CHECK(preburst_online_assign_seat_profile("SchthackPreReg", 2, "CloneBob") == 1);
+        CHECK(preburst_online_validate_party_licenses("SchthackPreReg", 3, nullptr, err, sizeof err) == 0);
+        CHECK(std::strstr(err, "Bob") != nullptr && std::strstr(err, "CloneBob") != nullptr);
+
+        // Delete CloneBob unassigns P3 while preserving P1 (Bob) and P2 (AliceMain).
+        CHECK(preburst_online_delete_profile("SchthackPreReg", "CloneBob") == 1);
+        CHECK(preburst_online_list_profiles("SchthackPreReg", listed, PREBURST_MAX_LICENSE_PROFILES, seat_map) == 3);
+        CHECK(seat_map[0] == 1 && seat_map[1] == 0 && seat_map[2] == -1);
+        CHECK(preburst_online_validate_party_licenses("SchthackPreReg", 2, nullptr, err, sizeof err) == 1);
+        CHECK(preburst_online_validate_party_licenses("SchthackPreReg", 3, nullptr, err, sizeof err) == 0);
+
+        // Server rename migrates all named profiles & seat assignments cleanly.
+        preburst_online_entry renamed_srv = prereg;
+        std::strcpy(renamed_srv.name, "Schthack GC");
+        CHECK(preburst_online_save_entry("SchthackPreReg", &renamed_srv) == 1);
+        CHECK(preburst_online_list_profiles("Schthack GC", listed, PREBURST_MAX_LICENSE_PROFILES, seat_map) == 3);
+        CHECK(seat_map[0] == 1 && std::strcmp(listed[seat_map[0]].name, "Bob") == 0);
+        CHECK(seat_map[1] == 0 && std::strcmp(listed[seat_map[1]].name, "AliceMain") == 0);
+    }
+
     choose("");
     sl_fs_shutdown();
 }

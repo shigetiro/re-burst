@@ -49,4 +49,5 @@ void TLobby::handle_lobby_enter(TPlyJoinLobbyEntry *ents, int n, int client_id, 
     event_theme_id = event_theme;
     request_floor_reload();
     protocol_instance->m_recv_handlers.handle_1A_D5_recv_text = handle_lobby_text;
+    online_split_on_p1_lobby_enter(ents, n, lobby, block);
 }

@@ -71,19 +71,32 @@ std::atomic<int32_t> last_result{-1};
 std::atomic<int32_t> license_in_use{0};
 
 constexpr uint32_t max_license_seats = 4;
+constexpr uint32_t max_license_profiles = PREBURST_MAX_LICENSE_PROFILES;
 
-// All 4 seats' Hunter's Licenses stored inside one user:servers/<entry>/license.toml:
-// seat 0 (P1) lives at top-level (100% backwards-compatible); seats 1..3 (P2..P4) live in [seat.2]..[seat.4].
-struct LicenseBundle {
-    preburst_license seats[max_license_seats];
-    bool present[max_license_seats];
-    bool valid[max_license_seats];
+struct ProfileEntry {
+    preburst_license_profile profile;
+    bool present;
+    bool valid;
+    bool legacy_default; // synthesized from legacy top-level or [seat.N]
 };
 
-// A license bundle made in a run without the user folders, kept for the run alone, by the entry's folder name.
+// All Hunter's License profiles and seat assignments stored inside one user:servers/<entry>/license.toml.
+// Supports both:
+//  - Legacy / auto-generated format: top-level P1 + optional [seat.2]..[seat.4] (named_layout == false)
+//  - Named accounts format: [seats] (p1..p4 = "<name>") + [[profile]] entries (named_layout == true)
+struct LicenseStore {
+    ProfileEntry profiles[max_license_profiles];
+    uint32_t profile_count;
+    int32_t seat_profile[max_license_seats]; // index into profiles[], or -1 if unassigned
+    bool named_layout;
+
+    LicenseStore() : profiles{}, profile_count(0), seat_profile{-1, -1, -1, -1}, named_layout(false) {}
+};
+
+// A license store kept in memory in a run without user folders, by the entry's folder name.
 struct KeptLicense {
     char folder[name_max + 1];
-    LicenseBundle bundle;
+    LicenseStore store;
 };
 KeptLicense kept[8];
 uint32_t kept_count;
@@ -307,7 +320,7 @@ void parse_toml(char* text, const char* what, Fn fn) {
             SL_WARN(module,
                     "%s, line %u: not a line this reads (`[[server]]`, `key = \"text\"` or `key = 123`); "
                     "skipped",
-                    what, line_number);
+                    what, (unsigned)line_number);
         line = next;
     }
 }
@@ -589,7 +602,8 @@ bool valid_license(const preburst_license& license) {
     return value != 0;
 }
 
-// Maps a TOML table name in license.toml to its seat index: "" -> 0 (P1), "seat.2" -> 1, "seat.3" -> 2, "seat.4" -> 3.
+// Maps a legacy TOML table name in license.toml to its seat index: "" -> 0 (P1), "seat.2" -> 1, "seat.3" -> 2,
+// "seat.4" -> 3.
 int license_table_seat(const char* table) {
     if (table[0] == '\0')
         return 0;
@@ -602,47 +616,230 @@ int license_table_seat(const char* table) {
     return -1;
 }
 
-// Reads all seats from `user:servers/<folder>/license.toml` into *bundle.
+int seats_key_index(const char* key) {
+    if (std::strcmp(key, "p1") == 0)
+        return 0;
+    if (std::strcmp(key, "p2") == 0)
+        return 1;
+    if (std::strcmp(key, "p3") == 0)
+        return 2;
+    if (std::strcmp(key, "p4") == 0)
+        return 3;
+    return -1;
+}
+
+bool valid_profile_name(const char* name) {
+    if (name == nullptr || name[0] == '\0')
+        return false;
+    size_t len = 0;
+    bool has_non_space = false;
+    for (const char* p = name; *p != '\0'; ++p) {
+        const unsigned char c = static_cast<unsigned char>(*p);
+        if (c < 0x20u || c >= 0x7Fu)
+            return false;
+        if (c != ' ')
+            has_non_space = true;
+        if (++len >= sizeof(preburst_license_profile::name))
+            return false;
+    }
+    return has_non_space;
+}
+
+void default_seat_profile_name(uint32_t seat, const LicenseStore& store, char out[33]) {
+    char base[33];
+    std::snprintf(base, sizeof base, "Player %u", (unsigned)(seat + 1));
+    auto exists = [&](const char* candidate) -> bool {
+        for (uint32_t i = 0; i < store.profile_count; ++i)
+            if (std::strcmp(store.profiles[i].profile.name, candidate) == 0)
+                return true;
+        return false;
+    };
+    if (!exists(base)) {
+        copy_text(out, 33, base, std::strlen(base));
+        return;
+    }
+    for (uint32_t suffix = 2; suffix < 99; ++suffix) {
+        std::snprintf(out, 33, "Player %u (%u)", (unsigned)(seat + 1), (unsigned)suffix);
+        if (!exists(out))
+            return;
+    }
+    copy_text(out, 33, base, std::strlen(base));
+}
+
+int32_t find_profile_index(const LicenseStore& store, const char* name) {
+    if (name == nullptr || name[0] == '\0')
+        return -1;
+    for (uint32_t i = 0; i < store.profile_count; ++i)
+        if (std::strcmp(store.profiles[i].profile.name, name) == 0)
+            return static_cast<int32_t>(i);
+    return -1;
+}
+
+const ProfileEntry* seat_entry(const LicenseStore& store, uint32_t seat) {
+    if (seat >= max_license_seats)
+        return nullptr;
+    const int32_t idx = store.seat_profile[seat];
+    if (idx < 0 || static_cast<uint32_t>(idx) >= store.profile_count)
+        return nullptr;
+    return &store.profiles[idx];
+}
+
+ProfileEntry* seat_entry_mut(LicenseStore& store, uint32_t seat) {
+    if (seat >= max_license_seats)
+        return nullptr;
+    const int32_t idx = store.seat_profile[seat];
+    if (idx < 0 || static_cast<uint32_t>(idx) >= store.profile_count)
+        return nullptr;
+    return &store.profiles[idx];
+}
+
+// Returns true when `store` can be serialized in the classic top-level + [seat.2..4] legacy format without losing
+// profile names, extra profiles, or custom seat assignments.
+bool can_write_legacy_layout(const LicenseStore& store) {
+    if (store.named_layout)
+        return false;
+    bool used[max_license_profiles]{};
+    for (uint32_t s = 0; s < max_license_seats; ++s) {
+        const int32_t idx = store.seat_profile[s];
+        if (idx < 0)
+            continue;
+        if (static_cast<uint32_t>(idx) >= store.profile_count || used[idx])
+            return false;
+        if (!store.profiles[idx].legacy_default)
+            return false;
+        used[idx] = true;
+    }
+    for (uint32_t i = 0; i < store.profile_count; ++i)
+        if (store.profiles[i].valid && !used[i])
+            return false;
+    return true;
+}
+
+// Reads all profiles and seat assignments from `user:servers/<folder>/license.toml` into *store.
 // Returns 1 if the file exists and was parsed, 0 if missing, -1 if it cannot be read.
-int read_license_bundle(const char* folder, LicenseBundle* bundle) {
-    *bundle = LicenseBundle{};
+int read_license_store(const char* folder, LicenseStore* store) {
+    *store = LicenseStore{};
     char path[name_max + 64];
     std::snprintf(path, sizeof path, "user:servers/%s/license.toml", folder);
     size_t size = 0;
     const int read = read_file(path, &size);
     if (read <= 0)
         return read;
-    parse_toml(file_text, path, [bundle](const TomlValue& value) {
-        if (value.array_start || value.is_integer)
+
+    preburst_license legacy_seats[max_license_seats]{};
+    bool legacy_present[max_license_seats]{};
+    char seat_names[max_license_seats][33]{};
+    bool has_seats_table = false;
+    bool has_profile_array = false;
+    int32_t cur_profile = -1;
+
+    parse_toml(file_text, path, [&](const TomlValue& value) {
+        if (value.array_start) {
+            if (std::strcmp(value.table, "profile") == 0) {
+                has_profile_array = true;
+                if (store->profile_count < max_license_profiles) {
+                    cur_profile = static_cast<int32_t>(store->profile_count++);
+                    store->profiles[cur_profile] = ProfileEntry{};
+                } else {
+                    cur_profile = -1;
+                }
+            } else {
+                cur_profile = -1;
+            }
             return;
+        }
+        if (value.is_integer)
+            return;
+        if (std::strcmp(value.table, "seats") == 0) {
+            has_seats_table = true;
+            const int seat = seats_key_index(value.key);
+            if (seat >= 0 && seat < (int)max_license_seats)
+                copy_text(seat_names[seat], sizeof seat_names[seat], value.text, std::strlen(value.text));
+            return;
+        }
+        if (std::strcmp(value.table, "profile") == 0 && cur_profile >= 0) {
+            ProfileEntry& pe = store->profiles[cur_profile];
+            if (std::strcmp(value.key, "name") == 0) {
+                pe.present = true;
+                copy_text(pe.profile.name, sizeof pe.profile.name, value.text, std::strlen(value.text));
+            } else if (std::strcmp(value.key, "serial") == 0) {
+                pe.present = true;
+                copy_text(pe.profile.license.serial, sizeof pe.profile.license.serial, value.text,
+                          std::strlen(value.text));
+            } else if (std::strcmp(value.key, "access_key") == 0) {
+                pe.present = true;
+                copy_text(pe.profile.license.access_key, sizeof pe.profile.license.access_key, value.text,
+                          std::strlen(value.text));
+            } else if (std::strcmp(value.key, "password") == 0) {
+                pe.present = true;
+                copy_text(pe.profile.license.password, sizeof pe.profile.license.password, value.text,
+                          std::strlen(value.text));
+            }
+            return;
+        }
         const int seat = license_table_seat(value.table);
         if (seat < 0 || seat >= (int)max_license_seats)
             return;
-        preburst_license& dst = bundle->seats[seat];
+        preburst_license& dst = legacy_seats[seat];
         if (std::strcmp(value.key, "serial") == 0) {
-            bundle->present[seat] = true;
+            legacy_present[seat] = true;
             copy_text(dst.serial, sizeof dst.serial, value.text, std::strlen(value.text));
         } else if (std::strcmp(value.key, "access_key") == 0) {
-            bundle->present[seat] = true;
+            legacy_present[seat] = true;
             copy_text(dst.access_key, sizeof dst.access_key, value.text, std::strlen(value.text));
         } else if (std::strcmp(value.key, "password") == 0) {
-            bundle->present[seat] = true;
+            legacy_present[seat] = true;
             copy_text(dst.password, sizeof dst.password, value.text, std::strlen(value.text));
         }
     });
     std::memset(file_text, 0, size);
-    for (uint32_t s = 0; s < max_license_seats; ++s) {
-        if (!bundle->present[s])
-            continue;
-        if (valid_license(bundle->seats[s])) {
-            bundle->valid[s] = true;
-        } else {
-            SL_WARN(module,
-                    "%s (seat %u) is not a license the game takes: a serial of 8 hexadecimal digits, not all 0, "
-                    "an access key of 12 digits and a password of 1 to 8 letters and digits",
-                    path, (unsigned)(s + 1));
-            bundle->seats[s] = preburst_license{};
-            bundle->valid[s] = false;
+
+    if (has_profile_array || has_seats_table) {
+        store->named_layout = true;
+        for (uint32_t i = 0; i < store->profile_count; ++i) {
+            ProfileEntry& pe = store->profiles[i];
+            if (!valid_profile_name(pe.profile.name)) {
+                char fallback[33];
+                std::snprintf(fallback, sizeof fallback, "Account %u", (unsigned)(i + 1));
+                copy_text(pe.profile.name, sizeof pe.profile.name, fallback, std::strlen(fallback));
+            }
+            if (valid_license(pe.profile.license)) {
+                pe.valid = true;
+            } else if (pe.present) {
+                SL_WARN(module,
+                        "%s (profile \"%s\") is not a license the game takes: a serial of 8 hexadecimal digits, "
+                        "not all 0, an access key of 12 digits and a password of 1 to 8 letters and digits",
+                        path, pe.profile.name);
+                pe.profile.license = preburst_license{};
+                pe.valid = false;
+            }
+        }
+        for (uint32_t s = 0; s < max_license_seats; ++s) {
+            if (seat_names[s][0] != '\0')
+                store->seat_profile[s] = find_profile_index(*store, seat_names[s]);
+        }
+    } else {
+        for (uint32_t s = 0; s < max_license_seats; ++s) {
+            if (!legacy_present[s] || store->profile_count >= max_license_profiles)
+                continue;
+            const uint32_t idx = store->profile_count++;
+            ProfileEntry& pe = store->profiles[idx];
+            pe = ProfileEntry{};
+            std::snprintf(pe.profile.name, sizeof pe.profile.name, "Player %u", (unsigned)(s + 1));
+            pe.present = true;
+            pe.legacy_default = true;
+            if (valid_license(legacy_seats[s])) {
+                pe.profile.license = legacy_seats[s];
+                pe.valid = true;
+            } else {
+                SL_WARN(module,
+                        "%s (seat %u) is not a license the game takes: a serial of 8 hexadecimal digits, not all 0, "
+                        "an access key of 12 digits and a password of 1 to 8 letters and digits",
+                        path, (unsigned)(s + 1));
+                pe.profile.license = preburst_license{};
+                pe.valid = false;
+            }
+            store->seat_profile[s] = static_cast<int32_t>(idx);
         }
     }
     return 1;
@@ -653,15 +850,16 @@ int read_seat_license(const char* folder, uint32_t seat, preburst_license* licen
     *license = preburst_license{};
     if (seat >= max_license_seats)
         return -1;
-    LicenseBundle bundle{};
-    const int read = read_license_bundle(folder, &bundle);
+    LicenseStore store{};
+    const int read = read_license_store(folder, &store);
     if (read <= 0)
         return read;
-    if (!bundle.present[seat])
+    const ProfileEntry* pe = seat_entry(store, seat);
+    if (pe == nullptr || !pe->present)
         return 0;
-    if (!bundle.valid[seat])
+    if (!pe->valid)
         return -1;
-    *license = bundle.seats[seat];
+    *license = pe->profile.license;
     return 1;
 }
 
@@ -691,19 +889,20 @@ void make_license(preburst_license* license) {
     sl_mem_host_scope_end();
 }
 
-// Generates a fresh license whose normalized serial does not collide with any other valid seat in `bundle`.
-void make_unique_seat_license(const LicenseBundle& bundle, uint32_t seat, preburst_license* license) {
+// Generates a fresh license whose normalized serial does not collide with any other valid profile in `store`.
+void make_unique_store_license(const LicenseStore& store, int32_t exclude_idx, preburst_license* license) {
     for (int attempt = 0; attempt < 64; ++attempt) {
         make_license(license);
         char cand_hex[9] = "";
         if (!normalize_serial(license->serial, cand_hex))
             continue;
         bool clash = false;
-        for (uint32_t other = 0; other < max_license_seats; ++other) {
-            if (other == seat || !bundle.valid[other])
+        for (uint32_t i = 0; i < store.profile_count; ++i) {
+            if (static_cast<int32_t>(i) == exclude_idx || !store.profiles[i].valid)
                 continue;
             char other_hex[9] = "";
-            if (normalize_serial(bundle.seats[other].serial, other_hex) && std::strcmp(cand_hex, other_hex) == 0) {
+            if (normalize_serial(store.profiles[i].profile.license.serial, other_hex) &&
+                std::strcmp(cand_hex, other_hex) == 0) {
                 clash = true;
                 break;
             }
@@ -729,9 +928,9 @@ void restrict_folder(const char* relative) {
 #endif
 }
 
-// Writes all valid seats of `bundle` atomically to `user:servers/<entry>/license.toml` (seat 0 top-level,
-// seats 1..3 as [seat.2]..[seat.4]). Returns true on success.
-bool write_license_bundle(const Entry& entry, const LicenseBundle& bundle) {
+// Writes `store` atomically to `user:servers/<entry>/license.toml` (classic top-level + [seat.2..4] when all profiles
+// are unnamed 1:1 defaults, or [seats] + [[profile]] once named accounts or custom seat assignments are used).
+bool write_license_store(const Entry& entry, const LicenseStore& store) {
     char folder[name_max + 16];
     std::snprintf(folder, sizeof folder, "user:servers/%s", entry.folder);
     sl_result result = sl_fs_create_directory(folder);
@@ -744,10 +943,11 @@ bool write_license_bundle(const Entry& entry, const LicenseBundle& bundle) {
     char relative[name_max + 16];
     std::snprintf(relative, sizeof relative, "servers/%s", entry.folder);
     restrict_folder(relative);
-    char text[2048];
+
+    char text[4096];
     size_t pos = 0;
     int written = std::snprintf(text + pos, sizeof text - pos,
-                                "# The Hunter's License pre:burst made for the server \"%s\" on its first connect.\n"
+                                "# The Hunter's License pre:burst keeps for the server \"%s\".\n"
                                 "# The server knows its player by it: keep this file, and keep it private.\n",
                                 entry.folder);
     if (written <= 0 || (size_t)written >= sizeof text) {
@@ -755,34 +955,87 @@ bool write_license_bundle(const Entry& entry, const LicenseBundle& bundle) {
         return false;
     }
     pos += (size_t)written;
-    if (bundle.valid[0]) {
-        written = std::snprintf(text + pos, sizeof text - pos,
-                                "serial = \"%s\"\n"
-                                "access_key = \"%s\"\n"
-                                "password = \"%s\"\n",
-                                bundle.seats[0].serial, bundle.seats[0].access_key, bundle.seats[0].password);
+
+    if (can_write_legacy_layout(store)) {
+        const ProfileEntry* p0 = seat_entry(store, 0);
+        if (p0 != nullptr && p0->valid) {
+            written =
+                std::snprintf(text + pos, sizeof text - pos,
+                              "serial = \"%s\"\n"
+                              "access_key = \"%s\"\n"
+                              "password = \"%s\"\n",
+                              p0->profile.license.serial, p0->profile.license.access_key, p0->profile.license.password);
+            if (written <= 0 || pos + (size_t)written >= sizeof text) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            pos += (size_t)written;
+        }
+        for (uint32_t s = 1; s < max_license_seats; ++s) {
+            const ProfileEntry* ps = seat_entry(store, s);
+            if (ps == nullptr || !ps->valid)
+                continue;
+            written = std::snprintf(text + pos, sizeof text - pos,
+                                    "\n[seat.%u]\n"
+                                    "serial = \"%s\"\n"
+                                    "access_key = \"%s\"\n"
+                                    "password = \"%s\"\n",
+                                    (unsigned)(s + 1), ps->profile.license.serial, ps->profile.license.access_key,
+                                    ps->profile.license.password);
+            if (written <= 0 || pos + (size_t)written >= sizeof text) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            pos += (size_t)written;
+        }
+    } else {
+        written = std::snprintf(text + pos, sizeof text - pos, "\n[seats]\n");
         if (written <= 0 || pos + (size_t)written >= sizeof text) {
             std::memset(text, 0, sizeof text);
             return false;
         }
         pos += (size_t)written;
-    }
-    for (uint32_t s = 1; s < max_license_seats; ++s) {
-        if (!bundle.valid[s])
-            continue;
-        written = std::snprintf(text + pos, sizeof text - pos,
-                                "\n[seat.%u]\n"
-                                "serial = \"%s\"\n"
-                                "access_key = \"%s\"\n"
-                                "password = \"%s\"\n",
-                                (unsigned)(s + 1), bundle.seats[s].serial, bundle.seats[s].access_key,
-                                bundle.seats[s].password);
-        if (written <= 0 || pos + (size_t)written >= sizeof text) {
-            std::memset(text, 0, sizeof text);
-            return false;
+        for (uint32_t s = 0; s < max_license_seats; ++s) {
+            const ProfileEntry* ps = seat_entry(store, s);
+            if (ps == nullptr || !ps->valid)
+                continue;
+            char qname[80];
+            if (write_toml_string(qname, sizeof qname, ps->profile.name) < 0) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            written = std::snprintf(text + pos, sizeof text - pos, "p%u = %s\n", (unsigned)(s + 1), qname);
+            if (written <= 0 || pos + (size_t)written >= sizeof text) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            pos += (size_t)written;
         }
-        pos += (size_t)written;
+        for (uint32_t i = 0; i < store.profile_count; ++i) {
+            const ProfileEntry& pe = store.profiles[i];
+            if (!pe.valid)
+                continue;
+            char qname[80];
+            if (write_toml_string(qname, sizeof qname, pe.profile.name) < 0) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            written = std::snprintf(text + pos, sizeof text - pos,
+                                    "\n[[profile]]\n"
+                                    "name = %s\n"
+                                    "serial = \"%s\"\n"
+                                    "access_key = \"%s\"\n"
+                                    "password = \"%s\"\n",
+                                    qname, pe.profile.license.serial, pe.profile.license.access_key,
+                                    pe.profile.license.password);
+            if (written <= 0 || pos + (size_t)written >= sizeof text) {
+                std::memset(text, 0, sizeof text);
+                return false;
+            }
+            pos += (size_t)written;
+        }
     }
+
     char path[name_max + 64];
     std::snprintf(path, sizeof path, "user:servers/%s/license.toml", entry.folder);
     result = sl_fs_write_atomic(path, text, pos);
@@ -804,7 +1057,7 @@ bool write_license_bundle(const Entry& entry, const LicenseBundle& bundle) {
     return true;
 }
 
-KeptLicense* find_kept_bundle(const char* folder, bool create) {
+KeptLicense* find_kept_store(const char* folder, bool create) {
     for (uint32_t i = 0; i < kept_count; i++)
         if (std::strcmp(kept[i].folder, folder) == 0)
             return &kept[i];
@@ -816,17 +1069,60 @@ KeptLicense* find_kept_bundle(const char* folder, bool create) {
     return &kept[slot];
 }
 
+// Loads `store` for `entry` from disk or in-memory kept store (when user folders are unavailable).
+bool load_store_for_entry(const Entry& entry, LicenseStore* store, bool* no_user_dir) {
+    *store = LicenseStore{};
+    const bool headless = sl_fs_create_directory("user:servers") == SL_ERROR_NOT_FOUND;
+    if (no_user_dir != nullptr)
+        *no_user_dir = headless;
+    if (headless) {
+        if (KeptLicense* k = find_kept_store(entry.folder, false))
+            *store = k->store;
+        return true;
+    }
+    return read_license_store(entry.folder, store) >= 0;
+}
+
+bool persist_store_for_entry(const Entry& entry, const LicenseStore& store, bool no_user_dir) {
+    if (no_user_dir) {
+        KeptLicense* k = find_kept_store(entry.folder, true);
+        k->store = store;
+        return true;
+    }
+    return write_license_store(entry, store);
+}
+
+// Assigns `license` to `seat` in `store` (updating its existing assigned profile or creating a default one).
+bool assign_license_to_seat_in_store(LicenseStore& store, uint32_t seat, const preburst_license& license) {
+    if (ProfileEntry* pe = seat_entry_mut(store, seat)) {
+        pe->profile.license = license;
+        pe->present = true;
+        pe->valid = true;
+        return true;
+    }
+    if (store.profile_count >= max_license_profiles)
+        return false;
+    const uint32_t idx = store.profile_count++;
+    ProfileEntry& pe = store.profiles[idx];
+    pe = ProfileEntry{};
+    default_seat_profile_name(seat, store, pe.profile.name);
+    pe.profile.license = license;
+    pe.present = true;
+    pe.valid = true;
+    pe.legacy_default = !store.named_layout;
+    store.seat_profile[seat] = static_cast<int32_t>(idx);
+    return true;
+}
+
 // The made license kept in memory for `folder` and `seat`, made now when there is none.
 void kept_seat_license(const Entry& entry, uint32_t seat, preburst_license* license) {
-    KeptLicense* k = find_kept_bundle(entry.folder, true);
-    if (k->bundle.valid[seat]) {
-        *license = k->bundle.seats[seat];
+    KeptLicense* k = find_kept_store(entry.folder, true);
+    if (const ProfileEntry* pe = seat_entry(k->store, seat); pe != nullptr && pe->valid) {
+        *license = pe->profile.license;
         return;
     }
-    make_unique_seat_license(k->bundle, seat, license);
-    k->bundle.seats[seat] = *license;
-    k->bundle.present[seat] = true;
-    k->bundle.valid[seat] = true;
+    make_unique_store_license(k->store, k->store.seat_profile[seat], license);
+    (void)assign_license_to_seat_in_store(k->store, seat, *license);
     licenses_made.fetch_add(1, std::memory_order_relaxed);
     SL_INFO(module, "made a Hunter's License for \"%s\" (P%u), kept for this run alone: it has no user folders",
             entry.name, (unsigned)(seat + 1));
@@ -900,25 +1196,23 @@ extern "C" int32_t preburst_online_seat_license(uint32_t seat, preburst_license*
         }
         kept_seat_license(entry, seat, license);
     } else {
-        LicenseBundle bundle{};
-        const int read = read_license_bundle(entry.folder, &bundle);
+        LicenseStore store{};
+        const int read = read_license_store(entry.folder, &store);
         if (read < 0)
             return 0;
-        if (bundle.present[seat]) {
-            if (!bundle.valid[seat])
+        const ProfileEntry* pe = seat_entry(store, seat);
+        if (pe != nullptr && pe->present) {
+            if (!pe->valid)
                 return 0;
-            *license = bundle.seats[seat];
+            *license = pe->profile.license;
         } else {
             if (entry.source == Source::fixed) {
                 SL_WARN(module, "\"%s\" (P%u) takes the license in user:servers/%s/license.toml, which is missing",
                         entry.name, (unsigned)(seat + 1), entry.folder);
                 return 0;
             }
-            make_unique_seat_license(bundle, seat, license);
-            bundle.seats[seat] = *license;
-            bundle.present[seat] = true;
-            bundle.valid[seat] = true;
-            if (!write_license_bundle(entry, bundle)) {
+            make_unique_store_license(store, store.seat_profile[seat], license);
+            if (!assign_license_to_seat_in_store(store, seat, *license) || !write_license_store(entry, store)) {
                 *license = preburst_license{};
                 return 0;
             }
@@ -1187,13 +1481,12 @@ extern "C" int32_t preburst_online_save_entry(const char* old_name, const prebur
     if (!write_all_servers(list, count))
         return 0;
 
-    // If renamed and the old folder had a license file while the new folder doesn't, migrate all seats so credentials
-    // stay intact.
+    // If renamed and the old folder had a license file while the new folder doesn't, migrate all profiles & seats.
     if (editing && old_folder[0] != '\0' && std::strcmp(old_folder, updated.folder) != 0) {
-        LicenseBundle existing{};
-        LicenseBundle already{};
-        if (read_license_bundle(old_folder, &existing) > 0 && read_license_bundle(updated.folder, &already) == 0)
-            (void)write_license_bundle(updated, existing);
+        LicenseStore existing{};
+        LicenseStore already{};
+        if (read_license_store(old_folder, &existing) > 0 && read_license_store(updated.folder, &already) == 0)
+            (void)write_license_store(updated, existing);
     }
     (void)preburst_online_choose(updated.name);
     return 1;
@@ -1268,9 +1561,9 @@ extern "C" int32_t preburst_online_get_seat_license(const char* server_name, uin
         return 0;
     if (read_seat_license(entry.folder, seat, out) > 0)
         return 1;
-    if (KeptLicense* k = find_kept_bundle(entry.folder, false)) {
-        if (k->bundle.valid[seat]) {
-            *out = k->bundle.seats[seat];
+    if (KeptLicense* k = find_kept_store(entry.folder, false)) {
+        if (const ProfileEntry* pe = seat_entry(k->store, seat); pe != nullptr && pe->valid) {
+            *out = pe->profile.license;
             return 1;
         }
     }
@@ -1289,19 +1582,12 @@ extern "C" int32_t preburst_online_set_seat_license(const char* server_name, uin
     Entry entry{};
     if (!resolve_server_entry(server_name, &entry))
         return 0;
-    if (sl_fs_create_directory("user:servers") == SL_ERROR_NOT_FOUND) {
-        KeptLicense* k = find_kept_bundle(entry.folder, true);
-        k->bundle.seats[seat] = norm;
-        k->bundle.present[seat] = true;
-        k->bundle.valid[seat] = true;
-        return 1;
-    }
-    LicenseBundle bundle{};
-    (void)read_license_bundle(entry.folder, &bundle);
-    bundle.seats[seat] = norm;
-    bundle.present[seat] = true;
-    bundle.valid[seat] = true;
-    return write_license_bundle(entry, bundle) ? 1 : 0;
+    LicenseStore store{};
+    bool headless = false;
+    (void)load_store_for_entry(entry, &store, &headless);
+    if (!assign_license_to_seat_in_store(store, seat, norm))
+        return 0;
+    return persist_store_for_entry(entry, store, headless) ? 1 : 0;
 }
 
 extern "C" int32_t preburst_online_generate_seat_license(const char* server_name, uint32_t seat,
@@ -1312,31 +1598,159 @@ extern "C" int32_t preburst_online_generate_seat_license(const char* server_name
     Entry entry{};
     const bool has_entry =
         server_name != nullptr && server_name[0] != '\0' && resolve_server_entry(server_name, &entry);
-    LicenseBundle bundle{};
-    if (has_entry) {
-        if (sl_fs_create_directory("user:servers") == SL_ERROR_NOT_FOUND) {
-            if (KeptLicense* k = find_kept_bundle(entry.folder, false))
-                bundle = k->bundle;
-        } else {
-            (void)read_license_bundle(entry.folder, &bundle);
-        }
-    }
+    LicenseStore store{};
+    bool headless = false;
+    if (has_entry)
+        (void)load_store_for_entry(entry, &store, &headless);
     preburst_license fresh{};
-    make_unique_seat_license(bundle, seat, &fresh);
+    make_unique_store_license(store, has_entry ? store.seat_profile[seat] : -1, &fresh);
     if (out != nullptr)
         *out = fresh;
     if (!has_entry)
         return 1;
-    bundle.seats[seat] = fresh;
-    bundle.present[seat] = true;
-    bundle.valid[seat] = true;
-    if (sl_fs_create_directory("user:servers") == SL_ERROR_NOT_FOUND) {
-        KeptLicense* k = find_kept_bundle(entry.folder, true);
-        k->bundle = bundle;
-    } else {
-        (void)write_license_bundle(entry, bundle);
-    }
+    if (!assign_license_to_seat_in_store(store, seat, fresh))
+        return 0;
+    (void)persist_store_for_entry(entry, store, headless);
     return 1;
+}
+
+extern "C" uint32_t preburst_online_list_profiles(const char* server_name, preburst_license_profile* out,
+                                                  uint32_t capacity, int32_t seat_profiles[4]) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (seat_profiles != nullptr)
+        for (uint32_t s = 0; s < max_license_seats; ++s)
+            seat_profiles[s] = -1;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    LicenseStore store{};
+    bool headless = false;
+    if (!load_store_for_entry(entry, &store, &headless))
+        return 0;
+    uint32_t count = 0;
+    int32_t remap[max_license_profiles];
+    for (uint32_t i = 0; i < max_license_profiles; ++i)
+        remap[i] = -1;
+    for (uint32_t i = 0; i < store.profile_count; ++i) {
+        if (!store.profiles[i].valid)
+            continue;
+        remap[i] = static_cast<int32_t>(count);
+        if (out != nullptr && count < capacity)
+            out[count] = store.profiles[i].profile;
+        ++count;
+    }
+    if (seat_profiles != nullptr) {
+        for (uint32_t s = 0; s < max_license_seats; ++s) {
+            const int32_t raw = store.seat_profile[s];
+            if (raw >= 0 && static_cast<uint32_t>(raw) < store.profile_count)
+                seat_profiles[s] = remap[raw];
+        }
+    }
+    return count;
+}
+
+extern "C" int32_t preburst_online_save_profile(const char* server_name, const char* old_name,
+                                                const preburst_license_profile* profile) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (profile == nullptr || !valid_profile_name(profile->name))
+        return -1;
+    preburst_license norm = profile->license;
+    if (!normalize_serial(profile->license.serial, norm.serial) ||
+        !normalize_access_key(profile->license.access_key, norm.access_key) || !valid_license(norm))
+        return -1;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    LicenseStore store{};
+    bool headless = false;
+    (void)load_store_for_entry(entry, &store, &headless);
+
+    const bool editing = old_name != nullptr && old_name[0] != '\0';
+    int32_t target_idx = -1;
+    for (uint32_t i = 0; i < store.profile_count; ++i) {
+        if (editing && std::strcmp(store.profiles[i].profile.name, old_name) == 0) {
+            target_idx = static_cast<int32_t>(i);
+        } else if (std::strcmp(store.profiles[i].profile.name, profile->name) == 0) {
+            if (!editing)
+                target_idx = static_cast<int32_t>(i);
+            else
+                return -2;
+        }
+    }
+    if (target_idx < 0) {
+        if (store.profile_count >= max_license_profiles)
+            return 0;
+        target_idx = static_cast<int32_t>(store.profile_count++);
+        store.profiles[target_idx] = ProfileEntry{};
+    }
+    ProfileEntry& pe = store.profiles[target_idx];
+    copy_text(pe.profile.name, sizeof pe.profile.name, profile->name, std::strlen(profile->name));
+    pe.profile.license = norm;
+    pe.present = true;
+    pe.valid = true;
+    pe.legacy_default = false;
+    store.named_layout = true;
+    return persist_store_for_entry(entry, store, headless) ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_delete_profile(const char* server_name, const char* profile_name) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (profile_name == nullptr || profile_name[0] == '\0')
+        return 0;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    LicenseStore store{};
+    bool headless = false;
+    if (!load_store_for_entry(entry, &store, &headless))
+        return 0;
+    const int32_t idx = find_profile_index(store, profile_name);
+    if (idx < 0)
+        return 0;
+    for (uint32_t i = static_cast<uint32_t>(idx) + 1; i < store.profile_count; ++i)
+        store.profiles[i - 1] = store.profiles[i];
+    store.profile_count--;
+    store.profiles[store.profile_count] = ProfileEntry{};
+    for (uint32_t s = 0; s < max_license_seats; ++s) {
+        if (store.seat_profile[s] == idx)
+            store.seat_profile[s] = -1;
+        else if (store.seat_profile[s] > idx)
+            store.seat_profile[s]--;
+    }
+    store.named_layout = true;
+    return persist_store_for_entry(entry, store, headless) ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_assign_seat_profile(const char* server_name, uint32_t seat,
+                                                       const char* profile_name) {
+    std::lock_guard<std::mutex> lock(online_mutex);
+    if (seat >= max_license_seats)
+        return 0;
+    Entry entry{};
+    if (!resolve_server_entry(server_name, &entry))
+        return 0;
+    LicenseStore store{};
+    bool headless = false;
+    if (!load_store_for_entry(entry, &store, &headless))
+        return 0;
+    if (profile_name == nullptr || profile_name[0] == '\0') {
+        store.seat_profile[seat] = -1;
+        store.named_layout = true;
+        return persist_store_for_entry(entry, store, headless) ? 1 : 0;
+    }
+    const int32_t target = find_profile_index(store, profile_name);
+    if (target < 0 || !store.profiles[target].valid)
+        return 0;
+    const int32_t prev = store.seat_profile[seat];
+    if (prev != target) {
+        for (uint32_t other = 0; other < max_license_seats; ++other) {
+            if (other != seat && store.seat_profile[other] == target)
+                store.seat_profile[other] = prev;
+        }
+        store.seat_profile[seat] = target;
+    }
+    store.named_layout = true;
+    return persist_store_for_entry(entry, store, headless) ? 1 : 0;
 }
 
 extern "C" int32_t preburst_online_get_license(const char* server_name, preburst_license* out) {
@@ -1368,23 +1782,19 @@ extern "C" int32_t preburst_online_validate_party_licenses(const char* server_na
     if (!resolve_server_entry(server_name, &entry))
         return fail("Select or add a valid server first.");
 
-    LicenseBundle bundle{};
+    LicenseStore store{};
     if (entry.source != Source::save) {
-        const sl_result made = sl_fs_create_directory("user:servers");
-        if (made == SL_ERROR_NOT_FOUND) {
-            if (KeptLicense* k = find_kept_bundle(entry.folder, false))
-                bundle = k->bundle;
-        } else {
-            const int r = read_license_bundle(entry.folder, &bundle);
-            if (r < 0)
-                return fail("The server's license.toml could not be read.");
-        }
+        bool headless = false;
+        if (!load_store_for_entry(entry, &store, &headless))
+            return fail("The server's license.toml could not be read.");
     }
 
     char serials[max_license_seats][9];
+    char labels[max_license_seats][48];
     bool has_serial[max_license_seats] = {false, false, false, false};
     for (uint32_t s = 0; s < seat_count; ++s) {
         serials[s][0] = '\0';
+        std::snprintf(labels[s], sizeof labels[s], "Player %u", (unsigned)(s + 1));
         if (entry.source == Source::save) {
             preburst_license card{};
             if (card_licenses != nullptr)
@@ -1392,7 +1802,7 @@ extern "C" int32_t preburst_online_validate_party_licenses(const char* server_na
             preburst_license norm = card;
             if (!normalize_serial(card.serial, norm.serial) ||
                 !normalize_access_key(card.access_key, norm.access_key) || !valid_license(norm)) {
-                char msg[160];
+                char msg[192];
                 std::snprintf(msg, sizeof msg,
                               "Player %u is missing a valid Memory Card Hunter's License. Configure it or switch the "
                               "server to Server File mode.",
@@ -1401,39 +1811,45 @@ extern "C" int32_t preburst_online_validate_party_licenses(const char* server_na
             }
             copy_text(serials[s], sizeof serials[s], norm.serial, std::strlen(norm.serial));
             has_serial[s] = true;
-        } else if (entry.source == Source::fixed) {
-            if (!bundle.valid[s]) {
-                char msg[160];
-                std::snprintf(msg, sizeof msg,
-                              "Player %u is missing a Hunter's License for \"%s\". Open Hunter's License and set P%u.",
-                              (unsigned)(s + 1), entry.name, (unsigned)(s + 1));
-                return fail(msg);
-            }
-            char hex[9] = "";
-            if (!normalize_serial(bundle.seats[s].serial, hex)) {
-                char msg[160];
-                std::snprintf(msg, sizeof msg, "Player %u has an invalid Serial Number for \"%s\".", (unsigned)(s + 1),
-                              entry.name);
-                return fail(msg);
-            }
-            copy_text(serials[s], sizeof serials[s], hex, std::strlen(hex));
-            has_serial[s] = true;
         } else {
-            // "made": empty seats are auto-generated on first connect; existing malformed seats fail loudly; existing
-            // valid seats must not share serials with other active seats.
-            if (bundle.present[s] && !bundle.valid[s]) {
-                char msg[160];
-                std::snprintf(msg, sizeof msg,
-                              "Player %u has an invalid Hunter's License in license.toml. Open Hunter's License to "
-                              "fix P%u.",
-                              (unsigned)(s + 1), (unsigned)(s + 1));
-                return fail(msg);
-            }
-            if (bundle.valid[s]) {
+            const ProfileEntry* pe = seat_entry(store, s);
+            if (pe != nullptr && pe->profile.name[0] != '\0' && !pe->legacy_default)
+                std::snprintf(labels[s], sizeof labels[s], "Player %u (%s)", (unsigned)(s + 1), pe->profile.name);
+            if (entry.source == Source::fixed) {
+                if (pe == nullptr || !pe->valid) {
+                    char msg[192];
+                    std::snprintf(
+                        msg, sizeof msg,
+                        "Player %u is missing a Hunter's License for \"%s\". Open Hunter's License and assign P%u.",
+                        (unsigned)(s + 1), entry.name, (unsigned)(s + 1));
+                    return fail(msg);
+                }
                 char hex[9] = "";
-                if (normalize_serial(bundle.seats[s].serial, hex)) {
-                    copy_text(serials[s], sizeof serials[s], hex, std::strlen(hex));
-                    has_serial[s] = true;
+                if (!normalize_serial(pe->profile.license.serial, hex)) {
+                    char msg[192];
+                    std::snprintf(msg, sizeof msg, "%s has an invalid Serial Number for \"%s\".", labels[s],
+                                  entry.name);
+                    return fail(msg);
+                }
+                copy_text(serials[s], sizeof serials[s], hex, std::strlen(hex));
+                has_serial[s] = true;
+            } else {
+                // "made": unassigned seats auto-generate on first connect; existing malformed seats fail loudly;
+                // assigned valid seats must not share serials across active seats.
+                if (pe != nullptr && pe->present && !pe->valid) {
+                    char msg[192];
+                    std::snprintf(msg, sizeof msg,
+                                  "%s has an invalid Hunter's License in license.toml. Open Hunter's License to fix "
+                                  "P%u.",
+                                  labels[s], (unsigned)(s + 1));
+                    return fail(msg);
+                }
+                if (pe != nullptr && pe->valid) {
+                    char hex[9] = "";
+                    if (normalize_serial(pe->profile.license.serial, hex)) {
+                        copy_text(serials[s], sizeof serials[s], hex, std::strlen(hex));
+                        has_serial[s] = true;
+                    }
                 }
             }
         }
@@ -1446,11 +1862,11 @@ extern "C" int32_t preburst_online_validate_party_licenses(const char* server_na
             if (!has_serial[b])
                 continue;
             if (std::strcmp(serials[a], serials[b]) == 0) {
-                char msg[192];
+                char msg[224];
                 std::snprintf(msg, sizeof msg,
-                              "Player %u and Player %u share the same Hunter's License Serial Number. Each local "
-                              "player needs a unique license.",
-                              (unsigned)(a + 1), (unsigned)(b + 1));
+                              "%s and %s share the same Hunter's License Serial Number. Each local player needs a "
+                              "unique license.",
+                              labels[a], labels[b]);
                 return fail(msg);
             }
         }

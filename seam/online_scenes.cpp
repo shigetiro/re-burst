@@ -56,6 +56,7 @@ enum FieldTarget : uint8_t {
     FIELD_SERIAL = 4,
     FIELD_ACCESS = 5,
     FIELD_PASS = 6,
+    FIELD_PROF_NAME = 7,
 };
 
 // Action values matching seam/online_ui.cpp's controls.
@@ -74,6 +75,10 @@ constexpr s32 act_srv_del = 2005;
 constexpr s32 act_edit_back = 2006;
 
 constexpr s32 act_lic_seat = 3007;
+constexpr s32 act_lic_profile = 3008;
+constexpr s32 act_fld_prof_name = 3009;
+constexpr s32 act_lic_prof_new = 3010;
+constexpr s32 act_lic_prof_del = 3011;
 constexpr s32 act_tog_hide = 3000;
 constexpr s32 act_fld_serial = 3001;
 constexpr s32 act_fld_access = 3002;
@@ -170,24 +175,34 @@ uint8_t next_license_mode(uint8_t mode) {
     return PREBURST_LICENSE_MADE;
 }
 
-CharacterFile* memcard_file_for_seat(uint32_t seat) {
-    if (seat == 0)
-        return TAdSinglePlyChrSelectGC::get_instance();
+int32_t memcard_slot_for_seat(uint32_t seat) {
+    if (seat >= 4)
+        return 0;
     // Look up the seat's character slot from chr_select_request_buffer when online split-screen is queued:
     // card_slots[i] >= 4 indicates a Slot B character imported into a temporary slot, so its card license comes from
     // Slot B (secondary_card_character_save_buffer).
-    uint32_t active_idx = 0;
-    for (int i = 0; i < 4; ++i) {
-        if (chr_select_request_buffer.card_slots[i] >= 0 && chr_select_request_buffer.player_ids[i] >= 0) {
-            if (active_idx == seat) {
-                if (chr_select_request_buffer.card_slots[i] >= 4 && secondary_card_character_save_buffer != NULL)
-                    return secondary_card_character_save_buffer;
-                return TAdSinglePlyChrSelectGC::get_instance();
+    if (preburst_online_party_size() > 1) {
+        uint32_t active_idx = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (chr_select_request_buffer.card_slots[i] >= 0 && chr_select_request_buffer.player_ids[i] >= 0) {
+                if (active_idx == seat) {
+                    return (chr_select_request_buffer.card_slots[i] >= 4 &&
+                            secondary_card_character_save_buffer != NULL)
+                               ? 1
+                               : 0;
+                }
+                ++active_idx;
             }
-            ++active_idx;
         }
     }
-    if (secondary_card_character_save_buffer != NULL && secondary_card_character_save_buffer->serial_number[0] != '\0')
+    if (seat > 0 && secondary_card_character_save_buffer != NULL &&
+        secondary_card_character_save_buffer->serial_number[0] != '\0')
+        return 1;
+    return 0;
+}
+
+CharacterFile* memcard_file_for_seat(uint32_t seat) {
+    if (memcard_slot_for_seat(seat) == 1 && secondary_card_character_save_buffer != NULL)
         return secondary_card_character_save_buffer;
     return TAdSinglePlyChrSelectGC::get_instance();
 }
@@ -278,6 +293,10 @@ struct TAdServerListGC : public TObject {
 
     // Hunter's License form fields (10-digit decimal Serial, 12-char Access Key, 1-8 char Password).
     uint32_t lic_seat;
+    bool lic_new_profile;
+    bool confirm_prof_delete;
+    char lic_prof_name[33];
+    char lic_prof_old[33];
     char lic_serial_dec[16];
     char lic_access[16];
     char lic_password[16];
@@ -292,7 +311,7 @@ TAdServerListGC::TAdServerListGC(TObject* parent, bool start_in_add)
     : TObject(parent), use_rmlui(preburst_ui_available() != 0), done(false), view(VIEW_LIST), active_field(FIELD_NONE),
       editing_existing(false), confirm_delete(false), hide_credentials(false), message(NULL), menu(NULL),
       keyboard(NULL), count(0), sel_idx(-1), form_license_mode(PREBURST_LICENSE_MADE), lic_seat(0),
-      status_is_error(false) {
+      lic_new_profile(false), confirm_prof_delete(false), status_is_error(false) {
     m_name = "TAdServerListGC";
     memset(entries, 0, sizeof entries);
     selected_server[0] = '\0';
@@ -300,6 +319,8 @@ TAdServerListGC::TAdServerListGC(TObject* parent, bool start_in_add)
     form_name[0] = '\0';
     form_host[0] = '\0';
     copy_str(form_port, sizeof form_port, "9103");
+    lic_prof_name[0] = '\0';
+    lic_prof_old[0] = '\0';
     lic_serial_dec[0] = '\0';
     lic_access[0] = '\0';
     lic_password[0] = '\0';
@@ -362,6 +383,10 @@ uint8_t TAdServerListGC::current_license_mode() const {
 void TAdServerListGC::load_license_into_form(const char* server_name, uint32_t seat) {
     if (seat >= 4)
         seat = 0;
+    lic_new_profile = false;
+    confirm_prof_delete = false;
+    lic_prof_name[0] = '\0';
+    lic_prof_old[0] = '\0';
     preburst_license lic;
     memset(&lic, 0, sizeof lic);
     bool found = false;
@@ -369,9 +394,19 @@ void TAdServerListGC::load_license_into_form(const char* server_name, uint32_t s
     if (mode == PREBURST_LICENSE_SAVE) {
         if (preburst_memcard_get_seat_license(seat, &lic) != 0)
             found = true;
-    } else if (server_name != NULL && server_name[0] != '\0' &&
-               preburst_online_get_seat_license(server_name, seat, &lic) != 0) {
-        found = true;
+    } else if (server_name != NULL && server_name[0] != '\0') {
+        preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES];
+        int32_t seat_profs[4] = {-1, -1, -1, -1};
+        const uint32_t pcount =
+            preburst_online_list_profiles(server_name, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+        if (seat_profs[seat] >= 0 && (uint32_t)seat_profs[seat] < pcount) {
+            const preburst_license_profile& p = profs[seat_profs[seat]];
+            copy_str(lic_prof_name, sizeof lic_prof_name, p.name);
+            copy_str(lic_prof_old, sizeof lic_prof_old, p.name);
+            lic = p.license;
+            found = true;
+        }
+        memset(profs, 0, sizeof profs);
     } else if (seat == 0 && preburst_memcard_get_seat_license(0, &lic) != 0) {
         found = true;
     }
@@ -612,19 +647,38 @@ void TAdServerListGC::open_license_view(s16 focus_row) {
     view = VIEW_LICENSE;
     active_field = FIELD_NONE;
 
+    const uint8_t mode = current_license_mode();
+    const bool server_profiles = (selected_server[0] != '\0' && mode != PREBURST_LICENSE_SAVE);
+    preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES];
+    int32_t seat_profs[4] = {-1, -1, -1, -1};
+    const uint32_t pcount = server_profiles ? preburst_online_list_profiles(selected_server, profs,
+                                                                            PREBURST_MAX_LICENSE_PROFILES, seat_profs)
+                                            : 0;
+    const char* assigned_name =
+        (server_profiles && seat_profs[lic_seat] >= 0 && (uint32_t)seat_profs[lic_seat] < pcount)
+            ? profs[seat_profs[lic_seat]].name
+            : NULL;
+
     message = create_message_window_for_size((NJS_POINT2*)msg_pos, (NJS_POINT2*)msg_size);
     {
-        char title[128];
-        if (selected_server[0] != '\0')
+        char title[144];
+        if (mode == PREBURST_LICENSE_SAVE) {
+            snprintf(title, sizeof title, "Hunter's License (P%u - Memory Card Slot %c)", (unsigned)(lic_seat + 1),
+                     preburst_memcard_seat_slot(lic_seat) == 1 ? 'B' : 'A');
+        } else if (selected_server[0] != '\0' && assigned_name != NULL) {
+            snprintf(title, sizeof title, "Hunter's License - %s (P%u: %s)", selected_server, (unsigned)(lic_seat + 1),
+                     assigned_name);
+        } else if (selected_server[0] != '\0') {
             snprintf(title, sizeof title, "Hunter's License - %s (P%u)", selected_server, (unsigned)(lic_seat + 1));
-        else
+        } else {
             snprintf(title, sizeof title, "Hunter's License (P%u)", (unsigned)(lic_seat + 1));
+        }
         message->append_line(title, 1);
     }
     if (hide_credentials) {
         char ser[32];
         char masked[128];
-        format_serial_summary(ser, sizeof ser, current_license_mode());
+        format_serial_summary(ser, sizeof ser, mode);
         snprintf(masked, sizeof masked, "SN: %s  AK: %s  PW: %s", ser, lic_access[0] ? "************" : "(not set)",
                  lic_password[0] ? "********" : "(not set)");
         message->append_line(masked, 1);
@@ -634,11 +688,32 @@ void TAdServerListGC::open_license_view(s16 focus_row) {
     if (status_msg[0] != '\0')
         message->append_line(status_msg, 1);
 
-    const s32 total_rows = hide_credentials ? 5 : 8;
+    const bool show_profile_cycle = server_profiles && pcount > 0;
+    const bool show_prof_name = server_profiles;
+    const bool show_prof_new = server_profiles && pcount < PREBURST_MAX_LICENSE_PROFILES;
+    const bool show_prof_del = server_profiles && !lic_new_profile && lic_prof_old[0] != '\0';
+    s32 total_rows = 5 + (hide_credentials ? 0 : 3) + (show_profile_cycle ? 1 : 0) + (show_prof_name ? 1 : 0) +
+                     (show_prof_new ? 1 : 0) + (show_prof_del ? 1 : 0);
     menu = create_titled_window_menu(&menu_pos, total_rows, "HUNTER'S LICENSE", local_client_id);
     uint32_t row = 0;
-    snprintf(row_labels[row], sizeof row_labels[row], "Player Seat: P%u (P1-P4)", (unsigned)(lic_seat + 1));
+    if (mode == PREBURST_LICENSE_SAVE) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Player Seat: P%u (Slot %c)", (unsigned)(lic_seat + 1),
+                 preburst_memcard_seat_slot(lic_seat) == 1 ? 'B' : 'A');
+    } else {
+        snprintf(row_labels[row], sizeof row_labels[row], "Player Seat: P%u (P1-P4)", (unsigned)(lic_seat + 1));
+    }
     menu->add_text_entry(row_labels[row++], 6, act_lic_seat);
+
+    if (show_profile_cycle) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Assigned Account (P%u): %s", (unsigned)(lic_seat + 1),
+                 assigned_name != NULL ? assigned_name : "(Unassigned)");
+        menu->add_text_entry(row_labels[row++], 6, act_lic_profile);
+    }
+    if (show_prof_name) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Account Name: %s",
+                 lic_prof_name[0] ? lic_prof_name : "(auto)");
+        menu->add_text_entry(row_labels[row++], 6, act_fld_prof_name);
+    }
 
     snprintf(row_labels[row], sizeof row_labels[row], "Mask Credentials: %s", hide_credentials ? "On" : "Off");
     menu->add_text_entry(row_labels[row++], 6, act_tog_hide);
@@ -657,12 +732,17 @@ void TAdServerListGC::open_license_view(s16 focus_row) {
         menu->add_text_entry(row_labels[row++], 6, act_fld_pass);
     }
 
-    menu->add_text_entry("Save License", 6, act_lic_save);
+    menu->add_text_entry(mode == PREBURST_LICENSE_SAVE ? "Save to Memory Card" : "Save License", 6, act_lic_save);
+    if (show_prof_new)
+        menu->add_text_entry("Add New Account", 6, act_lic_prof_new);
     menu->add_text_entry("Generate Random License", 6, act_lic_gen);
+    if (show_prof_del)
+        menu->add_text_entry(confirm_prof_delete ? "Confirm Delete Account" : "Delete Account", 6, act_lic_prof_del);
     menu->add_text_entry("Back to Servers", 6, act_lic_back);
     menu->update_layout_height(menu_width);
     if (focus_row > 0 && focus_row < total_rows)
         menu->set_selected_index(focus_row);
+    memset(profs, 0, sizeof profs);
 }
 
 void TAdServerListGC::open_field_keyboard(FieldTarget field, const char* prompt, s32 max_len) {
@@ -714,6 +794,7 @@ void TAdServerListGC::finish_field_keyboard() {
         case FIELD_SERIAL: trim_copy(lic_serial_dec, sizeof lic_serial_dec, text); break;
         case FIELD_ACCESS: trim_copy(lic_access, sizeof lic_access, text); break;
         case FIELD_PASS: trim_copy(lic_password, sizeof lic_password, text); break;
+        case FIELD_PROF_NAME: trim_copy(lic_prof_name, sizeof lic_prof_name, text); break;
         case FIELD_NONE:
         default: break;
         }
@@ -868,10 +949,62 @@ void TAdServerListGC::run_task() {
             set_status("");
             open_license_view(0);
             break;
+        case act_lic_profile: {
+            preburst_license_profile profs[PREBURST_MAX_LICENSE_PROFILES];
+            int32_t seat_profs[4] = {-1, -1, -1, -1};
+            const uint32_t pcount =
+                preburst_online_list_profiles(selected_server, profs, PREBURST_MAX_LICENSE_PROFILES, seat_profs);
+            if (pcount > 0) {
+                const int32_t cur = seat_profs[lic_seat];
+                const int32_t next = (cur < 0) ? 0 : (cur + 1 < (int32_t)pcount ? cur + 1 : 0);
+                (void)preburst_online_assign_seat_profile(selected_server, lic_seat, profs[next].name);
+                load_license_into_form(selected_server, lic_seat);
+                char msg[128];
+                snprintf(msg, sizeof msg, "Assigned %s to P%u.", profs[next].name, (unsigned)(lic_seat + 1));
+                set_status(msg);
+            }
+            memset(profs, 0, sizeof profs);
+            open_license_view(1);
+            break;
+        }
+        case act_fld_prof_name:
+            set_status("");
+            open_field_keyboard(FIELD_PROF_NAME, "Enter Account Name (e.g. Alice, Bob).", 32);
+            break;
+        case act_lic_prof_new:
+            lic_new_profile = true;
+            confirm_prof_delete = false;
+            lic_prof_old[0] = '\0';
+            lic_prof_name[0] = '\0';
+            lic_serial_dec[0] = '\0';
+            lic_access[0] = '\0';
+            lic_password[0] = '\0';
+            hide_credentials = false;
+            set_status("Enter credentials for the new account, then select Save License.");
+            open_license_view();
+            break;
+        case act_lic_prof_del:
+            if (!confirm_prof_delete) {
+                confirm_prof_delete = true;
+                set_status("Press Confirm Delete Account to remove this saved account.", true);
+                open_license_view();
+                return;
+            }
+            if (lic_prof_old[0] != '\0' && preburst_online_delete_profile(selected_server, lic_prof_old) != 0) {
+                char msg[128];
+                snprintf(msg, sizeof msg, "Deleted account %s.", lic_prof_old);
+                load_license_into_form(selected_server, lic_seat);
+                set_status(msg);
+            } else {
+                play_sound_effect(0x53F06, 0, 0, 0);
+                set_status("Could not delete that account.", true);
+            }
+            open_license_view();
+            break;
         case act_tog_hide:
             hide_credentials = !hide_credentials;
             set_status("");
-            open_license_view(1);
+            open_license_view();
             break;
         case act_fld_serial:
             set_status("");
@@ -897,7 +1030,7 @@ void TAdServerListGC::run_task() {
             memset(&fresh, 0, sizeof fresh);
             hide_credentials = false;
             set_status("Generated new license. Select Save License to keep.");
-            open_license_view(5);
+            open_license_view();
             break;
         }
         case act_lic_save: {
@@ -906,20 +1039,20 @@ void TAdServerListGC::run_task() {
             if (preburst_online_normalize_serial(lic_serial_dec, lic.serial) == 0) {
                 play_sound_effect(0x53F06, 0, 0, 0);
                 set_status("Serial must be 10 decimal digits (non-zero).", true);
-                open_license_view(hide_credentials ? 2 : 2);
+                open_license_view();
                 return;
             }
             if (!strip_access_key(lic_access, lic.access_key)) {
                 play_sound_effect(0x53F06, 0, 0, 0);
                 set_status("Access Key must be 12 letters or digits.", true);
-                open_license_view(hide_credentials ? 2 : 3);
+                open_license_view();
                 return;
             }
             copy_str(lic.password, sizeof lic.password, lic_password);
             if (!valid_password(lic.password) || preburst_online_license_valid(&lic) == 0) {
                 play_sound_effect(0x53F06, 0, 0, 0);
                 set_status("Password must be 1 to 8 letters or digits.", true);
-                open_license_view(hide_credentials ? 2 : 4);
+                open_license_view();
                 return;
             }
             char dec[11] = "";
@@ -928,26 +1061,49 @@ void TAdServerListGC::run_task() {
             copy_str(lic_access, sizeof lic_access, lic.access_key);
 
             const uint8_t mode = current_license_mode();
-            bool saved_server = false;
-            if (selected_server[0] != '\0')
-                saved_server = preburst_online_set_seat_license(selected_server, lic_seat, &lic) > 0;
-            bool saved_card = false;
-            if (lic_seat == 0 || mode == PREBURST_LICENSE_SAVE)
-                saved_card = preburst_memcard_set_seat_license(lic_seat, &lic) != 0;
-            memset(&lic, 0, sizeof lic);
-
-            char msg[144];
-            if (saved_server && saved_card)
-                snprintf(msg, sizeof msg, "Saved P%u Hunter's License to server and Memory Card.",
+            char msg[160];
+            bool ok = false;
+            if (mode == PREBURST_LICENSE_SAVE || selected_server[0] == '\0') {
+                ok = preburst_memcard_set_seat_license(lic_seat, &lic) != 0;
+                snprintf(msg, sizeof msg,
+                         ok ? "Saved P%u Hunter's License to Memory Card (Slot %c)." : "Could not save to Memory Card.",
+                         (unsigned)(lic_seat + 1), preburst_memcard_seat_slot(lic_seat) == 1 ? 'B' : 'A');
+            } else if (lic_new_profile || lic_prof_name[0] != '\0') {
+                preburst_license_profile prof;
+                memset(&prof, 0, sizeof prof);
+                if (lic_prof_name[0] != '\0')
+                    copy_str(prof.name, sizeof prof.name, lic_prof_name);
+                else
+                    snprintf(prof.name, sizeof prof.name, "Player %u", (unsigned)(lic_seat + 1));
+                prof.license = lic;
+                const int32_t res =
+                    preburst_online_save_profile(selected_server, lic_new_profile ? NULL : lic_prof_old, &prof);
+                if (res == 1) {
+                    (void)preburst_online_assign_seat_profile(selected_server, lic_seat, prof.name);
+                    copy_str(lic_prof_name, sizeof lic_prof_name, prof.name);
+                    copy_str(lic_prof_old, sizeof lic_prof_old, prof.name);
+                    lic_new_profile = false;
+                    confirm_prof_delete = false;
+                    ok = true;
+                    snprintf(msg, sizeof msg, "Saved account \"%s\" and assigned to P%u.", prof.name,
+                             (unsigned)(lic_seat + 1));
+                } else if (res == -2) {
+                    copy_str(msg, sizeof msg, "Another saved account already uses that name.");
+                } else {
+                    copy_str(msg, sizeof msg, "Could not save account (check name and fields).");
+                }
+                memset(&prof, 0, sizeof prof);
+            } else {
+                ok = preburst_online_set_seat_license(selected_server, lic_seat, &lic) > 0;
+                snprintf(msg, sizeof msg,
+                         ok ? "Saved P%u Hunter's License for this server." : "Could not save license for this server.",
                          (unsigned)(lic_seat + 1));
-            else if (saved_server)
-                snprintf(msg, sizeof msg, "Saved P%u Hunter's License for this server.", (unsigned)(lic_seat + 1));
-            else if (saved_card)
-                snprintf(msg, sizeof msg, "Saved P%u Hunter's License to Memory Card.", (unsigned)(lic_seat + 1));
-            else
-                copy_str(msg, sizeof msg, "Add and select a server first to save.");
-            set_status(msg, !(saved_server || saved_card));
-            open_license_view(hide_credentials ? 2 : 5);
+            }
+            memset(&lic, 0, sizeof lic);
+            if (!ok)
+                play_sound_effect(0x53F06, 0, 0, 0);
+            set_status(msg, !ok);
+            open_license_view();
             break;
         }
         case act_lic_back:
@@ -977,7 +1133,8 @@ void TAdServerListGC::run_task() {
             return;
         }
         const uint32_t party = preburst_online_party_size();
-        if (party > 1) {
+        const uint8_t mode = current_license_mode();
+        if (party > 1 || mode != PREBURST_LICENSE_SAVE) {
             preburst_license cards[4];
             memset(cards, 0, sizeof cards);
             for (uint32_t s = 0; s < party && s < 4; ++s)
@@ -1081,6 +1238,8 @@ extern "C" int32_t preburst_memcard_get_license(preburst_license* out) {
 extern "C" int32_t preburst_memcard_set_license(const preburst_license* in) {
     return preburst_memcard_set_seat_license(0, in);
 }
+
+extern "C" int32_t preburst_memcard_seat_slot(uint32_t seat) { return memcard_slot_for_seat(seat); }
 
 extern "C" uint32_t preburst_online_party_size(void) {
     if (TAdSinglePlyChrSelectGC::get_data() == 0 && TAdSelectGameModeGC::get_mode_data() == 1 &&

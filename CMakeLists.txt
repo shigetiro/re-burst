@@ -727,7 +727,8 @@ foreach(coop_g IN ITEMS "2;7650" "3;9800" "4;11950")
                      "-DLAVAPIPE_ICD=${PREBURST_LAVAPIPE_ICD}" -DDISPLAY=854x480 -DSTART_FLOOR=1:1
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
     set_tests_properties(preburst_coop_${players}p_16x9 PROPERTIES
-                         SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p_16x9: skipped, " TIMEOUT 1800)
+                         SKIP_REGULAR_EXPRESSION "preburst_coop_${players}p_16x9: skipped, " TIMEOUT 1800
+                         FIXTURES_SETUP preburst_coop_${players}p_16x9_fixture)
 endforeach()
 add_test(NAME preburst_coop_4p_16x9_ui125
          COMMAND "${CMAKE_COMMAND}" -DNAME=preburst_coop_4p_16x9_ui125
@@ -739,7 +740,26 @@ add_test(NAME preburst_coop_4p_16x9_ui125
                  "-DSETTINGS=sonar.video.ui_scale=125"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens_test.cmake")
 set_tests_properties(preburst_coop_4p_16x9_ui125 PROPERTIES
-                     SKIP_REGULAR_EXPRESSION "preburst_coop_4p_16x9_ui125: skipped, " TIMEOUT 1800)
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_4p_16x9_ui125: skipped, " TIMEOUT 1800
+                     FIXTURES_SETUP preburst_coop_4p_16x9_ui125_fixture)
+add_test(NAME preburst_coop_saber_visibility
+         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/saber_visibility_test.py"
+                 --port "$<TARGET_FILE:preburst_port>" --package "${PREBURST_PACKAGE}"
+                 --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_2p_input.txt"
+                 --scenes "${CMAKE_CURRENT_SOURCE_DIR}/tests/coop_2p.scenes"
+                 --out-dir "${CMAKE_CURRENT_BINARY_DIR}/coop_saber_visibility"
+                 --lavapipe-icd "${PREBURST_LAVAPIPE_ICD}")
+set_tests_properties(preburst_coop_saber_visibility PROPERTIES
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_saber_visibility: skipped, " TIMEOUT 1800)
+add_test(NAME preburst_coop_split_layout
+         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/split_layout_test.py"
+                 --coop-2p "${CMAKE_CURRENT_BINARY_DIR}/coop_2p_16x9/run1/gameplay.ppm"
+                 --coop-3p "${CMAKE_CURRENT_BINARY_DIR}/coop_3p_16x9/run1/gameplay.ppm"
+                 --coop-4p-ui125 "${CMAKE_CURRENT_BINARY_DIR}/coop_4p_16x9_ui125/run1/gameplay.ppm")
+set_tests_properties(preburst_coop_split_layout PROPERTIES
+                     SKIP_REGULAR_EXPRESSION "preburst_coop_split_layout: skipped, " TIMEOUT 120
+                     FIXTURES_REQUIRED
+                     "preburst_coop_2p_16x9_fixture;preburst_coop_3p_16x9_fixture;preburst_coop_4p_16x9_ui125_fixture")
 # Every video setting changed live gives the frames a run started with it gives, and set back live, a run started
 # without it's (tests/live_settings_test.cmake, its cases tests/live_settings.cases): Pioneer 2 after tests/
 # city_input.txt's walk, at 854x480, a run that sets and sets back each case in turn and a run that sets none, then
