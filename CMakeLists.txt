@@ -1223,10 +1223,19 @@ preburst_port_includes(preburst_musyx)
 target_link_libraries(preburst_musyx PRIVATE sonar::legacy sonar::kit_dolphin_sdk sonar::kit_newsyx)
 add_test(NAME preburst_musyx COMMAND preburst_musyx)
 # Each function and datum in a section of its own, and the sections nothing calls dropped at the link, by the host's
-# linker: link or lld-link on Windows (MinGW's aside), ld64 on macOS, or else GNU's and LLD's.
+# linker: link or lld-link on Windows (MinGW's aside), ld64 on macOS, or else GNU's and LLD's. COFF linkers resolve
+# symbols across loaded objects before /OPT:REF (--gc-sections) discards unreferenced sections, so dead-section links
+# also pass /FORCE:UNRESOLVED (or MinGW ld.lld's --Xlink=/force:unresolved).
+include(CheckLinkerFlag)
 set(PREBURST_OWN_SECTIONS -ffunction-sections -fdata-sections)
 if(WIN32 AND NOT MINGW)
-    set(PREBURST_DROP_SECTIONS LINKER:/OPT:REF)
+    set(PREBURST_DROP_SECTIONS LINKER:/OPT:REF LINKER:/FORCE:UNRESOLVED)
+elseif(WIN32 AND MINGW)
+    set(PREBURST_DROP_SECTIONS LINKER:--gc-sections)
+    check_linker_flag(CXX "LINKER:--Xlink=/force:unresolved" _preburst_has_xlink_force)
+    if(_preburst_has_xlink_force)
+        list(APPEND PREBURST_DROP_SECTIONS "LINKER:--Xlink=/force:unresolved")
+    endif()
 elseif(APPLE)
     set(PREBURST_DROP_SECTIONS LINKER:-dead_strip)
 else()
