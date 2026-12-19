@@ -52,6 +52,7 @@
 
 #include <sonar/render.h>
 
+#include <atomic>
 #include <cstring>
 
 namespace {
@@ -245,6 +246,41 @@ float menus_scale(int32_t viewport_index) {
     return static_cast<float>(sl_panel_layout_menu_scale(preburst_panel_layout_for(viewport_index))) / 100.0f;
 }
 
+std::atomic<uint32_t> g_cursor_menu_mask{0};
+std::atomic<uint32_t> g_standalone_menu_mask{0};
+std::atomic<int32_t> g_port_views[max_viewports] = {{0}, {0}, {0}, {0}};
+
+bool is_plain_message_window(const TWindowBase* w) {
+    if (w->m_name == nullptr)
+        return false;
+    return std::strcmp(w->m_name, "TWindowMessage") == 0 || std::strcmp(w->m_name, "TWindowMessageInfomation") == 0 ||
+           std::strcmp(w->m_name, "TWindowMessagePage") == 0 || std::strcmp(w->m_name, "TWindowMessageQuest") == 0 ||
+           std::strcmp(w->m_name, "TWindowMessageScroll") == 0;
+}
+
+bool is_main_menu_root_window(const TWindowBase* w) {
+    if (w->m_name == nullptr)
+        return false;
+    return std::strcmp(w->m_name, "TWindowMenuIconLine") == 0 || std::strncmp(w->m_name, "TWindowMainMenu", 15) == 0;
+}
+
+bool is_interactive_menu_window(const TWindowBase* w) {
+    if ((w->window_flags & 1) == 0 || w->closing_tick != 0)
+        return false;
+    if ((w->window_flags & 0x20) != 0 || balloon(w))
+        return false;
+    if (!(w->target_size[0] > 0.0f && w->target_size[1] > 0.0f))
+        return false;
+    return !is_plain_message_window(w);
+}
+
+int32_t port_to_slot(int32_t port) {
+    if (port < 0 || port >= max_viewports)
+        return 0;
+    const int32_t slot = g_port_views[port].load(std::memory_order_acquire);
+    return (slot >= 0 && slot < max_viewports) ? slot : 0;
+}
+
 } // namespace
 
 extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* root_object) {
@@ -252,11 +288,20 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     preburst_screen_set_viewport(slot);
     TObject* root = static_cast<TObject*>(root_object);
     if (!is_game_scene_phase(&main_phase_state)) {
+        g_cursor_menu_mask.store(0u, std::memory_order_release);
+        g_standalone_menu_mask.store(0u, std::memory_order_release);
         root->render_nodes();
         return;
     }
     turn_frame(slot);
     const bool split = is_split_screen() != 0;
+    if (!split) {
+        for (int p = 0; p < max_viewports; ++p)
+            g_port_views[p].store(0, std::memory_order_release);
+    }
+    const WindowControlState* ctrl_state = get_window_control_state(slot);
+    bool has_main_menu = ctrl_state != nullptr && ctrl_state->left >= 0.1f;
+    bool has_cursor_menu = has_main_menu;
     const int views = split ? TCameraCtrl::get_camera_view_count() : 1;
     const int cam = split ? TCameraCtrl::get_camera_no() : 0;
     static sl_panel panels[most];
@@ -266,10 +311,24 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     uint32_t count = 0;
     for (TObject* child = root->m_down; child != nullptr && count < most; child = child->m_next)
         if (!(child->m_flags & DISALLOW_RENDER)) {
-            panels[count] =
-                panel_of(static_cast<TWindowBase*>(child), slot, split, views, cam, panel_sx[count], panel_sy[count]);
+            const TWindowBase* w = static_cast<TWindowBase*>(child);
+            if (is_interactive_menu_window(w)) {
+                has_cursor_menu = true;
+                if (is_main_menu_root_window(w))
+                    has_main_menu = true;
+            }
+            panels[count] = panel_of(w, slot, split, views, cam, panel_sx[count], panel_sy[count]);
             count++;
         }
+    const uint32_t slot_bit = 1u << static_cast<unsigned>(slot);
+    if (has_cursor_menu)
+        g_cursor_menu_mask.fetch_or(slot_bit, std::memory_order_acq_rel);
+    else
+        g_cursor_menu_mask.fetch_and(~slot_bit, std::memory_order_acq_rel);
+    if (has_cursor_menu && !has_main_menu)
+        g_standalone_menu_mask.fetch_or(slot_bit, std::memory_order_acq_rel);
+    else
+        g_standalone_menu_mask.fetch_and(~slot_bit, std::memory_order_acq_rel);
     const Display on = display_now();
     const uint32_t tile_w = (split && views > 2) ? frame_width / 2 : frame_width;
     const uint32_t tile_h = (split && views >= 2) ? frame_height / 2 : frame_height;
@@ -373,4 +432,24 @@ extern "C" int32_t preburst_windows_scene_moved(float shift[2]) {
     shift[0] = state->left * (scale - sl_render_get_widening()) / static_cast<float>(frame_width);
     shift[1] = (static_cast<float>(frame_height) - state->bottom) * (scale - 1.0f) / static_cast<float>(frame_height);
     return 1;
+}
+
+extern "C" int32_t preburst_windows_cursor_menu_open(int32_t port) {
+    const uint32_t bit = 1u << static_cast<unsigned>(port_to_slot(port));
+    return (g_cursor_menu_mask.load(std::memory_order_acquire) & bit) != 0 ? 1 : 0;
+}
+
+extern "C" int32_t preburst_windows_standalone_menu_open(int32_t port) {
+    const uint32_t bit = 1u << static_cast<unsigned>(port_to_slot(port));
+    return (g_standalone_menu_mask.load(std::memory_order_acquire) & bit) != 0 ? 1 : 0;
+}
+
+extern "C" void preburst_windows_set_port_view(int32_t port, int32_t view) {
+    if (port >= 0 && port < max_viewports)
+        g_port_views[port].store((view >= 0 && view < max_viewports) ? view : 0, std::memory_order_release);
+}
+
+extern "C" void preburst_windows_clear_menu_state(void) {
+    g_cursor_menu_mask.store(0u, std::memory_order_release);
+    g_standalone_menu_mask.store(0u, std::memory_order_release);
 }

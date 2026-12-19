@@ -23,6 +23,112 @@ namespace {
 constexpr int32_t keyboard_si_channel = 3;
 constexpr size_t latch_capacity = 32;
 
+constexpr sl_input_source key_src(uint16_t code) { return {SL_INPUT_SOURCE_KEY, 0, code}; }
+constexpr sl_input_binding key_bind(uint16_t control, uint16_t code) {
+    return {control, 0, {key_src(code), {}, {}, {}}};
+}
+
+// Default "PSO PC" keyboard layout:
+// - WASD: Main Stick movement
+// - Left / Down / Right Arrows: 3-button Action Palette (B / A / X); smart-routed to menu cursor when a menu is open
+// - Up Arrow: L Trigger (Camera Look / Center Camera); smart-routed to menu cursor up when a menu is open
+// - Enter / KP Enter: A (Confirm / Mid Action), Backspace: B (Cancel / Left Action)
+// - Escape: Start (Open / Close Main Menu; closes standalone sub-windows like shops/warps via Cancel)
+// - Left/Right Ctrl: R Trigger (Hold for Back Action Palette)
+// - End: R + Y (1-key Quick Menu), Tab: Y (Soft Chat / Word Select / Symbol Chat), Home: Z
+// - IJKL: C-Stick, Numpad 8/2/4/6: D-Pad
+constexpr sl_input_binding pso_pc_keyboard_bindings[] = {
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_MAIN, SL_INPUT_DIR_UP), SL_INPUT_KEY_W),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_MAIN, SL_INPUT_DIR_LEFT), SL_INPUT_KEY_A),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_MAIN, SL_INPUT_DIR_DOWN), SL_INPUT_KEY_S),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_MAIN, SL_INPUT_DIR_RIGHT), SL_INPUT_KEY_D),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_B), SL_INPUT_KEY_LEFT),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_B), SL_INPUT_KEY_BACKSPACE),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_A), SL_INPUT_KEY_DOWN),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_A), SL_INPUT_KEY_RETURN),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_A), SL_INPUT_KEY_KP_ENTER),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_X), SL_INPUT_KEY_RIGHT),
+    key_bind(SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_L), SL_INPUT_KEY_UP),
+    key_bind(SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_R), SL_INPUT_KEY_LCTRL),
+    key_bind(SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_R), SL_INPUT_KEY_RCTRL),
+    key_bind(SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_R), SL_INPUT_KEY_END),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_START), SL_INPUT_KEY_ESCAPE),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_Y), SL_INPUT_KEY_TAB),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_Y), SL_INPUT_KEY_END),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_Z), SL_INPUT_KEY_HOME),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_C, SL_INPUT_DIR_UP), SL_INPUT_KEY_I),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_C, SL_INPUT_DIR_LEFT), SL_INPUT_KEY_J),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_C, SL_INPUT_DIR_DOWN), SL_INPUT_KEY_K),
+    key_bind(SL_INPUT_CONTROL_STICK_DIR(SL_INPUT_GC_STICK_C, SL_INPUT_DIR_RIGHT), SL_INPUT_KEY_L),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_UP), SL_INPUT_KEY_KP_8),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_DOWN), SL_INPUT_KEY_KP_2),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_LEFT), SL_INPUT_KEY_KP_4),
+    key_bind(SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_RIGHT), SL_INPUT_KEY_KP_6),
+};
+
+uint32_t arrow_extra_bit(uint16_t hid) {
+    switch (hid) {
+    case SL_INPUT_KEY_UP: return PREBURST_KB_EXTRA_UP;
+    case SL_INPUT_KEY_DOWN: return PREBURST_KB_EXTRA_DOWN;
+    case SL_INPUT_KEY_LEFT: return PREBURST_KB_EXTRA_LEFT;
+    case SL_INPUT_KEY_RIGHT: return PREBURST_KB_EXTRA_RIGHT;
+    default: return 0u;
+    }
+}
+
+bool is_directional_control(uint16_t control) {
+    if (control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_UP) ||
+        control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_DOWN) ||
+        control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_LEFT) ||
+        control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_RIGHT))
+        return true;
+    for (int s = 0; s < 2; ++s) {
+        for (int d = 0; d < 4; ++d) {
+            if (control == SL_INPUT_CONTROL_STICK_DIR(s, d))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool binding_has_single_key(const sl_input_binding& b, uint16_t hid) {
+    return b.sources[0].kind == SL_INPUT_SOURCE_KEY && b.sources[0].code == hid &&
+           b.sources[1].kind == SL_INPUT_SOURCE_NONE;
+}
+
+bool key_is_bound_anywhere(const sl_input_binding* list, uint32_t count, uint16_t hid) {
+    for (uint32_t i = 0; i < count; ++i) {
+        for (uint32_t s = 0; s < SL_INPUT_MAX_COMBO; ++s) {
+            if (list[i].sources[s].kind == SL_INPUT_SOURCE_NONE)
+                break;
+            if (list[i].sources[s].kind == SL_INPUT_SOURCE_KEY && list[i].sources[s].code == hid)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool key_is_directional(const sl_input_binding* list, uint32_t count, uint16_t hid) {
+    for (uint32_t i = 0; i < count; ++i) {
+        if (is_directional_control(list[i].control) && binding_has_single_key(list[i], hid))
+            return true;
+    }
+    return false;
+}
+
+bool escape_is_start_not_b(const sl_input_binding* list, uint32_t count) {
+    bool is_start = false;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!binding_has_single_key(list[i], SL_INPUT_KEY_ESCAPE))
+            continue;
+        if (list[i].control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_B))
+            return false;
+        if (list[i].control == SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_START))
+            is_start = true;
+    }
+    return is_start;
+}
+
 // GameCube ASCII keyboard scan codes (verified from decomp keyboard_us_unshifted_map @ 0x8049E378 &
 // ControllerInput.cpp).
 uint8_t hid_to_gc_scancode(uint16_t hid) {
@@ -103,6 +209,19 @@ struct State {
     // Last non-modifier key delivered via latch so we emit one release frame before re-pressing the same key.
     uint8_t last_latched = 0;
     bool need_gap = false;
+    // Virtual pad buttons (PREBURST_KB_EXTRA_*) driven during cursor-menu navigation and standalone subwindow close.
+    uint32_t extra_held[4] = {};
+    uint32_t extra_pending[4] = {};
+
+    void clear_extra_key(uint16_t hid) {
+        uint32_t mask = arrow_extra_bit(hid);
+        if (hid == SL_INPUT_KEY_ESCAPE)
+            mask |= PREBURST_KB_EXTRA_B;
+        if (mask != 0) {
+            for (uint32_t& h : extra_held)
+                h &= ~mask;
+        }
+    }
 
     void set_held(uint8_t gc, bool down) {
         if (gc == 0 || gc >= 128)
@@ -142,6 +261,10 @@ struct State {
         latch_count = 0;
         last_latched = 0;
         need_gap = false;
+        for (int i = 0; i < 4; ++i) {
+            extra_held[i] = 0;
+            extra_pending[i] = 0;
+        }
     }
 };
 
@@ -217,6 +340,7 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         if (record->event.value == 0) {
             std::lock_guard<std::mutex> lock(g_state.mutex);
             g_state.set_held(hid_to_gc_scancode(record->event.code), false);
+            g_state.clear_extra_key(record->event.code);
         }
         return 0;
     }
@@ -231,37 +355,105 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         ((mods & SL_WINDOW_MOD_ALT) && (hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER)))
         return 0;
 
-    // When the keyboard is unseated, let Enter/Return pass through to sonarlib so the keyboard player can claim a seat.
-    if (down && (hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER) && record->device.id != 0 &&
-        sl_input_device_get_port(record->device) == SL_INPUT_PORT_NONE)
+    // When the keyboard is unseated, let Enter/Return or Escape pass through to sonarlib so the keyboard player can
+    // claim a seat.
+    if (down && (hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER || hid == SL_INPUT_KEY_ESCAPE) &&
+        record->device.id != 0 && sl_input_device_get_port(record->device) == SL_INPUT_PORT_NONE)
         return 0;
-
-    // 1. In-game pso-rewritten chat bar: handles Enter/'/' to open, typing while open, Esc to close, PgUp/PgDn scroll.
-    if (g_kb_control_depth.load(std::memory_order_acquire) == 0 &&
-        g_game_chat_active.load(std::memory_order_acquire) == 0) {
-        if (preburst_chat_handle_key(hid, mods, down ? 1 : 0) != 0)
-            return down ? 1 : 0;
-    }
 
     const uint8_t gc = hid_to_gc_scancode(hid);
-    if (gc == 0)
-        return 0;
 
-    // 2. Active GC text-entry control (TKeyBoardControl: character name, team name, password, mail, guild card, etc.)
+    // 1. Active GC text-entry control (TKeyBoardControl: character name, team name, password, mail, guild card, etc.)
     //    or active Y-button TWindowChat soft keyboard: route full real keyboard to SI and suppress keyboard-to-pad,
     //    only while SI channel 3 is free for the virtual GC ASCII keyboard (not occupied by Player 4 in 4P co-op).
     const bool si_kb_ready = sl_input_port_device_count(static_cast<uint32_t>(keyboard_si_channel)) == 0;
     const bool modal_kb = si_kb_ready && (g_kb_control_depth.load(std::memory_order_acquire) > 0 ||
                                           g_game_chat_active.load(std::memory_order_acquire) > 0);
     if (modal_kb) {
+        if (gc == 0)
+            return 0;
         std::lock_guard<std::mutex> lock(g_state.mutex);
+        if (!down)
+            g_state.clear_extra_key(hid);
         g_state.set_held(gc, down);
         if (down)
             g_state.push_latch(gc, mods);
         return down ? 1 : 0;
     }
 
-    // 3. Title screen cheat codes (TItemReverseTechCtrl: uraending, gyakukaiten, kousokukaiten):
+    const uint32_t raw_port = record->device.id != 0 ? sl_input_device_get_port(record->device) : 0u;
+    const int32_t port = raw_port < 4u ? static_cast<int32_t>(raw_port) : 0;
+    const bool in_game = g_in_game.load(std::memory_order_acquire) != 0;
+    const bool cursor_menu_open = !in_game || preburst_windows_cursor_menu_open(port) != 0;
+    const bool standalone_menu_open = in_game && preburst_windows_standalone_menu_open(port) != 0;
+
+    const uint32_t arrow_bit = arrow_extra_bit(hid);
+    sl_input_binding effective[SL_INPUT_MAX_BINDINGS];
+    uint32_t effective_count = 0;
+    bool have_effective = false;
+    auto load_effective = [&]() {
+        if (!have_effective && record->device.id != 0) {
+            effective_count = sl_input_device_get_effective_bindings(record->device, effective, SL_INPUT_MAX_BINDINGS);
+            have_effective = true;
+        }
+    };
+
+    // 2. In-game chat bar: handles Space (when unbound in PSO PC mode) or '/' outside cursor menus to open, typing
+    //    while open, Esc to close, PgUp/PgDn scroll.
+    if (g_kb_control_depth.load(std::memory_order_acquire) == 0 &&
+        g_game_chat_active.load(std::memory_order_acquire) == 0) {
+        bool allow_space_open = false;
+        if (down && hid == SL_INPUT_KEY_SPACE && !cursor_menu_open) {
+            load_effective();
+            allow_space_open = !key_is_bound_anywhere(effective, effective_count, SL_INPUT_KEY_SPACE);
+        }
+        if (preburst_chat_handle_key(hid, mods, down ? 1 : 0, cursor_menu_open ? 1 : 0, allow_space_open ? 1 : 0) !=
+            0) {
+            if (!down) {
+                std::lock_guard<std::mutex> lock(g_state.mutex);
+                g_state.clear_extra_key(hid);
+            }
+            return down ? 1 : 0;
+        }
+    }
+
+    // 3. Smart menu cursor navigation & standalone sub-window Escape close:
+    //    - When an interactive cursor menu is open and Arrow keys are bound to non-directional actions (as in PSO PC,
+    //      where Left/Down/Right are the Action Palette and Up is Camera Look), route Arrow keys to D-Pad navigation.
+    //    - When a standalone sub-window (shop, bank, tekker, warp, quest board, quick menu) is open without the Start
+    //      main menu and Escape is bound to Start, route Escape to Cancel (B) to close the window cleanly.
+    if (arrow_bit != 0) {
+        if (!down) {
+            std::lock_guard<std::mutex> lock(g_state.mutex);
+            g_state.extra_held[port] &= ~arrow_bit;
+        } else if (cursor_menu_open && raw_port < 4u) {
+            load_effective();
+            if (!key_is_directional(effective, effective_count, hid)) {
+                std::lock_guard<std::mutex> lock(g_state.mutex);
+                g_state.extra_held[port] |= arrow_bit;
+                g_state.extra_pending[port] |= arrow_bit;
+                return 1;
+            }
+        }
+    } else if (hid == SL_INPUT_KEY_ESCAPE) {
+        if (!down) {
+            std::lock_guard<std::mutex> lock(g_state.mutex);
+            g_state.extra_held[port] &= ~PREBURST_KB_EXTRA_B;
+        } else if (standalone_menu_open && raw_port < 4u) {
+            load_effective();
+            if (escape_is_start_not_b(effective, effective_count)) {
+                std::lock_guard<std::mutex> lock(g_state.mutex);
+                g_state.extra_held[port] |= PREBURST_KB_EXTRA_B;
+                g_state.extra_pending[port] |= PREBURST_KB_EXTRA_B;
+                return 1;
+            }
+        }
+    }
+
+    if (gc == 0)
+        return 0;
+
+    // 4. Title screen cheat codes (TItemReverseTechCtrl: uraending, gyakukaiten, kousokukaiten):
     //    forward letter keys a..z to the GC SI keyboard without blocking keyboard-pad navigation keys.
     if (g_title_cheats_active.load(std::memory_order_acquire) != 0 && hid >= SL_INPUT_KEY_A && hid <= SL_INPUT_KEY_Z) {
         std::lock_guard<std::mutex> lock(g_state.mutex);
@@ -271,8 +463,8 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
         return 0;
     }
 
-    // 4. In-game F2-F12 shortcuts and modifier combos (lobby actions / shortcut chat) pass to SI keyboard.
-    if (g_in_game.load(std::memory_order_acquire) != 0 && (is_function_key_hid(hid) || is_modifier_gc(gc))) {
+    // 5. In-game F2-F12 shortcuts and modifier combos (lobby actions / shortcut chat) pass to SI keyboard.
+    if (in_game && (is_function_key_hid(hid) || is_modifier_gc(gc))) {
         std::lock_guard<std::mutex> lock(g_state.mutex);
         g_state.set_held(gc, down);
         if (down && !is_modifier_gc(gc))
@@ -293,6 +485,30 @@ int keyboard_input_hook(void* user, const sl_window_input_record* record) {
 extern "C" void preburst_keyboard_init(void) {
     if (g_initialized.exchange(1, std::memory_order_acq_rel) != 0)
         return;
+
+    // Configure PSO-specific control descriptions for the controller & keyboard remapping table.
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_A),
+                                     "A (Mid Action / Confirm)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_B),
+                                     "B (Left Action / Cancel)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_X),
+                                     "X (Right Action)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_Y),
+                                     "Y (Soft Chat / Quick Menu)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_Z),
+                                     "Z (Alt Menu / Help)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_L),
+                                     "L Trigger (Camera Look)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_TRIGGER(SL_INPUT_GC_TRIGGER_R),
+                                     "R Trigger (Back Palette)");
+    (void)sl_input_set_control_label(SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_CONTROL_BUTTON(SL_INPUT_GC_BIT_START),
+                                     "Start (Main Menu)");
+
+    // Register "PSO PC" as the default keyboard preset (arrow-key action palette + camera look, Escape menu, WASD).
+    (void)sl_input_register_preset(
+        "PSO PC", SL_INPUT_PROFILE_GAMECUBE, SL_INPUT_DEVICE_KEYBOARD, pso_pc_keyboard_bindings,
+        static_cast<uint32_t>(sizeof pso_pc_keyboard_bindings / sizeof pso_pc_keyboard_bindings[0]), 1);
+
     sl_dolphin_sdk_keyboard kb = {SL_SIZE(sl_dolphin_sdk_keyboard)};
     kb.layout = 1; // US ASCII layout
     kb.read_keys = read_gc_keyboard_keys;
@@ -324,5 +540,33 @@ extern "C" void preburst_keyboard_chat_active_set(int32_t active) {
 }
 
 extern "C" void preburst_keyboard_in_game_set(int32_t active) {
-    g_in_game.store(active != 0 ? 1 : 0, std::memory_order_release);
+    const int32_t next = active != 0 ? 1 : 0;
+    const int32_t prev = g_in_game.exchange(next, std::memory_order_acq_rel);
+    if (next == 0 && prev != 0) {
+        preburst_windows_clear_menu_state();
+        std::lock_guard<std::mutex> lock(g_state.mutex);
+        for (int i = 0; i < 4; ++i) {
+            g_state.extra_held[i] = 0;
+            g_state.extra_pending[i] = 0;
+        }
+    }
+}
+
+extern "C" uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t consume) {
+    if (g_initialized.load(std::memory_order_relaxed) == 0 || port < 0 || port >= 4)
+        return 0u;
+    const bool in_game = g_in_game.load(std::memory_order_acquire) != 0;
+    const bool cursor_open = !in_game || preburst_windows_cursor_menu_open(port) != 0;
+    const bool standalone_open = in_game && preburst_windows_standalone_menu_open(port) != 0;
+    constexpr uint32_t arrow_mask =
+        PREBURST_KB_EXTRA_UP | PREBURST_KB_EXTRA_DOWN | PREBURST_KB_EXTRA_LEFT | PREBURST_KB_EXTRA_RIGHT;
+    std::lock_guard<std::mutex> lock(g_state.mutex);
+    if (!cursor_open)
+        g_state.extra_held[port] &= ~arrow_mask;
+    if (!standalone_open)
+        g_state.extra_held[port] &= ~PREBURST_KB_EXTRA_B;
+    const uint32_t out = g_state.extra_held[port] | g_state.extra_pending[port];
+    if (consume != 0)
+        g_state.extra_pending[port] = 0;
+    return out;
 }

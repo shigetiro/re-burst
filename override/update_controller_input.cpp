@@ -2,6 +2,7 @@
 // Online split-screen (12-slot-safe): map controller port i to its viewport index when reading view_yaw so camera-
 // relative stick angles match each local player's viewport regardless of server client_id or pad assignment.
 #include "online_split.h"
+#include "preburst_seam.h"
 
 void update_controller_input(void) {
     s32 i;
@@ -19,6 +20,7 @@ void update_controller_input(void) {
     f32 cstick_x;
     f32 cstick_y;
     f32 magnitude;
+    static u16 prev_kb_extra[2][4];
     if (controller_polling_enabled != 0) {
         bind_controller_devices();
         for (bank = 0; bank < 2; bank++) {
@@ -34,11 +36,42 @@ void update_controller_input(void) {
             for (i = 0; i < ARRAY_COUNT(state->source_status); pad++, i++) {
                 slot = *sources++;
                 if (state->source_status[i] == 1) {
+                    s32 phys_port = -1;
+                    u16 kb_extra = 0;
+                    for (j = 0; j < 4; j++) {
+                        if (slot == controller_physical_port_bank.sources[j]) {
+                            phys_port = j;
+                            break;
+                        }
+                    }
+                    if (phys_port >= 0) {
+                        uint32_t raw_extra = preburst_keyboard_pad_extra_buttons(phys_port, bank == 1 ? 1 : 0);
+                        if (raw_extra & PREBURST_KB_EXTRA_UP)
+                            kb_extra |= BUTTON_UP;
+                        if (raw_extra & PREBURST_KB_EXTRA_DOWN)
+                            kb_extra |= BUTTON_DOWN;
+                        if (raw_extra & PREBURST_KB_EXTRA_LEFT)
+                            kb_extra |= BUTTON_LEFT;
+                        if (raw_extra & PREBURST_KB_EXTRA_RIGHT)
+                            kb_extra |= BUTTON_RIGHT;
+                        if (raw_extra & PREBURST_KB_EXTRA_B)
+                            kb_extra |= BUTTON_B;
+                    }
                     previous = pad->buttons;
-                    pad->buttons = slot->held;
-                    pad->not_held = slot->notHeld;
-                    pad->pressed_buttons = slot->pressed;
-                    pad->released = slot->released;
+                    if (kb_extra == 0 && prev_kb_extra[bank][i] == 0) {
+                        pad->buttons = slot->held;
+                        pad->not_held = slot->notHeld;
+                        pad->pressed_buttons = slot->pressed;
+                        pad->released = slot->released;
+                    } else {
+                        u16 ex_pressed = kb_extra & ~prev_kb_extra[bank][i];
+                        u16 ex_released = prev_kb_extra[bank][i] & ~kb_extra;
+                        pad->buttons = slot->held | kb_extra;
+                        pad->not_held = slot->notHeld & ~kb_extra;
+                        pad->pressed_buttons = slot->pressed | (ex_pressed & ~(u16)previous);
+                        pad->released = (slot->released & ~kb_extra) | (ex_released & ~slot->held);
+                        prev_kb_extra[bank][i] = kb_extra;
+                    }
                     pad->trigger_l = slot->trigL;
                     pad->trigger_r = slot->trigR;
                     stick_x = slot->stickX;
@@ -119,6 +152,9 @@ void update_controller_input(void) {
                             if (view < 0 || view >= ARRAY_COUNT(camera_ctrl_instance->view_yaw)) {
                                 view = 0;
                             }
+                            if (bank == 0 && phys_port >= 0) {
+                                preburst_windows_set_port_view(phys_port, view);
+                            }
                             stick_angle = camera_ctrl_instance->view_yaw[view] +
                                           (s32)(RADIANS_TO_ANGLE * atan2_float(stick_x, stick_y));
                             cstick_angle = camera_ctrl_instance->view_yaw[view] +
@@ -137,6 +173,7 @@ void update_controller_input(void) {
                     pad->cstick_angle = (u16)cstick_angle;
                     update_button_hold_counters(pad);
                 } else {
+                    prev_kb_extra[bank][i] = 0;
                     pad->buttons = controller_default_pad_state.held;
                     pad->not_held = controller_default_pad_state.notHeld;
                     pad->pressed_buttons = controller_default_pad_state.pressed;

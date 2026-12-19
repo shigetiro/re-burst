@@ -2,9 +2,9 @@
 // High-resolution native in-game keyboard chat bar & smooth fading message panel built directly on PSO's original
 // decomp chat pipeline and rendered via sonarlib's native RmlUi HUD layer (#port-hud):
 // - Keeps 100% of original GameCube controller chat (Y button -> Soft Keyboard / Word Select / Symbol Chat).
-// - Press Enter or '/' in gameplay to open the dynamically scaled lower-left composer bar; type with a real PC
-//   keyboard (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete, Ctrl+Backspace word delete,
-//   Ctrl+C/Ctrl+V clipboard support, Up/Down sent-history recall).
+// - Press Space (in PSO PC default layout) or '/' in gameplay to open the dynamically scaled lower-left composer bar;
+//   type with a real PC keyboard (66-byte PSO capacity, Left/Right/Home/End cursor editing, Backspace/Delete,
+//   Ctrl+Backspace word delete, Ctrl+C/Ctrl+V clipboard support, Up/Down sent-history recall).
 // - Press Enter to submit straight through PSO's original chat_accept_submission -> submit_chat_text pipeline
 //   (with \tE / \tJ language tag), firing original TProtocol::send_chat online, TWindowFukidasi speech balloon + sound
 //   offline, TWindowMessageLog history, and quest chat sensors.
@@ -324,7 +324,8 @@ struct RmlBuf {
 
 } // namespace
 
-extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down) {
+extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down, int32_t cursor_menu_open,
+                                            int32_t allow_space_open) {
     if (preburst_ui_available() == 0)
         return 0;
 
@@ -332,18 +333,19 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
     if (!g_chat.in_game)
         return 0;
 
-    // When closed, listen for Enter or '/' to open composer, PgUp/PgDn to scroll log, and Tab to toggle expanded log.
+    // When closed, listen for Space (when unbound in PSO PC mode) or '/' outside cursor menus to open the composer,
+    // and PgUp/PgDn to scroll the chat log.
     if (!g_chat.composer_open) {
         if (!down)
             return 0;
-        if ((hid == SL_INPUT_KEY_RETURN || hid == SL_INPUT_KEY_KP_ENTER) &&
-            !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL))) {
+        if (cursor_menu_open == 0 && allow_space_open != 0 && hid == SL_INPUT_KEY_SPACE &&
+            !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_SHIFT | SL_WINDOW_MOD_GUI))) {
             g_chat.composer_open = true;
             g_chat.reset_draft();
             return 1;
         }
-        if (hid == SL_INPUT_KEY_SLASH &&
-            !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_SHIFT))) {
+        if (cursor_menu_open == 0 && hid == SL_INPUT_KEY_SLASH &&
+            !(modifiers & (SL_WINDOW_MOD_ALT | SL_WINDOW_MOD_CTRL | SL_WINDOW_MOD_SHIFT | SL_WINDOW_MOD_GUI))) {
             g_chat.composer_open = true;
             g_chat.reset_draft();
             g_chat.insert_char('/');
@@ -355,12 +357,6 @@ extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, in
         }
         if (hid == SL_INPUT_KEY_PAGEDOWN) {
             g_chat.scroll_offset = g_chat.scroll_offset > 3 ? g_chat.scroll_offset - 3 : 0;
-            return 1;
-        }
-        if (hid == SL_INPUT_KEY_TAB && !(modifiers & SL_WINDOW_MOD_ALT)) {
-            g_chat.log_expanded = !g_chat.log_expanded;
-            if (!g_chat.log_expanded)
-                g_chat.scroll_offset = 0;
             return 1;
         }
         return 0;
@@ -690,10 +686,13 @@ extern "C" void preburst_chat_present(float delta_seconds) {
 
 #else
 
-extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down) {
+extern "C" int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down, int32_t cursor_menu_open,
+                                            int32_t allow_space_open) {
     (void)hid;
     (void)modifiers;
     (void)down;
+    (void)cursor_menu_open;
+    (void)allow_space_open;
     return 0;
 }
 extern "C" void preburst_chat_tick(int32_t original_chat_active) {

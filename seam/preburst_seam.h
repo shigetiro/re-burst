@@ -1389,7 +1389,16 @@ void preburst_coop_char_select_leave(int32_t restore_shared);
 int32_t preburst_coop_ui_suppressed(void);
 
 // --- Real Keyboard -> GameCube ASCII Keyboard SI Seam (seam/keyboard.cpp) -----------------------------------------
-// Attaches the virtual GC ASCII keyboard on SI channel 3 and installs the window input hook. Main thread, windowed.
+// Extra virtual pad button bits merged onto a keyboard's pad port during cursor-menu navigation / subwindow close.
+enum {
+    PREBURST_KB_EXTRA_UP = 1u << 0,
+    PREBURST_KB_EXTRA_DOWN = 1u << 1,
+    PREBURST_KB_EXTRA_LEFT = 1u << 2,
+    PREBURST_KB_EXTRA_RIGHT = 1u << 3,
+    PREBURST_KB_EXTRA_B = 1u << 4
+};
+// Attaches the virtual GC ASCII keyboard on SI channel 3, registers the "PSO PC" keyboard preset, and installs the
+// window input hook. Main thread, windowed.
 void preburst_keyboard_init(void);
 // Reference-counted modal GC text-entry control (TKeyBoardControl) enter/leave hooks. Game thread.
 void preburst_keyboard_control_enter(void);
@@ -1400,10 +1409,23 @@ void preburst_title_cheats_set(int32_t active);
 void preburst_keyboard_chat_active_set(int32_t active);
 // Marks whether the game is currently in gameplay (for in-game F2-F12 shortcuts). Game thread.
 void preburst_keyboard_in_game_set(int32_t active);
+// 1 when an interactive cursor menu is open for `port`'s viewport (seam/windows.cpp), 0 during open field play.
+int32_t preburst_windows_cursor_menu_open(int32_t port);
+// 1 when a standalone in-game sub-window (shop, bank, tekker, warp, quest board, quick menu) is open for `port`
+// without the Start main menu (seam/windows.cpp), so Escape routes to Cancel (B).
+int32_t preburst_windows_standalone_menu_open(int32_t port);
+// Updates the physical pad port -> split-screen viewport mapping published for lock-free input-hook queries.
+void preburst_windows_set_port_view(int32_t port, int32_t view);
+// Clears published in-game cursor/standalone menu masks when leaving gameplay.
+void preburst_windows_clear_menu_state(void);
+// Returns any active PREBURST_KB_EXTRA_* virtual pad bits for physical port `port` (0..3), clearing one-shot tap
+// latches when `consume` is nonzero. Game thread (override/update_controller_input.cpp); 0 headless.
+uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t consume);
 
 // --- In-Game Keyboard Chat Bar (seam/chat_bar.cpp) ----------------------------------------------------------------
 // Processes a host keyboard event for the lower-left chat bar: returns 1 if consumed. Window thread (input hook).
-int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down);
+int32_t preburst_chat_handle_key(uint16_t hid, uint32_t modifiers, int32_t down, int32_t cursor_menu_open,
+                                 int32_t allow_space_open);
 // Advances chat timers and flushes any queued submission through PSO's original chat_accept_submission. Game thread.
 void preburst_chat_tick(int32_t original_chat_active);
 // Clears in-game chat bar state when leaving gameplay (TWindowChat destructor). Game thread.

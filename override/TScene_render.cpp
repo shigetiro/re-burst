@@ -420,6 +420,90 @@ bool keep_section(TScene *scene, SceneMaterialSection *section) {
     return kept;
 }
 
+bool connected_sec[bound_sections];
+bool connected_all = true;
+
+// Marks the connected cluster of non-room sections around the camera so extended draw_distance and keep_near never
+// merge disjoint warp-only sub-maps packed into the same SceneMaterialRoot across wide void gaps (such as Episode II
+// Pioneer 2, Principal's Office, and Natasha's Lab in map_labo00_00).
+void build_connected_sections(f32 root_radius) {
+    if (scene_material_root == NULL || camera_ctrl_instance == NULL || scene_material_root->count <= 1 ||
+        scene_material_root->count > bound_sections || !(root_radius > 0.0f)) {
+        connected_all = true;
+        return;
+    }
+    const s32 count = scene_material_root->count;
+    SceneMaterialSection *secs = scene_material_root->sections;
+    s32 queue[bound_sections];
+    s32 head = 0, tail = 0;
+    s32 non_room_count = 0;
+    s32 nearest = -1;
+    f32 nearest_d2 = 1.0e30f;
+    for (s32 i = 0; i < count; i++) {
+        connected_sec[i] = false;
+        if (secs[i].flags & 0x80000) {
+            connected_sec[i] = true;
+            continue;
+        }
+        non_room_count++;
+        const f32 d2 = xz_distance_squared(&secs[i].position, &camera_ctrl_instance->pos);
+        const f32 reach = root_radius + (secs[i].radius > 0.0f ? secs[i].radius : 0.0f);
+        if (d2 <= reach * reach) {
+            connected_sec[i] = true;
+            queue[tail++] = i;
+        } else if (d2 < nearest_d2) {
+            nearest_d2 = d2;
+            nearest = i;
+        }
+    }
+    if (non_room_count <= 1) {
+        connected_all = true;
+        return;
+    }
+    if (tail == 0 && nearest >= 0) {
+        connected_sec[nearest] = true;
+        queue[tail++] = nearest;
+    }
+    while (head < tail) {
+        const s32 a = queue[head++];
+        const f32 ra = secs[a].radius > 0.0f ? secs[a].radius : 0.0f;
+        for (s32 b = 0; b < count; b++) {
+            if (connected_sec[b]) {
+                continue;
+            }
+            const f32 rb = secs[b].radius > 0.0f ? secs[b].radius : 0.0f;
+            const f32 link = root_radius + ra + rb;
+            if (xz_distance_squared(&secs[a].position, &secs[b].position) <= link * link) {
+                connected_sec[b] = true;
+                queue[tail++] = b;
+            }
+        }
+    }
+    connected_all = (tail == non_room_count);
+}
+
+bool section_connected(const SceneMaterialSection *section) {
+    if (connected_all || section == NULL || (section->flags & 0x80000)) {
+        return true;
+    }
+    const s32 idx = static_cast<s32>(section - scene_material_root->sections);
+    return idx < 0 || idx >= bound_sections || connected_sec[idx];
+}
+
+void mask_disconnected_sections(TScene *scene) {
+    if (connected_all || scene_material_root == NULL) {
+        return;
+    }
+    for (s32 i = 0; i < scene_material_root->count && i < bound_sections; i++) {
+        if (!connected_sec[i] && (scene_material_root->sections[i].flags & 0x10000)) {
+            scene_material_root->sections[i].flags &= ~0x10000;
+            if (scene->visible_section_count > 0) {
+                scene->visible_section_count--;
+            }
+        }
+    }
+}
+
 // Keeps for the drawing what the cull of `mode` (0, 1 or 2) hid behind the eye, outside the 4:3 view cone, or outside
 // the console's room visibility list within `far` across the ground that lies near the view (preburst_distance_nearness).
 void keep_near(TScene *scene, s32 mode, f32 far, f32 factor) {
@@ -450,7 +534,7 @@ void keep_near(TScene *scene, s32 mode, f32 far, f32 factor) {
     s32 listed = 0;
     const s16 *ids = (mode == 2 && !(factor > 1.0f)) ? listed_rooms(&listed) : NULL;
     const auto keep = [&](SceneMaterialSection *section) {
-        if (section == NULL || (section->flags & 0x10000) ||
+        if (section == NULL || !section_connected(section) || (section->flags & 0x10000) ||
             (!(factor > 1.0f) && (section->flags & 0x80000)) ||
             xz_distance_squared(&section->position, &camera_ctrl_instance->pos) >= far * far) {
             return;
@@ -603,12 +687,14 @@ void TScene::render() {
         }
         if (drawing >= 0) {
             const f32 radius = scene_material_root->radius;
+            build_connected_sections(radius);
             for (i = 0; i < scene_material_root->count; i++) {
                 scene_material_root->sections[i].flags &= ~0x10000;
             }
             scene_material_root->radius = radius * factor;
             (this->*tbl[drawing])();
             scene_material_root->radius = radius;
+            mask_disconnected_sections(this);
             if (reaches || factor > 1.0f) {
                 keep_near(this, drawing, radius * factor, factor);
             }

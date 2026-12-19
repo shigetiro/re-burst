@@ -1459,11 +1459,12 @@ static int start_overlay(void) {
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "Keyboard and Controller 1 share Player 1; extra controllers auto-join local co-op.";
     items[count].type = SL_UI_ITEM_TEXT;
-    items[count++].text =
-        "Defaults: WASD stick, IJKL C-stick, Arrows D-pad, Space A, Q B, E X, F Y, R Z, Tab L, LShift R, Enter Start.";
+    items[count++].text = "PSO PC keyboard defaults: WASD move, Left/Down/Right Arrows action palette (B/A/X), Up "
+                          "Arrow camera look (L), Ctrl back palette (R), Esc menu / back, Enter confirm, Backspace "
+                          "cancel, End quick menu, Tab soft chat, Space or / chat bar.";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text =
-        "Open the Players tab to switch controllers, change controller type, remap buttons/keys, or load presets.";
+        "Open the Players tab to switch controllers, change controller type, remap any button or key, or load presets.";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "F1: shows or hides this overlay. Drag the top bar to move it over live gameplay.";
     items[count].type = SL_UI_ITEM_TEXT;
