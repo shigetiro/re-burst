@@ -62,7 +62,7 @@ endif()
 include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
-    GIT_REPOSITORY https://github.com/zeroz41/sonarlib.git
+    GIT_REPOSITORY https://github.com/team-osp/sonarlib.git
     GIT_TAG v0.4.0
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)

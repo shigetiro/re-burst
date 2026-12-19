@@ -15,8 +15,8 @@
       to import game assets.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.zeroz41.reburst.desktop</launchable>
-  <url type="homepage">https://github.com/zeroz41/re-burst</url>
-  <url type="bugtracker">https://github.com/zeroz41/re-burst/issues</url>
+  <launchable type="desktop-id">io.github.teamosp.reburst.desktop</launchable>
+  <url type="homepage">https://github.com/team-osp/re-burst</url>
+  <url type="bugtracker">https://github.com/team-osp/re-burst/issues</url>
   <content_rating type="oars-1.1" />
 </component>

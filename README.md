@@ -3,7 +3,7 @@
 ***disclaimer: WORK IN PROGRESS. Pre-release, non-release-candidate code.***
 
 re:burst is Phantasy Star Online Blue Burst, ported in full into the GameCube game's engine, with a full Blue Burst
-kit in [sonarlib](https://github.com/zeroz41/sonarlib) and the Blue Burst client's API accounted for. It is planned.
+kit in [sonarlib](https://github.com/team-osp/sonarlib) and the Blue Burst client's API accounted for. It is planned.
 
 This repository currently only builds its GameCube sub-build, **pre:burst**: a native PC port of Phantasy Star Online
 Episode I & II Plus (GameCube, USA, `GPOE8P`), the engine re:burst builds on. It compiles the game's own code, from
@@ -25,7 +25,7 @@ codebase are either ignored or not fully converted to combined custom gpu sink.
 ## Getting it
 
 ```sh
-git clone --recurse-submodules https://github.com/zeroz41/project-osp.git
+git clone --recurse-submodules https://github.com/team-osp/reburst.git
 ```
 
 Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`, as an ISO or GCM, the disc's own bytes. A link
