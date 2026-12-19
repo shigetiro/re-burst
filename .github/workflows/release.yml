@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux-local:
+    name: Linux x86_64 Local (.tar.gz)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build glslang-tools spirv-tools \
+            libgl-dev libegl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            python3-venv
+
+      - name: Setup Python environment with libclang
+        run: |
+          python3 -m venv .venv-rel
+          .venv-rel/bin/pip install --upgrade pip
+          .venv-rel/bin/pip install libclang
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build-rel -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
+            -DPREBURST_RAYS=ON \
+            -DPython3_EXECUTABLE="$PWD/.venv-rel/bin/python3"
+          cmake --build build-rel --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build-rel --output-on-failure --parallel
+
+      - name: Package Linux local tarball
+        run: |
+          chmod +x packaging/linux/package_local.sh
+          ./packaging/linux/package_local.sh build-rel dist/preburst-linux-x86_64-local.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-local
+          path: dist/preburst-linux-x86_64-local.tar.gz
+
+  linux-flatpak:
+    name: Linux x86_64 Flatpak (.flatpak)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Flatpak and runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+
+      - name: Build Flatpak bundle
+        run: |
+          chmod +x packaging/flatpak/build_flatpak.sh packaging/flatpak/preburst-flatpak-launch
+          ./packaging/flatpak/build_flatpak.sh dist/preburst-linux-x86_64.flatpak
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-flatpak
+          path: dist/preburst-linux-x86_64.flatpak
+
+  windows:
+    name: Windows x64 Local (.zip) & Installer (.exe)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC SDK environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Ninja, LLVM Clang, Inno Setup, and DXC
+        shell: pwsh
+        run: |
+          choco install -y ninja innosetup
+          if (-not (Get-Command clang.exe -ErrorAction SilentlyContinue)) {
+            if (Test-Path "C:\Program Files\LLVM\bin\clang.exe") {
+              "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              choco install -y llvm
+              "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            }
+          }
+          if (-not (Get-Command dxc.exe -ErrorAction SilentlyContinue)) {
+            $sdkBins = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\dxc.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if ($sdkBins) {
+              $sdkBins.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            }
+          }
+
+      - name: Setup Python environment with libclang
+        shell: pwsh
+        run: |
+          python -m venv .venv-rel
+          .\.venv-rel\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv-rel\Scripts\python.exe -m pip install libclang
+
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          $py = (Resolve-Path .\.venv-rel\Scripts\python.exe).Path
+          cmake -S . -B build-rel -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=clang `
+            -DCMAKE_CXX_COMPILER=clang++ `
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON `
+            -DPREBURST_RAYS=ON `
+            "-DPython3_EXECUTABLE=$py"
+          cmake --build build-rel --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build-rel --output-on-failure --parallel
+
+      - name: Package Windows local zip
+        shell: pwsh
+        run: |
+          .\packaging\windows\package_local.ps1 -BuildDir build-rel -OutZip dist\preburst-windows-x64-local.zip
+
+      - name: Build Windows Inno Setup installer
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          if (-not $ver -or $ver -eq "${{ github.ref_name }}" -and $ver -notmatch '^\d+\.\d+') {
+            $ver = "0.1.0"
+          }
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command iscc.exe).Source
+          }
+          $buildDir = (Resolve-Path build-rel).Path
+          $sourceDir = (Resolve-Path .).Path
+          $outDir = Join-Path $sourceDir "dist"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          & $iscc "/DBUILD_DIR=$buildDir" "/DSOURCE_DIR=$sourceDir" "/DOUT_DIR=$outDir" "/DVERSION=$ver" packaging\windows\preburst.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: |
+            dist/preburst-windows-x64-local.zip
+            dist/preburst-windows-x64-setup.exe
+
+  macos:
+    name: macOS arm64 (.dmg)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: brew install ninja glslang spirv-tools freetype
+
+      - name: Setup Python environment with libclang
+        run: |
+          python3 -m venv .venv-rel
+          .venv-rel/bin/pip install --upgrade pip
+          .venv-rel/bin/pip install libclang
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build-rel -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DPREBURST_RAYS=OFF \
+            -DPython3_EXECUTABLE="$PWD/.venv-rel/bin/python3"
+          cmake --build build-rel --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build-rel --output-on-failure --parallel
+
+      - name: Package macOS DMG
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          case "$VER" in
+            [0-9]*.[0-9]*) ;;
+            *) VER="0.1.0" ;;
+          esac
+          chmod +x packaging/macos/package_macos.sh
+          ./packaging/macos/package_macos.sh build-rel dist/preburst-macos-arm64.dmg "$VER"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/preburst-macos-arm64.dmg
+
+  release:
+    name: Publish Release
+    needs: [linux-local, linux-flatpak, windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd artifacts
+          sha256sum preburst-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Release Assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*
+          body: |
+            ## re:burst (pre:burst ${{ github.ref_name }})
+
+            All builds require your own unmodified USA GameCube disc image of **Phantasy Star Online Episode I & II Plus (`GPOE8P`, revision 2)**.
+
+            ### Downloads & Save Locations
+            - **Linux Local (`preburst-linux-x86_64-local.tar.gz`)**: Extract and run `./preburst_port`. Prompts for your ISO/GCM on first launch. Saves live in `./userdata/saves/` beside the executable.
+            - **Linux Flatpak (`preburst-linux-x86_64.flatpak`)**: Install with `flatpak install --user preburst-linux-x86_64.flatpak`. Prompts for your ISO/GCM on first launch. Saves live on your host at `~/.local/share/reburst/preburst/saves/` (kept across uninstalls, even with `--delete-data`, and shared with native Linux), while `preburst.pkg` lives in `~/.var/app/io.github.zeroz41.reburst/data/` (removed by `flatpak uninstall --delete-data`).
+            - **Windows Local (`preburst-windows-x64-local.zip`)**: Extract and run `preburst_port.exe`. Prompts for your ISO/GCM on first launch. Saves live in `userdata\saves\` beside the executable.
+            - **Windows Installer (`preburst-windows-x64-setup.exe`)**: Optionally asks for your ISO/GCM during installation (writes `preburst.pkg` to `%LOCALAPPDATA%\reburst\preburst\`, deleted on uninstall). Saves & settings live in `%APPDATA%\reburst\preburst\` and are preserved on uninstall.
+            - **macOS Apple Silicon (`preburst-macos-arm64.dmg`)**: Drag `reburst.app` (shown as `re:burst`) to Applications. First launch prompts for your ISO/GCM (`~/Library/Application Support/reburst/preburst/preburst.pkg`). Saves live in `~/Library/Application Support/reburst/preburst/saves/`. (Right-click -> Open on first launch if Gatekeeper warns for unsigned builds.)
+
+      - name: Upload combined bundle (workflow_dispatch)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: preburst-all-artifacts
+          path: artifacts/*

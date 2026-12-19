@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+
+# Keep the large imported preburst.pkg inside Flatpak's own app data directory
+# (~/.var/app/io.github.zeroz41.reburst/data) so `flatpak uninstall --delete-data`
+# removes it cleanly, while redirecting saves, licenses, and config to the host XDG
+# directories (~/.local/share/reburst/preburst and ~/.config/reburst/preburst) so saves
+# survive uninstall and are shared with native Linux builds.
+export PREBURST_PACKAGE_DIR="${XDG_DATA_HOME:-$HOME/.var/app/io.github.zeroz41.reburst/data}"
+export XDG_DATA_HOME="$HOME/.local/share"
+export XDG_CONFIG_HOME="$HOME/.config"
+
+exec /app/bin/preburst_port "$@"

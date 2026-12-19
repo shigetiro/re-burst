@@ -63,7 +63,7 @@ include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY https://github.com/zeroz41/sonarlib.git
-    GIT_TAG da33e45cf3e3abcc7b1f2261e5201b92695414ce
+    GIT_TAG v0.4.0
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -215,6 +215,40 @@ add_custom_target(preburst_version
                   BYPRODUCTS "${preburst_generated}/preburst_version.h" VERBATIM)
 add_dependencies(preburst_port preburst_version)
 target_include_directories(preburst_port PRIVATE "${preburst_generated}")
+
+if(NOT PREBURST_DREAMCAST)
+    set(_preburst_icon_outputs
+        "${preburst_generated}/preburst_icon.h"
+        "${preburst_generated}/preburst.ico"
+        "${preburst_generated}/preburst.rc"
+        "${preburst_generated}/preburst.icns"
+        "${preburst_generated}/icons/hicolor/16x16/apps/io.github.zeroz41.reburst.png"
+        "${preburst_generated}/icons/hicolor/32x32/apps/io.github.zeroz41.reburst.png"
+        "${preburst_generated}/icons/hicolor/48x48/apps/io.github.zeroz41.reburst.png"
+        "${preburst_generated}/icons/hicolor/128x128/apps/io.github.zeroz41.reburst.png"
+        "${preburst_generated}/icons/hicolor/256x256/apps/io.github.zeroz41.reburst.png"
+        "${preburst_generated}/icons/hicolor/512x512/apps/io.github.zeroz41.reburst.png")
+    add_custom_command(OUTPUT ${_preburst_icon_outputs}
+                       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_icons.py"
+                               --input "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
+                               --out-dir "${preburst_generated}"
+                               --app-id io.github.zeroz41.reburst
+                       DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
+                               "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_icons.py"
+                       COMMENT "Generating pre:burst icons from assets/icon.png"
+                       VERBATIM)
+    add_custom_target(preburst_icons DEPENDS ${_preburst_icon_outputs})
+    add_dependencies(preburst_port preburst_icons)
+    target_sources(preburst_port PRIVATE adapter/preburst_desktop.c)
+    if(WIN32)
+        find_program(_preburst_rc NAMES rc llvm-rc windres)
+        if(_preburst_rc)
+            enable_language(RC)
+            set_source_files_properties("${preburst_generated}/preburst.rc" PROPERTIES GENERATED TRUE)
+            target_sources(preburst_port PRIVATE "${preburst_generated}/preburst.rc")
+        endif()
+    endif()
+endif()
 
 # Optional Dreamcast self-boot CDI image target when building with PREBURST_DREAMCAST=ON and mkdcdisc installed.
 if(PREBURST_DREAMCAST)
@@ -1247,6 +1281,10 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h walk_roots.h)
 add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)
+if(WIN32 AND _preburst_rc)
+    add_dependencies(preburst-import preburst_icons)
+    target_sources(preburst-import PRIVATE "${preburst_generated}/preburst.rc")
+endif()
 # The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled
 # as the game's are, each function in a section of its own, and linked with those the tests do not call dropped. The
 # integrity check is the game's lines, as the console ran them on the disc's files: OpeningMovie from the decomp's
@@ -1314,4 +1352,18 @@ add_test(NAME preburst_import_help COMMAND preburst-import --help)
 set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
 sonar_add_schema_check(preburst_import_schema importer/preburst.schema TARGET preburst_import_test)
+
+option(PREBURST_INSTALL "Install pre:burst binaries and desktop integration assets" ON)
+if(PREBURST_INSTALL)
+    include(GNUInstallDirs)
+    install(TARGETS preburst_port preburst-import RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    if(UNIX AND NOT APPLE)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.zeroz41.reburst.desktop"
+                DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.zeroz41.reburst.metainfo.xml"
+                DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
+        install(DIRECTORY "${preburst_generated}/icons/hicolor"
+                DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")
+    endif()
+endif()
 endif()

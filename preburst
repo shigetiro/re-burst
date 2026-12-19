@@ -348,22 +348,26 @@ def sonarlib():
 
 
 def pinned_sonarlib():
-    """The gate's check that SONARLIB_DIR, when set, is the commit CMakeLists.txt pins with nothing changed, so what
-    passes is what a clone of the port builds. Whether the pin is on sonarlib's remote yet is the push's to check."""
+    """The gate's check that SONARLIB_DIR, when set, is the commit or tag CMakeLists.txt pins with nothing changed,
+    so what passes is what a clone of the port builds. Whether the pin is on sonarlib's remote yet is the push's to
+    check."""
     given = os.environ.get("SONARLIB_DIR")
     if not given:
         return
-    found = re.search(r"^ *GIT_TAG ([0-9a-f]{40})$", (TOP / "CMakeLists.txt").read_text(encoding="utf-8"),
+    found = re.search(r"^ *GIT_TAG ([^\s)]+)$", (TOP / "CMakeLists.txt").read_text(encoding="utf-8"),
                       re.MULTILINE)
     if found is None:
-        die("CMakeLists.txt pins no sonarlib commit (GIT_TAG)")
+        die("CMakeLists.txt pins no sonarlib commit or tag (GIT_TAG)")
     pin = found.group(1)
     checkout = caller_path(given)
     head = output(["git", "-C", checkout, "rev-parse", "HEAD"])
     if head is None:
         die(f"SONARLIB_DIR={given} is not a git checkout")
-    if head != pin:
-        die(f"SONARLIB_DIR is at {head[:7]} but CMakeLists.txt pins {pin[:7]}: pin the commit the gate builds on")
+    expected = output(["git", "-C", checkout, "rev-parse", "--verify", f"{pin}^{{commit}}"])
+    if expected is None:
+        die(f"SONARLIB_DIR={given} does not resolve pinned GIT_TAG {pin}")
+    if head != expected:
+        die(f"SONARLIB_DIR is at {head[:7]} but CMakeLists.txt pins {pin} ({expected[:7]}): pin what the gate builds on")
     if output(["git", "-C", checkout, "status", "--porcelain", "--untracked-files=no"]) != "":
         die("SONARLIB_DIR has changes not committed: commit them and pin that commit")
 

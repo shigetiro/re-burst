@@ -1,12 +1,9 @@
 # Build trees, and the state an interrupted ./preburst update leaves to resume from
 build/
-build-clang/
-build-asan/
-build-pgo/
-build-pgo-clang/
-build-legacy-gl1/
-build-dreamcast/
-build-dreamcast-import/
+build-*/
+dist/
+.venv-*/
+.flatpak-builder/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json

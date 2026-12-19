@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=re:burst
+GenericName=Phantasy Star Online Episode I & II Plus (pre:burst)
+Comment=Native PC port of Phantasy Star Online Episode I & II Plus (pre:burst)
+Exec=preburst_port
+Icon=io.github.zeroz41.reburst
+Terminal=false
+Categories=Game;RolePlaying;
+StartupNotify=true
+StartupWMClass=io.github.zeroz41.reburst

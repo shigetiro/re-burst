@@ -241,6 +241,10 @@
 #include <sonar/ui.h>
 #include <sonar/window.h>
 
+#if !defined(__DREAMCAST__)
+#include "preburst_desktop.h"
+#endif
+
 #include <errno.h>
 #include <inttypes.h>
 #include <stdatomic.h>
@@ -358,6 +362,10 @@ static int size_given;            // --size
 static uint32_t window_width;     // and the window's size in pixels
 static uint32_t window_height;
 static const char* user_dir;     // --user-dir
+static const char* import_disc;  // --import-disc
+static int portable_mode;        // <exe_dir>/preburst.portable is present
+static char portable_user_dir[4096];
+static char resolved_package[4096];
 static const char** assignments; // each --set's key=value, in order
 static int assignment_count;     // and how many
 static char settings_path[4096]; // the settings file's host path
@@ -1340,7 +1348,7 @@ static sl_result start_fs(void) {
         desc.app_name = "preburst_port";
         desc.flags = SL_FS_INIT_NO_USER_MOUNT;
     } else {
-        desc.org_name = "sonarlib";
+        desc.org_name = "reburst";
         desc.app_name = "preburst";
         desc.user_root = user_dir;
     }
@@ -1738,6 +1746,8 @@ int main(int argc, char** argv) {
             size_given = 1;
         } else if (strcmp(argv[i], "--user-dir") == 0 && i + 1 < argc && user_dir == NULL) {
             user_dir = argv[++i];
+        } else if (strcmp(argv[i], "--import-disc") == 0 && i + 1 < argc && import_disc == NULL) {
+            import_disc = argv[++i];
         } else if (strcmp(argv[i], "--set") == 0 && i + 1 < argc) {
             assignments[assignment_count++] = argv[++i];
         } else if (strcmp(argv[i], "--record") == 0 && i + 1 < argc && record_path == NULL) {
@@ -1767,8 +1777,21 @@ int main(int argc, char** argv) {
     if (!gpu_backend_given)
         gpu_backend = SL_GPU_BACKEND_GL1;
 #endif
+#if !defined(__DREAMCAST__)
+    if (!headless && preburst_desktop_portable_user_dir(portable_user_dir, sizeof portable_user_dir)) {
+        portable_mode = 1;
+        if (user_dir == NULL)
+            user_dir = portable_user_dir;
+    }
+    if (package == NULL &&
+        (headless || virtual_window || record_path != NULL || replay_path != NULL || goldens != NULL || measure ||
+         state_hashes != NULL || state_trace != NULL || start_episode != 0)) {
+        return usage_error();
+    }
+#else
     if (package == NULL)
         return usage_error();
+#endif
     if (headless &&
         ((!ticks_given && replay_path == NULL) || virtual_window || size_given || (user_dir != NULL && !network)))
         return usage_error(); // a headless run ends at its limit or its recording's end; no window, no user directory
@@ -1809,6 +1832,7 @@ int main(int argc, char** argv) {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
         snprintf(package_version, sizeof package_version, "%s %u", PREBURST_IMPORTER_ID, PREBURST_IMPORTER_VERSION);
         desc.app_name = "preburst_port";
+        desc.app_id = "io.github.zeroz41.reburst";
         desc.game_id = PREBURST_GAME_ID;
         desc.port_version = PREBURST_VERSION;
         desc.package_version = package_version;
@@ -1860,6 +1884,17 @@ int main(int argc, char** argv) {
         result = start_fs();
         if (result != SL_OK)
             return failed("sl_fs_init", result);
+#if !defined(__DREAMCAST__)
+        if (package == NULL) {
+            const int found = preburst_desktop_resolve_package(
+                portable_mode, import_disc, !virtual_window && !deterministic, resolved_package, sizeof resolved_package);
+            if (found < 0)
+                return 1;
+            if (found == 0)
+                return 0;
+            package = resolved_package;
+        }
+#endif
         code = start_settings();
         if (code != 0)
             return code;
@@ -2077,7 +2112,7 @@ int main(int argc, char** argv) {
         // the settings hold them, the overlay, and a recorded window's device script.
         sl_window_desc desc = {SL_SIZE(sl_window_desc)};
         int code;
-        desc.title = "pre:burst";
+        desc.title = "re:burst (pre:burst)";
 #if defined(__DREAMCAST__)
         desc.width = size_given ? window_width : 640;
         desc.height = size_given ? window_height : 480;
@@ -2093,6 +2128,10 @@ int main(int argc, char** argv) {
         shown = sl_window_create(&desc);
         if (shown.id == 0)
             return failed("sl_window_create", SL_ERROR_UNSUPPORTED);
+#if !defined(__DREAMCAST__)
+        if (!virtual_window)
+            preburst_desktop_set_icon(shown);
+#endif
         result = sl_window_settings_bind(shown);
         if (result != SL_OK)
             return failed("sl_window_settings_bind", result);
