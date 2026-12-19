@@ -10,6 +10,14 @@
 #ifndef PREBURST_LIBC_MATH_H
 #define PREBURST_LIBC_MATH_H
 
+#if defined(__cplusplus) && !defined(SONAR_LEGACY_LIBM_H)
+// Host C++ tools (such as preburst-import) include decomp headers for struct layouts without sonar::legacy's math
+// renames; use the host's C++ math headers directly so inline sqrt/sqrtf/fmodf never collide with libc++'s
+// `using std::__math::sqrt`.
+#include <cmath>
+#include <math.h>
+#else
+
 #undef NAN
 #undef HUGE_VALF
 #undef INFINITY
@@ -143,5 +151,7 @@ PREBURST_MATH_INLINE float fmodf(float x, float m)
 }
 
 #undef PREBURST_MATH_INLINE
+
+#endif
 
 #endif
