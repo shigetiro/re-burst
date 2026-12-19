@@ -2474,10 +2474,10 @@ int disc_mode(const fs::path& source_arg, const fs::path& work) {
         CHECK(a.unconverted == 0 && a.members_unconverted == 0);
         CHECK(a.copied == copies);
         model_tallies(a);
-        CHECK(a.stats.entries == copies + disc_outputs + disc_model_units);
+        const size_t expected_entries = copies + disc_outputs + disc_model_units + 2; // + 2 PsoV3.dol font slices
+        CHECK(a.stats.entries == expected_entries);
         if (a.stats.converted != converts || a.stats.reused != disc_outputs - converts || a.unconverted != 0 ||
-            a.members_unconverted != 0 || a.copied != copies ||
-            a.stats.entries != copies + disc_outputs + disc_model_units)
+            a.members_unconverted != 0 || a.copied != copies || a.stats.entries != expected_entries)
             note("first import: " + std::to_string(a.stats.converted) + " converted, " +
                  std::to_string(a.stats.reused) + " reused, " + std::to_string(a.unconverted) + " unconverted, " +
                  std::to_string(a.copied) + " copied of " + std::to_string(copies) + ", " +

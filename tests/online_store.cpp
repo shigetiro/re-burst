@@ -213,9 +213,10 @@ void with_user_folders(const fs::path& root, const preburst_license& kept_in_mem
                                                  "name = \"Quoted \\\"one\\\"\"\n"
                                                  "host = \"127.0.0.2\"\n"
                                                  "not a line\n");
+    const std::string root_str = root.string();
     sl_fs_desc desc{};
     desc.io_threads = 1;
-    desc.user_root = root.c_str();
+    desc.user_root = root_str.c_str();
     CHECK(sl_fs_init(&desc) == SL_OK);
     std::string host;
     uint16_t port = 0;
@@ -357,9 +358,10 @@ void server_list(const fs::path& root) {
                      "name = \"Other\"\n"
                      "host = \"other.invalid\"\n"
                      "port = 9100");
+    const std::string root_str = root.string();
     sl_fs_desc desc{};
     desc.io_threads = 1;
-    desc.user_root = root.c_str();
+    desc.user_root = root_str.c_str();
     CHECK(sl_fs_init(&desc) == SL_OK);
     preburst_online_choice list[8];
     int32_t chosen = 5;

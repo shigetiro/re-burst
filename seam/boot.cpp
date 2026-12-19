@@ -5,12 +5,16 @@
 // The game's start of another program of its disc boots the disc again, through the Dolphin SDK kit.
 #include "preburst_seam.h"
 
+#include <sonar/fs.h>
 #include <sonar/kit/dolphin_sdk/dolphin_sdk.h>
 
 #include <atomic>
+#include <cstring>
 
 // The game's main, under the name the build gives it.
 void preburst_game_main(void);
+extern unsigned char lobby_font_texture_prs_data[11072];
+extern "C" unsigned char debug_font_texture_i4[8192];
 
 namespace {
 int32_t phases[PREBURST_PHASES_KEPT];
@@ -18,7 +22,33 @@ int32_t phases[PREBURST_PHASES_KEPT];
 std::atomic<uint32_t> phase_count{0};
 // The last phase entered, or -1.
 std::atomic<int32_t> phase_now{-1};
+
+bool all_zero(const unsigned char* bytes, size_t size) {
+    unsigned char acc = 0;
+    for (size_t i = 0; i < size; ++i)
+        acc |= bytes[i];
+    return acc == 0;
+}
+
+void hydrate_dol_slice(const char* virtual_path, unsigned char* dst, size_t expected_size) {
+    if (!all_zero(dst, expected_size))
+        return;
+    sl_file file{};
+    if (sl_fs_open(virtual_path, 0, &file) != SL_OK)
+        return;
+    size_t read_bytes = 0;
+    const sl_result r = sl_fs_read(file, 0, dst, expected_size, &read_bytes);
+    (void)sl_fs_close(file);
+    if (r != SL_OK || read_bytes != expected_size)
+        std::memset(dst, 0, expected_size);
+}
 } // namespace
+
+extern "C" void preburst_load_dol_assets(void) {
+    hydrate_dol_slice("game:preburst/lobby_font_texture.prs", lobby_font_texture_prs_data,
+                      sizeof lobby_font_texture_prs_data);
+    hydrate_dol_slice("game:preburst/debug_font_texture.i4", debug_font_texture_i4, sizeof debug_font_texture_i4);
+}
 
 extern "C" void preburst_phase_enter(int32_t phase) {
     const uint32_t n = phase_count.load(std::memory_order_relaxed);

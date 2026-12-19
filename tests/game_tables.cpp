@@ -44,6 +44,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <memory>
 #include <string>
 #include <vector>
@@ -105,11 +108,21 @@ std::string folded(const std::string& name) {
 }
 
 struct Aligned {
+#if defined(_WIN32)
+    void operator()(uint8_t* p) const { _aligned_free(p); }
+#else
     void operator()(uint8_t* p) const { std::free(p); }
+#endif
 };
 using Block = std::unique_ptr<uint8_t, Aligned>;
 
-Block aligned(size_t size) { return Block(static_cast<uint8_t*>(std::aligned_alloc(32, (size + 31) / 32 * 32))); }
+Block aligned(size_t size) {
+#if defined(_WIN32)
+    return Block(static_cast<uint8_t*>(_aligned_malloc((size + 31) / 32 * 32, 32)));
+#else
+    return Block(static_cast<uint8_t*>(std::aligned_alloc(32, (size + 31) / 32 * 32)));
+#endif
+}
 
 // ChatSensor.prs: the console's deciphered table, and the host's file as load_encrypted_archive_data reads it.
 void check_chat_sensor(const std::vector<uint8_t>& file) {
@@ -376,7 +389,7 @@ void check_battle(const std::vector<uint8_t>& file) {
         return;
     }
     const auto params = std::make_unique<BattleParameterFile>();
-    std::memcpy(params.get(), file.data(), file.size());
+    std::memcpy(static_cast<void*>(params.get()), file.data(), file.size());
     const uint8_t* const base = file.data();
     // The floats' words that are not zero, and how many read as a float of 1e-6 to 1e6 in each order.
     size_t floats = 0, plausible_le = 0, plausible_be = 0;

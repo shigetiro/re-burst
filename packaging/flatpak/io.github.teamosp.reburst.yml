@@ -26,8 +26,9 @@ modules:
     build-commands:
       - |
         set -eu
-        python3 -m venv --system-site-packages /tmp/pybuild
-        /tmp/pybuild/bin/pip install --no-cache-dir libclang
+        python3 -m venv /tmp/pybuild
+        LLVM_MAJOR="$(clang --version | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p' | head -n 1)"
+        /tmp/pybuild/bin/pip install --no-cache-dir "clang==${LLVM_MAJOR:-19}.*"
         SONAR_ARG=""
         if [ -d "./flatpak-sonarlib" ]; then
           SONAR_ARG="-DSONARLIB_DIR=$PWD/flatpak-sonarlib"
@@ -40,26 +41,12 @@ modules:
           -DPREBURST_INSTALL=ON \
           -DSONAR_BUILD_TESTS=OFF \
           -DSONAR_BUILD_EXAMPLES=OFF \
-          -DSONAR_BUILD_TOOLS=OFF \
           $SONAR_ARG
         cmake --build build-fp --target preburst_port preburst-import --parallel "${FLATPAK_BUILDER_N_JOBS:-4}"
         cmake --install build-fp
         install -Dm755 packaging/flatpak/preburst-flatpak-launch /app/bin/preburst-flatpak-launch
         sed -i 's|^Exec=preburst_port|Exec=preburst-flatpak-launch|' /app/share/applications/io.github.teamosp.reburst.desktop
     sources:
-      - type: dir
-        path: ../..
-        skip:
-          - build
-          - build-clang
-          - build-asan
-          - build-pgo
-          - build-pgo-clang
-          - build-legacy-gl1
-          - build-dreamcast
-          - build-dreamcast-import
-          - import-cache
-          - import-cache-dc
-          - textures
-          - soak
-          - "*.pkg"
+      - type: archive
+        path: ../../flatpak-src.tar
+        strip-components: 0

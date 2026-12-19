@@ -1,4 +1,2 @@
-# Line endings that hold on every host: the Windows launcher in CRLF, which cmd reads, and the driver in LF, which its
-# #! line needs on Linux and macOS.
-preburst text eol=lf
-preburst.cmd text eol=crlf
+# Keep LF line endings across platforms so port.lock byte ranges, shell scripts, and test inputs match verbatim.
+* text=auto eol=lf

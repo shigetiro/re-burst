@@ -76,6 +76,9 @@ void preburst_copy_clear(uint8_t rgba[4], uint32_t* depth);
 // lights' slots keep what they hold. The draws' state (seam/screen.c) starts at GXInit's values, and the game calls
 // GXInit once, at boot, before it draws (init_gx_display). The game's thread.
 void preburst_system_init(void);
+// Loads the DOL-embedded font slices (game:preburst/lobby_font_texture.prs and game:preburst/debug_font_texture.i4)
+// from the mounted game: package when built without a local DOL split. Main thread, after mounting game:.
+void preburst_load_dol_assets(void);
 
 // --- The lights and the channels' colors (seam/lights.c) ---------------------------------------------------------
 

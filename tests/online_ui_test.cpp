@@ -183,9 +183,10 @@ int main() {
     sl_log_sink sink{};
     CHECK(sl_log_add_sink(capture_log, nullptr, &sink) == SL_OK);
 
+    const std::string root_str = root.string();
     sl_fs_desc fsd = {SL_SIZE(sl_fs_desc)};
     fsd.io_threads = 1;
-    fsd.user_root = root.c_str();
+    fsd.user_root = root_str.c_str();
     CHECK(sl_fs_init(&fsd) == SL_OK);
     CHECK(preburst_online_register() == SL_OK);
     CHECK(sl_ui_init(nullptr) == SL_OK);

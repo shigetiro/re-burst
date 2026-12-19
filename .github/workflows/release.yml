@@ -31,18 +31,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build glslang-tools spirv-tools \
+            ninja-build clang-20 libclang-20-dev python3-clang-20 \
+            glslang-tools spirv-tools \
             libgl-dev libegl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
-            libasound2-dev libpulse-dev libpipewire-0.3-dev \
-            python3-venv
-
-      - name: Setup Python environment with libclang
-        run: |
-          python3 -m venv .venv-rel
-          .venv-rel/bin/pip install --upgrade pip
-          .venv-rel/bin/pip install libclang
+            libasound2-dev libpulse-dev libpipewire-0.3-dev
 
       - name: Configure and build
         run: |
@@ -51,7 +45,7 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
-            -DPython3_EXECUTABLE="$PWD/.venv-rel/bin/python3"
+            -DPython3_EXECUTABLE=/usr/bin/python3
           cmake --build build-rel --parallel
 
       - name: Run unit tests
@@ -106,6 +100,10 @@ jobs:
     name: Windows x64 Local (.zip) & Installer (.exe)
     runs-on: windows-2022
     steps:
+      - name: Disable autocrlf before checkout
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -117,10 +115,12 @@ jobs:
           install: >-
             git
             mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-clang-libs
             mingw-w64-clang-x86_64-cmake
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-python
-            mingw-w64-clang-x86_64-python-clang
+            mingw-w64-clang-x86_64-glslang
+            mingw-w64-clang-x86_64-spirv-tools
 
       - name: Configure, build, and test (CLANG64)
         shell: msys2 {0}
@@ -130,6 +130,7 @@ jobs:
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
             git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
           fi
+          /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
           DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$DXC_WIN" ]; then
@@ -140,6 +141,7 @@ jobs:
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
             "${DXC_ARG[@]}"
@@ -197,19 +199,24 @@ jobs:
           fi
 
       - name: Install build dependencies
-        run: brew install ninja glslang spirv-tools freetype
+        run: brew install llvm ninja glslang spirv-tools
 
-      - name: Setup Python environment with libclang
+      - name: Setup Python environment with matching LLVM clang bindings
         run: |
+          LLVM_PREFIX="$(brew --prefix llvm)"
+          LLVM_MAJOR="$("$LLVM_PREFIX/bin/llvm-config" --version | cut -d. -f1)"
           python3 -m venv .venv-rel
           .venv-rel/bin/pip install --upgrade pip
-          .venv-rel/bin/pip install libclang
+          .venv-rel/bin/pip install "clang==${LLVM_MAJOR}.*"
+          echo "LIBCLANG_PATH=$LLVM_PREFIX/lib/libclang.dylib" >> "$GITHUB_ENV"
 
       - name: Configure and build
         run: |
+          .venv-rel/bin/python3 -c "import os, clang.cindex as ci; ci.Config.set_library_file(os.environ['LIBCLANG_PATH']); ci.Index.create(); print('libclang OK')"
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=OFF \
             -DPython3_EXECUTABLE="$PWD/.venv-rel/bin/python3"
           cmake --build build-rel --parallel

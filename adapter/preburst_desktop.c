@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
 
@@ -236,8 +236,12 @@ static void show_error_dialog(const char* title, const char* message) {
 #if defined(_WIN32)
     MessageBoxA(NULL, message, title, MB_OK | MB_ICONERROR);
 #elif defined(__APPLE__)
-    const char* argv[] = {"osascript", "-e", "on run argv\ndisplay alert (item 1 of argv) message (item 2 of argv) as critical\nend run",
-                          title, message, NULL};
+    const char* argv[] = {"osascript",
+                          "-e",
+                          "on run argv\ndisplay alert (item 1 of argv) message (item 2 of argv) as critical\nend run",
+                          title,
+                          message,
+                          NULL};
     pid_t pid = fork();
     if (pid == 0) {
         execvp(argv[0], (char* const*)argv);
@@ -279,14 +283,14 @@ static void show_error_dialog(const char* title, const char* message) {
 static int prompt_iso_path(char* out, size_t cap) {
 #if defined(_WIN32)
     {
-        FILE* fp = _popen(
-            "powershell -NoProfile -NonInteractive -STA -Command \""
-            "Add-Type -AssemblyName System.Windows.Forms; "
-            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
-            "$d.Title = 'Select Phantasy Star Online Ep I & II Plus (GPOE8P rev 2) ISO/GCM'; "
-            "$d.Filter = 'GameCube Disc Image (*.iso;*.gcm)|*.iso;*.gcm|All Files (*.*)|*.*'; "
-            "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }\"",
-            "r");
+        FILE* fp =
+            _popen("powershell -NoProfile -NonInteractive -STA -Command \""
+                   "Add-Type -AssemblyName System.Windows.Forms; "
+                   "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+                   "$d.Title = 'Select Phantasy Star Online Ep I & II Plus (GPOE8P rev 2) ISO/GCM'; "
+                   "$d.Filter = 'GameCube Disc Image (*.iso;*.gcm)|*.iso;*.gcm|All Files (*.*)|*.*'; "
+                   "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }\"",
+                   "r");
         if (fp != NULL) {
             size_t used = 0;
             while (used + 1 < cap) {
@@ -313,16 +317,15 @@ static int prompt_iso_path(char* out, size_t cap) {
     return 0;
 #elif defined(__APPLE__)
     {
-        const char* argv[] = {
-            "osascript",
-            "-e",
-            "try\n"
-            "set f to choose file with prompt \"Select Phantasy Star Online Ep I & II Plus (GPOE8P rev 2) ISO or GCM:\" of type {\"iso\", \"gcm\"}\n"
-            "POSIX path of f\n"
-            "on error\n"
-            "\"\"\n"
-            "end try",
-            NULL};
+        const char* argv[] = {"osascript", "-e",
+                              "try\n"
+                              "set f to choose file with prompt \"Select Phantasy Star Online Ep I & II Plus (GPOE8P "
+                              "rev 2) ISO or GCM:\" of type {\"iso\", \"gcm\"}\n"
+                              "POSIX path of f\n"
+                              "on error\n"
+                              "\"\"\n"
+                              "end try",
+                              NULL};
         if (run_capture_line(argv, out, cap))
             return 1;
     }
@@ -597,7 +600,8 @@ int preburst_desktop_resolve_package(int portable, const char* disc_override, in
     if (disc_override && disc_override[0]) {
         snprintf(disc_buf, sizeof disc_buf, "%s", disc_override);
     } else if (!prompt_iso_path(disc_buf, sizeof disc_buf)) {
-        fprintf(stderr, "preburst_port: no disc image selected; run with --package <preburst.pkg> or select an ISO/GCM\n");
+        fprintf(stderr,
+                "preburst_port: no disc image selected; run with --package <preburst.pkg> or select an ISO/GCM\n");
         return 0;
     }
 
@@ -623,6 +627,6 @@ void preburst_desktop_set_icon(sl_window window) {
     (void)window;
 #else
     (void)sl_window_set_icon(window, PREBURST_ICON_WIDTH, PREBURST_ICON_HEIGHT, preburst_icon_rgba,
-                              PREBURST_ICON_WIDTH * 4u);
+                             PREBURST_ICON_WIDTH * 4u);
 #endif
 }

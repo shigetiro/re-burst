@@ -42,6 +42,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <cstddef>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <map>
 #include <set>
 #include <string>
@@ -73,8 +76,13 @@ std::string hex(uint64_t value) {
 
 // The host's heap for xmalloc while the test runs: the relocators' blocks, which the test frees. Each is on 32 bytes,
 // as OSAllocFromHeap gives the game's (memory.cpp:52-54), and as GX reads a Ginja model's display lists.
+#if defined(_WIN32)
+void* host_allocate(u32 size) { return _aligned_malloc((size_t{size} + 32) & ~size_t{31}, 32); }
+void host_release(void* block) { _aligned_free(block); }
+#else
 void* host_allocate(u32 size) { return std::aligned_alloc(32, (size_t{size} + 32) & ~size_t{31}); }
 void host_release(void* block) { std::free(block); }
+#endif
 void* host_allocate_zeroed(s32 count, s32 size) {
     const size_t bytes = size_t(count) * size_t(size);
     void* block = host_allocate(static_cast<u32>(bytes));
@@ -82,7 +90,11 @@ void* host_allocate_zeroed(s32 count, s32 size) {
         std::memset(block, 0, bytes);
     return block;
 }
+#if defined(_WIN32)
+void* host_reallocate(void* block, u32 size) { return _aligned_realloc(block, (size_t{size} + 32) & ~size_t{31}, 32); }
+#else
 void* host_reallocate(void* block, u32 size) { return std::realloc(block, size); }
+#endif
 const AllocatorCallbacks host_heap = {host_allocate, host_release, host_allocate_zeroed, host_reallocate};
 
 // The address the kit is told the console's body starts at: offsets in the body are added to it.

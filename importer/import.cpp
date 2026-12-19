@@ -313,6 +313,31 @@ class Import {
                  (context.error.empty() ? std::string(sl_result_string(r)) : context.error));
     }
 
+    // Embedded font textures in PsoV3.dol (decomp/config/GPOE8P/psov3/config.yml extract:), copied under preburst/
+    // so disc-free builds hydrate lobby_font_texture_prs_data and debug_font_texture_i4 at mount time without
+    // shipping copyrighted bytes in the executable.
+    void add_dol_assets() {
+        constexpr uint64_t lobby_font_offset = 0x48DBA0;
+        constexpr uint64_t lobby_font_size = 0x2B40;
+        constexpr uint64_t debug_font_offset = 0x4EE640;
+        constexpr uint64_t debug_font_size = 0x2000;
+        for (const File& file : files_) {
+            if (file.path == "PsoV3.dol" && file.size >= debug_font_offset + debug_font_size) {
+                const sl_import_input lobby_in{"PsoV3.dol", lobby_font_offset, lobby_font_size};
+                if (sl_import_add_copy(imp_, "preburst/lobby_font_texture.prs", &lobby_in) != SL_OK) {
+                    fail("cannot copy preburst/lobby_font_texture.prs from PsoV3.dol");
+                    return;
+                }
+                const sl_import_input debug_in{"PsoV3.dol", debug_font_offset, debug_font_size};
+                if (sl_import_add_copy(imp_, "preburst/debug_font_texture.i4", &debug_in) != SL_OK) {
+                    fail("cannot copy preburst/debug_font_texture.i4 from PsoV3.dol");
+                    return;
+                }
+                return;
+            }
+        }
+    }
+
     void add_entries() {
         for (const File& file : files_) {
             const Rule& rule = *file.rule;
@@ -343,6 +368,7 @@ class Import {
                 break;
             }
         }
+        add_dol_assets();
         add_integrity();
     }
 

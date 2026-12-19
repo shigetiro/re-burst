@@ -47,6 +47,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <functional>
 #include <map>
 #include <set>
@@ -125,7 +128,11 @@ class Tree {
                 fail("the host's gap at " + hex(gap.offset) + " holds a byte that is not the importer's fill");
         }
         // A load buffer, aligned as alloc's blocks are and on 32 bytes for the display lists, relocated in place.
+#if defined(_WIN32)
+        buffer_ = static_cast<uint8_t*>(_aligned_malloc((host_file.size() + 31) / 32 * 32, 32));
+#else
         buffer_ = static_cast<uint8_t*>(std::aligned_alloc(32, (host_file.size() + 31) / 32 * 32));
+#endif
         std::memcpy(buffer_, host_file.data(), host_file.size());
         const uaddr base = reinterpret_cast<uaddr>(buffer_);
         root_ = relocate_data_block_pointers(buffer_, static_cast<u32>(host_file.size()));
@@ -155,7 +162,11 @@ class Tree {
         return true;
     }
 
+#if defined(_WIN32)
+    ~Tree() { _aligned_free(buffer_); }
+#else
     ~Tree() { std::free(buffer_); }
+#endif
 
     uint32_t root() const { return console_.trailer.root_offset; }
     uint32_t size() const { return console_size_; }

@@ -103,6 +103,12 @@ endif()
 if(PREBURST_CONVERT)
     list(APPEND PREBURST_REWRITE convert)
 endif()
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bootstrap_decomp.py"
+                        --decomp "${CMAKE_CURRENT_SOURCE_DIR}/decomp"
+                RESULT_VARIABLE _preburst_bootstrap_rc)
+if(NOT _preburst_bootstrap_rc EQUAL 0)
+    message(FATAL_ERROR "pre:burst: failed to bootstrap decomp metadata for disc-free build")
+endif()
 sonar_port_read(PREFIX PREBURST PORT "${CMAKE_CURRENT_SOURCE_DIR}" REWRITE ${PREBURST_REWRITE})
 # A target that includes the port's headers, with any more directories after it. The headers come from the rewritten
 # tree when a rewrite pass is on, so the target builds once the tree is written.

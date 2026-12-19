@@ -67,7 +67,7 @@ void no_server_no_lookup() {
 
 void license_kept_out() {
     CharacterFile* file = new CharacterFile();
-    std::memset(file, 0, sizeof *file);
+    std::memset(static_cast<void*>(file), 0, sizeof *file);
     std::strcpy(file->serial_number, "1234ABCD");
     std::strcpy(file->access_key, "111122223333");
     std::strcpy(file->password, "Own1");

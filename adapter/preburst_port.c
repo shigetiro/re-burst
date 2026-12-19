@@ -361,9 +361,9 @@ static int virtual_window;        // --virtual
 static int size_given;            // --size
 static uint32_t window_width;     // and the window's size in pixels
 static uint32_t window_height;
-static const char* user_dir;     // --user-dir
-static const char* import_disc;  // --import-disc
-static int portable_mode;        // <exe_dir>/preburst.portable is present
+static const char* user_dir;    // --user-dir
+static const char* import_disc; // --import-disc
+static int portable_mode;       // <exe_dir>/preburst.portable is present
 static char portable_user_dir[4096];
 static char resolved_package[4096];
 static const char** assignments; // each --set's key=value, in order
@@ -1886,8 +1886,9 @@ int main(int argc, char** argv) {
             return failed("sl_fs_init", result);
 #if !defined(__DREAMCAST__)
         if (package == NULL) {
-            const int found = preburst_desktop_resolve_package(
-                portable_mode, import_disc, !virtual_window && !deterministic, resolved_package, sizeof resolved_package);
+            const int found =
+                preburst_desktop_resolve_package(portable_mode, import_disc, !virtual_window && !deterministic,
+                                                 resolved_package, sizeof resolved_package);
             if (found < 0)
                 return 1;
             if (found == 0)
@@ -2037,6 +2038,7 @@ int main(int argc, char** argv) {
         }
         if (!headless && !deterministic)
             (void)sl_mods_scan();
+        preburst_load_dol_assets();
     }
     // The port's setting, port.skip_logos (seam/logos.cpp), with the settings file's value or a --set over it, before a
     // device script, whose set steps may name it, and before a replay puts the recorded settings in effect.

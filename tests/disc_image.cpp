@@ -29,7 +29,11 @@ DiscImage::~DiscImage() {
 
 int DiscImage::read_host(void* user, uint64_t offset, void* buffer, size_t size) {
     std::FILE* f = static_cast<DiscImage*>(user)->file_;
+#if defined(_WIN32)
+    return _fseeki64(f, static_cast<long long>(offset), SEEK_SET) == 0 && std::fread(buffer, 1, size, f) == size;
+#else
     return fseeko(f, (off_t)offset, SEEK_SET) == 0 && std::fread(buffer, 1, size, f) == size;
+#endif
 }
 
 bool DiscImage::open(const char* dir, std::string& why) {

@@ -258,8 +258,8 @@ void codec_roundtrip(sl_save_store store) {
 
     if (got.char_gci.size() >= SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + sizeof(CharacterFile)) {
         auto* dec_char = new CharacterFile;
-        std::memcpy(dec_char, got.char_gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader),
-                    sizeof(CharacterFile));
+        std::memcpy(static_cast<void*>(dec_char),
+                    got.char_gci.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader), sizeof(CharacterFile));
         chr_select_serial_seeds[0] = serial_seed;
         chr_select_serial_seeds[1] = serial_seed;
         TAdSinglePlyChrSelectGC::decrypt_char_data(dec_char);
@@ -399,7 +399,7 @@ void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed,
                                    nullptr) == SL_MEMCARD_READY);
 
     auto* enc = new CharacterFile;
-    std::memcpy(enc, &plain_chars, sizeof(CharacterFile));
+    std::memcpy(static_cast<void*>(enc), &plain_chars, sizeof(CharacterFile));
     chr_select_serial_seeds[0] = serial_seed;
     chr_select_serial_seeds[1] = serial_seed;
     chr_select_rng_state.set_seed(serial_seed ^ 0x12345678);
@@ -413,7 +413,7 @@ void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed,
 void fill_slot(CharacterFile& file, uint32_t slot, const char* name, int level_zero_based, s8 cls, s8 section_id,
                s32 created) {
     CharacterFileSlot& s = file.slots[slot];
-    std::memset(&s, 0, sizeof s);
+    std::memset(static_cast<void*>(&s), 0, sizeof s);
     std::strncpy(s.chardata.m_disp_part2.name, name, sizeof s.chardata.m_disp_part2.name - 1);
     s.chardata.m_stats.level = level_zero_based;
     s.chardata.m_disp_part2.char_class = cls;
@@ -467,8 +467,8 @@ int preburst_check_card_character_import() {
 
     auto* src_file = new CharacterFile;
     auto* dst_file = new CharacterFile;
-    std::memset(src_file, 0, sizeof(CharacterFile));
-    std::memset(dst_file, 0, sizeof(CharacterFile));
+    std::memset(static_cast<void*>(src_file), 0, sizeof(CharacterFile));
+    std::memset(static_cast<void*>(dst_file), 0, sizeof(CharacterFile));
     fill_slot(*src_file, 1, "\tEAsh", 41, 0, 2, 12345);    // HUmar | Lv 42 | Skyly
     fill_slot(*dst_file, 0, "\tEKireek", 98, 2, 6, 54321); // HUcast | Lv 99 | Redria
     dst_file->save_count = 7;
@@ -522,7 +522,7 @@ int preburst_check_card_character_import() {
         CardSaveDescriptor desc{};
         CHECK(verify_card_save_header(&desc, dst_char_blocks.data()) == 0);
         auto* check_file = new CharacterFile;
-        std::memcpy(check_file, desc.data, sizeof(CharacterFile));
+        std::memcpy(static_cast<void*>(check_file), desc.data, sizeof(CharacterFile));
         chr_select_serial_seeds[0] = 0x55667788;
         chr_select_serial_seeds[1] = 0x55667788;
         TAdSinglePlyChrSelectGC::decrypt_char_data(check_file);

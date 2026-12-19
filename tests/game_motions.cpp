@@ -27,6 +27,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <map>
 #include <set>
 #include <string>
@@ -38,6 +41,14 @@ using preburst_import::Order;
 
 int failures = 0;
 std::string where;
+
+#if defined(_WIN32)
+uint8_t* alloc_aligned32(size_t size) { return static_cast<uint8_t*>(_aligned_malloc((size + 31) / 32 * 32, 32)); }
+void free_aligned32(void* p) { _aligned_free(p); }
+#else
+uint8_t* alloc_aligned32(size_t size) { return static_cast<uint8_t*>(std::aligned_alloc(32, (size + 31) / 32 * 32)); }
+void free_aligned32(void* p) { std::free(p); }
+#endif
 
 void fail(const std::string& what) {
     if (++failures <= 50)
@@ -80,11 +91,11 @@ class List {
             return false;
         }
         // The file as read_player_motion copies it from ARAM, in whole 32-byte blocks (PlayerActionProvider.cpp:57-61).
-        file_ = static_cast<uint8_t*>(std::aligned_alloc(32, (host_file.size() + 31) / 32 * 32));
+        file_ = alloc_aligned32(host_file.size());
         std::memcpy(file_, host_file.data(), host_file.size());
         const uint32_t header = preburst_import::load32(host_file.data(), Order::host);
         block_size_ = capacity != 0 ? capacity : header;
-        block_ = static_cast<uint8_t*>(std::aligned_alloc(32, (block_size_ + 31) / 32 * 32));
+        block_ = alloc_aligned32(block_size_);
         const uint32_t decoded = reinterpret_cast<QuestDownloadFile*>(file_)->decrypt(
             static_cast<s32>(host_file.size()), block_, block_size_);
         if (decoded == 0) {
@@ -124,7 +135,7 @@ class List {
             return false;
         }
         block_size_ = static_cast<uint32_t>(host_file.size());
-        block_ = static_cast<uint8_t*>(std::aligned_alloc(32, (block_size_ + 31) / 32 * 32));
+        block_ = alloc_aligned32(block_size_);
         std::memcpy(block_, host_file.data(), host_file.size());
         host_size_ = host.trailer.reloc_offset;
         decoded_ = block_size_;
@@ -146,8 +157,8 @@ class List {
     }
 
     ~List() {
-        std::free(file_);
-        std::free(block_);
+        free_aligned32(file_);
+        free_aligned32(block_);
     }
 
     uint32_t root() const { return console_.trailer.root_offset; }

@@ -25,6 +25,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
 #include <memory>
 #include <set>
 #include <string>
@@ -44,11 +47,21 @@ void fail(const std::string& what) {
 }
 
 struct Aligned {
+#if defined(_WIN32)
+    void operator()(uint8_t* p) const { _aligned_free(p); }
+#else
     void operator()(uint8_t* p) const { std::free(p); }
+#endif
 };
 using Block = std::unique_ptr<uint8_t, Aligned>;
 
-Block aligned(size_t size) { return Block(static_cast<uint8_t*>(std::aligned_alloc(32, (size + 31) / 32 * 32))); }
+Block aligned(size_t size) {
+#if defined(_WIN32)
+    return Block(static_cast<uint8_t*>(_aligned_malloc((size + 31) / 32 * 32, 32)));
+#else
+    return Block(static_cast<uint8_t*>(std::aligned_alloc(32, (size + 31) / 32 * 32)));
+#endif
+}
 
 // A language's file and what its case of ws_data_load reads (TWindowDD_WordSelect.cpp:1504-1566).
 struct Language {
