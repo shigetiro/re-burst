@@ -17,6 +17,7 @@
 
 #include "disc_image.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
