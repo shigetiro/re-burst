@@ -2,6 +2,8 @@ id: io.github.teamosp.reburst
 runtime: org.freedesktop.Platform
 runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm20
 command: preburst-flatpak-launch
 
 finish-args:
@@ -21,14 +23,18 @@ modules:
   - name: preburst
     buildsystem: simple
     build-options:
+      append-path: /usr/lib/sdk/llvm20/bin
+      append-ld-library-path: /usr/lib/sdk/llvm20/lib
+      env:
+        LIBCLANG_PATH: /usr/lib/sdk/llvm20/lib/libclang.so
       build-args:
         - --share=network
     build-commands:
       - |
         set -eu
         python3 -m venv /tmp/pybuild
-        LLVM_MAJOR="$(clang --version | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p' | head -n 1)"
-        /tmp/pybuild/bin/pip install --no-cache-dir "clang==${LLVM_MAJOR:-19}.*"
+        /tmp/pybuild/bin/pip install --no-cache-dir "clang==20.*"
+        /tmp/pybuild/bin/python3 -c "import os, clang.cindex as ci; ci.Config.set_library_file(os.environ['LIBCLANG_PATH']); ci.Index.create(); print('libclang OK')"
         SONAR_ARG=""
         if [ -d "./flatpak-sonarlib" ]; then
           SONAR_ARG="-DSONARLIB_DIR=$PWD/flatpak-sonarlib"

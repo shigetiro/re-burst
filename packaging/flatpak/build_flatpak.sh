@@ -18,7 +18,15 @@ trap cleanup EXIT
 
 if [[ -n "${SONARLIB_DIR:-}" && ! -d "${ROOT_DIR}/flatpak-sonarlib" ]]; then
   CLEANUP_SONAR=1
-  cp -a "${SONARLIB_DIR}" "${ROOT_DIR}/flatpak-sonarlib"
+  mkdir -p "${ROOT_DIR}/flatpak-sonarlib"
+  tar -C "${SONARLIB_DIR}" --exclude='./.git' --exclude='./build' --exclude='./build-*' -cf - . \
+    | tar -C "${ROOT_DIR}/flatpak-sonarlib" -xf -
+fi
+
+if ! flatpak info org.freedesktop.Sdk.Extension.llvm20//24.08 >/dev/null 2>&1; then
+  echo "error: org.freedesktop.Sdk.Extension.llvm20//24.08 is required for Flatpak builds." >&2
+  echo "Install it with: flatpak install --user -y flathub org.freedesktop.Sdk.Extension.llvm20//24.08" >&2
+  exit 1
 fi
 
 # Package the source tree with .git and .git/modules/decomp intact so sl_port.py and version.cmake
@@ -31,7 +39,9 @@ tar -C "${ROOT_DIR}" \
   --exclude='./build' \
   --exclude='./build-*' \
   --exclude='./decomp/build' \
-  --exclude='./decomp/orig/*/*' \
+  --exclude='./decomp/objdiff.json' \
+  --exclude='./decomp/compile_commands.json' \
+  --exclude='./decomp/orig/*/[!.]*' \
   --exclude='./import-cache*' \
   --exclude='./textures' \
   --exclude='./soak' \
@@ -43,6 +53,7 @@ mkdir -p "$(dirname "${OUT_BUNDLE}")"
 flatpak-builder \
   --force-clean \
   --disable-rofiles-fuse \
+  --state-dir="${WORK_DIR}/state" \
   --repo="${WORK_DIR}/repo" \
   "${WORK_DIR}/build-dir" \
   "${ROOT_DIR}/packaging/flatpak/io.github.teamosp.reburst.yml"

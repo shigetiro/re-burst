@@ -84,7 +84,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+          flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08 org.freedesktop.Sdk.Extension.llvm20//24.08
 
       - name: Build Flatpak bundle
         run: |
@@ -100,9 +100,11 @@ jobs:
     name: Windows x64 Local (.zip) & Installer (.exe)
     runs-on: windows-2022
     steps:
-      - name: Disable autocrlf before checkout
+      - name: Disable autocrlf and force LF line endings before checkout
         shell: pwsh
-        run: git config --global core.autocrlf false
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
 
       - uses: actions/checkout@v4
         with:
@@ -130,6 +132,7 @@ jobs:
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
             git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
           fi
+          /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
           /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
           DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
@@ -199,15 +202,14 @@ jobs:
           fi
 
       - name: Install build dependencies
-        run: brew install llvm ninja glslang spirv-tools
+        run: brew install llvm@20 ninja glslang spirv-tools
 
       - name: Setup Python environment with matching LLVM clang bindings
         run: |
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          LLVM_MAJOR="$("$LLVM_PREFIX/bin/llvm-config" --version | cut -d. -f1)"
+          LLVM_PREFIX="$(brew --prefix llvm@20)"
           python3 -m venv .venv-rel
           .venv-rel/bin/pip install --upgrade pip
-          .venv-rel/bin/pip install "clang==${LLVM_MAJOR}.*"
+          .venv-rel/bin/pip install "clang==20.*"
           echo "LIBCLANG_PATH=$LLVM_PREFIX/lib/libclang.dylib" >> "$GITHUB_ENV"
 
       - name: Configure and build

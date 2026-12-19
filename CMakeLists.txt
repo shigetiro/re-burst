@@ -894,17 +894,18 @@ set(PREBURST_NM "${CMAKE_NM}")
 if(NOT PREBURST_NM)
     set(PREBURST_NM nm)
 endif()
+set(preburst_libm_list "${CMAKE_CURRENT_BINARY_DIR}/preburst_libm_files.rsp")
+file(GENERATE OUTPUT "${preburst_libm_list}" CONTENT "$<JOIN:$<TARGET_OBJECTS:preburst_msl>,\n>\n")
 add_test(NAME preburst_libm_check COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" --port
-         "${CMAKE_CURRENT_SOURCE_DIR}" libm --nm "${PREBURST_NM}"
-         "$<TARGET_OBJECTS:preburst_msl>" COMMAND_EXPAND_LISTS)
+         "${CMAKE_CURRENT_SOURCE_DIR}" libm --nm "${PREBURST_NM}" "@${preburst_libm_list}")
 # No GX on the host: neither the program nor any object or library it links defines or uses a name of GX's, as every
 # GX call the game makes is a seam on the kits and nothing stands in for GX under its names (docs/architecture.md, No
 # GX). Read by the toolchain's nm, so a stub, a GX state store or an SDK header's FIFO linked back in fails it.
+set(preburst_no_gx_list "${CMAKE_CURRENT_BINARY_DIR}/preburst_no_gx_files.rsp")
+file(GENERATE OUTPUT "${preburst_no_gx_list}" CONTENT
+     "$<TARGET_FILE:preburst_port>\n$<JOIN:$<TARGET_OBJECTS:preburst_game>,\n>\n$<JOIN:$<TARGET_OBJECTS:preburst_seam>,\n>\n$<JOIN:$<TARGET_OBJECTS:preburst_boot>,\n>\n$<JOIN:$<TARGET_OBJECTS:preburst_players>,\n>\n$<JOIN:$<TARGET_OBJECTS:preburst_msl>,\n>\n$<TARGET_FILE:preburst_model_store>\n$<TARGET_FILE:sonar_kit_dolphin_sdk>\n$<TARGET_FILE:sonar_fmt_gx>\n")
 add_test(NAME preburst_no_gx COMMAND "${Python3_EXECUTABLE}" "${PREBURST_SL_PORT}" symbols --none "^GX[A-Z]" --nm
-         "${PREBURST_NM}" "$<TARGET_FILE:preburst_port>" "$<TARGET_OBJECTS:preburst_game>"
-         "$<TARGET_OBJECTS:preburst_seam>" "$<TARGET_OBJECTS:preburst_boot>" "$<TARGET_OBJECTS:preburst_players>"
-         "$<TARGET_OBJECTS:preburst_msl>" "$<TARGET_FILE:preburst_model_store>" "$<TARGET_FILE:sonar_kit_dolphin_sdk>"
-         "$<TARGET_FILE:sonar_fmt_gx>" COMMAND_EXPAND_LISTS)
+         "${PREBURST_NM}" "@${preburst_no_gx_list}")
 # The seam audit (sonarlib's sl-seam-audit) over the units this build compiles, against the port's policy
 # (seam-policy.toml): every file that names GX is listed with why, none calls it, no entry is stale, and the line is the
 # test's (tests/seam_audit_test.cmake). No disc.
