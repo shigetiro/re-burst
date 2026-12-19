@@ -37,7 +37,7 @@ You can also import from PowerShell or Command Prompt beforehand:
 Data & Saves:
   This portable build keeps everything inside .\userdata\:
     - Saves:    .\userdata\saves\
-    - Settings: .\userdata\settings.toml
+    - Settings: .\userdata\config\settings.toml
     - Logs:     .\userdata\logs\
 
 To remove game assets while keeping your saves, delete preburst.pkg and import-cache\.

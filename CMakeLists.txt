@@ -201,6 +201,7 @@ target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::
 # config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
 # (preburst_online_store) links it without the game.
 add_library(preburst_online OBJECT seam/online.cpp)
+target_compile_features(preburst_online PUBLIC cxx_std_20)
 target_link_libraries(preburst_online PRIVATE sonar::core)
 
 # The program (adapter/preburst_port.c; docs/architecture.md, The adapter): its main starts sonarlib and the kits,
@@ -1293,6 +1294,7 @@ add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)
 if(WIN32 AND _preburst_rc)
     add_dependencies(preburst-import preburst_icons)
+    target_include_directories(preburst-import PRIVATE "${preburst_generated}")
     target_sources(preburst-import PRIVATE "${preburst_generated}/preburst.rc")
 endif()
 # The importer's tests (tests/import_test.cpp), with the game's own cipher and integrity check, the two units compiled

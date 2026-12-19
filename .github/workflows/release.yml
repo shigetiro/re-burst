@@ -41,7 +41,7 @@ jobs:
       - name: Configure and build
         run: |
           cmake -S . -B build-rel -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
@@ -149,8 +149,8 @@ jobs:
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
             "${DXC_ARG[@]}"
           cmake --build build-rel --parallel
-          ldd build-rel/preburst_port.exe | awk '/\/clang64\/bin\// {print $3}' | xargs -r -I{} cp -n "{}" build-rel/
-          ldd build-rel/preburst-import.exe | awk '/\/clang64\/bin\// {print $3}' | xargs -r -I{} cp -n "{}" build-rel/
+          { ldd build-rel/preburst_port.exe; ldd build-rel/preburst-import.exe; } \
+            | awk '/\/clang64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -f "{}" build-rel/
           ctest --test-dir build-rel --output-on-failure --parallel
 
       - name: Package Windows local zip
