@@ -60,6 +60,24 @@
       "original": "include/pso/ui/charcreate/CharacterLoadBuffer.h"
     },
     {
+      "base": "cbb84f772b6ada404383a7dc50f0985250516b97",
+      "file": "include/pso/ui/window/TWindowItemCursor.h",
+      "kind": "portability",
+      "original": "include/pso/ui/window/TWindowItemCursor.h"
+    },
+    {
+      "base": "e5b5aef249aa06b5338b4c2720bf5efca153994c",
+      "file": "include/pso/ui/window/TWindowSoundBalance.h",
+      "kind": "portability",
+      "original": "include/pso/ui/window/TWindowSoundBalance.h"
+    },
+    {
+      "base": "a425e064453f6daf6a64a31d6ddc98f8f3f32958",
+      "file": "include/pso/ui/window/WindowLayoutRecord.h",
+      "kind": "portability",
+      "original": "include/pso/ui/window/WindowLayoutRecord.h"
+    },
+    {
       "base": "695189898d567cd310db49e3d855880b37204897",
       "file": "include/stdlib.h",
       "kind": "portability",
@@ -5103,6 +5121,19 @@
       "symbol": "init_tev_swap__Fv",
       "text_sha256": "20250ef88bd40e46d728142d2750ca4ca188a2bfab462813f6a402dc4d70f078",
       "unit": "psov3/pso/render/render_util"
+    },
+    {
+      "address": ".text:0x80257D44",
+      "begin": 1179,
+      "blob": "994bd4591c1ea8515f273d039d9a6f8806cd0fd3",
+      "end": 5831,
+      "file": "override/init_window_layout_entries.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/ui/window/WindowLayoutEntries.cpp",
+      "symbol": "init_window_layout_entries__FP19WindowLayoutEntriesPCvl",
+      "text_sha256": "c21e86ca3267aa1c654a6638c241f3d0637d005d1c856a11e8b134fcedd1e5ce",
+      "unit": "psov3/pso/ui/window/WindowLayoutEntries"
     },
     {
       "address": ".text:0x8024A0DC",
