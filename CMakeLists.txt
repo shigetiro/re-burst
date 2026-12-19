@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.28)
 project(preburst LANGUAGES C CXX)
 # The game's units compile with sonar::legacy's flags, as CodeWarrior compiled them, which only GCC's and Clang's own
 # drivers take: MSVC and clang-cl would build the game without them.
-if(MSVC)
+if(MSVC AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     message(FATAL_ERROR "pre:burst builds with GCC or Clang, not MSVC or clang-cl. On Windows: "
                         ".\\preburst build --clang, with LLVM's clang on the PATH, or MinGW's GCC "
                         "(docs/development.md, Hosts)")
@@ -222,26 +222,29 @@ if(NOT PREBURST_DREAMCAST)
         "${preburst_generated}/preburst.ico"
         "${preburst_generated}/preburst.rc"
         "${preburst_generated}/preburst.icns"
-        "${preburst_generated}/icons/hicolor/16x16/apps/io.github.zeroz41.reburst.png"
-        "${preburst_generated}/icons/hicolor/32x32/apps/io.github.zeroz41.reburst.png"
-        "${preburst_generated}/icons/hicolor/48x48/apps/io.github.zeroz41.reburst.png"
-        "${preburst_generated}/icons/hicolor/128x128/apps/io.github.zeroz41.reburst.png"
-        "${preburst_generated}/icons/hicolor/256x256/apps/io.github.zeroz41.reburst.png"
-        "${preburst_generated}/icons/hicolor/512x512/apps/io.github.zeroz41.reburst.png")
+        "${preburst_generated}/icons/hicolor/16x16/apps/io.github.teamosp.reburst.png"
+        "${preburst_generated}/icons/hicolor/32x32/apps/io.github.teamosp.reburst.png"
+        "${preburst_generated}/icons/hicolor/48x48/apps/io.github.teamosp.reburst.png"
+        "${preburst_generated}/icons/hicolor/128x128/apps/io.github.teamosp.reburst.png"
+        "${preburst_generated}/icons/hicolor/256x256/apps/io.github.teamosp.reburst.png"
+        "${preburst_generated}/icons/hicolor/512x512/apps/io.github.teamosp.reburst.png")
     add_custom_command(OUTPUT ${_preburst_icon_outputs}
                        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_icons.py"
                                --input "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
                                --out-dir "${preburst_generated}"
-                               --app-id io.github.zeroz41.reburst
+                               --app-id io.github.teamosp.reburst
                        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
                                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_icons.py"
                        COMMENT "Generating pre:burst icons from assets/icon.png"
                        VERBATIM)
     add_custom_target(preburst_icons DEPENDS ${_preburst_icon_outputs})
-    add_dependencies(preburst_port preburst_icons)
-    target_sources(preburst_port PRIVATE adapter/preburst_desktop.c)
+    add_library(preburst_desktop OBJECT adapter/preburst_desktop.c)
+    target_include_directories(preburst_desktop PRIVATE "${preburst_generated}")
+    target_link_libraries(preburst_desktop PRIVATE sonar::core)
+    add_dependencies(preburst_desktop preburst_icons)
+    target_link_libraries(preburst_port PRIVATE preburst_desktop)
     if(WIN32)
-        find_program(_preburst_rc NAMES rc llvm-rc windres)
+        find_program(_preburst_rc NAMES llvm-windres windres rc llvm-rc)
         if(_preburst_rc)
             enable_language(RC)
             set_source_files_properties("${preburst_generated}/preburst.rc" PROPERTIES GENERATED TRUE)
@@ -1358,9 +1361,9 @@ if(PREBURST_INSTALL)
     include(GNUInstallDirs)
     install(TARGETS preburst_port preburst-import RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     if(UNIX AND NOT APPLE)
-        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.zeroz41.reburst.desktop"
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.teamosp.reburst.desktop"
                 DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
-        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.zeroz41.reburst.metainfo.xml"
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/io.github.teamosp.reburst.metainfo.xml"
                 DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
         install(DIRECTORY "${preburst_generated}/icons/hicolor"
                 DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")

@@ -19,7 +19,7 @@ chmod +x "${PKG_ROOT}/preburst_port" "${PKG_ROOT}/preburst-import"
 strip --strip-unneeded "${PKG_ROOT}/preburst_port" "${PKG_ROOT}/preburst-import" 2>/dev/null || true
 
 : > "${PKG_ROOT}/preburst.portable"
-cp "${BUILD_DIR}/generated/icons/hicolor/256x256/apps/io.github.zeroz41.reburst.png" "${PKG_ROOT}/icon.png"
+cp "${BUILD_DIR}/generated/icons/hicolor/256x256/apps/io.github.teamosp.reburst.png" "${PKG_ROOT}/icon.png"
 
 cat > "${PKG_ROOT}/README.txt" <<'EOF'
 re:burst — pre:burst (Linux Portable)

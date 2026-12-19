@@ -9,7 +9,7 @@
     <key>CFBundleIconFile</key>
     <string>preburst.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.zeroz41.reburst</string>
+    <string>io.github.teamosp.reburst</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>

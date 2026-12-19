@@ -1832,7 +1832,7 @@ int main(int argc, char** argv) {
         sl_init_desc desc = {SL_SIZE(sl_init_desc)};
         snprintf(package_version, sizeof package_version, "%s %u", PREBURST_IMPORTER_ID, PREBURST_IMPORTER_VERSION);
         desc.app_name = "preburst_port";
-        desc.app_id = "io.github.zeroz41.reburst";
+        desc.app_id = "io.github.teamosp.reburst";
         desc.game_id = PREBURST_GAME_ID;
         desc.port_version = PREBURST_VERSION;
         desc.package_version = package_version;

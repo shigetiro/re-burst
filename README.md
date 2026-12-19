@@ -25,7 +25,7 @@ codebase are either ignored or not fully converted to combined custom gpu sink.
 ## Getting it
 
 ```sh
-git clone --recurse-submodules https://github.com/team-osp/reburst.git
+git clone --recurse-submodules https://github.com/team-osp/re-burst.git
 ```
 
 Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`, as an ISO or GCM, the disc's own bytes. A link

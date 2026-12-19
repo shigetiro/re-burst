@@ -223,7 +223,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
-    parser.add_argument("--app-id", default="io.github.zeroz41.reburst")
+    parser.add_argument("--app-id", default="io.github.teamosp.reburst")
     args = parser.parse_args()
 
     src_w, src_h, src_rgba = read_rgba_png(args.input)

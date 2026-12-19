@@ -4,6 +4,7 @@ build-*/
 dist/
 .venv-*/
 .flatpak-builder/
+flatpak-sonarlib/
 .sl_port/
 CMakeUserPresets.json
 compile_commands.json
