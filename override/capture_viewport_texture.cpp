@@ -10,7 +10,7 @@
 void capture_viewport_texture() {
     if (!(camera_capture_flags & CAPTURE_LIVE_VIEW_RENDERING)) {
         preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
-        preburst_view_capture(shared_capture_texture_list.textures->texture->surface->header.pixels, 0, 0, 640, 480,
-                              GX_TF_RGB565, (camera_capture_flags & CAPTURE_CLEAR_ON_COPY) != 0);
+        preburst_view_capture_wide(shared_capture_texture_list.textures->texture->surface->header.pixels, 640, 480,
+                                   GX_TF_RGB565, (camera_capture_flags & CAPTURE_CLEAR_ON_COPY) != 0);
     }
 }

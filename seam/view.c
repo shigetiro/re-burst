@@ -39,8 +39,9 @@
 // The game's EFB, 640 x 480 in each render mode it sets.
 enum { frame_width = 640, frame_height = 480 };
 
-// The views' tags (sl_view_ids_next): the kind in the low two bits, the tile above them, 0 for the whole screen.
-enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2 };
+// The views' tags (sl_view_ids_next): the kind in the low two bits, the tile or subpass above them, 0 for the whole
+// screen.
+enum { tag_clear = 0, tag_scene = 1, tag_shadow = 2, tag_subpass = 3 };
 
 // The ids' owner: "preburst" in bytes; and the owner of the views tied to the game's 2D, "pbtied" in bytes.
 #define PREBURST_VIEW_OWNER 0x7072656275727374ull
@@ -63,6 +64,7 @@ static int lights_given; // the frame's first scene view took the lights the gam
 static int32_t last_phase = INT32_MIN;
 static preburst_view_counts counts;
 static int shadow_pass;        // the game's shadow pass is open
+static int32_t subpass;        // 0 main scene, 1 render_shadows pre-pass (floor reflection), 2 live camera monitor
 static sl_mat34 shadow_camera; // its light's view, world to eye
 static sl_view shadow_last;    // the pass's last view, which its copy follows
 // The game's last capture of the scene (preburst_view_capture): the view it copies while it is not recorded, its copy,
@@ -70,7 +72,8 @@ static sl_view shadow_last;    // the pass's last view, which its copy follows
 static struct {
     sl_view view;
     sl_texture target;
-    uint32_t left, top, width, height;
+    int32_t left;
+    uint32_t top, width, height;
     uint64_t frame;
     int held;
 } capture;
@@ -164,8 +167,15 @@ static sl_view_desc scene_view(void) {
     return d;
 }
 
-// The tag of the views of the pass open: the shadow map's in the game's shadow pass, else the scene's of the tile.
-static uint32_t pass_tag(void) { return shadow_pass ? (uint32_t)tag_shadow : tag_scene | tile << 2; }
+// The tag of the views of the pass open: the shadow map's in the game's shadow pass, a pre-scene subpass's, else the
+// scene's of the tile.
+static uint32_t pass_tag(void) {
+    if (shadow_pass)
+        return (uint32_t)tag_shadow;
+    if (subpass > 0)
+        return (uint32_t)tag_subpass | (uint32_t)subpass << 2;
+    return tag_scene | tile << 2;
+}
 
 // Opens the scene's view of the state the draws are drawn in, unless it is open: 1 when it is open.
 static int open_scene(void) {
@@ -197,7 +207,7 @@ static int open_scene(void) {
     counts.scenes++;
     counts.after_screen += screen_drawn != 0;
     counts.tiles += tile != 0;
-    if (!lights_given) { // in the world it shows, which every scene view of the frame shares
+    if (!lights_given && subpass == 0) { // in the main scene's world, not a mirrored or monitor pre-pass
         lights_given = 1;
         preburst_scene_lights_give(frame, view);
     }
@@ -282,17 +292,29 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
         counts.shadow_copies++;
 }
 
+static uint32_t capture_columns(uint32_t width) {
+    if (tile != 0)
+        return width;
+    const float w = sl_render_get_widening();
+    if (!(w > 1.0f))
+        return width;
+    uint32_t cols = (uint32_t)((float)width * w + 0.5f);
+    if ((cols - width) & 1u)
+        cols++;
+    return cols > width ? cols : width;
+}
+
 // The copy of the scene's view `view` to target, the width x height pixels at left, top of the frame, in RGB565 as the
 // game's captures copy it; with clear, the view's color and depth cleared after it, as GXCopyTex clears. 1 when core
 // took it.
-static int record_capture(sl_view view, sl_texture target, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+static int record_capture(sl_view view, sl_texture target, int32_t left, uint32_t top, uint32_t width, uint32_t height,
                           int32_t clear) {
     sl_frame* frame = preburst_frame_open();
     if (frame == NULL)
         return 0;
     sl_copy_desc c = {SL_SIZE(sl_copy_desc)};
     c.view = view;
-    c.source = (sl_rect){(int32_t)left, (int32_t)top, width, height};
+    c.source = (sl_rect){left, (int32_t)top, width, height};
     c.texture = target;
     c.format = SL_COPY_RGB565;
     if (clear) {
@@ -310,8 +332,8 @@ static int record_capture(sl_view view, sl_texture target, uint32_t left, uint32
     return 1;
 }
 
-void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
-                           uint32_t format, int32_t clear) {
+static void capture_scene(const void* texels, int32_t left, uint32_t top, uint32_t width, uint32_t height,
+                          uint32_t format, int32_t clear) {
     preburst_view_sync();
     if (shadow_pass)
         return;
@@ -338,6 +360,32 @@ void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint
         return;
     }
     capture.view = shown_view;
+}
+
+void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
+                           uint32_t format, int32_t clear) {
+    capture_scene(texels, (int32_t)left, top, width, height, format, clear);
+}
+
+void preburst_view_capture_wide(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear) {
+    const uint32_t cols = capture_columns(width);
+    const int32_t left = -((int32_t)(cols - width) / 2);
+    capture_scene(texels, left, 0, cols, height, format, clear);
+}
+
+float preburst_view_capture_aspect(float aspect) {
+    if (tile != 0)
+        return aspect;
+    return aspect * ((float)capture_columns(frame_width) / (float)frame_width);
+}
+
+void preburst_view_capture_offset(float* x, float* y) {
+    float shift[2];
+    if (tile == 0 && preburst_windows_scene_moved(shift)) {
+        const float w = (float)capture_columns(frame_width) / (float)frame_width;
+        *x -= 0.5f * shift[0] / w;
+        *y += 0.5f * shift[1];
+    }
 }
 
 int preburst_view_capture_read(void) {
@@ -374,6 +422,7 @@ void preburst_view_frame_begin(sl_frame* frame, sl_view_desc* clear) {
     sl_view_ids_begin(ids, PREBURST_VIEW_OWNER);
     sl_view_ids_begin(tied_ids, PREBURST_TIED_VIEW_OWNER);
     open = 0;
+    subpass = 0;
     screen_drawn = 0;
     lights_given = 0;
     frames++;
@@ -408,6 +457,16 @@ void preburst_view_tile(int32_t views, int32_t view) {
         preburst_screen_set_tile(320 * (view % 2), 240 * (view / 2), 320, 240, tile);
     else
         preburst_screen_set_tile(0, 0, 0, 0, 0);
+}
+
+int32_t preburst_view_subpass(int32_t kind) {
+    preburst_view_sync();
+    const int32_t prev = subpass;
+    if (kind != prev) {
+        open = 0;
+        subpass = kind > 0 ? kind : 0;
+    }
+    return prev;
 }
 
 void preburst_view_get_counts(preburst_view_counts* out) { *out = counts; }

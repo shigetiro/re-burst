@@ -27,10 +27,17 @@ option(PREBURST_LEGACY_GL1
        OFF)
 
 # Ray tracing: sonarlib's pinned SDL3 built from source with its ray query patches, so sonar.video.shadows = rays
-# traces on a GPU with ray queries. Off (./preburst build --no-rays, or -DPREBURST_RAYS=OFF), an installed SDL 3.4 is
-# taken when there is one and rays draw as shadow maps. Set as plain variables, which sonarlib's options take over
-# their cache, so a tree configured before this option keeps no older choice.
-option(PREBURST_RAYS "Build sonarlib's SDL3 from source with its ray query patches (OFF: no ray tracing)" ON)
+# traces on a GPU with ray queries. Off (./preburst build --no-rays, or -DPREBURST_RAYS=OFF), an installed SDL 3.2+ is
+# taken when there is one and rays draw as shadow maps. On macOS (Metal), Vulkan ray patches do not apply, so rays
+# default to OFF. Set as plain variables, which sonarlib's options take over their cache, so a tree configured before
+# this option keeps no older choice.
+if(APPLE)
+    set(_preburst_rays_default OFF)
+else()
+    set(_preburst_rays_default ON)
+endif()
+option(PREBURST_RAYS "Build sonarlib's SDL3 from source with its ray query patches (OFF: no ray tracing)"
+       ${_preburst_rays_default})
 if(PREBURST_DREAMCAST)
     set(PREBURST_RAYS OFF)
     set(SONAR_TARGET_CONSOLE "dreamcast")
@@ -55,8 +62,8 @@ endif()
 include(FetchContent)
 # sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
 FetchContent_Declare(sonarlib
-    GIT_REPOSITORY git@github.com:zeroz41/sonarlib.git
-    GIT_TAG d9f15e523e3b340fa5cc3067d08df9dc219b8d1c
+    GIT_REPOSITORY https://github.com/zeroz41/sonarlib.git
+    GIT_TAG 4737e37c5879794d42def41dad9fecf0d9fb8314
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.

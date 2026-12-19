@@ -1,4 +1,4 @@
 [submodule "decomp"]
 	path = decomp
-	url = git@github.com:zeroz41/pso-decomp.git
+	url = https://github.com/zeroz41/pso-decomp.git
 	branch = master

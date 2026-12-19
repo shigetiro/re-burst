@@ -53,7 +53,8 @@ typedef struct map {
 // A name's palette, as TMEM holds it.
 typedef struct palette {
     uint16_t* entries;
-    uint32_t count, capacity;
+    uint32_t count, capacity, generation;
+    uint64_t hash;
     uint8_t format;
 } palette;
 
@@ -84,13 +85,18 @@ typedef struct copy_target {
 } copy_target;
 
 // A CPU-updated dynamic texture (menu font pages, indirect distortion buffers): kept in one SL_TEXTURE_DYNAMIC handle
-// and decoded/uploaded at most once per frame before submit.
+// and decoded/uploaded at most once per frame before submit. CI font pages snapshot their bound palette per distinct
+// palette hash so mid-frame TLUT reloads (e.g. colored conversation and Rico message text on TLUT 75/76) neither
+// clobber earlier colors in the same frame nor spill typewriter glyph writes into the static texture cache.
 typedef struct dynamic_target {
     const void* texels;
     size_t size;
-    uint32_t width, height, generation;
+    uint16_t* tlut_entries;
+    uint32_t tlut_count, tlut_capacity;
+    uint64_t palette_hash;
+    uint32_t width, height;
     int32_t tlut;
-    uint8_t format, target, dirty, drawn;
+    uint8_t format, target, tlut_format, dirty, drawn, has_palette;
     sl_texture texture;
 } dynamic_target;
 
@@ -107,12 +113,12 @@ static uint32_t resident_live;
 static uint32_t resident_tombstones;
 static int32_t direct_upload_depth;
 #else
-enum { made_slots = 1024, copy_slots = 8, dynamic_slots = 8 };
+enum { made_slots = 1024, copy_slots = 8, dynamic_slots = 32 };
 #endif
 
 static map maps[PREBURST_TEXTURE_MAPS];
 static made_texture made[made_slots];
-static uint32_t frame_stamp = 1, palette_generation;
+static uint32_t frame_stamp = 1;
 static palette palettes[PREBURST_TLUT_NAMES];
 static kept* kept_table; // open addressing on the address, linear probing, a power of two of slots
 static uint32_t kept_slots, kept_used;
@@ -209,11 +215,39 @@ static const copy_target* target_at(const void* texels) {
     return NULL;
 }
 
+static void dynamic_reset(dynamic_target* d) {
+    if (d->texture.id != 0)
+        sl_texture_release(d->texture);
+    free(d->tlut_entries);
+    *d = (dynamic_target){0};
+}
+
+static int dynamic_snapshot_palette(dynamic_target* d, int32_t tlut, const palette* p) {
+    if (p->count > d->tlut_capacity) {
+        uint16_t* grown = realloc(d->tlut_entries, p->count * sizeof *grown);
+        if (grown == NULL)
+            return 0;
+        d->tlut_entries = grown;
+        d->tlut_capacity = p->count;
+    }
+    if (p->count != 0 && p->entries != NULL)
+        memcpy(d->tlut_entries, p->entries, p->count * sizeof *d->tlut_entries);
+    d->tlut = tlut;
+    d->tlut_count = p->count;
+    d->tlut_format = p->format;
+    d->palette_hash = p->hash;
+    d->has_palette = 1;
+    return 1;
+}
+
 static dynamic_target* dynamic_at_for_bind(const void* texels, uint32_t format, int32_t tlut) {
     if (texels == NULL)
         return NULL;
     const int ci = is_ci(format);
+    const int valid_pal = ci && tlut >= 0 && tlut < PREBURST_TLUT_NAMES && palettes[tlut].count != 0;
+    const uint64_t want_hash = valid_pal ? palettes[tlut].hash : 0;
     dynamic_target* first_match = NULL;
+    dynamic_target* seed_slot = NULL;
     dynamic_target* reusable = NULL;
     dynamic_target* free_slot = NULL;
     for (uint32_t i = 0; i < dynamic_slots; i++) {
@@ -221,11 +255,13 @@ static dynamic_target* dynamic_at_for_bind(const void* texels, uint32_t format, 
         if (d->texels == texels) {
             if (!ci)
                 return d;
-            if (d->tlut == tlut)
+            if (valid_pal && d->has_palette && d->palette_hash == want_hash)
                 return d;
             if (first_match == NULL)
                 first_match = d;
-            if (reusable == NULL && (d->tlut < 0 || !d->drawn))
+            if (seed_slot == NULL && !d->has_palette && !d->drawn)
+                seed_slot = d;
+            if (reusable == NULL && !d->drawn)
                 reusable = d;
         } else if (d->texels == NULL && free_slot == NULL) {
             free_slot = d;
@@ -233,15 +269,19 @@ static dynamic_target* dynamic_at_for_bind(const void* texels, uint32_t format, 
     }
     if (first_match == NULL)
         return NULL;
-    if (reusable != NULL)
-        return reusable;
-    // Same dynamic CI4/CI8 font page drawn with a second palette in the same frame (e.g. white HUD text + black
-    // speech-bubble text): give it its own SL_TEXTURE_DYNAMIC slot instead of spilling every glyph write into the
-    // static texture cache.
+    if (!valid_pal)
+        return first_match;
+    if (seed_slot != NULL)
+        return seed_slot;
+    // Same dynamic CI4/CI8 font page drawn with another palette (e.g. white HUD text, black speech-bubble text,
+    // colored Rico/quest text): give each active palette hash its own persistent SL_TEXTURE_DYNAMIC slot so unchanged
+    // font pages stay clean across frames and never spill typewriter glyph writes into the static texture cache.
     if (free_slot != NULL) {
-        *free_slot = (dynamic_target){.texels = texels, .size = first_match->size, .tlut = tlut, .dirty = 1};
+        *free_slot = (dynamic_target){.texels = texels, .size = first_match->size, .tlut = -1, .dirty = 1};
         return free_slot;
     }
+    if (reusable != NULL)
+        return reusable;
     return first_match;
 }
 
@@ -646,8 +686,9 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
 #else
     const sl_texture_format create_fmt = (sl_texture_format)target;
 #endif
-    if (d->texture.id != 0 && ci && d->tlut != tlut && d->drawn)
-        return (sl_texture){0}; // distinct palettes in one frame fall back to the static cache
+    const palette* pal = ci ? &palettes[tlut] : NULL;
+    if (d->texture.id != 0 && ci && (!d->has_palette || d->palette_hash != pal->hash) && d->drawn)
+        return (sl_texture){0}; // all dynamic slots drawn with other palettes in this frame: fall back to static cache
     if (d->texture.id == 0 || d->width != width || d->height != height || d->format != (uint8_t)format ||
         d->target != (uint8_t)target) {
         if (d->texture.id != 0)
@@ -666,10 +707,17 @@ static sl_texture dynamic_bind(dynamic_target* d, uint32_t width, uint32_t heigh
         d->height = height;
         d->format = (uint8_t)format;
         d->target = (uint8_t)target;
-        d->tlut = tlut;
+        if (ci) {
+            if (!dynamic_snapshot_palette(d, tlut, pal))
+                return (sl_texture){0};
+        } else {
+            d->tlut = -1;
+            d->has_palette = 0;
+        }
         d->dirty = 1;
-    } else if (ci && (d->tlut != tlut || d->generation != palette_generation)) {
-        d->tlut = tlut;
+    } else if (ci && (!d->has_palette || d->palette_hash != pal->hash)) {
+        if (!dynamic_snapshot_palette(d, tlut, pal))
+            return (sl_texture){0};
         d->dirty = 1;
     }
     d->drawn = 1;
@@ -686,12 +734,8 @@ static void flush_dynamics(void) {
         d->drawn = 0;
         if (!was_drawn || d->texels == NULL || d->texture.id == 0 || !d->dirty)
             continue;
-        const palette* p = NULL;
-        if (is_ci(d->format)) {
-            if (d->tlut < 0 || d->tlut >= PREBURST_TLUT_NAMES || palettes[d->tlut].count == 0)
-                continue;
-            p = &palettes[d->tlut];
-        }
+        if (is_ci(d->format) && (!d->has_palette || d->tlut_count == 0 || d->tlut_entries == NULL))
+            continue;
         const size_t src_size = sl_gx_texture_size((sl_gx_texture_format)d->format, d->width, d->height);
         if (src_size == 0)
             continue;
@@ -700,10 +744,10 @@ static void flush_dynamics(void) {
                                .height = d->height,
                                .data = d->texels,
                                .size = src_size};
-        if (p != NULL) {
-            level.tlut = p->entries;
-            level.tlut_format = (sl_gx_tlut_format)p->format;
-            level.tlut_count = p->count;
+        if (is_ci(d->format)) {
+            level.tlut = d->tlut_entries;
+            level.tlut_format = (sl_gx_tlut_format)d->tlut_format;
+            level.tlut_count = d->tlut_count;
         }
         const size_t bytes = sl_gx_texture_decoded_size(&level, (sl_gx_target)d->target);
         if (bytes == 0)
@@ -768,7 +812,6 @@ static void flush_dynamics(void) {
                     free(band_buf);
                     if (ok && sl_texture_update(d->texture, dynamic_decoded) == SL_OK) {
                         d->dirty = 0;
-                        d->generation = palette_generation;
                         if (full_bytes >= 65536u)
                             flushed_large = 1;
                     }
@@ -795,7 +838,6 @@ static void flush_dynamics(void) {
         if (sl_gx_texture_decode(&level, (sl_gx_target)d->target, dynamic_decoded, bytes) == bytes) {
             (void)sl_texture_update(d->texture, dynamic_decoded);
             d->dirty = 0;
-            d->generation = palette_generation;
         }
 #if defined(__DREAMCAST__)
         if (dynamic_decoded_cap > 16384u) {
@@ -810,7 +852,8 @@ static void flush_dynamics(void) {
 sl_texture preburst_texture_copy_target(const void* texels, uint32_t width, uint32_t height, uint32_t format) {
     if (texels == NULL || width == 0 || height == 0)
         return (sl_texture){0};
-    const size_t size = sl_gx_texture_size((sl_gx_texture_format)format, width, height);
+    const uint32_t game_width = width > 640 ? 640 : width;
+    const size_t size = sl_gx_texture_size((sl_gx_texture_format)format, game_width, height);
     copy_target* free_slot = NULL;
     for (uint32_t i = 0; i < copy_slots; i++) {
         copy_target* t = &targets[i];
@@ -1006,23 +1049,28 @@ void preburst_draw_tlut(uint32_t name, int32_t format, uint32_t count, const voi
     palette* p = &palettes[name];
     if (count > SL_GX_TLUT_MAX_ENTRIES)
         count = SL_GX_TLUT_MAX_ENTRIES;
-    if (count > p->capacity) {
-        uint16_t* grown = realloc(p->entries, count * sizeof *grown);
+    const uint32_t actual = entries != NULL ? count : 0;
+    if (p->generation != 0 && p->format == (uint8_t)format && p->count == actual &&
+        (actual == 0 || memcmp(p->entries, entries, actual * sizeof *p->entries) == 0))
+        return;
+    if (actual > p->capacity) {
+        uint16_t* grown = realloc(p->entries, actual * sizeof *grown);
         if (grown == NULL) {
-            SL_ERROR("preburst.texture", "out of memory for palette %u's %u entries", name, count);
+            SL_ERROR("preburst.texture", "out of memory for palette %u's %u entries", name, actual);
             return;
         }
         p->entries = grown;
-        p->capacity = count;
+        p->capacity = actual;
     }
-    if (count != 0 && entries != NULL)
-        memcpy(p->entries, entries, count * sizeof *p->entries);
-    p->count = entries != NULL ? count : 0;
+    if (actual != 0)
+        memcpy(p->entries, entries, actual * sizeof *p->entries);
+    p->count = actual;
     p->format = (uint8_t)format;
+    p->generation++;
+    p->hash = actual != 0 ? sl_hash_xxh3(p->entries, actual * sizeof *p->entries, (uint64_t)(uint8_t)format + 1u) : 0;
     for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++)
         if (maps[i].bind.tlut == (int32_t)name)
             maps[i].stale = 1;
-    palette_generation++;
 }
 
 void preburst_texture_loaded(const void* texels, uint32_t width, uint32_t height, int32_t format, int32_t mipmap) {
@@ -1076,17 +1124,19 @@ void preburst_draw_texels_changed(const void* texels, uint32_t size) {
     }
     for (uint32_t i = 0; i < dynamic_slots; i++) {
         const uintptr_t at = (uintptr_t)dynamics[i].texels;
-        if (at != 0 && at < end && at + dynamics[i].size > begin) {
-            if (dynamics[i].texture.id != 0)
-                sl_texture_release(dynamics[i].texture);
-            dynamics[i] = (dynamic_target){0};
-        }
+        if (at != 0 && at < end && at + dynamics[i].size > begin)
+            dynamic_reset(&dynamics[i]);
     }
 }
 
 void preburst_draw_texels_dynamic(const void* texels, uint32_t size) {
     if (texels == NULL || size == 0)
         return;
+    const uintptr_t begin = (uintptr_t)texels, end = begin + size;
+    for (uint32_t i = 0; i < kept_slots; i++)
+        if (kept_table[i].texels != 0 && kept_table[i].texels < end &&
+            kept_table[i].texels + kept_table[i].size > begin)
+            kept_table[i].valid = 0;
     int found = 0;
     int any_uncreated = 0;
     dynamic_target* free_slot = NULL;
@@ -1113,7 +1163,6 @@ void preburst_draw_texels_dynamic(const void* texels, uint32_t size) {
         return;
     }
     if (any_uncreated) {
-        const uintptr_t begin = (uintptr_t)texels, end = begin + size;
         for (uint32_t i = 0; i < PREBURST_TEXTURE_MAPS; i++) {
             const uintptr_t at = (uintptr_t)maps[i].bind.texels;
             if (at != 0 && at < end && at + maps[i].bind.size > begin)
@@ -1153,8 +1202,9 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
         }
     }
     tlut = is_ci(format) ? tlut : -1;
+    const uint32_t pal_generation = (tlut >= 0 && tlut < PREBURST_TLUT_NAMES) ? palettes[tlut].generation : 0;
     made_texture* slot = &made[((uint64_t)(uintptr_t)texels * 0x9E3779B97F4A7C15ull >> 40) & (made_slots - 1)];
-    if (slot->texels == texels && slot->frame == frame_stamp && slot->generation == palette_generation &&
+    if (slot->texels == texels && slot->frame == frame_stamp && slot->generation == pal_generation &&
         slot->width == width && slot->height == height && slot->format == (uint8_t)format &&
         slot->mipmap == (mipmap != 0) && slot->tlut == tlut && !(checking && !mipmap))
         return slot->texture;
@@ -1192,7 +1242,7 @@ sl_texture preburst_texture_of(const void* texels, uint32_t width, uint32_t heig
                            .width = width,
                            .height = height,
                            .frame = frame_stamp,
-                           .generation = palette_generation,
+                           .generation = pal_generation,
                            .tlut = tlut,
                            .format = (uint8_t)format,
                            .mipmap = (uint8_t)(mipmap != 0),
@@ -1221,9 +1271,12 @@ int preburst_texture_held(uint32_t index) {
 
 void preburst_texture_bound_size(uint32_t index, uint16_t size[2]) {
     const bind* b = index < PREBURST_TEXTURE_MAPS ? &maps[index].bind : NULL;
-    const int given = b != NULL && b->texels != NULL && b->width <= 0xFFFF && b->height <= 0xFFFF;
-    size[0] = given ? (uint16_t)b->width : 0;
-    size[1] = given ? (uint16_t)b->height : 0;
+    const copy_target* target = b != NULL ? target_at(b->texels) : NULL;
+    const uint32_t w = target != NULL ? target->width : (b != NULL ? b->width : 0);
+    const uint32_t h = target != NULL ? target->height : (b != NULL ? b->height : 0);
+    const int given = b != NULL && b->texels != NULL && w <= 0xFFFF && h <= 0xFFFF;
+    size[0] = given ? (uint16_t)w : 0;
+    size[1] = given ? (uint16_t)h : 0;
 }
 
 void preburst_texture_watch(const void* texels) { watched = texels; }

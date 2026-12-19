@@ -27,9 +27,11 @@ void TLiveCameraView::render_shadows() {
             direction_to_pitch_yaw(&dir, &pitch, &yaw);
             camera_ctrl_instance->calc_axes_from_angles(pitch, yaw);
         }
+        const int32_t prev_subpass = preburst_view_subpass(2);
         begin_live_view_render();
         main_task.render_scene_passes();
         end_live_view_render();
+        preburst_view_subpass(prev_subpass);
         if (camera_render_target_singleton != NULL) {
             preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
             preburst_draw_depth(GX_TRUE, GX_ALWAYS, GX_TRUE);

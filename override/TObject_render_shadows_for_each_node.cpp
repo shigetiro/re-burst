@@ -17,6 +17,7 @@ void TObject::render_shadows_for_each_node() {
     // SL_VIEW_SHADOW_MAP views; skip the shadow-pass object traversal and draw submission entirely.
     return;
 #else
+    const int32_t prev_subpass = preburst_view_subpass(1);
     for (TObject *child = this->m_down; child != NULL; child = child->m_next) {
         if (!(child->m_flags & DISALLOW_RENDER_SHADOWS)) {
             preburst_object_begin(child);
@@ -25,5 +26,6 @@ void TObject::render_shadows_for_each_node() {
             child->render_shadows_for_each_node();
         }
     }
+    preburst_view_subpass(prev_subpass);
 #endif
 }

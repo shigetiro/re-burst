@@ -1125,7 +1125,9 @@ void record_ginja(Open& o) {
         desc.flags = seg.state.render_flags & ginja_known_flags;
         desc.ginja_flags = (seg.state.ginja_flags & SL_NINJA_GINJA_SHADOW) | (o.queued ? SL_NINJA_GINJA_QUEUED : 0u);
         desc.blend_override = static_cast<uint16_t>(seg.state.blend_override);
-        desc.id = preburst_object_draw_id(owner);
+        const uint64_t list_owner =
+            lists == SL_NINJA_LISTS_PRIMARY ? owner : (owner ^ (static_cast<uint64_t>(lists) * 0x517CC1B727220A95ull));
+        desc.id = preburst_object_draw_id(list_owner);
         desc.drawn_nodes = seg.drawn.data();
         desc.cls = preburst_models_draw_class(o.binding);
         desc.draw_flags = 0;

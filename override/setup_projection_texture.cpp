@@ -17,10 +17,12 @@ void setup_projection_texture(Vec *, Angle3 *, u32 flags) {
         if (flags & 0x80) {
             push_matrix();
             fov_y = (f32)(reflection_angle_to_degrees * calc_camera_vertical_fov());
+            const f32 aspect = preburst_view_capture_aspect(1.1333334f);
             if (TCameraCtrl::is_view_offset()) {
-                C_MTXLightPerspective(mtx, fov_y, 1.1333334f, 0.5f, -0.5f, 0.5f - x, 0.5f - y);
+                preburst_view_capture_offset(&x, &y);
+                C_MTXLightPerspective(mtx, fov_y, aspect, 0.5f, -0.5f, 0.5f - x, 0.5f - y);
             } else {
-                C_MTXLightPerspective(mtx, fov_y, 1.1333334f, 0.5f, -0.5f, 0.5f, 0.5f);
+                C_MTXLightPerspective(mtx, fov_y, aspect, 0.5f, -0.5f, 0.5f, 0.5f);
             }
             PSMTXConcat(mtx, *current_matrix, *current_matrix);
             load_current_tex_matrix(2);

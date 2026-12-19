@@ -25,7 +25,7 @@ codebase are either ignored or not fully converted to combined custom gpu sink.
 ## Getting it
 
 ```sh
-git clone --recurse-submodules git@github.com:zeroz41/project-osp.git
+git clone --recurse-submodules https://github.com/zeroz41/project-osp.git
 ```
 
 Put your own copy of the game's disc image in `decomp/orig/GPOE8P/`, as an ISO or GCM, the disc's own bytes. A link
@@ -38,9 +38,10 @@ You need:
 - Python 3.11 or newer, with clang's Python bindings (`clang-libs` on Arch, or `pip install libclang`);
 - GCC or Clang, for C11 and C++20 (tested: GCC 16.2 and Clang 23.1). MSVC is not supported: sonarlib's
   `sonar::legacy`, which compiles the game's units as CodeWarrior did, takes GCC's and Clang's extensions;
-- for ray traced shadows (the default), what SDL 3.4 needs to build from source: the build fetches sonarlib's
-  pinned SDL and its ray query patches. `./preburst build --no-rays` takes an installed SDL 3.4 instead, or fetches
-  it, and draws `sonar.video.shadows = rays` as shadow maps.
+- for ray traced shadows (the default on Linux and Windows), what SDL3 needs to build from source: the build fetches
+  sonarlib's pinned SDL and its ray query patches. `./preburst build --no-rays` (the default on macOS) takes an
+  installed SDL 3.2 or newer instead, or fetches SDL from source if none is installed, and draws
+  `sonar.video.shadows = rays` as shadow maps.
 - SDL-GPU doesn't support ray tracing. We patch this in.
 
 ## Building

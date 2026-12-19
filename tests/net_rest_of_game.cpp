@@ -119,6 +119,7 @@ extern "C" void preburst_object_begin(const void*) {}
 extern "C" void preburst_object_begin_part(const void*, uint64_t) {}
 extern "C" void preburst_object_end(void) {}
 extern "C" void preburst_object_gone(const void*) {}
+extern "C" int32_t preburst_view_subpass(int32_t) { return 0; }
 
 // ScreenSpriteDraw.cpp's, with the port's override (override/bswap_32.cpp).
 void bswap_32(u32* val) { *val = sl_load_le32(val); }

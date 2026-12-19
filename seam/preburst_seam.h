@@ -585,6 +585,10 @@ void preburst_view_camera(const float view[3][4]);
 // The split screen's tile set_split_viewport sets: view `view`, from 0, of `views`; one view or fewer is the whole
 // screen, as set_fullscreen_viewport sets it. The game's thread.
 void preburst_view_tile(int32_t views, int32_t view);
+// Marks a pre-scene render subpass (1: TObject::render_shadows_for_each_node, as TFloorReflection's mirrored pass;
+// 2: TLiveCameraView's monitor render), returning the previous subpass: isolates its view IDs and per-object draw
+// ordinals from the main player scene and attaches scene lights to the main scene (0). The game's thread.
+int32_t preburst_view_subpass(int32_t kind);
 // The game's shadow pass begins (begin_shadow_map_pass), after its viewport, scissor and projection are set, with its
 // light's view, world to eye, as the pass made it current: the 3D drawn until its end is drawn in views of the light,
 // marked SL_VIEW_SHADOW_MAP and laid out against the frame (SL_ANCHOR_CENTER), after a view that clears the shadow
@@ -607,6 +611,11 @@ void preburst_view_shadow_end(const void* texels, uint32_t width, uint32_t heigh
 // happens in the shadow pass. The game's thread.
 void preburst_view_capture(const void* texels, uint32_t left, uint32_t top, uint32_t width, uint32_t height,
                            uint32_t format, int32_t clear);
+// A whole-frame scene capture widened across the display's columns outside split screen (capture_viewport_texture and
+// the floor reflection's copy), with the projected aspect and shifted screen offset that match its columns.
+void preburst_view_capture_wide(const void* texels, uint32_t width, uint32_t height, uint32_t format, int32_t clear);
+float preburst_view_capture_aspect(float aspect);
+void preburst_view_capture_offset(float* x, float* y);
 
 // The scene's counts since the start, for the port's report.
 typedef struct preburst_view_counts {

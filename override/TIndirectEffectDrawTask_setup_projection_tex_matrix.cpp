@@ -16,10 +16,12 @@ void TIndirectEffectDrawTask::setup_projection_tex_matrix() {
         push_matrix();
         calc_projection_screen_offset(&offset_x, &offset_y);
         fovY = ANGLE_TO_DEGREES * calc_camera_vertical_fov();
+        const f32 aspect = preburst_view_capture_aspect(1.1333334f);
         if (TCameraCtrl::is_view_offset()) {
-            C_MTXLightPerspective(mtx, fovY, 1.1333334f, 0.5f, -0.5f, 0.5f - offset_x, 0.5f - offset_y);
+            preburst_view_capture_offset(&offset_x, &offset_y);
+            C_MTXLightPerspective(mtx, fovY, aspect, 0.5f, -0.5f, 0.5f - offset_x, 0.5f - offset_y);
         } else {
-            C_MTXLightPerspective(mtx, fovY, 1.1333334f, 0.5f, -0.5f, 0.5f, 0.5f);
+            C_MTXLightPerspective(mtx, fovY, aspect, 0.5f, -0.5f, 0.5f, 0.5f);
         }
         PSMTXConcat(mtx, *current_matrix, *current_matrix);
         load_current_tex_matrix(2);
