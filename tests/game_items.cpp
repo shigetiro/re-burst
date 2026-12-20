@@ -74,9 +74,18 @@
 extern const char**** shop_text_groups;
 
 // TItem's table of virtual functions by its name in the Itanium C++ ABI, where the offset to the object's top and its
-// type come before the first function: the word an item's storage begins with (preburst_item_registry).
+// type come before the first function: the word an item's storage begins with (preburst_item_registry). Assembly labels
+// omit the target's C symbol prefix, so Mach-O (where __USER_LABEL_PREFIX__ is '_') needs __ZTV5TItem.
 #if defined(__GXX_ABI_VERSION)
+#define PREBURST_ASM_STR_(x) #x
+#define PREBURST_ASM_STR(x) PREBURST_ASM_STR_(x)
+#if defined(__USER_LABEL_PREFIX__)
+extern void* const preburst_titem_vtable[] __asm__(PREBURST_ASM_STR(__USER_LABEL_PREFIX__) "_ZTV5TItem");
+#else
 extern void* const preburst_titem_vtable[] __asm__("_ZTV5TItem");
+#endif
+#undef PREBURST_ASM_STR
+#undef PREBURST_ASM_STR_
 #endif
 
 namespace {
