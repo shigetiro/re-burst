@@ -280,7 +280,8 @@ void hash_pools(void*, sl_state_hasher* hasher) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(address);
         const size_t whole = size / sizeof(uint64_t);
         words.resize(whole);
-        std::memcpy(words.data(), bytes, whole * sizeof(uint64_t));
+        uint64_t* const dst = words.data();
+        std::memcpy(dst, bytes, whole * sizeof(uint64_t));
         for (uint64_t& word : words) {
             if (guard != 0 && word == guard) {
                 word = ~static_cast<uint64_t>(0);

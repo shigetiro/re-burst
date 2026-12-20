@@ -6737,7 +6737,7 @@ chat_accept_submission; the message and symbol_chat_preset members are never rea
 [[safe]]
 function = "hash_pools(void *, sl_state_hasher *) [seam/distance.cpp]"
 pattern = "copy"
-types = "unsigned long from unsigned char by memcpy"
+types = "uint64_t from unsigned char by memcpy"
 reason = """
 The state hashes read each live pool block's bytes as the host's 64-bit words to find the host's pointers among
 them (--state-hashes): the host's bytes read in the host's order, hashed and never written back"""
