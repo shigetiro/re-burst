@@ -10,39 +10,53 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "${STAGE_DIR}"' EXIT
 
-PKG_ROOT="${STAGE_DIR}/preburst-linux-local"
-mkdir -p "${PKG_ROOT}"
+PKG_ROOT="${STAGE_DIR}/preburst-linux-portable"
+mkdir -p "${PKG_ROOT}/userdata/saves" "${PKG_ROOT}/userdata/config" "${PKG_ROOT}/userdata/logs"
 
 cp "${BUILD_DIR}/preburst_port" "${PKG_ROOT}/preburst_port"
 cp "${BUILD_DIR}/preburst-import" "${PKG_ROOT}/preburst-import"
 chmod +x "${PKG_ROOT}/preburst_port" "${PKG_ROOT}/preburst-import"
 strip --strip-unneeded "${PKG_ROOT}/preburst_port" "${PKG_ROOT}/preburst-import" 2>/dev/null || true
 
-: > "${PKG_ROOT}/preburst.portable"
+cat > "${PKG_ROOT}/preburst.portable" <<'EOF'
+# Presence of this file enables portable mode for pre:burst.
+# All saves, settings, logs, and preburst.pkg stay inside this folder.
+EOF
 cp "${BUILD_DIR}/generated/icons/hicolor/256x256/apps/io.github.teamosp.reburst.png" "${PKG_ROOT}/icon.png"
 
 cat > "${PKG_ROOT}/README.txt" <<'EOF'
 pre:burst (Linux Portable)
 ==========================
 
-Quick start:
-  Run ./preburst_port (or double-click it in your file manager).
-  On first launch, you will be prompted to select your unmodified USA
-  Phantasy Star Online Episode I & II Plus (GPOE8P, revision 2) .iso or .gcm.
-  The importer will write preburst.pkg right in this folder.
+Required Disc Image:
+  You must supply your own unmodified USA GameCube disc image of:
+    Phantasy Star Online Episode I & II Plus (GPOE8P, revision 2)
+  Format: uncompressed .iso or .gcm ONLY.
+  (If you have an .rvz, .gcz, .wia, or .ciso file, convert it to .iso
+   in Dolphin first: Right-click game -> Convert File... -> Format: ISO.)
 
-You can also import from a terminal beforehand:
+Quick Start:
+  1. Extract this "preburst-linux-portable" folder somewhere writable.
+  2. Run ./preburst_port (or double-click it in your file manager).
+  3. On first launch, select your GPOE8P rev 2 .iso or .gcm when prompted.
+     The one-time import creates preburst.pkg (~1.9 GB) in this folder.
+
+Optional CLI Import:
   ./preburst-import /path/to/GPOE8P.iso ./preburst.pkg ./import-cache
 
-Data & Saves:
-  This portable build keeps everything inside ./userdata/:
-    - Saves:    ./userdata/saves/
-    - Settings: ./userdata/config/settings.toml
-    - Logs:     ./userdata/logs/
+Portable Folder Layout:
+  preburst_port          Game executable
+  preburst-import        One-time disc importer
+  preburst.portable      Enables portable mode (do not delete)
+  preburst.pkg           Imported game assets (created on first launch)
+  userdata/
+    saves/               Memory card saves
+    config/              settings.toml and servers.toml
+    logs/                Runtime logs and crash reports
 
-To remove game assets while keeping your saves, delete preburst.pkg and import-cache/.
+To reclaim space while keeping your saves, delete preburst.pkg and import-cache/.
 EOF
 
 mkdir -p "$(dirname "${OUT_TAR}")"
-tar -C "${STAGE_DIR}" -czf "${OUT_TAR}" "preburst-linux-local"
+tar -C "${STAGE_DIR}" -czf "${OUT_TAR}" "preburst-linux-portable"
 echo "Wrote ${OUT_TAR}"

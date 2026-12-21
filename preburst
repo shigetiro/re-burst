@@ -171,6 +171,36 @@ def caller_path(name):
     return (CALLER / os.path.expanduser(name)).resolve()
 
 
+def prepare_windows_toolchain():
+    """On Windows, prepend MSYS2 CLANG64 to PATH when installed so cmake, ninja, clang, and libclang work out of the
+    box from PowerShell or Command Prompt."""
+    if not WINDOWS:
+        return
+    roots = [os.environ.get("MSYS2_ROOT"), r"C:\msys64"]
+    path_entries = [entry for entry in os.environ.get("PATH", "").split(os.pathsep) if entry]
+    normalized = {os.path.normcase(os.path.normpath(entry)) for entry in path_entries}
+    for root in roots:
+        if not root:
+            continue
+        clang64 = os.path.join(root, "clang64", "bin")
+        if os.path.isdir(clang64) and os.path.normcase(os.path.normpath(clang64)) not in normalized:
+            path_entries.insert(0, clang64)
+            os.environ["PATH"] = os.pathsep.join(path_entries)
+            return
+
+
+def windows_clang64_bin():
+    """MSYS2 CLANG64 bin directory on Windows, or None."""
+    if not WINDOWS:
+        return None
+    for root in (os.environ.get("MSYS2_ROOT"), r"C:\msys64"):
+        if root:
+            candidate = Path(root) / "clang64" / "bin"
+            if candidate.is_dir():
+                return candidate
+    return None
+
+
 class Build:
     """The configure preset and its tree: build/ by the default compiler, build-clang/ by Clang (--clang),
     build-asan/ by Clang with the sanitizers, or build-pgo/ and build-pgo-clang/ profile-guided."""
@@ -199,19 +229,26 @@ class Build:
                 and output(["git", "-C", TOP / "decomp", "status", "--porcelain", "--untracked-files=no"]) == "":
             say(f"moving the decompilation from {at[:10]} to the pinned {pin[:10]}")
             run(["git", "-C", TOP, "submodule", "update", "decomp"], "moving the decompilation failed (above)")
-        try:
-            disc = [entry for entry in os.listdir(DISC) if not entry.startswith(".")]
-        except OSError:
-            disc = []
-        if not disc:
-            die("put your disc image in decomp/orig/GPOE8P first (README.md, Getting it)")
+        if WINDOWS:
+            canary = TOP / "decomp" / "middleware" / "cri" / "src" / "adx" / "AdxtStart.cpp"
+            if canary.is_file() and b"\r\n" in canary.read_bytes():
+                if output(["git", "-C", TOP / "decomp", "status", "--porcelain", "--untracked-files=no"]) == "":
+                    say("normalizing decomp/ line endings to LF")
+                    run(["git", "-C", TOP / "decomp", "config", "core.autocrlf", "false"])
+                    run(["git", "-C", TOP / "decomp", "config", "core.eol", "lf"])
+                    run(["git", "-C", TOP / "decomp", "rm", "--cached", "-r", "-q", "."])
+                    run(["git", "-C", TOP / "decomp", "reset", "--hard", "-q", "HEAD"],
+                        "normalizing decomp/ line endings failed (above)")
+                else:
+                    die("decomp/ has CRLF line endings and local edits; re-checkout decomp/ with LF line endings")
 
     def configure(self, options=(), required=True):
         """Configures the build; options are CMake's -D options. Each sticks until another changes it."""
         self.prepare()
         for tool in ("cmake", "ninja"):
             if shutil.which(tool) is None:
-                die(f"{tool} is not installed, or not on the PATH (docs/development.md, Hosts)")
+                hint = " (on Windows, install MSYS2 CLANG64 — see README.md)" if WINDOWS else " (docs/development.md, Hosts)"
+                die(f"{tool} is not installed, or not on the PATH{hint}")
         # Written again by a configure that gets as far as sonarlib, so after one that fails the next command
         # configures.
         try:
@@ -219,8 +256,17 @@ class Build:
         except OSError:
             pass
         given = os.environ.get("SONARLIB_DIR")
+        extra = []
+        if WINDOWS:
+            clang64 = windows_clang64_bin()
+            if clang64 is not None:
+                py_exe = clang64 / "python3.exe"
+                if py_exe.is_file() and not any(opt.startswith("-DPython3_EXECUTABLE=") for opt in options):
+                    extra.append(f"-DPython3_EXECUTABLE={py_exe.as_posix()}")
+            if self.preset == "default" and shutil.which("clang") is not None and shutil.which("gcc") is None:
+                extra += ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
         command = ["cmake", "--preset", self.preset, f"-DSONARLIB_DIR={caller_path(given) if given else ''}",
-                   *options]
+                   *extra, *options]
         return run(command, "configuring failed (above)" if required else None, stdout=subprocess.DEVNULL)
 
     def build(self, target=None, failure="the build failed (above)"):
@@ -228,6 +274,13 @@ class Build:
         if target is not None:
             command += ["--target", target]
         run(command, failure)
+        if WINDOWS:
+            clang64 = windows_clang64_bin()
+            if clang64 is not None:
+                libcxx = clang64 / "libc++.dll"
+                dst = self.tree / "libc++.dll"
+                if libcxx.is_file() and (not dst.is_file() or newer(libcxx, dst)):
+                    shutil.copy2(libcxx, dst)
 
     def sonarlib_dir(self):
         """The sonarlib checkout the tree was configured on, as configure wrote it."""
@@ -382,13 +435,18 @@ def sl_port(*arguments):
 def disc_image():
     """The disc image in decomp/orig/GPOE8P: the one .iso or .gcm there."""
     try:
-        images = sorted(DISC / name for name in os.listdir(DISC) if name.lower().endswith((".iso", ".gcm")))
+        entries = sorted(os.listdir(DISC))
     except OSError:
-        images = []
+        entries = []
+    images = [DISC / name for name in entries if name.lower().endswith((".iso", ".gcm"))]
     if len(images) == 1:
         return images[0]
     if not images:
-        die("decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md, Getting it), "
+        compressed = [name for name in entries if name.lower().endswith((".rvz", ".gcz", ".wia", ".ciso"))]
+        if compressed:
+            die(f"decomp/orig/GPOE8P has {compressed[0]}, which preburst-import cannot read directly; "
+                "convert it to an uncompressed .iso in Dolphin (Right-click -> Convert File -> ISO) first")
+        die("decomp/orig/GPOE8P has no disc image, .iso or .gcm: put yours there (README.md), "
             "or name the source, ./preburst import <source>")
     die(f"decomp/orig/GPOE8P has {len(images)} disc images; name the one to import: ./preburst import <source>")
 
@@ -559,6 +617,7 @@ def status(arguments):
 def main(arguments):
     if sys.version_info < (3, 11):
         die(f"pre:burst's tools need Python 3.11 or newer; this is {sys.version.split()[0]}")
+    prepare_windows_toolchain()
     os.chdir(TOP)
     command, arguments = (arguments[0], arguments[1:]) if arguments else ("", [])
     if command in ("build", "test"):
