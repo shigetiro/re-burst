@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=re:burst
-GenericName=Phantasy Star Online Episode I & II Plus (pre:burst)
-Comment=Native PC port of Phantasy Star Online Episode I & II Plus (pre:burst)
+Name=pre:burst
+GenericName=Phantasy Star Online Episode I & II Plus
+Comment=Native PC port of Phantasy Star Online Episode I & II Plus
 Exec=preburst_port
 Icon=io.github.teamosp.reburst
 Terminal=false

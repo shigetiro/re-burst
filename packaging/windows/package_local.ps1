@@ -22,8 +22,8 @@ try {
     New-Item -ItemType File -Force -Path (Join-Path $PkgRoot "preburst.portable") | Out-Null
 
     @"
-re:burst — pre:burst (Windows Portable)
-=====================================
+pre:burst (Windows Portable)
+============================
 
 Quick start:
   Double-click preburst_port.exe.

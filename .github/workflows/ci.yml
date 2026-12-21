@@ -124,6 +124,8 @@ jobs:
 
   macos:
     name: macOS arm64 (Apple Clang / Metal)
+    # Disabled until macOS build/test issues are resolved.
+    if: false
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

@@ -22,8 +22,8 @@ strip --strip-unneeded "${PKG_ROOT}/preburst_port" "${PKG_ROOT}/preburst-import"
 cp "${BUILD_DIR}/generated/icons/hicolor/256x256/apps/io.github.teamosp.reburst.png" "${PKG_ROOT}/icon.png"
 
 cat > "${PKG_ROOT}/README.txt" <<'EOF'
-re:burst — pre:burst (Linux Portable)
-===================================
+pre:burst (Linux Portable)
+==========================
 
 Quick start:
   Run ./preburst_port (or double-click it in your file manager).

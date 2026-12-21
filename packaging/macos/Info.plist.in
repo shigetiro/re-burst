@@ -13,9 +13,9 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>re:burst</string>
+    <string>pre:burst</string>
     <key>CFBundleDisplayName</key>
-    <string>re:burst</string>
+    <string>pre:burst</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
