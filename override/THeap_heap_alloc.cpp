@@ -112,7 +112,7 @@ PREBURST_POOL_HEADERS void *THeap::heap_alloc(size_t size) {
 #ifdef PREBURST_POOL_MARKS
             preburst_pool_unpoison(node + 1, node_bytes - sizeof(heap_node));
 #endif
-            memset(node + 1, 0, node_bytes - sizeof(heap_node));
+            memset(node + 1, 0, (size_t)node_size * PREBURST_POOL_SCALE - sizeof(heap_node));
             preburst_distance_block(node + 1, size);
 #ifdef PREBURST_POOL_MARKS
             preburst_pool_poison((u8 *)(node + 1) + size, node_bytes - sizeof(heap_node) - size);

@@ -76,11 +76,15 @@ int main() {
     exact("nextafter(1, 2)", nextafter(1.0, 2.0), 0x1.0000000000001p0);
     exact("nextafter(0, -1)", nextafter(0.0, -1.0), -0x1p-1074);
 
-    for (const double x : {0.5, 1.0, -2.0, 3.0, 10.0, 100.0, 1.0e6}) {
+    for (const double x : {0.5, 1.0, -2.0, 3.0, 10.0, 100.0}) {
         close_to("sin", sin(x), sinl(x));
         close_to("cos", cos(x), cosl(x));
         close_to("tan", tan(x), tanl(x));
     }
+    // Large argument range reduction: compare against exact values, since MinGW's x87 sinl/cosl/tanl use a 66-bit pi.
+    close_to("sin(1e6)", sin(1.0e6), -0x1.6664b2568d867p-2L);
+    close_to("cos(1e6)", cos(1.0e6), 0x1.df9df9906d32cp-1L);
+    close_to("tan(1e6)", tan(1.0e6), -0x1.7e9768ab734c0p-2L);
     for (const double x : {0.3, 1.0, -5.0, 1.0e10})
         close_to("atan", atan(x), atanl(x));
     close_to("atan2(1, 2)", atan2(1.0, 2.0), atan2l(1.0L, 2.0L));
