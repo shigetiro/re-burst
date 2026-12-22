@@ -189,6 +189,8 @@ on Dreamcast and `Gl1Driver` on desktop GL 1.2 and legacy consoles.
   cmake --build --preset legacy-gl1
   ```
 - **Dreamcast (stock 16 MB hardware: 16 MB Main RAM, 8 MB VRAM, 2 MB AICA Sound RAM):**
+
+***RUNS POORLY. highly experimental.*** -----
   1. Build the 32-bit host importer & `sl-package` (`dreamcast-import` preset) and pack assets into a seekable
      LZ4-block v2 package (`--exclude-ext .sfd` shrinks `preburst.pkg` from 1.27 GiB to ~942 MiB and `preburst-dc.cdi`
      to ~1.1 GB):
