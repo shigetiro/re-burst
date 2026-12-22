@@ -1456,7 +1456,7 @@ static int start_overlay(void) {
 #else
     static char settings_line[sizeof settings_path + 32];
     static char user_line[sizeof user_path + 32];
-    sl_ui_item items[12];
+    sl_ui_item items[14];
     sl_ui_page_desc page = {SL_SIZE(sl_ui_page_desc)};
     uint32_t count = 0;
     sl_result result;
@@ -1481,6 +1481,10 @@ static int start_overlay(void) {
     items[count++].text = "Boot";
     items[count].type = SL_UI_ITEM_SETTING;
     items[count++].text = "port.skip_logos";
+    items[count].type = SL_UI_ITEM_SECTION;
+    items[count++].text = "Menus";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.ingame_menu_lines";
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Files";
     items[count].type = SL_UI_ITEM_TEXT;
@@ -2043,6 +2047,10 @@ int main(int argc, char** argv) {
     // The port's setting, port.skip_logos (seam/logos.cpp), with the settings file's value or a --set over it, before a
     // device script, whose set steps may name it, and before a replay puts the recorded settings in effect.
     result = (sl_result)preburst_logo_skip_register();
+    if (result != SL_OK)
+        return failed("sl_settings_register", result);
+    // And port.ingame_menu_lines (seam/menu_lines.cpp), toggling the teal viewport border lines in the in-game menu.
+    result = (sl_result)preburst_ingame_menu_lines_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
     // And port.online.server (seam/online.cpp), the server the game's online path reaches in place of Sega's.

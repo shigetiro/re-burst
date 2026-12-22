@@ -190,7 +190,7 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
             seam/online_scenes.cpp seam/online_split.cpp seam/online_ui.cpp seam/coop_seat.cpp seam/card_ui.cpp
-            seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp)
+            seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp seam/menu_lines.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
