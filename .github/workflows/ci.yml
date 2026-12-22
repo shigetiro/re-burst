@@ -12,8 +12,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  approve-pr:
+    name: Maintainer approval (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    environment: ci-approval
+    steps:
+      - run: echo "PR CI approved by maintainer"
+
   linux:
     name: Linux (${{ matrix.compiler }})
+    needs: [approve-pr]
+    if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -62,8 +72,19 @@ jobs:
 
   windows:
     name: Windows x64 (Clang / CLANG64)
+    needs: [approve-pr]
+    if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
     runs-on: windows-2022
     steps:
+      - name: Exclude build paths from Windows Defender
+        shell: pwsh
+        run: |
+          try {
+            Add-MpPreference -ExclusionPath "${{ github.workspace }}", "C:\msys64", "$env:TEMP"
+          } catch {
+            Write-Host "Defender exclusion skipped: $_"
+          }
+
       - name: Disable autocrlf and force LF line endings before checkout
         shell: pwsh
         run: |

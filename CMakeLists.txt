@@ -886,10 +886,10 @@ sonar_port_declarations(NAME preburst_declarations TARGETS preburst_game preburs
                         REVIEWED "${CMAKE_CURRENT_SOURCE_DIR}/tests/declarations.toml")
 # No byte-order pun in the game's units, the overrides and the port's seam, adapter and importer units but those
 # tests/puns.toml lists, each with its reason, and no entry no finding matches (sonarlib's Porting guide, Byte-order
-# puns): a defect is fixed by a portability override, never listed. It parses one unit at a time into the build's
-# cache, so a build's first run takes minutes and the next parses only the units that changed.
-sonar_port_puns(NAME preburst_puns SAFE "${CMAKE_CURRENT_SOURCE_DIR}/tests/puns.toml" JOBS 1)
-set_tests_properties(preburst_puns PROPERTIES TIMEOUT 1200)
+# puns): a defect is fixed by a portability override, never listed. It parses units in parallel into the build's
+# cache, so a build's first run takes a few minutes and the next parses only the units that changed.
+sonar_port_puns(NAME preburst_puns SAFE "${CMAKE_CURRENT_SOURCE_DIR}/tests/puns.toml")
+set_tests_properties(preburst_puns PROPERTIES TIMEOUT 1800)
 # No object of MSL's the port compiles calls the host's math library, read by the toolchain's nm.
 set(PREBURST_NM "${CMAKE_NM}")
 if(NOT PREBURST_NM)

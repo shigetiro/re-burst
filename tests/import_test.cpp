@@ -2057,7 +2057,7 @@ void listing_is_release(const Source& source) {
 }
 
 void package_holds(const Package& package, const Source& source) {
-    std::set<std::string> want{integrity_path};
+    std::set<std::string> want{integrity_path, "preburst/lobby_font_texture.prs", "preburst/debug_font_texture.i4"};
     size_t compared = 0, left_files = 0, left_members = 0;
     for (const ReleaseFile& file : release_files()) {
         const Rule* rule = match(file.path.c_str());
