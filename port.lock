@@ -7008,6 +7008,19 @@
       "unit": "psov3/SinCosTable"
     },
     {
+      "address": ".text:0x801057A8",
+      "begin": 20791,
+      "blob": "73854283cfb2281883bfdfa7d52a9038b422bd84",
+      "end": 21730,
+      "file": "override/spawn_dropped_item_from_msg.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/item_create.cpp",
+      "symbol": "spawn_dropped_item_from_msg__FP9FloorIteml",
+      "text_sha256": "c7d06dc25c3e1cf8288350fdf2fc7a56d17dd6338e81fcb52dad3e02e220473d",
+      "unit": "psov3/pso/item/item_create"
+    },
+    {
       "address": ".text:0x8032B0A8",
       "begin": 7058,
       "blob": "6a7e95b44f69d1215d941547ed347558d41ac335",
