@@ -545,6 +545,7 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
         return false;
     }
     out = std::move(walked.data);
+    const unsigned char* const out_bytes = out.data();
     host_slots.clear();
     for (const uint64_t slot : walked.slots) {
         uintptr_t value = 0;
@@ -552,7 +553,7 @@ bool host_body(const char tag[4], const uint8_t* body, uint32_t size, const std:
             error = "the host's slot " + hex(slot) + " is not a word the POF0 can list in the body";
             return false;
         }
-        std::memcpy(&value, out.data() + slot, sizeof value);
+        std::memcpy(&value, out_bytes + slot, sizeof value);
         // The body's end is an offset in it too: an empty list's pointer, past its last element, as
         // fe_obj_monitor_dai.gj's GJTL of no textures points at its body's end (bm_obj_boss8_monitor.bml).
         if (value == 0 || value > out.size()) {
@@ -761,11 +762,12 @@ uint64_t append_walked(NinjaWalked& to, const NinjaWalked& part) {
     to.data.resize(at, 0);
     to.data.insert(to.data.end(), part.data.begin(), part.data.end());
     to.align = std::max(to.align, part.align);
+    unsigned char* const dst_bytes = to.data.data();
     for (const uint64_t slot : part.slots) {
         uintptr_t pointer;
-        std::memcpy(&pointer, to.data.data() + at + slot, sizeof pointer);
+        std::memcpy(&pointer, dst_bytes + at + slot, sizeof pointer);
         pointer += at;
-        std::memcpy(to.data.data() + at + slot, &pointer, sizeof pointer);
+        std::memcpy(dst_bytes + at + slot, &pointer, sizeof pointer);
         to.slots.push_back(at + slot);
     }
     return at;

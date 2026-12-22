@@ -457,7 +457,7 @@ static int run_importer_process(const char* importer, const char* disc, const ch
                                        "--pulsate",
                                        "--auto-close",
                                        "--no-cancel",
-                                       "--title=re:burst",
+                                       "--title=pre:burst",
                                        "--text=Importing Phantasy Star Online disc assets (one-time setup)...",
                                        NULL};
                 execvp(zargv[0], (char* const*)zargv);
@@ -582,18 +582,18 @@ int preburst_desktop_resolve_package(int portable, const char* disc_override, in
         return 0;
 
     if (!find_importer(importer, sizeof importer)) {
-        show_error_dialog("re:burst",
+        show_error_dialog("pre:burst",
                           "No preburst.pkg was found and preburst-import is missing, so the disc cannot be imported.");
         return -1;
     }
 
     if (!get_target_package_dir(portable, target_dir, sizeof target_dir) || !make_dirs_recursive(target_dir)) {
-        show_error_dialog("re:burst", "Could not create the package storage directory.");
+        show_error_dialog("pre:burst", "Could not create the package storage directory.");
         return -1;
     }
     if (!join_path(out_pkg, capacity, target_dir, "preburst.pkg") ||
         !join_path(cache_dir, sizeof cache_dir, target_dir, "import-cache")) {
-        show_error_dialog("re:burst", "Package path is too long.");
+        show_error_dialog("pre:burst", "Package path is too long.");
         return -1;
     }
 
@@ -606,17 +606,17 @@ int preburst_desktop_resolve_package(int portable, const char* disc_override, in
     }
 
     if (!make_dirs_recursive(cache_dir)) {
-        show_error_dialog("re:burst", "Could not create the import cache directory.");
+        show_error_dialog("pre:burst", "Could not create the import cache directory.");
         return -1;
     }
     if (!run_importer_process(importer, disc_buf, out_pkg, cache_dir)) {
-        show_error_dialog("re:burst",
+        show_error_dialog("pre:burst",
                           "Importing the disc failed. Make sure you selected an unmodified USA Phantasy Star Online "
                           "Episode I & II Plus (GPOE8P, revision 2) .iso or .gcm image.");
         return -1;
     }
     if (!path_is_file(out_pkg)) {
-        show_error_dialog("re:burst", "Importer completed, but preburst.pkg was not written.");
+        show_error_dialog("pre:burst", "Importer completed, but preburst.pkg was not written.");
         return -1;
     }
     return 1;

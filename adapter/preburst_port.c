@@ -2114,7 +2114,7 @@ int main(int argc, char** argv) {
         // the settings hold them, the overlay, and a recorded window's device script.
         sl_window_desc desc = {SL_SIZE(sl_window_desc)};
         int code;
-        desc.title = "re:burst (pre:burst)";
+        desc.title = "pre:burst";
 #if defined(__DREAMCAST__)
         desc.width = size_given ? window_width : 640;
         desc.height = size_given ? window_height : 480;

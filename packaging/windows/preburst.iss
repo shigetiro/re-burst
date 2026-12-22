@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; Inno Setup 6 installer script for re:burst (pre:burst, Windows x64)
+; Inno Setup 6 installer script for pre:burst (Windows x64)
 ; Invoke with: iscc /DBUILD_DIR=... /DSOURCE_DIR=... /DOUT_DIR=... /DVERSION=... packaging/windows/preburst.iss
 
 #ifndef BUILD_DIR
@@ -17,13 +17,13 @@
 
 [Setup]
 AppId={{8D6E4A7C-9E3B-4D4B-A1E7-2A5D8F61C001}
-AppName=re:burst
+AppName=pre:burst
 AppVersion={#VERSION}
-AppVerName=re:burst (pre:burst {#VERSION})
-AppPublisher=re:burst
+AppVerName=pre:burst {#VERSION}
+AppPublisher=team-osp
 AppPublisherURL=https://github.com/team-osp/re-burst
 DefaultDirName={autopf}\reburst\preburst
-DefaultGroupName=re:burst
+DefaultGroupName=preburst
 AllowNoIcons=yes
 LicenseFile={#SOURCE_DIR}\LICENSE
 OutputDir={#OUT_DIR}
@@ -50,9 +50,9 @@ Source: "{#BUILD_DIR}\preburst-import.exe"; DestDir: "{app}"; Flags: ignoreversi
 Source: "{#BUILD_DIR}\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
-Name: "{group}\re:burst"; Filename: "{app}\preburst_port.exe"; IconFilename: "{app}\preburst_port.exe"
-Name: "{group}\Uninstall re:burst"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\re:burst"; Filename: "{app}\preburst_port.exe"; IconFilename: "{app}\preburst_port.exe"; Tasks: desktopicon
+Name: "{group}\preburst"; Filename: "{app}\preburst_port.exe"; IconFilename: "{app}\preburst_port.exe"
+Name: "{group}\Uninstall preburst"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\preburst"; Filename: "{app}\preburst_port.exe"; IconFilename: "{app}\preburst_port.exe"; Tasks: desktopicon
 
 [UninstallDelete]
 ; Remove the large imported package and shader/import caches on uninstall,
@@ -75,7 +75,7 @@ begin
     'Game Disc Image (Optional)',
     'Import your Phantasy Star Online Episode I & II Plus (GPOE8P, rev 2) disc',
     'Select your unmodified USA .iso or .gcm disc image to import game assets now. ' +
-    'If you leave this blank, re:burst will prompt on first launch.' + #13#10 + #13#10 +
+    'If you leave this blank, pre:burst will prompt on first launch.' + #13#10 + #13#10 +
     'Saves are stored in %APPDATA%\reburst\preburst\saves and preserved across uninstalls.'
   );
   DiscPage.Add(
@@ -102,7 +102,7 @@ begin
       if not FileExists(IsoPath) then
       begin
         MsgBox('The selected disc image does not exist:' + #13#10 + IsoPath + #13#10#13#10 +
-               'You can import it on first launch of re:burst.', mbError, MB_OK);
+               'You can import it on first launch of pre:burst.', mbError, MB_OK);
         Exit;
       end;
 
@@ -118,7 +118,7 @@ begin
       begin
         MsgBox('Importing the disc failed (exit code ' + IntToStr(ResultCode) + ').' + #13#10 +
                'Make sure it is an unmodified USA Phantasy Star Online Episode I & II Plus (GPOE8P, rev 2) ISO/GCM.' + #13#10#13#10 +
-               're:burst is installed and will prompt you again on launch.', mbError, MB_OK);
+               'pre:burst is installed and will prompt you again on launch.', mbError, MB_OK);
       end;
     end;
   end;

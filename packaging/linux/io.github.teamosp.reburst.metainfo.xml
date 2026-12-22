@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>io.github.teamosp.reburst</id>
-  <name>re:burst</name>
-  <summary>Native port of Phantasy Star Online (pre:burst: Episode I &amp; II Plus)</summary>
+  <name>pre:burst</name>
+  <summary>Native port of Phantasy Star Online Episode I &amp; II Plus</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>

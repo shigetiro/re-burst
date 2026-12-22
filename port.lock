@@ -2211,6 +2211,19 @@
       "unit": "psov3/pso/enemy/stelth/TObjEneMe3Stelth"
     },
     {
+      "address": ".text:0x800AE18C",
+      "begin": 27198,
+      "blob": "2344dcb04aeee879f1025790902444ae1e586ac0",
+      "end": 29014,
+      "file": "override/TObjEneMoja_update_approach_state.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/moja/TObjEneMoja.cpp",
+      "symbol": "update_approach_state__11TObjEneMojaFv",
+      "text_sha256": "f7a00a2c4904251593196747fcbc010124367ea7d62d220f944d574bada59e91",
+      "unit": "psov3/pso/enemy/moja/TObjEneMoja"
+    },
+    {
       "address": ".text:0x80092CCC",
       "begin": 45223,
       "blob": "d8a1c84ff8a11a91323a03e79372ad33dabf494b",
@@ -2222,6 +2235,19 @@
       "symbol": "render__16TObjEneRe7BeruraFv",
       "text_sha256": "38507210f723eac5d34d9cb1c38c4e82a1058018cbafe1ea67f0c57fd5bf010f",
       "unit": "psov3/pso/enemy/berura/TObjEneRe7Berura"
+    },
+    {
+      "address": ".text:0x800A5DC4",
+      "begin": 27316,
+      "blob": "ab3c3d7d4467d8882a0793375806d4c5818ef30a",
+      "end": 29055,
+      "file": "override/TObjEneSaver_update_move_toward_target.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/saver/TObjEneSaver.cpp",
+      "symbol": "update_move_toward_target__12TObjEneSaverFv",
+      "text_sha256": "77422ba255816109d1c76ec16afa7062baa54a65f0987782f62d24c0b2ae9465",
+      "unit": "psov3/pso/enemy/saver/TObjEneSaver"
     },
     {
       "address": ".text:0x800ABDD8",
@@ -2391,6 +2417,32 @@
       "symbol": "send_local_player_visible__10TObjPlayerFv",
       "text_sha256": "fb6c38448afa99be513fddde42cdf860b11bf6a9abbb7a25bb332c381e3d71d3",
       "unit": "psov3/pso/player/TObjPlayer"
+    },
+    {
+      "address": ".text:0x801959A0",
+      "begin": 18493,
+      "blob": "5308287dbc9411a91160dd31b22e210c56a03e72",
+      "end": 18801,
+      "file": "override/TObjQuestColALock2_draw_debug_bounds.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/quest/TObjQuestCol.cpp",
+      "symbol": "draw_debug_bounds__18TObjQuestColALock2Fv",
+      "text_sha256": "2bd983b5666eb607dd5af2f5680fa92210b817a0436afbd7355c142a99615357",
+      "unit": "psov3/pso/object/quest/TObjQuestCol"
+    },
+    {
+      "address": ".text:0x80196574",
+      "begin": 9074,
+      "blob": "5308287dbc9411a91160dd31b22e210c56a03e72",
+      "end": 9381,
+      "file": "override/TObjQuestColALock_draw_debug_bounds.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/object/quest/TObjQuestCol.cpp",
+      "symbol": "draw_debug_bounds__17TObjQuestColALockFv",
+      "text_sha256": "eaed60d026ea997038ad3a023eb89f975ef53f7969a4fca0b6161ca53af203c4",
+      "unit": "psov3/pso/object/quest/TObjQuestCol"
     },
     {
       "address": ".text:0x8019DEF8",
@@ -7006,6 +7058,19 @@
       "symbol": "sin_table_lookup",
       "text_sha256": "730269a7186ff15b7bc01ea75c6b79edb13ab7583170240f1b0f9bbac6b841f4",
       "unit": "psov3/SinCosTable"
+    },
+    {
+      "address": ".text:0x801057A8",
+      "begin": 20791,
+      "blob": "73854283cfb2281883bfdfa7d52a9038b422bd84",
+      "end": 21730,
+      "file": "override/spawn_dropped_item_from_msg.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/item/item_create.cpp",
+      "symbol": "spawn_dropped_item_from_msg__FP9FloorIteml",
+      "text_sha256": "c7d06dc25c3e1cf8288350fdf2fc7a56d17dd6338e81fcb52dad3e02e220473d",
+      "unit": "psov3/pso/item/item_create"
     },
     {
       "address": ".text:0x8032B0A8",

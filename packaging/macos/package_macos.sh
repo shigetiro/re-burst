@@ -55,10 +55,10 @@ codesign --force --deep --sign - "${APP_DIR}"
 ln -s /Applications "${STAGE_DIR}/dmg/Applications"
 
 cat > "${STAGE_DIR}/dmg/README.txt" <<'EOF'
-re:burst — pre:burst (macOS)
-============================
+pre:burst (macOS)
+=================
 
-1. Drag "reburst.app" (displays as "re:burst") into Applications.
+1. Drag "reburst.app" (displays as "pre:burst") into Applications.
 2. On first launch, macOS Gatekeeper may warn because the app is not notarized:
    Right-click "reburst.app" -> Open (or run: xattr -cr "/Applications/reburst.app").
 3. On first launch, select your unmodified USA Phantasy Star Online Episode I & II Plus

@@ -66,6 +66,11 @@
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <dlfcn.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #endif
 #if defined(__DREAMCAST__)
 #include <malloc.h>
@@ -419,6 +424,13 @@ uintptr_t image_of(const void* p) {
     Dl_info info{};
     if (p != nullptr && dladdr(p, &info) != 0)
         return reinterpret_cast<uintptr_t>(info.dli_fbase);
+#elif defined(_WIN32)
+    HMODULE module = nullptr;
+    if (p != nullptr &&
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(p), &module) != 0) {
+        return reinterpret_cast<uintptr_t>(module);
+    }
 #else
     (void)p;
 #endif

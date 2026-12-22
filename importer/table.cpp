@@ -47,10 +47,11 @@ bool host_fog_entries(const uint8_t* file, size_t size, Bytes& out, std::string&
         return false;
     }
     out.assign(size, 0);
+    unsigned char* const out_bytes = out.data();
     for (size_t at = 0; at < size; at += PREBURST_FOGENTRY_CONSOLE_SIZE) {
         FogEntry record;
         preburst_FogEntry_from_console(&record, file + at);
-        std::memcpy(out.data() + at, &record, sizeof record);
+        std::memcpy(out_bytes + at, &record, sizeof record);
     }
     return true;
 }
@@ -73,10 +74,11 @@ bool host_indirect_sources(const uint8_t* file, size_t size, Bytes& out, std::st
         return false;
     }
     out.assign(size, 0);
+    unsigned char* const out_bytes = out.data();
     for (size_t at = 0; at < size; at += PREBURST_TEFFINDIRECTSOURCE_CONSOLE_SIZE) {
         TEffIndirectSource record;
         preburst_TEffIndirectSource_from_console(&record, file + at);
-        std::memcpy(out.data() + at, &record, sizeof record);
+        std::memcpy(out_bytes + at, &record, sizeof record);
     }
     return true;
 }
@@ -208,6 +210,7 @@ bool host_room_visibility(const uint8_t* file, size_t size, Bytes& out, std::str
     store32(out.data() + 4, static_cast<uint32_t>(count), Order::host);
     // The rooms' ids follow the rooms; a room's are ids[start] to ids[start + count - 1] (TScene.cpp:1767-1770).
     const size_t ids = first + size_t(count) * sizeof(RoomVisibilityEntry);
+    unsigned char* const out_bytes = out.data();
     uint64_t used = 0;
     for (int32_t i = 0; i < count; ++i) {
         const size_t at = first + size_t(i) * sizeof(RoomVisibilityEntry);
@@ -220,7 +223,7 @@ bool host_room_visibility(const uint8_t* file, size_t size, Bytes& out, std::str
         }
         if (entry.count > 0)
             used = std::max<uint64_t>(used, uint64_t(entry.start) + uint64_t(entry.count));
-        std::memcpy(out.data() + at, &entry, sizeof entry);
+        std::memcpy(out_bytes + at, &entry, sizeof entry);
     }
     if (used * 2 > size - ids) {
         error = "rooms that read " + std::to_string(used) + " section ids, past the file's end";

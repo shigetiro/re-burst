@@ -134,10 +134,7 @@ byte_counts = [
 ]
 # The counts over objects the host sizes otherwise that a review found count bytes as the console's did, which
 # `rewrite --faults` passes, each '<file> <function> <the function called>: <the count>'.
-bytes = [
-    # A block's bytes past its node, which the node's own size counts.
-    "../override/THeap_heap_alloc.cpp THeap::heap_alloc memset: node_bytes - sizeof(heap_node)",
-]
+bytes = []
 # The game's pools, which count the console's bytes (docs/architecture.md, The pools count the console's bytes): before
 # each allocation from one of a record the host sizes otherwise the pass says the console's size, which THeap's
 # override reads (sonarlib's docs/porting.md, Pools). The functions that give their own size to one, the classes'
