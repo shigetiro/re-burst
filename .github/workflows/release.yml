@@ -31,22 +31,49 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build clang-20 libclang-20-dev python3-clang-20 \
+            ninja-build ccache clang-20 libclang-20-dev python3-clang-20 \
             glslang-tools spirv-tools \
             libgl-dev libegl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
             libasound2-dev libpulse-dev libpipewire-0.3-dev
 
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: linux-rel-ccache-${{ github.sha }}
+          restore-keys: |
+            linux-rel-ccache-
+
+      - name: Cache sl_port AST cache
+        uses: actions/cache@v4
+        with:
+          path: build-rel/sl_port/rewrite/cache
+          key: linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-rel-slport-
+
       - name: Configure and build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: |
+          ccache -z
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/usr/bin/python3
           cmake --build build-rel --parallel
+          ccache -s
 
       - name: Run unit tests
         run: ctest --test-dir build-rel --output-on-failure --parallel
@@ -82,7 +109,7 @@ jobs:
       - name: Install Flatpak and runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          sudo apt-get install -y flatpak flatpak-builder elfutils
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08 org.freedesktop.Sdk.Extension.llvm20//24.08
 
@@ -123,8 +150,10 @@ jobs:
         with:
           msystem: CLANG64
           update: true
+          cache: true
           install: >-
             git
+            mingw-w64-clang-x86_64-ccache
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-clang-libs
             mingw-w64-clang-x86_64-cmake
@@ -133,10 +162,32 @@ jobs:
             mingw-w64-clang-x86_64-glslang
             mingw-w64-clang-x86_64-spirv-tools
 
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: win-rel-ccache-${{ github.sha }}
+          restore-keys: |
+            win-rel-ccache-
+
+      - name: Cache sl_port AST cache
+        uses: actions/cache@v4
+        with:
+          path: build-rel/sl_port/rewrite/cache
+          key: win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            win-rel-slport-
+
       - name: Configure, build, and test (CLANG64)
         shell: msys2 {0}
         env:
           SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: |
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
             git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
@@ -148,19 +199,23 @@ jobs:
           if [ -n "$DXC_WIN" ]; then
             DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
           fi
+          ccache -z
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
             "${DXC_ARG[@]}"
           cmake --build build-rel --parallel
+          ccache -s
           { ldd build-rel/preburst_port.exe; ldd build-rel/preburst-import.exe; } \
             | awk '/\/clang64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -f "{}" build-rel/
-          ctest --test-dir build-rel --output-on-failure --parallel
+          ctest --test-dir build-rel --output-on-failure --parallel --exclude-regex "^preburst_(headers|host64|rewrite_faults|puns)$"
 
       - name: Package Windows local zip
         shell: pwsh

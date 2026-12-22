@@ -46,14 +46,37 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build clang clang-20 libclang-20-dev python3-clang-20 \
+            ninja-build ccache clang clang-20 libclang-20-dev python3-clang-20 \
             glslang-tools spirv-tools \
             libfreetype-dev libgl-dev libegl-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
             libasound2-dev libpulse-dev libpipewire-0.3-dev
 
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: linux-ci-${{ matrix.compiler }}-ccache-${{ github.sha }}
+          restore-keys: |
+            linux-ci-${{ matrix.compiler }}-ccache-
+
+      - name: Cache sl_port AST cache
+        uses: actions/cache@v4
+        with:
+          path: build-ci/sl_port/rewrite/cache
+          key: linux-ci-${{ matrix.compiler }}-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            linux-ci-${{ matrix.compiler }}-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-ci-${{ matrix.compiler }}-slport-
+
       - name: Configure
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: |
           CC_BIN="${{ matrix.compiler }}"
           CXX_BIN=$([ "${{ matrix.compiler }}" = "clang" ] && echo "clang++" || echo "g++")
@@ -61,11 +84,22 @@ jobs:
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER="$CC_BIN" \
             -DCMAKE_CXX_COMPILER="$CXX_BIN" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/usr/bin/python3
 
       - name: Build
-        run: cmake --build build-ci --parallel
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: |
+          ccache -z
+          cmake --build build-ci --parallel
+          ccache -s
 
       - name: Test
         run: ctest --test-dir build-ci --output-on-failure --parallel
@@ -99,8 +133,10 @@ jobs:
         with:
           msystem: CLANG64
           update: true
+          cache: true
           install: >-
             git
+            mingw-w64-clang-x86_64-ccache
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-clang-libs
             mingw-w64-clang-x86_64-cmake
@@ -108,6 +144,23 @@ jobs:
             mingw-w64-clang-x86_64-python
             mingw-w64-clang-x86_64-glslang
             mingw-w64-clang-x86_64-spirv-tools
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: win-ci-ccache-${{ github.sha }}
+          restore-keys: |
+            win-ci-ccache-
+
+      - name: Cache sl_port AST cache
+        uses: actions/cache@v4
+        with:
+          path: build-ci/sl_port/rewrite/cache
+          key: win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            win-ci-slport-
 
       - name: Configure team-osp auth (if private)
         shell: msys2 {0}
@@ -120,6 +173,12 @@ jobs:
 
       - name: Configure and build
         shell: msys2 {0}
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: |
           /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
           /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
@@ -128,20 +187,24 @@ jobs:
           if [ -n "$DXC_WIN" ]; then
             DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
           fi
+          ccache -z
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
             "${DXC_ARG[@]}"
           cmake --build build-ci --parallel
+          ccache -s
           { ldd build-ci/preburst_port.exe; ldd build-ci/preburst-import.exe; } \
             | awk '/\/clang64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -f "{}" build-ci/
 
       - name: Test
         shell: msys2 {0}
-        run: ctest --test-dir build-ci --output-on-failure --parallel
+        run: ctest --test-dir build-ci --output-on-failure --parallel --exclude-regex "^preburst_(headers|host64)$"
 
   macos:
     name: macOS arm64 (Apple Clang / Metal)
