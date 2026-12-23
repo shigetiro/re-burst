@@ -331,7 +331,23 @@ int read_gc_keyboard_keys(void* user, uint8_t out[3]) {
 
 int keyboard_input_hook(void* user, const sl_window_input_record* record) {
     (void)user;
-    if (record == nullptr || record->kind != SL_INPUT_DEVICE_KEYBOARD || record->event.type != SL_INPUT_EVENT_KEY)
+    if (record == nullptr)
+        return 0;
+
+    if (record->kind == SL_INPUT_DEVICE_MOUSE && record->event.type == SL_INPUT_EVENT_MOUSE_BUTTON) {
+#if defined(SONAR_WITH_UI)
+        if (sl_ui_is_initialized() && sl_ui_is_visible()) {
+            if (record->event.value == 0)
+                preburst_mouse_handle_button(record->event.code, 0, 0);
+            return 0;
+        }
+#endif
+        const uint32_t raw_port = record->device.id != 0 ? sl_input_device_get_port(record->device) : 0u;
+        const int32_t port = raw_port < 4u ? static_cast<int32_t>(raw_port) : 0;
+        return preburst_mouse_handle_button(record->event.code, record->event.value != 0 ? 1 : 0, port);
+    }
+
+    if (record->kind != SL_INPUT_DEVICE_KEYBOARD || record->event.type != SL_INPUT_EVENT_KEY)
         return 0;
 
 #if defined(SONAR_WITH_UI)
@@ -552,6 +568,10 @@ extern "C" void preburst_keyboard_in_game_set(int32_t active) {
     }
 }
 
+extern "C" int32_t preburst_keyboard_is_in_game(void) {
+    return g_in_game.load(std::memory_order_acquire) != 0 ? 1 : 0;
+}
+
 extern "C" uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t consume) {
     if (g_initialized.load(std::memory_order_relaxed) == 0 || port < 0 || port >= 4)
         return 0u;
@@ -569,4 +589,23 @@ extern "C" uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t co
     if (consume != 0)
         g_state.extra_pending[port] = 0;
     return out;
+}
+
+extern "C" void preburst_keyboard_extra_set(int32_t port, uint32_t mask, int32_t down) {
+    if (g_initialized.load(std::memory_order_relaxed) == 0 || port < 0 || port >= 4 || mask == 0u)
+        return;
+    std::lock_guard<std::mutex> lock(g_state.mutex);
+    if (down != 0) {
+        g_state.extra_held[port] |= mask;
+        g_state.extra_pending[port] |= mask;
+    } else {
+        g_state.extra_held[port] &= ~mask;
+    }
+}
+
+extern "C" void preburst_keyboard_extra_tap(int32_t port, uint32_t mask) {
+    if (g_initialized.load(std::memory_order_relaxed) == 0 || port < 0 || port >= 4 || mask == 0u)
+        return;
+    std::lock_guard<std::mutex> lock(g_state.mutex);
+    g_state.extra_pending[port] |= mask;
 }

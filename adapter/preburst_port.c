@@ -1456,7 +1456,7 @@ static int start_overlay(void) {
 #else
     static char settings_line[sizeof settings_path + 32];
     static char user_line[sizeof user_path + 32];
-    sl_ui_item items[12];
+    sl_ui_item items[20];
     sl_ui_page_desc page = {SL_SIZE(sl_ui_page_desc)};
     uint32_t count = 0;
     sl_result result;
@@ -1464,6 +1464,16 @@ static int start_overlay(void) {
     snprintf(user_line, sizeof user_line, "User directory: %s", user_path);
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Controls";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.free_camera";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.stick_sensitivity";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.mouse_controls";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.mouse_sensitivity";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.camera_invert_y";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "Keyboard and Controller 1 share Player 1; extra controllers auto-join local co-op.";
     items[count].type = SL_UI_ITEM_TEXT;
@@ -1619,6 +1629,7 @@ static int present(sl_window shown) {
         uint64_t now;
         float alpha;
         (void)sl_window_pump();
+        preburst_mouse_update_window();
         if (atomic_load(&run_ended))
             break;
         if (sl_window_quit_requested() || (sl_window_get_info(shown, &info) == SL_OK && info.close_requested)) {
@@ -2049,6 +2060,10 @@ int main(int argc, char** argv) {
     result = (sl_result)preburst_online_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
+    // Optional modern right-stick camera and single main mouse toggle (seam/camera_mouse.cpp).
+    result = (sl_result)preburst_controls_register();
+    if (result != SL_OK)
+        return failed("sl_settings_register", result);
     // The card in each slot, registered before a device script or replay loads so set steps and replays can name
     // kit.card.slot_a and kit.card.slot_b: card-a in slot A and none in B unless settings or a script name others.
     result = sl_memcard_settings_bind("card-a", NULL);
@@ -2194,8 +2209,10 @@ int main(int argc, char** argv) {
 #if defined(__DREAMCAST__)
         sl_dolphin_sdk_set_oom_reclaim(preburst_models_reclaim_ram, NULL);
 #endif
-        if (!headless && !deterministic && !virtual_window)
+        if (!headless && !deterministic && !virtual_window) {
             preburst_keyboard_init();
+            preburst_mouse_init(shown.id);
+        }
 #if defined(__DREAMCAST__)
         newsyx.flags = SL_NEWSYX_NO_AUX | SL_NEWSYX_USE_AUX_RAM;
         newsyx.max_voices = 32;

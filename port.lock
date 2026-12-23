@@ -937,6 +937,19 @@
       "unit": "psov3/pso/camera/TCameraCtrl"
     },
     {
+      "address": ".text:0x8006D6DC",
+      "begin": 15890,
+      "blob": "29bbf0f00661351a03c480fa8a85624c1e2701e0",
+      "end": 18686,
+      "file": "override/TCameraFollow_update_follow_motion_state.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/camera/TCameraFollow.cpp",
+      "symbol": "update_follow_motion_state__13TCameraFollowFv",
+      "text_sha256": "86b283cf0d1a7658fa15b210495b91b21ded019e7b10652f65759b866b1a0e43",
+      "unit": "psov3/pso/camera/TCameraFollow"
+    },
+    {
       "address": ".text:0x8029ACF8",
       "begin": 1379,
       "blob": "a20bb090d30eb4d3abe3b8be97aeabefc5f8984c",

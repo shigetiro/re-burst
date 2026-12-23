@@ -1398,7 +1398,8 @@ enum {
     PREBURST_KB_EXTRA_DOWN = 1u << 1,
     PREBURST_KB_EXTRA_LEFT = 1u << 2,
     PREBURST_KB_EXTRA_RIGHT = 1u << 3,
-    PREBURST_KB_EXTRA_B = 1u << 4
+    PREBURST_KB_EXTRA_B = 1u << 4,
+    PREBURST_KB_EXTRA_A = 1u << 5
 };
 // Attaches the virtual GC ASCII keyboard on SI channel 3, registers the "PSO PC" keyboard preset, and installs the
 // window input hook. Main thread, windowed.
@@ -1412,6 +1413,8 @@ void preburst_title_cheats_set(int32_t active);
 void preburst_keyboard_chat_active_set(int32_t active);
 // Marks whether the game is currently in gameplay (for in-game F2-F12 shortcuts). Game thread.
 void preburst_keyboard_in_game_set(int32_t active);
+// 1 while in active gameplay (0 on title screen / character select / frontend). Any thread.
+int32_t preburst_keyboard_is_in_game(void);
 // 1 when an interactive cursor menu is open for `port`'s viewport (seam/windows.cpp), 0 during open field play.
 int32_t preburst_windows_cursor_menu_open(int32_t port);
 // 1 when a standalone in-game sub-window (shop, bank, tekker, warp, quest board, quick menu) is open for `port`
@@ -1424,6 +1427,31 @@ void preburst_windows_clear_menu_state(void);
 // Returns any active PREBURST_KB_EXTRA_* virtual pad bits for physical port `port` (0..3), clearing one-shot tap
 // latches when `consume` is nonzero. Game thread (override/update_controller_input.cpp); 0 headless.
 uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t consume);
+// Sets or clears virtual pad extra button bits (`PREBURST_KB_EXTRA_*`) on `port` (0..3).
+void preburst_keyboard_extra_set(int32_t port, uint32_t mask, int32_t down);
+// Queues a one-shot virtual pad button tap (e.g. mouse wheel scroll) on `port` (0..3).
+void preburst_keyboard_extra_tap(int32_t port, uint32_t mask);
+
+// --- Optional Free Camera & Single Main Mouse Toggle (seam/camera_mouse.cpp) --------------------------------------
+// Registers port.input.free_camera and port.input.mouse_controls. Main thread, before os starts.
+int32_t preburst_controls_register(void);
+// Installs sonarlib pointer & wheel hooks for `window_id`. Main thread, windowed.
+void preburst_mouse_init(uint64_t window_id);
+// Syncs relative mouse mode (cursor grab in open gameplay, free cursor in menus/overlay). Main thread each frame.
+void preburst_mouse_update_window(void);
+// Returns latest window-space pointer position (x, y).
+void preburst_mouse_get_position(float* x_out, float* y_out);
+// Returns 1 and latest pointer position when the mouse moved since the last menu hover check.
+int32_t preburst_mouse_take_hover_move(float* x_out, float* y_out);
+// Returns the cached client window size (width, height) in pointer coordinates.
+void preburst_mouse_window_size(float* w_out, float* h_out);
+int32_t preburst_free_camera_enabled(void);
+int32_t preburst_mouse_controls_enabled(void);
+// Steps free right-stick camera yaw/pitch for `view` using `port`'s C-Stick. Returns 1 if active.
+int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t close_up, int32_t* yaw_io, float* eye_y_io,
+                                    float* eye_z_io);
+// Handles host mouse button events (1 = left -> A, 3 = right -> B) when mouse_controls is on and 1 local view runs.
+int32_t preburst_mouse_handle_button(uint32_t button_code, int32_t down, int32_t raw_port);
 
 // --- In-Game Keyboard Chat Bar (seam/chat_bar.cpp) ----------------------------------------------------------------
 // Processes a host keyboard event for the lower-left chat bar: returns 1 if consumed. Window thread (input hook).

@@ -40,13 +40,24 @@
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/object/base/TObjAction.h"
 #include "pso/system/MainPhaseCheck.h"
+#include "pso/system/task/TMainTask.h"
 #include "pso/system/task/TObject.h"
+#include "pso/ui/TTitleMenu.h"
+#include "pso/ui/frontend/TAdSelectCurGC.h"
+#include "pso/ui/frontend/TTitle.h"
 #include "pso/ui/window/TWindowActionPalette.h"
 #include "pso/ui/window/TWindowAddition.h"
 #include "pso/ui/window/TWindowBase.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
+#include "pso/ui/window/TWindowItemCursor.h"
+#include "pso/ui/window/TWindowItemString.h"
 #include "pso/ui/window/TWindowLockOn.h"
+#include "pso/ui/window/TWindowMenu.h"
+#include "pso/ui/window/TWindowMenuIconLine.h"
+#include "pso/ui/window/TWindowMenuInfomation.h"
+#include "pso/ui/window/TWindowMenuMainMenu.h"
+#include "pso/ui/window/TWindowSubCustomSelect.h"
 #include "pso/ui/window/TWindowSubStatusDisp.h"
 #include "pso/ui/window/WindowDrawContext.h"
 
@@ -54,6 +65,8 @@
 
 #include <atomic>
 #include <cstring>
+
+extern TTitle* title_instance;
 
 namespace {
 
@@ -258,10 +271,12 @@ bool is_plain_message_window(const TWindowBase* w) {
            std::strcmp(w->m_name, "TWindowMessageScroll") == 0;
 }
 
+bool is_icon_line_class(const char* name);
+
 bool is_main_menu_root_window(const TWindowBase* w) {
     if (w->m_name == nullptr)
         return false;
-    return std::strcmp(w->m_name, "TWindowMenuIconLine") == 0 || std::strncmp(w->m_name, "TWindowMainMenu", 15) == 0;
+    return is_icon_line_class(w->m_name) || std::strncmp(w->m_name, "TWindowMainMenu", 15) == 0;
 }
 
 bool is_interactive_menu_window(const TWindowBase* w) {
@@ -281,6 +296,357 @@ int32_t port_to_slot(int32_t port) {
     return (slot >= 0 && slot < max_viewports) ? slot : 0;
 }
 
+struct HoverPoint {
+    float lx;
+    float ly;
+    Display on;
+    float fx;
+    float fy;
+};
+
+// Maps window coords (mx, my) inside (win_w, win_h) to display logical coords (lx, ly) inside (cols, 480),
+// matching sonarlib's letterbox/pillarbox placement (src/core/runtime/swapchain_target.cpp).
+bool window_to_logical(float mx, float my, float win_w, float win_h, const Display& on, float& out_lx, float& out_ly) {
+    if (win_w <= 0.0f || win_h <= 0.0f)
+        return false;
+    const float cols = static_cast<float>(on.columns > 0 ? on.columns : frame_width);
+    const float fh = static_cast<float>(frame_height);
+    const float wide = win_w * fh;
+    const float tall = win_h * cols;
+    float box_w = win_w;
+    float box_h = win_h;
+    if (wide > tall)
+        box_w = tall / fh;
+    else if (tall > wide)
+        box_h = wide / cols;
+    if (box_w <= 0.0f || box_h <= 0.0f)
+        return false;
+    const float box_x = (win_w - box_w) * 0.5f;
+    const float box_y = (win_h - box_h) * 0.5f;
+    if (mx < box_x || mx > box_x + box_w || my < box_y || my > box_y + box_h)
+        return false;
+    out_lx = ((mx - box_x) / box_w) * cols;
+    out_ly = ((my - box_y) / box_h) * fh;
+    return true;
+}
+
+bool take_hover_point(HoverPoint& out) {
+    float mx = 0.0f, my = 0.0f;
+    if (preburst_mouse_take_hover_move(&mx, &my) == 0)
+        return false;
+    float win_w = 1280.0f, win_h = 960.0f;
+    preburst_mouse_window_size(&win_w, &win_h);
+    const Display on = display_now();
+    float lx = 0.0f, ly = 0.0f;
+    if (!window_to_logical(mx, my, win_w, win_h, on, lx, ly))
+        return false;
+    const float cols = static_cast<float>(on.columns > 0 ? on.columns : frame_width);
+    out.lx = lx;
+    out.ly = ly;
+    out.on = on;
+    out.fx = lx - (cols - static_cast<float>(frame_width)) * 0.5f;
+    out.fy = ly;
+    return true;
+}
+
+// Inverse of sonarlib's Place transform (src/core/render/place.hpp) from display logical coords to 640x480 coords.
+void unplace_hover_point(const HoverPoint& hp, const sl_panel_place* at, float& out_cx, float& out_cy) {
+    if (at == nullptr) {
+        out_cx = hp.fx;
+        out_cy = hp.fy;
+        return;
+    }
+    const float cols = static_cast<float>(hp.on.columns > 0 ? hp.on.columns : frame_width);
+    const uint32_t anchor = at->anchor;
+    const uint32_t col = anchor & 0xFu;
+    if (col == SL_ANCHOR_STRETCH) {
+        out_cx = (hp.lx / cols) * static_cast<float>(frame_width);
+        out_cy = hp.ly;
+        return;
+    }
+    const bool corner = (col == SL_ANCHOR_LEFT || col == SL_ANCHOR_RIGHT) &&
+                        (anchor & (SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM)) != 0;
+    const uint32_t default_scale = corner ? hp.on.ui : (hp.on.ui < game_scale ? hp.on.ui : game_scale);
+    const uint32_t pct = (at->ui_scale >= 50u && at->ui_scale <= 150u) ? at->ui_scale : default_scale;
+    float held_x2 = cols;
+    float pivot_x2 = static_cast<float>(frame_width);
+    if (col == SL_ANCHOR_LEFT) {
+        held_x2 = 0.0f;
+        pivot_x2 = 0.0f;
+    } else if (col == SL_ANCHOR_RIGHT) {
+        held_x2 = 2.0f * cols;
+        pivot_x2 = 2.0f * static_cast<float>(frame_width);
+    }
+    float held_y2 = static_cast<float>(frame_height);
+    float pivot_y2 = static_cast<float>(frame_height);
+    if ((anchor & SL_ANCHOR_TOP) != 0) {
+        held_y2 = 0.0f;
+        pivot_y2 = 0.0f;
+    } else if ((anchor & SL_ANCHOR_BOTTOM) != 0) {
+        held_y2 = 2.0f * static_cast<float>(frame_height);
+        pivot_y2 = 2.0f * static_cast<float>(frame_height);
+    }
+    held_x2 += 2.0f * static_cast<float>(at->offset_x);
+    held_y2 += 2.0f * static_cast<float>(at->offset_y);
+    const float fpct = static_cast<float>(pct > 0u ? pct : game_scale);
+    out_cx = ((200.0f * hp.lx - held_x2 * 100.0f) / fpct + pivot_x2) * 0.5f;
+    out_cy = ((200.0f * hp.ly - held_y2 * 100.0f) / fpct + pivot_y2) * 0.5f;
+}
+
+bool is_icon_line_class(const char* name) {
+    if (name == nullptr)
+        return false;
+    return std::strcmp(name, "TWindowMenuIconLine") == 0 || std::strcmp(name, "TWindowSubItemList") == 0 ||
+           std::strcmp(name, "TWindowShop") == 0 || std::strcmp(name, "TWindowSubEquipList") == 0 ||
+           std::strcmp(name, "TWindowSubEquipKind") == 0 || std::strcmp(name, "TWindowSubShortCutList") == 0 ||
+           std::strcmp(name, "TWindowCheckBox") == 0;
+}
+
+bool is_text_menu_class(const char* name) {
+    if (name == nullptr)
+        return false;
+    return std::strcmp(name, "TWindowMenu") == 0 || std::strcmp(name, "TWindowSubComCardList") == 0;
+}
+
+bool is_info_menu_class(const char* name) {
+    if (name == nullptr)
+        return false;
+    return std::strcmp(name, "TWindowMenuInfomation") == 0 || std::strcmp(name, "TWindowChoiceSetting") == 0;
+}
+
+// Compute exact inner content origin/width matching WindowDrawContext::init_layout + TWindowBase/TWindowAddition.
+void addition_inner_rect(const TWindowAddition* w, float& inner_x, float& inner_y, float& inner_w, float& inner_h) {
+    const float mx = (w->window_flags & 0x800) != 0 ? 0.0f : 4.0f;
+    const float my = (w->window_flags & 0x800) != 0 ? 0.0f : 10.0f;
+    const float sx = w->content_scale[0] > 0.05f ? w->content_scale[0] : 1.0f;
+    const float sy = w->content_scale[1] > 0.05f ? w->content_scale[1] : 1.0f;
+    const float fw = w->frame_size[0];
+    const float fh = w->frame_size[1];
+    float x = w->frame_position[0];
+    float y = w->frame_position[1];
+    if ((w->window_flags & 0x4000) == 0) {
+        x = w->frame_position[0] + 0.5f * fw * (sx - 1.0f);
+        y = w->frame_position[1] + 0.5f * fh * (sy - 1.0f);
+    }
+    const float head_y = (w->window_flags & 0x40) != 0 ? 6.0f : 0.0f;
+    const float scroll_r = (w->window_flags & 0x80) != 0 ? 5.0f : 0.0f;
+    inner_x = x + mx - w->scroll_offset[0];
+    inner_y = y + my + head_y - w->scroll_offset[1];
+    inner_w = fw - 2.0f * mx - scroll_r;
+    inner_h = fh - 2.0f * my - head_y;
+}
+
+bool try_hover_title_menu(const HoverPoint& hp) {
+    if (title_instance == nullptr || title_instance->transition_controller == nullptr)
+        return false;
+    TTitleMenu* tm = title_instance->transition_controller;
+    if (tm->state != TITLE_MENU_CURSOR)
+        return false;
+    // Matches lobby_record_table[11..14] (x=193, width=256, y=300/332/364/396, height=32).
+    for (int i = 0; i < 4; ++i) {
+        const float x0 = 193.0f;
+        const float y0 = 300.0f + static_cast<float>(i * 32);
+        const float x1 = x0 + 256.0f;
+        const float y1 = y0 + 32.0f;
+        if (hp.fx >= x0 && hp.fx <= x1 && hp.fy >= y0 && hp.fy < y1) {
+            if (tm->cursor != i)
+                tm->cursor = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool try_hover_select_cursor(TObject* node, float hover_fx, float hover_fy, int depth) {
+    if (node == nullptr || depth > 6 || (node->m_flags & DISALLOW_RENDER) != 0)
+        return false;
+    if (node->m_name != nullptr && std::strcmp(node->m_name, "TAdSelectCurGC") == 0) {
+        TAdSelectCurGC* cur = static_cast<TAdSelectCurGC*>(node);
+        if (!cur->navigation_locked && !cur->confirmation && cur->entry_count > 0 && cur->entry_count <= 16 &&
+            cur->cursor_size.x > 0.0f && cur->cursor_size.y > 0.0f) {
+            for (u32 i = 0; i < cur->entry_count; ++i) {
+                const float x0 = cur->entry_positions[i].x;
+                const float y0 = cur->entry_positions[i].y;
+                const float x1 = x0 + cur->cursor_size.x;
+                const float y1 = y0 + cur->cursor_size.y;
+                if (hover_fx >= x0 && hover_fx <= x1 && hover_fy >= y0 && hover_fy <= y1) {
+                    if (cur->selected_index != static_cast<s32>(i))
+                        cur->set_selection_index(static_cast<s32>(i));
+                    return true;
+                }
+            }
+        }
+    }
+    for (TObject* sub = node->m_down; sub != nullptr; sub = sub->m_next) {
+        if (try_hover_select_cursor(sub, hover_fx, hover_fy, depth + 1))
+            return true;
+    }
+    return false;
+}
+
+bool try_hover_menu_node(TObject* node, const HoverPoint& hp, const sl_panel_place* at, int depth) {
+    if (node == nullptr || depth > 6 || (node->m_flags & DISALLOW_RENDER) != 0)
+        return false;
+    const TWindowBase* w = static_cast<const TWindowBase*>(node);
+    float cx = hp.fx;
+    float cy = hp.fy;
+    unplace_hover_point(hp, at, cx, cy);
+
+    if (w->m_name != nullptr && std::strcmp(w->m_name, "TWindowMenuMainMenu") == 0) {
+        TWindowMenuMainMenu* menu = static_cast<TWindowMenuMainMenu*>(node);
+        const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && menu->get_menu_flag() == 0 &&
+                        !menu->is_flag_set() && !(menu->state_flags & 4) && w->frame_size[0] > 0.0f;
+        if (ok) {
+            const float header_y = menu->is_not_split_screen() ? 51.0f : 39.0f;
+            const float wx0 = w->frame_position[0] + 10.0f;
+            const float wy0 = w->frame_position[1] + header_y;
+            const float wx1 = w->frame_position[0] + w->frame_size[0] - 10.0f;
+            if (cx >= wx0 && cx <= wx1) {
+                for (int i = 0; i < 8; ++i) {
+                    TMainMenuEntry* e = menu->slots[i];
+                    if (e == nullptr)
+                        break;
+                    const float ry0 = wy0 + e->position.current[1];
+                    const float ry1 = ry0 + 16.0f;
+                    if (cy >= ry0 && cy < ry1) {
+                        if (menu->selected_slot != static_cast<s8>(i)) {
+                            if (menu->selected_slot >= 0 && menu->selected_slot < 8 &&
+                                menu->slots[menu->selected_slot] != nullptr)
+                                menu->slots[menu->selected_slot]->kind = MAIN_MENU_ENTRY_KIND_NORMAL;
+                            menu->selected_slot = static_cast<s8>(i);
+                            e->kind = MAIN_MENU_ENTRY_KIND_SELECTED;
+                        }
+                        return true;
+                    }
+                }
+            }
+        }
+    } else if (is_icon_line_class(w->m_name)) {
+        TWindowMenuIconLine* menu = static_cast<TWindowMenuIconLine*>(node);
+        float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
+        addition_inner_rect(menu, ix, iy, iw, ih);
+        const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && !menu->is_input_disabled() &&
+                        !menu->is_decided() && (menu->state_flags & 0x80) == 0 && menu->entry_count > 0 && iw > 0.0f &&
+                        ih > 0.0f;
+        if (ok && cx >= ix && cx <= ix + iw) {
+            // Clip vertically to the visible inner window area (matches WindowDrawContext clip_y0..clip_y1).
+            const float clip_y0 = iy + menu->scroll_offset[1];
+            const float clip_y1 = clip_y0 + ih;
+            if (cy >= clip_y0 && cy <= clip_y1) {
+                for (int row = 0; row < menu->entry_count && row < static_cast<int>(menu->entry_list.count); ++row) {
+                    const TWindowItemCursor* e = static_cast<const TWindowItemCursor*>(menu->get_array_entry(row));
+                    if (e == nullptr || (e->flags & 1) == 0 || (e->flags & 2) != 0)
+                        continue;
+                    const float ey0 = iy + e->y;
+                    const float ey1 = ey0 + (e->height > 0.0f ? e->height : 20.0f);
+                    if (cy >= ey0 && cy < ey1) {
+                        if (menu->cursor != static_cast<s16>(row))
+                            menu->set_cursor_index(static_cast<s16>(row));
+                        return true;
+                    }
+                }
+            }
+        }
+    } else if (is_text_menu_class(w->m_name)) {
+        TWindowMenu* menu = static_cast<TWindowMenu*>(node);
+        float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
+        addition_inner_rect(menu, ix, iy, iw, ih);
+        const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && !menu->is_input_disabled() &&
+                        !menu->is_decided() && (menu->menu_flags & 0x80) == 0 && menu->open_tick > 2 &&
+                        menu->row_count > 0 && iw > 0.0f && ih > 0.0f;
+        if (ok && cx >= ix && cx <= ix + iw) {
+            const float clip_y0 = iy + menu->scroll_offset[1];
+            const float clip_y1 = clip_y0 + ih;
+            if (cy >= clip_y0 && cy <= clip_y1) {
+                for (int row = 0; row < menu->row_count && row < static_cast<int>(menu->entry_list.count); ++row) {
+                    const TWindowItemString* e = static_cast<const TWindowItemString*>(menu->get_array_entry(row));
+                    if (e == nullptr || e->text == nullptr || (e->flags & 1) == 0 || (e->flags & 2) != 0)
+                        continue;
+                    const float ey0 = iy + e->y;
+                    const float ey1 = ey0 + (e->height > 0.0f ? e->height : 18.0f);
+                    if (cy >= ey0 && cy < ey1) {
+                        if (menu->selected_row != static_cast<s16>(row))
+                            menu->set_selected_index(static_cast<s16>(row));
+                        return true;
+                    }
+                }
+            }
+        }
+    } else if (is_info_menu_class(w->m_name)) {
+        TWindowMenuInfomation* menu = static_cast<TWindowMenuInfomation*>(node);
+        float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
+        addition_inner_rect(menu, ix, iy, iw, ih);
+        const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && !menu->is_selected() &&
+                        !menu->is_open() && menu->next_entry > 0 && iw > 0.0f && ih > 0.0f;
+        if (ok && cx >= ix && cx <= ix + iw) {
+            const float clip_y0 = iy + menu->scroll_offset[1];
+            const float clip_y1 = clip_y0 + ih;
+            if (cy >= clip_y0 && cy <= clip_y1) {
+                for (int row = 0; row < menu->next_entry && row < static_cast<int>(menu->entry_list.count); ++row) {
+                    const TWindowItemCursor* e = static_cast<const TWindowItemCursor*>(menu->get_array_entry(row));
+                    if (e == nullptr || (e->flags & 1) == 0 || (e->flags & 2) != 0)
+                        continue;
+                    const float ey0 = iy + e->y;
+                    const float ey1 = ey0 + (e->height > 0.0f ? e->height : 20.0f);
+                    if (cy >= ey0 && cy < ey1) {
+                        menu->index = static_cast<s16>(row);
+                        return true;
+                    }
+                }
+            }
+        }
+    } else if (w->m_name != nullptr && std::strcmp(w->m_name, "TWindowSubCustomSelect") == 0) {
+        TWindowSubCustomSelect* grid = static_cast<TWindowSubCustomSelect*>(node);
+        float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
+        addition_inner_rect(grid, ix, iy, iw, ih);
+        const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && !grid->is_active() &&
+                        grid->row_count > 0 && iw > 0.0f && ih > 0.0f;
+        if (ok && cx >= ix && cx <= ix + iw) {
+            const float clip_y0 = iy + grid->scroll_offset[1];
+            const float clip_y1 = clip_y0 + ih;
+            if (cy >= clip_y0 && cy <= clip_y1) {
+                const int col = static_cast<int>((cx - (ix + 9.0f)) / 58.0f);
+                const int row = static_cast<int>((cy - (iy + 8.0f)) / 51.0f);
+                if (col >= 0 && col < 3 && row >= 0 && row < static_cast<int>(grid->row_count)) {
+                    grid->column = static_cast<u8>(col);
+                    grid->row = static_cast<u8>(row);
+                    return true;
+                }
+            }
+        }
+    }
+
+    for (TObject* sub = node->m_down; sub != nullptr; sub = sub->m_next) {
+        if (try_hover_menu_node(sub, hp, at, depth + 1))
+            return true;
+    }
+    return false;
+}
+
+bool try_hover_menu_children(TObject* parent, const HoverPoint& hp, const sl_panel_place* at) {
+    if (parent == nullptr)
+        return false;
+    for (TObject* child = parent->m_down; child != nullptr; child = child->m_next) {
+        if ((child->m_flags & DISALLOW_RENDER) != 0)
+            continue;
+        if (try_hover_menu_node(child, hp, at, 0))
+            return true;
+    }
+    return false;
+}
+
+bool try_hover_select_children(TObject* parent, float hover_fx, float hover_fy) {
+    if (parent == nullptr)
+        return false;
+    for (TObject* child = parent->m_down; child != nullptr; child = child->m_next) {
+        if ((child->m_flags & DISALLOW_RENDER) != 0)
+            continue;
+        if (try_hover_select_cursor(child, hover_fx, hover_fy, 0))
+            return true;
+    }
+    return false;
+}
+
 } // namespace
 
 extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* root_object) {
@@ -290,6 +656,13 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     if (!is_game_scene_phase(&main_phase_state)) {
         g_cursor_menu_mask.store(0u, std::memory_order_release);
         g_standalone_menu_mask.store(0u, std::memory_order_release);
+        HoverPoint hp{};
+        if (slot == 0 && take_hover_point(hp)) {
+            if (!try_hover_menu_children(root, hp, nullptr) &&
+                !try_hover_menu_children(get_viewport_window_root(0), hp, nullptr) && !try_hover_title_menu(hp) &&
+                !try_hover_select_children(tl_clipout, hp.fx, hp.fy))
+                (void)try_hover_select_children(tl_01, hp.fx, hp.fy);
+        }
         root->render_nodes();
         return;
     }
@@ -340,6 +713,11 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     desc.panels = panels;
     desc.panel_count = count;
     const bool laid = sl_panel_layout_run(preburst_panel_layout_for(slot), &desc, places) == SL_OK;
+    HoverPoint hp{};
+    bool has_hover = false;
+    bool hover_hit = false;
+    if (!split && slot == 0 && has_cursor_menu)
+        has_hover = take_hover_point(hp);
     preburst_draw_windows(1);
     uint32_t index = 0;
     for (TObject* child = root->m_down; child != nullptr; child = child->m_next) {
@@ -349,6 +727,8 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
         const sl_panel_place* at = laid && index < count ? &places[index] : nullptr;
         float sx = index < count ? panel_sx[index] : 1.0f;
         float sy = index < count ? panel_sy[index] : 1.0f;
+        if (has_hover && !hover_hit)
+            hover_hit = try_hover_menu_node(child, hp, at, 0);
         if (at == nullptr || (panels[index].flags & SL_PANEL_ALONE) != 0)
             preburst_draw_anchor(0);
         else if (at->width > 0.0f && at->height > 0.0f)
@@ -379,6 +759,8 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
             note_drew(slot, w, sx, sy);
         preburst_draw_anchor(0);
     }
+    if (has_hover && !hover_hit && TWindowCtrlMain::instance != nullptr)
+        (void)try_hover_menu_children(TWindowCtrlMain::instance, hp, nullptr);
     preburst_draw_windows(0);
 }
 
@@ -447,6 +829,28 @@ extern "C" int32_t preburst_windows_standalone_menu_open(int32_t port) {
 extern "C" void preburst_windows_set_port_view(int32_t port, int32_t view) {
     if (port >= 0 && port < max_viewports)
         g_port_views[port].store((view >= 0 && view < max_viewports) ? view : 0, std::memory_order_release);
+}
+
+extern "C" void preburst_mouse_hover_tick(void) {
+    if (!preburst_mouse_controls_enabled() || is_split_screen() != 0)
+        return;
+    if (is_game_scene_phase(&main_phase_state))
+        return;
+    HoverPoint hp{};
+    if (!take_hover_point(hp))
+        return;
+    TObject* vp_root = get_viewport_window_root(0);
+    if (try_hover_menu_children(vp_root, hp, nullptr))
+        return;
+    if (TWindowCtrlMain::instance != nullptr && try_hover_menu_children(TWindowCtrlMain::instance, hp, nullptr))
+        return;
+    if (tl_window != nullptr && try_hover_menu_children(tl_window, hp, nullptr))
+        return;
+    if (try_hover_title_menu(hp))
+        return;
+    if (try_hover_select_children(tl_clipout, hp.fx, hp.fy))
+        return;
+    (void)try_hover_select_children(tl_01, hp.fx, hp.fy);
 }
 
 extern "C" void preburst_windows_clear_menu_state(void) {

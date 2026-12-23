@@ -4,6 +4,8 @@
 #include "online_split.h"
 #include "preburst_seam.h"
 
+extern "C" void preburst_mouse_hover_tick(void);
+
 void update_controller_input(void) {
     s32 i;
     PadSlot **sources;
@@ -56,6 +58,8 @@ void update_controller_input(void) {
                             kb_extra |= BUTTON_RIGHT;
                         if (raw_extra & PREBURST_KB_EXTRA_B)
                             kb_extra |= BUTTON_B;
+                        if (raw_extra & PREBURST_KB_EXTRA_A)
+                            kb_extra |= BUTTON_A;
                     }
                     previous = pad->buttons;
                     if (kb_extra == 0 && prev_kb_extra[bank][i] == 0) {
@@ -196,4 +200,5 @@ void update_controller_input(void) {
         }
         update_pad_recalibration();
     }
+    preburst_mouse_hover_tick();
 }
