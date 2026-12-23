@@ -102,7 +102,10 @@ jobs:
         run: |
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
             PIN=$(awk '/GIT_TAG/ {print $2; exit}' CMakeLists.txt)
-            git clone --depth 1 --branch "$PIN" "https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/sonarlib.git" flatpak-sonarlib
+            mkdir -p flatpak-sonarlib
+            git -C flatpak-sonarlib init
+            git -C flatpak-sonarlib fetch --depth 1 "https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/sonarlib.git" "$PIN"
+            git -C flatpak-sonarlib checkout FETCH_HEAD
             rm -rf flatpak-sonarlib/.git
           fi
 
@@ -323,10 +326,21 @@ jobs:
           sha256sum preburst-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Detect pre-release tag
+        id: tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [[ "${{ github.ref_name }}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload Release Assets
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          prerelease: ${{ steps.tag.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: artifacts/*
           body: |

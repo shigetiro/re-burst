@@ -3,9 +3,19 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, staging]
   pull_request:
+    branches: [master, main, staging]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'CI tier to run'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - staging
+          - full
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,22 +23,234 @@ concurrency:
 
 jobs:
   approve-pr:
-    name: Maintainer approval (PR)
-    if: github.event_name == 'pull_request'
+    name: Maintainer approval (fork PR)
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     environment: ci-approval
     steps:
-      - run: echo "PR CI approved by maintainer"
+      - run: echo "Fork PR CI approved by maintainer"
 
-  linux:
-    name: Linux (${{ matrix.compiler }})
+  # Lightweight static checks: runs on every PR and push (~20s).
+  # For contributor PRs targeting `staging`, this is the only CI job that runs;
+  # full builds run on `staging` pushes (batched) and on `staging -> master` promotion PRs.
+  pr-checks:
+    name: PR Sanity Checks
     needs: [approve-pr]
     if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify repo hygiene, overrides, line endings, and sonarlib pin
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, pathlib, re, subprocess, sys
+
+          root = pathlib.Path(".")
+          errors = []
+
+          # 1. decomp/ submodule must match port.lock and have no edits.
+          lock_path = root / "port.lock"
+          try:
+              lock = json.loads(lock_path.read_text(encoding="utf-8"))
+          except Exception as exc:
+              sys.exit(f"ERROR: failed to parse port.lock: {exc}")
+
+          pin = lock.get("decomp", {}).get("commit", "")
+          head = subprocess.check_output(
+              ["git", "-C", "decomp", "rev-parse", "HEAD"], text=True
+          ).strip()
+          if pin and head != pin:
+              errors.append(f"decomp HEAD ({head}) does not match port.lock ({pin})")
+          dirty = subprocess.check_output(
+              ["git", "-C", "decomp", "status", "--porcelain"], text=True
+          ).strip()
+          if dirty:
+              errors.append(f"decomp/ has uncommitted modifications:\n{dirty}")
+
+          # 2. Validate overrides listed in port.lock exist and use valid edit kinds.
+          valid_kinds = {"seam", "portability", "interpolation", "enhancement", "change"}
+          locked_overrides = set()
+          for entry in lock.get("overrides", []):
+              rel = entry.get("file", "")
+              kind = entry.get("kind", "")
+              if not rel or not (root / rel).is_file():
+                  errors.append(f"port.lock override missing on disk: {rel}")
+              else:
+                  locked_overrides.add(rel)
+              if kind not in valid_kinds:
+                  errors.append(f"port.lock override {rel} has invalid kind '{kind}'")
+
+          for p in sorted((root / "override").rglob("*")):
+              if p.is_file() and p.suffix in {".c", ".cpp", ".h", ".hpp"}:
+                  rel = p.as_posix()
+                  if rel not in locked_overrides:
+                      errors.append(f"override file not recorded in port.lock: {rel}")
+
+          # 3. Check tracked files for forbidden game data, agent notes, local paths, and CRLF.
+          tracked = subprocess.check_output(
+              ["git", "-c", "core.quotePath=false", "ls-files"], text=True
+          ).splitlines()
+          game_exts = {
+              ".iso", ".gcm", ".rvz", ".wbfs", ".ciso", ".gcz", ".wia", ".nkit",
+              ".dol", ".rel", ".pkg", ".gci", ".sav", ".dff", ".keys",
+          }
+          agent_names = {"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules", "copilot-instructions.md"}
+          local_path_re = re.compile(r"(/hom" r"e/|/User" r"s/|[A-Za-z]:[/\\]User" r"s[/\\])[A-Za-z0-9_.-]+")
+          crlf_prefixes = ("override/", "seam/", "adapter/", "importer/", "include/")
+
+          for rel in tracked:
+              p = root / rel
+              if not p.is_file():
+                  continue
+              if p.suffix.lower() in game_exts:
+                  errors.append(f"{rel}: game data or package file is tracked")
+              if p.name in agent_names or rel.startswith((".claude/", ".cursor/")):
+                  errors.append(f"{rel}: agent notes are tracked")
+              raw = p.read_bytes()
+              if (rel == "CMakeLists.txt" or rel.startswith(crlf_prefixes)) and b"\r\n" in raw:
+                  errors.append(f"{rel}: contains CRLF line endings")
+              if p.suffix.lower() in {".c", ".h", ".cpp", ".hpp", ".cmake", ".py", ".sh", ".md", ".yml", ".yaml", ".toml"} or p.name == "CMakeLists.txt":
+                  text = raw.decode("utf-8", errors="ignore")
+                  if local_path_re.search(text):
+                      errors.append(f"{rel}: contains a local absolute path")
+
+          # 4. Verify sonarlib GIT_TAG in CMakeLists.txt.
+          cmake_text = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+          m = re.search(r"FetchContent_Declare\(\s*sonarlib[\s\S]*?GIT_TAG\s+(\S+)", cmake_text)
+          if not m:
+              errors.append("CMakeLists.txt: missing FetchContent_Declare(sonarlib ... GIT_TAG ...)")
+          else:
+              tag = m.group(1)
+              if tag in {"master", "main", "staging", "HEAD"}:
+                  errors.append(f"CMakeLists.txt: sonarlib GIT_TAG must be a release tag or commit SHA, not floating branch '{tag}'")
+              targeting_master = (
+                  (os.environ.get("EVENT_NAME") == "pull_request" and os.environ.get("BASE_REF") in {"master", "main"})
+                  or (os.environ.get("EVENT_NAME") == "push" and os.environ.get("REF_NAME") in {"master", "main"})
+              )
+              if targeting_master and not re.match(r"^v\d+\.\d+\.\d+$", tag):
+                  errors.append(
+                      f"CMakeLists.txt: master must pin a stable sonarlib release tag (vX.Y.Z), found '{tag}'"
+                  )
+
+          if errors:
+              print("PR sanity check failed:", file=sys.stderr)
+              for err in errors:
+                  print(f"  - {err}", file=sys.stderr)
+              sys.exit(1)
+          print("PR sanity checks passed.")
+          EOF
+
+  # Staging integration build (single cached Linux GCC runner):
+  # Runs on pushes to `staging` (batched via cancel-in-progress), PRs/pushes to `master`, and workflow_dispatch.
+  linux-gcc:
+    name: Linux (gcc)
+    needs: [approve-pr, pr-checks]
+    if: >-
+      always() &&
+      (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
+      needs.pr-checks.result == 'success' &&
+      (
+        github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main'))
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure team-osp auth (if private)
+        env:
+          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
+        run: |
+          if [ -n "${SONARLIB_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build ccache clang-20 libclang-20-dev python3-clang-20 \
+            glslang-tools spirv-tools \
+            libfreetype-dev libgl-dev libegl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: linux-ci-gcc-ccache-${{ github.sha }}
+          restore-keys: |
+            linux-ci-gcc-ccache-
+
+      - name: Cache sl_port AST cache
+        uses: actions/cache@v4
+        with:
+          path: build-ci/sl_port/rewrite/cache
+          key: linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-ci-gcc-slport-
+
+      - name: Configure
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: |
+          cmake -S . -B build-ci -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DPython3_EXECUTABLE=/usr/bin/python3
+
+      - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: |
+          ccache -z
+          cmake --build build-ci --parallel
+          ccache -s
+
+      - name: Test
+        run: ctest --test-dir build-ci --output-on-failure --parallel
+
+  # Full release gate jobs: only on PRs/pushes to master/main or full workflow_dispatch.
+  linux-clang:
+    name: Linux (clang)
+    needs: [approve-pr, pr-checks]
+    if: >-
+      always() &&
+      (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
+      needs.pr-checks.result == 'success' &&
+      (
+        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
+        (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
+      )
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,18 +279,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .ccache
-          key: linux-ci-${{ matrix.compiler }}-ccache-${{ github.sha }}
+          key: linux-ci-clang-ccache-${{ github.sha }}
           restore-keys: |
-            linux-ci-${{ matrix.compiler }}-ccache-
+            linux-ci-clang-ccache-
 
       - name: Cache sl_port AST cache
         uses: actions/cache@v4
         with:
           path: build-ci/sl_port/rewrite/cache
-          key: linux-ci-${{ matrix.compiler }}-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            linux-ci-${{ matrix.compiler }}-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
-            linux-ci-${{ matrix.compiler }}-slport-
+            linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-ci-clang-slport-
 
       - name: Configure
         env:
@@ -78,12 +300,10 @@ jobs:
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
         run: |
-          CC_BIN="${{ matrix.compiler }}"
-          CXX_BIN=$([ "${{ matrix.compiler }}" = "clang" ] && echo "clang++" || echo "g++")
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_C_COMPILER="$CC_BIN" \
-            -DCMAKE_CXX_COMPILER="$CXX_BIN" \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
@@ -106,8 +326,16 @@ jobs:
 
   windows:
     name: Windows x64 (Clang / CLANG64)
-    needs: [approve-pr]
-    if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
+    needs: [approve-pr, pr-checks]
+    if: >-
+      always() &&
+      (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
+      needs.pr-checks.result == 'success' &&
+      (
+        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
+        (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
+      )
     runs-on: windows-2022
     steps:
       - name: Exclude build paths from Windows Defender
