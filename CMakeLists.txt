@@ -60,10 +60,38 @@ if(PREBURST_RAYS)
 endif()
 
 include(FetchContent)
-# sonarlib's pinned commit; from sonarlib 1.0 a release tag, and an installed sonarlib 1.x is used first.
+# By default, track the latest compatible sonarlib release tag in SONARLIB_COMPAT_SERIES (e.g. v0 -> v0.X.Y)
+# so patch/minor sonarlib releases are picked up automatically without manual pin bumps. Pass SONARLIB_DIR=<path>
+# to build against a local checkout, or SONARLIB_TAG=<tag/sha> to force an exact ref.
+set(SONARLIB_GIT_REPOSITORY "https://github.com/team-osp/sonarlib.git" CACHE STRING "sonarlib Git repository")
+set(SONARLIB_COMPAT_SERIES "v0" CACHE STRING "Compatible sonarlib release tag series (tracks latest matching release)")
+set(SONARLIB_FALLBACK_TAG "v0.4.0" CACHE STRING "Fallback sonarlib tag used when offline")
+set(SONARLIB_TAG "" CACHE STRING "Optional explicit sonarlib tag or commit override (empty: latest in series)")
+option(SONARLIB_ALLOW_PRERELEASE "Allow pre-release tags (-rc.*) when auto-resolving sonarlib" OFF)
+
+if(SONARLIB_DIR)
+    set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
+elseif(SONARLIB_TAG)
+    set(_preburst_sonarlib_tag "${SONARLIB_TAG}")
+else()
+    set(_resolve_args --repo "${SONARLIB_GIT_REPOSITORY}" --series "${SONARLIB_COMPAT_SERIES}" --fallback "${SONARLIB_FALLBACK_TAG}")
+    if(SONARLIB_ALLOW_PRERELEASE)
+        list(APPEND _resolve_args --allow-prerelease)
+    endif()
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/resolve_sonarlib_tag.py" ${_resolve_args}
+        OUTPUT_VARIABLE _preburst_sonarlib_tag
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _resolve_rc)
+    if(NOT _resolve_rc EQUAL 0 OR NOT _preburst_sonarlib_tag)
+        set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
+    endif()
+    message(STATUS "pre:burst: resolved sonarlib tag ${_preburst_sonarlib_tag} (series ${SONARLIB_COMPAT_SERIES}.*)")
+endif()
+
 FetchContent_Declare(sonarlib
-    GIT_REPOSITORY https://github.com/team-osp/sonarlib.git
-    GIT_TAG v0.4.0
+    GIT_REPOSITORY "${SONARLIB_GIT_REPOSITORY}"
+    GIT_TAG "${_preburst_sonarlib_tag}"
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.

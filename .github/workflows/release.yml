@@ -63,6 +63,10 @@ jobs:
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
         run: |
+          PRE_ARG=""
+          if [[ "${{ github.ref_name }}" == *-* ]]; then
+            PRE_ARG="-DSONARLIB_ALLOW_PRERELEASE=ON"
+          fi
           ccache -z
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -71,7 +75,8 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3
+            -DPython3_EXECUTABLE=/usr/bin/python3 \
+            ${PRE_ARG}
           cmake --build build-rel --parallel
           ccache -s
 
@@ -101,10 +106,15 @@ jobs:
           SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
         run: |
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            PIN=$(awk '/GIT_TAG/ {print $2; exit}' CMakeLists.txt)
+            REPO="https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/sonarlib.git"
+            PRE_FLAG=""
+            if [[ "${{ github.ref_name }}" == *-* ]]; then
+              PRE_FLAG="--allow-prerelease"
+            fi
+            PIN=$(python3 cmake/resolve_sonarlib_tag.py --repo "$REPO" --series v0 --fallback v0.4.0 $PRE_FLAG)
             mkdir -p flatpak-sonarlib
             git -C flatpak-sonarlib init
-            git -C flatpak-sonarlib fetch --depth 1 "https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/sonarlib.git" "$PIN"
+            git -C flatpak-sonarlib fetch --depth 1 "$REPO" "$PIN"
             git -C flatpak-sonarlib checkout FETCH_HEAD
             rm -rf flatpak-sonarlib/.git
           fi
@@ -202,6 +212,10 @@ jobs:
           if [ -n "$DXC_WIN" ]; then
             DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
           fi
+          PRE_ARG=()
+          if [[ "${{ github.ref_name }}" == *-* ]]; then
+            PRE_ARG=("-DSONARLIB_ALLOW_PRERELEASE=ON")
+          fi
           ccache -z
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -213,7 +227,8 @@ jobs:
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
-            "${DXC_ARG[@]}"
+            "${DXC_ARG[@]}" \
+            "${PRE_ARG[@]}"
           cmake --build build-rel --parallel
           ccache -s
           { ldd build-rel/preburst_port.exe; ldd build-rel/preburst-import.exe; } \

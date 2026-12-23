@@ -123,23 +123,14 @@ jobs:
                   if local_path_re.search(text):
                       errors.append(f"{rel}: contains a local absolute path")
 
-          # 4. Verify sonarlib GIT_TAG in CMakeLists.txt.
+          # 4. Verify sonarlib compatible series configuration in CMakeLists.txt.
           cmake_text = (root / "CMakeLists.txt").read_text(encoding="utf-8")
-          m = re.search(r"FetchContent_Declare\(\s*sonarlib[\s\S]*?GIT_TAG\s+(\S+)", cmake_text)
-          if not m:
-              errors.append("CMakeLists.txt: missing FetchContent_Declare(sonarlib ... GIT_TAG ...)")
-          else:
-              tag = m.group(1)
-              if tag in {"master", "main", "staging", "HEAD"}:
-                  errors.append(f"CMakeLists.txt: sonarlib GIT_TAG must be a release tag or commit SHA, not floating branch '{tag}'")
-              targeting_master = (
-                  (os.environ.get("EVENT_NAME") == "pull_request" and os.environ.get("BASE_REF") in {"master", "main"})
-                  or (os.environ.get("EVENT_NAME") == "push" and os.environ.get("REF_NAME") in {"master", "main"})
-              )
-              if targeting_master and not re.match(r"^v\d+\.\d+\.\d+$", tag):
-                  errors.append(
-                      f"CMakeLists.txt: master must pin a stable sonarlib release tag (vX.Y.Z), found '{tag}'"
-                  )
+          series_m = re.search(r'set\(SONARLIB_COMPAT_SERIES\s+"([^"]+)"', cmake_text)
+          if not series_m or not re.match(r"^v\d+(\.\d+)?$", series_m.group(1)):
+              errors.append("CMakeLists.txt: SONARLIB_COMPAT_SERIES must be a release series like v0 or v1")
+          tag_m = re.search(r'set\(SONARLIB_TAG\s+"([^"]*)"', cmake_text)
+          if tag_m and tag_m.group(1) in {"master", "main", "staging", "HEAD"}:
+              errors.append(f"CMakeLists.txt: SONARLIB_TAG must not be a floating branch '{tag_m.group(1)}'")
 
           if errors:
               print("PR sanity check failed:", file=sys.stderr)
@@ -213,6 +204,10 @@ jobs:
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
         run: |
+          PRE_ARG=""
+          if [ "${{ github.ref_name }}" = "staging" ]; then
+            PRE_ARG="-DSONARLIB_ALLOW_PRERELEASE=ON"
+          fi
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=gcc \
@@ -220,7 +215,8 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3
+            -DPython3_EXECUTABLE=/usr/bin/python3 \
+            ${PRE_ARG}
 
       - name: Build
         env:
