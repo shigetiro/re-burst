@@ -4330,6 +4330,19 @@
       "unit": "psov3/pso/ui/LoadingInfoIcon"
     },
     {
+      "address": ".text:0x8024CE68",
+      "begin": 16605,
+      "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
+      "end": 20082,
+      "file": "override/draw_menu_backdrop_gradients.cpp",
+      "kind": "seam",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
+      "symbol": "draw_menu_backdrop_gradients__Fl",
+      "text_sha256": "6be4d16e8f62fe713af05d13cfd27b83c024fb689b34b7e5ba56b6ebe7884201",
+      "unit": "psov3/pso/ui/window/TWindowCtrlMain"
+    },
+    {
       "address": ".text:0x8014556C",
       "begin": 5207,
       "blob": "8eb8186326a8179c599206f554ef83bdc1304109",
