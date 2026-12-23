@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The in-game pause/start menu's teal viewport border lines and bottom-left rounded corner (draw_menu_backdrop_gradients
-// in TWindowCtrlMain.cpp), a port setting on by default. When disabled, override/draw_menu_backdrop_gradients.cpp skips
-// the two untextured 0x00EDFF draw_color_lines calls and the matching 16x16 corner quad framing the 3D viewport
-// (team-osp/re-burst#11), while keeping the scanlines customizable via texture packs.
+// The in-game pause/start menu's teal viewport border lines and bottom-left rounded corner
+// (draw_menu_backdrop_gradients in TWindowCtrlMain.cpp), a port setting on by default. When disabled,
+// override/draw_menu_backdrop_gradients.cpp skips the two untextured 0x00EDFF draw_color_lines calls and replaces the
+// bottom-left 16x16 corner quad framing the 3D viewport, while keeping the scanlines customizable via texture packs.
 #include "preburst_seam.h"
 
 #include <sonar/settings.h>

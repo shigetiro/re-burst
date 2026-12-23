@@ -1,7 +1,7 @@
-// sonar-override: psov3 .text:0x8024CE68 seam
-// The in-game pause/start menu backdrop and viewport border lines (team-osp/re-burst#11): identical to
-// TWindowCtrlMain.cpp, except the two hardcoded untextured teal border lines (0x00EDFF) and the matching bottom-left
-// rounded corner quad are gated on port.ingame_menu_lines (seam/menu_lines.cpp).
+// sonar-override: psov3 .text:0x8024CE68 change
+// The in-game pause/start menu backdrop and viewport border lines: identical to TWindowCtrlMain.cpp, except the two
+// hardcoded untextured teal border lines (0x00EDFF) and the matching bottom-left rounded corner quad are gated on
+// port.ingame_menu_lines (seam/menu_lines.cpp).
 #include "preburst_seam.h"
 
 void draw_menu_backdrop_gradients(s32 viewport_index) {

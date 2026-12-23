@@ -4335,7 +4335,7 @@
       "blob": "f519b45cc8f9d9ae7a53c28f5791f2d58adb5719",
       "end": 20082,
       "file": "override/draw_menu_backdrop_gradients.cpp",
-      "kind": "seam",
+      "kind": "change",
       "module": "psov3",
       "source": "src/pso/ui/window/TWindowCtrlMain.cpp",
       "symbol": "draw_menu_backdrop_gradients__Fl",
