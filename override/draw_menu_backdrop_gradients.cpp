@@ -1,7 +1,8 @@
 // sonar-override: psov3 .text:0x8024CE68 change
-// The in-game pause/start menu backdrop and viewport border lines: identical to TWindowCtrlMain.cpp, except the two
-// hardcoded untextured teal border lines (0x00EDFF) and the matching bottom-left rounded corner quad are gated on
-// port.ingame_menu_lines (seam/menu_lines.cpp).
+// Replaces the two hardcoded untextured teal border lines (0x00EDFF draw_color_lines calls in
+// TWindowCtrlMain.cpp:670-684) with thin quads sampling the top-left and bottom-right edge texels of the bottom-left
+// rounded corner tile in hud_texlist[11] (team-osp/re-burst#11). Default visuals stay identical, while a UI texture
+// mod that edits or hides the corner line in hud_texlist[11] now automatically hides or recolors lines 1 and 2 as well.
 #include "preburst_seam.h"
 
 void draw_menu_backdrop_gradients(s32 viewport_index) {
@@ -9,9 +10,6 @@ void draw_menu_backdrop_gradients(s32 viewport_index) {
     TexturedQuad q;
     NJS_POINT2COL poly;
     NJS_COLOR colors[4];
-    NJS_POINT2COL line;
-    NJS_POINT2 lverts[2];
-    NJS_COLOR lcolors[2];
     WindowControlState *s;
     f32 alpha;
     s32 a;
@@ -99,55 +97,37 @@ void draw_menu_backdrop_gradients(s32 viewport_index) {
         q.v1 = 0.99609375f;
         draw_textured_quad_at_depth(&q.x0, 0.1f);
     }
-    const int32_t show_lines = preburst_ingame_menu_lines();
-    if (show_lines) {
-        q.x0 = s->left;
-        q.y0 = s->bottom - 16.0f;
-        q.x1 = 16.0f + s->left;
-        q.y1 = s->bottom;
-        q.u0 = 0.00390625f;
-        q.v0 = 0.93359375f;
-        q.u1 = 0.06640625f;
-        q.v1 = 0.99609375f;
-        draw_textured_quad_at_depth(&q.x0, 0.1f);
-    } else {
-        // Keep the 16x16 concave rounded corner using the scanline tile so no teal border line is drawn.
-        static const f32 corner_arc_width[16] = {
-            0.008f, 0.070f, 0.197f, 0.388f, 0.646f, 0.975f, 1.380f, 1.867f,
-            2.445f, 3.126f, 3.927f, 4.876f, 6.013f, 7.412f, 9.236f, 12.031f,
-        };
-        for (s32 i = 0; i < 16; i++) {
-            const f32 dx = corner_arc_width[i];
-            q.x0 = s->left;
-            q.y0 = s->bottom - 16.0f + (f32)i;
-            q.x1 = s->left + dx;
-            q.y1 = q.y0 + 1.0f;
-            q.u0 = 0.07421875f;
-            q.u1 = 0.07421875f + (dx / 16.0f) * 0.0625f;
-            q.v0 = 0.93359375f + ((f32)i / 16.0f) * 0.0625f;
-            q.v1 = 0.93359375f + ((f32)(i + 1) / 16.0f) * 0.0625f;
-            draw_textured_quad_at_depth(&q.x0, 0.1f);
-        }
-    }
+    // Line 3: bottom-left rounded corner tile (16x16 at texels 1..17, 239..255).
+    q.x0 = s->left;
+    q.y0 = s->bottom - 16.0f;
+    q.x1 = 16.0f + s->left;
+    q.y1 = s->bottom;
+    q.u0 = 0.00390625f;
+    q.v0 = 0.93359375f;
+    q.u1 = 0.06640625f;
+    q.v1 = 0.99609375f;
+    draw_textured_quad_at_depth(&q.x0, 0.1f);
+
+    // Line 1 (vertical left border): sample the top-left edge texel of the corner tile.
+    q.x0 = s->left - 0.5f;
+    q.y0 = s->top;
+    q.x1 = s->left + 0.5f;
+    q.y1 = s->bottom - 16.0f;
+    q.u0 = 0.005859375f;
+    q.v0 = 0.935546875f;
+    q.u1 = 0.005859375f;
+    q.v1 = 0.935546875f;
+    draw_textured_quad_at_depth(&q.x0, 0.1f);
+
+    // Line 2 (horizontal bottom border): sample the bottom-right edge texel of the corner tile.
+    q.x0 = 16.0f + s->left;
+    q.y0 = s->bottom - 0.5f;
+    q.x1 = s->right;
+    q.y1 = s->bottom + 0.5f;
+    q.u0 = 0.064453125f;
+    q.v0 = 0.994140625f;
+    q.u1 = 0.064453125f;
+    q.v1 = 0.994140625f;
+    draw_textured_quad_at_depth(&q.x0, 0.1f);
     end_screen_draw();
-
-    if (!show_lines) {
-        return;
-    }
-
-    line.p = lverts;
-    line.col = lcolors;
-    line.tex = NULL;
-    line.num = 2;
-    lcolors[1].color = lcolors[0].color = a | 0xEDFF;
-    lverts[0].x = s->left;
-    lverts[0].y = s->top;
-    lverts[1].x = s->left;
-    lverts[1].y = s->bottom - 16.0f;
-    draw_color_lines(&line, 2, 4, -10.0f);
-    lverts[0].x = 16.0f + s->left;
-    lverts[0].y = s->bottom;
-    lverts[1].x = s->right;
-    lverts[1].y = s->bottom;
-    draw_color_lines(&line, 2, 4, -10.0f);
 }

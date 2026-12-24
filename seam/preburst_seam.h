@@ -1189,16 +1189,6 @@ int32_t preburst_logo_skip_register(void);
 // always with port.skip_logos off or not registered. The game's thread.
 int32_t preburst_logo_skip(int32_t stage);
 
-// --- In-game menu lines (seam/menu_lines.cpp) -----------------------------------------------------------------------
-
-// Registers port.ingame_menu_lines, on by default: controls whether draw_menu_backdrop_gradients renders the two
-// hardcoded teal border lines framing the 3D viewport in the in-game menu (preburst_ingame_menu_lines). Returns
-// sl_settings_register's result. The main thread, before os starts.
-int32_t preburst_ingame_menu_lines_register(void);
-// For draw_menu_backdrop_gradients: 1 when the in-game menu border lines should be drawn (including when not
-// registered, as in unit tests), 0 when port.ingame_menu_lines is off. The game's thread.
-int32_t preburst_ingame_menu_lines(void);
-
 // --- Online play (seam/online.cpp, seam/online_lobby.cpp, seam/online_scenes.cpp) ------------------------------
 
 // Registers port.online.server, the server the title's ONLINE GAME connects to: the name of an entry in
