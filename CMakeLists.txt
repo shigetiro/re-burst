@@ -70,6 +70,25 @@ FetchContent_MakeAvailable(sonarlib)
 file(REAL_PATH "${sonarlib_SOURCE_DIR}" PREBURST_SONARLIB_DIR)
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sonarlib-dir" "${PREBURST_SONARLIB_DIR}")
 
+# Native mouse look and menu navigation use sonarlib's pointer/wheel/relative-mouse hooks (sonarlib#6). Detect them
+# at configure time so the port also builds against older sonarlib releases (v0.4.0), with those controls left off,
+# until the release that provides them is picked up.
+include(CheckCXXSourceCompiles)
+set(_preburst_saved_required_includes "${CMAKE_REQUIRED_INCLUDES}")
+set(CMAKE_REQUIRED_INCLUDES ${CMAKE_REQUIRED_INCLUDES}
+    "${sonarlib_SOURCE_DIR}/include"
+    "${sonarlib_SOURCE_DIR}/src/base/include"
+    "${sonarlib_BINARY_DIR}/include")
+check_cxx_source_compiles("
+#include <sonar/window.h>
+using pointer_hook_t = decltype(&sl_window_set_pointer_hook);
+using wheel_hook_t = decltype(&sl_window_set_wheel_hook);
+using relative_mouse_t = decltype(&sl_window_set_relative_mouse);
+int main() { return 0; }
+" PREBURST_SONAR_MOUSE_API)
+set(CMAKE_REQUIRED_INCLUDES "${_preburst_saved_required_includes}")
+unset(_preburst_saved_required_includes)
+
 include("${sonarlib_SOURCE_DIR}/cmake/SonarPort.cmake")
 # The host64 rewrite pass (sonarlib's slport host64 pass): as the build runs, it widens the decompilation's
 # integers that hold addresses, and their casts, to the host's pointers. On by default on a 64-bit host; a 32-bit
@@ -193,7 +212,8 @@ add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.
             seam/keyboard.cpp seam/chat_bar.cpp seam/camera_mouse.cpp seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
-target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
+target_compile_definitions(preburst_players PRIVATE main=preburst_game_main
+                           $<$<BOOL:${PREBURST_SONAR_MOUSE_API}>:PREBURST_SONAR_MOUSE_API>)
 target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk
                       sonar::kit_card sonar::fmt_card sonar::fmt_sfd)
 

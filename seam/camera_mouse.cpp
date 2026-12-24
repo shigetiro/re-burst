@@ -97,6 +97,7 @@ float camera_invert_y_sign() {
     return (camera_invert_y_setting.id != 0 && sl_settings_get_bool(camera_invert_y_setting)) ? -1.0f : 1.0f;
 }
 
+#if defined(PREBURST_SONAR_MOUSE_API)
 void on_pointer_event(void* user, float x, float y, float dx, float dy) {
     (void)user;
     std::lock_guard<std::mutex> lock(g_mouse_mutex);
@@ -121,6 +122,7 @@ void on_wheel_event(void* user, float x, float y) {
         g_wheel_zoom_accum += y;
     }
 }
+#endif // PREBURST_SONAR_MOUSE_API
 
 } // namespace
 
@@ -138,6 +140,7 @@ extern "C" int32_t preburst_controls_register(void) {
     if (r != SL_OK)
         return (int32_t)r;
 
+#if defined(PREBURST_SONAR_MOUSE_API)
     sl_setting_desc mouse_ctrl = {SL_SIZE(sl_setting_desc)};
     mouse_ctrl.key = "port.input.mouse_controls";
     mouse_ctrl.type = SL_SETTING_BOOL;
@@ -175,6 +178,7 @@ extern "C" int32_t preburst_controls_register(void) {
     r = sl_settings_register(&mouse_sens, &mouse_sensitivity_setting);
     if (r != SL_OK)
         return (int32_t)r;
+#endif // PREBURST_SONAR_MOUSE_API
 
     sl_setting_desc invert_y = {SL_SIZE(sl_setting_desc)};
     invert_y.key = "port.input.camera_invert_y";
@@ -190,8 +194,10 @@ extern "C" void preburst_mouse_init(uint64_t window_id) {
     g_window.id = window_id;
     if (g_mouse_initialized.exchange(1, std::memory_order_acq_rel) != 0)
         return;
+#if defined(PREBURST_SONAR_MOUSE_API)
     (void)sl_window_set_pointer_hook(on_pointer_event, nullptr);
     (void)sl_window_set_wheel_hook(on_wheel_event, nullptr);
+#endif
 }
 
 extern "C" void preburst_mouse_update_window(void) {
@@ -206,7 +212,9 @@ extern "C" void preburst_mouse_update_window(void) {
     const bool want_relative = mouse_capture_wanted();
     if (want_relative != g_last_relative) {
         g_last_relative = want_relative;
+#if defined(PREBURST_SONAR_MOUSE_API)
         (void)sl_window_set_relative_mouse(g_window, want_relative ? 1 : 0);
+#endif
         std::lock_guard<std::mutex> lock(g_mouse_mutex);
         g_mouse_dx = 0.0f;
         g_mouse_dy = 0.0f;
@@ -250,7 +258,11 @@ extern "C" int32_t preburst_free_camera_enabled(void) {
 }
 
 extern "C" int32_t preburst_mouse_controls_enabled(void) {
+#if defined(PREBURST_SONAR_MOUSE_API)
     return (mouse_controls_setting.id != 0 && sl_settings_get_bool(mouse_controls_setting)) ? 1 : 0;
+#else
+    return 0;
+#endif
 }
 
 extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t close_up, int32_t* yaw_io,
@@ -329,6 +341,12 @@ extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t
 }
 
 extern "C" int32_t preburst_mouse_handle_button(uint32_t button_code, int32_t down, int32_t raw_port) {
+#if !defined(PREBURST_SONAR_MOUSE_API)
+    (void)button_code;
+    (void)down;
+    (void)raw_port;
+    return 0;
+#endif
     if (!mouse_active_single_view())
         return 0;
     const int32_t port = (raw_port >= 0 && raw_port < 4) ? raw_port : 0;
